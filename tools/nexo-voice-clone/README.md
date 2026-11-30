@@ -8,28 +8,29 @@ app_port: 7860
 pinned: false
 ---
 
-# NEXO VOICE — Deploy Gratuito em Nuvem (Hugging Face Spaces • XTTS-v2)
+# NEXO VOICE — Clonagem de Voz Fixa (`MOSS-TTS-Nano 100M ONNX`)
 
-Este pacote deixa o motor neural de clonagem de voz **100% pronto** para rodar gratuitamente em nuvem (**Hugging Face Spaces**), mantendo a interface do aplicativo AZIMUTE limpa para o operador (sem campos de IP/URL na tela).
+Servidor neural leve em **CPU** (sem precisar de placa de video NVIDIA nem API paga da ElevenLabs), já pré-configurado com a voz fixa oficial do NEXO (`voz_base.mp3`) para falar qualquer resposta em português.
 
-## Publicação em 3 Cliques (Hugging Face Spaces — Custo Zero)
+## 1. Testar localmente no Windows
 
-1. **Crie o Space gratuito:** acesse [huggingface.co/new-space](https://huggingface.co/new-space), dê um nome (ex.: `azimute-nexo-voice`), selecione **Docker → Blank**, hardware **CPU basic (Free)** e clique em **Create Space**.
-2. **Envie os arquivos desta pasta:** na aba **Files → Add file → Upload files** do seu Space, arraste os arquivos desta pasta:
+Na pasta `tools/nexo-voice-clone/`:
+
+```powershell
+.venv\Scripts\python.exe app.py
+```
+
+O serviço sobe em `http://127.0.0.1:7860` (`GET /health`, `POST /tts` e `POST /v1/audio/speech`).
+Quando você abre o AZIMUTE localmente no navegador (`127.0.0.1` / `localhost`), ele detecta o servidor na porta `7860` automaticamente.
+
+## 2. Publicação em 3 cliques na nuvem gratuita (Hugging Face Spaces)
+
+1. Acesse [huggingface.co/new-space](https://huggingface.co/new-space), escolha um nome (ex.: `azimute-nexo-voice`), marque **Docker → Blank** e hardware **CPU basic (Free)**.
+2. Em **Files → Add file → Upload files**, envie estes arquivos da pasta `tools/nexo-voice-clone/`:
    - `Dockerfile`
    - `requirements.txt`
    - `app.py`
    - `server.py`
-   - `README.md` (este arquivo)
-   - Opcional (voz padrão permanente sem depender de upload do celular): seu arquivo de áudio de ~21s salvo como `voz_base.mp3` (ou `AUDIO JARVIS 21 FALAS.mp3`).
-3. **Copie a URL HTTPS definitiva:** após o build ficar **Running** (`200 OK` na porta `7860`), clique no menu **⋮ → Embed this Space → Direct URL** (ex.: `https://SEU-USUARIO-azimute-nexo-voice.hf.space`).
-   - Cole `https://SEU-USUARIO-azimute-nexo-voice.hf.space/tts` na constante `DEFAULT_VOICE_CLOUD_ENDPOINT` em `www/js/modules/voice/voice-tactical.js`.
-   - Pronto: todos os usuários do APK/PWA já passam a usar esse servidor de forma transparente quando houver internet e com fallback silencioso offline para a voz natural do aparelho (ou reprodução instantânea de `AUDIO JARVIS 21 FALAS.mp3` se presente localmente).
-
-## Execução Local Opcional (PC)
-
-```bash
-pip install -r requirements.txt
-COQUI_TOS_AGREED=1 python app.py
-```
-O serviço responderá em `http://127.0.0.1:7860/tts` e `/health`.
+   - `voz_base.mp3` (sua voz fixa oficial já incluída aqui)
+   - `README.md`
+3. Depois que o Space ficar **Running**, copie a **Direct URL** (`https://SEU-USUARIO-azimute-nexo-voice.hf.space`) e atualize `DEFAULT_VOICE_CLOUD_ENDPOINT` em `www/js/modules/voice/voice-tactical.js`.

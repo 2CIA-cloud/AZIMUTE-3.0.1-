@@ -867,6 +867,48 @@ await sandbox.AzVoiceTactical.clearVoiceProfile();
 const clearedSample = await sandbox.AzVoiceTactical.getSavedVoiceSample();
 assert(!clearedSample || clearedSample.cleared === true || !clearedSample.dataUrl, 'Cleared voice profile must remove audio data');
 
+// 20) Free Gemini TTS fallback + localhost voice clone server priority
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8VoiceTtsTest', openaiKey: '', elevenKey: '', elevenVoiceId: '' });
+assert.strictEqual(sandbox.AzNexoAi.getActiveVoiceProvider(), 'gemini_tts');
+sandbox.fetch = async (url) => {
+  if (String(url).includes('gemini-3.8-flash-lite-tts:generateContent')) {
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.alloc(400, 1).toString('base64') } }] }
+        }]
+      })
+    };
+  }
+  return { ok: false, status: 404 };
+};
+const gemTtsAudio = await sandbox.AzNexoAi.synthesizeNeuralSentenceBlobUrl('QTH confirmado.', {});
+assert(gemTtsAudio && gemTtsAudio.engine === 'gemini_tts' && gemTtsAudio.url);
+
+// When hosted on localhost/127.0.0.1, AzVoiceTactical must prefer local MOSS voice clone endpoint :7860
+sandbox.location = { hostname: '127.0.0.1' };
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
+let hitLocal7860 = false;
+sandbox.fetch = async (url) => {
+  if (String(url) === 'http://127.0.0.1:7860/tts') {
+    hitLocal7860 = true;
+    return { ok: true, blob: async () => new Blob([new Uint8Array(600).fill(5)], { type: 'audio/wav' }) };
+  }
+  return { ok: false, status: 404 };
+};
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.play = () => { setTimeout(() => { if (this.onended) this.onended(); }, 0); return Promise.resolve(); };
+  this.pause = () => {};
+};
+await sandbox.AzVoiceTactical.speakDynamic('Sistema NEXO conectado.');
+assert.strictEqual(hitLocal7860, true, 'On localhost/127.0.0.1, fixed voice clone server :7860 must run first');
+delete sandbox.Audio;
+delete sandbox.location;
+sandbox.AzNexoAi.saveConfig({ geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',

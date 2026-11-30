@@ -389,7 +389,9 @@
     const voice = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider() : "local";
     const brainTxt = brain === "gemini" ? "Gemini" : (brain === "openai" ? "ChatGPT" : (brain === "groq" ? "Groq" : "Modo Local"));
-    const voiceTxt = voice === "elevenlabs" ? "Voz Clonada" : (voice === "openai_tts" ? "Voz Neural" : "TTS Local");
+    const voiceTxt = voice === "elevenlabs"
+      ? "Voz Clonada"
+      : (voice === "openai_tts" ? "Voz Neural ChatGPT" : (voice === "gemini_tts" ? "Voz Fixa + Gemini Neural" : "Voz Fixa NEXO"));
     badge.textContent = brainTxt + " • " + voiceTxt;
   }
 

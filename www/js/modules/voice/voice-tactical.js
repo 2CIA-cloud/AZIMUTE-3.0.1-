@@ -15,17 +15,18 @@
   const AUTO_REPLY_NEXO_KEY = "az_nexo_voice_auto_reply_v1";
   const CLONE_SAMPLE_IDB_KEY = "az_voice_clone_sample_v1";
   const DEFAULT_VOICE_CLOUD_ENDPOINT = "https://2cia-azimute-nexo-voice.hf.space/tts";
-  let voiceEndpointBackoffUntil = 0;
+  const LOCAL_VOICE_CLONE_ENDPOINT = "http://127.0.0.1:7860/tts";
+  const endpointBackoffMap = Object.create(null);
 
   function loadCloneConfig() {
     const def = {
-      enabled: false,
+      enabled: true,
       endpointUrl: DEFAULT_VOICE_CLOUD_ENDPOINT,
       token: "",
-      sampleName: "",
+      sampleName: "AUDIO JARVIS 21 FALAS.mp3",
       pitch: 0.9,
       rate: 0.98,
-      autoReplyNexo: false
+      autoReplyNexo: true
     };
     try {
       const raw = global.localStorage && global.localStorage.getItem(CLONE_CFG_KEY);
@@ -52,7 +53,7 @@
     }
     const merged = Object.assign(loadCloneConfig(), patch);
     if (!merged.endpointUrl) merged.endpointUrl = DEFAULT_VOICE_CLOUD_ENDPOINT;
-    voiceEndpointBackoffUntil = 0;
+    Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
     try {
       if (global.localStorage) {
         global.localStorage.setItem(CLONE_CFG_KEY, JSON.stringify(merged));
@@ -141,11 +142,69 @@
     return typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
   }
 
+  function cacheAudioBlobToIdb(cacheId, blob) {
+    if (!blob || blob.size > 1200000 || typeof global.FileReader !== "function" || !global.AzIdb || typeof global.AzIdb.put !== "function") {
+      return;
+    }
+    try {
+      const fr = new global.FileReader();
+      fr.onload = function () {
+        if (typeof fr.result === "string") {
+          global.AzIdb.put("packages", { id: cacheId, type: "tts_cache", dataUrl: fr.result, savedAt: Date.now() }).catch(function () {});
+        }
+      };
+      fr.readAsDataURL(blob);
+    } catch (_) {}
+  }
+
+  async function postVoiceCloneEndpoint(ep, sentence, cfg, sampleRec) {
+    if (!ep || typeof global.fetch !== "function" || Date.now() < (endpointBackoffMap[ep] || 0)) {
+      return null;
+    }
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
+      const customSampleUrl = (sampleRec && sampleRec.dataUrl && !sampleRec.cleared && !/jarvis|21\s*falas/i.test(String(sampleRec.name || "")))
+        ? sampleRec.dataUrl
+        : undefined;
+      const resp = await global.fetch(ep, {
+        method: "POST",
+        headers: headers,
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          text: sentence,
+          language: "pt",
+          speed: Number(cfg.rate) || 1.0,
+          sampleName: cfg.sampleName || "AUDIO JARVIS 21 FALAS.mp3",
+          sampleDataUrl: customSampleUrl
+        })
+      });
+      if (timer) clearTimeout(timer);
+      if (!resp || !resp.ok) {
+        endpointBackoffMap[ep] = Date.now() + 300000;
+        return null;
+      }
+      const blob = await resp.blob();
+      if (!blob || blob.size < 256) return null;
+      return { url: URL.createObjectURL(blob), blob: blob };
+    } catch (_) {
+      if (timer) clearTimeout(timer);
+      endpointBackoffMap[ep] = Date.now() + 300000;
+      return null;
+    }
+  }
+
   async function fetchClonedSentenceBlobUrl(sentence, cfg) {
+    const host = (global.location && global.location.hostname) || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
+    const hasElevenCloned = Boolean(aiCfg.elevenKey && aiCfg.elevenVoiceId);
     const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "local";
-    const cacheId = "az_tts_cache_" + simpleTextHash(aiVoiceEng + "|" + (cfg.sampleName || "default") + "|" + sentence);
+    const cacheId = "az_tts_cache_" + simpleTextHash((isLocalHost ? "clone|" : "") + aiVoiceEng + "|" + (cfg.sampleName || "default") + "|" + sentence);
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const hit = await global.AzIdb.get("packages", cacheId);
@@ -155,74 +214,48 @@
       } catch (_) {}
     }
 
-    if (!isDeviceOnline()) return null;
+    if (!isDeviceOnline() && !isLocalHost) return null;
 
-    if (global.AzNexoAi && typeof global.AzNexoAi.synthesizeNeuralSentenceBlobUrl === "function") {
+    const tryNeuralAi = async function () {
+      if (!isDeviceOnline() || !global.AzNexoAi || typeof global.AzNexoAi.synthesizeNeuralSentenceBlobUrl !== "function") {
+        return null;
+      }
       try {
         const neural = await global.AzNexoAi.synthesizeNeuralSentenceBlobUrl(sentence, cfg);
         if (neural && neural.url) {
-          if (neural.blob && neural.blob.size <= 350000 && typeof global.FileReader === "function" && global.AzIdb && typeof global.AzIdb.put === "function") {
-            try {
-              const frN = new global.FileReader();
-              frN.onload = function () {
-                if (typeof frN.result === "string") {
-                  global.AzIdb.put("packages", { id: cacheId, type: "tts_cache", dataUrl: frN.result, savedAt: Date.now() }).catch(function () {});
-                }
-              };
-              frN.readAsDataURL(neural.blob);
-            } catch (_) {}
-          }
+          cacheAudioBlobToIdb(cacheId, neural.blob);
           return neural.url;
         }
       } catch (_) {}
+      return null;
+    };
+
+    if (hasElevenCloned) {
+      const elUrl = await tryNeuralAi();
+      if (elUrl) return elUrl;
     }
 
-    if (!cfg.endpointUrl || typeof global.fetch !== "function" || Date.now() < voiceEndpointBackoffUntil) {
-      return null;
-    }
     const sampleRec = await getSavedVoiceSample();
-    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4500) : null;
-    try {
-      const headers = { "Content-Type": "application/json" };
-      if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
-      const resp = await global.fetch(cfg.endpointUrl, {
-        method: "POST",
-        headers: headers,
-        signal: ctrl ? ctrl.signal : undefined,
-        body: JSON.stringify({
-          text: sentence,
-          language: "pt",
-          speed: Number(cfg.rate) || 1.0,
-          sampleName: cfg.sampleName || "AUDIO JARVIS 21 FALAS.mp3",
-          sampleDataUrl: sampleRec && sampleRec.dataUrl ? sampleRec.dataUrl : undefined
-        })
-      });
-      if (timer) clearTimeout(timer);
-      if (!resp || !resp.ok) {
-        voiceEndpointBackoffUntil = Date.now() + 60000;
-        return null;
-      }
-      const blob = await resp.blob();
-      if (!blob || blob.size < 256) return null;
-      const url = URL.createObjectURL(blob);
-      if (blob.size <= 350000 && typeof global.FileReader === "function" && global.AzIdb && typeof global.AzIdb.put === "function") {
-        try {
-          const fr = new global.FileReader();
-          fr.onload = function () {
-            if (typeof fr.result === "string") {
-              global.AzIdb.put("packages", { id: cacheId, type: "tts_cache", dataUrl: fr.result, savedAt: Date.now() }).catch(function () {});
-            }
-          };
-          fr.readAsDataURL(blob);
-        } catch (_) {}
-      }
-      return url;
-    } catch (_) {
-      if (timer) clearTimeout(timer);
-      voiceEndpointBackoffUntil = Date.now() + 60000;
-      return null;
+    const endpoints = [];
+    if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
+      endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
     }
+    if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
+      endpoints.push(cfg.endpointUrl);
+    }
+    for (let ei = 0; ei < endpoints.length; ei++) {
+      const epRes = await postVoiceCloneEndpoint(endpoints[ei], sentence, cfg, sampleRec);
+      if (epRes && epRes.url) {
+        cacheAudioBlobToIdb(cacheId, epRes.blob);
+        return epRes.url;
+      }
+    }
+
+    if (!hasElevenCloned) {
+      const fbUrl = await tryNeuralAi();
+      if (fbUrl) return fbUrl;
+    }
+    return null;
   }
 
   function playAudioUrl(url) {
@@ -495,17 +528,19 @@
       if (cfg.enabled && vMode === "elevenlabs") {
         stEl.textContent = "Voz Clonada Real ativa (ElevenLabs • " + (aiCfg.elevenVoiceName || cfg.sampleName || "Perfil") + ").";
       } else if (aiCfg.elevenKey && !aiCfg.elevenVoiceId && aiCfg.elevenError) {
-        stEl.textContent = aiCfg.elevenError + (vMode === "openai_tts" ? " Fallback ativo: Voz Neural ChatGPT." : " Usando voz do aparelho.");
+        stEl.textContent = aiCfg.elevenError + (vMode === "openai_tts" ? " Fallback ativo: Voz Neural ChatGPT." : " Usando Voz Fixa NEXO / fallback local.");
       } else if (aiCfg.elevenKey && !aiCfg.elevenVoiceId && !cfg.sampleName) {
         stEl.textContent = "Chave ElevenLabs salva. Anexe seu arquivo MP3/WAV (~21s) abaixo e clique Salvar e Testar.";
       } else if (cfg.enabled && vMode === "openai_tts") {
-        stEl.textContent = "Voz Neural ChatGPT ativa (" + (aiCfg.openaiTtsVoice || "onyx") + ").";
+        stEl.textContent = "Voz Fixa NEXO + Fallback Neural ChatGPT ativa (" + (aiCfg.openaiTtsVoice || "onyx") + ").";
       } else if (cfg.sampleName && /jarvis|21\s*falas/i.test(cfg.sampleName)) {
-        stEl.textContent = "Clipes offline instantaneos prontos (" + cfg.sampleName + ") + leitura do aparelho.";
+        stEl.textContent = "Voz Fixa NEXO ativa (" + cfg.sampleName + "): 21 alertas offline + clonagem neural / Gemini TTS.";
       } else if (cfg.sampleName) {
-        stEl.textContent = "Arquivo salvo (" + cfg.sampleName + "). Para falar com essa exata voz, conecte sua chave ElevenLabs ou OpenAI acima.";
+        stEl.textContent = "Voz personalizada salva (" + cfg.sampleName + ").";
+      } else if (vMode === "gemini_tts") {
+        stEl.textContent = "Voz Neural Gemini ativa + alertas taticos offline prontos.";
       } else {
-        stEl.textContent = "Voz do aparelho ativa. Conecte ChatGPT/ElevenLabs ou anexe seu arquivo de voz.";
+        stEl.textContent = "Voz do aparelho ativa. Anexe seu audio ou conecte sua IA acima.";
       }
     }
   }

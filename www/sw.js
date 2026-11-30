@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.7';
+const CACHE_NAME = 'azimute-app-shell-v7.8';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -53,7 +53,8 @@ const ASSETS = [
   './js/modules/perf-ui.js',
   './js/modules/group-comms.js',
   './js/modules/shake-action.js',
-  './js/modules/drones-reports.js'
+  './js/modules/drones-reports.js',
+  './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'
 ];
 
 self.addEventListener('install', (event) => {

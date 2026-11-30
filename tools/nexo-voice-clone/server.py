@@ -1,124 +1,300 @@
 #!/usr/bin/env python3
 """
-AZIMUTE / NEXO VOICE — Servidor Neural Gratuito de Clonagem de Voz (XTTS-v2)
-Recebe POST /tts com texto dinâmico e devolve WAV falado com o timbre exato
-da sua amostra de áudio de 21 segundos (ex.: voz_base.mp3).
+AZIMUTE / NEXO VOICE — Servidor Neural de Clonagem de Voz Fixa (MOSS-TTS-Nano 100M ONNX)
+Roda 100% em CPU (Windows local ou Hugging Face Spaces Free), sem GPU nem chave paga.
+Carrega e pre-codifica sua voz fixa (`voz_base.mp3`) na inicializacao para sintetizar
+qualquer frase dinamica do NEXO em portugues com latencia baixa e qualidade consistente.
 """
+from __future__ import annotations
+
 import base64
+import hashlib
 import io
 import os
+import re
+import shutil
+import subprocess
+import sys
 import tempfile
+import threading
+import time
+import wave
 from pathlib import Path
-from flask import Flask, request, send_file, jsonify
-from flask_cors import CORS
-from TTS.api import TTS
+from typing import Any
 
-app = Flask(__name__)
-CORS(app)
+try:
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
 
-BASE_DIR = Path(__file__).parent
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
+
+BASE_DIR = Path(__file__).resolve().parent
+ENGINE_DIR = BASE_DIR / "engine"
+MODELS_DIR = BASE_DIR / "models"
+PROMPT_CACHE_WAV = BASE_DIR / "voz_base_prompt.wav"
+CPU_THREADS = int(os.environ.get("NEXO_TTS_THREADS", str(min(4, max(1, (os.cpu_count() or 4))))))
+MAX_NEW_FRAMES = int(os.environ.get("NEXO_TTS_MAX_FRAMES", "240"))
+
 CANDIDATE_SAMPLES = [
     BASE_DIR / "voz_base.mp3",
     BASE_DIR / "AUDIO JARVIS 21 FALAS.mp3",
     BASE_DIR / "voz_base.wav",
 ]
-MODEL_NAME = os.environ.get("NEXO_TTS_MODEL", "tts_models/multilingual/multi-dataset/xtts_v2")
-DEVICE = os.environ.get("NEXO_TTS_DEVICE", "cpu")
-os.environ.setdefault("COQUI_TOS_AGREED", "1")
 
 
-def find_default_sample():
+def _ensure_engine_present() -> None:
+    if (ENGINE_DIR / "onnx_tts_runtime.py").is_file():
+        return
+    print("[NEXO VOICE] Clonando engine MOSS-TTS-Nano...")
+    subprocess.run(
+        ["git", "clone", "--depth", "1", "https://github.com/OpenMOSS/MOSS-TTS-Nano.git", str(ENGINE_DIR)],
+        check=True,
+    )
+
+
+def _get_ffmpeg() -> str:
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and Path(exe).exists():
+            return exe
+    except Exception:
+        pass
+    sys_ffmpeg = shutil.which("ffmpeg")
+    if sys_ffmpeg:
+        return sys_ffmpeg
+    raise RuntimeError("ffmpeg nao encontrado para converter amostra de audio.")
+
+
+def _find_default_sample() -> Path | None:
     for cand in CANDIDATE_SAMPLES:
         if cand.exists():
             return cand
     return None
 
 
-print(f"[NEXO VOICE] Carregando modelo neural {MODEL_NAME} em {DEVICE}...")
-tts_model = TTS(MODEL_NAME).to(DEVICE)
-print("[NEXO VOICE] Modelo pronto para sintetizar qualquer frase com sua voz!")
+def _convert_to_prompt_wav(src_path: Path, dst_wav: Path, duration_sec: float = 13.05) -> Path:
+    ffmpeg = _get_ffmpeg()
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-i", str(src_path),
+            "-ss", "0", "-t", str(duration_sec),
+            "-ar", "48000", "-ac", "2", str(dst_wav),
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return dst_wav
+
+
+def _waveform_to_wav_bytes(waveform: np.ndarray, sample_rate: int) -> bytes:
+    audio = np.asarray(waveform, dtype=np.float32)
+    if audio.ndim == 1:
+        audio = audio.reshape(-1, 1)
+    clipped = np.clip(audio, -1.0, 1.0)
+    pcm16 = np.round(clipped * 32767.0).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wf:
+        wf.setnchannels(int(pcm16.shape[1]))
+        wf.setsampwidth(2)
+        wf.setframerate(int(sample_rate))
+        wf.writeframes(pcm16.tobytes())
+    return buf.getvalue()
+
+
+_ensure_engine_present()
+sys.path.insert(0, str(ENGINE_DIR))
+from onnx_tts_runtime import (  # noqa: E402
+    OnnxTtsRuntime,
+    _concat_waveforms,
+    _download_default_browser_onnx_assets,
+    ensure_browser_onnx_model_dir,
+)
+
+if not (MODELS_DIR / "MOSS-TTS-Nano-100M-ONNX" / "browser_poc_manifest.json").exists():
+    _download_default_browser_onnx_assets(MODELS_DIR)
+
+RESOLVED_MODEL_DIR = ensure_browser_onnx_model_dir(MODELS_DIR)
+print(f"[NEXO VOICE] Carregando MOSS-TTS-Nano ONNX (threads={CPU_THREADS})...")
+TTS_RUNTIME = OnnxTtsRuntime(
+    model_dir=RESOLVED_MODEL_DIR,
+    thread_count=CPU_THREADS,
+    max_new_frames=MAX_NEW_FRAMES,
+    execution_provider="cpu",
+)
+SAMPLE_RATE = int(TTS_RUNTIME.codec_meta["codec_config"]["sample_rate"])
+CHANNELS = int(TTS_RUNTIME.codec_meta["codec_config"]["channels"])
+
+DEFAULT_SAMPLE_PATH = _find_default_sample()
+DEFAULT_PROMPT_CODES: list[list[int]] | None = None
+PROMPT_CODE_CACHE: dict[str, list[list[int]]] = {}
+SYNTH_LOCK = threading.Lock()
+
+if DEFAULT_SAMPLE_PATH is not None:
+    if not PROMPT_CACHE_WAV.exists():
+        _convert_to_prompt_wav(DEFAULT_SAMPLE_PATH, PROMPT_CACHE_WAV, duration_sec=13.05)
+    t_enc = time.perf_counter()
+    DEFAULT_PROMPT_CODES = TTS_RUNTIME.encode_reference_audio(PROMPT_CACHE_WAV)
+    print(
+        f"[NEXO VOICE] Voz fixa '{DEFAULT_SAMPLE_PATH.name}' pre-codificada "
+        f"({len(DEFAULT_PROMPT_CODES)} frames) em {time.perf_counter() - t_enc:.2f}s!"
+    )
+else:
+    print("[NEXO VOICE] Aviso: nenhuma amostra voz_base.mp3 encontrada; usando voz embutida ate envio de amostra.")
+
+
+app = FastAPI(title="AZIMUTE NEXO VOICE (MOSS-TTS-Nano ONNX)")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TtsRequest(BaseModel):
+    text: str
+    language: str = "pt"
+    speed: float = 1.0
+    sampleDataUrl: str | None = None
+
+
+class OpenAiSpeechRequest(BaseModel):
+    input: str
+    model: str = "moss-tts-nano"
+    voice: str = "nexo-jarvis"
+    response_format: str = "wav"
+    speed: float = 1.0
+
+
+def _resolve_custom_prompt_codes(sample_data_url: str | None) -> list[list[int]] | None:
+    if not sample_data_url or "," not in sample_data_url:
+        return DEFAULT_PROMPT_CODES
+    key = hashlib.sha256(sample_data_url.encode("utf-8")).hexdigest()[:24]
+    cached = PROMPT_CODE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    try:
+        header, raw_b64 = sample_data_url.split(",", 1)
+        ext = ".mp3"
+        if "wav" in header:
+            ext = ".wav"
+        elif "ogg" in header:
+            ext = ".ogg"
+        elif "mp4" in header or "m4a" in header:
+            ext = ".m4a"
+        audio_bytes = base64.b64decode(raw_b64)
+        if len(audio_bytes) < 512:
+            return DEFAULT_PROMPT_CODES
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as src_tmp:
+            src_tmp.write(audio_bytes)
+            src_name = src_tmp.name
+        wav_name = src_name + ".prompt.wav"
+        try:
+            _convert_to_prompt_wav(Path(src_name), Path(wav_name), duration_sec=13.05)
+            codes = TTS_RUNTIME.encode_reference_audio(Path(wav_name))
+            PROMPT_CODE_CACHE[key] = codes
+            return codes
+        finally:
+            for p in (src_name, wav_name):
+                if os.path.exists(p):
+                    os.unlink(p)
+    except Exception:
+        return DEFAULT_PROMPT_CODES
+
+
+def _prepare_spoken_portuguese(text: str) -> str:
+    s = " ".join(str(text or "").strip().split())
+    if not s:
+        return ""
+    s = re.sub(r"\bNEXO\b", "Nexo", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bAZIMUTE\b", "Azimute", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bQTH\b", "localização atual", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bAPH\b", "socorro médico", s, flags=re.IGNORECASE)
+    if s[-1].isalnum():
+        s += "."
+    return s
+
+
+def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> bytes:
+    clean_text = _prepare_spoken_portuguese(text)
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Campo 'text' obrigatorio")
+
+    with SYNTH_LOCK:
+        codes = _resolve_custom_prompt_codes(sample_data_url)
+        if codes is None:
+            codes = TTS_RUNTIME.resolve_prompt_audio_codes(voice=None, prompt_audio_path=None)
+
+        gen_def = TTS_RUNTIME.manifest.get("generation_defaults", {})
+        gen_def["audio_temperature"] = 0.55
+        gen_def["text_temperature"] = 0.7
+
+        prepared = TTS_RUNTIME.prepare_synthesis_text(
+            text=clean_text,
+            voice="",
+            enable_wetext=False,
+            enable_normalize_tts_text=True,
+        )
+        prepared_text = str(prepared["text"])
+        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=75)
+        waveforms: list[np.ndarray] = []
+        for idx, chunk_text in enumerate(chunks):
+            est_frames = min(MAX_NEW_FRAMES, max(45, int(len(chunk_text.split()) * 14 + 28)))
+            gen_def["max_new_frames"] = est_frames
+            chunk_res = TTS_RUNTIME.synthesize_single_chunk(
+                text=chunk_text,
+                prompt_audio_codes=codes,
+                streaming=False,
+            )
+            waveforms.append(np.asarray(chunk_res["waveform"], dtype=np.float32))
+            if idx < len(chunks) - 1:
+                pause_s = TTS_RUNTIME.estimate_voice_clone_inter_chunk_pause_seconds(chunk_text)
+                pause_samples = max(0, int(round(SAMPLE_RATE * pause_s)))
+                if pause_samples > 0:
+                    waveforms.append(np.zeros((pause_samples, CHANNELS), dtype=np.float32))
+        merged = _concat_waveforms(waveforms)
+        return _waveform_to_wav_bytes(merged, SAMPLE_RATE)
 
 
 @app.get("/")
-def index():
-    sample = find_default_sample()
-    return jsonify({
-        "service": "AZIMUTE NEXO VOICE (XTTS-v2)",
+def index() -> JSONResponse:
+    return JSONResponse({
+        "service": "AZIMUTE NEXO VOICE (MOSS-TTS-Nano 100M ONNX)",
         "status": "ready",
-        "endpoints": ["/health", "/tts"],
-        "defaultSample": sample.name if sample else None
+        "endpoints": ["/health", "/tts", "/v1/audio/speech"],
+        "defaultSample": DEFAULT_SAMPLE_PATH.name if DEFAULT_SAMPLE_PATH else None,
+        "cachedPromptFrames": len(DEFAULT_PROMPT_CODES) if DEFAULT_PROMPT_CODES else 0,
     })
 
 
 @app.get("/health")
-def health():
-    sample = find_default_sample()
-    return jsonify({
+def health() -> JSONResponse:
+    return JSONResponse({
         "ok": True,
-        "model": MODEL_NAME,
-        "defaultSampleExists": sample is not None,
-        "defaultSampleName": sample.name if sample else None
+        "engine": "MOSS-TTS-Nano-100M-ONNX",
+        "language": "pt",
+        "defaultSampleExists": DEFAULT_SAMPLE_PATH is not None,
+        "defaultSampleName": DEFAULT_SAMPLE_PATH.name if DEFAULT_SAMPLE_PATH else None,
+        "cachedPromptFrames": len(DEFAULT_PROMPT_CODES) if DEFAULT_PROMPT_CODES else 0,
     })
 
 
 @app.post("/tts")
-def synthesize():
-    data = request.get_json(silent=True) or {}
-    text = str(data.get("text") or "").strip()
-    if not text:
-        return jsonify({"error": "Campo 'text' obrigatorio"}), 400
-    language = str(data.get("language") or "pt").strip() or "pt"
-    speed = float(data.get("speed") or 1.0)
-
-    sample_path = None
-    temp_sample_file = None
-    data_url = data.get("sampleDataUrl")
-    if isinstance(data_url, str) and "," in data_url:
-        try:
-            header, raw_b64 = data_url.split(",", 1)
-            ext = ".mp3"
-            if "wav" in header:
-                ext = ".wav"
-            elif "ogg" in header:
-                ext = ".ogg"
-            elif "mp4" in header or "m4a" in header:
-                ext = ".m4a"
-            audio_bytes = base64.b64decode(raw_b64)
-            tmp = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
-            tmp.write(audio_bytes)
-            tmp.close()
-            temp_sample_file = tmp.name
-            sample_path = temp_sample_file
-        except Exception:
-            sample_path = None
-
-    if not sample_path:
-        default_sample = find_default_sample()
-        if default_sample is not None:
-            sample_path = str(default_sample)
-        else:
-            return jsonify({"error": "Envie 'sampleDataUrl' pelo AZIMUTE ou coloque 'voz_base.mp3' / 'AUDIO JARVIS 21 FALAS.mp3' nesta pasta."}), 400
-
-    out_tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
-    out_tmp.close()
-    try:
-        tts_model.tts_to_file(
-            text=text,
-            speaker_wav=sample_path,
-            language=language,
-            speed=speed,
-            file_path=out_tmp.name
-        )
-        with open(out_tmp.name, "rb") as fh:
-            buf = io.BytesIO(fh.read())
-        buf.seek(0)
-        return send_file(buf, mimetype="audio/wav")
-    finally:
-        if os.path.exists(out_tmp.name):
-            os.unlink(out_tmp.name)
-        if temp_sample_file and os.path.exists(temp_sample_file):
-            os.unlink(temp_sample_file)
+def synthesize_tts(req: TtsRequest) -> Response:
+    wav_bytes = _synthesize_wav_bytes(req.text, req.sampleDataUrl)
+    return Response(content=wav_bytes, media_type="audio/wav")
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "7860")))
+@app.post("/v1/audio/speech")
+def synthesize_openai_compat(req: OpenAiSpeechRequest) -> Response:
+    wav_bytes = _synthesize_wav_bytes(req.input, None)
+    return Response(content=wav_bytes, media_type="audio/wav")

@@ -10,7 +10,7 @@ const wwwDir = path.join(root, 'www');
 function walkJs(dir) {
   const out = [];
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === '.git' || ent.name === 'node_modules' || ent.name === 'data' || ent.name === 'android') continue;
+    if (ent.name === '.git' || ent.name === 'node_modules' || ent.name === 'data' || ent.name === 'android' || ent.name === '.venv' || ent.name === 'engine' || ent.name === 'models') continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) out.push(...walkJs(full));
     else if (ent.isFile() && (ent.name.endsWith('.js') || ent.name.endsWith('.mjs'))) out.push(full);
@@ -63,7 +63,8 @@ const lazyAssets = [
   './js/modules/comms/ptt-worklet.js',
   './js/modules/voice/voice-tactical.js',
   './js/map/pmtiles-adapter.js',
-  './js/core/az-crypto.js'
+  './js/core/az-crypto.js',
+  './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'
 ];
 for (const ref of lazyAssets) {
   const diskPath = path.join(wwwDir, ref.slice(2));

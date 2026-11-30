@@ -33,6 +33,7 @@ const mime = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg',
   '.webmanifest': 'application/manifest+json'
 };
 
@@ -754,6 +755,11 @@ try {
       orbBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
     }
     const nexoTabVisibleOk = !document.getElementById('view-nexo')?.classList.contains('hidden');
+    const voiceFixedDefaultsOk = Boolean(
+      document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
+      document.getElementById('azVoiceAutoNexoChk')?.checked === true
+    );
+    window.AzVoiceTactical?.setCloneConfig({ autoReplyNexo: false });
     const nPromptInp = document.getElementById('nexoCentralPromptInput');
     if (nPromptInp) nPromptInp.value = 'Onde fica o mapa dos estadios?';
     document.getElementById('nexoCentralSendBtn')?.click();
@@ -821,6 +827,7 @@ try {
       document.getElementById('azVoiceCloneEndpointInput') === null &&
       aiPanelOpenOk &&
       aiDiagUiOk &&
+      voiceFixedDefaultsOk &&
       nexoConnectAiButtonOk &&
       document.getElementById('azAiGeminiKeyInp') &&
       document.getElementById('azAiOpenAiKeyInp') &&

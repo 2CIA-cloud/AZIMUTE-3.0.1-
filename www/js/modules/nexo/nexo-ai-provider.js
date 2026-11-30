@@ -117,6 +117,7 @@
     const cfg = cfgInput || loadConfig();
     if (cfg.elevenKey && cfg.elevenVoiceId) return "elevenlabs";
     if (cfg.openaiKey) return "openai_tts";
+    if (cfg.geminiKey) return "gemini_tts";
     return "local";
   }
 
@@ -242,6 +243,46 @@
         }
       } catch (_) {
         if (t2) clearTimeout(t2);
+      }
+    }
+
+    if (cfg.geminiKey) {
+      const ttsModels = ["gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+      for (let ti = 0; ti < ttsModels.length; ti++) {
+        const ctrl3 = typeof global.AbortController === "function" ? new global.AbortController() : null;
+        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 9500) : null;
+        try {
+          const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + ttsModels[ti] + ":generateContent", {
+            method: "POST",
+            signal: ctrl3 ? ctrl3.signal : undefined,
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": cfg.geminiKey
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: sentence }] }],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: "Charon" }
+                  }
+                }
+              }
+            })
+          });
+          if (t3) clearTimeout(t3);
+          if (resp && resp.ok) {
+            const j = await resp.json().catch(function () { return {}; });
+            const inl = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].inlineData;
+            if (inl && inl.data) {
+              const blob = dataUrlToBlob("data:" + (inl.mimeType || "audio/wav") + ";base64," + inl.data);
+              if (blob && blob.size > 256) return { url: URL.createObjectURL(blob), blob: blob, engine: "gemini_tts" };
+            }
+          }
+        } catch (_) {
+          if (t3) clearTimeout(t3);
+        }
       }
     }
 
