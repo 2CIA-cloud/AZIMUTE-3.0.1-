@@ -19,6 +19,7 @@ function makeStorage() {
   };
 }
 
+const spokenTexts = [];
 const sandbox = {
   console,
   Date,
@@ -40,6 +41,21 @@ const sandbox = {
   TextDecoder,
   TextEncoder,
   navigator: { onLine: true },
+  SpeechSynthesisUtterance: function (text) {
+    this.text = String(text || '');
+    this.lang = 'pt-BR';
+    this.rate = 1;
+    this.pitch = 1;
+    this.volume = 1;
+  },
+  speechSynthesis: {
+    getVoices: () => [{ lang: 'pt-BR', name: 'Luciana Natural', default: true }],
+    cancel: () => {},
+    speak: (u) => {
+      spokenTexts.push(u.text);
+      if (typeof u.onend === 'function') setTimeout(() => u.onend(), 0);
+    }
+  },
   btoa: s => Buffer.from(s, 'binary').toString('base64'),
   atob: s => Buffer.from(s, 'base64').toString('binary'),
   crypto: webcrypto,
@@ -55,7 +71,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -470,6 +486,7 @@ const qthSvcJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/
 assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('BAIRRO: '));
 
 // 13) DESLOCAMENTO additive trip planner (BH -> Juiz de Fora offline + NEXO + NEXO VOZ)
+const prevVoiceTactical = sandbox.AzVoiceTactical;
 const spokenLines = [];
 sandbox.AzVoiceTactical = { speakTts: txt => spokenLines.push(txt) };
 const deslocPlan = await sandbox.AzDeslocamento.planTrip({ origin: 'Belo Horizonte', dest: 'Juiz de Fora', kmPerLiter: 10, forceOffline: true });
@@ -485,6 +502,7 @@ const midFixLon = (-43.9386 + -43.3503) / 2;
 const prog = sandbox.AzDeslocamento.updateTripProgressFromFix({ lat: midFixLat, lng: midFixLon });
 assert(prog && prog.percent >= 45 && prog.percent <= 55, 'Expected ~50% midpoint progress, got ' + JSON.stringify(prog));
 sandbox.AzDeslocamento.stopActiveTrip();
+sandbox.AzVoiceTactical = prevVoiceTactical;
 
 // 14) NEXO WEB (ENTREGA 1): Prompt Bridge, JSON+Text parser, Dupla Analise & Scoped History
 let nexoMissionEv = null;
@@ -634,6 +652,51 @@ assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').start
 sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; Pixel 8)';
 assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('google.navigation:q=-19.924200,-43.931700'));
 
+// 18) NEXO Catalog, Orchestrator, Copilot Toggle & Dynamic Voice Cloning Config + Sentence Fallback
+const catHits = sandbox.AzCatalog.findTools('mapa dos estadios mineirao');
+assert(catHits.length >= 1 && catHits[0].id === 'estadios', 'Catalog must rank estadios first');
+let openedView = '';
+sandbox.showView = v => { openedView = v; };
+assert.strictEqual(sandbox.AzCatalog.openToolById('estadios'), true);
+assert.strictEqual(openedView, 'estadios');
+
+const orchCatalog = await sandbox.AzNexoOrchestrator.interpretAndExecute('Onde fica o mapa dos estadios?');
+assert.strictEqual(orchCatalog.intent, 'catalog_help');
+assert(orchCatalog.confirmed.some(c => c.includes('Unidades')), 'Catalog help must cite Unidades');
+
+const orchTrip = await sandbox.AzNexoOrchestrator.interpretAndExecute('Vou viajar para Juiz de Fora');
+assert.strictEqual(orchTrip.intent, 'deslocamento');
+assert(orchTrip.confirmed.some(c => c.includes('km')), 'Deslocamento intent must calculate trip distance');
+
+const orchHosp = await sandbox.AzNexoOrchestrator.interpretAndExecute('Preciso de hospital agora');
+assert.strictEqual(orchHosp.intent, 'hospital');
+
+assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(true), true);
+assert.strictEqual(sandbox.AzNexoOrchestrator.isCopilotEnabled(), true);
+assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(false), false);
+
+assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
+const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpoint: 'http://127.0.0.1:8765/tts', autoNexo: true });
+assert.strictEqual(cloneCfg.enabled, true);
+assert.strictEqual(sandbox.AzVoiceTactical.getCloneConfig().endpoint, 'http://127.0.0.1:8765/tts');
+const sampleSaved = await sandbox.AzVoiceTactical.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAwABAg==', 'AUDIO_21S.mp3');
+assert(sampleSaved && sampleSaved.sampleName === 'AUDIO_21S.mp3', 'Voice sample metadata must persist in AzIdb');
+const sampleLoaded = await sandbox.AzVoiceTactical.getSavedVoiceSample();
+assert(sampleLoaded && sampleLoaded.dataUrl.startsWith('data:audio/mpeg;base64,'));
+// Force local calibrated TTS fallback (without neural server) and sentence-streaming fallback when endpoint unreachable
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: false });
+spokenTexts.length = 0;
+await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Rota livre.');
+assert.strictEqual(spokenTexts.length, 1, 'speakDynamic local fallback must speak text');
+sandbox.fetch = async () => ({ ok: false, status: 503 });
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpoint: 'http://127.0.0.1:8765/tts' });
+spokenTexts.length = 0;
+await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Rota livre.');
+assert.strictEqual(spokenTexts.length, 2, 'speakDynamic cloned mode must split into sentences and fall back cleanly per sentence');
+await sandbox.AzVoiceTactical.clearVoiceProfile();
+const clearedSample = await sandbox.AzVoiceTactical.getSavedVoiceSample();
+assert(!clearedSample || clearedSample.cleared === true || !clearedSample.dataUrl, 'Cleared voice profile must remove audio data');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -646,6 +709,7 @@ console.log(JSON.stringify({
   shakeHospitalAction: shakeRoutes[0].label,
   deslocamentoTripKm: deslocPlan.plan.value.routes[0].distanceKm,
   nexoWebMission: { id: missionJf.id, city: missionJf.city, pins: missionJf.pins.length, consensos: missionJf.comparison.consensos.length },
+  nexoOrchestratorAndVoice: { catalogTop: catHits[0].id, intents: [orchCatalog.intent, orchTrip.intent, orchHosp.intent], voiceVer: sandbox.AzVoiceTactical.version, sentencesSpoken: spokenTexts.length },
   pttLetterGuard: 'PASS',
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },

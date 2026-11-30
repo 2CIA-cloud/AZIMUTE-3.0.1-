@@ -192,6 +192,7 @@
             <div id="topNavLinks">
                 <button id="nav-btn-home"></button>
                 <button id="nav-btn-regioes"></button>
+                <button id="nav-btn-nexo"></button>
                 <button id="nav-btn-saude"></button>
                 <button id="nav-btn-rpas"></button>
                 <button id="nav-btn-atalhos"></button>
@@ -303,8 +304,20 @@
                         <i data-lucide="folder" class="w-3.5 h-3.5 text-pmmg-khaki shrink-0"></i>
                         <span class="truncate">Especializadas</span>
                     </button>
+
+                    <!-- Subpasta 4: Estádios (movido para dentro de Unidades) -->
+                    <button type="button" onclick="showView('estadios')" id="pcsb-sub-estadios" class="w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all">
+                        <i data-lucide="trophy" class="w-3.5 h-3.5 text-pmmg-khaki shrink-0"></i>
+                        <span class="truncate">Estádios • BH</span>
+                    </button>
                 </div>
             </div>
+
+            <!-- 2B. NEXO (COPILOTO INTELIGENTE & VOZ) -->
+            <button type="button" onclick="showView('nexo')" id="pcsb-btn-nexo" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="NEXO • Copiloto">
+                <i data-lucide="cpu" class="w-4 h-4 shrink-0 text-pmmg-gold"></i>
+                <span class="pc-sb-label truncate">NEXO</span>
+            </button>
 
             <!-- 3. APH/SAÚDE -->
             <button type="button" onclick="showView('saude')" id="pcsb-btn-saude" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="APH">
@@ -332,12 +345,6 @@
             <button type="button" onclick="showView('gps')" id="pcsb-btn-gps" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Mapa">
                 <i data-lucide="locate-fixed" class="w-4 h-4 shrink-0"></i>
                 <span class="pc-sb-label truncate">Mapa</span>
-            </button>
-
-            <!-- 7. Estádios -->
-            <button type="button" onclick="showView('estadios')" id="pcsb-btn-estadios" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Estádios • BH">
-                <i data-lucide="trophy" class="w-4 h-4 shrink-0"></i>
-                <span class="pc-sb-label truncate">Estádios</span>
             </button>
 
             <!-- 8. Configurações -->
@@ -1317,13 +1324,29 @@
             </div>
         </section>
 
-        <!-- ================= VIEW 1: HOME (PAINEL INICIAL) ================= -->
-        <section id="view-home" class="azimute-active-view flex flex-col gap-4">
+        <!-- ================= VIEW 1: HOME (PAINEL INICIAL • /ui-ux LIMPO SEM REPETICAO) ================= -->
+        <section id="view-home" class="azimute-active-view flex flex-col gap-3.5">
             <!-- SLOT DINÂMICO DA CAIXA DE PESQUISA NA TELA INICIAL -->
             <div id="homeSearchBlockSlot" class="max-w-7xl w-full mx-auto"></div>
 
-            <!-- 1. SEÇÃO "ACESSO RÁPIDO" (POSICIONADA ACIMA DE APOIO MAIS PRÓXIMO + MODO PERSONALIZAR COM LOCALSTORAGE) -->
-            <div id="homeQuickAccessSection" class="max-w-7xl mx-auto space-y-2.5">
+            <!-- 0. PORTA DE ENTRADA COPILOTO NEXO (CONTEXTUAL) -->
+            <div id="homeNexoEntryCard" class="max-w-7xl w-full mx-auto bg-[#161616] border border-[#C5A869]/55 rounded-2xl p-3 sm:p-3.5 space-y-2 shadow-lg">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">NEXO • COPILOTO INTELIGENTE</span>
+                        <strong class="text-xs sm:text-sm text-[#F2F0EA]">O que deseja consultar ou planejar agora?</strong>
+                    </div>
+                    <button type="button" onclick="showView('nexo')" class="px-3 py-2 min-h-[38px] rounded-xl bg-[#0D0D0D] hover:bg-[#221E15] text-[#C5A869] border border-[#C5A869]/70 text-xs font-extrabold uppercase shrink-0 cursor-pointer transition-all">Abrir NEXO</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Planejar deslocamento')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Planejar Viagem</button>
+                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Onde fica o mapa dos estadios?')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Estadios e Portoes</button>
+                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Hospital mais proximo')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
+                </div>
+            </div>
+
+            <!-- 1. SEÇÃO "ACESSO RÁPIDO" (PADRAO: MAPA | REDS | IMEI | APH | ESTADIOS) -->
+            <div id="homeQuickAccessSection" class="max-w-7xl mx-auto space-y-2">
                 <div class="flex items-center justify-between px-1">
                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-pmmg-khaki">ACESSO RÁPIDO</span>
                     <button type="button" onclick="toggleQuickAccessCustomizer()" id="btnToggleQuickAccessCustomizer" class="px-2.5 py-1 rounded-lg bg-pmmg-dark hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-gold/40 hover:border-pmmg-gold text-[10px] font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm" title="Ativar/desativar atalhos e alterar a ordem de exibição">
@@ -1337,7 +1360,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
                         <div>
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-gold block">Personalizar Acesso Rápido</span>
-                            <p class="text-[11px] text-gray-400">Marque os itens que deseja exibir na Tela Início e use as setas para definir a ordem.</p>
+                            <p class="text-[11px] text-gray-300">Marque os itens que deseja exibir na Tela Início e use as setas para definir a ordem.</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="resetQuickAccessConfig()" class="px-2.5 py-1 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-gray-300 hover:text-white border border-pmmg-border text-[10px] font-bold transition-colors cursor-pointer">
@@ -1371,7 +1394,7 @@
                     <!-- 3º Consultar IMEI -->
                     <a href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="aspect-square sm:aspect-auto sm:py-3.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center p-2 text-center transition-all active:scale-95 cursor-pointer group shadow">
                         <i data-lucide="smartphone" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
-                        <span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">Consultar IMEI</span>
+                        <span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">IMEI</span>
                     </a>
 
                     <!-- 4º APH/SAÚDE -->
@@ -1380,30 +1403,32 @@
                         <span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">APH</span>
                     </button>
 
-                    <!-- 5º Drones -->
-                    <button type="button" onclick="showView('rpas')" class="aspect-square sm:aspect-auto sm:py-3.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center p-2 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform">
-                            <rect x="9" y="9" width="6" height="6" rx="1"/>
-                            <path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/>
-                            <circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/>
-                        </svg>
-                        <span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">Drones</span>
+                    <!-- 5º Estádios (Substitui Drones no padrão inicial; personalizável) -->
+                    <button type="button" onclick="showView('estadios')" class="aspect-square sm:aspect-auto sm:py-3.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center p-2 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="trophy" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
+                        <span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">Estádios</span>
                     </button>
                 </div>
             </div>
 
-            <!-- 2. FAIXA COMPACTA: APOIO MAIS PRÓXIMO (GPS) (POSICIONADA ABAIXO DE ACESSO RÁPIDO) -->
-            <div id="homeNearestSupportSection" style="margin-top: 1.35rem;" class="bg-pmmg-card border border-pmmg-khaki/50 rounded-2xl p-3 sm:p-3.5 shadow-xl max-w-7xl mx-auto space-y-2.5 mt-5">
+            <!-- 2. FAIXA ENXUTA: APOIO MAIS PRÓXIMO (GPS) — SEM REPETICAO DE REDE DO TOPO -->
+            <div id="homeNearestSupportSection" class="bg-pmmg-card border border-pmmg-khaki/45 rounded-2xl p-3 sm:p-3.5 shadow-xl max-w-7xl w-full mx-auto space-y-2.5">
                 <div class="flex items-center justify-between gap-2 border-b border-pmmg-border pb-1.5">
-                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-1.5">
-                        <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold"></i>Apoio Mais Próximo (GPS)
-                    </span>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-1.5">
+                            <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>Apoio Mais Próximo (GPS)
+                        </span>
+                        <div id="homeJurisdictionBanner" class="flex items-center gap-1.5 text-[10.5px] font-mono text-gray-300 mt-0.5 truncate">
+                            <span id="homeQuickArea" class="truncate">Setor em sincronização</span>
+                            <span id="homeQuickRadio" class="hidden"></span>
+                        </div>
+                    </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="toggleHomeQuickCommerceBar()" class="px-2 py-1 rounded-lg bg-pmmg-dark hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-gold/45 hover:border-pmmg-gold text-[10px] font-extrabold flex items-center gap-1 transition-all cursor-pointer" title="Cadastrar comércio ou serviço para busca rápida via GPS">
+                        <button type="button" onclick="toggleHomeQuickCommerceBar()" class="px-2 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-gold/45 hover:border-pmmg-gold text-[10px] font-extrabold flex items-center gap-1 transition-all cursor-pointer" title="Cadastrar comércio ou serviço para busca rápida via GPS">
                             <i data-lucide="plus" class="w-3 h-3 text-pmmg-gold"></i>
                             <span>Comércio</span>
                         </button>
-                        <button type="button" onclick="toggleHomeNearestSupportTools()" id="btnToggleNearestSupportTools" class="p-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-gold/40 hover:border-pmmg-gold transition-all cursor-pointer shrink-0" title="Ferramentas: Personalizar exibição e salvar endereços">
+                        <button type="button" onclick="toggleHomeNearestSupportTools()" id="btnToggleNearestSupportTools" class="p-2 rounded-lg bg-pmmg-dark hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-gold/40 hover:border-pmmg-gold transition-all cursor-pointer shrink-0" title="Ferramentas: Personalizar exibição e salvar endereços">
                             <i data-lucide="wrench" class="w-3.5 h-3.5 text-pmmg-gold"></i>
                         </button>
                     </div>
@@ -1495,14 +1520,6 @@
                         </div>
                         <div id="rastreamentoCategoriesManagerList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
                     </div>
-                </div>
-
-                <div id="homeJurisdictionBanner" class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki block">Unidade / Cia da Área (GPS)</span>
-                        <strong id="homeQuickArea" class="text-xs sm:text-sm font-mono font-extrabold text-white block truncate">Aguardando confirmação de bairro/GPS</strong>
-                    </div>
-                    <span id="homeQuickRadio" class="text-[10px] font-mono font-bold text-pmmg-gold bg-[#161616] px-2 py-1 rounded-lg border border-[#262626] shrink-0">Aguardando GPS</span>
                 </div>
 
                 <div id="homeNearestSupportCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -4828,6 +4845,80 @@
 
         </section>
 
+        <!-- ================= VIEW CENTRAL DO NEXO (ETAPA 2/3/4/7: COPILOTO POR INTENCAO + NEXO VOICE) ================= -->
+        <section id="view-nexo" class="hidden space-y-3.5">
+            <div class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2.5">
+                    <div>
+                        <span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">ETAPA CENTRAL • COPILOTO INTELIGENTE</span>
+                        <h2 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none mt-0.5">NEXO • Central de Comando</h2>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="if (window.azOpenNexoModal) window.azOpenNexoModal();" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/60 text-[10.5px] font-mono font-bold uppercase cursor-pointer">IA Ponte &amp; Pesquisas</button>
+                        <button type="button" id="nexoCentralClearBtn" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[10.5px] font-mono font-bold uppercase cursor-pointer">Limpar</button>
+                    </div>
+                </div>
+
+                <div id="nexoCentralHealthStrip" class="space-y-1.5"></div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-nexo-quick-ask="Vou viajar para Juiz de Fora, como esta o trajeto e clima?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Viagem &amp; Clima</button>
+                    <button type="button" data-nexo-quick-ask="Onde fica o mapa dos estadios?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Onde fica Estadios</button>
+                    <button type="button" data-nexo-quick-ask="Qual o hospital mais proximo?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
+                    <button type="button" data-nexo-quick-ask="Verificar vento e condicoes para drone" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Voo &amp; Drone</button>
+                </div>
+
+                <div id="nexoCentralChatFeed" class="space-y-2.5 max-h-[52vh] overflow-y-auto pr-0.5"></div>
+
+                <div class="flex items-center gap-2 pt-1 border-t border-pmmg-border">
+                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte onde esta uma ferramenta ou o que pretende fazer..." class="flex-1 min-w-0 px-3 py-2.5 min-h-[44px] bg-[#0D0D0D] text-xs text-white placeholder-gray-400 rounded-xl border border-[#C5A869]/60 focus:outline-none focus:border-[#C5A869]">
+                    <button type="button" id="nexoCentralMicBtn" class="px-3 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#C5A869] border border-[#C5A869]/55 text-xs font-mono font-bold uppercase cursor-pointer shrink-0">Falar</button>
+                    <button type="button" id="nexoCentralSendBtn" class="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#161616] hover:bg-[#221E15] text-[#C5A869] border border-[#C5A869] text-xs font-extrabold uppercase cursor-pointer shrink-0">Enviar</button>
+                </div>
+            </div>
+
+            <!-- PAINEL NEXO VOICE (VOZ CLONADA COM AMOSTRA 21S + STT + FALLBACK LOCAL) -->
+            <div class="bg-[#161616] border border-pmmg-border rounded-2xl p-3.5 sm:p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+                    <div>
+                        <span class="text-[10px] font-mono font-extrabold uppercase text-[#C5A869] block">NEXO VOICE • SINTESE E VOZ CLONADA</span>
+                        <span class="text-xs text-gray-300 block mt-0.5">Conecte seu audio base (~21s) a um servidor XTTS/ElevenLabs para essa voz falar qualquer texto novo, ou use o TTS local do aparelho.</span>
+                    </div>
+                </div>
+
+                <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-[#C5A869] bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5">
+                    Modo TTS Local Natural ativo. Anexe seu audio base (~21s) e informe o servidor XTTS para usar seu timbre exato.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="space-y-1">
+                        <label for="azVoiceCloneFileInput" class="text-[10px] font-bold uppercase text-gray-300 block">Amostra de Voz Salva (MP3/WAV ~21s)</label>
+                        <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="w-full text-[11px] text-gray-300 bg-[#0D0D0D] border border-pmmg-border rounded-xl p-2 cursor-pointer">
+                    </div>
+                    <div class="space-y-1">
+                        <label for="azVoiceCloneEndpointInput" class="text-[10px] font-bold uppercase text-gray-300 block">Servidor Neural XTTS / Ponte (/tts)</label>
+                        <input type="url" id="azVoiceCloneEndpointInput" placeholder="http://127.0.0.1:8765/tts" class="w-full px-3 py-2 bg-[#0D0D0D] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label for="azVoiceCloneEnabledChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span class="text-xs font-bold text-gray-200">Usar Voz Clonada (Endpoint Neural)</span>
+                        <input type="checkbox" id="azVoiceCloneEnabledChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
+                    </label>
+                    <label for="azVoiceAutoNexoChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span class="text-xs font-bold text-gray-200">Ler respostas do NEXO automaticamente</span>
+                        <input type="checkbox" id="azVoiceAutoNexoChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
+                    </label>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="azTestTtsVoiceBtn" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Voz Agora</button>
+                    <button type="button" id="azVoiceCloneClearBtn" class="px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-red-950/40 text-red-400 border border-red-500/40 text-xs font-mono font-bold uppercase cursor-pointer">Excluir Amostra &amp; Cache</button>
+                </div>
+            </div>
+        </section>
+
         <!-- ================= VIEW REGIÕES (AGRUPADOR ESCALÁVEL: 1ª REGIÃO, 2ª REGIÃO, 3ª REGIÃO...) ================= -->
         <section id="view-regioes" class="hidden space-y-3.5">
             <!-- Topo Compacto da Aba Unidades: Título padronizado + Botão compacto apenas com ícone da Lupa -->
@@ -4915,8 +5006,8 @@
                 </div>
             </div>
 
-            <!-- ABAIXO DA RMBH: ESPECIALIZADAS -->
-            <div class="grid grid-cols-1 gap-3.5">
+            <!-- ABAIXO DA RMBH: ESPECIALIZADAS + ESTADIOS E ARENAS -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <!-- ESPECIALIZADAS -->
                 <div onclick="showView('especializadas')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
                     <div class="space-y-1">
@@ -4929,6 +5020,22 @@
                     </div>
                     <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-khaki">
                         <span>10 Unidades</span>
+                        <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                </div>
+
+                <!-- ESTÁDIOS E ARENAS (MOVIDO PARA DENTRO DE UNIDADES) -->
+                <div id="unidadesCardEstadios" onclick="showView('estadios')" class="bg-pmmg-card p-4 rounded-xl border border-[#C5A869]/60 tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-[#C5A869] font-bold px-2 py-0.5 rounded border border-[#C5A869]/40 uppercase">Grandes Eventos • Setores</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-gold transition-colors"></i>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase font-bold tracking-wide leading-none pt-0.5">Estádios &amp; Arenas</h3>
+                        <p class="text-xs text-gray-400">Mineirão (34º BPM), Arena MRV e Independência com mapas em tela cheia</p>
+                    </div>
+                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-gold">
+                        <span>3 Arenas Offline</span>
                         <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                     </div>
                 </div>
@@ -7381,6 +7488,19 @@
                                 <button type="button" onclick="window.azToggleExternalNotificationsBlock && window.azToggleExternalNotificationsBlock(true, true)" class="px-2.5 py-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/60 text-[10px] font-mono font-bold uppercase cursor-pointer">Verificar Permissao Android</button>
                             </div>
                         </div>
+
+                        <label for="azChkNexoCopilot" class="bg-pmmg-black/80 hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Copiloto Flutuante NEXO (Atalho Opcional)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Exibe uma pilula discreta para abrir o NEXO e acompanhar resumos sem sair da aba atual.
+                                </span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azChkNexoCopilot" onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="sr-only peer">
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
                     </div>
                 </div>
 
@@ -7581,13 +7701,18 @@
                 <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Mapa</span>
             </button>
-            <!-- 4. APH/SAÚDE (Cruz Médica clássica fina e simétrica, seguindo o mesmo padrão de cor dos demais botões) -->
+            <!-- 4. NEXO (Aba Central do Copiloto Inteligente) -->
+            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="NEXO • Copiloto">
+                <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">NEXO</span>
+            </button>
+            <!-- 5. APH/SAÚDE (Cruz Médica clássica fina e simétrica, seguindo o mesmo padrão de cor dos demais botões) -->
             <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                 <span class="truncate">APH</span>
             </button>
-            <!-- 5. Estádios (Invertido com Saúde / APH) -->
-            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+            <!-- Estádios (Dentro de Unidades por padrão; personalizável para voltar ao rodapé se desejar) -->
+            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
                 <i data-lucide="trophy" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Estád.</span>
             </button>
@@ -9583,6 +9708,12 @@
   </div>
 </dialog>
 
+<div id="azNexoCopilotWidget" style="display:none;position:fixed;left:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:45;align-items:center;gap:8px;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(0,0,0,0.75);max-width:calc(100vw - 24px);">
+  <button type="button" onclick="showView('nexo')" style="background:none;border:none;color:#C5A869;font-family:monospace;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">NEXO</button>
+  <span id="azNexoCopilotSummaryTxt" onclick="showView('nexo')" style="color:#F2F0EA;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">Copiloto pronto</span>
+  <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(false)" aria-label="Ocultar copiloto" style="background:none;border:none;color:#B5B1A6;font-size:12px;cursor:pointer;padding:0 2px;">✕</button>
+</div>
+
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
@@ -9605,8 +9736,10 @@
     <script defer src="./js/modules/tac/tac-qr-sync.js"></script>
     <script defer src="./js/modules/tac/tac-kml-export.js"></script>
     <script defer src="./js/modules/nexo/nexo-engine.js"></script>
+    <script defer src="./js/modules/nexo/az-catalog.js"></script>
     <script defer src="./js/modules/deslocamento/deslocamento-engine.js"></script>
     <script defer src="./js/modules/nexo/nexo-central.js"></script>
+    <script defer src="./js/modules/nexo/nexo-orchestrator.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/drone-live-rx.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>

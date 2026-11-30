@@ -11,6 +11,279 @@
   const TTS_STORAGE_KEY = "az_tac_tts_voice_uri";
   const STEALTH_KEY = "az_stealth_silent_v1";
   const AUTO_QTH_KEY = "az_voice_auto_qth_v1";
+  const CLONE_CFG_KEY = "az_nexo_voice_clone_v1";
+  const AUTO_REPLY_NEXO_KEY = "az_nexo_voice_auto_reply_v1";
+  const CLONE_SAMPLE_IDB_KEY = "az_voice_clone_sample_v1";
+
+  function loadCloneConfig() {
+    const def = {
+      enabled: false,
+      endpointUrl: "http://127.0.0.1:8765/tts",
+      token: "",
+      sampleName: "",
+      pitch: 0.9,
+      rate: 0.98,
+      autoReplyNexo: false
+    };
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(CLONE_CFG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Object.assign(def, parsed || {});
+      }
+    } catch (_) {}
+    return def;
+  }
+
+  function saveCloneConfig(next) {
+    const merged = Object.assign(loadCloneConfig(), next || {});
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(CLONE_CFG_KEY, JSON.stringify(merged));
+        global.localStorage.setItem(AUTO_REPLY_NEXO_KEY, merged.autoReplyNexo ? "1" : "0");
+      }
+    } catch (_) {}
+    syncVoiceCloneUi();
+    return merged;
+  }
+
+  function simpleTextHash(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) {
+      h = ((h << 5) + h) ^ str.charCodeAt(i);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function splitIntoSentences(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const parts = clean.match(/[^.!?\n]+[.!?]?/g) || [clean];
+    return parts.map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  async function saveVoiceSampleFile(fileOrDataUrl, fileName) {
+    const dataUrl = String(fileOrDataUrl || "");
+    const cleanName = String(fileName || "voz_referencia_21s.mp3").trim();
+    if (global.AzIdb && typeof global.AzIdb.put === "function") {
+      try {
+        await global.AzIdb.put("packages", {
+          id: CLONE_SAMPLE_IDB_KEY,
+          type: "voice_sample",
+          name: cleanName,
+          dataUrl: dataUrl,
+          savedAt: Date.now()
+        });
+      } catch (_) {}
+    }
+    return saveCloneConfig({ sampleName: cleanName });
+  }
+
+  async function getSavedVoiceSample() {
+    if (!global.AzIdb || typeof global.AzIdb.get !== "function") return null;
+    try {
+      return await global.AzIdb.get("packages", CLONE_SAMPLE_IDB_KEY);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function clearVoiceProfile() {
+    saveCloneConfig({ enabled: false, sampleName: "", token: "", autoReplyNexo: false });
+    if (global.AzIdb && typeof global.AzIdb.getAll === "function" && typeof global.AzIdb.put === "function") {
+      try {
+        await global.AzIdb.put("packages", { id: CLONE_SAMPLE_IDB_KEY, type: "voice_sample", cleared: true, dataUrl: "" });
+      } catch (_) {}
+    }
+    syncVoiceCloneUi();
+    return { ok: true };
+  }
+
+  async function fetchClonedSentenceBlobUrl(sentence, cfg) {
+    const cacheId = "az_tts_cache_" + simpleTextHash(cfg.sampleName + "|" + sentence);
+    if (global.AzIdb && typeof global.AzIdb.get === "function") {
+      try {
+        const hit = await global.AzIdb.get("packages", cacheId);
+        if (hit && hit.dataUrl && hit.dataUrl.startsWith("data:audio")) {
+          return hit.dataUrl;
+        }
+      } catch (_) {}
+    }
+
+    if (!cfg.endpointUrl || typeof global.fetch !== "function") return null;
+    const sampleRec = await getSavedVoiceSample();
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 7000) : null;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
+      const resp = await global.fetch(cfg.endpointUrl, {
+        method: "POST",
+        headers: headers,
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          text: sentence,
+          language: "pt",
+          speed: Number(cfg.rate) || 1.0,
+          sampleName: cfg.sampleName || "AUDIO JARVIS 21 FALAS.mp3",
+          sampleDataUrl: sampleRec && sampleRec.dataUrl ? sampleRec.dataUrl : undefined
+        })
+      });
+      if (timer) clearTimeout(timer);
+      if (!resp || !resp.ok) return null;
+      const blob = await resp.blob();
+      if (!blob || blob.size < 256) return null;
+      const url = URL.createObjectURL(blob);
+      if (blob.size <= 350000 && typeof global.FileReader === "function" && global.AzIdb && typeof global.AzIdb.put === "function") {
+        try {
+          const fr = new global.FileReader();
+          fr.onload = function () {
+            if (typeof fr.result === "string") {
+              global.AzIdb.put("packages", { id: cacheId, type: "tts_cache", dataUrl: fr.result, savedAt: Date.now() }).catch(function () {});
+            }
+          };
+          fr.readAsDataURL(blob);
+        } catch (_) {}
+      }
+      return url;
+    } catch (_) {
+      if (timer) clearTimeout(timer);
+      return null;
+    }
+  }
+
+  function playAudioUrl(url) {
+    return new Promise(function (resolve) {
+      try {
+        const aud = new Audio(url);
+        jarvisController._activeAudio = aud;
+        aud.onended = function () {
+          if (url.startsWith("blob:")) try { URL.revokeObjectURL(url); } catch (_) {}
+          resolve(true);
+        };
+        aud.onerror = function () { resolve(false); };
+        const p = aud.play();
+        if (p && typeof p.catch === "function") p.catch(function () { resolve(false); });
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  function speakLocalFallbackPromise(text, cfg) {
+    return new Promise(function (resolve) {
+      if (speakNativeCapacitorTts(text)) {
+        setTimeout(resolve, Math.min(5000, Math.max(900, text.length * 65)));
+        return;
+      }
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        resolve();
+        return;
+      }
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        let uri = "";
+        try { uri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
+        const v = ttsVoices.find(function (item) { return item.voiceURI === uri; })
+          || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /daniel|felipe|google/i.test(v.name); })
+          || ttsVoices.find(function (v) { return /pt/i.test(v.lang); });
+        if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
+        u.rate = Number(cfg && cfg.rate) || 0.98;
+        u.pitch = Number(cfg && cfg.pitch) || 0.9;
+        u.onend = resolve;
+        u.onerror = resolve;
+        try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
+        window.speechSynthesis.speak(u);
+      } catch (_) {
+        resolve();
+      }
+    });
+  }
+
+  async function speakDynamic(rawText, opts) {
+    if (!rawText || isMutedNow()) return false;
+    const cfg = loadCloneConfig();
+    const text = jarvisController.toNatoPhonetic(String(rawText).trim());
+    const sentences = splitIntoSentences(text);
+    if (!sentences.length) return false;
+
+    jarvisController.stop(true);
+    jarvisController._pauseSecondarySounds();
+    jarvisController._isSpeaking = true;
+
+    try {
+      if (cfg.enabled && cfg.endpointUrl) {
+        let nextPromise = fetchClonedSentenceBlobUrl(sentences[0], cfg);
+        for (let i = 0; i < sentences.length; i++) {
+          if (isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) break;
+          const curUrl = await nextPromise;
+          if (i + 1 < sentences.length) {
+            nextPromise = fetchClonedSentenceBlobUrl(sentences[i + 1], cfg);
+          }
+          if (curUrl) {
+            const played = await playAudioUrl(curUrl);
+            if (!played) await speakLocalFallbackPromise(sentences[i], cfg);
+          } else {
+            await speakLocalFallbackPromise(sentences[i], cfg);
+          }
+        }
+      } else {
+        await speakLocalFallbackPromise(text, cfg);
+      }
+    } finally {
+      jarvisController._isSpeaking = false;
+      jarvisController._activeAudio = null;
+      jarvisController._resumeSecondarySoundsIfAllowed();
+    }
+    return true;
+  }
+
+  let activeRecognizer = null;
+  function startListening(cbs) {
+    const callbacks = cbs || {};
+    const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+    if (!SR) {
+      if (typeof callbacks.onError === "function") callbacks.onError("Reconhecimento de fala nao suportado neste navegador.");
+      return false;
+    }
+    try {
+      if (activeRecognizer) { try { activeRecognizer.abort(); } catch (_) {} }
+      const rec = new SR();
+      activeRecognizer = rec;
+      rec.lang = "pt-BR";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = function (ev) {
+        const transcript = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+        if (typeof callbacks.onResult === "function") callbacks.onResult(transcript);
+      };
+      rec.onerror = function (ev) {
+        if (typeof callbacks.onError === "function") callbacks.onError("Erro no microfone: " + ((ev && ev.error) || "desconhecido"));
+      };
+      rec.start();
+      return true;
+    } catch (e) {
+      if (typeof callbacks.onError === "function") callbacks.onError("Nao foi possivel iniciar microfone.");
+      return false;
+    }
+  }
+
+  function syncVoiceCloneUi() {
+    if (typeof document === "undefined") return;
+    const cfg = loadCloneConfig();
+    const chkEn = document.getElementById("azVoiceCloneEnabledChk");
+    const urlInp = document.getElementById("azVoiceCloneEndpointInput");
+    const chkAuto = document.getElementById("azVoiceAutoNexoChk");
+    const stEl = document.getElementById("azVoiceCloneStatusTxt");
+    if (chkEn) chkEn.checked = Boolean(cfg.enabled);
+    if (urlInp && !urlInp.matches(":focus")) urlInp.value = cfg.endpointUrl || "";
+    if (chkAuto) chkAuto.checked = Boolean(cfg.autoReplyNexo);
+    if (stEl) {
+      stEl.textContent = cfg.sampleName
+        ? ("Amostra vinculada: " + cfg.sampleName + (cfg.enabled ? " • Motor Neural Ativo" : " • Pronto (Ative endpoint para timbre clonado)"))
+        : "Modo TTS Local Natural ativo. Anexe seu audio base (~21s) e informe o servidor XTTS para usar seu timbre exato.";
+    }
+  }
 
   const JARVIS_NATO = {
     A: "Alfa", B: "Bravo", C: "Charlie", D: "Delta", E: "Eco", F: "Foxtrot", G: "Golf", H: "Hotel",
@@ -396,17 +669,73 @@
     if (testBtn && !testBtn._azVoiceBound) {
       testBtn._azVoiceBound = true;
       testBtn.addEventListener("click", function () {
-        speakReceivedTacticalText("Atenção, apoio solicitado. No visual.");
+        speakDynamic("Atencao operador. Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
       });
     }
+
+    const chkEn = document.getElementById("azVoiceCloneEnabledChk");
+    const urlInp = document.getElementById("azVoiceCloneEndpointInput");
+    const chkAuto = document.getElementById("azVoiceAutoNexoChk");
+    const fileInp = document.getElementById("azVoiceCloneFileInput");
+    const clearBtn = document.getElementById("azVoiceCloneClearBtn");
+    if (chkEn && !chkEn._azBound) {
+      chkEn._azBound = true;
+      chkEn.addEventListener("change", function () {
+        saveCloneConfig({ enabled: chkEn.checked, endpointUrl: urlInp ? urlInp.value.trim() : undefined });
+      });
+    }
+    if (urlInp && !urlInp._azBound) {
+      urlInp._azBound = true;
+      urlInp.addEventListener("change", function () {
+        saveCloneConfig({ endpointUrl: urlInp.value.trim() });
+      });
+    }
+    if (chkAuto && !chkAuto._azBound) {
+      chkAuto._azBound = true;
+      chkAuto.addEventListener("change", function () {
+        saveCloneConfig({ autoReplyNexo: chkAuto.checked });
+      });
+    }
+    if (fileInp && !fileInp._azBound) {
+      fileInp._azBound = true;
+      fileInp.addEventListener("change", function () {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f || typeof FileReader === "undefined") return;
+        const fr = new FileReader();
+        fr.onload = function () {
+          if (typeof fr.result === "string") {
+            saveVoiceSampleFile(fr.result, f.name).then(function () {
+              if (typeof global.showToast === "function") global.showToast("Amostra de voz salva localmente: " + f.name);
+            });
+          }
+        };
+        fr.readAsDataURL(f);
+      });
+    }
+    if (clearBtn && !clearBtn._azBound) {
+      clearBtn._azBound = true;
+      clearBtn.addEventListener("click", function () {
+        clearVoiceProfile().then(function () {
+          if (typeof global.showToast === "function") global.showToast("Perfil vocal e cache removidos.");
+        });
+      });
+    }
+    syncVoiceCloneUi();
   }
 
   global.AzVoiceJarvis = jarvisController;
   global.azSpeakTacticalText = speakReceivedTacticalText;
   global.AzVoiceTactical = {
-    version: "3.0.1",
+    version: "3.1.0",
     speak: jarvisController.speak.bind(jarvisController),
     speakTts: speakReceivedTacticalText,
+    speakDynamic: speakDynamic,
+    startListening: startListening,
+    getCloneConfig: loadCloneConfig,
+    setCloneConfig: saveCloneConfig,
+    saveVoiceSampleFile: saveVoiceSampleFile,
+    getSavedVoiceSample: getSavedVoiceSample,
+    clearVoiceProfile: clearVoiceProfile,
     stop: jarvisController.stop.bind(jarvisController),
     setRadioActive: jarvisController.setRadioActive.bind(jarvisController),
     isMuted: isMutedNow,

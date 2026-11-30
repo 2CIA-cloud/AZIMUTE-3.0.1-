@@ -9,7 +9,7 @@
     --az-bg-panel: #161616;
     --az-accent-gold: #C5A869;
     --az-text-main: #F2F0EA;
-    --az-text-muted: #9E9A8F;
+    --az-text-muted: #B5B1A6;
     --az-border-subtle: #2E2B24;
     --az-theme-accent: #C5A869;
 }
@@ -56,6 +56,16 @@ svg {
 :where(a, button, [role="button"], input, select):focus-visible {
     outline: 2px solid #C5A869;
     outline-offset: 2px;
+}
+
+/* Acessibilidade WCAG 2.2: respeitar preferencia por movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 /* Proibicao global de filtro de desfoque para manter 60fps */

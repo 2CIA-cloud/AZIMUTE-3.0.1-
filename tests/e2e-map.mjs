@@ -470,7 +470,7 @@ try {
     const cryptoCipher = await window.AzCrypto.encryptJson({ ok: true, num: 412 }, 'PMMG01');
     const cryptoDec = await window.AzCrypto.decryptJson(cryptoCipher, 'PMMG01');
     const cryptoOk = cryptoCipher.startsWith('az1:') && cryptoDec?.num === 412;
-    const voiceOk = window.AzVoiceTactical?.version === '3.0.1' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
+    const voiceOk = window.AzVoiceTactical?.version === '3.1.0' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
     const pmtilesOk = window.AzPmtiles?.version === '3.0.1' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
     window.azSetMapQualityMode('eco');
     const qualityEco = window.azGetMapQualityMode() === 'eco';
@@ -720,6 +720,52 @@ try {
       (document.getElementById('azCleanQthVal')?.textContent || '').startsWith('0 reg.')
     );
 
+    // Home UI/UX + Estadios inside Unidades + NEXO Central Tab + Copilot + NEXO Voice UI checks
+    const unidadesEstadiosOk = Boolean(document.querySelector('#view-regioes #unidadesCardEstadios'));
+    const bnavNexoBtn = document.getElementById('bnav-nexo');
+    const bnavEstBtn = document.getElementById('bnav-estadios');
+    const footerNexoSlotOk = Boolean(bnavNexoBtn && !bnavNexoBtn.classList.contains('hidden')) && Boolean(bnavEstBtn && bnavEstBtn.classList.contains('hidden'));
+    window.showView('estadios');
+    const estadiosHighlightsUnidadesOk = document.getElementById('bnav-regioes')?.classList.contains('bnav-active') === true;
+
+    window.showView('home');
+    window.renderQuickAccessGrid?.();
+    const qaLabels = Array.from(document.querySelectorAll('#homeQuickAccessGrid button')).map(b => (b.textContent || '').trim());
+    const homeQuickAccessOk = qaLabels.some(t => /Est[aá]dios/i.test(t)) && !qaLabels.some(t => /^Drones$/i.test(t));
+    const homeUiUxOk = Boolean(document.getElementById('homeNexoEntryCard')) && document.getElementById('homeQuickRadio')?.classList.contains('hidden') === true;
+
+    window.showView('nexo');
+    const nexoTabVisibleOk = !document.getElementById('view-nexo')?.classList.contains('hidden');
+    const nPromptInp = document.getElementById('nexoCentralPromptInput');
+    if (nPromptInp) nPromptInp.value = 'Onde fica o mapa dos estadios?';
+    document.getElementById('nexoCentralSendBtn')?.click();
+    let nexoOrchestratorReplyOk = false;
+    for (let i = 0; i < 15; i++) {
+      await new Promise(r => setTimeout(r, 40));
+      const feedTxt = document.getElementById('nexoCentralChatFeed')?.textContent || '';
+      if (feedTxt.includes('Confirmado') && feedTxt.includes('Unidades')) {
+        nexoOrchestratorReplyOk = true;
+        break;
+      }
+    }
+    window.AzNexoOrchestrator?.setCopilotEnabled(true);
+    window.showView('home');
+    const copilotShownOnHome = document.getElementById('azNexoCopilotWidget')?.style.display === 'flex';
+    window.AzNexoOrchestrator?.setCopilotEnabled(false);
+    const copilotHiddenAfterOff = document.getElementById('azNexoCopilotWidget')?.style.display === 'none';
+    window.AzNexoOrchestrator?.clearConversationLog();
+
+    const nexoVoiceUiOk = Boolean(
+      document.getElementById('azVoiceCloneFileInput') &&
+      document.getElementById('azVoiceCloneEndpointInput') &&
+      document.getElementById('azVoiceCloneEnabledChk') &&
+      document.getElementById('azVoiceAutoNexoChk') &&
+      document.getElementById('azTestTtsVoiceBtn')
+    );
+
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 120));
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -772,7 +818,16 @@ try {
       ajustesNewControlsOk,
       navMultiUrlIos,
       houseStartedOn,
-      cleanupOk
+      cleanupOk,
+      unidadesEstadiosOk,
+      footerNexoSlotOk,
+      estadiosHighlightsUnidadesOk,
+      homeQuickAccessOk,
+      homeUiUxOk,
+      nexoTabVisibleOk,
+      nexoOrchestratorReplyOk,
+      copilotToggleOk: copilotShownOnHome && copilotHiddenAfterOff,
+      nexoVoiceUiOk
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -810,6 +865,21 @@ try {
     navMultiUrlIos: feat.navMultiUrlIos,
     cleanupOk: feat.cleanupOk
   }));
+  assert.strictEqual(
+    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk,
+    true,
+    JSON.stringify({
+      unidadesEstadiosOk: feat.unidadesEstadiosOk,
+      footerNexoSlotOk: feat.footerNexoSlotOk,
+      estadiosHighlightsUnidadesOk: feat.estadiosHighlightsUnidadesOk,
+      homeQuickAccessOk: feat.homeQuickAccessOk,
+      homeUiUxOk: feat.homeUiUxOk,
+      nexoTabVisibleOk: feat.nexoTabVisibleOk,
+      nexoOrchestratorReplyOk: feat.nexoOrchestratorReplyOk,
+      copilotToggleOk: feat.copilotToggleOk,
+      nexoVoiceUiOk: feat.nexoVoiceUiOk
+    })
+  );
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

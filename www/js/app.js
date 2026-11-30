@@ -1683,10 +1683,11 @@
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
             { id: 'regioes', label: 'Unid.', icon: 'shield', defaultEnabled: true },
             { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
+            { id: 'nexo', label: 'NEXO', icon: 'cpu', defaultEnabled: true },
             { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
-            { id: 'estadios', label: 'Estád.', icon: 'trophy', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'folder', defaultEnabled: true },
-            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
+            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
+            { id: 'estadios', label: 'Estád.', icon: 'trophy', defaultEnabled: false }
         ];
 
         function getDefaultFooterButtonsConfig() {
@@ -1710,11 +1711,18 @@
                     enabled: Boolean(entry.enabled)
                 });
             });
+            const needsNexoMigration = !seen.has('nexo');
             AZIMUTE_FOOTER_NAV_CATALOG.forEach(c => {
                 if (!seen.has(c.id)) {
                     normalized.push({ id: c.id, enabled: c.defaultEnabled });
                 }
             });
+            if (needsNexoMigration) {
+                const estIdx = normalized.findIndex(x => x.id === 'estadios');
+                if (estIdx !== -1) normalized[estIdx].enabled = false;
+                const nxIdx = normalized.findIndex(x => x.id === 'nexo');
+                if (nxIdx !== -1) normalized[nxIdx].enabled = true;
+            }
 
             // Garante mínimo de 3 botões ativos e máximo de 7 botões ativos
             let activeCount = normalized.filter(x => x.enabled).length;
@@ -2699,9 +2707,18 @@
                 iconType: 'aph_svg'
             },
             {
+                id: 'estadios',
+                label: 'Estádios',
+                defaultEnabled: true,
+                type: 'action',
+                onClick: "showView('estadios')",
+                iconType: 'lucide',
+                icon: 'trophy'
+            },
+            {
                 id: 'drones',
                 label: 'Drones',
-                defaultEnabled: true,
+                defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('rpas')",
                 iconType: 'drone_svg'
@@ -2734,13 +2751,13 @@
                 icon: 'shield'
             },
             {
-                id: 'estadios',
-                label: 'Estádios',
+                id: 'nexo',
+                label: 'NEXO',
                 defaultEnabled: false,
                 type: 'action',
-                onClick: "showView('estadios')",
+                onClick: "showView('nexo')",
                 iconType: 'lucide',
-                icon: 'trophy'
+                icon: 'cpu'
             },
             {
                 id: 'ementario',
@@ -2822,6 +2839,20 @@
                         });
                     }
                 });
+
+                // Migracao unica: promove Estadios no lugar de Drones como padrao inicial (mantendo personalizacao manual posterior)
+                try {
+                    if (localStorage.getItem('az_qa_estadios_pref_v1') !== '1') {
+                        localStorage.setItem('az_qa_estadios_pref_v1', '1');
+                        const dEntry = merged.find(x => x.id === 'drones');
+                        const eEntry = merged.find(x => x.id === 'estadios');
+                        if (dEntry && eEntry && dEntry.enabled && !eEntry.enabled) {
+                            dEntry.enabled = false;
+                            eEntry.enabled = true;
+                            localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(merged));
+                        }
+                    }
+                } catch (_) {}
 
                 return merged;
             } catch (e) {
@@ -3010,6 +3041,7 @@
         function showView(viewId) {
             if (viewId === 'unidades') viewId = 'regioes';
             azimuteCurrentViewId = viewId;
+            window.azimuteCurrentViewId = viewId;
 if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
             if (typeof window.azimuteCloseSidebarTooltip === 'function') window.azimuteCloseSidebarTooltip();
             if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();
@@ -3050,7 +3082,7 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
                     searchContainer.style.setProperty('display', 'none', 'important');
                 }
             }
-            const views = ['home', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', 'gps', 'configuracoes'];
+            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', 'gps', 'configuracoes'];
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) {
@@ -3152,12 +3184,14 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
                 }, 30);
             }
 
-            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', 'skeleton', 'especializadas'].includes(viewId);
+            const footerHasEstadiosBtn = Boolean(document.getElementById('bnav-estadios') && !document.getElementById('bnav-estadios').classList.contains('hidden'));
+            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
 
             // Atualiza Barra de Navegação Superior (#topNavBar) com visual escuro/sóbrio e bordas finas em dourado/cáqui
             const topNavMap = {
                 home: 'nav-btn-home',
                 regioes: 'nav-btn-regioes',
+                nexo: 'nav-btn-nexo',
                 saude: 'nav-btn-saude',
                 rpas: 'nav-btn-rpas',
                 atalhos: 'nav-btn-atalhos',
@@ -3175,8 +3209,8 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
                     : 'px-3 py-1.5 rounded-md bg-pmmg-dark text-gray-400 border border-pmmg-border hover:text-gray-200 font-semibold flex items-center gap-1.5';
             });
 
-            // Atualiza o Menu Global Inferior de 7 Abas (Início, Regiões, Geolocalização, Estádios, Saúde/APH, Drones, Apoio) - Escuro/Sóbrio sem blocos chapados
-            ['home', 'regioes', 'gps', 'estadios', 'saude', 'atalhos', 'configuracoes'].forEach(id => {
+            // Atualiza o Menu Global Inferior de Abas (Início, Unid., Mapa, NEXO, APH, Funções, Ajustes [+ Estád. opcional])
+            ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
                 const isActive = (id === viewId) || (id === 'regioes' && isRegiaoSub);
@@ -3192,6 +3226,10 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
 
             if (viewId === 'home') {
                 if (activeBadge) activeBadge.classList.add('hidden');
+            } else if (viewId === 'nexo') {
+                if (activeBadge) activeBadge.classList.remove('hidden');
+                if (activeName) activeName.textContent = 'NEXO • Copiloto';
+                if (typeof window.azRefreshNexoCentralView === 'function') window.azRefreshNexoCentralView();
             } else if (isRegiaoSub) {
                 if (viewId === '18bpm') {
                     if (activeBadge) activeBadge.classList.remove('hidden');
@@ -3254,7 +3292,7 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
             }
 
             // Atualiza estado visual dos itens na Sidebar do Modo PC (#pcSidebar) - Escuro e sóbrio com linha fina dourada/cáqui
-            const pcItems = ['home', 'saude', 'rpas', 'atalhos', 'gps', 'estadios'];
+            const pcItems = ['home', 'nexo', 'saude', 'rpas', 'atalhos', 'gps', 'configuracoes'];
             pcItems.forEach(id => {
                 const btn = document.getElementById(`pcsb-btn-${id}`);
                 if (!btn) return;
@@ -3269,6 +3307,7 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
             const subRpm1 = document.getElementById('pcsb-sub-rpm1');
             const subRpm2 = document.getElementById('pcsb-sub-rpm2');
             const subEsp = document.getElementById('pcsb-sub-especializadas');
+            const subEst = document.getElementById('pcsb-sub-estadios');
 
             if (grpRegioes) {
                 grpRegioes.className = isRegiaoSub
@@ -3290,6 +3329,11 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
                     ? 'w-full px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
                     : 'w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
             }
+            if (subEst) {
+                subEst.className = (viewId === 'estadios')
+                    ? 'w-full px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
+                    : 'w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
+            }
 
             const sbActiveUnit = document.getElementById('pcSidebarActiveUnit');
             if (sbActiveUnit) {
@@ -3297,6 +3341,9 @@ if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate
             }
 
             window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.syncCopilotWidgetUi === 'function') {
+                window.AzNexoOrchestrator.syncCopilotWidgetUi();
+            }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 
