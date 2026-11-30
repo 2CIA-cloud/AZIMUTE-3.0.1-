@@ -392,12 +392,14 @@ try {
     Object.defineProperty(evRotateTest, 'absolute', { value: true });
     window.dispatchEvent(evRotateTest);
     await new Promise(r => setTimeout(r, 120));
-    m.jumpTo({ center: [-43.9386, -19.9191], bearing: 5 });
+    m.jumpTo({ center: [-43.965, -19.945], zoom: 13, bearing: 5 });
     await new Promise(r => setTimeout(r, 80));
     document.getElementById('azGeoCenterFab').click();
     const centerFabTriggeredPulse = Boolean(document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging'));
-    await new Promise(r => setTimeout(r, 620));
+    window.AzRuntime.gps.pushExternalFix({ latitude: -19.9178, longitude: -43.9372, accuracy: 12, speed: 1.5, heading: 65 });
+    await new Promise(r => setTimeout(r, 650));
     const bearingAfterBlueFab = m.getBearing();
+    const zoomAfterBlueFab = m.getZoom();
     document.getElementById('azOrbeRecenterBtn')?.click();
     const orbePing = document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging');
     document.getElementById('azGeoNorthBadge').click();
@@ -409,6 +411,7 @@ try {
       centeredLat: +centered.lat.toFixed(4),
       bearingCompass: +bearingCompass.toFixed(1),
       bearingAfterBlueFab: +bearingAfterBlueFab.toFixed(1),
+      zoomAfterBlueFab: +zoomAfterBlueFab.toFixed(2),
       centerFabTriggeredPulse,
       walkLat: +centerWalk.lat.toFixed(4),
       markerLat: +markerWalk.lat.toFixed(4),
@@ -425,6 +428,7 @@ try {
   assert.strictEqual(navCheck.centerFabTriggeredPulse, true, 'Center FAB should trigger Pulso sonar cycle as well');
   assert.strictEqual(navCheck.northBearing, 0);
   assert(Math.abs(navCheck.bearingAfterBlueFab - 95) < 30, `Blue center button failed to rotate map to facing direction: ${navCheck.bearingAfterBlueFab}`);
+  assert(navCheck.zoomAfterBlueFab >= 16.5, `Blue center button failed to zoom to cursor: ${navCheck.zoomAfterBlueFab}`);
 
   // 5) Dark theme + Satellite + Clusters + Optional layers + K9 + APH + Radio
   const feat = await evalJs(`(async () => {

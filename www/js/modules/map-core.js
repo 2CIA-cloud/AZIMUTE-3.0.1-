@@ -462,6 +462,9 @@ if (window.__azimuteGeoInitialized) {
   let headingUpMode = preferHeadingUp;
   let hasCompassReading = false;
   let pendingCenterRotateUntil = 0;
+  let compassPriorityUntil = 0;
+  let centerZoomFloorUntil = 0;
+  let centerZoomFloorVal = 16.8;
   let firstGpsFix = true;
   let localPoints = [];
 
@@ -823,7 +826,7 @@ if (window.__azimuteGeoInitialized) {
 
   function getTargetHeading(preferCompassOnFoot) {
     const compassVal = normalizeAngle(rawCompassHeading + getNativeScreenAngle() + getActiveCalibrationOffset());
-    if (preferCompassOnFoot && hasCompassReading && lastSpeed < 2.8) {
+    if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && hasCompassReading && lastSpeed < 2.8) {
       return compassVal;
     }
     if (isMovingCourseActive()) {
@@ -2442,6 +2445,8 @@ if (window.__azimuteGeoInitialized) {
   });
 
   if (centerFab) {
+    centerFab.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+    centerFab.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
     centerFab.addEventListener("click", (e) => {
       e.stopPropagation();
       centerFab.classList.add("is-pulse");
@@ -2506,21 +2511,24 @@ if (window.__azimuteGeoInitialized) {
     compassSamples = [];
     userTouchPauseUntil = 0;
     handlingFreezeUntil = 0;
+    compassPriorityUntil = Date.now() + 3000;
     setHeadingLockState(false);
-    syncFromMainAzimuteGps(true);
 
     const tState = getTacState();
     const markerLngLat = gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null;
+    const syncedMain = readMainAzimuteGpsCoords();
     const myPos = tState.myPos || window.azimuteCurrentGps || null;
-    const operatorLngLat = lastPos
-      ? [lastPos[1], lastPos[0]]
-      : (markerLngLat
-        ? [markerLngLat.lng, markerLngLat.lat]
-        : (myPos && Number.isFinite(myPos.lat) && Number.isFinite(myPos.lng)
-          ? [myPos.lng, myPos.lat]
-          : (typeof azimuteLastGeoLat === "number" && typeof azimuteLastGeoLon === "number"
-            ? [azimuteLastGeoLon, azimuteLastGeoLat]
-            : null)));
+    const operatorLngLat = syncedMain
+      ? [syncedMain.longitude, syncedMain.latitude]
+      : (lastPos
+        ? [lastPos[1], lastPos[0]]
+        : (markerLngLat
+          ? [markerLngLat.lng, markerLngLat.lat]
+          : (myPos && Number.isFinite(myPos.lat) && Number.isFinite(myPos.lng)
+            ? [myPos.lng, myPos.lat]
+            : (typeof azimuteLastGeoLat === "number" && typeof azimuteLastGeoLon === "number"
+              ? [azimuteLastGeoLon, azimuteLastGeoLat]
+              : null))));
 
     const pullFreshGps = () => {
       if (window.AzRuntime && window.AzRuntime.gps) {
@@ -2552,8 +2560,12 @@ if (window.__azimuteGeoInitialized) {
     };
 
     if (operatorLngLat) {
-      if (!lastPos) lastPos = [operatorLngLat[1], operatorLngLat[0]];
-      if (!gpsMarker) setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
+      if (!lastPos || (syncedMain && (Math.abs(lastPos[0] - operatorLngLat[1]) > 0.00001 || Math.abs(lastPos[1] - operatorLngLat[0]) > 0.00001))) {
+        lastPos = [operatorLngLat[1], operatorLngLat[0]];
+        setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
+      } else if (!gpsMarker) {
+        setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
+      }
       triggerSmoothMarkerPulse();
       map.stop();
       safeMapResize();
@@ -2562,6 +2574,8 @@ if (window.__azimuteGeoInitialized) {
       try { localStorage.setItem("az_geo_heading_up", "1"); } catch (_) {}
       headingUpMode = true;
       compassSamples = [];
+      centerZoomFloorVal = Math.max(map.getZoom(), 16.8);
+      centerZoomFloorUntil = Date.now() + 900;
       const rtCompass = window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.getLastHeading === "function"
         ? window.AzRuntime.compass.getLastHeading()
         : null;
@@ -2603,7 +2617,7 @@ if (window.__azimuteGeoInitialized) {
         updateDirectionalIcons(true);
         map.easeTo({
           center: operatorLngLat,
-          zoom: Math.max(map.getZoom(), 16.8),
+          zoom: centerZoomFloorVal,
           bearing: targetBearing,
           duration: 480,
           essential: true
@@ -2612,7 +2626,7 @@ if (window.__azimuteGeoInitialized) {
         pendingCenterRotateUntil = Date.now() + 3000;
         map.easeTo({
           center: operatorLngLat,
-          zoom: Math.max(map.getZoom(), 16.8),
+          zoom: centerZoomFloorVal,
           duration: 420,
           essential: true
         });
@@ -2625,17 +2639,23 @@ if (window.__azimuteGeoInitialized) {
       if (statusEl) statusEl.textContent = "Buscando sinal GPS...";
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          preferHeadingUp = true;
+          headingUpMode = true;
+          compassPriorityUntil = Date.now() + 3000;
           handleIncomingGpsCoords(pos.coords, false);
           if (lastPos) {
+            fetchNearbyStreets(lastPos[0], lastPos[1], true);
             map.stop();
             safeMapResize();
             setFollowState(true);
+            const fallbackBearing = getTargetHeading(true);
             map.easeTo({
               center: [lastPos[1], lastPos[0]],
-              zoom: Math.max(map.getZoom(), 16.5),
+              zoom: Math.max(map.getZoom(), 16.8),
+              bearing: (hasCompassReading || isMovingCourseActive()) ? fallbackBearing : map.getBearing(),
               duration: 500,
               essential: true
-            });
+            }, { azInternalRotate: true });
           }
         },
         (err) => {
@@ -5249,6 +5269,9 @@ if (window.__azimuteGeoInitialized) {
           essential: true,
           easing: (t) => 1 - Math.pow(1 - t, 2)
         };
+        if (Date.now() < centerZoomFloorUntil) {
+          easeOpts.zoom = Math.max(map.getZoom(), centerZoomFloorVal);
+        }
         if (headingUpMode && (hasCompassReading || isMovingCourseActive())) {
           easeOpts.bearing = stableHeading;
         }
