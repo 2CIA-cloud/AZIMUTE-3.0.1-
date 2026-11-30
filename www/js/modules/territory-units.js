@@ -835,6 +835,7 @@
 
                             // Verifica esquina + numeral predial mais próximo em uma única consulta Overpass (raio ~55m)
                             let cornerRoad = null;
+                            let ovElements = null;
                             try {
                                 const ovCtrl = new AbortController();
                                 const ovTimer = setTimeout(() => ovCtrl.abort(), 3200);
@@ -844,8 +845,9 @@
                                 if (ovRes.ok) {
                                     const ovData = await ovRes.json();
                                     if (ovData && Array.isArray(ovData.elements)) {
+                                        ovElements = ovData.elements;
                                         const normPrimary = road.trim().toLowerCase();
-                                        for (const el of ovData.elements) {
+                                        for (const el of ovElements) {
                                             if (el.type === 'way' && el.tags && el.tags.highway && el.tags.name) {
                                                 const candidate = el.tags.name.trim();
                                                 if (candidate && candidate.toLowerCase() !== normPrimary) {
@@ -855,7 +857,7 @@
                                             }
                                         }
                                         if (!resolvedNumber && window.AzContracts && typeof window.AzContracts.pickHouseNumberFromOverpass === 'function') {
-                                            const picked = window.AzContracts.pickHouseNumberFromOverpass(ovData.elements, lat, lon, road);
+                                            const picked = window.AzContracts.pickHouseNumberFromOverpass(ovElements, lat, lon, road);
                                             if (picked && picked.number) {
                                                 resolvedNumber = picked.number;
                                                 numberKind = picked.kind || 'estimated';
@@ -866,91 +868,143 @@
                                 }
                             } catch (eCorner) {}
 
-                            if (window.AzContracts && typeof window.AzContracts.formatQthText === 'function') {
-                                azimuteLastStreet = window.AzContracts.formatQthText({
-                                    street: road,
-                                    number: resolvedNumber,
-                                    numberKind: numberKind,
-                                    corner: cornerRoad
-                                });
-                            } else {
-                                azimuteLastStreet = road + (resolvedNumber ? ', nº ' + resolvedNumber : '') + (cornerRoad ? ' / ' + cornerRoad : '');
+                            if (window.AzIdb && typeof window.AzIdb.recordOverpassAddressElements === 'function') {
+                                window.AzIdb.recordOverpassAddressElements(ovElements, road, suburb, city, {
+                                    lat: lat, lon: lon, street: road, number: resolvedNumber, suburb: suburb, city: city, corner: cornerRoad || ''
+                                }).catch(function () {});
                             }
 
-                            const subText = [suburb, city].filter(Boolean).join(' • ') + postcode;
-                            const fullAddress = subText ? (azimuteLastStreet + ' • ' + subText) : azimuteLastStreet;
-                            const timeStr = new Date().toLocaleString('pt-BR');
-
-                            if (window.AzContracts && window.AzRuntime && window.AzRuntime.events) {
-                                const trustedQth = window.AzContracts.createTrustedDatum({
-                                    value: {
-                                        street: road,
-                                        number: resolvedNumber || null,
-                                        numberKind: numberKind,
-                                        corner: cornerRoad || null,
-                                        suburb: suburb,
-                                        city: city,
-                                        postcode: postcode.trim(),
-                                        fullAddress: azimuteLastStreet,
-                                        lat: lat,
-                                        lon: lon,
-                                        acc: acc
-                                    },
-                                    source: qthSource,
-                                    confidence: numberKind === 'exact' ? 'exact' : (numberKind === 'estimated' ? 'estimated' : 'fallback'),
-                                    ttlMs: 120000
-                                });
-                                window.azLatestTrustedQth = trustedQth;
-                                window.AzRuntime.events.emit(window.AzContracts.TOPICS.NEXO_QTH_UPDATED, trustedQth);
-                            }
-
-                            document.getElementById('hudCurrentStreet').textContent = azimuteLastStreet;
-                            document.getElementById('hudCurrentSuburb').textContent = subText;
-                            const hQth = document.getElementById('homeQuickQth');
-                            const hSub = document.getElementById('homeQuickSuburb');
-                            const sbQth = document.getElementById('statusBarQth');
-                            if (hQth) hQth.textContent = azimuteLastStreet;
-                            if (hSub) hSub.textContent = subText;
-                            if (sbQth) sbQth.textContent = formatFullStatusBarQth(azimuteLastStreet, subText);
-                            const gQth = document.getElementById('gridCenterQth');
-                            const gSub = document.getElementById('gridCenterSuburb');
-                            if (gQth) gQth.textContent = azimuteLastStreet;
-                            if (gSub) gSub.textContent = subText;
-                            document.getElementById('hudLastSavedTimestamp').textContent = 'Último QTH registrado: ' + timeStr;
-                            document.getElementById('sosBigStreet').textContent = azimuteLastStreet;
-                            document.getElementById('sosBigSuburb').textContent = subText;
-
-                            azimuteCurrentSuburb = suburb;
-                            azimuteCurrentCity = city;
-                            updateOfflineProximityData(lat, lon, acc);
-
-                            const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
-                            if (rCiaBpmBadge && typeof formatCiaBatalhaoHeaderLabel === 'function') {
-                                rCiaBpmBadge.textContent = formatCiaBatalhaoHeaderLabel(azimuteCurrentClosestArea, subText, azimuteLastStreet);
-                            }
-
-                            saveLastValidQthToCache({
-                                street: azimuteLastStreet,
-                                suburb: subText,
-                                suburbRaw: suburb,
-                                cityRaw: city,
-                                cepVerified: Boolean(postcode),
-                                lat: lat,
-                                lon: lon,
-                                acc: acc,
-                                alt: document.getElementById('detAltitude') ? document.getElementById('detAltitude').textContent : null,
-                                timestamp: timeStr
+                            applyResolvedQthUi({
+                                road: road, resolvedNumber: resolvedNumber, numberKind: numberKind,
+                                cornerRoad: cornerRoad, suburb: suburb, city: city, postcode: postcode,
+                                qthSource: qthSource, lat: lat, lon: lon, acc: acc
                             });
                         }
                     } catch (err) {
-                        setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
+                        const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
+                            ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
+                        if (offQth) {
+                            applyResolvedQthUi({
+                                road: offQth.street, resolvedNumber: offQth.number || '', numberKind: offQth.numberKind || 'none',
+                                cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
+                                qthSource: offQth.source, lat: lat, lon: lon, acc: acc
+                            });
+                            setGpsOnlineState(false, 'GPS Offline (Índice Local)');
+                        } else {
+                            setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
+                        }
                     }
                 } else {
-                    setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
+                    const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
+                        ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
+                    if (offQth) {
+                        applyResolvedQthUi({
+                            road: offQth.street, resolvedNumber: offQth.number || '', numberKind: offQth.numberKind || 'none',
+                            cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
+                            qthSource: offQth.source, lat: lat, lon: lon, acc: acc
+                        });
+                        setGpsOnlineState(false, 'GPS Offline (Índice Local)');
+                    } else {
+                        setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
+                    }
                 }
             }
 
             // Clima agora apenas sob demanda (sem chamadas automáticas no GPS para máxima fluidez do mapa)
+        }
+
+        function applyResolvedQthUi(q) {
+            const road = q.road || 'Via local';
+            const resolvedNumber = q.resolvedNumber || '';
+            const numberKind = q.numberKind || 'none';
+            const cornerRoad = q.cornerRoad || null;
+            const suburb = q.suburb || '';
+            const city = q.city || '';
+            const postcode = q.postcode || '';
+            const qthSource = q.qthSource || 'local';
+            const lat = q.lat;
+            const lon = q.lon;
+            const acc = q.acc;
+
+            if (window.AzContracts && typeof window.AzContracts.formatQthText === 'function') {
+                azimuteLastStreet = window.AzContracts.formatQthText({
+                    street: road,
+                    number: resolvedNumber,
+                    numberKind: numberKind,
+                    corner: cornerRoad
+                });
+            } else {
+                azimuteLastStreet = road + (resolvedNumber ? ', nº ' + resolvedNumber : '') + (cornerRoad ? ' / ' + cornerRoad : '');
+            }
+
+            const subText = [suburb, city].filter(Boolean).join(' • ') + postcode;
+            const timeStr = new Date().toLocaleString('pt-BR');
+
+            if (window.AzContracts && window.AzRuntime && window.AzRuntime.events) {
+                const trustedQth = window.AzContracts.createTrustedDatum({
+                    value: {
+                        street: road,
+                        number: resolvedNumber || null,
+                        numberKind: numberKind,
+                        corner: cornerRoad || null,
+                        suburb: suburb,
+                        city: city,
+                        postcode: String(postcode).trim(),
+                        fullAddress: azimuteLastStreet,
+                        lat: lat,
+                        lon: lon,
+                        acc: acc
+                    },
+                    source: qthSource,
+                    confidence: numberKind === 'exact' ? 'exact' : (numberKind === 'estimated' ? 'estimated' : 'fallback'),
+                    ttlMs: 120000
+                });
+                window.azLatestTrustedQth = trustedQth;
+                window.AzRuntime.events.emit(window.AzContracts.TOPICS.NEXO_QTH_UPDATED, trustedQth);
+            }
+
+            const elStreet = document.getElementById('hudCurrentStreet');
+            const elSub = document.getElementById('hudCurrentSuburb');
+            if (elStreet) elStreet.textContent = azimuteLastStreet;
+            if (elSub) elSub.textContent = subText;
+            const hQth = document.getElementById('homeQuickQth');
+            const hSub = document.getElementById('homeQuickSuburb');
+            const sbQth = document.getElementById('statusBarQth');
+            if (hQth) hQth.textContent = azimuteLastStreet;
+            if (hSub) hSub.textContent = subText;
+            if (sbQth) sbQth.textContent = formatFullStatusBarQth(azimuteLastStreet, subText);
+            const gQth = document.getElementById('gridCenterQth');
+            const gSub = document.getElementById('gridCenterSuburb');
+            if (gQth) gQth.textContent = azimuteLastStreet;
+            if (gSub) gSub.textContent = subText;
+            const elSaved = document.getElementById('hudLastSavedTimestamp');
+            if (elSaved) elSaved.textContent = 'Último QTH registrado: ' + timeStr;
+            const elSosSt = document.getElementById('sosBigStreet');
+            const elSosSub = document.getElementById('sosBigSuburb');
+            if (elSosSt) elSosSt.textContent = azimuteLastStreet;
+            if (elSosSub) elSosSub.textContent = subText;
+
+            azimuteCurrentSuburb = suburb;
+            azimuteCurrentCity = city;
+            updateOfflineProximityData(lat, lon, acc);
+
+            const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
+            if (rCiaBpmBadge && typeof formatCiaBatalhaoHeaderLabel === 'function') {
+                rCiaBpmBadge.textContent = formatCiaBatalhaoHeaderLabel(azimuteCurrentClosestArea, subText, azimuteLastStreet);
+            }
+
+            saveLastValidQthToCache({
+                street: azimuteLastStreet,
+                suburb: subText,
+                suburbRaw: suburb,
+                cityRaw: city,
+                cepVerified: Boolean(postcode),
+                lat: lat,
+                lon: lon,
+                acc: acc,
+                alt: document.getElementById('detAltitude') ? document.getElementById('detAltitude').textContent : null,
+                timestamp: timeStr
+            });
         }
 
         function onAzimuteGpsError(err) {

@@ -7709,6 +7709,10 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         togglePilotOverlayHud();
+      } else if (act === "kml_export_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (window.AzKmlExport && typeof window.AzKmlExport.exportMissionFile === "function") window.AzKmlExport.exportMissionFile("kmz");
       } else if (act === "sim_3d_tool") {
         disarmAllTacticalTools();
         refreshLeftControls();

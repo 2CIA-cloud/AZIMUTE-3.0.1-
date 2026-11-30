@@ -35,6 +35,7 @@ const sandbox = {
   DataView,
   Int8Array,
   Uint8Array,
+  Uint32Array,
   ArrayBuffer,
   TextDecoder,
   TextEncoder,
@@ -54,7 +55,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -399,6 +400,41 @@ assert.strictEqual(pubOk, true);
 assert.strictEqual(emittedPkts.some(p => p.kind === 'drone_live_meta' && p.mode === 'whep'), true);
 await sandbox.AzDroneLiveRx.stopBroadcast(true);
 assert.strictEqual(emittedPkts.some(p => p.kind === 'drone_live_stop'), true);
+
+// 9) AzKmlExport (KML 2.2 XML + binary PKZIP KMZ STORE)
+const kmlSnap = {
+  title: 'OP KML TEST',
+  pins: [{ id: 'p1', label: 'BLOQUEIO & <ALFA>', type: 'gpe', colorHex: '#EF4444', lat: -19.9191, lng: -43.9386 }],
+  breadcrumbs: [{ lat: -19.9191, lng: -43.9386 }, { lat: -19.9181, lng: -43.9376 }],
+  droneTelemetry: { model: 'M3E', lat: -19.9188, lng: -43.9380, relAltM: 60, lrfTarget: { lat: -19.9201, lng: -43.9365 } }
+};
+const kmlStr = sandbox.AzKmlExport.buildTacticalKml(kmlSnap);
+assert(kmlStr.includes('<Placemark>') && kmlStr.includes('&amp; &lt;ALFA&gt;') && kmlStr.includes('<LineString>'));
+assert(kmlStr.includes('ALVO LRF DRONE'));
+const kmzBytes = sandbox.AzKmlExport.buildKmzUint8(kmlStr);
+assert.strictEqual(kmzBytes[0], 0x50); // 'P'
+assert.strictEqual(kmzBytes[1], 0x4b); // 'K'
+assert.strictEqual(kmzBytes[2], 0x03);
+assert.strictEqual(kmzBytes[3], 0x04);
+assert(Buffer.from(kmzBytes).toString('utf8').includes('doc.kml'));
+
+// 10) AzIdb 3-layer offline QTH spatial numeral cache & linear street interpolation
+await sandbox.AzIdb.recordOverpassAddressElements([
+  { type: 'node', lat: -19.91900, lon: -43.93800, tags: { 'addr:housenumber': '100', 'addr:street': 'Rua da Bahia' } },
+  { type: 'node', lat: -19.91900, lon: -43.93700, tags: { 'addr:housenumber': '200', 'addr:street': 'Rua da Bahia' } }
+], 'Rua da Bahia', 'Lourdes', 'BH');
+const offExact = await sandbox.AzIdb.lookupOfflineQth(-19.91902, -43.93802);
+assert.strictEqual(offExact.numberKind, 'exact');
+assert.strictEqual(offExact.number, '100');
+const offInterp = await sandbox.AzIdb.lookupOfflineQth(-19.91900, -43.93730);
+// distance from lon -43.93800 (100) to -43.93700 (200): mid -43.93730 is ~70m from a and 31m from b (>60m from both? wait: -43.93730 to -43.93700 is ~31m which triggers <=60m exact!)
+// Use wider block span (~160m) to guarantee midpoint is >60m from both ends and hits Camada 2 interpolation cleanly!
+await sandbox.AzIdb.recordAddressSample({ lat: -19.92100, lon: -43.94200, street: 'Av. Amazonas', number: '400', suburb: 'Centro', city: 'BH' });
+await sandbox.AzIdb.recordAddressSample({ lat: -19.92100, lon: -43.94040, street: 'Av. Amazonas', number: '600', suburb: 'Centro', city: 'BH' });
+const offInterpolated = await sandbox.AzIdb.lookupOfflineQth(-19.92100, -43.94120);
+assert.strictEqual(offInterpolated.numberKind, 'estimated');
+assert.strictEqual(offInterpolated.source, 'idb-numeral-interpolated');
+assert(Number(offInterpolated.number) >= 480 && Number(offInterpolated.number) <= 520, 'Expected ~500, got ' + offInterpolated.number);
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

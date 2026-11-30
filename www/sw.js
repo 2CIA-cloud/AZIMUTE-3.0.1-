@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v6.6';
+const CACHE_NAME = 'azimute-app-shell-v6.7';
 const ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const ASSETS = [
   './js/modules/tac/tac-dock-menu.js',
   './js/modules/tac/tac-pen-controls.js',
   './js/modules/tac/tac-qr-sync.js',
+  './js/modules/tac/tac-kml-export.js',
   './js/modules/aph/aph-view.html',
   './js/modules/aph/aph-offline.js',
   './js/modules/comms/ptt-worklet.js',

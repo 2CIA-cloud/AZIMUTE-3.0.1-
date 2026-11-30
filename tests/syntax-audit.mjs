@@ -54,6 +54,7 @@ const lazyAssets = [
   './js/core/az-idb.js',
   './js/modules/nexo/nexo-engine.js',
   './js/modules/tac/tac-qr-sync.js',
+  './js/modules/tac/tac-kml-export.js',
   './js/modules/drone-live-rx.js',
   './data/shards/unidades-rmbh.json',
   './sim/simulador.html',
@@ -96,6 +97,21 @@ new (await import('vm')).Script(simScriptMatch[1], { filename: 'www/sim/simulado
 
 if (indexHtml.includes('id="offlineAphProtocolModal"')) {
   throw new Error('APH modal DOM should be loaded lazily from aph-view.html, not embedded in index.html');
+}
+
+// Verify zero picture emojis in new v3 UI modules & native Java services
+const emojiRe = /[\u{1F300}-\u{1FAFF}]/u;
+const uiCleanPaths = [
+  'www/js/modules/drone-live-rx.js',
+  'www/js/modules/tac/tac-qr-sync.js',
+  'www/js/modules/tac/tac-kml-export.js',
+  'www/js/modules/nexo/nexo-engine.js',
+  'www/js/ui/mission-modes.js',
+  ...nativeJavaFiles
+];
+for (const rel of uiCleanPaths) {
+  const txt = fs.readFileSync(path.join(root, rel), 'utf8');
+  if (emojiRe.test(txt)) throw new Error('Emoji detected in tactical UI module: ' + rel);
 }
 
 console.log(JSON.stringify({

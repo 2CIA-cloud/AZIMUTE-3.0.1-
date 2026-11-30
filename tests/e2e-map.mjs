@@ -555,6 +555,15 @@ try {
     window.AzTac.tac.roomCode = '';
     window.azSetMapQualityMode('auto');
 
+    // KML / KMZ Pilot 2 Export + Offline QTH cache check in Chromium
+    const kmzExportRes = window.AzKmlExport.exportMissionFile('kmz', {
+      title: 'E2E PILOT2',
+      pins: [{ id: 'ep1', label: 'ALVO KML', type: 'gpe', lat: -19.9191, lng: -43.9386 }]
+    });
+    await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.95000, street: 'Av. Contorno', number: '100', suburb: 'Prado', city: 'BH' });
+    await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.94840, street: 'Av. Contorno', number: '300', suburb: 'Prado', city: 'BH' });
+    const e2eOffQth = await window.AzIdb.lookupOfflineQth(-19.92500, -43.94920);
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -591,7 +600,9 @@ try {
       lockDialogOpen,
       lockStreetText,
       droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored,
-      pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped
+      pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped,
+      kmlExportOk: kmzExportRes.ok === true && kmzExportRes.byteLength > 200,
+      offlineQthInterpOk: e2eOffQth?.numberKind === 'estimated' && Number(e2eOffQth.number) >= 185 && Number(e2eOffQth.number) <= 215
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -610,7 +621,7 @@ try {
   assert.strictEqual(feat.nexoRoutePct, 50);
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
-  assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk, true);
+  assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk && feat.kmlExportOk && feat.offlineQthInterpOk, true);
 
   // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

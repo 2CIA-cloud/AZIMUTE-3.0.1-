@@ -128,12 +128,199 @@
     }
   }
 
+  /* -------------------- Cache Espacial & Interpolacao Offline de Numerais -------------------- */
+  const ADDR_CACHE_ID = "rmbh-numerals-cache-v1";
+  const MAX_ADDR_POINTS = 600;
+  let addrPointsMem = null;
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+  }
+
+  async function loadAddressCache() {
+    if (Array.isArray(addrPointsMem)) return addrPointsMem;
+    const rec = await get("shards", ADDR_CACHE_ID);
+    addrPointsMem = rec && Array.isArray(rec.items) ? rec.items : [];
+    return addrPointsMem;
+  }
+
+  async function persistAddressCache() {
+    if (!Array.isArray(addrPointsMem)) return;
+    await put("shards", { id: ADDR_CACHE_ID, items: addrPointsMem });
+  }
+
+  function upsertAddrItem(list, sample) {
+    if (!sample || !Number.isFinite(sample.lat) || !Number.isFinite(sample.lon) || !sample.street) return false;
+    const normStreet = String(sample.street).trim();
+    const numStr = sample.number ? String(sample.number).trim() : "";
+    for (let i = 0; i < list.length; i++) {
+      const cur = list[i];
+      if (Math.abs(cur.lat - sample.lat) < 0.00012 && Math.abs(cur.lon - sample.lon) < 0.00012 &&
+          String(cur.street).toLowerCase() === normStreet.toLowerCase()) {
+        cur.number = numStr || cur.number;
+        cur.suburb = sample.suburb || cur.suburb || "";
+        cur.city = sample.city || cur.city || "";
+        cur.corner = sample.corner || cur.corner || "";
+        cur.ts = Date.now();
+        return true;
+      }
+    }
+    list.push({
+      lat: Number(sample.lat),
+      lon: Number(sample.lon),
+      street: normStreet,
+      number: numStr,
+      suburb: String(sample.suburb || "").trim(),
+      city: String(sample.city || "").trim(),
+      corner: String(sample.corner || "").trim(),
+      ts: Date.now()
+    });
+    if (list.length > MAX_ADDR_POINTS) {
+      list.splice(0, list.length - MAX_ADDR_POINTS);
+    }
+    return true;
+  }
+
+  async function recordAddressSample(sample) {
+    const list = await loadAddressCache();
+    if (upsertAddrItem(list, sample)) {
+      await persistAddressCache();
+    }
+    return list.length;
+  }
+
+  async function recordOverpassAddressElements(elements, primaryRoad, suburb, city, mainSample) {
+    const list = await loadAddressCache();
+    let changed = false;
+    if (mainSample && upsertAddrItem(list, mainSample)) changed = true;
+    if (Array.isArray(elements)) {
+      for (let i = 0; i < elements.length; i++) {
+        const el = elements[i];
+        const tags = el && el.tags;
+        const num = tags && tags["addr:housenumber"] ? String(tags["addr:housenumber"]).trim() : "";
+        const st = (tags && tags["addr:street"]) || primaryRoad;
+        if (!num || !st) continue;
+        const eLat = Number(el.lat !== undefined ? el.lat : (el.center && el.center.lat));
+        const eLon = Number(el.lon !== undefined ? el.lon : (el.center && el.center.lon));
+        if (!Number.isFinite(eLat) || !Number.isFinite(eLon)) continue;
+        if (upsertAddrItem(list, { lat: eLat, lon: eLon, street: st, number: num, suburb: suburb, city: city })) {
+          changed = true;
+        }
+      }
+    }
+    if (changed) await persistAddressCache();
+    return list.length;
+  }
+
+  /**
+   * Resolucao QTH Offline em 3 camadas:
+   *  1) Numeral exato em cache (<= 60 m)
+   *  2) Interpolacao linear entre 2+ numerais conhecidos da mesma via (<= 220 m)
+   *  3) Via / Bairro proximo em cache (<= 450 m)
+   */
+  async function lookupOfflineQth(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const list = await loadAddressCache();
+    if (!list.length) return null;
+
+    let nearestAny = null;
+    let nearestAnyDist = Infinity;
+    let nearestExact = null;
+    let nearestExactDist = Infinity;
+    const byStreet = new Map();
+
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const d = haversineM(lat, lon, it.lat, it.lon);
+      if (d < nearestAnyDist) { nearestAnyDist = d; nearestAny = it; }
+      if (it.number && d < nearestExactDist) { nearestExactDist = d; nearestExact = it; }
+      const nInt = parseInt(String(it.number || "").replace(/\D+/g, ""), 10);
+      if (Number.isFinite(nInt) && d <= 220) {
+        const key = String(it.street).trim().toLowerCase();
+        if (!byStreet.has(key)) byStreet.set(key, []);
+        byStreet.get(key).push({ item: it, numInt: nInt, dist: d });
+      }
+    }
+
+    // Camada 1: Exata <= 60m
+    if (nearestExact && nearestExactDist <= 60) {
+      return {
+        street: nearestExact.street,
+        number: nearestExact.number,
+        numberKind: "exact",
+        corner: nearestExact.corner || null,
+        suburb: nearestExact.suburb || "",
+        city: nearestExact.city || "",
+        distanceM: Math.round(nearestExactDist),
+        source: "idb-numeral-exact"
+      };
+    }
+
+    // Camada 2: Interpolacao linear na via entre dois pontos com numeral
+    const cosLat = Math.cos(lat * Math.PI / 180);
+    let bestInterp = null;
+    let bestInterpDist = Infinity;
+    byStreet.forEach(function (pts) {
+      pts.sort(function (a, b) { return a.dist - b.dist; });
+      if (pts.length >= 2) {
+        const a = pts[0], b = pts[1];
+        if (a.dist < bestInterpDist && a.numInt !== b.numInt) {
+          const ax = a.item.lon * 111320 * cosLat, ay = a.item.lat * 111320;
+          const bx = b.item.lon * 111320 * cosLat, by = b.item.lat * 111320;
+          const px = lon * 111320 * cosLat, py = lat * 111320;
+          const vx = bx - ax, vy = by - ay;
+          const lenSq = vx * vx + vy * vy;
+          let t = lenSq > 1 ? ((px - ax) * vx + (py - ay) * vy) / lenSq : 0;
+          if (t < 0) t = 0;
+          if (t > 1) t = 1;
+          const estNum = Math.max(1, Math.round(a.numInt + t * (b.numInt - a.numInt)));
+          bestInterpDist = a.dist;
+          bestInterp = {
+            street: a.item.street,
+            number: String(estNum),
+            numberKind: "estimated",
+            corner: a.item.corner || null,
+            suburb: a.item.suburb || "",
+            city: a.item.city || "",
+            distanceM: Math.round(a.dist),
+            source: "idb-numeral-interpolated"
+          };
+        }
+      }
+    });
+    if (bestInterp) return bestInterp;
+
+    // Camada 3: Fallback de logradouro próximo <= 450m
+    if (nearestAny && nearestAnyDist <= 450) {
+      return {
+        street: nearestAny.street,
+        number: nearestAny.number || "",
+        numberKind: nearestAny.number ? "estimated" : "none",
+        corner: nearestAny.corner || null,
+        suburb: nearestAny.suburb || "",
+        city: nearestAny.city || "",
+        distanceM: Math.round(nearestAnyDist),
+        source: "idb-road-fallback"
+      };
+    }
+    return null;
+  }
+
   global.AzIdb = {
     DB_NAME: DB_NAME,
     STORES: STORES.slice(),
     put: put,
     get: get,
     getAll: getAll,
-    hydrateCoreShards: hydrateCoreShards
+    hydrateCoreShards: hydrateCoreShards,
+    recordAddressSample: recordAddressSample,
+    recordOverpassAddressElements: recordOverpassAddressElements,
+    lookupOfflineQth: lookupOfflineQth
   };
 })(window);
