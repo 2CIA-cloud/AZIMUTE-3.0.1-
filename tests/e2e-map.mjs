@@ -755,12 +755,22 @@ try {
     const copilotHiddenAfterOff = document.getElementById('azNexoCopilotWidget')?.style.display === 'none';
     window.AzNexoOrchestrator?.clearConversationLog();
 
+    await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
+    const voiceAutoEnabledOk = Boolean(
+      document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
+      (document.getElementById('azVoiceCloneStatusTxt')?.textContent || '').includes('voz_tatica_21s.mp3')
+    );
+    await window.AzVoiceTactical?.clearVoiceProfile();
+
     const nexoVoiceUiOk = Boolean(
+      document.getElementById('azVoiceCloneEndpointInput') === null &&
+      document.getElementById('azVoiceClonePickBtn') &&
       document.getElementById('azVoiceCloneFileInput') &&
-      document.getElementById('azVoiceCloneEndpointInput') &&
       document.getElementById('azVoiceCloneEnabledChk') &&
       document.getElementById('azVoiceAutoNexoChk') &&
-      document.getElementById('azTestTtsVoiceBtn')
+      document.getElementById('azTestTtsVoiceBtn') &&
+      document.getElementById('azVoiceCloneClearBtn') &&
+      voiceAutoEnabledOk
     );
 
     window.showView('gps');

@@ -16,21 +16,48 @@ from TTS.api import TTS
 app = Flask(__name__)
 CORS(app)
 
-DEFAULT_SAMPLE = Path(__file__).parent / "voz_base.mp3"
+BASE_DIR = Path(__file__).parent
+CANDIDATE_SAMPLES = [
+    BASE_DIR / "voz_base.mp3",
+    BASE_DIR / "AUDIO JARVIS 21 FALAS.mp3",
+    BASE_DIR / "voz_base.wav",
+]
 MODEL_NAME = os.environ.get("NEXO_TTS_MODEL", "tts_models/multilingual/multi-dataset/xtts_v2")
 DEVICE = os.environ.get("NEXO_TTS_DEVICE", "cpu")
+os.environ.setdefault("COQUI_TOS_AGREED", "1")
+
+
+def find_default_sample():
+    for cand in CANDIDATE_SAMPLES:
+        if cand.exists():
+            return cand
+    return None
+
 
 print(f"[NEXO VOICE] Carregando modelo neural {MODEL_NAME} em {DEVICE}...")
 tts_model = TTS(MODEL_NAME).to(DEVICE)
 print("[NEXO VOICE] Modelo pronto para sintetizar qualquer frase com sua voz!")
 
 
+@app.get("/")
+def index():
+    sample = find_default_sample()
+    return jsonify({
+        "service": "AZIMUTE NEXO VOICE (XTTS-v2)",
+        "status": "ready",
+        "endpoints": ["/health", "/tts"],
+        "defaultSample": sample.name if sample else None
+    })
+
+
 @app.get("/health")
 def health():
+    sample = find_default_sample()
     return jsonify({
         "ok": True,
         "model": MODEL_NAME,
-        "defaultSampleExists": DEFAULT_SAMPLE.exists()
+        "defaultSampleExists": sample is not None,
+        "defaultSampleName": sample.name if sample else None
     })
 
 
@@ -66,10 +93,11 @@ def synthesize():
             sample_path = None
 
     if not sample_path:
-        if DEFAULT_SAMPLE.exists():
-            sample_path = str(DEFAULT_SAMPLE)
+        default_sample = find_default_sample()
+        if default_sample is not None:
+            sample_path = str(default_sample)
         else:
-            return jsonify({"error": "Coloque 'voz_base.mp3' (seu audio de 21s) nesta pasta ou anexe pelo AZIMUTE."}), 400
+            return jsonify({"error": "Envie 'sampleDataUrl' pelo AZIMUTE ou coloque 'voz_base.mp3' / 'AUDIO JARVIS 21 FALAS.mp3' nesta pasta."}), 400
 
     out_tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
     out_tmp.close()
@@ -93,4 +121,4 @@ def synthesize():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8765")))
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "7860")))

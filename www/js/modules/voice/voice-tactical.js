@@ -14,11 +14,13 @@
   const CLONE_CFG_KEY = "az_nexo_voice_clone_v1";
   const AUTO_REPLY_NEXO_KEY = "az_nexo_voice_auto_reply_v1";
   const CLONE_SAMPLE_IDB_KEY = "az_voice_clone_sample_v1";
+  const DEFAULT_VOICE_CLOUD_ENDPOINT = "https://2cia-azimute-nexo-voice.hf.space/tts";
+  let voiceEndpointBackoffUntil = 0;
 
   function loadCloneConfig() {
     const def = {
       enabled: false,
-      endpointUrl: "http://127.0.0.1:8765/tts",
+      endpointUrl: DEFAULT_VOICE_CLOUD_ENDPOINT,
       token: "",
       sampleName: "",
       pitch: 0.9,
@@ -29,14 +31,28 @@
       const raw = global.localStorage && global.localStorage.getItem(CLONE_CFG_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return Object.assign(def, parsed || {});
+        const merged = Object.assign(def, parsed || {});
+        if (parsed && typeof parsed.endpoint === "string" && parsed.endpoint.trim()) {
+          merged.endpointUrl = parsed.endpoint.trim();
+        }
+        if (!merged.endpointUrl) {
+          merged.endpointUrl = DEFAULT_VOICE_CLOUD_ENDPOINT;
+        }
+        return merged;
       }
     } catch (_) {}
     return def;
   }
 
   function saveCloneConfig(next) {
-    const merged = Object.assign(loadCloneConfig(), next || {});
+    const patch = Object.assign({}, next || {});
+    if (typeof patch.endpoint === "string") {
+      patch.endpointUrl = patch.endpoint.trim();
+      delete patch.endpoint;
+    }
+    const merged = Object.assign(loadCloneConfig(), patch);
+    if (!merged.endpointUrl) merged.endpointUrl = DEFAULT_VOICE_CLOUD_ENDPOINT;
+    voiceEndpointBackoffUntil = 0;
     try {
       if (global.localStorage) {
         global.localStorage.setItem(CLONE_CFG_KEY, JSON.stringify(merged));
@@ -76,7 +92,11 @@
         });
       } catch (_) {}
     }
-    return saveCloneConfig({ sampleName: cleanName });
+    if (jarvisController) {
+      jarvisController._spriteBuffer = null;
+      jarvisController._spriteMissing = false;
+    }
+    return saveCloneConfig({ sampleName: cleanName, enabled: true });
   }
 
   async function getSavedVoiceSample() {
@@ -90,6 +110,10 @@
 
   async function clearVoiceProfile() {
     saveCloneConfig({ enabled: false, sampleName: "", token: "", autoReplyNexo: false });
+    if (jarvisController) {
+      jarvisController._spriteBuffer = null;
+      jarvisController._spriteMissing = false;
+    }
     if (global.AzIdb && typeof global.AzIdb.getAll === "function" && typeof global.AzIdb.put === "function") {
       try {
         await global.AzIdb.put("packages", { id: CLONE_SAMPLE_IDB_KEY, type: "voice_sample", cleared: true, dataUrl: "" });
@@ -99,8 +123,12 @@
     return { ok: true };
   }
 
+  function isDeviceOnline() {
+    return typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
+  }
+
   async function fetchClonedSentenceBlobUrl(sentence, cfg) {
-    const cacheId = "az_tts_cache_" + simpleTextHash(cfg.sampleName + "|" + sentence);
+    const cacheId = "az_tts_cache_" + simpleTextHash((cfg.sampleName || "default") + "|" + sentence);
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const hit = await global.AzIdb.get("packages", cacheId);
@@ -110,10 +138,12 @@
       } catch (_) {}
     }
 
-    if (!cfg.endpointUrl || typeof global.fetch !== "function") return null;
+    if (!isDeviceOnline() || !cfg.endpointUrl || typeof global.fetch !== "function" || Date.now() < voiceEndpointBackoffUntil) {
+      return null;
+    }
     const sampleRec = await getSavedVoiceSample();
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 7000) : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4500) : null;
     try {
       const headers = { "Content-Type": "application/json" };
       if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
@@ -130,7 +160,10 @@
         })
       });
       if (timer) clearTimeout(timer);
-      if (!resp || !resp.ok) return null;
+      if (!resp || !resp.ok) {
+        voiceEndpointBackoffUntil = Date.now() + 60000;
+        return null;
+      }
       const blob = await resp.blob();
       if (!blob || blob.size < 256) return null;
       const url = URL.createObjectURL(blob);
@@ -148,6 +181,7 @@
       return url;
     } catch (_) {
       if (timer) clearTimeout(timer);
+      voiceEndpointBackoffUntil = Date.now() + 60000;
       return null;
     }
   }
@@ -200,6 +234,55 @@
     });
   }
 
+  function matchOfflineSpriteKey(rawText, explicitKey) {
+    if (explicitKey && JARVIS_SPRITE_CLIPS[explicitKey]) return explicitKey;
+    const t = String(rawText || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!t) return null;
+    if (/drone no ar/.test(t) && /reconhecimento/.test(t)) return "recon_start";
+    if (/^drone no ar/.test(t)) return "drone-no-ar";
+    if (/iniciando reconhecimento/.test(t)) return "iniciando-reconhecimento-perimetro";
+    if (/perimetro divergente/.test(t)) return "recon_divergent";
+    if (/analise territorial concluida/.test(t)) return "recon_done";
+    if (/limite do domo/.test(t)) return "domo_limit";
+    if (/condicoes meteorologicas favoraveis/.test(t)) return "condicoes-meteorologicas-favoraveis";
+    if (/alerta meteorologico|rajadas de vento/.test(t)) return "alerta-meteorologico-rajadas-vento";
+    if (/ponto alfa/.test(t)) return "ponto_alfa";
+    if (/ponto bravo/.test(t)) return "ponto_bravo";
+    if (/ponto charlie/.test(t)) return "ponto_charlie";
+    if (/ponto delta/.test(t)) return "ponto_delta";
+    if (/ponto eco/.test(t)) return "ponto_eco";
+    return null;
+  }
+
+  function playOfflineSpriteClipPromise(clipKey) {
+    return new Promise(function (resolve) {
+      const spriteRange = clipKey && JARVIS_SPRITE_CLIPS[clipKey];
+      if (!spriteRange || jarvisController._spriteMissing) { resolve(false); return; }
+      jarvisController._loadSpriteBuffer().then(function (buf) {
+        if (!buf || !jarvisController._spriteCtx || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+          resolve(false);
+          return;
+        }
+        try {
+          if (jarvisController._spriteCtx.state === "suspended") jarvisController._spriteCtx.resume();
+          const src = jarvisController._spriteCtx.createBufferSource();
+          src.buffer = buf;
+          const gain = jarvisController._spriteCtx.createGain();
+          gain.gain.value = 0.92;
+          src.connect(gain);
+          gain.connect(jarvisController._spriteCtx.destination);
+          jarvisController._activeSource = src;
+          const offset = Math.max(0, spriteRange[0]);
+          const dur = Math.max(0.2, Math.min(buf.duration - offset, spriteRange[1] - offset));
+          src.onended = function () { resolve(true); };
+          src.start(0, offset, dur);
+        } catch (_) {
+          resolve(false);
+        }
+      }).catch(function () { resolve(false); });
+    });
+  }
+
   async function speakDynamic(rawText, opts) {
     if (!rawText || isMutedNow()) return false;
     const cfg = loadCloneConfig();
@@ -212,6 +295,12 @@
     jarvisController._isSpeaking = true;
 
     try {
+      const matchedClip = matchOfflineSpriteKey(rawText, opts && opts.clipKey);
+      if (matchedClip) {
+        const playedLocalClip = await playOfflineSpriteClipPromise(matchedClip);
+        if (playedLocalClip) return true;
+      }
+
       if (cfg.enabled && cfg.endpointUrl) {
         let nextPromise = fetchClonedSentenceBlobUrl(sentences[0], cfg);
         for (let i = 0; i < sentences.length; i++) {
@@ -272,16 +361,18 @@
     if (typeof document === "undefined") return;
     const cfg = loadCloneConfig();
     const chkEn = document.getElementById("azVoiceCloneEnabledChk");
-    const urlInp = document.getElementById("azVoiceCloneEndpointInput");
     const chkAuto = document.getElementById("azVoiceAutoNexoChk");
     const stEl = document.getElementById("azVoiceCloneStatusTxt");
     if (chkEn) chkEn.checked = Boolean(cfg.enabled);
-    if (urlInp && !urlInp.matches(":focus")) urlInp.value = cfg.endpointUrl || "";
     if (chkAuto) chkAuto.checked = Boolean(cfg.autoReplyNexo);
     if (stEl) {
-      stEl.textContent = cfg.sampleName
-        ? ("Amostra vinculada: " + cfg.sampleName + (cfg.enabled ? " • Motor Neural Ativo" : " • Pronto (Ative endpoint para timbre clonado)"))
-        : "Modo TTS Local Natural ativo. Anexe seu audio base (~21s) e informe o servidor XTTS para usar seu timbre exato.";
+      if (cfg.sampleName) {
+        stEl.textContent = cfg.enabled
+          ? ("Voz Personalizada ativa (" + cfg.sampleName + "). Reproducao automatica com ajuste offline.")
+          : ("Arquivo salvo (" + cfg.sampleName + "). Voz padrao do aparelho ativa.");
+      } else {
+        stEl.textContent = "Voz natural do aparelho ativa. Escolha um arquivo de voz (~21s) para personalizar.";
+      }
     }
   }
 
@@ -437,11 +528,31 @@
           if (self._spriteCtx.state === "suspended") {
             try { await self._spriteCtx.resume(); } catch (_) {}
           }
-          const resp = await fetch(encodeURI(JARVIS_SPRITE_URL));
-          if (!resp.ok) { self._spriteMissing = true; return null; }
-          const arrBuf = await resp.arrayBuffer();
-          self._spriteBuffer = await self._spriteCtx.decodeAudioData(arrBuf);
-          return self._spriteBuffer;
+          // 1) Tenta reproduzir instantaneamente o arquivo local AUDIO JARVIS 21 FALAS.mp3 na pasta do app
+          try {
+            const resp = await fetch(encodeURI(JARVIS_SPRITE_URL));
+            if (resp && resp.ok) {
+              const arrBuf = await resp.arrayBuffer();
+              self._spriteBuffer = await self._spriteCtx.decodeAudioData(arrBuf);
+              return self._spriteBuffer;
+            }
+          } catch (_) {}
+
+          // 2) Fallback offline: se o usuario anexou AUDIO JARVIS 21 FALAS.mp3 no IndexedDB, decodifica direto
+          const savedSample = await getSavedVoiceSample();
+          if (savedSample && savedSample.dataUrl && !savedSample.cleared && /jarvis|21\s*falas/i.test(String(savedSample.name || ""))) {
+            const commaIdx = savedSample.dataUrl.indexOf(",");
+            if (commaIdx !== -1 && typeof global.atob === "function") {
+              const bin = global.atob(savedSample.dataUrl.slice(commaIdx + 1));
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              self._spriteBuffer = await self._spriteCtx.decodeAudioData(bytes.buffer);
+              return self._spriteBuffer;
+            }
+          }
+
+          self._spriteMissing = true;
+          return null;
         } catch (_) {
           self._spriteMissing = true;
           return null;
@@ -674,20 +785,13 @@
     }
 
     const chkEn = document.getElementById("azVoiceCloneEnabledChk");
-    const urlInp = document.getElementById("azVoiceCloneEndpointInput");
     const chkAuto = document.getElementById("azVoiceAutoNexoChk");
     const fileInp = document.getElementById("azVoiceCloneFileInput");
     const clearBtn = document.getElementById("azVoiceCloneClearBtn");
     if (chkEn && !chkEn._azBound) {
       chkEn._azBound = true;
       chkEn.addEventListener("change", function () {
-        saveCloneConfig({ enabled: chkEn.checked, endpointUrl: urlInp ? urlInp.value.trim() : undefined });
-      });
-    }
-    if (urlInp && !urlInp._azBound) {
-      urlInp._azBound = true;
-      urlInp.addEventListener("change", function () {
-        saveCloneConfig({ endpointUrl: urlInp.value.trim() });
+        saveCloneConfig({ enabled: chkEn.checked });
       });
     }
     if (chkAuto && !chkAuto._azBound) {
@@ -705,7 +809,7 @@
         fr.onload = function () {
           if (typeof fr.result === "string") {
             saveVoiceSampleFile(fr.result, f.name).then(function () {
-              if (typeof global.showToast === "function") global.showToast("Amostra de voz salva localmente: " + f.name);
+              if (typeof global.showToast === "function") global.showToast("Voz personalizada ativada: " + f.name);
             });
           }
         };
@@ -715,8 +819,9 @@
     if (clearBtn && !clearBtn._azBound) {
       clearBtn._azBound = true;
       clearBtn.addEventListener("click", function () {
+        if (fileInp) fileInp.value = "";
         clearVoiceProfile().then(function () {
-          if (typeof global.showToast === "function") global.showToast("Perfil vocal e cache removidos.");
+          if (typeof global.showToast === "function") global.showToast("Voz personalizada removida.");
         });
       });
     }

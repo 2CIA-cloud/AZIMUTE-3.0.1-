@@ -4877,44 +4877,40 @@
                 </div>
             </div>
 
-            <!-- PAINEL NEXO VOICE (VOZ CLONADA COM AMOSTRA 21S + STT + FALLBACK LOCAL) -->
-            <div class="bg-[#161616] border border-pmmg-border rounded-2xl p-3.5 sm:p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+            <!-- PAINEL NEXO VOICE (INTERFACE OPERACIONAL DIRETA SEM COMPLEXIDADE DE SERVIDOR) -->
+            <div class="bg-[#010101] border border-[#2E2B24] rounded-2xl p-3.5 sm:p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2 border-b border-[#2E2B24] pb-2">
                     <div>
-                        <span class="text-[10px] font-mono font-extrabold uppercase text-[#C5A869] block">NEXO VOICE • SINTESE E VOZ CLONADA</span>
-                        <span class="text-xs text-gray-300 block mt-0.5">Conecte seu audio base (~21s) a um servidor XTTS/ElevenLabs para essa voz falar qualquer texto novo, ou use o TTS local do aparelho.</span>
+                        <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">NEXO VOICE • SINTESE E VOZ CLONADA</span>
+                        <span class="text-xs font-mono text-gray-300 block mt-0.5">Personalize a voz do copiloto com seu audio de ~21s ou use a leitura natural do aparelho offline.</span>
                     </div>
                 </div>
 
                 <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-[#C5A869] bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5">
-                    Modo TTS Local Natural ativo. Anexe seu audio base (~21s) e informe o servidor XTTS para usar seu timbre exato.
+                    Voz natural do aparelho ativa. Escolha um arquivo de voz (~21s) para personalizar.
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div class="space-y-1">
-                        <label for="azVoiceCloneFileInput" class="text-[10px] font-bold uppercase text-gray-300 block">Amostra de Voz Salva (MP3/WAV ~21s)</label>
-                        <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="w-full text-[11px] text-gray-300 bg-[#0D0D0D] border border-pmmg-border rounded-xl p-2 cursor-pointer">
-                    </div>
-                    <div class="space-y-1">
-                        <label for="azVoiceCloneEndpointInput" class="text-[10px] font-bold uppercase text-gray-300 block">Servidor Neural XTTS / Ponte (/tts)</label>
-                        <input type="url" id="azVoiceCloneEndpointInput" placeholder="http://127.0.0.1:8765/tts" class="w-full px-3 py-2 bg-[#0D0D0D] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold">
-                    </div>
+                <div>
+                    <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
+                    <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] hover:bg-[#191610] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-all">
+                        Escolher Arquivo de Voz (MP3/WAV ~21s)
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label for="azVoiceCloneEnabledChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
-                        <span class="text-xs font-bold text-gray-200">Usar Voz Clonada (Endpoint Neural)</span>
+                    <label for="azVoiceCloneEnabledChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span class="text-xs font-mono font-bold text-gray-200">Ativar Voz Personalizada</span>
                         <input type="checkbox" id="azVoiceCloneEnabledChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
                     </label>
-                    <label for="azVoiceAutoNexoChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
-                        <span class="text-xs font-bold text-gray-200">Ler respostas do NEXO automaticamente</span>
+                    <label for="azVoiceAutoNexoChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] flex items-center justify-between gap-2 cursor-pointer select-none">
+                        <span class="text-xs font-mono font-bold text-gray-200">Ler respostas do NEXO automaticamente</span>
                         <input type="checkbox" id="azVoiceAutoNexoChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
                     </label>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="azTestTtsVoiceBtn" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Voz Agora</button>
-                    <button type="button" id="azVoiceCloneClearBtn" class="px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-red-950/40 text-red-400 border border-red-500/40 text-xs font-mono font-bold uppercase cursor-pointer">Excluir Amostra &amp; Cache</button>
+                    <button type="button" id="azTestTtsVoiceBtn" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0D0D0D] hover:bg-[#191610] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Voz Agora</button>
+                    <button type="button" id="azVoiceCloneClearBtn" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0D0D0D] hover:bg-red-950/40 text-red-400 border border-red-500/40 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
                 </div>
             </div>
         </section>

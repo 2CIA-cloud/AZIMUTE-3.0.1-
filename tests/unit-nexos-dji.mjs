@@ -676,23 +676,54 @@ assert.strictEqual(sandbox.AzNexoOrchestrator.isCopilotEnabled(), true);
 assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(false), false);
 
 assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
-const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpoint: 'http://127.0.0.1:8765/tts', autoNexo: true });
-assert.strictEqual(cloneCfg.enabled, true);
-assert.strictEqual(sandbox.AzVoiceTactical.getCloneConfig().endpoint, 'http://127.0.0.1:8765/tts');
+assert(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl.startsWith('https://'), 'Internal default Hugging Face cloud endpoint must be configured silently');
+const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: false, endpointUrl: 'https://example-space.hf.space/tts', autoNexo: true });
+assert.strictEqual(cloneCfg.enabled, false);
+assert.strictEqual(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl, 'https://example-space.hf.space/tts');
 const sampleSaved = await sandbox.AzVoiceTactical.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAwABAg==', 'AUDIO_21S.mp3');
-assert(sampleSaved && sampleSaved.sampleName === 'AUDIO_21S.mp3', 'Voice sample metadata must persist in AzIdb');
+assert(sampleSaved && sampleSaved.sampleName === 'AUDIO_21S.mp3' && sampleSaved.enabled === true, 'Attaching voice file must persist metadata and auto-enable personalized voice');
 const sampleLoaded = await sandbox.AzVoiceTactical.getSavedVoiceSample();
 assert(sampleLoaded && sampleLoaded.dataUrl.startsWith('data:audio/mpeg;base64,'));
-// Force local calibrated TTS fallback (without neural server) and sentence-streaming fallback when endpoint unreachable
+// Force local calibrated TTS fallback (without server) and silent sentence-streaming fallback when endpoint unreachable
 sandbox.AzVoiceTactical.setCloneConfig({ enabled: false });
 spokenTexts.length = 0;
 await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Rota livre.');
 assert.strictEqual(spokenTexts.length, 1, 'speakDynamic local fallback must speak text');
 sandbox.fetch = async () => ({ ok: false, status: 503 });
-sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpoint: 'http://127.0.0.1:8765/tts' });
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
 spokenTexts.length = 0;
 await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Rota livre.');
-assert.strictEqual(spokenTexts.length, 2, 'speakDynamic cloned mode must split into sentences and fall back cleanly per sentence');
+assert.strictEqual(spokenTexts.length, 2, 'speakDynamic personalized mode must split into sentences and fall back silently per sentence');
+// Verify instant offline sprite playback when AUDIO JARVIS 21 FALAS.mp3 is available via IndexedDB
+let spritePlayedOffset = null;
+sandbox.AudioContext = function () {
+  this.state = 'running';
+  this.destination = {};
+  this.resume = async () => {};
+  this.decodeAudioData = async () => ({ duration: 60.0 });
+  this.createGain = () => ({ gain: { value: 1 }, connect: () => {} });
+  this.createBufferSource = () => {
+    const srcObj = {
+      buffer: null,
+      _srcOnEnded: null,
+      connect: () => {},
+      stop: () => {},
+      start: (_w, off) => {
+        spritePlayedOffset = off;
+        setTimeout(() => { if (typeof srcObj._srcOnEnded === 'function') srcObj._srcOnEnded(); }, 0);
+      },
+      set onended(fn) { srcObj._srcOnEnded = fn; }
+    };
+    return srcObj;
+  };
+};
+await sandbox.AzVoiceTactical.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAwABAg==', 'AUDIO JARVIS 21 FALAS.mp3');
+spokenTexts.length = 0;
+const playedOfflineClip = await sandbox.AzVoiceTactical.speakDynamic('Drone no ar. Iniciando reconhecimento.', { clipKey: 'recon_start' });
+assert.strictEqual(playedOfflineClip, true);
+assert.strictEqual(spritePlayedOffset, 0, 'Offline AUDIO JARVIS 21 FALAS.mp3 sprite must play instantly without TTS/server');
+assert.strictEqual(spokenTexts.length, 0, 'Offline sprite playback should not fall back to robotic TTS when MP3 buffer decodes');
+delete sandbox.AudioContext;
 await sandbox.AzVoiceTactical.clearVoiceProfile();
 const clearedSample = await sandbox.AzVoiceTactical.getSavedVoiceSample();
 assert(!clearedSample || clearedSample.cleared === true || !clearedSample.dataUrl, 'Cleared voice profile must remove audio data');
