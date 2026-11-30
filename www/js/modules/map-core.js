@@ -225,8 +225,11 @@ if (window.__azimuteGeoInitialized) {
     maxPitch: 65,
     antialias: false,
     fadeDuration: 0,
-    maxTileCacheSize: isMobileGpu ? 72 : 140,
-    maxTileCacheZoomLevels: 4,
+    refreshExpiredTiles: false,
+    collectResourceTiming: false,
+    cancelPendingTileRequestsWhileZooming: false,
+    maxTileCacheSize: isMobileGpu ? 300 : 450,
+    maxTileCacheZoomLevels: 6,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
     dragRotate: true,
     touchZoomRotate: true,
@@ -299,10 +302,10 @@ if (window.__azimuteGeoInitialized) {
           type: "fill-extrusion",
           minzoom: 15.5,
           paint: {
-            "fill-extrusion-color": satOn ? "#C5A869" : "#242830",
+            "fill-extrusion-color": satOn ? "#8C734B" : "#1F242D",
             "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 10],
             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-            "fill-extrusion-opacity": satOn ? 0.35 : 0.72
+            "fill-extrusion-opacity": satOn ? 0.34 : 0.65
           }
         }, firstSymbol ? firstSymbol.id : undefined);
       }
@@ -480,8 +483,12 @@ if (window.__azimuteGeoInitialized) {
     bscs: localStorage.getItem("az_layer_bscs") !== "0",
     deplans: localStorage.getItem("az_layer_deplans") !== "0",
     relevo: localStorage.getItem("az_layer_relevo") === "1",
-    housenumber: localStorage.getItem("az_layer_housenumber") === "1"
+    housenumber: localStorage.getItem("az_layer_housenumber") !== "0"
   };
+
+  const gpsKalmanFilter = (window.AzGpsFilter && typeof window.AzGpsFilter.createStationaryKalmanFilter === "function")
+    ? window.AzGpsFilter.createStationaryKalmanFilter({ minMoveM: 5.0, minSpeedKmh: 1.2, highAccGateM: 20.0 })
+    : null;
 
   let currentTravelMode = null;
   let currentDestination = null;
@@ -1129,10 +1136,10 @@ if (window.__azimuteGeoInitialized) {
               source: "az-sat-src",
               paint: {
                 "raster-opacity": 1,
-                "raster-contrast": 0.22,
-                "raster-saturation": 0.14,
+                "raster-contrast": 0.24,
+                "raster-saturation": 0.10,
                 "raster-brightness-min": 0.03,
-                "raster-brightness-max": 0.94,
+                "raster-brightness-max": 0.85,
                 "raster-fade-duration": 0
               }
             },
@@ -1174,10 +1181,10 @@ if (window.__azimuteGeoInitialized) {
               type: "fill-extrusion",
               minzoom: 15.5,
               paint: {
-                "fill-extrusion-color": satOn ? "#C5A869" : "#242830",
+                "fill-extrusion-color": satOn ? "#8C734B" : "#1F242D",
                 "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 10],
                 "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-                "fill-extrusion-opacity": satOn ? 0.35 : 0.72
+                "fill-extrusion-opacity": satOn ? 0.34 : 0.65
               }
             },
             fs ? fs.id : undefined
@@ -1267,6 +1274,17 @@ if (window.__azimuteGeoInitialized) {
             }
           } catch (e) {}
         }
+      } else if (isSat && layer.type === "fill" && (srcLayer.includes("building") || id.includes("building"))) {
+        try {
+          targetMap.setPaintProperty(layer.id, "fill-color", "#1E293B");
+          targetMap.setPaintProperty(layer.id, "fill-opacity", 0.08);
+        } catch (e) {}
+      } else if (!isSat && !isDark && layer.type === "fill" && (srcLayer.includes("building") || id.includes("building"))) {
+        try {
+          targetMap.setPaintProperty(layer.id, "fill-color", "#64748B");
+          targetMap.setPaintProperty(layer.id, "fill-outline-color", "#475569");
+          targetMap.setPaintProperty(layer.id, "fill-opacity", 0.68);
+        } catch (e) {}
       } else if (!isSat && layer.type === "line") {
         if (srcLayer.includes("transportation") || id.includes("road") || id.includes("street") || id.includes("highway")) {
           try {
@@ -1282,6 +1300,27 @@ if (window.__azimuteGeoInitialized) {
       }
 
       if (layer.type === "symbol") {
+        // Contem excesso de pontos de onibus no WebGL, mantendo 100% dos comercios como referencia
+        if (id.includes("transit") || id.includes("bus") || srcLayer.includes("transit")) {
+          try { targetMap.setLayerZoomRange(layer.id, 17.5, 24); } catch (_) {}
+        } else if ((srcLayer === "poi" || id.startsWith("poi")) && !id.includes("hospital")) {
+          try {
+            if (!layer._azBusPoiFiltered) {
+              layer._azBusPoiFiltered = true;
+              const curFilter = targetMap.getFilter(layer.id);
+              const noBus = ["all", ["!=", ["get", "class"], "bus"], ["!=", ["get", "subclass"], "bus_stop"], ["!=", ["get", "subclass"], "bus_station"]];
+              targetMap.setFilter(layer.id, curFilter ? ["all", curFilter, noBus] : noBus);
+            }
+          } catch (_) {}
+        }
+
+        if ((id.includes("housenumber") || srcLayer === "housenumber") && id !== "az-housenumber-layer") {
+          try {
+            targetMap.setLayerZoomRange(layer.id, 15.8, 24);
+            targetMap.setLayoutProperty(layer.id, "visibility", activeLayers.housenumber ? "visible" : "none");
+          } catch (_) {}
+        }
+
         const isRoadText =
           srcLayer.includes("transportation_name") ||
           id.includes("highway") ||
@@ -1296,23 +1335,25 @@ if (window.__azimuteGeoInitialized) {
           id.includes("major");
 
         try {
-          targetMap.setLayoutProperty(layer.id, "visibility", "visible");
+          if (!(id.includes("housenumber") || srcLayer === "housenumber") || activeLayers.housenumber) {
+            targetMap.setLayoutProperty(layer.id, "visibility", "visible");
+          }
           if (isSat) {
             targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#FDE047" : "#FFFFFF");
             targetMap.setPaintProperty(layer.id, "text-halo-color", "#000000");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.8);
+            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.4);
             targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
             targetMap.setPaintProperty(layer.id, "text-opacity", 1);
           } else if (isDark) {
             targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#C5A869" : "#F3F4F6");
             targetMap.setPaintProperty(layer.id, "text-halo-color", "#0D0D0D");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.6);
+            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
             targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
             targetMap.setPaintProperty(layer.id, "text-opacity", 1);
           } else {
             targetMap.setPaintProperty(layer.id, "text-color", "#0D0D0D");
             targetMap.setPaintProperty(layer.id, "text-halo-color", "#FFFFFF");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.6);
+            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
             targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
             targetMap.setPaintProperty(layer.id, "text-opacity", 1);
           }
@@ -1434,20 +1475,23 @@ if (window.__azimuteGeoInitialized) {
               type: "symbol",
               source: vecSrcId,
               "source-layer": "housenumber",
-              minzoom: 17,
+              minzoom: 15.8,
               layout: {
                 "text-field": ["to-string", ["coalesce", ["get", "housenumber"], ""]],
-                "text-size": ["interpolate", ["linear"], ["zoom"], 17, 10, 19, 13],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 15.8, 10.5, 17.2, 12.5, 19, 14.5],
                 "text-allow-overlap": false,
+                "text-padding": 1,
+                "symbol-sort-key": 1,
                 "visibility": "visible"
               },
               paint: {
-                "text-color": mapTheme === "light" ? "#1E293B" : "#E2E8F0",
-                "text-halo-color": mapTheme === "light" ? "#FFFFFF" : "#0D0D0D",
-                "text-halo-width": 1.6
+                "text-color": mapTheme === "light" ? "#0F172A" : "#FDE047",
+                "text-halo-color": mapTheme === "light" ? "#FFFFFF" : "#010101",
+                "text-halo-width": 2.2
               }
             });
           } else {
+            m.setLayerZoomRange("az-housenumber-layer", 15.8, 24);
             m.setLayoutProperty("az-housenumber-layer", "visibility", "visible");
           }
         }
@@ -2230,7 +2274,7 @@ if (window.__azimuteGeoInitialized) {
     if (window.AzRuntime && window.AzRuntime.gps) {
       window.AzRuntime.gps.requestImmediateFix(
         (fix) => {
-          handleIncomingGpsCoords(fix, false);
+          handleIncomingGpsCoords(fix, false, { force: true });
           if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
         },
         (err) => {
@@ -2243,7 +2287,7 @@ if (window.__azimuteGeoInitialized) {
     } else if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          handleIncomingGpsCoords(pos.coords, false);
+          handleIncomingGpsCoords(pos.coords, false, { force: true });
           if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
         },
         (err) => {
@@ -2320,7 +2364,7 @@ if (window.__azimuteGeoInitialized) {
     const key = `${mainCoords.latitude.toFixed(6)},${mainCoords.longitude.toFixed(6)}`;
     if (key !== lastMainGpsKey || forceQuadrante) {
       lastMainGpsKey = key;
-      handleIncomingGpsCoords(mainCoords, true);
+      handleIncomingGpsCoords(mainCoords, true, { force: !!forceQuadrante });
       if (forceQuadrante || !cachedNearbyStreets.length) {
         fetchNearbyStreets(mainCoords.latitude, mainCoords.longitude, true);
       }
@@ -5123,26 +5167,71 @@ if (window.__azimuteGeoInitialized) {
     }
   };
 
-  function handleIncomingGpsCoords(coords, fromMainEngine) {
+  function handleIncomingGpsCoords(coords, fromMainEngine, opts) {
     if (!coords || typeof coords.latitude !== "number" || typeof coords.longitude !== "number") return;
-    const { latitude, longitude, accuracy, altitude, speed, heading } = coords;
+    const rawAcc = coords.accuracy;
+    const rawSpeed = coords.speed;
+    const rawAlt = coords.altitude;
+    const rawHeading = coords.heading;
+    const forceFix = Boolean((opts && opts.force) || firstGpsFix);
 
-    lastPos = [latitude, longitude];
+    let latitude = coords.latitude;
+    let longitude = coords.longitude;
+    let gpsMoved = true;
+    let suppressCourse = false;
+
+    if (gpsKalmanFilter) {
+      const filt = gpsKalmanFilter.processFix({
+        lat: coords.latitude,
+        lon: coords.longitude,
+        accuracy: rawAcc,
+        speed: rawSpeed,
+        heading: rawHeading,
+        altitude: rawAlt,
+        force: forceFix
+      });
+      if (filt) {
+        if (filt.rejectedSpike) return;
+        latitude = filt.lat;
+        longitude = filt.lon;
+        gpsMoved = filt.moved;
+        suppressCourse = filt.suppressCourse;
+      }
+    }
+
+    const accuracy = rawAcc;
+    const altitude = rawAlt;
+    const speed = rawSpeed;
+    const heading = rawHeading;
+
     if (typeof accuracy === "number" && !Number.isNaN(accuracy)) {
       lastAccuracy = accuracy;
     }
     if (typeof altitude === "number" && !Number.isNaN(altitude)) {
       lastAltitude = altitude;
     }
-    if (typeof speed === "number" && !Number.isNaN(speed)) {
-      lastSpeed = speed;
-      lastGpsSpeedTimestamp = Date.now();
+    if (!gpsMoved) {
+      // Operador estacionado no deadband anti-drift: trava posição/rumo GPS, mantendo bússola livre no mesmo centro.
+      lastSpeed = 0;
+      const modeTag = "Bússola (Parado)";
+      const srcLabel = fromMainEngine ? "GPS AZIMUTE" : `GPS ±${Math.round(accuracy || 0)}m`;
+      if (statusEl) {
+        statusEl.textContent = `${srcLabel} • ${modeTag}`;
+      }
+      refreshStabilizedHeading(false);
+      return;
     }
-    if (typeof heading === "number" && !Number.isNaN(heading)) {
+
+    lastPos = [latitude, longitude];
+    if (typeof speed === "number" && !Number.isNaN(speed)) {
+      lastSpeed = suppressCourse ? 0 : speed;
+      if (!suppressCourse) lastGpsSpeedTimestamp = Date.now();
+    }
+    if (typeof heading === "number" && !Number.isNaN(heading) && !suppressCourse) {
       lastGpsHeading = heading;
     }
 
-    if (!accuracy || accuracy <= 65) {
+    if (!suppressCourse && (!accuracy || accuracy <= 65)) {
       if (!prevTrackPos) {
         prevTrackPos = [latitude, longitude];
       } else {

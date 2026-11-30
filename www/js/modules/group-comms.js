@@ -988,9 +988,10 @@ carregarUnidades1RPM();
   updateHud();
   monitorGps();
   setInterval(function () {
+    if (typeof document !== "undefined" && document.hidden) return;
     if (tac.maps.length === 0) scanAndCaptureExistingMaps();
     updateHud();
-    syncWaGroupHeaderAndMembers();
+    if (tac.roomCode) syncWaGroupHeaderAndMembers();
   }, 3500);
 
   window._azRenderAllTeamColorSwatches = renderAllTeamColorSwatches;

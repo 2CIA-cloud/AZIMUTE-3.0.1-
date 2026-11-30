@@ -262,6 +262,159 @@
     return { ok: true, native: false };
   }
 
+  /* -------------------- Tela 100%, Bloqueio Notificacoes & Rota Nativa -------------------- */
+  const IMMERSIVE_PREF_KEY = "az_immersive_fullscreen_v1";
+  const BLOCK_NOTIFS_PREF_KEY = "az_block_ext_notifs_v1";
+  const NAV_APP_MODE_KEY = "az_nav_app_mode_v1";
+
+  function isIosDevice() {
+    try {
+      const ua = (global.navigator && global.navigator.userAgent) || "";
+      return /\b(iPad|iPhone|iPod)\b/i.test(ua) || (ua.includes("Mac") && typeof global.document !== "undefined" && "ontouchend" in global.document);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isAndroidDevice() {
+    try {
+      const ua = (global.navigator && global.navigator.userAgent) || "";
+      return /Android/i.test(ua);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getImmersiveFullscreenPref() {
+    try { return global.localStorage.getItem(IMMERSIVE_PREF_KEY) !== "0"; } catch (_) { return true; }
+  }
+
+  function getBlockExternalNotificationsPref() {
+    try { return global.localStorage.getItem(BLOCK_NOTIFS_PREF_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function getPreferredAndroidNavMode() {
+    try {
+      const v = global.localStorage.getItem(NAV_APP_MODE_KEY);
+      return v === "geo" ? "geo" : "gmaps";
+    } catch (_) {
+      return "gmaps";
+    }
+  }
+
+  async function setImmersiveFullscreen(enabled) {
+    const on = Boolean(enabled);
+    try { global.localStorage.setItem(IMMERSIVE_PREF_KEY, on ? "1" : "0"); } catch (_) {}
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.setImmersiveFullscreen === "function") {
+      try {
+        const r = await plugin.setImmersiveFullscreen({ enabled: on });
+        return Object.assign({ ok: true, native: true, enabled: on }, r || {});
+      } catch (_) {}
+    }
+    return { ok: true, native: false, enabled: on };
+  }
+
+  async function setExternalNotificationsBlocked(enabled, opts) {
+    const on = Boolean(enabled);
+    const openSettingsIfNeeded = !(opts && opts.openSettingsIfNeeded === false);
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.setExternalNotificationsBlocked === "function") {
+      try {
+        const res = await plugin.setExternalNotificationsBlocked({
+          enabled: on,
+          openSettingsIfNeeded: openSettingsIfNeeded
+        });
+        if (res && res.ok) {
+          try { global.localStorage.setItem(BLOCK_NOTIFS_PREF_KEY, on ? "1" : "0"); } catch (_) {}
+        } else if (!on) {
+          try { global.localStorage.setItem(BLOCK_NOTIFS_PREF_KEY, "0"); } catch (_) {}
+        }
+        return Object.assign({ native: true }, res || {});
+      } catch (e) {
+        return { ok: false, native: true, error: e && e.message };
+      }
+    }
+    try { global.localStorage.setItem(BLOCK_NOTIFS_PREF_KEY, on ? "1" : "0"); } catch (_) {}
+    return { ok: true, native: false, active: on, webOnly: true };
+  }
+
+  async function getSystemUiStatus() {
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    const fallback = {
+      ok: true,
+      native: false,
+      immersiveFullscreen: getImmersiveFullscreenPref(),
+      blockExternalNotifications: getBlockExternalNotificationsPref(),
+      policyGranted: false
+    };
+    if (plugin && typeof plugin.getStatus === "function") {
+      try {
+        const res = await plugin.getStatus();
+        return Object.assign(fallback, res || {}, { native: true });
+      } catch (_) {}
+    }
+    return fallback;
+  }
+
+  function buildExternalNavigationUrl(lat, lon, label, opts) {
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return "https://www.google.com/maps";
+    const coords = latN.toFixed(6) + "," + lonN.toFixed(6);
+    const safeLabel = encodeURIComponent(String(label || "Hospital de Referencia").trim());
+    if (isIosDevice()) {
+      return "maps://?daddr=" + coords + "&dirflg=d";
+    }
+    if (isAndroidDevice() || isCapacitorNative()) {
+      const mode = (opts && opts.mode) || getPreferredAndroidNavMode();
+      if (mode === "geo") {
+        return "geo:" + coords + "?q=" + coords + "(" + safeLabel + ")";
+      }
+      return "google.navigation:q=" + coords;
+    }
+    return "https://www.google.com/maps/dir/?api=1&destination=" + coords + "&travelmode=driving";
+  }
+
+  async function openExternalNavigation(lat, lon, label, opts) {
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return { ok: false };
+    const mode = (opts && opts.mode) || getPreferredAndroidNavMode();
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.openExternalNavigation === "function") {
+      try {
+        const res = await plugin.openExternalNavigation({
+          lat: latN,
+          lon: lonN,
+          label: String(label || "Hospital de Referencia"),
+          mode: mode
+        });
+        if (res && res.ok) return Object.assign({ native: true }, res);
+      } catch (_) {}
+    }
+    const primaryUrl = buildExternalNavigationUrl(latN, lonN, label, { mode });
+    try {
+      if (isIosDevice() || primaryUrl.startsWith("geo:") || primaryUrl.startsWith("google.navigation:")) {
+        if (typeof global.location !== "undefined") {
+          global.location.href = primaryUrl;
+          return { ok: true, url: primaryUrl };
+        }
+      }
+      if (typeof global.open === "function") {
+        global.open(primaryUrl, "_blank", "noopener,noreferrer");
+        return { ok: true, url: primaryUrl };
+      }
+    } catch (_) {}
+    const webUrl = "https://www.google.com/maps/dir/?api=1&destination=" + latN.toFixed(6) + "," + lonN.toFixed(6) + "&travelmode=driving";
+    try {
+      if (typeof global.open === "function") global.open(webUrl, "_blank", "noopener,noreferrer");
+    } catch (_) {}
+    return { ok: true, url: webUrl };
+  }
+
+  global.azBuildExternalNavUrl = buildExternalNavigationUrl;
+
   /* -------------------- Overlay Nativo sobre DJI Pilot 2 -------------------- */
   let pilotOverlayActive = false;
   let lastOverlayPosSentMs = 0;
@@ -453,7 +606,14 @@
       startPilotOverlay: startPilotOverlay,
       updatePilotOverlayPosition: updatePilotOverlayPosition,
       stopPilotOverlay: stopPilotOverlay,
-      isPilotOverlayActive: function () { return pilotOverlayActive; }
+      isPilotOverlayActive: function () { return pilotOverlayActive; },
+      setImmersiveFullscreen: setImmersiveFullscreen,
+      getImmersiveFullscreenPref: getImmersiveFullscreenPref,
+      setExternalNotificationsBlocked: setExternalNotificationsBlocked,
+      getBlockExternalNotificationsPref: getBlockExternalNotificationsPref,
+      getSystemUiStatus: getSystemUiStatus,
+      buildExternalNavigationUrl: buildExternalNavigationUrl,
+      openExternalNavigation: openExternalNavigation
     },
     drone: droneBus,
     on: on,
@@ -482,6 +642,12 @@
     });
     if (lockQthEnabled && isCapacitorNative()) {
       startQthService(lastLockQth);
+    }
+    if (isCapacitorNative()) {
+      setImmersiveFullscreen(getImmersiveFullscreenPref());
+      if (getBlockExternalNotificationsPref()) {
+        setExternalNotificationsBlocked(true, { openSettingsIfNeeded: false });
+      }
     }
     if (typeof global.addEventListener === "function") {
       global.addEventListener("focus", flushPendingSimLog);

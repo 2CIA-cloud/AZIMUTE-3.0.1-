@@ -7664,7 +7664,13 @@
     if (clean) closeDock();
     showToast(clean ? "Modo Tela Limpa: camadas ocultas" : "Camadas táticas restauradas");
   });
-  onClick("azQuickHospitalRouteBtn", function () { generateRouteToTarget(-19.9277, -43.9317, "HPS João XXIII"); });
+  onClick("azQuickHospitalRouteBtn", function () {
+    if (typeof window.azOpenHospitalQuickRoute === "function") {
+      window.azOpenHospitalQuickRoute("map_cross");
+      return;
+    }
+    generateRouteToTarget(-19.9242, -43.9317, "HPS João XXIII");
+  });
   onClick("azAtakHamburgerBtn", function () {
     scanAndCaptureExistingMaps();
     renderOnlineMembersList();

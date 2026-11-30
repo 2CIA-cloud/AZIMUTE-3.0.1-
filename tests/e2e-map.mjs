@@ -448,7 +448,9 @@ try {
     window.AzTac.toggleSatelliteMode();
     await new Promise(r => setTimeout(r, 350));
     document.querySelector('#azGeoLayerChips [data-layer="relevo"]').click();
-    document.querySelector('#azGeoLayerChips [data-layer="housenumber"]').click();
+    const houseChip = document.querySelector('#azGeoLayerChips [data-layer="housenumber"]');
+    const houseStartedOn = houseChip?.classList.contains('is-on');
+    if (houseChip && !houseStartedOn) houseChip.click();
     await new Promise(r => setTimeout(r, 300));
     const m = window.azGeoMap;
     window.azimuteSetBloodhoundTarget('Alpha', -19.915, -43.935, 'pin', 'k1');
@@ -616,6 +618,25 @@ try {
       (document.getElementById('sub-ind-interna')?.textContent || '').includes('Rua Ismênia Tunes')
     );
 
+    window.azOpenStadiumFullscreen?.('mineirao', 'Mineirao Teste', 'svgMapaMineirao');
+    const stadiumFsOpen = document.getElementById('azStadiumFullscreenModal')?.open === true;
+    document.getElementById('azStadiumFsZoomInBtn')?.click();
+    const stadiumFsTransform = document.getElementById('azStadiumFsCanvasWrap')?.style.transform || '';
+    window.azCloseStadiumFullscreen?.();
+    const stadiumFullscreenOk = stadiumFsOpen && stadiumFsTransform.includes('scale(1.5');
+
+    const ajustesNewControlsOk = (
+      Boolean(document.getElementById('azChkImmersiveFullscreen')) &&
+      document.getElementById('azChkImmersiveFullscreen').checked === true &&
+      Boolean(document.getElementById('azChkBlockExternalNotifs')) &&
+      Boolean(document.getElementById('azHospPrefSelect')) &&
+      Boolean(document.getElementById('azNavAppPrefSelect'))
+    );
+    const navMultiUrlIos = (() => {
+      const orig = window.azBuildExternalNavUrl?.(-19.9242, -43.9317, 'HPS');
+      return typeof orig === 'string' && orig.includes('-19.9242');
+    })();
+
     const waSubTxt = document.getElementById('azWaGroupSubtitle')?.textContent || '';
     const waRmPh = document.getElementById('azWaRoomInput')?.getAttribute('placeholder') || '';
     const hasPassInp = Boolean(document.getElementById('azWaRoomPassInput') && document.getElementById('azDockRoomPassInput'));
@@ -747,6 +768,10 @@ try {
       offlineQthInterpOk: e2eOffQth?.numberKind === 'estimated' && Number(e2eOffQth.number) >= 185 && Number(e2eOffQth.number) <= 215,
       loginFooterClean,
       stadiumMapsOk,
+      stadiumFullscreenOk,
+      ajustesNewControlsOk,
+      navMultiUrlIos,
+      houseStartedOn,
       cleanupOk
     };
   })()`);
@@ -759,7 +784,8 @@ try {
   assert.strictEqual(feat.qthBannerText, 'Rua da Bahia, nº 1420');
   assert.strictEqual(feat.outboxLen, 1);
   assert.strictEqual(feat.m3eSrcFeatures, 4);
-  assert.strictEqual(feat.housenumberMinzoom, 17);
+  assert.strictEqual(feat.houseStartedOn, true, 'Housenumber layer should start ON by default');
+  assert.strictEqual(feat.housenumberMinzoom, 15.8);
   assert.strictEqual(feat.k9Lines, 2);
   assert.strictEqual(feat.qrDialogOpen && feat.qrSvgLen > 80 && feat.qrImportOk, true);
   assert.strictEqual(feat.snapIdempotent && feat.simEventReceived && feat.lockDialogOpen, true);
@@ -776,7 +802,14 @@ try {
     hwPttOk: feat.hwPttOk
   }));
   assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk && feat.kmlExportOk && feat.offlineQthInterpOk, true);
-  assert.strictEqual(feat.loginFooterClean && feat.stadiumMapsOk && feat.cleanupOk, true, JSON.stringify({ loginFooterClean: feat.loginFooterClean, stadiumMapsOk: feat.stadiumMapsOk, cleanupOk: feat.cleanupOk }));
+  assert.strictEqual(feat.loginFooterClean && feat.stadiumMapsOk && feat.stadiumFullscreenOk && feat.ajustesNewControlsOk && feat.navMultiUrlIos && feat.cleanupOk, true, JSON.stringify({
+    loginFooterClean: feat.loginFooterClean,
+    stadiumMapsOk: feat.stadiumMapsOk,
+    stadiumFullscreenOk: feat.stadiumFullscreenOk,
+    ajustesNewControlsOk: feat.ajustesNewControlsOk,
+    navMultiUrlIos: feat.navMultiUrlIos,
+    cleanupOk: feat.cleanupOk
+  }));
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

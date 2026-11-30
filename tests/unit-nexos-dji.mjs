@@ -55,7 +55,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -605,9 +605,40 @@ for (const fn of (keyListeners.keydown || [])) {
 assert.strictEqual(gcSandbox.AzTac.tac.isRecordingPtt, true, 'Real HeadsetHook key MUST trigger hardware PTT');
 gcSandbox.AzTac.stopSelectedPtt();
 
+// 16) GPS Kalman + Deadband stationary lock (Anti-Drift without blocking compass spin)
+const kf = sandbox.AzGpsFilter.createStationaryKalmanFilter({ minMoveM: 5.0, minSpeedKmh: 1.2, highAccGateM: 20.0 });
+const k0 = kf.processFix({ lat: -19.91910, lon: -43.93860, accuracy: 12, speed: 0, ts: 1000 });
+assert.strictEqual(k0.moved, true);
+// 2.8m jitter at speed 0.2 m/s must stay anchored & suppress GPS course
+const kJitter = kf.processFix({ lat: -19.919125, lon: -43.93860, accuracy: 18, speed: 0.2, ts: 3000 });
+assert.strictEqual(kJitter.moved, false);
+assert.strictEqual(kJitter.stationaryLocked, true);
+assert.strictEqual(kJitter.suppressCourse, true);
+assert.strictEqual(kJitter.lat, -19.91910);
+// High inaccuracy drift (accuracy 36m, 11m swing, speed 0.1 m/s) stays locked
+const kNoisy = kf.processFix({ lat: -19.91920, lon: -43.93860, accuracy: 36, speed: 0.1, ts: 5000 });
+assert.strictEqual(kNoisy.moved, false);
+// Real walking movement (> 15m, speed 1.8 m/s) unlocks cleanly via Kalman
+const kWalk = kf.processFix({ lat: -19.91932, lon: -43.93860, accuracy: 8, speed: 1.8, ts: 7000 });
+assert.strictEqual(kWalk.moved, true);
+assert.strictEqual(kWalk.stationaryLocked, false);
+// Manual recenter force bypasses deadband even < 5m
+const kForce = kf.processFix({ lat: -19.91933, lon: -43.93861, accuracy: 14, speed: 0, force: true, ts: 8000 });
+assert.strictEqual(kForce.moved, true);
+
+// 17) Native Android Edge-to-Edge, DND, QTH Lockscreen v2 & Multi-platform Nav URL checks
+assert(mainActJava.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES') && mainActJava.includes('WindowInsetsControllerCompat') && mainActJava.includes('INTERRUPTION_FILTER_ALARMS') && mainActJava.includes('shouldOverrideUrlLoading'));
+assert(qthSvcJava.includes('azimute_qth_live_v2') && qthSvcJava.includes('IMPORTANCE_DEFAULT') && qthSvcJava.includes('setBypassDnd(true)') && qthSvcJava.includes('Geocoder'));
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)';
+assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('maps://?daddr=-19.924200,-43.931700'));
+sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; Pixel 8)';
+assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('google.navigation:q=-19.924200,-43.931700'));
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
+  gpsKalmanAntiDrift: 'PASS',
+  nativeAndroidEdgeDndLock: 'PASS',
   qrTatico: { version: qrMat.version, size: qrMat.size, bytes: qrMat.byteLength },
   nexoRoutePct: { start: pctStart.percent, mid: pctMid.percent, end: pctEnd.percent, offDevM: pctOff.deviationM },
   nativeLockQth: 'PASS',

@@ -93,13 +93,24 @@
     if (lockOpenBtn && lockDlg && !lockOpenBtn._azBound) {
       lockOpenBtn._azBound = true;
       lockOpenBtn.addEventListener("click", function () {
-        if (global.AzNexos && global.AzNexos.native) {
-          global.AzNexos.native.updateLockScreenQth(global.AzNexos.native.getLastLockQth());
-        }
         if (typeof lockDlg.showModal === "function") {
           if (!lockDlg.open) lockDlg.showModal();
         } else {
           lockDlg.setAttribute("open", "open");
+        }
+        const nat = global.AzNexos && global.AzNexos.native;
+        if (nat) {
+          const p = !nat.isLockQthEnabled()
+            ? nat.startQthService(nat.getLastLockQth())
+            : nat.updateLockScreenQth(nat.getLastLockQth());
+          if (lockToggleBtn) {
+            lockToggleBtn.textContent = nat.isLockQthEnabled() ? "DESATIVAR TELA BLOQUEADA" : "ATIVAR NA TELA BLOQUEADA";
+          }
+          Promise.resolve(p).then(function () {
+            if (lockToggleBtn) {
+              lockToggleBtn.textContent = nat.isLockQthEnabled() ? "DESATIVAR TELA BLOQUEADA" : "ATIVAR NA TELA BLOQUEADA";
+            }
+          }).catch(function () {});
         }
       });
     }

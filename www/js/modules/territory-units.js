@@ -334,17 +334,29 @@
 
         // Salva e restaura o último QTH válido no LocalStorage
 
+        function azFormatDepArrClock(mins) {
+            const m = Math.max(1, Math.round(Number(mins) || 5));
+            const dep = new Date();
+            const arr = new Date(dep.getTime() + m * 60000);
+            const fmt = (d) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            return 'Saída ' + fmt(dep) + ' → Chegada est. ' + fmt(arr);
+        }
+
         function evaluateAzimuteHospitalRanking(lat, lon) {
+            const prefId = (typeof localStorage !== 'undefined' && localStorage.getItem('az_hosp_pref_v1')) || 'auto';
             const ranked = AZIMUTE_HOSPITAIS_REFERENCIA_PRINCIPAIS.map(h => {
                 const linearKm = azimuteCalcDistKm(lat, lon, h.lat, h.lon);
                 const est = calcEstimatedDriveMinutes(linearKm);
-                const routeUrl = h.routeUrl ? h.routeUrl : ('https://www.google.com/maps/dir/?api=1&destination=' + h.lat + ',' + h.lon + '&travelmode=driving');
+                const routeUrl = (typeof window.azBuildExternalNavUrl === 'function')
+                    ? window.azBuildExternalNavUrl(h.lat, h.lon, h.nome)
+                    : (h.routeUrl ? h.routeUrl : ('https://www.google.com/maps/dir/?api=1&destination=' + h.lat + ',' + h.lon + '&travelmode=driving'));
                 return {
                     ...h,
                     linearKm,
                     roadKm: parseFloat(est.roadKm),
                     roadKmStr: est.roadKm,
                     mins: est.mins,
+                    clockEta: azFormatDepArrClock(est.mins),
                     routeUrl
                 };
             }).sort((a, b) => {
@@ -365,8 +377,12 @@
             const diffRoadKm = joao23.roadKm - closest.roadKm;
             const diffLinearKm = joao23.linearKm - closest.linearKm;
 
-            // REGRA DO JOÃO XXIII: Referência máxima; se for o mais próximo, empatar ou estiver a até 2 km - 3 km de diferença do hospital mais próximo, indica o João XXIII
-            if (closest.id === 'joao23') {
+            // REGRA DE SELECAO HOSPITALAR: Preferencial cadastrado pelo operador OU automatico mais proximo (prioridade Joao XXIII <= 3km)
+            const customMatch = prefId && prefId !== 'auto' ? ranked.find(h => h.id === prefId) : null;
+            if (customMatch) {
+                indicated = customMatch;
+                usedJoao23PriorityRule = false;
+            } else if (closest.id === 'joao23') {
                 indicated = joao23;
             } else if (diffRoadKm <= 3.0 || diffLinearKm <= 3.0) {
                 indicated = joao23;
@@ -376,6 +392,7 @@
             // As demais opções permanecem em ordem estritamente crescente de distância
             const otherOptions = ranked.filter(h => h.id !== indicated.id).sort((a, b) => a.linearKm - b.linearKm);
 
+            window._azLastIndicatedHospital = indicated;
             return {
                 indicated,
                 otherOptions,
@@ -385,6 +402,37 @@
                 diffRoadKm: Math.max(0, diffRoadKm).toFixed(1)
             };
         }
+
+        window.azOpenHospitalQuickRoute = function (sourceTag) {
+            const cur = window.azimuteCurrentGps || null;
+            const lat = (cur && Number.isFinite(Number(cur.lat))) ? Number(cur.lat) : -19.9191;
+            const lon = (cur && Number.isFinite(Number(cur.lng))) ? Number(cur.lng) : -43.9386;
+            const evalRes = evaluateAzimuteHospitalRanking(lat, lon);
+            const target = evalRes && evalRes.indicated ? evalRes.indicated : AZIMUTE_HOSPITAIS_REFERENCIA_PRINCIPAIS[0];
+            if (!target) return { ok: false };
+            const etaText = azFormatDepArrClock(target.mins) + ' (~' + target.mins + 'min • ' + target.roadKmStr + 'km)';
+            const msg = 'Rota ' + target.nome + ' • ' + etaText;
+            if (typeof window.showToast === 'function') {
+                window.showToast(msg, 4500);
+            } else if (window.AzTac && typeof window.AzTac.showToast === 'function') {
+                window.AzTac.showToast(msg);
+            }
+            if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.openExternalNavigation === 'function') {
+                window.AzNexos.native.openExternalNavigation(target.lat, target.lon, target.nome);
+            } else if (typeof window.azBuildExternalNavUrl === 'function') {
+                window.open(window.azBuildExternalNavUrl(target.lat, target.lon, target.nome), '_blank');
+            } else {
+                window.open(target.routeUrl, '_blank');
+            }
+            return { ok: true, target: target.nome, etaText, source: sourceTag || 'red_cross' };
+        };
+
+        window.azHandleRedCrossClick = function (ev, sourceTag) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            window.azOpenHospitalQuickRoute(sourceTag || 'red_cross');
+            return false;
+        };
 
         function updateSaudeSmartHospitalComparison(lat, lon, closestArea) {
             if (!AZIMUTE_HOSPITAIS_REFERENCIA_PRINCIPAIS || !AZIMUTE_HOSPITAIS_REFERENCIA_PRINCIPAIS.length) return;
@@ -481,8 +529,9 @@
             const hNameEl = document.getElementById('hudClosestHospital');
             const hDistEl = document.getElementById('hudClosestHospitalDist');
             const miniBtn = document.getElementById('hudBtnHospRouteMini');
+            const hospClock = closestHosp.clockEta || azFormatDepArrClock(driveEst.mins);
             if (hNameEl) hNameEl.textContent = closestHosp.nome;
-            if (hDistEl) hDistEl.textContent = 'Distância: ~' + driveEst.roadKm + 'km • Tempo médio: ~' + driveEst.mins + 'min';
+            if (hDistEl) hDistEl.textContent = 'Distância: ~' + driveEst.roadKm + 'km • ~' + driveEst.mins + 'min • ' + hospClock;
             if (miniBtn) {
                 miniBtn.classList.remove('hidden');
                 miniBtn.href = hospUrl;
@@ -557,13 +606,16 @@
             if (homeArea) homeArea.textContent = closestArea.unidade;
             if (homeHospName) homeHospName.textContent = closestHosp.nome;
             if (homeHospDist) homeHospDist.textContent = 'Distância: ~' + driveEst.roadKm + 'km';
-            if (homeHospEta) homeHospEta.textContent = 'Distância linear: ' + minHospDist.toFixed(1) + 'km • Tempo estimado: ~' + driveEst.mins + 'min';
+            if (homeHospEta) homeHospEta.textContent = 'Tempo est.: ~' + driveEst.mins + 'min • ' + hospClock;
             if (homeHospBtn) homeHospBtn.href = hospUrl;
 
-            // Atualiza Barra de Status no Topo (ROTA HOSP e REDE resumida)
+            // Atualiza Barra de Status no Topo (ROTA HOSP dinamica e REDE resumida)
             const sbHospBtn = document.getElementById('statusBarBtnHosp');
             const sbRedeTxt = document.getElementById('statusBarRedeText');
-            if (sbHospBtn) sbHospBtn.href = 'https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving';
+            if (sbHospBtn) {
+                sbHospBtn.href = hospUrl;
+                sbHospBtn.title = 'Rota rápida: ' + closestHosp.nome + ' (' + hospClock + ')';
+            }
             if (sbRedeTxt) sbRedeTxt.textContent = formatShortRedeName(closestArea.rede);
 
             // Atualiza Painel de 3 Colunas do Modo GRID
@@ -646,10 +698,21 @@
             const hhAddr = document.getElementById('homeClosestHospitalCardAddr');
             const hhDist = document.getElementById('homeClosestHospitalCardDist');
             const hhBtn = document.getElementById('homeClosestHospitalCardRouteBtn');
+            const hhClock = physicalClosestHosp.clockEta || azFormatDepArrClock(physicalDriveEst.mins);
             if (hhName) hhName.textContent = physicalClosestHosp.nome;
-            if (hhAddr) hhAddr.textContent = physicalClosestHosp.endereco || 'Unidade Hospitalar Mais Próxima';
+            if (hhAddr) hhAddr.textContent = (physicalClosestHosp.endereco || 'Unidade Hospitalar Mais Próxima') + ' • ' + hhClock;
             if (hhDist) hhDist.textContent = '~' + physicalDriveEst.roadKm + 'km • ~' + physicalDriveEst.mins + 'min';
-            if (hhBtn) hhBtn.href = physicalHospUrl;
+            if (hhBtn) {
+                hhBtn.href = physicalHospUrl;
+                hhBtn.onclick = function (ev) {
+                    if (ev && ev.preventDefault) ev.preventDefault();
+                    if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.openExternalNavigation === 'function') {
+                        window.AzNexos.native.openExternalNavigation(physicalClosestHosp.lat, physicalClosestHosp.lon, physicalClosestHosp.nome);
+                        return false;
+                    }
+                    return true;
+                };
+            }
 
             // Atualiza Pontos Personalizados Salvos pelo Militar com distância GPS em tempo real
             if (typeof renderHomeNearestSupportCustomPlaces === 'function') {
@@ -726,9 +789,18 @@
             if (sosCoords) sosCoords.textContent = closestArea.unidade + ' • GPS: ' + lat.toFixed(6) + ', ' + lon.toFixed(6) + ' (±' + acc + 'm)';
             if (sosHosp) sosHosp.textContent = closestHosp.nome;
             if (sosDist) sosDist.textContent = '~' + driveEst.roadKm + 'km (' + minHospDist.toFixed(1) + 'km linear)';
-            if (sosEta) sosEta.textContent = '~' + driveEst.mins + 'min (em prioridade)';
-            if (sosRoute) sosRoute.href = hospUrl;
+            if (sosEta) sosEta.textContent = '~' + driveEst.mins + 'min • ' + (closestHosp.clockEta || azFormatDepArrClock(driveEst.mins));
+            if (sosRoute) {
+                sosRoute.href = hospUrl;
+                sosRoute.onclick = function (ev) { return window.azHandleRedCrossClick ? window.azHandleRedCrossClick(ev, 'sos') : true; };
+            }
         }
+
+        window.azRefreshProximityFromLastFix = function () {
+            if (azimuteLastGeoLat !== null && azimuteLastGeoLon !== null) {
+                updateOfflineProximityData(azimuteLastGeoLat, azimuteLastGeoLon, azimuteLastGeoAcc || 15);
+            }
+        };
 
         // Inicia o watchPosition contínuo via AzRuntime.gps (serviço único central)
         let _azTuGpsUnsub = null;

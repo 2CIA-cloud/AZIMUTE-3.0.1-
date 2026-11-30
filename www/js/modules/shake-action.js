@@ -8,9 +8,10 @@
   "use strict";
 
   const CFG_KEY = "az_shake_action_v1";
+  const HOSP_PREF_KEY = "az_hosp_pref_v1";
+  const NAV_APP_MODE_KEY = "az_nav_app_mode_v1";
   const VALID_MODES = ["hospital", "unit", "qth_announce", "emergency_pin", "off"];
 
-  const PEAK_DELTA_THRESHOLD = 14.5; // m/s^2 acima da gravidade ou variacao brusca
   const MIN_PEAK_GAP_MS = 140;
   const MAX_TRIPLE_WINDOW_MS = 1500;
   const COOLDOWN_MS = 4000;
@@ -19,6 +20,7 @@
   let lastMag = null;
   let lastPeakMs = 0;
   let lastTriggerMs = 0;
+  let continuousJitterSamples = 0;
   let listenerBound = false;
 
   function loadConfig() {
@@ -29,21 +31,29 @@
         if (parsed && typeof parsed === "object") {
           const mode = VALID_MODES.indexOf(parsed.mode) !== -1 ? parsed.mode : "hospital";
           const enabled = parsed.enabled !== false && mode !== "off";
-          return { enabled: enabled, mode: mode };
+          const sensitivity = parsed.sensitivity === "normal" ? "normal" : "firm";
+          return { enabled: enabled, mode: mode, sensitivity: sensitivity };
         }
       }
     } catch (_) {}
-    return { enabled: true, mode: "hospital" };
+    return { enabled: true, mode: "hospital", sensitivity: "firm" };
   }
 
   let config = loadConfig();
+
+  function getPeakThreshold() {
+    return config.sensitivity === "normal" ? 13.5 : 17.2;
+  }
 
   function saveConfig(nextCfg) {
     const mode = VALID_MODES.indexOf(nextCfg && nextCfg.mode) !== -1 ? nextCfg.mode : config.mode;
     const enabled = nextCfg && typeof nextCfg.enabled === "boolean"
       ? (nextCfg.enabled && mode !== "off")
       : (mode !== "off");
-    config = { enabled: enabled, mode: mode };
+    const sensitivity = nextCfg && (nextCfg.sensitivity === "normal" || nextCfg.sensitivity === "firm")
+      ? nextCfg.sensitivity
+      : config.sensitivity;
+    config = { enabled: enabled, mode: mode, sensitivity: sensitivity };
     try {
       global.localStorage.setItem(CFG_KEY, JSON.stringify(config));
     } catch (_) {}
@@ -152,9 +162,18 @@
     }
     const coords = getCoords();
     if (config.mode === "hospital") {
+      if (typeof global.azOpenHospitalQuickRoute === "function") {
+        const ext = global.azOpenHospitalQuickRoute(sourceTag || "shake");
+        if (ext && ext.ok) {
+          return { ok: true, executed: true, mode: "hospital", target: ext.target, eta: ext.etaText, source: sourceTag || "motion" };
+        }
+      }
       const hosp = await resolveNearestHospital(coords.lat, coords.lon);
       const nome = hosp && hosp.nome ? hosp.nome : "HPS Joao XXIII";
       routeToCoords(hosp.lat, hosp.lon, nome);
+      if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openExternalNavigation === "function") {
+        try { global.AzNexos.native.openExternalNavigation(hosp.lat, hosp.lon, nome); } catch (_) {}
+      }
       notifyOperator("Gesto 3x: Rota ao hospital " + nome);
       return { ok: true, executed: true, mode: "hospital", target: nome, source: sourceTag || "motion" };
     }
@@ -217,10 +236,25 @@
     const deltaFromGravity = usesLinearAccel ? mag : Math.abs(mag - 9.81);
     const jerkDelta = Math.abs(mag - prev);
     const effectiveImpulse = Math.max(deltaFromGravity, jerkDelta);
+    const threshold = getPeakThreshold();
 
-    if (effectiveImpulse < PEAK_DELTA_THRESHOLD) return false;
+    // Filtro anti-trepidacao de viatura/bolso: se ha ruido continuo moderado antes do pico, exige pulso ainda mais nitido
+    if (effectiveImpulse >= 5.5 && effectiveImpulse < threshold) {
+      continuousJitterSamples += 1;
+      return false;
+    }
+    if (effectiveImpulse < 5.5) {
+      continuousJitterSamples = Math.max(0, continuousJitterSamples - 1);
+      return false;
+    }
+
+    const adaptiveThreshold = (config.sensitivity === "firm" && continuousJitterSamples >= 8)
+      ? (threshold + 3.5)
+      : threshold;
+    if (effectiveImpulse < adaptiveThreshold) return false;
     if (ts - lastPeakMs < MIN_PEAK_GAP_MS) return false;
 
+    continuousJitterSamples = 0;
     lastPeakMs = ts;
     peakTimestamps.push(ts);
     peakTimestamps = peakTimestamps.filter(function (t) {
@@ -276,9 +310,17 @@
     if (typeof document === "undefined") return;
     const chk = document.getElementById("azShakeEnabledToggle");
     const sel = document.getElementById("azShakeModeSelect");
+    const sensSel = document.getElementById("azShakeSensitivitySelect");
+    const hospSel = document.getElementById("azHospPrefSelect");
+    const navSel = document.getElementById("azNavAppPrefSelect");
     const badge = document.getElementById("azShakeStatusBadge");
     if (chk) chk.checked = Boolean(config.enabled);
     if (sel) sel.value = config.enabled ? config.mode : "off";
+    if (sensSel) sensSel.value = config.sensitivity || "firm";
+    try {
+      if (hospSel && global.localStorage) hospSel.value = global.localStorage.getItem(HOSP_PREF_KEY) || "auto";
+      if (navSel && global.localStorage) navSel.value = global.localStorage.getItem(NAV_APP_MODE_KEY) || "gmaps";
+    } catch (_) {}
     if (badge) {
       badge.textContent = config.enabled ? ("ATIVO (" + config.mode.toUpperCase() + ")") : "DESATIVADO";
       badge.style.color = config.enabled ? "#4ADE80" : "#9CA3AF";
@@ -289,6 +331,9 @@
     if (typeof document === "undefined") return;
     const chk = document.getElementById("azShakeEnabledToggle");
     const sel = document.getElementById("azShakeModeSelect");
+    const sensSel = document.getElementById("azShakeSensitivitySelect");
+    const hospSel = document.getElementById("azHospPrefSelect");
+    const navSel = document.getElementById("azNavAppPrefSelect");
     const testBtn = document.getElementById("azShakeTestBtn");
     if (chk && !chk._azBound) {
       chk._azBound = true;
@@ -304,6 +349,27 @@
         requestMotionPermission();
         const val = sel.value || "hospital";
         saveConfig({ enabled: val !== "off", mode: val });
+      });
+    }
+    if (sensSel && !sensSel._azBound) {
+      sensSel._azBound = true;
+      sensSel.addEventListener("change", function () {
+        saveConfig({ sensitivity: sensSel.value === "normal" ? "normal" : "firm" });
+      });
+    }
+    if (hospSel && !hospSel._azBound) {
+      hospSel._azBound = true;
+      hospSel.addEventListener("change", function () {
+        try { global.localStorage.setItem(HOSP_PREF_KEY, hospSel.value || "auto"); } catch (_) {}
+        if (typeof global.azRefreshProximityFromLastFix === "function") {
+          try { global.azRefreshProximityFromLastFix(); } catch (_) {}
+        }
+      });
+    }
+    if (navSel && !navSel._azBound) {
+      navSel._azBound = true;
+      navSel.addEventListener("change", function () {
+        try { global.localStorage.setItem(NAV_APP_MODE_KEY, navSel.value === "geo" ? "geo" : "gmaps"); } catch (_) {}
       });
     }
     if (testBtn && !testBtn._azBound) {
@@ -332,6 +398,7 @@
       lastMag = null;
       lastPeakMs = 0;
       lastTriggerMs = 0;
+      continuousJitterSamples = 0;
     }
   };
 

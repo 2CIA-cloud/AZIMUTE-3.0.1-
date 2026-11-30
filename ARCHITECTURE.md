@@ -76,8 +76,8 @@ azimute-3.0.1/
     ├── sim/simulador.html           # Simulador 3D isolado com suporte a Controle USB Modo 2 e ?embed=1
     └── js/
         ├── app.js                   # Shell UI, navegação showView(), temas, limpeza de dados e modais (ex.: #azNexoModal)
-        ├── core/                    # az-runtime.js, az-contracts.js, az-crypto.js, az-idb.js, nexos-sdk.js,
-        │                            # storage-state.js, firebase-persistence.js
+        ├── core/                    # az-runtime.js, az-contracts.js, gps-kalman-filter.js, az-crypto.js, az-idb.js,
+        │                            # nexos-sdk.js, storage-state.js, firebase-persistence.js
         ├── map/pmtiles-adapter.js   # Leitor PMTiles v3 puro JS (IndexedDB + Range HTTP)
         ├── ui/mission-modes.js      # Modos Patrulha / Tático / AERO + integrador do Simulador 3D em Drones
         └── modules/

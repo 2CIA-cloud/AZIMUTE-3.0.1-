@@ -132,8 +132,8 @@
                         <strong id="fullscreenTimeText" class="text-pmmg-khaki font-bold">--:--</strong>
                     </div>
 
-                    <!-- 1. Botão Cruz Vermelha (Rota Hospital João XXIII) -->
-                    <a id="statusBarBtnHosp" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="w-8 h-8 rounded-lg bg-pmmg-black hover:bg-pmmg-card border border-pmmg-gold/50 flex items-center justify-center shrink-0 shadow transition-all active:scale-95" title="Rota rápida para o Hospital João XXIII (Lat -19.9242, Lng -43.9317)">
+                    <!-- 1. Botão Cruz Vermelha (Rota Hospital Mais Próximo / Escolhido) -->
+                    <a id="statusBarBtnHosp" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" onclick="return window.azHandleRedCrossClick ? window.azHandleRedCrossClick(event, 'topbar') : true;" target="_blank" class="w-8 h-8 rounded-lg bg-pmmg-black hover:bg-pmmg-card border border-pmmg-gold/50 flex items-center justify-center shrink-0 shadow transition-all active:scale-95" title="Rota rápida para o Hospital Mais Próximo / Preferencial">
                         <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500 shrink-0">
                             <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                         </svg>
@@ -476,7 +476,7 @@
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-1.5">
                             <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold"></i>APOIO MAIS PRÓXIMO (GPS)
                         </span>
-                        <a id="gridBtnHospRoute" href="https://www.google.com/maps/dir/?api=1&destination=-19.9322,-44.0758&travelmode=driving" target="_blank" class="px-2 py-1 rounded bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/50 flex items-center gap-1.5 text-[10px] font-bold text-gray-200 transition-all active:scale-95 shrink-0" title="Rota para o Hospital Mais Próximo">
+                        <a id="gridBtnHospRoute" href="https://www.google.com/maps/dir/?api=1&destination=-19.9322,-44.0758&travelmode=driving" onclick="return window.azHandleRedCrossClick ? window.azHandleRedCrossClick(event, 'grid') : true;" target="_blank" class="px-2 py-1 rounded bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/50 flex items-center gap-1.5 text-[10px] font-bold text-gray-200 transition-all active:scale-95 shrink-0" title="Rota para o Hospital Mais Próximo">
                             <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-red-500 shrink-0">
                                 <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                             </svg>
@@ -2701,8 +2701,12 @@
                         </div>
 
                         <!-- CROQUI ARQUITETÔNICO LIMPO (SEM SOBREPOSIÇÃO E 100% HORIZONTAL) -->
+                        <div class="flex items-center justify-between gap-2 pb-1">
+                            <span class="text-[11px] font-mono text-gray-400">Toque no croqui para ampliar em tela cheia</span>
+                            <button type="button" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('mineirao', 'Mineirão • Setores e Portões', 'svgMapaMineirao')" class="px-3 py-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-bold uppercase cursor-pointer">Tela Cheia / Zoom</button>
+                        </div>
                         <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg id="svgMapaMineirao" viewBox="0 0 1100 820" class="w-full min-w-[780px] h-auto select-none font-sans">
+                            <svg id="svgMapaMineirao" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('mineirao', 'Mineirão • Setores e Portões', 'svgMapaMineirao')" viewBox="0 0 1100 820" class="w-full min-w-[780px] h-auto select-none font-sans cursor-zoom-in">
                                 <defs>
                                     <linearGradient id="pitchGradMin" x1="0%" y1="0%" x2="0%" y2="100%">
                                         <stop offset="0%" stop-color="#14532d"/>
@@ -3520,8 +3524,12 @@
                         </div>
 
                         <!-- CROQUI ARQUITETÔNICO LIMPO DA ARENA MRV (OESTE/LESTE CORRIGIDOS VIA OSM) -->
+                        <div class="flex items-center justify-between gap-2 pb-1">
+                            <span class="text-[11px] font-mono text-gray-400">Toque no croqui para ampliar em tela cheia</span>
+                            <button type="button" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('arenamrv', 'Arena MRV • Portões e Acessos', 'svgMapaArenaMrv')" class="px-3 py-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-bold uppercase cursor-pointer">Tela Cheia / Zoom</button>
+                        </div>
                         <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg id="svgMapaArenaMrv" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans">
+                            <svg id="svgMapaArenaMrv" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('arenamrv', 'Arena MRV • Portões e Acessos', 'svgMapaArenaMrv')" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans cursor-zoom-in">
                                 <defs>
                                     <marker id="mrvArrowMand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                                         <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff"/>
@@ -4205,8 +4213,12 @@
                         </div>
 
                         <!-- CROQUI ARQUITETÔNICO LIMPO DA ARENA INDEPENDÊNCIA (EM "U" LESTE-OESTE • 100% HORIZONTAL) -->
+                        <div class="flex items-center justify-between gap-2 pb-1">
+                            <span class="text-[11px] font-mono text-gray-400">Toque no croqui para ampliar em tela cheia</span>
+                            <button type="button" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('independencia', 'Independência • Setores e Portões', 'svgMapaIndependencia')" class="px-3 py-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-bold uppercase cursor-pointer">Tela Cheia / Zoom</button>
+                        </div>
                         <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg id="svgMapaIndependencia" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans">
+                            <svg id="svgMapaIndependencia" onclick="window.azOpenStadiumFullscreen && window.azOpenStadiumFullscreen('independencia', 'Independência • Setores e Portões', 'svgMapaIndependencia')" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans cursor-zoom-in">
                                 <defs>
                                     <marker id="indArrowMand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                                         <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
@@ -7317,7 +7329,7 @@
                         </div>
                     </button>
 
-                    <div id="boxAjustesSec-modo_exibicao" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80">
+                    <div id="boxAjustesSec-modo_exibicao" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
                         <div class="bg-pmmg-black/90 p-3 rounded-xl border border-pmmg-border flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <span class="text-[10px] font-bold uppercase text-pmmg-khaki block">Alternar Layout Manualmente</span>
@@ -7335,6 +7347,38 @@
                                 <button type="button" onclick="setLayoutMode('web', true)" id="btn-mode-web" class="px-3 py-1.5 rounded-lg font-semibold text-gray-400 border border-transparent hover:text-gray-200 transition-all cursor-pointer" title="Modo PC">
                                     PC
                                 </button>
+                            </div>
+                        </div>
+
+                        <label for="azChkImmersiveFullscreen" class="bg-pmmg-black/80 hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Usar 100% da Tela (Modo Imersivo)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Oculta a barra superior (bateria, hora, sinal) e a barra de gestos sem bordas brancas no APK.
+                                </span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azChkImmersiveFullscreen" onchange="window.azToggleImmersiveFullscreen && window.azToggleImmersiveFullscreen(this.checked)" class="sr-only peer" checked>
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+
+                        <div class="bg-pmmg-black/80 p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
+                            <label for="azChkBlockExternalNotifs" class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                                <div>
+                                    <strong class="text-white text-xs sm:text-sm font-bold block">Bloquear Notificacoes Externas (WhatsApp / Pop-ups)</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">
+                                        Ativa Modo Foco (Nao Perturbe do Android) enquanto usa o AZIMUTE, suprimindo banners sem ocultar o QTH na tela bloqueada.
+                                    </span>
+                                </div>
+                                <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                    <input type="checkbox" id="azChkBlockExternalNotifs" onchange="window.azToggleExternalNotificationsBlock && window.azToggleExternalNotificationsBlock(this.checked, true)" class="sr-only peer">
+                                    <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                </span>
+                            </label>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-pmmg-border/60">
+                                <span id="azDndStatusBadge" class="text-[10px] font-mono font-bold text-gray-400 uppercase">STATUS: DESATIVADO</span>
+                                <button type="button" onclick="window.azToggleExternalNotificationsBlock && window.azToggleExternalNotificationsBlock(true, true)" class="px-2.5 py-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/60 text-[10px] font-mono font-bold uppercase cursor-pointer">Verificar Permissao Android</button>
                             </div>
                         </div>
                     </div>
@@ -7451,6 +7495,35 @@
                                 <option value="emergency_pin">Marcar Pin de Apoio Urgente no QTH</option>
                                 <option value="off">Desativado</option>
                             </select>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="azHospPrefSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Hospital alvo (Cruz Vermelha e Sacudir 3x)</label>
+                            <select id="azHospPrefSelect" class="w-full px-3 py-2.5 bg-pmmg-black text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                <option value="auto">Automatico (Hospital mais proximo pelo GPS)</option>
+                                <option value="joao23">Hospital Joao XXIII (Centro / Santa Efigenia)</option>
+                                <option value="odilon">Hospital Municipal Odilon Behrens (Sao Cristovao)</option>
+                                <option value="risoleta">Hospital Risoleta Tolentino Neves (Venda Nova)</option>
+                                <option value="contagem">Hospital Municipal de Contagem (HMC)</option>
+                                <option value="betim">Hospital Regional de Betim</option>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="space-y-1">
+                                <label for="azNavAppPrefSelect" class="text-[10px] font-bold uppercase text-pmmg-khaki block">App de Navegacao (Android)</label>
+                                <select id="azNavAppPrefSelect" class="w-full px-2.5 py-2 bg-pmmg-black text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                    <option value="gmaps">Direto no Google Maps</option>
+                                    <option value="geo">Seletor do Sistema (Maps / Waze)</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label for="azShakeSensitivitySelect" class="text-[10px] font-bold uppercase text-pmmg-khaki block">Sensibilidade Sacudir 3x</label>
+                                <select id="azShakeSensitivitySelect" class="w-full px-2.5 py-2 bg-pmmg-black text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                    <option value="firm">Firme (Anti-trepidacao viatura/bolso)</option>
+                                    <option value="normal">Normal (Golpe moderado)</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -9493,11 +9566,29 @@
   </div>
 </dialog>
 
+<dialog id="azStadiumFullscreenModal" style="margin:0;padding:0;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh;background:#010101;color:#F2F0EA;border:none;overflow:hidden;" aria-labelledby="azStadiumFsTitle">
+  <div style="display:flex;flex-direction:column;width:100%;height:100%;background:#010101;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#0D0D0D;border-bottom:1px solid #332E24;flex-shrink:0;">
+      <span id="azStadiumFsTitle" style="font-family:monospace;font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">CROQUI ESTADIO • TELA CHEIA</span>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <button type="button" id="azStadiumFsZoomOutBtn" class="az-atak-tool-btn" style="min-height:36px;min-width:36px;padding:0 8px;">-</button>
+        <button type="button" id="azStadiumFsResetBtn" class="az-atak-tool-btn" style="min-height:36px;padding:0 9px;font-size:11px;">100%</button>
+        <button type="button" id="azStadiumFsZoomInBtn" class="az-atak-tool-btn is-active" style="min-height:36px;min-width:36px;padding:0 8px;">+</button>
+        <button type="button" id="azStadiumFsCloseBtn" onclick="window.azCloseStadiumFullscreen && window.azCloseStadiumFullscreen();" class="az-dialog-close" style="min-height:36px;min-width:36px;" aria-label="Fechar Mapa Tela Cheia">✕</button>
+      </div>
+    </div>
+    <div id="azStadiumFsViewport" style="flex:1;position:relative;overflow:hidden;background:#0A0B0E;touch-action:none;display:flex;align-items:center;justify-content:center;cursor:grab;">
+      <div id="azStadiumFsCanvasWrap" style="transform-origin:center center;transition:transform 0.08s ease-out;width:96%;height:96%;display:flex;align-items:center;justify-content:center;"></div>
+    </div>
+  </div>
+</dialog>
+
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
     <script defer src="./js/core/az-runtime.js"></script>
     <script defer src="./js/core/az-contracts.js"></script>
+    <script defer src="./js/core/gps-kalman-filter.js"></script>
     <script defer src="./js/core/az-crypto.js"></script>
     <script defer src="./js/core/az-idb.js"></script>
     <script defer src="./js/core/nexos-sdk.js"></script>

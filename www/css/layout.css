@@ -1,8 +1,17 @@
 /* AZIMUTE — css/layout.css (Modos App, GRID, PC, HUD 4 botoes, barras e gavetas) */
 
         html, body {
-            background-color: #0D0D0D;
+            background-color: #010101;
             color: #E5E7EB;
+            min-height: 100dvh;
+            width: 100%;
+            margin: 0;
+        }
+        body.mode-app,
+        body.mode-grid {
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
         }
         #azimuteLoginModal {
             background-color: #0D0D0D;
@@ -526,8 +535,9 @@
   body.az-map-expanded #azGeoStage {
     position: fixed !important;
     inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    min-height: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #010101 !important;
@@ -550,28 +560,28 @@
   }
   body.az-map-expanded #azGeoLeftOverlayCol {
     position: fixed !important;
-    left: 10px !important;
+    left: calc(10px + env(safe-area-inset-left, 0px)) !important;
     top: var(--az-top-hud-safe, calc(52px + env(safe-area-inset-top, 0px))) !important;
     z-index: 100044 !important;
   }
   body.az-map-expanded #azGeoLockBadge {
     position: fixed !important;
     top: var(--az-top-hud-safe, calc(52px + env(safe-area-inset-top, 0px))) !important;
-    right: 52px !important;
+    right: calc(52px + env(safe-area-inset-right, 0px)) !important;
     z-index: 100044 !important;
     display: flex !important;
   }
   body.az-map-expanded #azGeoNorthBadge {
     position: fixed !important;
     top: var(--az-top-hud-safe, calc(52px + env(safe-area-inset-top, 0px))) !important;
-    right: 10px !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
     z-index: 100044 !important;
     display: flex !important;
   }
   body.az-map-expanded #azGeoTiltBadge {
     position: fixed !important;
     top: calc(var(--az-top-hud-safe, 52px) + 40px) !important;
-    right: 10px !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
     z-index: 100044 !important;
     display: flex !important;
   }
@@ -592,7 +602,7 @@
     pointer-events: auto !important;
     position: absolute !important;
     bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 12px !important;
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
     top: auto !important;
     left: auto !important;
     z-index: 100045 !important;
@@ -604,8 +614,8 @@
   #azTopHudShell {
     position: fixed !important;
     top: calc(8px + env(safe-area-inset-top, 0px)) !important;
-    left: 6px !important;
-    right: 6px !important;
+    left: calc(6px + env(safe-area-inset-left, 0px)) !important;
+    right: calc(6px + env(safe-area-inset-right, 0px)) !important;
     z-index: 100040 !important;
     display: none;
     align-items: center;

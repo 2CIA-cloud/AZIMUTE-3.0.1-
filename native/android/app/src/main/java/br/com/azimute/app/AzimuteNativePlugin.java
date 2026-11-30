@@ -1,6 +1,7 @@
 package br.com.azimute.app;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
@@ -18,6 +19,7 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.Locale;
 
 @CapacitorPlugin(
     name = "AzimuteNative",
@@ -68,7 +70,120 @@ public class AzimuteNativePlugin extends Plugin {
         ret.put("overlayActive", AzimuteOverlayService.isRunning());
         ret.put("canDrawOverlays", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(getContext()));
         ret.put("androidSdk", Build.VERSION.SDK_INT);
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean policyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && nm.isNotificationPolicyAccessGranted();
+        ret.put("policyGranted", policyGranted);
+        if (getActivity() instanceof MainActivity) {
+            MainActivity ma = (MainActivity) getActivity();
+            ret.put("immersiveFullscreen", ma.isImmersiveFullscreenEnabled());
+            ret.put("blockExternalNotifications", ma.isBlockExternalNotificationsEnabled());
+        }
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setImmersiveFullscreen(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", true);
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setImmersiveFullscreenPref(enabled);
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("immersiveFullscreen", enabled);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setExternalNotificationsBlocked(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", false);
+        boolean openSettingsIfNeeded = call.getBoolean("openSettingsIfNeeded", true);
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean policyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && nm.isNotificationPolicyAccessGranted();
+
+        if (enabled && !policyGranted) {
+            if (openSettingsIfNeeded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(intent);
+                } catch (Exception ignored) {}
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("permissionRequired", true);
+            ret.put("policyGranted", false);
+            ret.put("active", false);
+            call.resolve(ret);
+            return;
+        }
+
+        boolean applied = false;
+        if (getActivity() instanceof MainActivity) {
+            MainActivity ma = (MainActivity) getActivity();
+            ma.setBlockExternalNotificationsPref(enabled);
+            applied = enabled ? ma.applyExternalNotificationPolicy(true) : true;
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", applied);
+        ret.put("permissionRequired", false);
+        ret.put("policyGranted", policyGranted);
+        ret.put("active", enabled && applied);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openExternalNavigation(PluginCall call) {
+        Double latObj = call.getDouble("lat");
+        Double lonObj = call.getDouble("lon");
+        String label = call.getString("label", "Hospital de Referencia");
+        String mode = call.getString("mode", "auto");
+        if (latObj == null || lonObj == null) {
+            call.reject("Coordenadas invalidas para navegacao");
+            return;
+        }
+        double lat = latObj.doubleValue();
+        double lon = lonObj.doubleValue();
+        String coordsStr = String.format(Locale.US, "%.6f,%.6f", lat, lon);
+        String encodedLabel = Uri.encode(label != null ? label : "Destino");
+
+        boolean launched = false;
+        String usedApp = "fallback";
+
+        if ("gmaps".equals(mode)) {
+            launched = tryLaunchUri("google.navigation:q=" + coordsStr, "com.google.android.apps.maps");
+            if (launched) usedApp = "google_maps";
+        }
+        if (!launched) {
+            launched = tryLaunchUri("geo:" + coordsStr + "?q=" + coordsStr + "(" + encodedLabel + ")", null);
+            if (launched) usedApp = "geo_intent";
+        }
+        if (!launched) {
+            launched = tryLaunchUri("google.navigation:q=" + coordsStr, null);
+            if (launched) usedApp = "navigation_intent";
+        }
+        if (!launched) {
+            launched = tryLaunchUri("https://www.google.com/maps/dir/?api=1&destination=" + coordsStr + "&travelmode=driving", null);
+            if (launched) usedApp = "browser_maps";
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", launched);
+        ret.put("usedApp", usedApp);
+        call.resolve(ret);
+    }
+
+    private boolean tryLaunchUri(String uriStr, String pkg) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uriStr));
+            if (pkg != null && !pkg.isEmpty()) {
+                intent.setPackage(pkg);
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     @PluginMethod

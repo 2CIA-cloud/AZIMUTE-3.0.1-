@@ -4343,3 +4343,224 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
   const areaTxt = areaEl ? areaEl.textContent.trim() : "Setor ativo";
   card.innerHTML = `<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;"><strong style="color:#C5A869;">BRIEFING PRE-SAIDA</strong><span>${km} km • ~${min} min</span></div><div><strong>Clima no destino:</strong> ${weatherTxt}</div><div><strong>Area/Unidade:</strong> ${String(areaTxt).replace(/</g,"&lt;")}</div>`;
 };
+
+// ============ CONFIGURACAO 100% TELA IMERSIVA + BLOQUEIO DE NOTIFICACOES EXTERNAS ============
+(function initAzimuteSystemUiControls() {
+  async function syncSystemUiPreferences() {
+    const chkImm = document.getElementById("azChkImmersiveFullscreen");
+    const chkDnd = document.getElementById("azChkBlockExternalNotifs");
+    const badge = document.getElementById("azDndStatusBadge");
+    const nat = window.AzNexos && window.AzNexos.native;
+    if (nat && typeof nat.getSystemUiStatus === "function") {
+      try {
+        const st = await nat.getSystemUiStatus();
+        if (chkImm) chkImm.checked = st.immersiveFullscreen !== false;
+        if (chkDnd) chkDnd.checked = Boolean(st.blockExternalNotifications);
+        if (badge) {
+          if (st.blockExternalNotifications && st.policyGranted) {
+            badge.textContent = "STATUS: BLOQUEANDO EXTERNAS (FOCO ATIVO)";
+            badge.style.color = "#4ADE80";
+          } else if (st.blockExternalNotifications && st.native && !st.policyGranted) {
+            badge.textContent = "STATUS: REQUER PERMISSAO NAO PERTURBE";
+            badge.style.color = "#FBBF24";
+          } else {
+            badge.textContent = "STATUS: DESATIVADO";
+            badge.style.color = "#9CA3AF";
+          }
+        }
+        return st;
+      } catch (_) {}
+    }
+    try {
+      if (chkImm) chkImm.checked = localStorage.getItem("az_immersive_fullscreen_v1") !== "0";
+      if (chkDnd) chkDnd.checked = localStorage.getItem("az_block_ext_notifs_v1") === "1";
+    } catch (_) {}
+    return null;
+  }
+
+  window.azToggleImmersiveFullscreen = async function (enabled) {
+    const on = Boolean(enabled);
+    const nat = window.AzNexos && window.AzNexos.native;
+    if (nat && typeof nat.setImmersiveFullscreen === "function") {
+      await nat.setImmersiveFullscreen(on);
+    }
+    if (on && !nat?.isCapacitor?.() && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      try { await document.documentElement.requestFullscreen(); } catch (_) {}
+    } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch (_) {}
+    }
+    if (typeof showToast === "function") {
+      showToast(on ? "Tela 100% Imersiva ativada." : "Barras do sistema reexibidas.");
+    }
+    syncSystemUiPreferences();
+  };
+
+  window.azToggleExternalNotificationsBlock = async function (enabled, openSettingsIfNeeded) {
+    const on = Boolean(enabled);
+    const nat = window.AzNexos && window.AzNexos.native;
+    const chkDnd = document.getElementById("azChkBlockExternalNotifs");
+    if (nat && typeof nat.setExternalNotificationsBlocked === "function") {
+      const res = await nat.setExternalNotificationsBlocked(on, { openSettingsIfNeeded: openSettingsIfNeeded !== false });
+      if (res && res.permissionRequired) {
+        if (chkDnd) chkDnd.checked = false;
+        if (typeof showToast === "function") {
+          showToast("Autorize o AZIMUTE em 'Acesso a Nao Perturbe' e ative novamente.", 4800);
+        }
+      } else if (typeof showToast === "function") {
+        showToast(on ? "Notificacoes externas (WhatsApp/Pop-ups) bloqueadas em operacao." : "Notificacoes externas restauradas.");
+      }
+    }
+    syncSystemUiPreferences();
+  };
+
+  window.azSyncSystemUiPreferences = syncSystemUiPreferences;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(syncSystemUiPreferences, 200));
+  } else {
+    setTimeout(syncSystemUiPreferences, 200);
+  }
+  window.addEventListener("focus", syncSystemUiPreferences);
+})();
+
+// ============ VISUALIZADOR FULLSCREEN INTERATIVO DE ESTADIOS (ZOOM + PAN + PINCH) ============
+(function initAzimuteStadiumFullscreenViewer() {
+  let scale = 1;
+  let tx = 0;
+  let ty = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let lastTapMs = 0;
+
+  function applyTransform() {
+    const wrap = document.getElementById("azStadiumFsCanvasWrap");
+    if (!wrap) return;
+    wrap.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale.toFixed(3)})`;
+  }
+
+  function resetTransform() {
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    applyTransform();
+  }
+
+  function stepZoom(delta) {
+    scale = Math.min(4.5, Math.max(1, scale + delta));
+    if (scale === 1) { tx = 0; ty = 0; }
+    applyTransform();
+  }
+
+  function bindViewportEvents() {
+    const vp = document.getElementById("azStadiumFsViewport");
+    const zin = document.getElementById("azStadiumFsZoomInBtn");
+    const zout = document.getElementById("azStadiumFsZoomOutBtn");
+    const rst = document.getElementById("azStadiumFsResetBtn");
+    if (!vp || vp._azBound) return;
+    vp._azBound = true;
+
+    if (zin) zin.addEventListener("click", () => stepZoom(0.5));
+    if (zout) zout.addEventListener("click", () => stepZoom(-0.5));
+    if (rst) rst.addEventListener("click", resetTransform);
+
+    vp.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      stepZoom(ev.deltaY < 0 ? 0.35 : -0.35);
+    }, { passive: false });
+
+    vp.addEventListener("touchstart", (ev) => {
+      if (ev.touches.length === 2) {
+        const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+        const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+        pinchStartDist = Math.hypot(dx, dy);
+        pinchStartScale = scale;
+        dragging = false;
+      } else if (ev.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapMs < 280) {
+          if (scale > 1.2) resetTransform();
+          else { scale = 2.2; applyTransform(); }
+          lastTapMs = 0;
+          return;
+        }
+        lastTapMs = now;
+        dragging = true;
+        dragStartX = ev.touches[0].clientX - tx;
+        dragStartY = ev.touches[0].clientY - ty;
+      }
+    }, { passive: true });
+
+    vp.addEventListener("touchmove", (ev) => {
+      if (ev.touches.length === 2 && pinchStartDist > 0) {
+        ev.preventDefault();
+        const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+        const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        scale = Math.min(4.5, Math.max(1, pinchStartScale * (d / pinchStartDist)));
+        if (scale === 1) { tx = 0; ty = 0; }
+        applyTransform();
+      } else if (ev.touches.length === 1 && dragging) {
+        ev.preventDefault();
+        tx = ev.touches[0].clientX - dragStartX;
+        ty = ev.touches[0].clientY - dragStartY;
+        applyTransform();
+      }
+    }, { passive: false });
+
+    vp.addEventListener("touchend", () => {
+      dragging = false;
+      pinchStartDist = 0;
+    });
+
+    vp.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "touch") return;
+      dragging = true;
+      dragStartX = ev.clientX - tx;
+      dragStartY = ev.clientY - ty;
+      vp.style.cursor = "grabbing";
+    });
+    vp.addEventListener("pointermove", (ev) => {
+      if (!dragging || ev.pointerType === "touch") return;
+      tx = ev.clientX - dragStartX;
+      ty = ev.clientY - dragStartY;
+      applyTransform();
+    });
+    const endMouseDrag = () => { dragging = false; vp.style.cursor = "grab"; };
+    vp.addEventListener("pointerup", endMouseDrag);
+    vp.addEventListener("pointercancel", endMouseDrag);
+  }
+
+  window.azOpenStadiumFullscreen = function (stadiumId, titleText, svgId) {
+    const dlg = document.getElementById("azStadiumFullscreenModal");
+    const titleEl = document.getElementById("azStadiumFsTitle");
+    const wrap = document.getElementById("azStadiumFsCanvasWrap");
+    const srcSvg = document.getElementById(svgId || (
+      stadiumId === "mineirao" ? "svgMapaMineirao" : (stadiumId === "arenamrv" ? "svgMapaArenaMrv" : "svgMapaIndependencia")
+    ));
+    if (!dlg || !wrap || !srcSvg) return false;
+    bindViewportEvents();
+    resetTransform();
+    if (titleEl) titleEl.textContent = titleText || "CROQUI ESTADIO • TELA CHEIA";
+    wrap.innerHTML = "";
+    const clone = srcSvg.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.removeAttribute("onclick");
+    clone.style.cssText = "width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;display:block;";
+    wrap.appendChild(clone);
+    if (typeof dlg.showModal === "function") {
+      if (!dlg.open) dlg.showModal();
+    } else {
+      dlg.setAttribute("open", "open");
+    }
+    return true;
+  };
+
+  window.azCloseStadiumFullscreen = function () {
+    const dlg = document.getElementById("azStadiumFullscreenModal");
+    if (!dlg) return;
+    if (typeof dlg.close === "function") dlg.close();
+    else dlg.removeAttribute("open");
+  };
+})();
