@@ -255,6 +255,82 @@
     return { ok: true, native: false };
   }
 
+  /* -------------------- Overlay Nativo sobre DJI Pilot 2 -------------------- */
+  let pilotOverlayActive = false;
+  let lastOverlayPosSentMs = 0;
+
+  async function startPilotOverlay(opts) {
+    const cfg = opts || {};
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
+    const roomCode = String(cfg.roomCode || tac.roomCode || "").trim().toUpperCase();
+    if (!roomCode) {
+      return { ok: false, error: "Conecte-se a uma sala tática (ex: PMMG01) primeiro." };
+    }
+    const uid = String(cfg.uid || tac.myId || "local_op");
+    const gps = (tac.myPos && Number.isFinite(tac.myPos.lat)) ? tac.myPos : (rt && rt.gps && rt.gps.getLastFix ? rt.gps.getLastFix() : null);
+    const lat = Number.isFinite(Number(cfg.lat)) ? Number(cfg.lat) : (gps ? Number(gps.lat) : NaN);
+    const lng = Number.isFinite(Number(cfg.lng)) ? Number(cfg.lng) : (gps ? Number(gps.lng) : NaN);
+
+    const recentPins = Array.isArray(cfg.pins) ? cfg.pins : (tac.pins || []).filter(function (p) {
+      return p && !p.isGhost && Number.isFinite(p.lat) && Number.isFinite(p.lng);
+    }).slice(-4).map(function (p) {
+      return {
+        id: String(p.id || ""),
+        label: String(p.rawTitle || p.label || "PIN").slice(0, 16),
+        lat: Number(p.lat),
+        lng: Number(p.lng),
+        sender: ""
+      };
+    });
+
+    if (typeof global.azSetMapQualityMode === "function") {
+      try { global.azSetMapQualityMode("eco"); } catch (_) {}
+    }
+
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.startPilotOverlay === "function") {
+      try {
+        const payload = {
+          roomCode: roomCode,
+          uid: uid,
+          initialPinsJson: JSON.stringify(recentPins)
+        };
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          payload.lat = lat;
+          payload.lng = lng;
+        }
+        await plugin.startPilotOverlay(payload);
+        pilotOverlayActive = true;
+        return { ok: true, native: true, roomCode: roomCode, pinsCount: recentPins.length };
+      } catch (err) {
+        return { ok: false, native: true, error: err && err.message ? err.message : "Permissão de sobreposição negada." };
+      }
+    }
+    pilotOverlayActive = true;
+    return { ok: true, native: false, roomCode: roomCode, pinsCount: recentPins.length };
+  }
+
+  async function updatePilotOverlayPosition(lat, lng) {
+    if (!pilotOverlayActive || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+    const now = Date.now();
+    if (now - lastOverlayPosSentMs < 3500) return false;
+    lastOverlayPosSentMs = now;
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.updatePilotOverlayPosition === "function") {
+      try { await plugin.updatePilotOverlayPosition({ lat: lat, lng: lng }); return true; } catch (_) {}
+    }
+    return false;
+  }
+
+  async function stopPilotOverlay() {
+    pilotOverlayActive = false;
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.stopPilotOverlay === "function") {
+      try { await plugin.stopPilotOverlay(); return { ok: true, native: true }; } catch (_) {}
+    }
+    return { ok: true, native: false };
+  }
+
   function flushPendingSimLog() {
     if (!rt || !rt.events) return null;
     try {
@@ -366,7 +442,11 @@
       updateLockScreenQth: updateLockScreenQth,
       isLockQthEnabled: function () { return lockQthEnabled; },
       getLastLockQth: function () { return Object.assign({}, lastLockQth); },
-      flushPendingSimLog: flushPendingSimLog
+      flushPendingSimLog: flushPendingSimLog,
+      startPilotOverlay: startPilotOverlay,
+      updatePilotOverlayPosition: updatePilotOverlayPosition,
+      stopPilotOverlay: stopPilotOverlay,
+      isPilotOverlayActive: function () { return pilotOverlayActive; }
     },
     drone: droneBus,
     on: on,
@@ -384,8 +464,14 @@
 
   if (rt && typeof rt.events === "object") {
     const qthTopic = (global.AzContracts && global.AzContracts.TOPICS && global.AzContracts.TOPICS.NEXO_QTH_UPDATED) || "nexo:qth_updated";
+    const gpsTopic = (global.AzContracts && global.AzContracts.TOPICS && global.AzContracts.TOPICS.GPS_FIX) || "gps:fix";
     rt.events.on(qthTopic, function (datum) {
       updateLockScreenQth(datum);
+    });
+    rt.events.on(gpsTopic, function (fix) {
+      if (pilotOverlayActive && fix && Number.isFinite(fix.lat) && Number.isFinite(fix.lng)) {
+        updatePilotOverlayPosition(fix.lat, fix.lng);
+      }
     });
     if (lockQthEnabled && isCapacitorNative()) {
       startQthService(lastLockQth);

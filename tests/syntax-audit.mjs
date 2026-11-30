@@ -77,10 +77,15 @@ const nativeJavaFiles = [
   'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java',
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java',
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java',
-  'native/android/app/src/main/java/br/com/azimute/app/AzimuteScreenCaptureService.java'
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteScreenCaptureService.java',
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'
 ];
 for (const rel of nativeJavaFiles) {
   if (!fs.existsSync(path.join(root, rel))) throw new Error('Missing native Android Java source: ' + rel);
+}
+const apkWf = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+if (!apkWf.includes('FOREGROUND_SERVICE_SPECIAL_USE') || !apkWf.includes('SYSTEM_ALERT_WINDOW') || !apkWf.includes('AzimuteOverlayService')) {
+  throw new Error('Missing Android 14 Overlay permissions/service declaration in build-apk.yml');
 }
 
 // Verify isolated simulator HTML inline script syntax

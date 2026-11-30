@@ -547,6 +547,14 @@ try {
     const optInRestored = getComputedStyle(document.getElementById('azDroneLiveOptInBanner')).display === 'flex';
     await window.AzTac.handleIncomingPacket({ kind: 'drone_live_stop', uid: 'pilot_e2e', broadcasterUid: 'pilot_e2e', streamId: 'dlv_e2e_1' });
 
+    window.AzTac.tac.roomCode = 'PMMG01';
+    await window.azTogglePilotOverlayHud();
+    const pilotOvlActiveEco = window.AzNexos.native.isPilotOverlayActive() && window.azGetMapQualityMode() === 'eco';
+    await window.azTogglePilotOverlayHud();
+    const pilotOvlStopped = !window.AzNexos.native.isPilotOverlayActive();
+    window.AzTac.tac.roomCode = '';
+    window.azSetMapQualityMode('auto');
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -582,7 +590,8 @@ try {
       simEventReceived,
       lockDialogOpen,
       lockStreetText,
-      droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored
+      droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored,
+      pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -601,7 +610,7 @@ try {
   assert.strictEqual(feat.nexoRoutePct, 50);
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
-  assert.strictEqual(feat.droneLiveOptInOk, true);
+  assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk, true);
 
   // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

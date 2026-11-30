@@ -7705,6 +7705,10 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.openBroadcastDialog === "function") window.AzDroneLiveRx.openBroadcastDialog();
+      } else if (act === "pilot_overlay_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        togglePilotOverlayHud();
       } else if (act === "sim_3d_tool") {
         disarmAllTacticalTools();
         refreshLeftControls();
@@ -9119,6 +9123,27 @@
 
 
 
+
+  async function togglePilotOverlayHud() {
+    const nat = window.AzNexos && window.AzNexos.native;
+    if (!nat || typeof nat.startPilotOverlay !== "function") return;
+    if (nat.isPilotOverlayActive && nat.isPilotOverlayActive()) {
+      await nat.stopPilotOverlay();
+      showToast("HUD Overlay sobre Pilot 2 encerrado.");
+      return;
+    }
+    const res = await nat.startPilotOverlay();
+    if (!res || !res.ok) {
+      showToast((res && res.error) || "Não foi possível abrir o HUD Overlay.", 3600, true);
+      return;
+    }
+    if (res.native) {
+      showToast("HUD Overlay ATIVO sobre outros apps (Sala " + res.roomCode + " • Modo Eco GPU).");
+    } else {
+      showToast("Overlay sobre outros apps é exclusivo do APK Android. Modo Eco GPU ativado.");
+    }
+  }
+  window.azTogglePilotOverlayHud = togglePilotOverlayHud;
 
   window.AzTac = Object.assign(window.AzTac || {}, {
     _hooks: {

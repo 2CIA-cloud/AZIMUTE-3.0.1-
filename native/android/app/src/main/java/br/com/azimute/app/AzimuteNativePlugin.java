@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
@@ -63,8 +65,84 @@ public class AzimuteNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("active", AzimuteQthService.isRunning());
         ret.put("screenCaptureActive", AzimuteScreenCaptureService.isRunning());
+        ret.put("overlayActive", AzimuteOverlayService.isRunning());
+        ret.put("canDrawOverlays", Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(getContext()));
         ret.put("androidSdk", Build.VERSION.SDK_INT);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void startPilotOverlay(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(getContext())) {
+            Intent permIntent = new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getContext().getPackageName())
+            );
+            startActivityForResult(call, permIntent, "overlayPermCallback");
+            return;
+        }
+        dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
+    }
+
+    @ActivityCallback
+    private void overlayPermCallback(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(getContext())) {
+            call.reject("Permissão 'Sobrepor a outros apps' necessária para exibir o HUD sobre o DJI Pilot 2.");
+            return;
+        }
+        dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
+    }
+
+    @PluginMethod
+    public void updatePilotOverlayPosition(PluginCall call) {
+        if (!AzimuteOverlayService.isRunning()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("active", false);
+            call.resolve(ret);
+            return;
+        }
+        dispatchOverlayService(call, AzimuteOverlayService.ACTION_UPDATE);
+    }
+
+    @PluginMethod
+    public void stopPilotOverlay(PluginCall call) {
+        try {
+            Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
+            svc.setAction(AzimuteOverlayService.ACTION_STOP);
+            getContext().startService(svc);
+        } catch (Exception ignored) {
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("active", false);
+        call.resolve(ret);
+    }
+
+    private void dispatchOverlayService(PluginCall call, String action) {
+        try {
+            Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
+            svc.setAction(action);
+            svc.putExtra("roomCode", call.getString("roomCode", ""));
+            svc.putExtra("uid", call.getString("uid", ""));
+            svc.putExtra("initialPinsJson", call.getString("initialPinsJson", ""));
+            if (call.hasOption("lat") && call.hasOption("lng")) {
+                Double lat = call.getDouble("lat");
+                Double lng = call.getDouble("lng");
+                if (lat != null && lng != null) {
+                    svc.putExtra("lat", lat.doubleValue());
+                    svc.putExtra("lng", lng.doubleValue());
+                }
+            }
+            ContextCompat.startForegroundService(getContext(), svc);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("active", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("Falha ao iniciar AzimuteOverlayService: " + err.getMessage());
+        }
     }
 
     @PluginMethod

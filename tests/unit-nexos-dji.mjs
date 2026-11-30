@@ -344,7 +344,10 @@ sandbox.Capacitor = {
     AzimuteNative: {
       startQthService: async p => { nativeCalls.push({ fn: 'start', ...p }); },
       updateLockScreenQth: async p => { nativeCalls.push({ fn: 'update', ...p }); },
-      stopQthService: async () => { nativeCalls.push({ fn: 'stop' }); }
+      stopQthService: async () => { nativeCalls.push({ fn: 'stop' }); },
+      startPilotOverlay: async p => { nativeCalls.push({ fn: 'ovlStart', ...p }); },
+      updatePilotOverlayPosition: async p => { nativeCalls.push({ fn: 'ovlPos', ...p }); },
+      stopPilotOverlay: async () => { nativeCalls.push({ fn: 'ovlStop' }); }
     }
   }
 };
@@ -353,6 +356,20 @@ await sandbox.AzNexos.native.updateLockScreenQth({ value: { fullAddress: 'Rua Pl
 await sandbox.AzNexos.native.stopQthService();
 assert.deepStrictEqual(nativeCalls.map(c => c.fn), ['start', 'update', 'stop']);
 assert.strictEqual(nativeCalls[1].street, 'Rua Platina, nº 580');
+
+const ovlRes = await sandbox.AzNexos.native.startPilotOverlay({
+  roomCode: 'PMMG01',
+  uid: 'pilot_01',
+  lat: -19.9191,
+  lng: -43.9386,
+  pins: [{ id: 'p1', label: 'SUSPEITO', lat: -19.918, lng: -43.937 }]
+});
+assert.strictEqual(ovlRes.ok && ovlRes.native && ovlRes.pinsCount === 1, true);
+assert.strictEqual(sandbox.AzNexos.native.isPilotOverlayActive(), true);
+sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9201, longitude: -43.9395, accuracy: 8 }, 'ovl-test');
+await sandbox.AzNexos.native.stopPilotOverlay();
+assert.strictEqual(sandbox.AzNexos.native.isPilotOverlayActive(), false);
+assert.deepStrictEqual(nativeCalls.slice(3).map(c => c.fn), ['ovlStart', 'ovlPos', 'ovlStop']);
 
 // 8) AzDroneLiveRx isolated signaling & Opt-In guarantees
 const emittedPkts = [];
