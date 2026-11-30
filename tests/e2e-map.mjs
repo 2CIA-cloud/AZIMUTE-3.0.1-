@@ -445,7 +445,12 @@ try {
     const pmtilesOk = window.AzPmtiles?.version === '3.0.1' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
     window.azSetMapQualityMode('eco');
     const qualityEco = window.azGetMapQualityMode() === 'eco';
+    const pixelRatioEco = m.getPixelRatio();
+    window.azSetMapQualityMode('high');
+    const pixelRatioHigh = m.getPixelRatio();
+    const expectedHighPr = Math.min(window.devicePixelRatio || 1.75, 2.0);
     window.azSetMapQualityMode('auto');
+    const pixelRatioAuto = m.getPixelRatio();
     // Nexos SDK v3.0 & DJI M3E plotting + RPAS UI check
     const nexosOk = window.AzNexos?.version === '3.0.0';
     window.AzNexos.sync.clearOutbox();
@@ -555,6 +560,10 @@ try {
       voiceOk,
       pmtilesOk,
       qualityEco,
+      pixelRatioOk: pixelRatioEco === 1.0 && pixelRatioHigh === expectedHighPr && pixelRatioAuto === 1.25,
+      pixelRatioEco,
+      pixelRatioHigh,
+      pixelRatioAuto,
       nexosOk,
       outboxLen,
       m3eOk,
@@ -579,7 +588,7 @@ try {
   const pxDark = await sampleMapPixels();
   assert(pxDark.nonBlackRatio > 0.5, `Dark map black screen check failed: ${pxDark.nonBlackRatio}`);
   assert.strictEqual(feat.darkLocal && feat.darkSaved && feat.hillshade && feat.aphNotInInitialDom && feat.aphVisible && feat.radioOpen, true);
-  assert.strictEqual(feat.cryptoOk && feat.voiceOk && feat.pmtilesOk && feat.qualityEco, true);
+  assert.strictEqual(feat.cryptoOk && feat.voiceOk && feat.pmtilesOk && feat.qualityEco && feat.pixelRatioOk, true);
   assert.strictEqual(feat.nexosOk && feat.m3eOk && feat.m3ePanelOpen, true);
   assert.strictEqual(feat.patrolHiddenDraw && feat.aeroShortcutVisible && feat.qthBadgeExact, true);
   assert.strictEqual(feat.qthBannerText, 'Rua da Bahia, nº 1420');

@@ -187,6 +187,12 @@ if (window.__azimuteGeoInitialized) {
     } catch (_) {}
   }
 
+  function getTargetPixelRatio(mode) {
+    if (mode === "high") return Math.min(window.devicePixelRatio || 1.75, 2.0);
+    if (mode === "eco") return 1.0;
+    return 1.25;
+  }
+
   window.azGetMapQualityMode = function () { return mapQualityMode; };
   window.azSetMapQualityMode = function (mode) {
     mapQualityMode = (mode === "high" || mode === "eco") ? mode : "auto";
@@ -194,10 +200,18 @@ if (window.__azimuteGeoInitialized) {
     document.querySelectorAll("#azMapQualityChips [data-quality]").forEach((btn) => {
       btn.classList.toggle("is-on", btn.getAttribute("data-quality") === mapQualityMode);
     });
+    const targetPixelRatio = getTargetPixelRatio(mapQualityMode);
+    if (map && typeof map.setPixelRatio === "function") {
+      try { map.setPixelRatio(targetPixelRatio); } catch (_) {}
+    }
     const satOn = Boolean(getTacState().satMode);
     syncAdaptive3dLayer(map, satOn);
     if (window.AzRuntime && window.AzRuntime.events) {
-      window.AzRuntime.events.emit("map:quality_changed", { mode: mapQualityMode, eco: isAdaptiveEcoActive(satOn) });
+      window.AzRuntime.events.emit("map:quality_changed", {
+        mode: mapQualityMode,
+        eco: isAdaptiveEcoActive(satOn),
+        pixelRatio: targetPixelRatio
+      });
     }
     return mapQualityMode;
   };
@@ -213,7 +227,7 @@ if (window.__azimuteGeoInitialized) {
     fadeDuration: 0,
     maxTileCacheSize: isMobileGpu ? 72 : 140,
     maxTileCacheZoomLevels: 4,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.25 : 1.5),
+    pixelRatio: getTargetPixelRatio(mapQualityMode),
     dragRotate: true,
     touchZoomRotate: true,
     touchPitch: true,
