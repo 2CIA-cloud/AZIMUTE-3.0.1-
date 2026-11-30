@@ -714,6 +714,32 @@ const neuralAudio = await sandbox.AzNexoAi.synthesizeNeuralSentenceBlobUrl('QTH 
 assert(neuralAudio && neuralAudio.engine === 'elevenlabs' && neuralAudio.url);
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
+// Regression: serialized offline action buttons ("Conectar Minha IA" & "Rota Hospital Agora") must keep actionId across JSON round-trip
+sandbox.AzNexoOrchestrator.clearConversationLog();
+const noKeyRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Me conte uma curiosidade sobre astronomia');
+assert.strictEqual(noKeyRes.intent, 'pesquisa_externa');
+assert.strictEqual(noKeyRes.actions[0].actionId, 'connect_ai');
+sandbox.AzNexoOrchestrator.saveConversationEntry(noKeyRes);
+const storedAfterNoKey = sandbox.AzNexoOrchestrator.loadConversationLog();
+const savedConnectAct = storedAfterNoKey[storedAfterNoKey.length - 1].actions[0];
+assert.strictEqual(savedConnectAct.actionId, 'connect_ai');
+assert.strictEqual(typeof savedConnectAct.run, 'undefined', 'localStorage JSON serialization strips function closures');
+let aiPanelHiddenState = true;
+const mockAiPanel = {
+  classList: {
+    contains: cls => (cls === 'hidden' ? aiPanelHiddenState : false),
+    toggle: (cls, force) => { if (cls === 'hidden') aiPanelHiddenState = Boolean(force); }
+  },
+  scrollIntoView: () => {}
+};
+sandbox.document = {
+  getElementById: id => (id === 'nexoAiConfigPanel' ? mockAiPanel : null)
+};
+sandbox.AzNexoOrchestrator.executeActionObj(savedConnectAct);
+assert.strictEqual(aiPanelHiddenState, false, 'Clicking persisted Conectar Minha IA action must open #nexoAiConfigPanel');
+delete sandbox.document;
+sandbox.AzNexoOrchestrator.clearConversationLog();
+
 assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
 assert(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl.startsWith('https://'), 'Internal default Hugging Face cloud endpoint must be configured silently');
 const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: false, endpointUrl: 'https://example-space.hf.space/tts', autoNexo: true });

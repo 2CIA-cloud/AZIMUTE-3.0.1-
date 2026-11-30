@@ -772,6 +772,27 @@ try {
     window.AzNexoOrchestrator?.setCopilotEnabled(true);
     window.AzNexoOrchestrator?.clearConversationLog();
 
+    // Regression: clicking rendered "Conectar Minha IA" button inside chat bubble (post localStorage serialization) must open #nexoAiConfigPanel
+    window.showView('nexo');
+    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    if (nPromptInp) nPromptInp.value = 'Me conte uma curiosidade sobre astronomia';
+    document.getElementById('nexoCentralSendBtn')?.click();
+    let connectAiBubbleBtn = null;
+    for (let i = 0; i < 15; i++) {
+      await new Promise(r => setTimeout(r, 40));
+      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Conectar Minha IA/i.test(b.textContent || ''));
+      if (connectAiBubbleBtn) break;
+    }
+    const aiPanelClosedBeforeBtn = document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === true;
+    if (connectAiBubbleBtn) connectAiBubbleBtn.click();
+    const nexoConnectAiButtonOk = Boolean(
+      connectAiBubbleBtn &&
+      aiPanelClosedBeforeBtn &&
+      document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === false
+    );
+    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    window.AzNexoOrchestrator?.clearConversationLog();
+
     document.getElementById('nexoToggleConfigBtn')?.click();
     const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
@@ -780,10 +801,12 @@ try {
       (document.getElementById('azVoiceCloneStatusTxt')?.textContent || '').includes('voz_tatica_21s.mp3')
     );
     await window.AzVoiceTactical?.clearVoiceProfile();
+    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
 
     const nexoVoiceUiOk = Boolean(
       document.getElementById('azVoiceCloneEndpointInput') === null &&
       aiPanelOpenOk &&
+      nexoConnectAiButtonOk &&
       document.getElementById('azAiGeminiKeyInp') &&
       document.getElementById('azAiOpenAiKeyInp') &&
       document.getElementById('azAiElevenKeyInp') &&

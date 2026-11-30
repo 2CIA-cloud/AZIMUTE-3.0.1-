@@ -70,7 +70,13 @@
     const serializable = Object.assign({}, entry);
     if (Array.isArray(serializable.actions)) {
       serializable.actions = serializable.actions.map(function (a) {
-        return { label: a.label, toolId: a.toolId || "", arg: a.arg || "" };
+        if (!a) return { label: "", actionId: "", toolId: "", arg: "" };
+        return {
+          label: a.label,
+          actionId: a.actionId || "",
+          toolId: a.toolId || "",
+          arg: a.arg || ""
+        };
       });
     }
     list.push(serializable);
@@ -182,6 +188,7 @@
       result.replyText = hospTxt + " Voce pode abrir a rota nativa agora ou consultar os protocolos APH offline.";
       result.actions.push({
         label: "Rota Hospital Agora",
+        actionId: "rota_hospital",
         toolId: "saude",
         run: function () { if (typeof global.azOpenHospitalQuickRoute === "function") global.azOpenHospitalQuickRoute("nexo_orchestrator"); }
       });
@@ -227,6 +234,7 @@
     result.replyText = "Estou operando apenas com o catalogo local do AZIMUTE. Conecte sua chave do Google Gemini (gratis no AI Studio) ou ChatGPT em 'Conectar IA / Voz' para conversar livremente sobre qualquer assunto!";
     result.actions.push({
       label: "Conectar Minha IA",
+      actionId: "connect_ai",
       run: function () { toggleAiConfigPanel(true); }
     });
     return result;
@@ -281,6 +289,22 @@
   function executeActionObj(act) {
     if (!act) return;
     if (typeof act.run === "function") { act.run(); return; }
+    if (act.actionId === "connect_ai" || /conectar.*ia/i.test(String(act.label || ""))) {
+      if (typeof global.showView === "function" && global.document) {
+        const vn = global.document.getElementById("view-nexo");
+        if (vn && vn.classList.contains("hidden")) {
+          try { global.showView("nexo"); } catch (_) {}
+        }
+      }
+      toggleAiConfigPanel(true);
+      return;
+    }
+    if (act.actionId === "rota_hospital" || (/rota\s*hospital/i.test(String(act.label || "")) && typeof global.azOpenHospitalQuickRoute === "function")) {
+      if (typeof global.azOpenHospitalQuickRoute === "function") {
+        global.azOpenHospitalQuickRoute("nexo_orchestrator");
+        return;
+      }
+    }
     if (act.toolId === "deslocamento" && act.arg && global.AzNexoCentral && typeof global.AzNexoCentral.sendMissionToDeslocamento === "function") {
       global.AzNexoCentral.sendMissionToDeslocamento({ city: act.arg });
       return;
@@ -349,7 +373,20 @@
     if (!panel) return;
     const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
     panel.classList.toggle("hidden", !shouldOpen);
-    if (shouldOpen) syncAiConfigInputs();
+    const toggleBtn = doc.getElementById("nexoToggleConfigBtn");
+    if (toggleBtn && typeof toggleBtn.setAttribute === "function") {
+      toggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+    }
+    if (shouldOpen) {
+      syncAiConfigInputs();
+      if (typeof panel.scrollIntoView === "function") {
+        try { panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
+      }
+      const focusEl = doc.getElementById("azAiGeminiKeyInp") || doc.getElementById("azAiProviderSelect");
+      if (focusEl && typeof focusEl.focus === "function") {
+        try { focusEl.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
   }
 
   function syncAiConfigInputs() {
@@ -669,6 +706,9 @@
   const api = {
     interpretAndExecute,
     submitUserPrompt,
+    loadConversationLog,
+    saveConversationEntry,
+    executeActionObj,
     computeSystemHealthAlerts,
     isCopilotEnabled,
     setCopilotEnabled,

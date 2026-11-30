@@ -192,22 +192,44 @@
       .trim();
   }
 
+  const STOP_WORDS = new Set([
+    "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas",
+    "me", "te", "se", "lhe", "um", "uma", "uns", "umas", "o", "a", "os", "as",
+    "e", "ou", "por", "pra", "para", "com", "sem", "sob", "sobre",
+    "que", "qual", "quais", "quem", "como", "onde", "quando", "porque",
+    "isso", "isto", "aquilo", "este", "esta", "esse", "essa", "aquele", "aquela",
+    "eu", "tu", "ele", "ela", "eles", "elas", "voce", "meu", "minha", "meus", "minhas",
+    "seu", "sua", "seus", "suas", "ter", "ser", "estar", "haver", "fazer",
+    "poder", "pode", "poderia", "quero", "queria", "preciso", "precisar",
+    "conte", "fale", "falar", "diga", "dizer", "saber", "sabe", "sei",
+    "curiosidade", "assunto", "qualquer", "coisa", "algo", "muito", "muita",
+    "pouco", "pouca", "bem", "bom", "boa", "aqui", "ali", "hoje", "agora",
+    "mais", "menos", "nao", "sim", "fica", "esta"
+  ]);
+  const SHORT_KEYWORDS = new Set(["ia", "p2", "k9", "qr", "bh", "3d", "uf", "mg", "1a", "2a"]);
+
   function findTools(query) {
     const q = norm(query);
     if (!q) return getCatalog();
-    const tokens = q.split(/[^a-z0-9]+/).filter(function (t) { return t.length >= 2; });
+    const tokens = q.split(/[^a-z0-9]+/).filter(function (t) {
+      return !STOP_WORDS.has(t) && (t.length >= 3 || SHORT_KEYWORDS.has(t));
+    });
+    if (!tokens.length) return [];
     const scored = [];
     getCatalog().forEach(function (item) {
       let score = 0;
       const nameN = norm(item.name);
       const purpN = norm(item.purpose + " " + item.location);
       const kws = (item.keywords || []).map(norm);
-      if (nameN.indexOf(q) !== -1) score += 10;
+      const nameTokens = nameN.split(/[^a-z0-9]+/).filter(Boolean);
+      const purpTokens = purpN.split(/[^a-z0-9]+/).filter(Boolean);
+      if (q.length >= 4 && nameN.indexOf(q) !== -1) score += 10;
       tokens.forEach(function (tok) {
         if (kws.indexOf(tok) !== -1) score += 6;
-        else if (kws.some(function (k) { return k.indexOf(tok) !== -1; })) score += 3;
-        if (nameN.indexOf(tok) !== -1) score += 3;
-        if (purpN.indexOf(tok) !== -1) score += 1;
+        else if (tok.length >= 4 && kws.some(function (k) { return k.indexOf(tok) !== -1 || (k.length >= 4 && tok.indexOf(k) !== -1); })) score += 3;
+        if (nameTokens.indexOf(tok) !== -1) score += 4;
+        else if (tok.length >= 4 && nameN.indexOf(tok) !== -1) score += 2;
+        if (tok.length >= 4 && purpTokens.indexOf(tok) !== -1) score += 2;
       });
       if (score > 0) scored.push({ item, score });
     });
