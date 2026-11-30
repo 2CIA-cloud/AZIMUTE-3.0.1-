@@ -6,6 +6,7 @@
 
 :root {
   color-scheme: dark;
+  background-color: #010101;
 
   /* Primitivos & Espaco Perceptual OKLCH */
   --az-prim-void: #010101;

@@ -66,6 +66,15 @@ jobs:
             xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
           }
           fs.writeFileSync(p, xml);
+
+          const stPath = "android/app/src/main/res/values/styles.xml";
+          if (fs.existsSync(stPath)) {
+            let st = fs.readFileSync(stPath, "utf8");
+            if (!st.includes("android:windowBackground")) {
+              st = st.replace("</style>", "    <item name=\"android:windowBackground\">#010101</item>\n        <item name=\"android:colorBackground\">#010101</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
+              fs.writeFileSync(stPath, st);
+            }
+          }
           '
 
       - name: Build Android APK (Signed Release if Keystore Secret Set, else Debug Sideload)

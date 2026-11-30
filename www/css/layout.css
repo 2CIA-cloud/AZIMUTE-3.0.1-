@@ -525,14 +525,12 @@
   }
   body.az-map-expanded #azGeoStage {
     position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: auto !important;
-    width: 100vw !important;
-    height: var(--az-vv-h, 100dvh) !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+    background: #010101 !important;
     border: none !important;
     border-radius: 0 !important;
     z-index: 99980 !important;

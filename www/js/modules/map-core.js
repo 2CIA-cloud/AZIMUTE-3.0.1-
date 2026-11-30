@@ -160,6 +160,7 @@ if (window.__azimuteGeoInitialized) {
     }
   }
 
+  const isMobileGpu = Boolean(window.Capacitor || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
   const map = new maplibregl.Map({
     container: "azGeoMap",
     style: STYLE_URLS[mapTheme] || STYLE_URLS.dark,
@@ -170,9 +171,9 @@ if (window.__azimuteGeoInitialized) {
     maxPitch: 65,
     antialias: false,
     fadeDuration: 0,
-    maxTileCacheSize: 180,
+    maxTileCacheSize: isMobileGpu ? 72 : 140,
     maxTileCacheZoomLevels: 4,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    pixelRatio: Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.25 : 1.5),
     dragRotate: true,
     touchZoomRotate: true,
     touchPitch: true,
@@ -905,10 +906,12 @@ if (window.__azimuteGeoInitialized) {
     animLoopRunning = true;
 
     function tick(now) {
+      let needsAnotherFrame = false;
       if (gpsMarker && animCurrentPos && animTargetPos) {
         const elapsed = now - animPosStartTime;
         const t = Math.min(1, Math.max(0, elapsed / animPosDuration));
         const eased = 1 - Math.pow(1 - t, 3);
+        if (t < 1) needsAnotherFrame = true;
 
         const curLat = animStartPos[0] + (animTargetPos[0] - animStartPos[0]) * eased;
         const curLng = animStartPos[1] + (animTargetPos[1] - animStartPos[1]) * eased;
@@ -934,14 +937,20 @@ if (window.__azimuteGeoInitialized) {
         if (Math.abs(diff) > 0.5) {
           animVisualAngle = normalizeAngle(animVisualAngle + diff * 0.22);
           gpsArrowSvg.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
+          needsAnotherFrame = true;
         }
       }
 
-      requestAnimationFrame(tick);
+      if (needsAnotherFrame) {
+        requestAnimationFrame(tick);
+      } else {
+        animLoopRunning = false;
+      }
     }
 
     requestAnimationFrame(tick);
   }
+  map.on("rotate", () => { if (gpsArrowSvg) startFluidMarkerLoop(); });
 
   function setFluidMarkerTarget(lat, lng) {
     const now = performance.now();
@@ -985,6 +994,7 @@ if (window.__azimuteGeoInitialized) {
   function updateDirectionalIcons(forceQuad) {
     const deg = stableHeading;
     const refDeg = getQuadranteReferenceHeading();
+    if (gpsArrowSvg) startFluidMarkerLoop();
 
     if (gpsArrowPoly) {
       gpsArrowPoly.setAttribute("fill", arrowColor);

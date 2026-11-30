@@ -2255,6 +2255,8 @@
     const knobL = document.getElementById("azDroneKnobLeft");
     const knobR = document.getElementById("azDroneKnobRight");
     let wasGpMoving = false;
+    let lastGpPollTs = 0;
+    let lastDroneGeoJsonTs = 0;
     function tick(now) {
       if (!tac.droneMode || !tac.droneFreeFlight) {
         tac.droneRaf = 0;
@@ -2263,12 +2265,12 @@
       const dt = Math.min(0.08, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
       const curveStick = function (v) { return Math.sign(v) * Math.pow(Math.abs(v), 1.22); };
-      const gpAxes = readGamepadAxesWithDeadzone();
       let rawLx = droneSticks.leftX;
       let rawLy = droneSticks.leftY;
       let rawRx = droneSticks.rightX;
       let rawRy = droneSticks.rightY;
       const touchIdle = Math.abs(rawLx) < 0.01 && Math.abs(rawLy) < 0.01 && Math.abs(rawRx) < 0.01 && Math.abs(rawRy) < 0.01;
+      const gpAxes = (touchIdle && (wasGpMoving || now - lastGpPollTs >= 90)) ? (lastGpPollTs = now, readGamepadAxesWithDeadzone()) : null;
       if (gpAxes && touchIdle) {
         const gpMoving = Math.abs(gpAxes.lx) > 0 || Math.abs(gpAxes.ly) > 0 || Math.abs(gpAxes.rx) > 0 || Math.abs(gpAxes.ry) > 0;
         if (gpMoving || wasGpMoving) {
@@ -2328,7 +2330,8 @@
             const nextLat = c.lat + northM / 111320;
             const nextLng = c.lng + eastM / (111320 * cosLat);
             m.jumpTo({ center: [nextLng, nextLat], bearing: bearing, zoom: zoom });
-            if (typeof window.updateDroneCraftOnMap === "function") {
+            if (now - lastDroneGeoJsonTs >= 48 && typeof window.updateDroneCraftOnMap === "function") {
+              lastDroneGeoJsonTs = now;
               window.updateDroneCraftOnMap(nextLng, nextLat, bearing, true);
             }
           } catch (_) {}
