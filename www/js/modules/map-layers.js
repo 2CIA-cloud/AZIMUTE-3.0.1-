@@ -956,7 +956,9 @@
       }
       if (!map.getLayer(layerId)) {
         const layers = (map.getStyle() && map.getStyle().layers) || [];
+        const firstLine = layers.find(function (l) { return l.type === "line"; });
         const sym = layers.find(function (l) { return l.type === "symbol"; });
+        const beforeSatId = (firstLine || sym) ? (firstLine || sym).id : undefined;
         map.addLayer({
           id: layerId,
           type: "raster",
@@ -969,7 +971,7 @@
             "raster-brightness-max": 0.94,
             "raster-fade-duration": 0
           }
-        }, sym ? sym.id : undefined);
+        }, beforeSatId);
       } else {
         map.setLayoutProperty(layerId, "visibility", "visible");
         map.setPaintProperty(layerId, "raster-opacity", 0.98);
@@ -1015,23 +1017,33 @@
           const lid = (layer.id || "").toLowerCase();
           const sLayer = (layer["source-layer"] || "").toLowerCase();
           if (layer.type === "symbol" && layer.id !== "az-local-hosp-h") {
-            try {
-              m.setPaintProperty(layer.id, "text-color", tac.satMode ? "#FFFFFF" : "#000000");
-              m.setPaintProperty(layer.id, "text-halo-color", tac.satMode ? "#000000" : "#FFFFFF");
-              m.setPaintProperty(layer.id, "text-halo-width", 2.8);
-              m.setPaintProperty(layer.id, "text-halo-blur", 0);
-            } catch (_) {}
+            const hasText = Boolean(layer.layout && layer.layout["text-field"] !== undefined);
+            if (hasText) {
+              const isMajor = lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary") || lid.includes("major");
+              try {
+                m.setLayoutProperty(layer.id, "visibility", "visible");
+                m.setPaintProperty(layer.id, "text-color", tac.satMode ? (isMajor ? "#FDE047" : "#FFFFFF") : "#000000");
+                m.setPaintProperty(layer.id, "text-halo-color", tac.satMode ? "#000000" : "#FFFFFF");
+                m.setPaintProperty(layer.id, "text-halo-width", 2.8);
+                m.setPaintProperty(layer.id, "text-halo-blur", 0);
+                m.setPaintProperty(layer.id, "text-opacity", 1);
+              } catch (_) {}
+            }
+          } else if (layer.type === "fill-extrusion" && layer.id !== "az-3d-buildings") {
+            try { m.setLayoutProperty(layer.id, "visibility", tac.satMode ? "none" : "visible"); } catch (_) {}
+          } else if (tac.satMode && layer.type === "fill" && (sLayer.includes("building") || lid.includes("building") || sLayer.includes("land") || lid.includes("park"))) {
+            try { m.setPaintProperty(layer.id, "fill-opacity", 0.06); } catch (_) {}
           } else if (tac.satMode && layer.type === "line" && (sLayer.includes("transportation") || lid.includes("road") || lid.includes("street") || lid.includes("highway"))) {
             try {
               if (lid.includes("casing")) {
                 m.setPaintProperty(layer.id, "line-color", "#080808");
-                m.setPaintProperty(layer.id, "line-opacity", 0.85);
+                m.setPaintProperty(layer.id, "line-opacity", 0.55);
               } else if (lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary")) {
                 m.setPaintProperty(layer.id, "line-color", "#FBBF24");
-                m.setPaintProperty(layer.id, "line-opacity", 0.92);
+                m.setPaintProperty(layer.id, "line-opacity", 0.62);
               } else {
                 m.setPaintProperty(layer.id, "line-color", "#F8FAFC");
-                m.setPaintProperty(layer.id, "line-opacity", 0.72);
+                m.setPaintProperty(layer.id, "line-opacity", 0.36);
               }
             } catch (_) {}
           }

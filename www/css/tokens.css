@@ -113,7 +113,8 @@
 .az-mission-qth-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px;
   min-width: 0;
   flex: 1;
   justify-content: flex-end;
@@ -129,7 +130,7 @@
   max-width: 340px;
 }
 
-@container (max-width: 460px) {
+@media (max-width: 640px) {
   .az-mission-bar {
     flex-direction: column;
     align-items: stretch;

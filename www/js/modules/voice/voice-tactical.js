@@ -96,7 +96,21 @@
       jarvisController._spriteBuffer = null;
       jarvisController._spriteMissing = false;
     }
-    return saveCloneConfig({ sampleName: cleanName, enabled: true });
+    const cfgAfter = saveCloneConfig({ sampleName: cleanName, enabled: true });
+    if (global.AzNexoAi && typeof global.AzNexoAi.cloneVoiceInElevenLabs === "function") {
+      const aiCfg = global.AzNexoAi.loadConfig ? global.AzNexoAi.loadConfig() : null;
+      if (aiCfg && aiCfg.elevenKey) {
+        try {
+          const cloneRes = await global.AzNexoAi.cloneVoiceInElevenLabs(dataUrl, cleanName);
+          syncVoiceCloneUi();
+          if (cloneRes && cloneRes.ok) {
+            cfgAfter.cloudCloned = true;
+            cfgAfter.elevenVoiceId = cloneRes.voiceId;
+          }
+        } catch (_) {}
+      }
+    }
+    return cfgAfter;
   }
 
   async function getSavedVoiceSample() {
@@ -128,7 +142,10 @@
   }
 
   async function fetchClonedSentenceBlobUrl(sentence, cfg) {
-    const cacheId = "az_tts_cache_" + simpleTextHash((cfg.sampleName || "default") + "|" + sentence);
+    const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+      ? global.AzNexoAi.getActiveVoiceProvider()
+      : "local";
+    const cacheId = "az_tts_cache_" + simpleTextHash(aiVoiceEng + "|" + (cfg.sampleName || "default") + "|" + sentence);
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const hit = await global.AzIdb.get("packages", cacheId);
@@ -138,7 +155,29 @@
       } catch (_) {}
     }
 
-    if (!isDeviceOnline() || !cfg.endpointUrl || typeof global.fetch !== "function" || Date.now() < voiceEndpointBackoffUntil) {
+    if (!isDeviceOnline()) return null;
+
+    if (global.AzNexoAi && typeof global.AzNexoAi.synthesizeNeuralSentenceBlobUrl === "function") {
+      try {
+        const neural = await global.AzNexoAi.synthesizeNeuralSentenceBlobUrl(sentence, cfg);
+        if (neural && neural.url) {
+          if (neural.blob && neural.blob.size <= 350000 && typeof global.FileReader === "function" && global.AzIdb && typeof global.AzIdb.put === "function") {
+            try {
+              const frN = new global.FileReader();
+              frN.onload = function () {
+                if (typeof frN.result === "string") {
+                  global.AzIdb.put("packages", { id: cacheId, type: "tts_cache", dataUrl: frN.result, savedAt: Date.now() }).catch(function () {});
+                }
+              };
+              frN.readAsDataURL(neural.blob);
+            } catch (_) {}
+          }
+          return neural.url;
+        }
+      } catch (_) {}
+    }
+
+    if (!cfg.endpointUrl || typeof global.fetch !== "function" || Date.now() < voiceEndpointBackoffUntil) {
       return null;
     }
     const sampleRec = await getSavedVoiceSample();
@@ -357,6 +396,89 @@
     }
   }
 
+  let holdMediaRecorder = null;
+  let holdMediaStream = null;
+  let holdChunks = [];
+  let holdTranscript = "";
+
+  async function startAudioHoldCapture(cbs) {
+    const callbacks = cbs || {};
+    holdTranscript = "";
+    holdChunks = [];
+    let sttStarted = false;
+    try {
+      const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+      if (SR) {
+        if (activeRecognizer) { try { activeRecognizer.abort(); } catch (_) {} }
+        const rec = new SR();
+        activeRecognizer = rec;
+        rec.lang = "pt-BR";
+        rec.interimResults = true;
+        rec.continuous = true;
+        rec.onresult = function (ev) {
+          let txt = "";
+          for (let i = 0; i < ev.results.length; i++) {
+            txt += (ev.results[i][0] ? ev.results[i][0].transcript + " " : "");
+          }
+          holdTranscript = txt.trim();
+          if (typeof callbacks.onInterim === "function" && holdTranscript) callbacks.onInterim(holdTranscript);
+        };
+        rec.onerror = function () {};
+        rec.start();
+        sttStarted = true;
+      }
+    } catch (_) {}
+
+    let recorderStarted = false;
+    try {
+      if (global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" && typeof global.MediaRecorder === "function") {
+        holdMediaStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = (global.MediaRecorder.isTypeSupported && global.MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
+        holdMediaRecorder = mime ? new global.MediaRecorder(holdMediaStream, { mimeType: mime }) : new global.MediaRecorder(holdMediaStream);
+        holdMediaRecorder.ondataavailable = function (ev) {
+          if (ev && ev.data && ev.data.size > 0) holdChunks.push(ev.data);
+        };
+        holdMediaRecorder.start();
+        recorderStarted = true;
+      }
+    } catch (_) {}
+
+    if (!recorderStarted && !sttStarted && typeof callbacks.onError === "function") {
+      callbacks.onError("Permita acesso ao microfone para falar com o NEXO.");
+      return false;
+    }
+    return true;
+  }
+
+  function stopAudioHoldCapture() {
+    return new Promise(function (resolve) {
+      if (activeRecognizer) {
+        try { activeRecognizer.stop(); } catch (_) {}
+      }
+      const finalize = function (blob, mime) {
+        if (holdMediaStream && typeof holdMediaStream.getTracks === "function") {
+          try { holdMediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+        }
+        holdMediaStream = null;
+        holdMediaRecorder = null;
+        resolve({ audioBlob: blob || null, audioMime: mime || "audio/webm", transcript: holdTranscript.trim() });
+      };
+
+      if (holdMediaRecorder && holdMediaRecorder.state !== "inactive") {
+        const mime = holdMediaRecorder.mimeType || "audio/webm";
+        holdMediaRecorder.onstop = function () {
+          setTimeout(function () {
+            const blob = holdChunks.length ? new Blob(holdChunks, { type: mime }) : null;
+            finalize(blob, mime);
+          }, 120);
+        };
+        try { holdMediaRecorder.stop(); } catch (_) { finalize(null, mime); }
+      } else {
+        setTimeout(function () { finalize(null, "audio/webm"); }, 150);
+      }
+    });
+  }
+
   function syncVoiceCloneUi() {
     if (typeof document === "undefined") return;
     const cfg = loadCloneConfig();
@@ -366,12 +488,20 @@
     if (chkEn) chkEn.checked = Boolean(cfg.enabled);
     if (chkAuto) chkAuto.checked = Boolean(cfg.autoReplyNexo);
     if (stEl) {
-      if (cfg.sampleName) {
-        stEl.textContent = cfg.enabled
-          ? ("Voz Personalizada ativa (" + cfg.sampleName + "). Reproducao automatica com ajuste offline.")
-          : ("Arquivo salvo (" + cfg.sampleName + "). Voz padrao do aparelho ativa.");
+      const vMode = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+        ? global.AzNexoAi.getActiveVoiceProvider()
+        : "local";
+      const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
+      if (cfg.enabled && vMode === "elevenlabs") {
+        stEl.textContent = "Voz Clonada Real ativa (ElevenLabs • " + (aiCfg.elevenVoiceName || cfg.sampleName || "Perfil") + ").";
+      } else if (cfg.enabled && vMode === "openai_tts") {
+        stEl.textContent = "Voz Neural ChatGPT ativa (" + (aiCfg.openaiTtsVoice || "onyx") + ").";
+      } else if (cfg.sampleName && /jarvis|21\s*falas/i.test(cfg.sampleName)) {
+        stEl.textContent = "Clipes offline instantaneos prontos (" + cfg.sampleName + ") + leitura do aparelho.";
+      } else if (cfg.sampleName) {
+        stEl.textContent = "Arquivo salvo (" + cfg.sampleName + "). Para falar com essa exata voz, conecte sua chave ElevenLabs ou OpenAI acima.";
       } else {
-        stEl.textContent = "Voz natural do aparelho ativa. Escolha um arquivo de voz (~21s) para personalizar.";
+        stEl.textContent = "Voz do aparelho ativa. Conecte ChatGPT/ElevenLabs ou anexe seu arquivo de voz.";
       }
     }
   }
@@ -836,6 +966,9 @@
     speakTts: speakReceivedTacticalText,
     speakDynamic: speakDynamic,
     startListening: startListening,
+    startAudioHoldCapture: startAudioHoldCapture,
+    stopAudioHoldCapture: stopAudioHoldCapture,
+    syncVoiceCloneUi: syncVoiceCloneUi,
     getCloneConfig: loadCloneConfig,
     setCloneConfig: saveCloneConfig,
     saveVoiceSampleFile: saveVoiceSampleFile,

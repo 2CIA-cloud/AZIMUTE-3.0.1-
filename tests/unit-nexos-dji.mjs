@@ -58,6 +58,9 @@ const sandbox = {
   },
   btoa: s => Buffer.from(s, 'binary').toString('base64'),
   atob: s => Buffer.from(s, 'base64').toString('binary'),
+  Blob,
+  FormData,
+  URL,
   crypto: webcrypto,
   azCustomGunzip: buf => new Uint8Array(zlib.gunzipSync(Buffer.from(buf))),
   setTimeout,
@@ -71,7 +74,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -671,9 +674,45 @@ assert(orchTrip.confirmed.some(c => c.includes('km')), 'Deslocamento intent must
 const orchHosp = await sandbox.AzNexoOrchestrator.interpretAndExecute('Preciso de hospital agora');
 assert.strictEqual(orchHosp.intent, 'hospital');
 
-assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(true), true);
-assert.strictEqual(sandbox.AzNexoOrchestrator.isCopilotEnabled(), true);
+assert.strictEqual(sandbox.AzNexoOrchestrator.isCopilotEnabled(), true, 'Compact Meta-AI orb should default ON');
 assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(false), false);
+assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(true), true);
+
+// 19) AzNexoAi Direct API Bridge (Gemini, OpenAI TTS, ElevenLabs 21s voice cloning) & Map Font Guard
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AIzaTest123', elevenKey: 'elTest123', openaiKey: 'skTest123', openaiTtsVoice: 'onyx' });
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'gemini');
+const parsedAiAct = sandbox.AzNexoAi.parseActionsFromReply('Abrindo os estadios agora. [AZ_ACTION:estadios]');
+assert.strictEqual(parsedAiAct.cleanText, 'Abrindo os estadios agora.');
+assert.strictEqual(parsedAiAct.actions[0].toolId, 'estadios');
+
+sandbox.fetch = async (url) => {
+  if (String(url).includes('generativelanguage.googleapis.com')) {
+    return {
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: 'Pode ir direto para o Mineirao. [AZ_ACTION:estadios]' }] } }] })
+    };
+  }
+  if (String(url).includes('api.elevenlabs.io/v1/voices/add')) {
+    return { ok: true, json: async () => ({ voice_id: 'el_voice_21s_ok' }) };
+  }
+  if (String(url).includes('api.elevenlabs.io/v1/text-to-speech/el_voice_21s_ok')) {
+    return { ok: true, blob: async () => new Blob([new Uint8Array(512).fill(77)], { type: 'audio/mpeg' }) };
+  }
+  return { ok: false, status: 503 };
+};
+
+const aiOrchRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Abrir Mineirao');
+assert.strictEqual(aiOrchRes.intent, 'ai_chat');
+assert.strictEqual(aiOrchRes.providerLabel, 'Gemini 2.5');
+assert.strictEqual(aiOrchRes.actions[0].toolId, 'estadios');
+
+const elClone = await sandbox.AzNexoAi.cloneVoiceInElevenLabs('data:audio/mpeg;base64,SUQzAw==', 'voz_21s.mp3');
+assert.strictEqual(elClone.ok, true);
+assert.strictEqual(elClone.voiceId, 'el_voice_21s_ok');
+assert.strictEqual(sandbox.AzNexoAi.getActiveVoiceProvider(), 'elevenlabs');
+const neuralAudio = await sandbox.AzNexoAi.synthesizeNeuralSentenceBlobUrl('QTH confirmado.', {});
+assert(neuralAudio && neuralAudio.engine === 'elevenlabs' && neuralAudio.url);
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
 assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
 assert(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl.startsWith('https://'), 'Internal default Hugging Face cloud endpoint must be configured silently');

@@ -215,6 +215,35 @@ if (window.__azimuteGeoInitialized) {
     }
     return mapQualityMode;
   };
+  function getPreferredStyleTextFont(targetMap) {
+    try {
+      const st = targetMap && typeof targetMap.getStyle === "function" ? targetMap.getStyle() : null;
+      const layers = (st && Array.isArray(st.layers)) ? st.layers : [];
+      for (let i = 0; i < layers.length; i++) {
+        const tf = layers[i] && layers[i].layout && layers[i].layout["text-font"];
+        if (Array.isArray(tf) && tf.length) return tf.slice();
+      }
+    } catch (_) {}
+    return ["Noto Sans Regular"];
+  }
+  window.azGetPreferredMapFont = getPreferredStyleTextFont;
+
+  if (typeof maplibregl !== "undefined" && maplibregl.Map && maplibregl.Map.prototype && !maplibregl.Map.prototype._azTextFontGuard) {
+    maplibregl.Map.prototype._azTextFontGuard = true;
+    const origAddLayer = maplibregl.Map.prototype.addLayer;
+    maplibregl.Map.prototype.addLayer = function (layer, beforeId) {
+      try {
+        if (layer && layer.type === "symbol" && layer.layout && layer.layout["text-field"] !== undefined && !layer.layout["text-font"]) {
+          const cloned = Object.assign({}, layer, {
+            layout: Object.assign({}, layer.layout, { "text-font": getPreferredStyleTextFont(this) })
+          });
+          return origAddLayer.call(this, cloned, beforeId);
+        }
+      } catch (_) {}
+      return origAddLayer.call(this, layer, beforeId);
+    };
+  }
+
   const map = new maplibregl.Map({
     container: "azGeoMap",
     style: STYLE_URLS[mapTheme] || STYLE_URLS.dark,
@@ -1263,21 +1292,29 @@ if (window.__azimuteGeoInitialized) {
           try {
             if (id.includes("casing")) {
               targetMap.setPaintProperty(layer.id, "line-color", "#080808");
-              targetMap.setPaintProperty(layer.id, "line-opacity", 0.85);
+              targetMap.setPaintProperty(layer.id, "line-opacity", 0.55);
             } else if (id.includes("motorway") || id.includes("trunk") || id.includes("primary")) {
               targetMap.setPaintProperty(layer.id, "line-color", "#FBBF24");
-              targetMap.setPaintProperty(layer.id, "line-opacity", 0.92);
-              targetMap.setPaintProperty(layer.id, "line-width", ["interpolate", ["linear"], ["zoom"], 11, 2.2, 15, 4.2, 18, 6.2]);
+              targetMap.setPaintProperty(layer.id, "line-opacity", 0.62);
+              targetMap.setPaintProperty(layer.id, "line-width", ["interpolate", ["linear"], ["zoom"], 11, 2.0, 15, 3.4, 18, 5.0]);
             } else {
               targetMap.setPaintProperty(layer.id, "line-color", "#F8FAFC");
-              targetMap.setPaintProperty(layer.id, "line-opacity", 0.72);
+              targetMap.setPaintProperty(layer.id, "line-opacity", 0.36);
             }
           } catch (e) {}
         }
       } else if (isSat && layer.type === "fill" && (srcLayer.includes("building") || id.includes("building"))) {
         try {
           targetMap.setPaintProperty(layer.id, "fill-color", "#1E293B");
-          targetMap.setPaintProperty(layer.id, "fill-opacity", 0.08);
+          targetMap.setPaintProperty(layer.id, "fill-opacity", 0.05);
+        } catch (e) {}
+      } else if (isSat && layer.type === "fill-extrusion" && id !== "az-3d-buildings") {
+        try { targetMap.setLayoutProperty(layer.id, "visibility", "none"); } catch (e) {}
+      } else if (!isSat && !isDark && layer.type === "fill-extrusion" && id !== "az-3d-buildings") {
+        try { targetMap.setLayoutProperty(layer.id, "visibility", "visible"); } catch (e) {}
+      } else if (isSat && layer.type === "fill" && (srcLayer.includes("park") || srcLayer.includes("land") || id.includes("park") || id.includes("land"))) {
+        try {
+          targetMap.setPaintProperty(layer.id, "fill-opacity", 0.06);
         } catch (e) {}
       } else if (!isSat && !isDark && layer.type === "fill" && (srcLayer.includes("building") || id.includes("building"))) {
         try {
@@ -1321,12 +1358,14 @@ if (window.__azimuteGeoInitialized) {
           } catch (_) {}
         }
 
+        const hasTextField = Boolean(layer.layout && layer.layout["text-field"] !== undefined);
         const isRoadText =
-          srcLayer.includes("transportation_name") ||
-          id.includes("highway") ||
-          id.includes("road") ||
-          id.includes("street") ||
-          id.includes("transport");
+          hasTextField &&
+          (srcLayer.includes("transportation_name") ||
+            id.includes("highway") ||
+            id.includes("road") ||
+            id.includes("street") ||
+            id.includes("transport"));
 
         const isMajor =
           id.includes("motorway") ||
@@ -1338,35 +1377,37 @@ if (window.__azimuteGeoInitialized) {
           if (!(id.includes("housenumber") || srcLayer === "housenumber") || activeLayers.housenumber) {
             targetMap.setLayoutProperty(layer.id, "visibility", "visible");
           }
-          if (isSat) {
-            targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#FDE047" : "#FFFFFF");
-            targetMap.setPaintProperty(layer.id, "text-halo-color", "#000000");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.4);
-            targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
-            targetMap.setPaintProperty(layer.id, "text-opacity", 1);
-          } else if (isDark) {
-            targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#C5A869" : "#F3F4F6");
-            targetMap.setPaintProperty(layer.id, "text-halo-color", "#0D0D0D");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
-            targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
-            targetMap.setPaintProperty(layer.id, "text-opacity", 1);
-          } else {
-            targetMap.setPaintProperty(layer.id, "text-color", "#0D0D0D");
-            targetMap.setPaintProperty(layer.id, "text-halo-color", "#FFFFFF");
-            targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
-            targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
-            targetMap.setPaintProperty(layer.id, "text-opacity", 1);
-          }
+          if (hasTextField) {
+            if (isSat) {
+              targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#FDE047" : "#FFFFFF");
+              targetMap.setPaintProperty(layer.id, "text-halo-color", "#000000");
+              targetMap.setPaintProperty(layer.id, "text-halo-width", 2.8);
+              targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
+              targetMap.setPaintProperty(layer.id, "text-opacity", 1);
+            } else if (isDark) {
+              targetMap.setPaintProperty(layer.id, "text-color", isMajor ? "#C5A869" : "#F3F4F6");
+              targetMap.setPaintProperty(layer.id, "text-halo-color", "#0D0D0D");
+              targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
+              targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
+              targetMap.setPaintProperty(layer.id, "text-opacity", 1);
+            } else {
+              targetMap.setPaintProperty(layer.id, "text-color", "#0D0D0D");
+              targetMap.setPaintProperty(layer.id, "text-halo-color", "#FFFFFF");
+              targetMap.setPaintProperty(layer.id, "text-halo-width", 2.2);
+              targetMap.setPaintProperty(layer.id, "text-halo-blur", 0);
+              targetMap.setPaintProperty(layer.id, "text-opacity", 1);
+            }
 
-          if (isRoadText) {
-            targetMap.setLayoutProperty(layer.id, "text-size", [
-              "interpolate",
-              ["linear"],
-              ["zoom"],
-              11, 12.5,
-              14, 14.5,
-              17, 17.5
-            ]);
+            if (isRoadText) {
+              targetMap.setLayoutProperty(layer.id, "text-size", [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                11, 12.5,
+                14, 14.5,
+                17, 17.5
+              ]);
+            }
           }
         } catch (e) {}
       }
@@ -1478,10 +1519,12 @@ if (window.__azimuteGeoInitialized) {
               minzoom: 15.8,
               layout: {
                 "text-field": ["to-string", ["coalesce", ["get", "housenumber"], ""]],
-                "text-size": ["interpolate", ["linear"], ["zoom"], 15.8, 10.5, 17.2, 12.5, 19, 14.5],
+                "text-font": getPreferredStyleTextFont(m),
+                "text-size": ["interpolate", ["linear"], ["zoom"], 15.8, 10, 17.4, 11.8, 19.5, 13.5],
                 "text-allow-overlap": false,
+                "text-optional": true,
                 "text-padding": 1,
-                "symbol-sort-key": 1,
+                "symbol-sort-key": 10,
                 "visibility": "visible"
               },
               paint: {

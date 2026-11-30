@@ -1324,26 +1324,10 @@
             </div>
         </section>
 
-        <!-- ================= VIEW 1: HOME (PAINEL INICIAL • /ui-ux LIMPO SEM REPETICAO) ================= -->
+        <!-- ================= VIEW 1: HOME (PAINEL INICIAL LIMPO • SEM REPETICAO E SEM BORDAS BRANCAS) ================= -->
         <section id="view-home" class="azimute-active-view flex flex-col gap-3.5">
             <!-- SLOT DINÂMICO DA CAIXA DE PESQUISA NA TELA INICIAL -->
             <div id="homeSearchBlockSlot" class="max-w-7xl w-full mx-auto"></div>
-
-            <!-- 0. PORTA DE ENTRADA COPILOTO NEXO (CONTEXTUAL) -->
-            <div id="homeNexoEntryCard" class="max-w-7xl w-full mx-auto bg-[#161616] border border-[#C5A869]/55 rounded-2xl p-3 sm:p-3.5 space-y-2 shadow-lg">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">NEXO • COPILOTO INTELIGENTE</span>
-                        <strong class="text-xs sm:text-sm text-[#F2F0EA]">O que deseja consultar ou planejar agora?</strong>
-                    </div>
-                    <button type="button" onclick="showView('nexo')" class="px-3 py-2 min-h-[38px] rounded-xl bg-[#0D0D0D] hover:bg-[#221E15] text-[#C5A869] border border-[#C5A869]/70 text-xs font-extrabold uppercase shrink-0 cursor-pointer transition-all">Abrir NEXO</button>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Planejar deslocamento')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Planejar Viagem</button>
-                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Onde fica o mapa dos estadios?')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Estadios e Portoes</button>
-                    <button type="button" onclick="window.azAskNexoFromHome && window.azAskNexoFromHome('Hospital mais proximo')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
-                </div>
-            </div>
 
             <!-- 1. SEÇÃO "ACESSO RÁPIDO" (PADRAO: MAPA | REDS | IMEI | APH | ESTADIOS) -->
             <div id="homeQuickAccessSection" class="max-w-7xl mx-auto space-y-2">
@@ -4845,72 +4829,115 @@
 
         </section>
 
-        <!-- ================= VIEW CENTRAL DO NEXO (ETAPA 2/3/4/7: COPILOTO POR INTENCAO + NEXO VOICE) ================= -->
-        <section id="view-nexo" class="hidden space-y-3.5">
-            <div class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-xl">
+        <!-- ================= VIEW CENTRAL DO NEXO (IA FLUIDA INTEGRADA + CONEXAO API + VOZ NEURAL) ================= -->
+        <section id="view-nexo" class="hidden space-y-3">
+            <div class="bg-pmmg-card border border-pmmg-gold/60 rounded-2xl p-3 sm:p-4 space-y-3 shadow-xl">
+                <!-- Cabeçalho limpo estilo ChatGPT / Gemini -->
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2.5">
-                    <div>
-                        <span class="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">ETAPA CENTRAL • COPILOTO INTELIGENTE</span>
-                        <h2 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none mt-0.5">NEXO • Central de Comando</h2>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" id="nexoCentralBackBtn" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black border border-pmmg-border text-gray-300 text-[11px] font-bold cursor-pointer">Voltar</button>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base sm:text-lg font-military text-white uppercase tracking-wide leading-none m-0">NEXO</h2>
+                                <span id="nexoActiveBrainBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-pmmg-black border border-pmmg-gold/45 text-pmmg-khaki truncate">Modo Local • TTS Local</span>
+                            </div>
+                        </div>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="if (window.azOpenNexoModal) window.azOpenNexoModal();" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/60 text-[10.5px] font-mono font-bold uppercase cursor-pointer">IA Ponte &amp; Pesquisas</button>
-                        <button type="button" id="nexoCentralClearBtn" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[10.5px] font-mono font-bold uppercase cursor-pointer">Limpar</button>
+                        <button type="button" id="nexoToggleConfigBtn" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black border border-pmmg-gold/70 text-pmmg-khaki text-[10.5px] font-mono font-extrabold uppercase cursor-pointer">Conectar IA / Voz</button>
+                        <button type="button" id="nexoCentralClearBtn" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black border border-pmmg-border text-gray-300 text-[10.5px] font-mono font-bold uppercase cursor-pointer">Limpar</button>
                     </div>
                 </div>
 
-                <div id="nexoCentralHealthStrip" class="space-y-1.5"></div>
+                <!-- Painel retrátil de login/conexão direta de IA e Voz (oculto até o usuário tocar em Conectar IA / Voz) -->
+                <div id="nexoAiConfigPanel" class="hidden bg-pmmg-black border border-pmmg-border rounded-2xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
+                        <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki">Conectar Minha IA &amp; Voz (API Direta)</span>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono font-bold text-pmmg-khaki underline">Gerar Chave Gratis Gemini</a>
+                    </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="space-y-1">
+                            <label for="azAiProviderSelect" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">IA Principal</label>
+                            <select id="azAiProviderSelect" class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                <option value="auto">Automatico (pela chave ativa)</option>
+                                <option value="gemini">Google Gemini (Gratis AI Studio)</option>
+                                <option value="openai">OpenAI (ChatGPT + Voz Neural)</option>
+                                <option value="groq">Groq (Llama 3.3 + Whisper)</option>
+                                <option value="offline">Somente Offline (AZIMUTE Local)</option>
+                            </select>
+                        </div>
+                        <div class="space-y-1">
+                            <label for="azAiGeminiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Google Gemini (AI Studio)</label>
+                            <input type="password" id="azAiGeminiKeyInp" autocomplete="off" placeholder="AIza..." class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="azAiOpenAiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave OpenAI / ChatGPT (Texto + Voz Neural)</label>
+                            <input type="password" id="azAiOpenAiKeyInp" autocomplete="off" placeholder="sk-..." class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="azAiGroqKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Groq (Opcional)</label>
+                            <input type="password" id="azAiGroqKeyInp" autocomplete="off" placeholder="gsk_..." class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="azAiElevenKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave ElevenLabs (Clonar Audio ~21s na Nuvem)</label>
+                            <input type="password" id="azAiElevenKeyInp" autocomplete="off" placeholder="sk_..." class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="azAiOpenAiVoiceSel" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Voz Neural ChatGPT</label>
+                            <select id="azAiOpenAiVoiceSel" class="w-full px-3 py-2 bg-pmmg-card text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                <option value="onyx">Onyx (Grave estilo Jarvis)</option>
+                                <option value="ash">Ash (Firme Natural)</option>
+                                <option value="echo">Echo (Equilibrada)</option>
+                                <option value="nova">Nova (Clara Feminina)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-pmmg-khaki bg-pmmg-card border border-pmmg-border rounded-xl p-2.5">
+                        Voz do aparelho ativa. Conecte ChatGPT/ElevenLabs ou anexe seu arquivo de voz.
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label for="azVoiceCloneEnabledChk" class="bg-pmmg-card p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <span class="text-xs font-mono font-bold text-gray-200">Ativar Voz Personalizada</span>
+                            <input type="checkbox" id="azVoiceCloneEnabledChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
+                        </label>
+                        <label for="azVoiceAutoNexoChk" class="bg-pmmg-card p-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <span class="text-xs font-mono font-bold text-gray-200">Responder Falando Automaticamente</span>
+                            <input type="checkbox" id="azVoiceAutoNexoChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
+                        </label>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
+                        <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-pmmg-card text-pmmg-khaki border border-pmmg-gold/70 text-xs font-mono font-extrabold uppercase cursor-pointer">Escolher Arquivo de Voz (MP3/WAV ~21s)</button>
+                        <button type="button" id="azTestTtsVoiceBtn" class="px-3 py-2 min-h-[40px] rounded-xl bg-pmmg-card text-pmmg-khaki border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Testar Voz Agora</button>
+                        <button type="button" id="azVoiceCloneClearBtn" class="px-3 py-2 min-h-[40px] rounded-xl bg-pmmg-card text-red-400 border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
+                        <button type="button" id="azAiSaveConfigBtn" class="ml-auto px-4 py-2 min-h-[40px] rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar Conexao</button>
+                    </div>
+
+                    <div class="pt-1 flex justify-end">
+                        <button type="button" onclick="if (window.azOpenNexoModal) window.azOpenNexoModal();" class="text-[10.5px] font-mono text-gray-400 hover:text-pmmg-khaki underline cursor-pointer">Prefere pesquisar por copiar e colar? Abrir IA Ponte</button>
+                    </div>
+                </div>
+
+                <!-- Sugestões compactas -->
                 <div class="flex flex-wrap gap-1.5">
-                    <button type="button" data-nexo-quick-ask="Vou viajar para Juiz de Fora, como esta o trajeto e clima?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Viagem &amp; Clima</button>
-                    <button type="button" data-nexo-quick-ask="Onde fica o mapa dos estadios?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Onde fica Estadios</button>
-                    <button type="button" data-nexo-quick-ask="Qual o hospital mais proximo?" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
-                    <button type="button" data-nexo-quick-ask="Verificar vento e condicoes para drone" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#F2F0EA] border border-[#2E2B24] text-[11px] font-semibold cursor-pointer">Voo &amp; Drone</button>
+                    <button type="button" data-nexo-quick-ask="Vou viajar para Juiz de Fora, como esta o trajeto?" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Viagem &amp; Rota</button>
+                    <button type="button" data-nexo-quick-ask="Onde fica o mapa dos estadios?" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Estadios</button>
+                    <button type="button" data-nexo-quick-ask="Qual o hospital mais proximo?" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
+                    <button type="button" data-nexo-quick-ask="Verificar condicoes de voo para drone" class="px-2.5 py-1.5 rounded-lg bg-pmmg-black text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Voo &amp; Drone</button>
                 </div>
 
-                <div id="nexoCentralChatFeed" class="space-y-2.5 max-h-[52vh] overflow-y-auto pr-0.5"></div>
+                <!-- Stream de conversa estilo ChatGPT / Gemini -->
+                <div id="nexoCentralChatFeed" class="space-y-3 min-h-[34vh] max-h-[54vh] overflow-y-auto pr-0.5"></div>
 
-                <div class="flex items-center gap-2 pt-1 border-t border-pmmg-border">
-                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte onde esta uma ferramenta ou o que pretende fazer..." class="flex-1 min-w-0 px-3 py-2.5 min-h-[44px] bg-[#0D0D0D] text-xs text-white placeholder-gray-400 rounded-xl border border-[#C5A869]/60 focus:outline-none focus:border-[#C5A869]">
-                    <button type="button" id="nexoCentralMicBtn" class="px-3 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] hover:bg-[#1E1E1E] text-[#C5A869] border border-[#C5A869]/55 text-xs font-mono font-bold uppercase cursor-pointer shrink-0">Falar</button>
-                    <button type="button" id="nexoCentralSendBtn" class="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#161616] hover:bg-[#221E15] text-[#C5A869] border border-[#C5A869] text-xs font-extrabold uppercase cursor-pointer shrink-0">Enviar</button>
-                </div>
-            </div>
-
-            <!-- PAINEL NEXO VOICE (INTERFACE OPERACIONAL DIRETA SEM COMPLEXIDADE DE SERVIDOR) -->
-            <div class="bg-[#010101] border border-[#2E2B24] rounded-2xl p-3.5 sm:p-4 space-y-3">
-                <div class="flex items-center justify-between gap-2 border-b border-[#2E2B24] pb-2">
-                    <div>
-                        <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869] block">NEXO VOICE • SINTESE E VOZ CLONADA</span>
-                        <span class="text-xs font-mono text-gray-300 block mt-0.5">Personalize a voz do copiloto com seu audio de ~21s ou use a leitura natural do aparelho offline.</span>
-                    </div>
-                </div>
-
-                <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-[#C5A869] bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5">
-                    Voz natural do aparelho ativa. Escolha um arquivo de voz (~21s) para personalizar.
-                </div>
-
-                <div>
-                    <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
-                    <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] hover:bg-[#191610] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer transition-all">
-                        Escolher Arquivo de Voz (MP3/WAV ~21s)
-                    </button>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <label for="azVoiceCloneEnabledChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] flex items-center justify-between gap-2 cursor-pointer select-none">
-                        <span class="text-xs font-mono font-bold text-gray-200">Ativar Voz Personalizada</span>
-                        <input type="checkbox" id="azVoiceCloneEnabledChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
-                    </label>
-                    <label for="azVoiceAutoNexoChk" class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] flex items-center justify-between gap-2 cursor-pointer select-none">
-                        <span class="text-xs font-mono font-bold text-gray-200">Ler respostas do NEXO automaticamente</span>
-                        <input type="checkbox" id="azVoiceAutoNexoChk" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
-                    </label>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="azTestTtsVoiceBtn" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0D0D0D] hover:bg-[#191610] text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Voz Agora</button>
-                    <button type="button" id="azVoiceCloneClearBtn" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0D0D0D] hover:bg-red-950/40 text-red-400 border border-red-500/40 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
+                <!-- Barra de mensagem + Segurar para Falar -->
+                <div class="flex items-center gap-2 pt-2 border-t border-pmmg-border">
+                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte qualquer coisa ou segure Voz para falar..." class="flex-1 min-w-0 px-3 py-2.5 min-h-[44px] bg-pmmg-black text-xs text-white placeholder-gray-400 rounded-xl border border-pmmg-gold/60 focus:outline-none">
+                    <button type="button" id="nexoCentralMicBtn" class="px-3 py-2.5 min-h-[44px] rounded-xl bg-pmmg-black text-pmmg-khaki border border-pmmg-gold/60 text-xs font-mono font-extrabold uppercase cursor-pointer shrink-0 select-none" style="touch-action:none;-webkit-touch-callout:none;">Segurar Voz</button>
+                    <button type="button" id="nexoCentralSendBtn" class="px-3.5 py-2.5 min-h-[44px] rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer shrink-0">Enviar</button>
                 </div>
             </div>
         </section>
@@ -7493,7 +7520,7 @@
                                 </span>
                             </div>
                             <span class="relative inline-flex items-center shrink-0 cursor-pointer">
-                                <input type="checkbox" id="azChkNexoCopilot" onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="sr-only peer">
+                                <input type="checkbox" id="azChkNexoCopilot" checked onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="sr-only peer">
                                 <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
                             </span>
                         </label>
@@ -9704,10 +9731,16 @@
   </div>
 </dialog>
 
-<div id="azNexoCopilotWidget" style="display:none;position:fixed;left:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:45;align-items:center;gap:8px;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:999px;padding:6px 12px;box-shadow:0 6px 20px rgba(0,0,0,0.75);max-width:calc(100vw - 24px);">
-  <button type="button" onclick="showView('nexo')" style="background:none;border:none;color:#C5A869;font-family:monospace;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">NEXO</button>
-  <span id="azNexoCopilotSummaryTxt" onclick="showView('nexo')" style="color:#F2F0EA;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;">Copiloto pronto</span>
-  <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(false)" aria-label="Ocultar copiloto" style="background:none;border:none;color:#B5B1A6;font-size:12px;cursor:pointer;padding:0 2px;">✕</button>
+<!-- BOTAO FLUTUANTE COMPACTO TIPO META AI: TOQUE ABRE / SEGURAR GRAVA AUDIO -->
+<div id="azNexoCopilotWidget" style="display:flex;position:fixed;left:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:45;align-items:center;gap:8px;pointer-events:none;">
+  <button type="button" id="azNexoOrbBtn" aria-label="NEXO (Toque para abrir, segure para falar)" title="NEXO • Toque para abrir ou segure para falar" style="pointer-events:auto;">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5"></circle>
+      <circle cx="12" cy="12" r="3.5"></circle>
+      <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2"></path>
+    </svg>
+  </button>
+  <span id="azNexoOrbHoldPill" style="display:none;pointer-events:none;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-family:monospace;font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.75);">Ouvindo... Solte para enviar</span>
 </div>
 
 <div id="azTacHudToast"></div>
@@ -9735,6 +9768,7 @@
     <script defer src="./js/modules/nexo/az-catalog.js"></script>
     <script defer src="./js/modules/deslocamento/deslocamento-engine.js"></script>
     <script defer src="./js/modules/nexo/nexo-central.js"></script>
+    <script defer src="./js/modules/nexo/nexo-ai-provider.js"></script>
     <script defer src="./js/modules/nexo/nexo-orchestrator.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/drone-live-rx.js"></script>

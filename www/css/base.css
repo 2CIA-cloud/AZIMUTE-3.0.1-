@@ -120,6 +120,42 @@ svg.lucide { flex-shrink: 0; }
 .border-pmmg-gold\/60, .border-pmmg-khaki\/60, .border-pmmg-gold\/70, .border-pmmg-khaki\/70, .border-pmmg-khaki\/80 { border-color: rgba(197, 168, 105, 0.65); }
 .border-pmmg-border\/60, .border-pmmg-border\/70, .border-pmmg-border\/80 { border-color: rgba(46, 43, 36, 0.75); }
 
+/* Classes utilitarias ausentes do bundle estatico tailwind.min.css (evita bordas brancas e fundos transparentes) */
+.bg-\[\#010101\] { background-color: #010101; }
+.bg-\[\#0A0B0E\] { background-color: #0A0B0E; }
+.bg-\[\#0D0D0D\] { background-color: #0D0D0D; }
+.bg-\[\#121212\] { background-color: #121212; }
+.bg-\[\#161616\] { background-color: #161616; }
+.bg-\[\#191610\] { background-color: #191610; }
+.bg-\[\#1C0C0C\] { background-color: #1C0C0C; }
+.bg-\[\#1E1E1E\] { background-color: #1E1E1E; }
+.bg-\[\#221E15\] { background-color: #221E15; }
+.bg-\[\#222\] { background-color: #222222; }
+.bg-\[\#26231c\] { background-color: #26231C; }
+.bg-\[\#2A1010\] { background-color: #2A1010; }
+.bg-\[\#C5A869\] { background-color: #C5A869; }
+.hover\:bg-\[\#191610\]:hover { background-color: #191610; }
+.hover\:bg-\[\#1E1E1E\]:hover { background-color: #1E1E1E; }
+.hover\:bg-\[\#221E15\]:hover { background-color: #221E15; }
+.border-\[\#2E2B24\], .border-\[\#2e2b24\] { border-color: #2E2B24; }
+.border-\[\#332E24\] { border-color: #332E24; }
+.border-\[\#C5A869\] { border-color: #C5A869; }
+.border-\[\#C5A869\]\/40 { border-color: rgba(197, 168, 105, 0.40); }
+.border-\[\#C5A869\]\/45 { border-color: rgba(197, 168, 105, 0.45); }
+.border-\[\#C5A869\]\/50 { border-color: rgba(197, 168, 105, 0.50); }
+.border-\[\#C5A869\]\/55 { border-color: rgba(197, 168, 105, 0.55); }
+.border-\[\#C5A869\]\/60 { border-color: rgba(197, 168, 105, 0.60); }
+.border-\[\#C5A869\]\/70 { border-color: rgba(197, 168, 105, 0.70); }
+.border-\[\#C5A869\]\/80 { border-color: rgba(197, 168, 105, 0.80); }
+.border-\[\#4ADE80\] { border-color: #4ADE80; }
+.focus\:border-\[\#C5A869\]:focus { border-color: #C5A869; }
+.text-\[\#010101\] { color: #010101; }
+.text-\[\#C5A869\] { color: #C5A869; }
+.text-\[\#F2F0EA\] { color: #F2F0EA; }
+.text-\[\#F0F0F0\] { color: #F0F0F0; }
+.text-\[\#4ADE80\] { color: #4ADE80; }
+[class*="border-pmmg-"], [class*="border-\[\#"] { border-style: solid; }
+
 .tactical-border { border: 1px solid rgba(197, 168, 105, 0.25); }
 .tactical-card { transition: border-color 0.16s ease; }
 .tactical-card:hover { border-color: rgba(197, 168, 105, 0.6); }
@@ -150,3 +186,33 @@ html.az-fouc-ready body { opacity: 1; transition: opacity 0.12s ease-out; }
 }
 
 #azimuteLoginModal { background-color: #0D0D0D; }
+
+/* Orbe compacto estilo Meta AI (clique abre / segurar grava audio) */
+#azNexoOrbBtn {
+    width: 50px;
+    height: 50px;
+    border-radius: 999px;
+    background: #0D0D0D;
+    border: 2px solid #C5A869;
+    color: #C5A869;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.78);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#azNexoOrbBtn:active { transform: scale(0.94); }
+#azNexoOrbBtn.is-listening {
+    border-color: #EF4444;
+    color: #F87171;
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.25), 0 8px 22px rgba(0, 0, 0, 0.85);
+}
+#azNexoOrbBtn.is-thinking {
+    border-color: #C5A869;
+    box-shadow: 0 0 0 5px rgba(197, 168, 105, 0.25), 0 8px 22px rgba(0, 0, 0, 0.85);
+}

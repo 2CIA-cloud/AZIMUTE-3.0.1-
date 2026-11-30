@@ -96,8 +96,9 @@ azimute-3.0.1/
             ├── comms/ptt-worklet.js # Captura PCM 16 kHz fora da main thread
             ├── nexo/nexo-engine.js  # Pipeline determinístico 5 estágios (NEXO)
             │   ├── nexo-central.js  # NEXO WEB (Entrega 1): Central de Contexto, Ponte IA, Importador e Histórico
+            │   ├── nexo-ai-provider.js # Conexão API direta (Gemini / ChatGPT / Groq / ElevenLabs voz clonada)
             │   ├── az-catalog.js    # Catálogo Interno de Ferramentas do AZIMUTE
-            │   └── nexo-orchestrator.js # Aba Central NEXO por intenção, alertas de memória e Copiloto Flutuante
+            │   └── nexo-orchestrator.js # Orbe Meta-AI, chat unificado e gravação por segurar-para-falar
             ├── deslocamento/        # deslocamento-engine.js (rotas, alternativas, paradas e progresso)
             ├── tac/                 # Dock, caneta, plantas, QR tático e exportador KML/KMZ
             └── voice/voice-tactical.js # NEXO VOZ (síntese e fonética NATO)

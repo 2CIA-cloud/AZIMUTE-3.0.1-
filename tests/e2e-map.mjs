@@ -255,9 +255,13 @@ try {
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0);
       const data = ctx.getImageData(0, 0, c.width, c.height).data;
-      let nonBlack = 0;
-      for (let i = 0; i < data.length; i += 4) if (data[i] > 12 || data[i+1] > 12 || data[i+2] > 12) nonBlack++;
-      return { width: c.width, height: c.height, nonBlackRatio: +(nonBlack / (data.length / 4)).toFixed(4) };
+      let nonBlack = 0, nonWhite = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 12 || data[i+1] > 12 || data[i+2] > 12) nonBlack++;
+        if (data[i] < 242 || data[i+1] < 242 || data[i+2] < 242) nonWhite++;
+      }
+      const pxCount = data.length / 4;
+      return { width: c.width, height: c.height, nonBlackRatio: +(nonBlack / pxCount).toFixed(4), nonWhiteRatio: +(nonWhite / pxCount).toFixed(4) };
     })()`);
   }
 
@@ -298,6 +302,7 @@ try {
 
   const pxLight = await sampleMapPixels();
   assert(pxLight.nonBlackRatio > 0.5, `Light map black screen check failed: ${pxLight.nonBlackRatio}`);
+  assert(pxLight.nonWhiteRatio > 0.08, `Light map 100% white blank check failed: ${pxLight.nonWhiteRatio}`);
 
   // 2) Zoom buttons + Expand + 2D/3D
   const zoomRes = await evalJs(`(async () => {
@@ -720,7 +725,7 @@ try {
       (document.getElementById('azCleanQthVal')?.textContent || '').startsWith('0 reg.')
     );
 
-    // Home UI/UX + Estadios inside Unidades + NEXO Central Tab + Copilot + NEXO Voice UI checks
+    // Home clean UI/UX + Meta-AI Orb + Conversational NEXO + Direct AI/Voice Panel + Light & Satellite z=16.8 checks
     const unidadesEstadiosOk = Boolean(document.querySelector('#view-regioes #unidadesCardEstadios'));
     const bnavNexoBtn = document.getElementById('bnav-nexo');
     const bnavEstBtn = document.getElementById('bnav-estadios');
@@ -732,9 +737,22 @@ try {
     window.renderQuickAccessGrid?.();
     const qaLabels = Array.from(document.querySelectorAll('#homeQuickAccessGrid button')).map(b => (b.textContent || '').trim());
     const homeQuickAccessOk = qaLabels.some(t => /Est[aá]dios/i.test(t)) && !qaLabels.some(t => /^Drones$/i.test(t));
-    const homeUiUxOk = Boolean(document.getElementById('homeNexoEntryCard')) && document.getElementById('homeQuickRadio')?.classList.contains('hidden') === true;
+    // Verify Home has NO bulky NEXO box, NO duplicated radio card, and ZERO visible white fallback borders
+    const whiteBorderEls = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.borderTopWidth) <= 0 || cs.borderTopStyle === 'none') return false;
+      return cs.borderTopColor === 'rgb(255, 255, 255)' || cs.borderTopColor === 'rgb(229, 231, 235)' || cs.borderTopColor === 'rgb(242, 240, 234)';
+    }).map(el => el.id || el.className);
+    const hasWhiteBorderOnHome = whiteBorderEls.length > 0;
+    const homeUiUxOk = document.getElementById('homeNexoEntryCard') === null && document.getElementById('homeQuickRadio')?.classList.contains('hidden') === true && !hasWhiteBorderOnHome;
 
-    window.showView('nexo');
+    // Compact Meta-AI orb visible on Home, tap opens NEXO
+    const orbBtn = document.getElementById('azNexoOrbBtn');
+    const copilotOrbVisibleHome = Boolean(orbBtn && document.getElementById('azNexoCopilotWidget')?.style.display === 'flex');
+    if (orbBtn) {
+      orbBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      orbBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+    }
     const nexoTabVisibleOk = !document.getElementById('view-nexo')?.classList.contains('hidden');
     const nPromptInp = document.getElementById('nexoCentralPromptInput');
     if (nPromptInp) nPromptInp.value = 'Onde fica o mapa dos estadios?';
@@ -743,18 +761,19 @@ try {
     for (let i = 0; i < 15; i++) {
       await new Promise(r => setTimeout(r, 40));
       const feedTxt = document.getElementById('nexoCentralChatFeed')?.textContent || '';
-      if (feedTxt.includes('Confirmado') && feedTxt.includes('Unidades')) {
+      if (feedTxt.includes('Unidades') && feedTxt.includes('Estadios')) {
         nexoOrchestratorReplyOk = true;
         break;
       }
     }
-    window.AzNexoOrchestrator?.setCopilotEnabled(true);
-    window.showView('home');
-    const copilotShownOnHome = document.getElementById('azNexoCopilotWidget')?.style.display === 'flex';
     window.AzNexoOrchestrator?.setCopilotEnabled(false);
+    window.showView('home');
     const copilotHiddenAfterOff = document.getElementById('azNexoCopilotWidget')?.style.display === 'none';
+    window.AzNexoOrchestrator?.setCopilotEnabled(true);
     window.AzNexoOrchestrator?.clearConversationLog();
 
+    document.getElementById('nexoToggleConfigBtn')?.click();
+    const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
     const voiceAutoEnabledOk = Boolean(
       document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
@@ -764,6 +783,10 @@ try {
 
     const nexoVoiceUiOk = Boolean(
       document.getElementById('azVoiceCloneEndpointInput') === null &&
+      aiPanelOpenOk &&
+      document.getElementById('azAiGeminiKeyInp') &&
+      document.getElementById('azAiOpenAiKeyInp') &&
+      document.getElementById('azAiElevenKeyInp') &&
       document.getElementById('azVoiceClonePickBtn') &&
       document.getElementById('azVoiceCloneFileInput') &&
       document.getElementById('azVoiceCloneEnabledChk') &&
@@ -773,8 +796,12 @@ try {
       voiceAutoEnabledOk
     );
 
+    // Map font-guard check: verify az-housenumber-layer and az-local-labels got valid text-font (never Open Sans 404)
     window.showView('gps');
-    await new Promise(r => setTimeout(r, 120));
+    m.setZoom(16.8);
+    await new Promise(r => setTimeout(r, 200));
+    const houseFont = m.getLayoutProperty('az-housenumber-layer', 'text-font');
+    const mapFontGuardOk = Array.isArray(houseFont) && houseFont.length > 0 && !String(houseFont[0]).includes('Open Sans');
 
     return {
       darkLocal: !!m.getSource('az-local-src'),
@@ -836,8 +863,9 @@ try {
       homeUiUxOk,
       nexoTabVisibleOk,
       nexoOrchestratorReplyOk,
-      copilotToggleOk: copilotShownOnHome && copilotHiddenAfterOff,
-      nexoVoiceUiOk
+      copilotToggleOk: copilotOrbVisibleHome && copilotHiddenAfterOff,
+      nexoVoiceUiOk,
+      mapFontGuardOk
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -876,7 +904,7 @@ try {
     cleanupOk: feat.cleanupOk
   }));
   assert.strictEqual(
-    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk,
+    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk && feat.mapFontGuardOk,
     true,
     JSON.stringify({
       unidadesEstadiosOk: feat.unidadesEstadiosOk,
@@ -887,7 +915,8 @@ try {
       nexoTabVisibleOk: feat.nexoTabVisibleOk,
       nexoOrchestratorReplyOk: feat.nexoOrchestratorReplyOk,
       copilotToggleOk: feat.copilotToggleOk,
-      nexoVoiceUiOk: feat.nexoVoiceUiOk
+      nexoVoiceUiOk: feat.nexoVoiceUiOk,
+      mapFontGuardOk: feat.mapFontGuardOk
     })
   );
 

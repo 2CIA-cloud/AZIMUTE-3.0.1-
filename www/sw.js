@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.3';
+const CACHE_NAME = 'azimute-app-shell-v7.4';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -36,6 +36,7 @@ const ASSETS = [
   './js/modules/nexo/nexo-engine.js',
   './js/modules/nexo/az-catalog.js',
   './js/modules/nexo/nexo-central.js',
+  './js/modules/nexo/nexo-ai-provider.js',
   './js/modules/nexo/nexo-orchestrator.js',
   './js/modules/deslocamento/deslocamento-engine.js',
   './js/modules/tac/tac-planta-ui.js',
