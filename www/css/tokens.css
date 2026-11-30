@@ -1,0 +1,195 @@
+/* ==========================================================================
+   AZIMUTE v3.0.1 — www/css/tokens.css
+   Design System DTCG / OKLCH + WCAG 2.2 AA + Modos de Missão (Custo Zero)
+   Paleta congelada: #010101 / #0D0D0D / #161616 + #C5A869 (zero blur p/ 60fps)
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Primitivos & Espaco Perceptual OKLCH */
+  --az-prim-void: #010101;
+  --az-prim-obsidian: #0D0D0D;
+  --az-prim-charcoal: #161616;
+  --az-prim-gold: oklch(0.735 0.088 85.4);
+  --az-prim-gold-hex: #C5A869;
+
+  /* Tokens Semanticos */
+  --az-surface-void: var(--az-prim-void);
+  --az-surface-base: var(--az-prim-obsidian);
+  --az-surface-card: var(--az-prim-charcoal);
+  --az-surface-elevated: oklch(from #161616 calc(l + 0.04) c h);
+
+  --az-text-strong: #F2F0EA;
+  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #0D0D0D / #161616 */
+  --az-border-subtle: #332E24;
+  --az-border-strong: var(--az-prim-gold);
+
+  --az-accent: var(--az-prim-gold);
+  --az-accent-hover: oklch(from var(--az-prim-gold) calc(l + 0.06) c h);
+  --az-status-ok: #4ADE80;
+  --az-status-warn: #FBBF24;
+  --az-status-danger: #F87171;
+
+  --az-focus-ring: 2px solid var(--az-prim-gold-hex);
+  --az-touch-min: 44px;
+}
+
+.az-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* WCAG 2.2 Focus Not Obscured & Visivel */
+:where(button, a, input, select, textarea, [tabindex]) {
+  scroll-margin-top: 76px;
+}
+
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: var(--az-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Reducao de movimento respeitada para acessibilidade e economia de bateria */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Barra Segmentada de Modos de Missao (Revelacao Progressiva UI v3.0) */
+.az-mission-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: var(--az-surface-base);
+  border: 1px solid var(--az-border-subtle);
+  border-radius: 12px;
+  container-type: inline-size;
+}
+
+.az-mission-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.az-mode-pill-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-surface-card);
+  color: var(--az-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.az-mode-pill-btn:hover {
+  border-color: var(--az-accent);
+  color: var(--az-text-strong);
+}
+
+.az-mode-pill-btn.is-active {
+  background: var(--az-prim-gold-hex);
+  color: var(--az-surface-void);
+  border-color: var(--az-prim-gold-hex);
+}
+
+.az-mission-qth-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--az-text-strong);
+}
+
+.az-mission-qth-text {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+
+@container (max-width: 460px) {
+  .az-mission-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .az-mission-qth-strip {
+    justify-content: space-between;
+    border-top: 1px solid var(--az-border-subtle);
+    padding-top: 4px;
+  }
+}
+
+/* Selo de confianca/validade do QTH */
+.az-qth-conf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-surface-void);
+  color: var(--az-text-muted);
+  white-space: nowrap;
+}
+
+.az-qth-conf-pill.is-exact {
+  border-color: #22C55E;
+  color: var(--az-status-ok);
+}
+
+.az-qth-conf-pill.is-estimated {
+  border-color: #F59E0B;
+  color: var(--az-status-warn);
+}
+
+.az-qth-conf-pill.is-fallback {
+  border-color: var(--az-border-subtle);
+  color: var(--az-text-muted);
+}
+
+/* Alvos de toque ergonomicos para uso em campo/viatura */
+#azGeoCenterFab.az-geo-locate-fab {
+  min-width: var(--az-touch-min);
+  min-height: var(--az-touch-min);
+}
+
+#azFloatingMapPttBtn {
+  min-height: 40px;
+}
+
+/* Modos de Missao: Revelacao Progressiva no Mapa */
+body.az-mission-patrol #azLockMapDrawBtn,
+body.az-mission-patrol #azGeoPlusFiltersBtn,
+body.az-mission-patrol #azLeftControlsRow,
+body.az-mission-patrol #azK9HudBtn:not(.has-targets) {
+  display: none !important;
+}
+
+body.az-mission-aero #azLeftControlsRow {
+  display: none !important;
+}

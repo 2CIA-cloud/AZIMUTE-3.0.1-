@@ -1,0 +1,15 @@
+{
+  "name": "azimute",
+  "version": "3.0.1",
+  "private": true,
+  "type": "module",
+  "description": "AZIMUTE v3.0.1 — Ecossistema tático modular Custo Zero (Web/PWA + Capacitor Android + DJI Mavic 3 Enterprise).",
+  "scripts": {
+    "check": "node tests/syntax-audit.mjs",
+    "test:unit": "node tests/unit-nexos-dji.mjs",
+    "test:e2e": "node tests/e2e-map.mjs",
+    "test": "npm run check && npm run test:unit && npm run test:e2e",
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  }
+}

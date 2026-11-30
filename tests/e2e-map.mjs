@@ -1,0 +1,509 @@
+import http from 'http';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn } from 'child_process';
+import net from 'net';
+import crypto from 'crypto';
+import assert from 'assert';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+const wwwRoot = path.join(root, 'www');
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium'
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error('Chrome/Chromium executable not found. Set CHROME_PATH.');
+}
+
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json'
+};
+
+const server = http.createServer((req, res) => {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  const filePath = path.join(wwwRoot, urlPath === '/' ? 'index.html' : urlPath);
+  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': mime[path.extname(filePath)] || 'application/octet-stream' });
+  fs.createReadStream(filePath).pipe(res);
+});
+
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const httpPort = server.address().port;
+const debugPort = 9240 + Math.floor(Math.random() * 50);
+const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'azimute-e2e-'));
+
+const proc = spawn(findChrome(), [
+  '--headless=new',
+  '--enable-webgl',
+  '--use-gl=angle',
+  '--use-angle=swiftshader',
+  '--enable-unsafe-swiftshader',
+  `--remote-debugging-port=${debugPort}`,
+  `--user-data-dir=${userDataDir}`,
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--window-size=412,915',
+  `http://127.0.0.1:${httpPort}/index.html`
+], { stdio: 'ignore' });
+
+async function waitForDevTools(tries = 40) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+      const page = targets.find(t => t.type === 'page');
+      if (page) return page;
+    } catch {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+  throw new Error('DevTools did not start');
+}
+
+function cdpConnect(wsUrl) {
+  const u = new URL(wsUrl);
+  return new Promise((resolve, reject) => {
+    const sock = net.createConnection({ host: u.hostname, port: Number(u.port) });
+    const key = crypto.randomBytes(16).toString('base64');
+    sock.on('connect', () => {
+      sock.write(
+        `GET ${u.pathname} HTTP/1.1\r\nHost: ${u.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`
+      );
+    });
+    let buf = Buffer.alloc(0);
+    let handshake = false;
+    let msgId = 1;
+    const handlers = new Map();
+    const exceptions = [];
+    const consoleErrors = [];
+
+    function send(method, params = {}) {
+      const id = msgId++;
+      const payload = Buffer.from(JSON.stringify({ id, method, params }));
+      const mask = crypto.randomBytes(4);
+      let hdr;
+      if (payload.length < 126) {
+        hdr = Buffer.alloc(6);
+        hdr[0] = 0x81;
+        hdr[1] = 0x80 | payload.length;
+        mask.copy(hdr, 2);
+      } else if (payload.length < 65536) {
+        hdr = Buffer.alloc(8);
+        hdr[0] = 0x81;
+        hdr[1] = 0x80 | 126;
+        hdr.writeUInt16BE(payload.length, 2);
+        mask.copy(hdr, 4);
+      } else {
+        hdr = Buffer.alloc(14);
+        hdr[0] = 0x81;
+        hdr[1] = 0x80 | 127;
+        hdr.writeBigUInt64BE(BigInt(payload.length), 2);
+        mask.copy(hdr, 10);
+      }
+      const masked = Buffer.alloc(payload.length);
+      for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i % 4];
+      sock.write(Buffer.concat([hdr, masked]));
+      return new Promise(res => handlers.set(id, res));
+    }
+
+    sock.on('data', chunk => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!handshake) {
+        const idx = buf.indexOf('\r\n\r\n');
+        if (idx >= 0) {
+          handshake = true;
+          buf = buf.subarray(idx + 4);
+          resolve({ send, exceptions, consoleErrors, close: () => sock.destroy() });
+        } else return;
+      }
+      while (buf.length >= 2) {
+        const b0 = buf[0];
+        const b1 = buf[1];
+        let len = b1 & 0x7f;
+        let off = 2;
+        if (len === 126) {
+          if (buf.length < 4) break;
+          len = buf.readUInt16BE(2);
+          off = 4;
+        } else if (len === 127) {
+          if (buf.length < 10) break;
+          len = Number(buf.readBigUInt64BE(2));
+          off = 10;
+        }
+        if (buf.length < off + len) break;
+        const msg = buf.subarray(off, off + len).toString('utf8');
+        buf = buf.subarray(off + len);
+        if ((b0 & 0x0f) === 1) {
+          const parsed = JSON.parse(msg);
+          if (parsed.id && handlers.has(parsed.id)) {
+            handlers.get(parsed.id)(parsed);
+            handlers.delete(parsed.id);
+          } else if (parsed.method === 'Runtime.exceptionThrown') {
+            const d = parsed.params?.exceptionDetails;
+            exceptions.push(d?.exception?.description || d?.text || 'Unknown exception');
+          } else if (parsed.method === 'Runtime.consoleAPICalled' && parsed.params?.type === 'error') {
+            consoleErrors.push(parsed.params.args?.map(a => a.value ?? a.description).join(' ') || 'console.error');
+          }
+        }
+      }
+    });
+    sock.on('error', reject);
+  });
+}
+
+let cdp;
+try {
+  const page = await waitForDevTools();
+  cdp = await cdpConnect(page.webSocketDebuggerUrl);
+  await cdp.send('Runtime.enable');
+  await cdp.send('Page.enable');
+  await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      window.__azGeoWatchCount = 0;
+      const origWatch = navigator.geolocation.watchPosition.bind(navigator.geolocation);
+      navigator.geolocation.watchPosition = function(...args) {
+        window.__azGeoWatchCount++;
+        return origWatch(...args);
+      };
+    })();`
+  });
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await cdp.send('Browser.grantPermissions', {
+    origin: `http://127.0.0.1:${httpPort}`,
+    permissions: ['geolocation']
+  });
+  await cdp.send('Emulation.setGeolocationOverride', {
+    latitude: -19.9191,
+    longitude: -43.9386,
+    accuracy: 8
+  });
+  await cdp.send('Emulation.setTouchEmulationEnabled', {
+    enabled: true,
+    maxTouchPoints: 5
+  });
+
+  const evalJs = async expr => {
+    const r = await cdp.send('Runtime.evaluate', {
+      expression: expr,
+      awaitPromise: true,
+      returnByValue: true
+    });
+    if (r.error) throw new Error('CDP error: ' + r.error.message);
+    if (r.result?.exceptionDetails) {
+      throw new Error('JS exception: ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
+    }
+    return r.result?.result?.value;
+  };
+
+  let appReady = false;
+  for (let i = 0; i < 60; i++) {
+    try {
+      if (await evalJs(`document.readyState === 'complete' && typeof showView === 'function' && !!window.AzRuntime`)) {
+        appReady = true;
+        break;
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 250));
+  }
+  if (!appReady) {
+    const diag = await evalJs(`({
+      readyState: document.readyState,
+      showView: typeof showView,
+      AzRuntime: typeof window.AzRuntime,
+      AzNexos: typeof window.AzNexos,
+      AzTac: typeof window.AzTac,
+      AzDjiM3e: typeof window.AzDjiM3e
+    })`).catch(e => ({ evalErr: e.message }));
+    throw new Error('App boot timed out: ' + JSON.stringify({ diag, exceptions: cdp.exceptions, consoleErrors: cdp.consoleErrors }));
+  }
+  await new Promise(r => setTimeout(r, 400));
+
+  async function sampleMapPixels() {
+    const rect = await evalJs(`(() => {
+      const b = document.getElementById('azGeoMap')?.getBoundingClientRect();
+      return b ? { x: b.left, y: b.top, width: b.width, height: b.height } : null;
+    })()`);
+    const shot = await cdp.send('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: rect.x, y: rect.y, width: Math.min(rect.width, 412), height: Math.min(rect.height, 600), scale: 1 }
+    });
+    return evalJs(`(async () => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,${shot.result.data}';
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      let nonBlack = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i] > 12 || data[i+1] > 12 || data[i+2] > 12) nonBlack++;
+      return { width: c.width, height: c.height, nonBlackRatio: +(nonBlack / (data.length / 4)).toFixed(4) };
+    })()`);
+  }
+
+  // 1) Boot + Single geolocation watch check
+  const boot = await evalJs(`(async () => {
+    const lm = document.getElementById('azimuteLoginModal');
+    if (lm) lm.style.display = 'none';
+    showView('gps');
+    for (let i = 0; i < 40; i++) {
+      if (window.azGeoMap && typeof window.azGeoMap.loaded === 'function' && window.azGeoMap.loaded()) break;
+      await new Promise(r => setTimeout(r, 250));
+    }
+    const m = window.azGeoMap;
+    let cmdReceived = null;
+    const unsubCmd = window.AzNexosBridge.onCommand(ev => { cmdReceived = ev; });
+    window.AzNexosBridge.registerAdapter('nexos-host', { ping: () => 'pong' });
+    window.AzNexosBridge.dispatchCommand('SYNC_TEST', { ok: true });
+    unsubCmd();
+    return {
+      runtimeVersion: window.AzRuntime?.version,
+      nexosSnapshotOk: Boolean(window.AzNexosBridge?.getSnapshot()?.camera),
+      nexosAdapterOk: window.AzNexosBridge.getAdapter('nexos-host')?.ping?.() === 'pong',
+      nexosCommandOk: cmdReceived?.command === 'SYNC_TEST' && cmdReceived?.payload?.ok === true,
+      geoWatchCount: window.__azGeoWatchCount,
+      dragRotateEnabled: m.dragRotate.isEnabled(),
+      touchZoomRotateEnabled: m.touchZoomRotate.isEnabled(),
+      savedSrc: !!m.getSource('az-saved-pins-src'),
+      localSrc: !!m.getSource('az-local-src')
+    };
+  })()`);
+  assert.strictEqual(cdp.exceptions.length, 0, 'Boot runtime exceptions: ' + cdp.exceptions.join(' | '));
+  assert.strictEqual(cdp.consoleErrors.length, 0, 'Boot console errors: ' + cdp.consoleErrors.join(' | '));
+  assert.strictEqual(boot.geoWatchCount, 1, 'Expected exactly 1 unified navigator.geolocation.watchPosition');
+  assert.strictEqual(boot.nexosSnapshotOk, true, 'Expected AzNexosBridge snapshot to include camera');
+  assert.strictEqual(boot.nexosAdapterOk && boot.nexosCommandOk, true, 'Expected AzNexosBridge adapter and command bus to work');
+  assert.strictEqual(boot.dragRotateEnabled && boot.touchZoomRotateEnabled, true);
+  assert.strictEqual(boot.savedSrc && boot.localSrc, true, 'Expected map sources: ' + JSON.stringify(boot));
+
+  const pxLight = await sampleMapPixels();
+  assert(pxLight.nonBlackRatio > 0.5, `Light map black screen check failed: ${pxLight.nonBlackRatio}`);
+
+  // 2) Zoom buttons + Expand + 2D/3D
+  const zoomRes = await evalJs(`(async () => {
+    const m = window.azGeoMap;
+    const z0 = m.getZoom();
+    document.getElementById('azGeoZoomInBtn').click();
+    await new Promise(r => setTimeout(r, 400));
+    const zIn = m.getZoom();
+    document.getElementById('azGeoZoomOutBtn').click();
+    await new Promise(r => setTimeout(r, 400));
+    const zOut = m.getZoom();
+    document.getElementById('azExpandMapScreenBtn').click();
+    await new Promise(r => setTimeout(r, 400));
+    const expanded = document.body.classList.contains('az-map-expanded');
+    const tilt = document.getElementById('azGeoTiltBadge');
+    tilt.click();
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (m.getPitch() >= 50 && !m.isMoving()) break;
+    }
+    const pitch3d = m.getPitch();
+    const has3d = !!m.getLayer('az-3d-buildings');
+    tilt.click();
+    for (let i = 0; i < 30; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (m.getPitch() < 5 && !m.isMoving()) break;
+    }
+    const pitch2d = m.getPitch();
+    return { z0, zIn, zOut, expanded, pitch3d, has3d, pitch2d };
+  })()`);
+  assert(zoomRes.zIn > zoomRes.z0 && zoomRes.zOut < zoomRes.zIn);
+  assert.strictEqual(zoomRes.expanded && zoomRes.has3d, true);
+  assert(zoomRes.pitch3d >= 45 && zoomRes.pitch2d < 5, 'Pitch transition unexpected: ' + JSON.stringify(zoomRes));
+
+  // 3) 2-Finger Pinch & Rotation
+  const mc = await evalJs(`(() => {
+    const r = document.getElementById('azGeoMap').getBoundingClientRect();
+    return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, zoomBefore: window.azGeoMap.getZoom() };
+  })()`);
+  const sendTouch = (type, pts) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: pts.map((p, idx) => ({ x: Math.round(p.x), y: Math.round(p.y), id: idx + 1, radiusX: 10, radiusY: 10, force: 1 }))
+    });
+  await sendTouch('touchStart', [{ x: mc.cx - 35, y: mc.cy }, { x: mc.cx + 35, y: mc.cy }]);
+  for (let s = 1; s <= 12; s++) {
+    const d = 35 + s * 10;
+    await sendTouch('touchMove', [{ x: mc.cx - d, y: mc.cy }, { x: mc.cx + d, y: mc.cy }]);
+    await new Promise(r => setTimeout(r, 20));
+  }
+  await sendTouch('touchEnd', []);
+  await new Promise(r => setTimeout(r, 450));
+  const zoomAfterPinch = await evalJs('window.azGeoMap.getZoom()');
+  assert(zoomAfterPinch > mc.zoomBefore + 0.5, 'Pinch zoom did not zoom in');
+
+  const p1 = a => ({ x: mc.cx + 110 * Math.cos(a), y: mc.cy + 110 * Math.sin(a) });
+  const p2 = a => ({ x: mc.cx - 110 * Math.cos(a), y: mc.cy - 110 * Math.sin(a) });
+  await sendTouch('touchStart', [p1(0), p2(0)]);
+  for (let s = 1; s <= 16; s++) {
+    const a = (Math.PI / 4) * (s / 16);
+    await sendTouch('touchMove', [p1(a), p2(a)]);
+    await new Promise(r => setTimeout(r, 20));
+  }
+  await sendTouch('touchEnd', []);
+  await new Promise(r => setTimeout(r, 450));
+  const bearingAfterRotate = await evalJs('window.azGeoMap.getBearing()');
+  assert(Math.abs(bearingAfterRotate) > 10, `Two-finger rotate failed: bearing=${bearingAfterRotate}`);
+
+  // 4) Centralizar + AzRuntime GPS walking + DeviceOrientation + Pulse
+  const navCheck = await evalJs(`(async () => {
+    const m = window.azGeoMap;
+    window.AzRuntime.gps.pushExternalFix({ latitude: -19.9191, longitude: -43.9386, accuracy: 10, speed: 0 });
+    m.jumpTo({ center: [-43.965, -19.945], bearing: 37, pitch: 20 });
+    await new Promise(r => setTimeout(r, 150));
+    document.getElementById('azGeoCenterFab').click();
+    await new Promise(r => setTimeout(r, 700));
+    const centered = m.getCenter();
+    const ev = new Event('deviceorientation');
+    Object.defineProperty(ev, 'alpha', { value: 215 });
+    Object.defineProperty(ev, 'absolute', { value: true });
+    window.dispatchEvent(ev);
+    await new Promise(r => setTimeout(r, 550));
+    const bearingCompass = m.getBearing();
+    window.AzRuntime.gps.pushExternalFix({ latitude: -19.9178, longitude: -43.9372, accuracy: 15, speed: 1.5, heading: 65 });
+    await new Promise(r => setTimeout(r, 1100));
+    const centerWalk = m.getCenter();
+    const markerWalk = window._azGetGpsMarkerLngLat();
+    const pulseAnim = getComputedStyle(document.querySelector('.az-smooth-pulse')).animationName;
+    document.getElementById('azOrbeRecenterBtn')?.click();
+    const orbePing = document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging');
+    document.getElementById('azGeoNorthBadge').click();
+    for (let i = 0; i < 25; i++) {
+      await new Promise(r => setTimeout(r, 100));
+      if (Math.abs(m.getBearing()) < 0.05 && !m.isMoving()) break;
+    }
+    return {
+      centeredLat: +centered.lat.toFixed(4),
+      bearingCompass: +bearingCompass.toFixed(1),
+      walkLat: +centerWalk.lat.toFixed(4),
+      markerLat: +markerWalk.lat.toFixed(4),
+      pulseAnim,
+      orbePing,
+      northBearing: +m.getBearing().toFixed(1)
+    };
+  })()`);
+  assert(Math.abs(navCheck.centeredLat - (-19.9191)) <= 0.0002, `Expected center near -19.9191, got ${navCheck.centeredLat}`);
+  assert(Math.abs(navCheck.walkLat - (-19.9178)) <= 0.0002, `Expected walk center near -19.9178, got ${navCheck.walkLat}`);
+  assert(Math.abs(navCheck.markerLat - (-19.9178)) <= 0.0002, `Expected marker near -19.9178, got ${navCheck.markerLat}`);
+  assert.strictEqual(navCheck.pulseAnim, 'azMarkerRipple');
+  assert.strictEqual(navCheck.orbePing, true);
+  assert.strictEqual(navCheck.northBearing, 0);
+
+  // 5) Dark theme + Satellite + Clusters + Optional layers + K9 + APH + Radio
+  const feat = await evalJs(`(async () => {
+    if (document.body.classList.contains('az-map-expanded')) document.getElementById('azExpandMapScreenBtn').click();
+    await new Promise(r => setTimeout(r, 250));
+    window.azApplyMapTheme('dark');
+    await new Promise(r => setTimeout(r, 1500));
+    window.AzTac.toggleSatelliteMode();
+    await new Promise(r => setTimeout(r, 350));
+    window.AzTac.toggleSatelliteMode();
+    await new Promise(r => setTimeout(r, 350));
+    document.querySelector('#azGeoLayerChips [data-layer="relevo"]').click();
+    document.querySelector('#azGeoLayerChips [data-layer="housenumber"]').click();
+    await new Promise(r => setTimeout(r, 300));
+    const m = window.azGeoMap;
+    window.azimuteSetBloodhoundTarget('Alpha', -19.915, -43.935, 'pin', 'k1');
+    window.azimuteSetBloodhoundTarget('Bravo', -19.923, -43.942, 'pin', 'k2');
+    await new Promise(r => setTimeout(r, 250));
+    const k9Lines = m.getSource('az-bloodhound-src')?._data?.features?.length;
+    document.getElementById('azStopBloodhoundBtn')?.click();
+    window.openOfflineAphProtocol('hemorragia');
+    const aphVisible = !document.getElementById('offlineAphProtocolModal').classList.contains('hidden');
+    window.closeOfflineAphProtocol();
+    window.azOpenRadioConvModal();
+    const radioOpen = document.getElementById('azRadioConvModal').classList.contains('is-open');
+    document.getElementById('azCloseRadioConvBtn')?.click();
+    // Nexos SDK v3.0 & DJI M3E plotting + RPAS UI check
+    const nexosOk = window.AzNexos?.version === '3.0.0';
+    window.AzNexos.sync.clearOutbox();
+    window.AzNexos.sync.enqueue('e2e_check', { ok: true });
+    const outboxLen = window.AzNexos.sync.getOutbox().length;
+    window.AzNexos.sync.clearOutbox();
+    const m3eOk = window.AzDjiM3e?.plotTelemetry({
+      lat: -19.9188,
+      lng: -43.9382,
+      relAltM: 65,
+      gimbalYawDeg: 110,
+      isThermal: true,
+      lrfTarget: { lat: -19.9205, lng: -43.9360, distanceM: 295 }
+    }, false);
+    const m3eSrcFeatures = m.getSource('az-dji-m3e-src')?._data?.features?.length || 0;
+    window.AzDjiM3e?.clearMapLayers();
+    window.toggleRpasDjiM3eBox(true);
+    const m3ePanelOpen = !document.getElementById('rpasDjiM3eExpandableBody')?.classList.contains('hidden');
+    window.toggleRpasDjiM3eBox(false);
+    // Mission Modes + QTH Trusted Badge UI check
+    window.azSetMissionMode('patrol');
+    const patrolHiddenDraw = getComputedStyle(document.getElementById('azLockMapDrawBtn')).display === 'none';
+    window.azSetMissionMode('aero');
+    const aeroShortcutVisible = getComputedStyle(document.getElementById('azMissionAeroShortcutBtn')).display !== 'none';
+    window.azSetMissionMode('tactical');
+    window.AzRuntime.events.emit(window.AzContracts.TOPICS.NEXO_QTH_UPDATED, window.AzContracts.createTrustedDatum({
+      value: { fullAddress: 'Rua da Bahia, nº 1420', numberKind: 'exact' },
+      source: 'unit-e2e',
+      confidence: 'exact'
+    }));
+    const qthBannerText = document.getElementById('hudMapQthLine')?.textContent || '';
+    const qthBadgeExact = document.getElementById('hudMapQthConfBadge')?.classList.contains('is-exact');
+    return {
+      darkLocal: !!m.getSource('az-local-src'),
+      darkSaved: !!m.getSource('az-saved-pins-src'),
+      hillshade: !!m.getLayer('az-hillshade-layer'),
+      housenumberMinzoom: m.getLayer('az-housenumber-layer')?.minzoom,
+      k9Lines,
+      aphVisible,
+      radioOpen,
+      nexosOk,
+      outboxLen,
+      m3eOk,
+      m3eSrcFeatures,
+      m3ePanelOpen,
+      patrolHiddenDraw,
+      aeroShortcutVisible,
+      qthBannerText,
+      qthBadgeExact
+    };
+  })()`);
+  const pxDark = await sampleMapPixels();
+  assert(pxDark.nonBlackRatio > 0.5, `Dark map black screen check failed: ${pxDark.nonBlackRatio}`);
+  assert.strictEqual(feat.darkLocal && feat.darkSaved && feat.hillshade && feat.aphVisible && feat.radioOpen, true);
+  assert.strictEqual(feat.nexosOk && feat.m3eOk && feat.m3ePanelOpen, true);
+  assert.strictEqual(feat.patrolHiddenDraw && feat.aeroShortcutVisible && feat.qthBadgeExact, true);
+  assert.strictEqual(feat.qthBannerText, 'Rua da Bahia, nº 1420');
+  assert.strictEqual(feat.outboxLen, 1);
+  assert.strictEqual(feat.m3eSrcFeatures, 4);
+  assert.strictEqual(feat.housenumberMinzoom, 17);
+  assert.strictEqual(feat.k9Lines, 2);
+
+  assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
+  assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
+
+  console.log(JSON.stringify({ boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, pxLight, pxDark, status: 'PASS' }, null, 2));
+} finally {
+  if (cdp) cdp.close();
+  proc.kill();
+  server.close();
+  try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch {}
+}

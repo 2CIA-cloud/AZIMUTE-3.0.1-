@@ -1,0 +1,238 @@
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import assert from 'assert';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+const wwwDir = path.join(root, 'www');
+
+function makeStorage() {
+  const m = new Map();
+  return {
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(String(k), String(v)); },
+    removeItem: k => { m.delete(String(k)); }
+  };
+}
+
+const sandbox = {
+  console,
+  Date,
+  Math,
+  Number,
+  String,
+  Array,
+  Object,
+  Map,
+  Set,
+  JSON,
+  Error,
+  RegExp,
+  DataView,
+  Uint8Array,
+  ArrayBuffer,
+  TextDecoder,
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+  performance: { now: () => Date.now() },
+  localStorage: makeStorage()
+};
+sandbox.window = sandbox;
+sandbox.global = sandbox;
+vm.createContext(sandbox);
+
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/nexos-sdk.js', 'js/modules/dji-m3e-ingest.js'].forEach(rel => {
+  const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
+  vm.runInContext(code, sandbox, { filename: 'www/' + rel });
+});
+
+assert.strictEqual(sandbox.AZIMUTE_BUS, sandbox.AzRuntime.events, 'AZIMUTE_BUS alias must point directly to AzRuntime.events');
+const qthExact = sandbox.AzContracts.formatQthText({
+  street: 'Rua da Bahia',
+  number: '1420',
+  numberKind: 'exact',
+  corner: 'Av. Álvares Cabral',
+  neighborhood: 'Lourdes'
+});
+assert.strictEqual(qthExact, 'Rua da Bahia, nº 1420 (esq. Av. Álvares Cabral) — Lourdes');
+
+const pickedNum = sandbox.AzContracts.pickHouseNumberFromOverpass([
+  { type: 'node', lat: -19.91915, lon: -43.93860, tags: { 'addr:housenumber': '412', 'addr:street': 'Rua da Bahia' } },
+  { type: 'node', lat: -19.91950, lon: -43.93920, tags: { 'addr:housenumber': '99', 'addr:street': 'Rua Lateral' } }
+], -19.91910, -43.93860, 'Rua da Bahia');
+assert.strictEqual(pickedNum.number, '412');
+assert.strictEqual(pickedNum.kind, 'exact');
+
+const trustedDatum = sandbox.AzContracts.createTrustedDatum({ value: qthExact, source: 'overpass-housenumber', confidence: 'exact', ttlMs: 60000 });
+assert.strictEqual(sandbox.AzContracts.isDatumValid(trustedDatum), true);
+
+// 1) AzRuntime Event Bus + GPS normalization
+let receivedFix = null;
+sandbox.AzRuntime.events.on('custom:boom', () => { throw new Error('isolated'); });
+let survived = false;
+sandbox.AzRuntime.events.on('custom:boom', () => { survived = true; });
+sandbox.AzRuntime.events.emit('custom:boom', {});
+assert.strictEqual(survived, true, 'Event bus must isolate throwing listeners');
+
+sandbox.AzRuntime.gps.subscribe(f => { receivedFix = f; });
+sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9191, longitude: -43.9386, accuracy: 6, speed: 2.1, heading: 85 }, 'nexos-unit');
+assert.strictEqual(receivedFix.lat, -19.9191);
+assert.strictEqual(receivedFix.lng, -43.9386);
+assert.strictEqual(receivedFix.source, 'nexos-unit');
+
+// 2) AzNexos SDK session + offline outbox queue
+assert.strictEqual(sandbox.AzNexos.version, '3.0.0');
+sandbox.AzNexos.session.configure({ missionId: 'OP-ALPHA-01', operatorId: 'SGT-12', endpoint: 'https://nexos.local' });
+assert.strictEqual(sandbox.AzNexos.session.get().missionId, 'OP-ALPHA-01');
+
+sandbox.AzNexos.sync.clearOutbox();
+sandbox.AzNexos.sync.enqueue('incident', { type: 'PERIMETER', lat: -19.919, lng: -43.938 });
+assert.strictEqual(sandbox.AzNexos.sync.getOutbox().length, 1);
+
+const failFlush = await sandbox.AzNexos.sync.flush(async () => { throw new Error('Offline'); });
+assert.strictEqual(failFlush.flushed, 0);
+assert.strictEqual(failFlush.remaining, 1, 'Outbox must retain items on failed transport');
+
+let flushedCount = 0;
+const okFlush = await sandbox.AzNexos.sync.flush(async items => { flushedCount = items.length; });
+assert.strictEqual(okFlush.flushed, 1);
+assert.strictEqual(flushedCount, 1);
+assert.strictEqual(sandbox.AzNexos.sync.getOutbox().length, 0);
+
+// 3) Build a genuine binary JPEG with BOTH Little-Endian TIFF EXIF GPS IFD AND DJI XMP drone-dji:* APP1
+function buildDjiTestJpeg(options) {
+  const { latDeg, latMin, latSec, latRef, lngDeg, lngMin, lngSec, lngRef, altM, xmpXml } = options;
+
+  // Build EXIF TIFF block (Little Endian 'II')
+  // Layout:
+  // 0..7: TIFF Header ('II', 42, ifd0Off=8)
+  // 8..25: IFD0 (1 entry: tag 0x8825 GPSInfo -> offset 26)
+  // 26..: GPS IFD (6 entries: LatRef, Lat, LngRef, Lng, AltRef, Alt -> data area at offset 26 + 2 + 6*12 + 4 = 104)
+  const tiff = new Uint8Array(220);
+  const dv = new DataView(tiff.buffer);
+  tiff[0] = 0x49; tiff[1] = 0x49; // II
+  dv.setUint16(2, 42, true);
+  dv.setUint32(4, 8, true);
+
+  // IFD0 at 8
+  dv.setUint16(8, 1, true);
+  dv.setUint16(10, 0x8825, true); // GPSInfo
+  dv.setUint16(12, 4, true); // LONG
+  dv.setUint32(14, 1, true);
+  dv.setUint32(18, 26, true);
+  dv.setUint32(22, 0, true); // next IFD
+
+  // GPS IFD at 26 (6 entries)
+  const dataBase = 104;
+  dv.setUint16(26, 6, true);
+  const writeEnt = (idx, tag, type, count, valOrOff) => {
+    const o = 28 + idx * 12;
+    dv.setUint16(o, tag, true);
+    dv.setUint16(o + 2, type, true);
+    dv.setUint32(o + 4, count, true);
+    dv.setUint32(o + 8, valOrOff, true);
+  };
+  const writeRat = (off, num, den) => {
+    dv.setUint32(off, num, true);
+    dv.setUint32(off + 4, den, true);
+  };
+
+  // Lat DMS at 104 (24 bytes), Lng DMS at 128 (24 bytes), Alt at 152 (8 bytes)
+  writeEnt(0, 1, 2, 2, latRef.charCodeAt(0)); // LatRef inline in LE lowest byte
+  writeEnt(1, 2, 5, 3, dataBase);
+  writeEnt(2, 3, 2, 2, lngRef.charCodeAt(0));
+  writeEnt(3, 4, 5, 3, dataBase + 24);
+  writeEnt(4, 5, 1, 1, 0);
+  writeEnt(5, 6, 5, 1, dataBase + 48);
+  dv.setUint32(28 + 6 * 12, 0, true);
+
+  writeRat(dataBase, latDeg, 1);
+  writeRat(dataBase + 8, latMin, 1);
+  writeRat(dataBase + 16, Math.round(latSec * 1000), 1000);
+  writeRat(dataBase + 24, lngDeg, 1);
+  writeRat(dataBase + 32, lngMin, 1);
+  writeRat(dataBase + 40, Math.round(lngSec * 1000), 1000);
+  writeRat(dataBase + 48, Math.round(altM * 10), 10);
+
+  const exifHead = Buffer.from('Exif\0\0', 'ascii');
+  const app1Exif = Buffer.concat([exifHead, Buffer.from(tiff)]);
+  const app1Xmp = xmpXml ? Buffer.from('http://ns.adobe.com/xap/1.0/\0' + xmpXml, 'utf8') : null;
+
+  const chunks = [Buffer.from([0xff, 0xd8])];
+  const pushApp1 = payload => {
+    const hdr = Buffer.alloc(4);
+    hdr[0] = 0xff; hdr[1] = 0xe1;
+    hdr.writeUInt16BE(payload.length + 2, 2);
+    chunks.push(hdr, payload);
+  };
+  pushApp1(app1Exif);
+  if (app1Xmp) pushApp1(app1Xmp);
+  chunks.push(Buffer.from([0xff, 0xd9]));
+  return Buffer.concat(chunks);
+}
+
+const djiXmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description xmlns:drone-dji="http://www.dji.com/drone-dji/1.0/" xmlns:tiff="http://ns.adobe.com/tiff/1.0/"
+      tiff:Model="M3T"
+      drone-dji:GpsLatitude="-19.919100"
+      drone-dji:GpsLongitude="-43.938600"
+      drone-dji:AbsoluteAltitude="925.4"
+      drone-dji:RelativeAltitude="68.5"
+      drone-dji:GimbalYawDegree="122.4"
+      drone-dji:GimbalPitchDegree="-38.2"
+      drone-dji:FlightYawDegree="118.0"
+      drone-dji:LRFTargetLat="-19.921000"
+      drone-dji:LRFTargetLon="-43.935500"
+      drone-dji:LRFTargetDistance="385.4"
+      drone-dji:ImageSource="InfraredCamera" />
+  </rdf:RDF>
+</x:xmpmeta>`;
+
+const jpegWithXmp = buildDjiTestJpeg({
+  latDeg: 19, latMin: 55, latSec: 8.76, latRef: 'S',
+  lngDeg: 43, lngMin: 56, lngSec: 18.96, lngRef: 'W',
+  altM: 925.4,
+  xmpXml: djiXmp
+});
+
+const parsedM3t = sandbox.AzDjiM3e.parseDjiJpegMetadata(new Uint8Array(jpegWithXmp), 'DJI_20261129_0012_T.JPG');
+assert.strictEqual(parsedM3t.validJpeg, true);
+assert.strictEqual(parsedM3t.hasGeo, true);
+assert.strictEqual(parsedM3t.isThermal, true);
+assert.strictEqual(parsedM3t.cameraType, 'InfraredCamera');
+assert.strictEqual(parsedM3t.model, 'M3T');
+assert(Math.abs(parsedM3t.lat - (-19.9191)) < 1e-5);
+assert(Math.abs(parsedM3t.lng - (-43.9386)) < 1e-5);
+assert.strictEqual(parsedM3t.relAltM, 68.5);
+assert.strictEqual(parsedM3t.gimbalYawDeg, 122.4);
+assert.strictEqual(parsedM3t.lrfTarget.lat, -19.921);
+assert.strictEqual(parsedM3t.lrfTarget.lng, -43.9355);
+assert.strictEqual(parsedM3t.lrfTarget.distanceM, 385.4);
+
+// 4) Pure EXIF fallback without DJI XMP
+const jpegExifOnly = buildDjiTestJpeg({
+  latDeg: 19, latMin: 55, latSec: 0, latRef: 'S',
+  lngDeg: 43, lngMin: 56, lngSec: 0, lngRef: 'W',
+  altM: 842.0,
+  xmpXml: null
+});
+const parsedExifOnly = sandbox.AzDjiM3e.parseDjiJpegMetadata(new Uint8Array(jpegExifOnly), 'DJI_0001_V.JPG');
+assert.strictEqual(parsedExifOnly.validJpeg, true);
+assert.strictEqual(parsedExifOnly.hasGeo, true);
+assert.strictEqual(parsedExifOnly.isThermal, false);
+assert(Math.abs(parsedExifOnly.lat - (-19.916667)) < 1e-4);
+assert(Math.abs(parsedExifOnly.lng - (-43.933333)) < 1e-4);
+assert(Math.abs(parsedExifOnly.absAltM - 842.0) < 0.2);
+
+console.log(JSON.stringify({
+  runtimeBus: 'PASS',
+  nexosOutbox: 'PASS',
+  djiXmpThermalAndLrf: parsedM3t,
+  exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
+  status: 'PASS'
+}, null, 2));
