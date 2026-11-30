@@ -39,7 +39,7 @@
 | **RECON** (Drones & Ingestão) | **Parcialmente Implementado** | `dji-m3e-ingest.js`, `drone-live-rx.js`, `drones-reports.js`, `www/sim/simulador.html`, `AzimutePilotOverlayService.java` | Evoluir adaptador de ingestão unificada (fotos, levantamentos, arquivos cartográficos) para alimentar o `NOMAD`. |
 | **MAPAS E CAMADAS / MAPAS OFFLINE** | **Implementado** | `www/js/modules/map-core.js`, `map-layers.js`, `pmtiles-adapter.js`, `tac-kml-export.js`, `tac-qr-sync.js`, `www/sw.js` | Somar suporte aditivo a GeoJSON / GeoPackage e empacotamento offline por trajeto. |
 | **NOMAD** (Reconhecimento Territorial) | **Parcial / Distribuído** | Funções de QTH/numeração em `territory-units.js`, `az-idb.js` e vetor/quadrantes em `map-core.js` / `map-layers.js` | Criar módulo aditivo `nomad` para análise consolidada de vias, hidrografia, relevo, vegetação e relatórios + alfinetes. |
-| **DESLOCAMENTO** (Viagens Rodoviárias) | **Parcial (Rota Ativa)** | Cálculo de rota ponto-a-ponto (`generateRouteToTarget` em `map-layers.js`) e progresso `%` (`calcRouteProgressPercent` em `nexo-engine.js`) | Agregar módulo de planejamento por origem/destino/datas, pedágios, paradas, alternativas e ETA rodoviário. |
+| **DESLOCAMENTO** (Viagens Rodoviárias) | **Implementado v1.0 (Aditivo)** | `www/js/modules/deslocamento/deslocamento-engine.js` (`#azFuncoesDeslocamentoBtn` / `#azDeslocamentoModal`) integrada a `AzNexo.calcRouteProgressPercent`, `AzVoiceTactical` e `azimuteGeoRouteTo` | Expandir cache de rotas rodoviárias multi-trecho e tarifas exatas de pedágio quando disponíveis |
 | **EVENTOS E LOCAIS** | **Parcial (Estádios + Clima)** | Aba `#view-estadios` (`www/index.html`) e consulta Open-Meteo em `drones-reports.js` | Agregar provedor contextual de feriados, calendário esportivo/cultural e condições públicas locais. |
 | **CONECTIVIDADE** (Operadoras) | **Parcial (Enlace Local)** | `evaluateSignalShadow()` em `nexo-engine.js` e `#localConnectivityExpandableBody` (`www/index.html`) | Agregar camada estimada de cobertura móvel (TIM, Vivo, Claro) e registro colaborativo de trechos sem sinal. |
 | **APOIO E SERVIÇOS** | **Parcial (Hospitais / PMMG / APH)** | `territory-units.js` (`evaluateAzimuteHospitalRanking`), `aph-offline.js` + `aph-view.html`, `shake-action.js` | Expandir diretório geográfico aditivo (postos, oficinas, restaurantes, hotéis e serviços públicos). |
@@ -95,6 +95,7 @@ azimute-3.0.1/
             ├── aph/                 # aph-offline.js + aph-view.html (carregado sob demanda)
             ├── comms/ptt-worklet.js # Captura PCM 16 kHz fora da main thread
             ├── nexo/nexo-engine.js  # Pipeline determinístico 5 estágios (NEXO)
+            ├── deslocamento/        # deslocamento-engine.js (rotas, alternativas, paradas e progresso)
             ├── tac/                 # Dock, caneta, plantas, QR tático e exportador KML/KMZ
             └── voice/voice-tactical.js # NEXO VOZ (síntese e fonética NATO)
 ```

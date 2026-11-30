@@ -14,6 +14,8 @@
     UI_MISSION_MODE: "ui:mission_mode",
     NEXO_QTH_UPDATED: "nexo:qth_updated",
     NEXO_BRIEFING_READY: "nexo:briefing_ready",
+    DESLOCAMENTO_PLAN_READY: "deslocamento:plan_ready",
+    DESLOCAMENTO_PROGRESS: "deslocamento:progress",
     DRONE_TELEMETRY: "drone:telemetry",
     DRONE_FRAME: "drone:frame",
     COMMS_PTT_STATE: "comms:ptt_state",

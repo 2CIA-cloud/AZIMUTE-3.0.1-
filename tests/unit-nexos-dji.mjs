@@ -55,7 +55,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -469,6 +469,23 @@ assert(mainActJava.includes('KEYCODE_HEADSETHOOK') && mainActJava.includes('Medi
 const qthSvcJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
 assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('BAIRRO: '));
 
+// 13) DESLOCAMENTO additive trip planner (BH -> Juiz de Fora offline + NEXO + NEXO VOZ)
+const spokenLines = [];
+sandbox.AzVoiceTactical = { speakTts: txt => spokenLines.push(txt) };
+const deslocPlan = await sandbox.AzDeslocamento.planTrip({ origin: 'Belo Horizonte', dest: 'Juiz de Fora', kmPerLiter: 10, forceOffline: true });
+assert.strictEqual(deslocPlan.ok, true);
+assert(deslocPlan.plan.value.routes.length >= 2, 'Expected primary + alternative routes');
+assert(deslocPlan.plan.value.routes[0].distanceKm > 200, 'Expected ~260 km BH -> JF route');
+assert(deslocPlan.plan.value.tollHints.some(h => h.includes('BR-040')), 'Expected BR-040 toll advisory');
+assert(deslocPlan.plan.value.stops.length >= 1, 'Expected recommended stopover for >150 km trip');
+await sandbox.AzDeslocamento.startActiveTrip(0);
+assert(spokenLines.some(l => l.includes('Deslocamento iniciado para Juiz de Fora')));
+const midFixLat = (-19.9191 + -21.7642) / 2;
+const midFixLon = (-43.9386 + -43.3503) / 2;
+const prog = sandbox.AzDeslocamento.updateTripProgressFromFix({ lat: midFixLat, lng: midFixLon });
+assert(prog && prog.percent >= 45 && prog.percent <= 55, 'Expected ~50% midpoint progress, got ' + JSON.stringify(prog));
+sandbox.AzDeslocamento.stopActiveTrip();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -477,6 +494,7 @@ console.log(JSON.stringify({
   nativeLockQth: 'PASS',
   droneLiveOptIn: 'PASS',
   shakeHospitalAction: shakeRoutes[0].label,
+  deslocamentoTripKm: deslocPlan.plan.value.routes[0].distanceKm,
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   status: 'PASS'

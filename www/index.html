@@ -4497,6 +4497,20 @@
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
             </button>
 
+            <!-- DESLOCAMENTO • PLANEJADOR DE VIAGENS E ACOMPANHAMENTO (ADITIVO) -->
+            <button type="button" id="azFuncoesDeslocamentoBtn" onclick="if (typeof window.azOpenDeslocamentoModal === 'function') window.azOpenDeslocamentoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">DESLOCAMENTO • Planejador de Viagem</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Rotas, alternativas, paradas, consumo, apoio no corredor e progresso NEXO</p>
+                    </div>
+                </div>
+                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+            </button>
+
             <!-- GAVETA 1 — "ABORDAGEM E MONITORAMENTO" (FECHADA POR PADRÃO) -->
             <div id="apoioCatAbordagemCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
                 <button type="button" onclick="toggleApoioCategoryBox('abordagem')" id="btnToggleApoioCat-abordagem" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
@@ -9314,6 +9328,32 @@
   </div>
 </dialog>
 
+<dialog id="azDeslocamentoModal" class="az-native-dialog" aria-labelledby="azDeslocModalTitle">
+  <div class="az-dialog-head">
+    <span id="azDeslocModalTitle" class="az-dialog-title">DESLOCAMENTO • PLANEJADOR DE VIAGEM</span>
+    <button type="button" id="azDeslocCloseBtn" class="az-dialog-close" aria-label="Fechar Deslocamento">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
+    <span id="azDeslocStatusBadge" class="az-nexo-pill">AGUARDANDO ORIGEM E DESTINO</span>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+      <input type="text" id="azDeslocOriginInput" class="az-team-input" value="gps" placeholder="Origem (gps ou cidade)" style="min-height:42px;">
+      <input type="text" id="azDeslocDestInput" class="az-team-input" placeholder="Destino (ex: Juiz de Fora)" style="min-height:42px;">
+    </div>
+    <div style="display:grid;grid-template-columns:110px 1fr;gap:6px;align-items:center;">
+      <input type="number" id="azDeslocFuelInput" class="az-team-input" value="11" min="3" max="40" step="0.5" title="Media km/L" placeholder="km/L" style="min-height:42px;">
+      <button type="button" id="azDeslocCalcBtn" class="az-atak-tool-btn is-active" style="min-height:42px;">CALCULAR ROTAS &amp; PARADAS</button>
+    </div>
+    <div id="azDeslocRoutesList" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;"></div>
+    <div id="azDeslocDetailsBox" style="background:#010101;border:1px solid #332E24;border-radius:10px;padding:9px;font-size:11px;line-height:1.45;color:#F2F0EA;display:flex;flex-direction:column;gap:5px;">
+      Informacoes de pedagios, paradas e apoio aparecem apos o calculo.
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" id="azDeslocStartMapBtn" class="az-atak-tool-btn is-active" style="flex:1;min-height:44px;" disabled>Iniciar Viagem no Mapa</button>
+      <button type="button" id="azDeslocStopBtn" class="az-atak-tool-btn is-danger" style="min-height:44px;display:none;">Encerrar</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="azDroneLivePip" class="az-drone-pip" role="dialog" aria-label="Monitor Ao Vivo do Drone">
   <div id="azDronePipHead" class="az-drone-pip-head">
     <span id="azDronePipTitle" class="az-drone-pip-title">DRONE AO VIVO</span>
@@ -9395,6 +9435,7 @@
     <script defer src="./js/modules/tac/tac-qr-sync.js"></script>
     <script defer src="./js/modules/tac/tac-kml-export.js"></script>
     <script defer src="./js/modules/nexo/nexo-engine.js"></script>
+    <script defer src="./js/modules/deslocamento/deslocamento-engine.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/drone-live-rx.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>

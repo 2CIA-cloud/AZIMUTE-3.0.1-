@@ -622,6 +622,15 @@ try {
     window.azCloseNexoModal?.();
     const nexoFuncoesOk = nexoBtnInFuncoes && nexoModalOpen;
 
+    const deslocBtnInFuncoes = Boolean(document.querySelector('#view-atalhos #azFuncoesDeslocamentoBtn'));
+    window.azOpenDeslocamentoModal?.();
+    const deslocPlanRes = await window.AzDeslocamento?.planTrip({ origin: 'Belo Horizonte', dest: 'Juiz de Fora', kmPerLiter: 11, forceOffline: true });
+    window.AzDeslocamento?.selectRouteIndex(1);
+    const deslocRoutesRendered = document.querySelectorAll('#azDeslocRoutesList [data-desloc-route-idx]').length >= 2;
+    const deslocModalOpen = document.getElementById('azDeslocamentoModal')?.open === true;
+    window.azCloseDeslocamentoModal?.();
+    const deslocamentoOk = deslocBtnInFuncoes && deslocModalOpen && deslocPlanRes?.ok === true && deslocRoutesRendered;
+
     const rpasSimCard = Boolean(document.querySelector('#view-rpas #rpasSim3dCard'));
     window.azLaunchEmbeddedSim3d?.();
     const simFrameSrc = document.getElementById('rpasSim3dFrame')?.getAttribute('src') || '';
@@ -684,6 +693,7 @@ try {
       lockSuburbText,
       roomAuthOk,
       nexoFuncoesOk,
+      deslocamentoOk,
       rpasSimOk,
       shakeBoxExists,
       hwPttOk,
@@ -713,9 +723,10 @@ try {
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
   assert(feat.lockSuburbText.includes('BAIRRO:'), 'Lock screen QTH missing prominent BAIRRO display: ' + feat.lockSuburbText);
-  assert.strictEqual(feat.roomAuthOk && feat.nexoFuncoesOk && feat.rpasSimOk && feat.shakeBoxExists && feat.hwPttOk, true, JSON.stringify({
+  assert.strictEqual(feat.roomAuthOk && feat.nexoFuncoesOk && feat.deslocamentoOk && feat.rpasSimOk && feat.shakeBoxExists && feat.hwPttOk, true, JSON.stringify({
     roomAuthOk: feat.roomAuthOk,
     nexoFuncoesOk: feat.nexoFuncoesOk,
+    deslocamentoOk: feat.deslocamentoOk,
     rpasSimOk: feat.rpasSimOk,
     shakeBoxExists: feat.shakeBoxExists,
     hwPttOk: feat.hwPttOk

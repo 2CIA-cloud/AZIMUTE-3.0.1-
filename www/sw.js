@@ -33,6 +33,7 @@ const ASSETS = [
   './js/modules/voice/voice-tactical.js',
   './js/modules/map-layers.js',
   './js/modules/nexo/nexo-engine.js',
+  './js/modules/deslocamento/deslocamento-engine.js',
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',
   './js/modules/tac/tac-pen-controls.js',
