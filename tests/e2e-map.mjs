@@ -795,6 +795,20 @@ try {
 
     document.getElementById('nexoToggleConfigBtn')?.click();
     const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
+    const visBtn = document.getElementById('azToggleKeysVisBtn');
+    const gemInpEl = document.getElementById('azAiGeminiKeyInp');
+    const keyVisTypeBefore = gemInpEl?.type;
+    visBtn?.click();
+    const keyVisTypeAfterShow = gemInpEl?.type;
+    visBtn?.click();
+    const keyVisToggleOk = Boolean(visBtn && keyVisTypeBefore === 'password' && keyVisTypeAfterShow === 'text' && gemInpEl?.type === 'password');
+    const aiDiagUiOk = Boolean(
+      gemInpEl && String(gemInpEl.placeholder || '').includes('AQ.') &&
+      document.getElementById('azAiConnStatusBox') &&
+      document.getElementById('nexoCloseConfigBtn') &&
+      /Salvar e Testar/i.test(document.getElementById('azAiSaveConfigBtn')?.textContent || '') &&
+      keyVisToggleOk
+    );
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
     const voiceAutoEnabledOk = Boolean(
       document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
@@ -806,6 +820,7 @@ try {
     const nexoVoiceUiOk = Boolean(
       document.getElementById('azVoiceCloneEndpointInput') === null &&
       aiPanelOpenOk &&
+      aiDiagUiOk &&
       nexoConnectAiButtonOk &&
       document.getElementById('azAiGeminiKeyInp') &&
       document.getElementById('azAiOpenAiKeyInp') &&

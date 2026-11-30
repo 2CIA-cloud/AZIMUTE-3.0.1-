@@ -494,6 +494,10 @@
       const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
       if (cfg.enabled && vMode === "elevenlabs") {
         stEl.textContent = "Voz Clonada Real ativa (ElevenLabs • " + (aiCfg.elevenVoiceName || cfg.sampleName || "Perfil") + ").";
+      } else if (aiCfg.elevenKey && !aiCfg.elevenVoiceId && aiCfg.elevenError) {
+        stEl.textContent = aiCfg.elevenError + (vMode === "openai_tts" ? " Fallback ativo: Voz Neural ChatGPT." : " Usando voz do aparelho.");
+      } else if (aiCfg.elevenKey && !aiCfg.elevenVoiceId && !cfg.sampleName) {
+        stEl.textContent = "Chave ElevenLabs salva. Anexe seu arquivo MP3/WAV (~21s) abaixo e clique Salvar e Testar.";
       } else if (cfg.enabled && vMode === "openai_tts") {
         stEl.textContent = "Voz Neural ChatGPT ativa (" + (aiCfg.openaiTtsVoice || "onyx") + ").";
       } else if (cfg.sampleName && /jarvis|21\s*falas/i.test(cfg.sampleName)) {
@@ -938,8 +942,15 @@
         const fr = new FileReader();
         fr.onload = function () {
           if (typeof fr.result === "string") {
-            saveVoiceSampleFile(fr.result, f.name).then(function () {
-              if (typeof global.showToast === "function") global.showToast("Voz personalizada ativada: " + f.name);
+            const stElUp = document.getElementById("azVoiceCloneStatusTxt");
+            if (stElUp) stElUp.textContent = "Salvando e processando voz (" + f.name + ")...";
+            saveVoiceSampleFile(fr.result, f.name).then(function (resCfg) {
+              if (typeof global.showToast === "function") {
+                const aiNow = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
+                if (aiNow.elevenError) global.showToast(aiNow.elevenError);
+                else if (resCfg && resCfg.cloudCloned) global.showToast("Voz clonada na ElevenLabs: " + f.name);
+                else global.showToast("Voz personalizada ativada: " + f.name);
+              }
             });
           }
         };

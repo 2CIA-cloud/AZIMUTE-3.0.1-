@@ -271,6 +271,33 @@
             actions: aiRes.actions || []
           };
         }
+        if (aiRes && aiRes.reason && aiRes.reason !== "offline" && aiRes.reason !== "no_key") {
+          const localFallback = await runOfflineInterpret(prompt, params);
+          const hasLocalTool = localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral";
+          const actions = [{
+            label: "Conectar Minha IA",
+            actionId: "connect_ai",
+            run: function () { toggleAiConfigPanel(true); }
+          }];
+          if (hasLocalTool && Array.isArray(localFallback.actions)) {
+            localFallback.actions.forEach(function (a) { actions.push(a); });
+          }
+          return {
+            id: "nx_" + Date.now().toString(36),
+            ts: Date.now(),
+            query: prompt || "(Comando de Voz)",
+            intent: "ai_error",
+            title: "Erro na IA Conectada",
+            providerLabel: "Falha API",
+            replyText: hasLocalTool
+              ? (localFallback.replyText + " (IA externa falhou: " + aiRes.reason + ")")
+              : ("Falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Conectar Minha IA e clique em Salvar e Testar para ver o diagnostico."),
+            confirmed: [aiRes.reason],
+            inferred: hasLocalTool ? (localFallback.confirmed || []) : [],
+            pending: ["Confira se a chave completa foi colada em Conectar Minha IA e clique Salvar e Testar."],
+            actions: actions
+          };
+        }
       }
     }
 
@@ -434,7 +461,7 @@
     const head = doc.createElement("div");
     head.className = "flex items-center justify-between gap-2";
     const label = doc.createElement("span");
-    label.className = "text-[10px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki";
+    label.className = "text-[10px] font-mono font-extrabold uppercase tracking-wider " + (entry.intent === "ai_error" ? "text-red-400" : "text-pmmg-khaki");
     label.textContent = entry.providerLabel || entry.title || "NEXO";
     const speakBtn = doc.createElement("button");
     speakBtn.type = "button";
@@ -614,6 +641,8 @@
     const micBtn = doc.getElementById("nexoCentralMicBtn");
     const clearBtn = doc.getElementById("nexoCentralClearBtn");
     const cfgBtn = doc.getElementById("nexoToggleConfigBtn");
+    const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
+    const visBtn = doc.getElementById("azToggleKeysVisBtn");
     const backBtn = doc.getElementById("nexoCentralBackBtn");
     const saveAiBtn = doc.getElementById("azAiSaveConfigBtn");
     const provSel = doc.getElementById("azAiProviderSelect");
@@ -635,12 +664,25 @@
 
     if (clearBtn) clearBtn.addEventListener("click", clearConversationLog);
     if (cfgBtn) cfgBtn.addEventListener("click", function () { toggleAiConfigPanel(); });
+    if (closeCfgBtn) closeCfgBtn.addEventListener("click", function () { toggleAiConfigPanel(false); });
+    if (visBtn) {
+      visBtn.addEventListener("click", function () {
+        const keyIds = ["azAiGeminiKeyInp", "azAiOpenAiKeyInp", "azAiGroqKeyInp", "azAiElevenKeyInp"];
+        const gInp = doc.getElementById("azAiGeminiKeyInp");
+        const nextType = (gInp && gInp.type === "password") ? "text" : "password";
+        keyIds.forEach(function (kid) {
+          const el = doc.getElementById(kid);
+          if (el) el.type = nextType;
+        });
+        visBtn.textContent = nextType === "text" ? "Ocultar Chaves" : "Mostrar Chaves";
+      });
+    }
     if (backBtn) backBtn.addEventListener("click", function () {
       if (typeof global.showView === "function") global.showView(lastNonNexoView && lastNonNexoView !== "nexo" ? lastNonNexoView : "home");
     });
 
     if (saveAiBtn) {
-      saveAiBtn.addEventListener("click", function () {
+      saveAiBtn.addEventListener("click", async function () {
         if (!global.AzNexoAi) return;
         const gKey = (doc.getElementById("azAiGeminiKeyInp") && doc.getElementById("azAiGeminiKeyInp").value) || "";
         const oKey = (doc.getElementById("azAiOpenAiKeyInp") && doc.getElementById("azAiOpenAiKeyInp").value) || "";
@@ -654,12 +696,56 @@
           elevenKey: eKey,
           openaiTtsVoice: ttsSel ? ttsSel.value : "onyx"
         });
+        syncAiConfigInputs();
         syncBrainStatusBadge();
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.syncVoiceCloneUi === "function") {
           global.AzVoiceTactical.syncVoiceCloneUi();
         }
-        toggleAiConfigPanel(false);
-        if (typeof global.showToast === "function") global.showToast("Conexao IA/Voz salva neste aparelho.");
+
+        const diagBox = doc.getElementById("azAiConnStatusBox");
+        if (diagBox) {
+          diagBox.classList.remove("hidden");
+          diagBox.textContent = "Testando conexao com os servidores de IA e voz...";
+          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-pmmg-card border border-pmmg-border rounded-xl p-2.5 space-y-1";
+        }
+        saveAiBtn.disabled = true;
+        saveAiBtn.textContent = "Testando...";
+        try {
+          if (typeof global.AzNexoAi.testConnections === "function") {
+            const diag = await global.AzNexoAi.testConnections();
+            syncBrainStatusBadge();
+            if (global.AzVoiceTactical && typeof global.AzVoiceTactical.syncVoiceCloneUi === "function") {
+              global.AzVoiceTactical.syncVoiceCloneUi();
+            }
+            if (diagBox) {
+              diagBox.innerHTML = "";
+              if (!diag.online) {
+                diagBox.textContent = "Sem internet no momento — chaves salvas neste aparelho.";
+              } else if (!diag.results || !diag.results.length) {
+                diagBox.textContent = "Nenhuma chave preenchida. Cole sua chave Google Gemini (gratis no AI Studio) acima e clique Salvar e Testar.";
+              } else {
+                diag.results.forEach(function (r) {
+                  const row = doc.createElement("div");
+                  row.className = r.ok ? "text-emerald-400" : "text-red-400";
+                  row.textContent = (r.ok ? "[OK] " : "[FALHA] ") + r.name + ": " + r.message;
+                  diagBox.appendChild(row);
+                });
+              }
+            }
+            const results = (diag && diag.results) || [];
+            const brainFail = results.filter(function (r) { return !r.ok && r.id !== "elevenlabs"; });
+            const brainOk = results.filter(function (r) { return r.ok && r.id !== "elevenlabs"; });
+            if (typeof global.showToast === "function") {
+              if (!diag.online) global.showToast("Chaves salvas offline.");
+              else if (brainOk.length && !brainFail.length) global.showToast("IA conectada e verificada!");
+              else if (brainFail.length) global.showToast(brainFail[0].name + ": " + brainFail[0].message);
+              else global.showToast("Configuracao salva.");
+            }
+          }
+        } finally {
+          saveAiBtn.disabled = false;
+          saveAiBtn.textContent = "Salvar e Testar";
+        }
       });
     }
 

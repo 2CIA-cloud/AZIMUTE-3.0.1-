@@ -740,6 +740,58 @@ assert.strictEqual(aiPanelHiddenState, false, 'Clicking persisted Conectar Minha
 delete sandbox.document;
 sandbox.AzNexoOrchestrator.clearConversationLog();
 
+// 19b) Gemini AQ. header, 2.5->2.0 fallback, auto failover to ChatGPT, and explicit ai_error reporting
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: 'Chave: AQ.Ab8TestAuthKey99', openaiKey: 'sk-test-oai', groqKey: '' });
+assert.strictEqual(sandbox.AzNexoAi.loadConfig().geminiKey, 'AQ.Ab8TestAuthKey99', 'cleanApiKey must extract AQ. token if label text pasted');
+let sawXGoogHeader = false;
+sandbox.fetch = async (url, init) => {
+  const hdrs = (init && init.headers) || {};
+  if (String(url).includes('gemini-2.5-flash') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
+    sawXGoogHeader = true;
+    return { ok: false, status: 429, json: async () => ({ error: { message: 'Quota 2.5 exceeded' } }) };
+  }
+  if (String(url).includes('gemini-2.0-flash') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bom dia operador, Gemini 2.0 pronto.' }] } }] }) };
+  }
+  return { ok: false, status: 500 };
+};
+const gemFallbackRes = await sandbox.AzNexoAi.askAi({ prompt: 'Bom dia' });
+assert.strictEqual(sawXGoogHeader, true, 'Gemini request must send AQ. key in x-goog-api-key header');
+assert.strictEqual(gemFallbackRes.ok, true);
+assert.strictEqual(gemFallbackRes.providerLabel, 'Gemini 2.0');
+
+sandbox.fetch = async (url) => {
+  if (String(url).includes('generativelanguage.googleapis.com')) {
+    return { ok: false, status: 400, json: async () => ({ error: { message: 'API key not valid' } }) };
+  }
+  if (String(url).includes('api.openai.com/v1/chat/completions')) {
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Bom dia via ChatGPT failover.' } }] }) };
+  }
+  return { ok: false, status: 500 };
+};
+const failoverOai = await sandbox.AzNexoOrchestrator.interpretAndExecute('Bom dia');
+assert.strictEqual(failoverOai.intent, 'ai_chat');
+assert(failoverOai.replyText.includes('ChatGPT failover'), 'auto provider must fail over to ChatGPT when Gemini rejects key');
+
+sandbox.fetch = async (url) => {
+  if (String(url).includes('generativelanguage.googleapis.com')) {
+    return { ok: false, status: 400, json: async () => ({ error: { message: 'API key not valid' } }) };
+  }
+  if (String(url).includes('api.openai.com/v1/chat/completions')) {
+    return { ok: false, status: 429, json: async () => ({ error: { message: 'You exceeded your current quota' } }) };
+  }
+  return { ok: false, status: 500 };
+};
+const allFailOrch = await sandbox.AzNexoOrchestrator.interpretAndExecute('Bom dia');
+assert.strictEqual(allFailOrch.intent, 'ai_error', 'Failed AI keys must surface explicit ai_error instead of lying local catalog');
+assert(allFailOrch.replyText.includes('Gemini:') && allFailOrch.replyText.includes('Sem credito na API OpenAI'), 'ai_error must explain both failures');
+assert.strictEqual(allFailOrch.actions[0].actionId, 'connect_ai');
+const diagRes = await sandbox.AzNexoAi.testConnections();
+assert.strictEqual(diagRes.results.length, 2);
+assert.strictEqual(diagRes.results[0].ok, false);
+assert.strictEqual(diagRes.results[1].ok, false);
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
+
 assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
 assert(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl.startsWith('https://'), 'Internal default Hugging Face cloud endpoint must be configured silently');
 const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: false, endpointUrl: 'https://example-space.hf.space/tts', autoNexo: true });

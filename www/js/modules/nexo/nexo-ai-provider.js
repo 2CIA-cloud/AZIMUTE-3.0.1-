@@ -17,6 +17,7 @@
       elevenKey: "",
       elevenVoiceId: "",
       elevenVoiceName: "",
+      elevenError: "",
       openaiTtsVoice: "onyx"
     };
     try {
@@ -26,12 +27,35 @@
     return def;
   }
 
+  function cleanApiKey(raw, field) {
+    let s = String(raw || "").replace(/[\r\n\t]+/g, " ").trim();
+    if (!s) return "";
+    if (/\s/.test(s)) {
+      if (field === "geminiKey") {
+        const mG = s.match(/(?:AQ\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{12,})/);
+        if (mG) return mG[0];
+      } else if (field === "openaiKey" || field === "elevenKey") {
+        const mS = s.match(/sk[-_][A-Za-z0-9_-]{12,}/);
+        if (mS) return mS[0];
+      } else if (field === "groqKey") {
+        const mQ = s.match(/gsk_[A-Za-z0-9_-]{12,}/);
+        if (mQ) return mQ[0];
+      }
+      s = s.replace(/\s+/g, "");
+    }
+    return s;
+  }
+
   function saveConfig(patch) {
     const cur = loadConfig();
     const next = Object.assign({}, cur, patch || {});
     ["geminiKey", "openaiKey", "groqKey", "elevenKey", "elevenVoiceId"].forEach(function (k) {
-      if (typeof next[k] === "string") next[k] = next[k].trim();
+      if (typeof next[k] === "string") next[k] = cleanApiKey(next[k], k);
     });
+    if (patch && typeof patch.elevenKey === "string" && patch.elevenKey !== cur.elevenKey) {
+      if (!patch.elevenVoiceId) next.elevenVoiceId = "";
+      if (typeof patch.elevenError !== "string") next.elevenError = "";
+    }
     try {
       if (global.localStorage) global.localStorage.setItem(AI_CFG_KEY, JSON.stringify(next));
     } catch (_) {}
@@ -109,13 +133,19 @@
       });
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok || !data.voice_id) {
-        const errMsg = (data && data.detail && (data.detail.message || data.detail)) || ("HTTP " + resp.status);
-        return { ok: false, error: "Falha ao clonar na ElevenLabs: " + errMsg };
+        const rawErr = (data && data.detail && (data.detail.message || data.detail)) || ("HTTP " + resp.status);
+        const friendlyErr = /instant_voice_cloning|subscription|upgrade|payment/i.test(String(rawErr))
+          ? "Plano gratuito da ElevenLabs nao inclui clonagem de voz (" + rawErr + ")."
+          : String(rawErr);
+        saveConfig({ elevenError: friendlyErr });
+        return { ok: false, error: "Falha ao clonar na ElevenLabs: " + friendlyErr };
       }
-      saveConfig({ elevenVoiceId: data.voice_id, elevenVoiceName: sampleName || "Voz Clonada" });
+      saveConfig({ elevenVoiceId: data.voice_id, elevenVoiceName: sampleName || "Voz Clonada", elevenError: "" });
       return { ok: true, voiceId: data.voice_id };
     } catch (e) {
-      return { ok: false, error: (e && e.message) || "Erro de rede ElevenLabs." };
+      const netErr = (e && e.message) || "Erro de rede ElevenLabs.";
+      saveConfig({ elevenError: netErr });
+      return { ok: false, error: netErr };
     }
   }
 
@@ -257,73 +287,157 @@
     }
   }
 
-  async function askAi(opts) {
-    const params = opts || {};
-    const cfg = loadConfig();
-    const provider = getActiveBrainProvider(cfg);
-    if (provider === "offline") return { ok: false, reason: "no_key" };
-    if (!isOnline() || typeof global.fetch !== "function") return { ok: false, reason: "offline" };
+  function provLabel(prov) {
+    if (prov === "gemini") return "Gemini";
+    if (prov === "openai") return "ChatGPT";
+    if (prov === "groq") return "Groq";
+    return prov;
+  }
 
-    const sysPrompt = buildSystemPrompt(params.context);
-    const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
-    let userText = String(params.prompt || "").trim();
+  function translateProviderError(prov, status, rawMsg, keyVal) {
+    const msg = String(rawMsg || "").trim();
+    if (prov === "gemini") {
+      if (status === 400 || /API_KEY_INVALID|API key not valid/i.test(msg)) {
+        const prefixOk = /^AQ\.|^AIza/.test(String(keyVal || ""));
+        return prefixOk
+          ? "Chave Gemini recusada pelo Google (" + (msg || "HTTP 400") + "). Gere uma nova chave em aistudio.google.com/apikey."
+          : "Chave Gemini invalida — confira se colou a chave completa (comeca com AQ. ou AIza), e nao o nome do projeto.";
+      }
+      if (status === 403) return "Chave Gemini sem permissao (" + (msg || "HTTP 403") + ").";
+      if (status === 429) return "Limite gratuito do Gemini atingido agora (HTTP 429).";
+    }
+    if (prov === "openai") {
+      if (/insufficient_quota|exceeded your current quota|billing/i.test(msg)) {
+        return "Sem credito na API OpenAI (a assinatura ChatGPT Plus nao inclui uso da API; use a chave gratis do Google Gemini ou Groq).";
+      }
+      if (status === 401 || /incorrect api key|invalid_api_key/i.test(msg)) {
+        return "Chave OpenAI invalida (HTTP 401).";
+      }
+    }
+    if (prov === "groq") {
+      if (status === 401 || /invalid_api_key/i.test(msg)) return "Chave Groq invalida (HTTP 401).";
+    }
+    return msg || ("HTTP " + status);
+  }
 
-    if (provider === "gemini") {
+  async function callGeminiModels(cfg, sysPrompt, contents, genConfig) {
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    let lastErr = "network";
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
       try {
-        const contents = [];
-        history.forEach(function (h) {
-          if (h && h.query) contents.push({ role: "user", parts: [{ text: h.query }] });
-          if (h && h.replyText) contents.push({ role: "model", parts: [{ text: h.replyText }] });
-        });
-        const parts = [];
-        if (params.audioBlob) {
-          const ab = await params.audioBlob.arrayBuffer();
-          const b64 = arrayBufferToBase64(ab);
-          if (b64) {
-            parts.push({ inlineData: { mimeType: params.audioMime || params.audioBlob.type || "audio/webm", data: b64 } });
-          }
-        }
-        parts.push({
-          text: userText || "Ouça o audio do operador e responda diretamente em portugues ao pedido dele."
-        });
-        contents.push({ role: "user", parts: parts });
-
-        const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(cfg.geminiKey);
         const resp = await global.fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": cfg.geminiKey
+          },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sysPrompt }] },
             contents: contents,
-            generationConfig: { temperature: 0.4, maxOutputTokens: 480 }
+            generationConfig: genConfig || { temperature: 0.4, maxOutputTokens: 480 }
           })
         });
         const data = await resp.json().catch(function () { return {}; });
         if (!resp.ok) {
-          return { ok: false, reason: (data && data.error && data.error.message) || ("HTTP " + resp.status) };
+          const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
+          lastErr = translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey);
+          if ((resp.status === 404 || resp.status === 429 || resp.status === 503) && i + 1 < models.length) {
+            continue;
+          }
+          return { ok: false, reason: lastErr };
         }
         const cand = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
         const rawOut = Array.isArray(cand) ? cand.map(function (p) { return p.text || ""; }).join("").trim() : "";
         if (!rawOut) return { ok: false, reason: "empty_reply" };
-        const parsed = parseActionsFromReply(rawOut);
         return {
           ok: true,
-          provider: "gemini",
-          providerLabel: "Gemini 2.5",
-          text: parsed.cleanText,
-          transcript: userText || "(Audio enviado)",
-          actions: parsed.actions
+          rawOut: rawOut,
+          providerLabel: model === "gemini-2.0-flash" ? "Gemini 2.0" : "Gemini 2.5"
         };
       } catch (e) {
-        return { ok: false, reason: (e && e.message) || "network" };
+        lastErr = (e && e.message) || "network";
       }
+    }
+    return { ok: false, reason: lastErr };
+  }
+
+  async function callOpenAiCompatible(provider, apiKey, sysPrompt, history, userText, maxTokens) {
+    const isGroq = provider === "groq";
+    const base = isGroq ? "https://api.groq.com/openai/v1" : "https://api.openai.com/v1";
+    const chatModel = isGroq ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+    try {
+      const msgs = [{ role: "system", content: sysPrompt }];
+      (history || []).forEach(function (h) {
+        if (h && h.query) msgs.push({ role: "user", content: h.query });
+        if (h && h.replyText) msgs.push({ role: "assistant", content: h.replyText });
+      });
+      msgs.push({ role: "user", content: userText });
+
+      const resp = await global.fetch(base + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + apiKey
+        },
+        body: JSON.stringify({ model: chatModel, messages: msgs, temperature: 0.4, max_tokens: maxTokens || 480 })
+      });
+      const data = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) {
+        const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
+        return { ok: false, reason: translateProviderError(provider, resp.status, rawMsg, apiKey) };
+      }
+      const rawOut = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "";
+      if (!rawOut) return { ok: false, reason: "empty_reply" };
+      return {
+        ok: true,
+        rawOut: rawOut,
+        providerLabel: isGroq ? "Groq Llama 3.3" : "ChatGPT (" + chatModel + ")"
+      };
+    } catch (e) {
+      return { ok: false, reason: (e && e.message) || "network" };
+    }
+  }
+
+  async function askSingleProvider(provider, cfg, params, sysPrompt, history, baseUserText) {
+    if (provider === "gemini") {
+      const contents = [];
+      history.forEach(function (h) {
+        if (h && h.query) contents.push({ role: "user", parts: [{ text: h.query }] });
+        if (h && h.replyText) contents.push({ role: "model", parts: [{ text: h.replyText }] });
+      });
+      const parts = [];
+      if (params.audioBlob) {
+        const ab = await params.audioBlob.arrayBuffer();
+        const b64 = arrayBufferToBase64(ab);
+        if (b64) {
+          parts.push({ inlineData: { mimeType: params.audioMime || params.audioBlob.type || "audio/webm", data: b64 } });
+        }
+      }
+      parts.push({
+        text: baseUserText || "Ouça o audio do operador e responda diretamente em portugues ao pedido dele."
+      });
+      contents.push({ role: "user", parts: parts });
+
+      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.4, maxOutputTokens: 480 });
+      if (!gem.ok) return gem;
+      const parsed = parseActionsFromReply(gem.rawOut);
+      return {
+        ok: true,
+        provider: "gemini",
+        providerLabel: gem.providerLabel,
+        text: parsed.cleanText,
+        transcript: baseUserText || "(Audio enviado)",
+        actions: parsed.actions
+      };
     }
 
     if (provider === "openai" || provider === "groq") {
       const isGroq = provider === "groq";
       const apiKey = isGroq ? cfg.groqKey : cfg.openaiKey;
       const base = isGroq ? "https://api.groq.com/openai/v1" : "https://api.openai.com/v1";
-      const chatModel = isGroq ? "llama-3.3-70b-versatile" : "gpt-4o-mini";
+      let userText = baseUserText;
 
       if (!userText && params.audioBlob) {
         userText = await transcribeAudioViaWhisper(
@@ -333,45 +447,136 @@
           isGroq ? "whisper-large-v3-turbo" : "whisper-1"
         );
       }
-      if (!userText) {
-        return { ok: false, reason: "empty_audio" };
-      }
-      try {
-        const msgs = [{ role: "system", content: sysPrompt }];
-        history.forEach(function (h) {
-          if (h && h.query) msgs.push({ role: "user", content: h.query });
-          if (h && h.replyText) msgs.push({ role: "assistant", content: h.replyText });
-        });
-        msgs.push({ role: "user", content: userText });
+      if (!userText) return { ok: false, reason: "empty_audio" };
 
-        const resp = await global.fetch(base + "/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + apiKey
-          },
-          body: JSON.stringify({ model: chatModel, messages: msgs, temperature: 0.4, max_tokens: 480 })
-        });
-        const data = await resp.json().catch(function () { return {}; });
-        if (!resp.ok) {
-          return { ok: false, reason: (data && data.error && data.error.message) || ("HTTP " + resp.status) };
-        }
-        const rawOut = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "";
-        const parsed = parseActionsFromReply(rawOut);
-        return {
-          ok: true,
-          provider: provider,
-          providerLabel: isGroq ? "Groq Llama 3.3" : "ChatGPT (" + chatModel + ")",
-          text: parsed.cleanText,
-          transcript: userText,
-          actions: parsed.actions
-        };
-      } catch (e) {
-        return { ok: false, reason: (e && e.message) || "network" };
-      }
+      const oa = await callOpenAiCompatible(provider, apiKey, sysPrompt, history, userText, 480);
+      if (!oa.ok) return oa;
+      const parsedOa = parseActionsFromReply(oa.rawOut);
+      return {
+        ok: true,
+        provider: provider,
+        providerLabel: oa.providerLabel,
+        text: parsedOa.cleanText,
+        transcript: userText,
+        actions: parsedOa.actions
+      };
     }
 
     return { ok: false, reason: "unsupported" };
+  }
+
+  async function askAi(opts) {
+    const params = opts || {};
+    const cfg = loadConfig();
+    if (cfg.provider === "offline") return { ok: false, reason: "no_key" };
+
+    const keyMap = { gemini: cfg.geminiKey, openai: cfg.openaiKey, groq: cfg.groqKey };
+    let candidates = [];
+    if (cfg.provider === "auto") {
+      candidates = ["gemini", "openai", "groq"].filter(function (p) { return Boolean(keyMap[p]); });
+    } else if (keyMap[cfg.provider]) {
+      candidates = [cfg.provider];
+    }
+    if (!candidates.length) return { ok: false, reason: "no_key" };
+    if (!isOnline() || typeof global.fetch !== "function") return { ok: false, reason: "offline" };
+
+    const sysPrompt = buildSystemPrompt(params.context);
+    const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
+    const baseUserText = String(params.prompt || "").trim();
+
+    const errors = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const prov = candidates[i];
+      const res = await askSingleProvider(prov, cfg, params, sysPrompt, history, baseUserText);
+      if (res && res.ok) return res;
+      errors.push(provLabel(prov) + ": " + ((res && res.reason) || "erro"));
+    }
+
+    return { ok: false, reason: errors.join(" | "), errors: errors };
+  }
+
+  async function testConnections() {
+    const cfg = loadConfig();
+    const out = { online: isOnline(), results: [], voiceResult: null };
+    if (!out.online || typeof global.fetch !== "function") return out;
+
+    if (cfg.geminiKey) {
+      const g = await callGeminiModels(
+        cfg,
+        "Teste de conectividade.",
+        [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
+        { temperature: 0, maxOutputTokens: 12 }
+      );
+      out.results.push({
+        id: "gemini",
+        name: "Google Gemini",
+        ok: Boolean(g.ok),
+        message: g.ok ? ("Conectado (" + g.providerLabel + ")") : g.reason
+      });
+    }
+
+    if (cfg.openaiKey) {
+      const o = await callOpenAiCompatible("openai", cfg.openaiKey, "Teste.", [], "Responda OK.", 8);
+      out.results.push({
+        id: "openai",
+        name: "OpenAI / ChatGPT",
+        ok: Boolean(o.ok),
+        message: o.ok ? "Conectado (ChatGPT + Voz Neural)" : o.reason
+      });
+    }
+
+    if (cfg.groqKey) {
+      const q = await callOpenAiCompatible("groq", cfg.groqKey, "Teste.", [], "Responda OK.", 8);
+      out.results.push({
+        id: "groq",
+        name: "Groq",
+        ok: Boolean(q.ok),
+        message: q.ok ? "Conectado (Groq Llama 3.3)" : q.reason
+      });
+    }
+
+    if (cfg.elevenKey) {
+      let clonedMsg = "";
+      let clonedOk = false;
+      if (!cfg.elevenVoiceId && global.AzVoiceTactical && typeof global.AzVoiceTactical.getSavedVoiceSample === "function") {
+        try {
+          const sampleRec = await global.AzVoiceTactical.getSavedVoiceSample();
+          if (sampleRec && sampleRec.dataUrl && !sampleRec.cleared) {
+            const cRes = await cloneVoiceInElevenLabs(sampleRec.dataUrl, sampleRec.name || "voz_21s.mp3");
+            if (cRes && cRes.ok) {
+              clonedOk = true;
+              clonedMsg = "Voz clonada ativa (" + (sampleRec.name || "perfil") + ")";
+            } else {
+              clonedMsg = (cRes && cRes.error) || "Falha na clonagem";
+            }
+          }
+        } catch (_) {}
+      }
+      if (!clonedMsg) {
+        try {
+          const uResp = await global.fetch("https://api.elevenlabs.io/v1/user", {
+            method: "GET",
+            headers: { "xi-api-key": cfg.elevenKey }
+          });
+          if (uResp && uResp.ok) {
+            const curAfter = loadConfig();
+            clonedOk = true;
+            clonedMsg = curAfter.elevenVoiceId
+              ? ("Voz clonada ativa (" + (curAfter.elevenVoiceName || "Perfil") + ")")
+              : "Chave valida — clique em Escolher Arquivo de Voz (MP3 ~21s) para clonar.";
+          } else {
+            clonedMsg = "Chave ElevenLabs recusada (HTTP " + (uResp ? uResp.status : "?") + ")";
+            saveConfig({ elevenError: clonedMsg });
+          }
+        } catch (e) {
+          clonedMsg = (e && e.message) || "Erro de rede ElevenLabs";
+        }
+      }
+      out.voiceResult = { id: "elevenlabs", name: "ElevenLabs", ok: clonedOk, message: clonedMsg };
+      out.results.push(out.voiceResult);
+    }
+
+    return out;
   }
 
   const api = {
@@ -382,7 +587,8 @@
     cloneVoiceInElevenLabs,
     synthesizeNeuralSentenceBlobUrl,
     parseActionsFromReply,
-    askAi
+    askAi,
+    testConnections
   };
 
   global.AzNexoAi = api;
