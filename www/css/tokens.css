@@ -289,6 +289,19 @@ dialog.az-native-dialog::backdrop {
   gap: 12px;
 }
 
+.az-lock-qth-suburb {
+  font-size: clamp(1.5rem, 6.2vw, 2.35rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  color: var(--az-prim-gold-hex);
+  background: #010101;
+  border: 1px solid var(--az-prim-gold-hex);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
 .az-lock-qth-street {
   font-size: clamp(1.35rem, 4.8vw, 1.95rem);
   font-weight: 900;

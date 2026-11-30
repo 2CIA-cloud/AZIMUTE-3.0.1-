@@ -186,7 +186,7 @@
     const cfg = opts || {};
     const me = getMyIdentity();
     if (!me.roomCode) {
-      toast("Conecte-se a uma sala tática (ex: PMMG01) antes de publicar.", true);
+      toast("Conecte-se a uma sala tática antes de publicar.", true);
       return false;
     }
 

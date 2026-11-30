@@ -132,9 +132,87 @@
       });
     }
 
-    global.azOpenSimulator = function () {
+    function setRpasSimFrameOpen(shouldLoadFrame) {
+      const bodyEl = document.getElementById("rpasSim3dExpandableBody");
+      const lblEl = document.getElementById("lblRpasSim3dToggle");
+      const chevEl = document.getElementById("iconRpasSim3dChevron");
+      const wrap = document.getElementById("rpasSim3dFrameWrap");
+      const frame = document.getElementById("rpasSim3dFrame");
+      if (bodyEl) {
+        bodyEl.classList.remove("hidden");
+        if (lblEl) lblEl.textContent = "Fechar";
+        if (chevEl) chevEl.style.transform = "rotate(180deg)";
+      }
+      if (shouldLoadFrame && wrap && frame) {
+        wrap.classList.remove("hidden");
+        const targetSrc = frame.getAttribute("data-src") || "./sim/simulador.html?embed=1";
+        if (!frame.getAttribute("src")) frame.setAttribute("src", targetSrc);
+        try { wrap.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
+      }
+    }
+
+    global.toggleRpasSim3dBox = function (forceOpen) {
+      const bodyEl = document.getElementById("rpasSim3dExpandableBody");
+      const lblEl = document.getElementById("lblRpasSim3dToggle");
+      const chevEl = document.getElementById("iconRpasSim3dChevron");
+      const wrap = document.getElementById("rpasSim3dFrameWrap");
+      if (!bodyEl) return;
+      const open = forceOpen !== undefined && forceOpen !== null ? Boolean(forceOpen) : bodyEl.classList.contains("hidden");
+      bodyEl.classList.toggle("hidden", !open);
+      if (lblEl) lblEl.textContent = open ? "Fechar" : "Abrir";
+      if (chevEl) chevEl.style.transform = open ? "rotate(180deg)" : "rotate(0deg)";
+      if (!open && wrap) wrap.classList.add("hidden");
+    };
+
+    global.azLaunchEmbeddedSim3d = function () {
+      setRpasSimFrameOpen(true);
+    };
+
+    global.azOpenSimulator = function (opts) {
+      if (opts && opts.standalone === true) {
+        window.location.href = "./sim/simulador.html";
+        return;
+      }
+      if (typeof global.showView === "function") {
+        global.showView("rpas");
+        setRpasSimFrameOpen(true);
+        return;
+      }
       window.location.href = "./sim/simulador.html";
     };
+
+    function syncRpasGamepadBadge() {
+      const badge = document.getElementById("rpasSimUsbStatusBadge");
+      if (!badge || typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return;
+      const pads = Array.from(navigator.getGamepads() || []).filter(Boolean);
+      if (pads.length > 0) {
+        const label = String(pads[0].id || "CONTROLE USB").split("(")[0].trim().slice(0, 18);
+        badge.textContent = "USB MODO 2: " + label.toUpperCase();
+        badge.style.color = "#4ADE80";
+        badge.style.borderColor = "#4ADE80";
+      } else {
+        badge.textContent = "USB MODO 2 PRONTO";
+        badge.style.color = "#C5A869";
+        badge.style.borderColor = "rgba(197, 168, 105, 0.4)";
+      }
+    }
+    if (!global._azSimGamepadListenersBound) {
+      global._azSimGamepadListenersBound = true;
+      global.addEventListener("gamepadconnected", syncRpasGamepadBadge);
+      global.addEventListener("gamepaddisconnected", syncRpasGamepadBadge);
+      global.addEventListener("message", function (ev) {
+        if (!ev || !ev.data || typeof ev.data !== "object") return;
+        if (ev.data.type === "az:sim-close") {
+          const wrap = document.getElementById("rpasSim3dFrameWrap");
+          const frame = document.getElementById("rpasSim3dFrame");
+          if (wrap) wrap.classList.add("hidden");
+          if (frame) frame.removeAttribute("src");
+        } else if (ev.data.type === "az:sim-completed" && ev.data.log && global.AzIdb) {
+          global.AzIdb.put("sim_logs", ev.data.log);
+        }
+      });
+    }
+    syncRpasGamepadBadge();
 
     applyMissionMode(currentMode, true);
   }

@@ -88,6 +88,7 @@
     myQra: cleanQra,
     myColorId: localStorage.getItem("az_tac_my_color") || "azul",
     roomCode: localStorage.getItem("az_tac_room") || "",
+    roomPassHash: localStorage.getItem("az_tac_room_passhash") || "",
     firebaseUrl: localStorage.getItem("az_tac_fb_url") || "",
     ghostEnabled: localStorage.getItem("az_tac_ghost_exit") !== "0",
     wheelEnabledIds: savedWheelIds,
@@ -657,7 +658,7 @@
     };
 
     if (window.AzCrypto && typeof window.AzCrypto.encryptBytes === "function") {
-      window.AzCrypto.encryptBytes(plainFrame, tac.roomCode).then(sendWire).catch(function () {});
+      window.AzCrypto.encryptBytes(plainFrame, getRoomSecretKey()).then(sendWire).catch(function () {});
     } else {
       sendWire(plainFrame);
     }
@@ -667,7 +668,7 @@
     if (tac.audioMuted || !rawBytes || rawBytes.length <= 34) return;
     let frameBytes = rawBytes;
     if (window.AzCrypto && typeof window.AzCrypto.decryptBytes === "function") {
-      frameBytes = await window.AzCrypto.decryptBytes(rawBytes, tac.roomCode);
+      frameBytes = await window.AzCrypto.decryptBytes(rawBytes, getRoomSecretKey());
       if (!frameBytes || frameBytes.length <= 34) return;
     }
     const dec = new TextDecoder();
@@ -6303,6 +6304,82 @@
   }
   function encodePayload(obj, k) { return btoa(xorCipher(unescape(encodeURIComponent(JSON.stringify(obj))), k || "AZIMUTE")); }
   function decodePayload(b64, k) { try { return JSON.parse(decodeURIComponent(escape(xorCipher(atob(b64), k || "AZIMUTE")))); } catch (_) { return null; } }
+  const ROOM_META_KEY = "az_tac_room_meta_v1";
+  const ROOM_META_TTL_MS = 12 * 3600 * 1000;
+  function computeRoomPassHashSync(room, pass) {
+    const raw = "AZROOM_V3::" + String(room || "").trim().toUpperCase() + "::" + String(pass || "");
+    let h1 = 2166136261 >>> 0;
+    let h2 = 33554467 >>> 0;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 16777619) >>> 0;
+      h2 = (Math.imul(h2 ^ ch, 2654435761) + (i * 17)) >>> 0;
+    }
+    return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+  }
+  function getRoomSecretKey() {
+    return tac.roomPassHash ? (tac.roomCode + "::" + tac.roomPassHash) : tac.roomCode;
+  }
+  function readRoomMetaRegistry() {
+    try { return JSON.parse(localStorage.getItem(ROOM_META_KEY) || "{}") || {}; } catch (_) { return {}; }
+  }
+  function writeRoomMetaEntry(room, entry) {
+    try {
+      const reg = readRoomMetaRegistry();
+      reg[String(room || "").trim().toUpperCase()] = entry;
+      localStorage.setItem(ROOM_META_KEY, JSON.stringify(reg));
+    } catch (_) {}
+  }
+  function clearRoomMetaEntry(room) {
+    try {
+      const reg = readRoomMetaRegistry();
+      delete reg[String(room || "").trim().toUpperCase()];
+      localStorage.setItem(ROOM_META_KEY, JSON.stringify(reg));
+    } catch (_) {}
+  }
+  function verifyAndJoinRoom(opts) {
+    const cfg = opts || {};
+    const cleanQra = String(cfg.qra || "").trim().toUpperCase();
+    const cleanRoom = String(cfg.room || "").trim().toUpperCase();
+    const cleanPass = String(cfg.password || "").trim();
+    if (!cleanQra || !cleanRoom || !cleanPass) {
+      const msg = "Preencha Nome, Sala e Senha (quem fizer o grupo cria a senha).";
+      showToast(msg, 3600);
+      return { ok: false, reason: "missing_fields", error: msg };
+    }
+    const passHash = computeRoomPassHashSync(cleanRoom, cleanPass);
+    const reg = readRoomMetaRegistry();
+    const existing = reg[cleanRoom];
+    const now = Date.now();
+    const isFresh = Boolean(existing && existing.passHash && (now - (existing.createdAt || existing.ts || 0) < ROOM_META_TTL_MS));
+    if (isFresh && existing.passHash !== passHash) {
+      const errMsg = "Senha incorreta para a sala " + cleanRoom + ".";
+      showToast(errMsg, 4200);
+      return { ok: false, reason: "wrong_password", error: errMsg };
+    }
+    const isCreator = !isFresh;
+    if (isCreator) {
+      writeRoomMetaEntry(cleanRoom, { passHash: passHash, creatorId: tac.myId, creatorQra: cleanQra, createdAt: now });
+    }
+    tac.myQra = cleanQra;
+    tac.roomCode = cleanRoom;
+    tac.roomPassHash = passHash;
+    try {
+      localStorage.setItem("az_tac_my_qra", cleanQra);
+      localStorage.setItem("az_tac_room", cleanRoom);
+      localStorage.setItem("az_tac_room_passhash", passHash);
+    } catch (_) {}
+    ["azMyQraInput", "azWaQraInput", "azCommsQraInput"].forEach(function (id) {
+      const el = document.getElementById(id); if (el) el.value = cleanQra;
+    });
+    ["azRoomCodeInput", "azWaRoomInput", "azCommsRoomInput"].forEach(function (id) {
+      const el = document.getElementById(id); if (el) el.value = cleanRoom;
+    });
+    removeGhostForUid(tac.myId);
+    if (typeof cfg.connect !== "boolean" || cfg.connect) connectLiveRoom();
+    return { ok: true, created: isCreator, room: cleanRoom, passHash: passHash };
+  }
   function roomTopicHash(room) {
     let h = 2166136261;
     const s = "AZIMUTE_PMMG_" + room.toUpperCase().trim();
@@ -6425,6 +6502,8 @@
     const hash = roomTopicHash(tac.roomCode);
     const jsonTopic = "azimute/pmmg/turno/" + hash;
     const pcmTopic = "azimute/pmmg/pcm/" + hash;
+    const metaTopic = "azimute/pmmg/meta/" + hash;
+    let remoteMetaSeen = false;
     const clientId = "az_" + tac.myId + "_" + Math.floor(Math.random() * 999);
     try {
       const ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", "mqtt");
@@ -6440,6 +6519,15 @@
           ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub1.length), ...sub1]));
           const sub2 = [0x00, 0x02, ...mqttEncodeStr(pcmTopic), 0x00];
           ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub2.length), ...sub2]));
+          const sub3 = [0x00, 0x03, ...mqttEncodeStr(metaTopic), 0x00];
+          ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub3.length), ...sub3]));
+          setTimeout(function () {
+            if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash) {
+              const metaPayload = JSON.stringify({ passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() });
+              const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(metaPayload)];
+              try { ws.send(new Uint8Array([0x31, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
+            }
+          }, 520);
 
           clearInterval(tac._mqttPingTimer);
           tac._mqttPingTimer = setInterval(function () {
@@ -6477,6 +6565,35 @@
         if (idx >= buf.length) return;
 
         const payloadBytes = buf.slice(idx);
+        if (topicStr.indexOf("/meta/") !== -1) {
+          if (!payloadBytes.length) return;
+          try {
+            const meta = JSON.parse(new TextDecoder().decode(payloadBytes));
+            if (meta && meta.passHash && (Date.now() - (meta.ts || 0) < ROOM_META_TTL_MS)) {
+              remoteMetaSeen = true;
+              if (tac.roomPassHash && meta.passHash !== tac.roomPassHash) {
+                const deniedRoom = tac.roomCode;
+                ws._manualClose = true;
+                try { ws.close(); } catch (_) {}
+                tac.roomCode = "";
+                tac.roomPassHash = "";
+                tac.roomJoined = false;
+                clearRoomMetaEntry(deniedRoom);
+                try {
+                  localStorage.removeItem("az_tac_room");
+                  localStorage.removeItem("az_tac_room_passhash");
+                } catch (_) {}
+                if (st) { st.textContent = "SENHA INCORRETA"; st.style.color = "#EF4444"; }
+                renderOnlineMembersList();
+                if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+                showToast("Senha incorreta para a sala " + deniedRoom + " (criada por " + (meta.creatorQra || "criador") + ").", 4800);
+              } else if (meta.passHash === tac.roomPassHash) {
+                writeRoomMetaEntry(tac.roomCode, meta);
+              }
+            }
+          } catch (_) {}
+          return;
+        }
         if (topicStr.indexOf("/pcm/") !== -1) {
           playBinaryPcmFrame(payloadBytes);
           return;
@@ -6500,12 +6617,13 @@
           }
           handleIncomingPacket(pkt);
         };
+        const secretKey = getRoomSecretKey();
         if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
-          window.AzCrypto.decryptJson(rawJson, tac.roomCode).then(function (pkt) {
-            handleDecPkt(pkt || decodePayload(rawJson, tac.roomCode));
+          window.AzCrypto.decryptJson(rawJson, secretKey).then(function (pkt) {
+            handleDecPkt(pkt || decodePayload(rawJson, secretKey));
           });
         } else {
-          handleDecPkt(decodePayload(rawJson, tac.roomCode));
+          handleDecPkt(decodePayload(rawJson, secretKey));
         }
       };
       ws.onerror = function () {
@@ -6566,10 +6684,11 @@
         tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
       }
     };
+    const secretKey = getRoomSecretKey();
     if (window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
-      window.AzCrypto.encryptJson(pkt, tac.roomCode).then(dispatchEncoded).catch(function () { dispatchEncoded(encodePayload(pkt, tac.roomCode)); });
+      window.AzCrypto.encryptJson(pkt, secretKey).then(dispatchEncoded).catch(function () { dispatchEncoded(encodePayload(pkt, secretKey)); });
     } else {
-      dispatchEncoded(encodePayload(pkt, tac.roomCode));
+      dispatchEncoded(encodePayload(pkt, secretKey));
     }
     return true;
   }
@@ -6899,13 +7018,14 @@
         playBinaryPcmFrame(ev.data.pcmFrame);
         return;
       }
+      const secretKey = getRoomSecretKey();
       if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
-        window.AzCrypto.decryptJson(ev.data.data, tac.roomCode).then(function (pkt) {
-          const finalPkt = pkt || decodePayload(ev.data.data, tac.roomCode);
+        window.AzCrypto.decryptJson(ev.data.data, secretKey).then(function (pkt) {
+          const finalPkt = pkt || decodePayload(ev.data.data, secretKey);
           if (finalPkt) handleIncomingPacket(finalPkt);
         });
       } else {
-        const pkt = decodePayload(ev.data.data, tac.roomCode);
+        const pkt = decodePayload(ev.data.data, secretKey);
         if (pkt) handleIncomingPacket(pkt);
       }
     };
@@ -8886,14 +9006,10 @@
   // Conexão, Mensagens Rápidas (SEM SOM para quem emite) & Encerrar
   onClick("azConnectNetBtn", function () {
     unlockAudioOutput();
-    const qra = (document.getElementById("azMyQraInput").value || "").trim().toUpperCase();
-    const room = (document.getElementById("azRoomCodeInput").value || "").trim().toUpperCase();
-    if (!qra || !room) { showToast("Preencha QRA e Equipe."); return; }
-    tac.myQra = qra; tac.roomCode = room;
-    localStorage.setItem("az_tac_my_qra", qra);
-    localStorage.setItem("az_tac_room", room);
-    removeGhostForUid(tac.myId);
-    connectLiveRoom();
+    const qra = (document.getElementById("azMyQraInput")?.value || "").trim().toUpperCase();
+    const room = (document.getElementById("azRoomCodeInput")?.value || "").trim().toUpperCase();
+    const pass = (document.getElementById("azDockRoomPassInput")?.value || "").trim();
+    verifyAndJoinRoom({ qra: qra, room: room, password: pass });
   });
 
   document.querySelectorAll("[data-quick-msg]").forEach(function (b) {
@@ -8988,8 +9104,10 @@
     }
 
     tac.roomCode = "";
+    tac.roomPassHash = "";
     tac.roomJoined = false;
     localStorage.removeItem("az_tac_room");
+    localStorage.removeItem("az_tac_room_passhash");
     document.getElementById("azRoomCodeInput").value = "";
     document.getElementById("azLiveNetStatus").textContent = "SESSÃO ENCERRADA";
     document.getElementById("azLiveNetStatus").style.color = "#EF4444";
@@ -9190,6 +9308,10 @@
     calcTraceDistanceMeters: calcTraceDistanceMeters,
     TERRAIN_TRACE_META: TERRAIN_TRACE_META,
     connectLiveRoom: connectLiveRoom,
+    verifyAndJoinRoom: verifyAndJoinRoom,
+    computeRoomPassHashSync: computeRoomPassHashSync,
+    clearRoomMetaEntry: clearRoomMetaEntry,
+    readRoomMetaRegistry: readRoomMetaRegistry,
     formatDistance: formatDistance,
     getEffectiveMyStatus: getEffectiveMyStatus,
     getRoomOnlineCount: getRoomOnlineCount,
@@ -9197,6 +9319,7 @@
     monitorGps: monitorGps,
     openMateInspector: openMateInspector,
     openPinnedComposerModal: openPinnedComposerModal,
+    generateRouteToTarget: generateRouteToTarget,
     removeGhostForUid: removeGhostForUid,
     runEnlaceTest: runEnlaceTest,
     savePinsToStorage: savePinsToStorage,

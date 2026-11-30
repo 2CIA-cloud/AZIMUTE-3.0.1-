@@ -55,7 +55,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -444,6 +444,31 @@ assert.strictEqual(statsAfterClear.total, 0, 'Expected AzIdb total === 0 after c
 assert.strictEqual(statsAfterClear.addressSamples, 0, 'Expected addressSamples === 0 after clearAll()');
 assert.strictEqual(await sandbox.AzIdb.lookupOfflineQth(-19.92100, -43.94120), null, 'Expected null QTH after clearAll()');
 
+// 11) AzShakeAction 3x chop-chop detector -> Hospital Reference Route + toggleable settings
+const shakeRoutes = [];
+sandbox.evaluateAzimuteHospitalRanking = () => ({ indicated: { nome: 'Hospital João XXIII', lat: -19.9242, lon: -43.9317 } });
+sandbox.AzTac.generateRouteToTarget = (lat, lon, label) => { shakeRoutes.push({ lat, lon, label }); };
+sandbox.AzShakeAction.resetDetector();
+sandbox.AzShakeAction.setConfig({ enabled: true, mode: 'hospital' });
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18, 0, 0, 10000, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18, 0, 0, 10050, true), false, 'Debounce < 140ms must not double count');
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18, 0, 0, 10220, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18, 0, 0, 10440, true), true, 'Third shake within 1.5s must trigger');
+await new Promise(r => setTimeout(r, 20));
+assert.strictEqual(shakeRoutes.length, 1);
+assert.strictEqual(shakeRoutes[0].label, 'Hospital João XXIII');
+sandbox.AzShakeAction.resetDetector();
+sandbox.AzShakeAction.setConfig({ enabled: false, mode: 'off' });
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 20000, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 20220, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 20440, true), false, 'Disabled mode must suppress triggers');
+
+// 12) Android native P2 Headset PTT & Prominent QTH Suburb checks
+const mainActJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+assert(mainActJava.includes('KEYCODE_HEADSETHOOK') && mainActJava.includes('MediaSession') && mainActJava.includes('az:hardware-ptt'));
+const qthSvcJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
+assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('BAIRRO: '));
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -451,6 +476,7 @@ console.log(JSON.stringify({
   nexoRoutePct: { start: pctStart.percent, mid: pctMid.percent, end: pctEnd.percent, offDevM: pctOff.deviationM },
   nativeLockQth: 'PASS',
   droneLiveOptIn: 'PASS',
+  shakeHospitalAction: shakeRoutes[0].label,
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   status: 'PASS'

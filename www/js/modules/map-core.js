@@ -419,6 +419,7 @@ if (window.__azimuteGeoInitialized) {
   let lastAltitude = null;
   let lastAccuracy = null;
   let lastSpeed = 0;
+  let lastGpsSpeedTimestamp = 0;
   let lastGpsHeading = null;
   let computedGpsCourse = null;
   let lastMoveTimestamp = 0;
@@ -460,6 +461,7 @@ if (window.__azimuteGeoInitialized) {
   let preferHeadingUp = localStorage.getItem("az_geo_heading_up") !== "0";
   let headingUpMode = preferHeadingUp;
   let hasCompassReading = false;
+  let pendingCenterRotateUntil = 0;
   let firstGpsFix = true;
   let localPoints = [];
 
@@ -811,13 +813,19 @@ if (window.__azimuteGeoInitialized) {
 
   function isMovingCourseActive() {
     const recentlyMoved = Date.now() - lastMoveTimestamp < 2500 && computedGpsCourse !== null;
+    const recentSpeed = Date.now() - lastGpsSpeedTimestamp < 4500;
     const hasSpeed =
+      recentSpeed &&
       lastSpeed >= 1.2 &&
       (computedGpsCourse !== null || (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading)));
     return recentlyMoved || hasSpeed;
   }
 
-  function getTargetHeading() {
+  function getTargetHeading(preferCompassOnFoot) {
+    const compassVal = normalizeAngle(rawCompassHeading + getNativeScreenAngle() + getActiveCalibrationOffset());
+    if (preferCompassOnFoot && hasCompassReading && lastSpeed < 2.8) {
+      return compassVal;
+    }
     if (isMovingCourseActive()) {
       if (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading) && lastSpeed >= 1.4) {
         return normalizeAngle(lastGpsHeading);
@@ -826,7 +834,7 @@ if (window.__azimuteGeoInitialized) {
         return normalizeAngle(computedGpsCourse);
       }
     }
-    return normalizeAngle(rawCompassHeading + getNativeScreenAngle() + getActiveCalibrationOffset());
+    return compassVal;
   }
 
   function refreshStabilizedHeading(forceSnap) {
@@ -2526,34 +2534,62 @@ if (window.__azimuteGeoInitialized) {
       map.stop();
       safeMapResize();
       setFollowState(true);
-      const wantRotate = Boolean(isNavigationStarted || preferHeadingUp);
-      setHeadingUpState(wantRotate, false);
+      preferHeadingUp = true;
+      try { localStorage.setItem("az_geo_heading_up", "1"); } catch (_) {}
+      headingUpMode = true;
+      compassSamples = [];
+      const rtCompass = window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.getLastHeading === "function"
+        ? window.AzRuntime.compass.getLastHeading()
+        : null;
+      if (rtCompass && typeof rtCompass.rawDeg === "number" && Number.isFinite(rtCompass.rawDeg)) {
+        rawCompassHeading = normalizeAngle(rtCompass.rawDeg);
+        hasAbsoluteCompass = Boolean(rtCompass.isAbsolute);
+        hasCompassReading = true;
+      }
+      if (headingUpBtn) {
+        headingUpBtn.textContent = "Ativado";
+        headingUpBtn.classList.add("active");
+        headingUpBtn.classList.remove("subtle");
+      }
+      if (centerFab) {
+        centerFab.classList.add("is-heading-up");
+      }
       if (isNavigationStarted) {
-        refreshStabilizedHeading(true);
         const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
         const navBearing = getActiveRouteBearing(operatorLngLat[1], operatorLngLat[0]);
+        stableHeading = navBearing;
+        lastMapBearingApplied = navBearing;
+        if (northBadge) northBadge.style.transform = `rotate(${-navBearing}deg)`;
+        updateDirectionalIcons(true);
         map.easeTo({
           center: operatorLngLat,
           zoom: 17.5,
           bearing: navBearing,
           pitch: 60,
           padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
-          duration: 500,
+          duration: 480,
           essential: true
         }, { azInternalRotate: true });
-      } else if (wantRotate && (hasCompassReading || isMovingCourseActive())) {
-        refreshStabilizedHeading(true);
+      } else if (hasCompassReading || isMovingCourseActive()) {
+        pendingCenterRotateUntil = 0;
+        const targetBearing = getTargetHeading(true);
+        stableHeading = targetBearing;
+        lastMapBearingApplied = targetBearing;
+        if (northBadge) northBadge.style.transform = `rotate(${-targetBearing}deg)`;
+        updateDirectionalIcons(true);
         map.easeTo({
           center: operatorLngLat,
           zoom: Math.max(map.getZoom(), 16.8),
-          bearing: stableHeading,
-          duration: 500,
+          bearing: targetBearing,
+          duration: 480,
           essential: true
         }, { azInternalRotate: true });
       } else {
+        pendingCenterRotateUntil = Date.now() + 3000;
         map.easeTo({
           center: operatorLngLat,
-          duration: 500,
+          zoom: Math.max(map.getZoom(), 16.8),
+          duration: 420,
           essential: true
         });
       }
@@ -4195,7 +4231,13 @@ if (window.__azimuteGeoInitialized) {
     hasCompassReading = true;
     const prevRaw = rawCompassHeading;
     rawCompassHeading = pushSmoothedCompass(incomingHeading);
-    if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+    if (pendingCenterRotateUntil > Date.now()) {
+      pendingCenterRotateUntil = 0;
+      headingUpMode = true;
+      stableHeading = getTargetHeading();
+      applyMapHeadingUp(stableHeading, false);
+      updateDirectionalIcons(true);
+    } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
       refreshStabilizedHeading(false);
     }
   }
@@ -4212,7 +4254,13 @@ if (window.__azimuteGeoInitialized) {
         hasCompassReading = true;
         const prevRaw = rawCompassHeading;
         rawCompassHeading = pushSmoothedCompass(data.rawDeg);
-        if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+        if (pendingCenterRotateUntil > Date.now()) {
+          pendingCenterRotateUntil = 0;
+          headingUpMode = true;
+          stableHeading = getTargetHeading();
+          applyMapHeadingUp(stableHeading, false);
+          updateDirectionalIcons(true);
+        } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
           refreshStabilizedHeading(false);
         }
       });
@@ -5104,6 +5152,7 @@ if (window.__azimuteGeoInitialized) {
     }
     if (typeof speed === "number" && !Number.isNaN(speed)) {
       lastSpeed = speed;
+      lastGpsSpeedTimestamp = Date.now();
     }
     if (typeof heading === "number" && !Number.isNaN(heading)) {
       lastGpsHeading = heading;

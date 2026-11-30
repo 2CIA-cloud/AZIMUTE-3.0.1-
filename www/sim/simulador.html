@@ -66,6 +66,24 @@
       border-radius: 12px; padding: 10px 14px; text-align: center; min-width: 170px;
     }
     #simLrfBtn { width: 100%; margin-top: 6px; justify-content: center; }
+    .sim-usb-pill {
+      padding: 4px 8px; border-radius: 6px; background: #0D0D0D;
+      border: 1px solid #332E24; color: #B0ACA1; font-weight: 800;
+    }
+    .sim-usb-pill.is-connected {
+      border-color: #4ADE80; color: #4ADE80; background: #0B1910;
+    }
+    .sim-sticks-box {
+      display: flex; align-items: center; gap: 6px; margin-top: 6px; justify-content: center;
+    }
+    .sim-stick-dial {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid #332E24;
+      background: #010101; position: relative;
+    }
+    .sim-stick-dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--gold);
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    }
     @media (prefers-reduced-motion: reduce) {
       * { transition-duration: 0.01ms !important; }
     }
@@ -77,12 +95,14 @@
   <header class="sim-hud-top">
     <div class="sim-telemetry">
       <span class="sim-pill">SIMULADOR M3E ISOLADO</span>
+      <span class="sim-usb-pill" id="simGamepadPill" title="Controle USB em Modo 2: Esq=Throttle/Yaw | Dir=Pitch/Roll">USB MODO 2: AGUARDANDO</span>
       <span class="sim-pill" id="simAltVal">ALT 45 m</span>
       <span class="sim-pill" id="simHdgVal">HDG 000°</span>
       <span class="sim-pill" id="simSpdVal">VEL 0.0 m/s</span>
       <span class="sim-pill" id="simScoreVal" style="color:var(--ok);">ALVOS 0</span>
     </div>
     <div class="sim-actions">
+      <button type="button" id="simInvertPitchBtn" class="sim-btn" title="Inverter eixo vertical do stick direito">PITCH NORM</button>
       <button type="button" id="simCompleteBtn" class="sim-btn is-primary">FINALIZAR MISSÃO</button>
       <a href="../index.html" id="simBackLink" class="sim-btn">VOLTAR AO MAPA</a>
     </div>
@@ -101,6 +121,11 @@
     <div class="sim-center-readout">
       <div style="font-size:11px;color:var(--muted);font-weight:700;">DISTÂNCIA AO ALVO (LRF)</div>
       <div id="simLrfReadout" style="font-family:monospace;font-size:16px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;">-- m</div>
+      <div class="sim-sticks-box" title="Monitor Modo 2: Stick Esq (ALT/YAW) | Stick Dir (PITCH/ROLL)">
+        <div class="sim-stick-dial"><div id="simStickLDot" class="sim-stick-dot"></div></div>
+        <span style="font-size:9px;font-family:monospace;color:var(--muted);">MODO 2 USB</span>
+        <div class="sim-stick-dial"><div id="simStickRDot" class="sim-stick-dot"></div></div>
+      </div>
       <button type="button" id="simLrfBtn" class="sim-btn">TRAVAR LRF</button>
     </div>
 
@@ -134,6 +159,82 @@
       };
 
       const held = new Set();
+      const urlParams = new URLSearchParams(window.location.search || "");
+      const isEmbedded = urlParams.get("embed") === "1";
+      let invertPitchAxis = false;
+      let prevBtnLock = false;
+      let prevBtnReset = false;
+
+      if (isEmbedded) {
+        const backEl = document.getElementById("simBackLink");
+        if (backEl) {
+          backEl.textContent = "FECHAR";
+          backEl.setAttribute("href", "#");
+        }
+      }
+
+      function applyDeadzone(val, dz) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return 0;
+        const abs = Math.abs(n);
+        if (abs <= dz) return 0;
+        return ((abs - dz) / (1 - dz)) * (n < 0 ? -1 : 1);
+      }
+
+      function updateStickVisual(dotId, xVal, yVal) {
+        const dot = document.getElementById(dotId);
+        if (!dot) return;
+        const px = Math.max(-1, Math.min(1, xVal)) * 11;
+        const py = Math.max(-1, Math.min(1, yVal)) * 11;
+        dot.style.transform = "translate(calc(-50% + " + px.toFixed(1) + "px), calc(-50% + " + py.toFixed(1) + "px))";
+      }
+
+      function pollGamepadMode2() {
+        const out = { connected: false, name: "", yaw: 0, throttle: 0, roll: 0, pitch: 0 };
+        if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return out;
+        const pads = navigator.getGamepads() || [];
+        let gp = null;
+        for (let i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected !== false) { gp = pads[i]; break; }
+        }
+        const pill = document.getElementById("simGamepadPill");
+        if (!gp) {
+          if (pill && pill.classList.contains("is-connected")) {
+            pill.classList.remove("is-connected");
+            pill.textContent = "USB MODO 2: AGUARDANDO";
+          }
+          return out;
+        }
+        out.connected = true;
+        out.name = String(gp.id || "CONTROLE USB").split("(")[0].trim().slice(0, 16).toUpperCase();
+        if (pill && !pill.classList.contains("is-connected")) {
+          pill.classList.add("is-connected");
+          pill.textContent = "USB MODO 2: " + out.name;
+        }
+        const ax = gp.axes || [];
+        // Modo 2 padrao DJI:
+        // Stick Esquerdo X (axis 0) = Yaw (-Esq / +Dir)
+        // Stick Esquerdo Y (axis 1) = Throttle (- cima = Subir / + baixo = Descer)
+        // Stick Direito X  (axis 2) = Roll (-Esq / +Dir)
+        // Stick Direito Y  (axis 3, fallback axis 5 em alguns HID) = Pitch (- cima = Frente / + baixo = Tras)
+        out.yaw = applyDeadzone(ax[0] || 0, 0.08);
+        out.throttle = applyDeadzone(-(ax[1] || 0), 0.08);
+        out.roll = applyDeadzone(ax[2] || 0, 0.08);
+        const rawRightY = (ax.length >= 6 && Math.abs(ax[3] || 0) < 0.02 && Math.abs(ax[5] || 0) >= 0.08) ? ax[5] : (ax[3] || 0);
+        out.pitch = applyDeadzone(-(rawRightY) * (invertPitchAxis ? -1 : 1), 0.08);
+
+        const btns = gp.buttons || [];
+        const b0 = Boolean(btns[0] && btns[0].pressed);
+        const bReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
+        if (b0 && !prevBtnLock) lockActiveTarget();
+        if (bReset && !prevBtnReset) {
+          state.alt = 45;
+          state.headingDeg = 0;
+        }
+        prevBtnLock = b0;
+        prevBtnReset = bReset;
+        return out;
+      }
 
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -154,19 +255,53 @@
         };
       }
 
-      function stepInput(dt) {
+      function lockActiveTarget() {
+        const d = Math.hypot(state.target.x - state.x, state.target.z - state.z, state.alt);
+        if (d <= 220) {
+          state.targetsLocked += 1;
+          document.getElementById("simScoreVal").textContent = "ALVOS " + state.targetsLocked;
+          spawnTarget();
+          return true;
+        }
+        return false;
+      }
+
+      function stepInput(dt, overridePad) {
         const moveSpd = 38;
         const yawSpd = 68;
-        let vx = 0, vz = 0;
+        const pad = overridePad || pollGamepadMode2();
+        let fwdAxis = pad.pitch;
+        let rollAxis = pad.roll;
+        let yawAxis = pad.yaw;
+        let altAxis = pad.throttle;
+
+        if (held.has("fwd") || held.has("KeyW")) fwdAxis += 1;
+        if (held.has("back") || held.has("KeyS")) fwdAxis -= 1;
+        if (held.has("left") || held.has("KeyA")) rollAxis -= 1;
+        if (held.has("right") || held.has("KeyD")) rollAxis += 1;
+        if (held.has("yawL") || held.has("ArrowLeft")) yawAxis -= 1;
+        if (held.has("yawR") || held.has("ArrowRight")) yawAxis += 1;
+        if (held.has("up") || held.has("ArrowUp")) altAxis += 1;
+        if (held.has("down") || held.has("ArrowDown")) altAxis -= 1;
+
+        fwdAxis = Math.max(-1, Math.min(1, fwdAxis));
+        rollAxis = Math.max(-1, Math.min(1, rollAxis));
+        yawAxis = Math.max(-1, Math.min(1, yawAxis));
+        altAxis = Math.max(-1, Math.min(1, altAxis));
+
+        updateStickVisual("simStickLDot", yawAxis, -altAxis);
+        updateStickVisual("simStickRDot", rollAxis, -fwdAxis);
+
+        if (yawAxis !== 0) {
+          state.headingDeg = (state.headingDeg + yawAxis * yawSpd * dt + 360) % 360;
+        }
+        if (altAxis !== 0) {
+          state.alt = Math.max(8, Math.min(200, state.alt + altAxis * 26 * dt));
+        }
+
         const rad = state.headingDeg * Math.PI / 180;
-        if (held.has("fwd") || held.has("KeyW")) { vx += Math.sin(rad); vz += Math.cos(rad); }
-        if (held.has("back") || held.has("KeyS")) { vx -= Math.sin(rad); vz -= Math.cos(rad); }
-        if (held.has("left") || held.has("KeyA")) { vx -= Math.cos(rad); vz += Math.sin(rad); }
-        if (held.has("right") || held.has("KeyD")) { vx += Math.cos(rad); vz -= Math.sin(rad); }
-        if (held.has("yawL") || held.has("ArrowLeft")) state.headingDeg = (state.headingDeg - yawSpd * dt + 360) % 360;
-        if (held.has("yawR") || held.has("ArrowRight")) state.headingDeg = (state.headingDeg + yawSpd * dt) % 360;
-        if (held.has("up") || held.has("ArrowUp")) state.alt = Math.min(200, state.alt + 24 * dt);
-        if (held.has("down") || held.has("ArrowDown")) state.alt = Math.max(8, state.alt - 24 * dt);
+        const vx = Math.sin(rad) * fwdAxis + Math.cos(rad) * rollAxis;
+        const vz = Math.cos(rad) * fwdAxis - Math.sin(rad) * rollAxis;
 
         state.x += vx * moveSpd * dt;
         state.z += vz * moveSpd * dt;
@@ -285,13 +420,17 @@
       window.addEventListener("keyup", function (e) { held.delete(e.code); });
 
       document.getElementById("simLrfBtn").addEventListener("click", function () {
-        const d = Math.hypot(state.target.x - state.x, state.target.z - state.z, state.alt);
-        if (d <= 220) {
-          state.targetsLocked += 1;
-          document.getElementById("simScoreVal").textContent = "ALVOS " + state.targetsLocked;
-          spawnTarget();
-        }
+        lockActiveTarget();
       });
+
+      const invBtn = document.getElementById("simInvertPitchBtn");
+      if (invBtn) {
+        invBtn.addEventListener("click", function () {
+          invertPitchAxis = !invertPitchAxis;
+          invBtn.textContent = invertPitchAxis ? "PITCH INV" : "PITCH NORM";
+          invBtn.classList.toggle("is-primary", invertPitchAxis);
+        });
+      }
 
       function persistCompletion() {
         const log = {
@@ -309,14 +448,29 @@
       }
 
       document.getElementById("simCompleteBtn").addEventListener("click", function () {
-        persistCompletion();
+        const log = persistCompletion();
+        if (isEmbedded && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "az:sim-completed", log: log }, "*");
+          window.parent.postMessage({ type: "az:sim-close" }, "*");
+          return;
+        }
         window.location.href = "../index.html";
       });
-      document.getElementById("simBackLink").addEventListener("click", function () {
+      document.getElementById("simBackLink").addEventListener("click", function (e) {
         persistCompletion();
+        if (isEmbedded && window.parent && window.parent !== window) {
+          e.preventDefault();
+          window.parent.postMessage({ type: "az:sim-close" }, "*");
+        }
       });
 
-      window.AzSimulator = { persistCompletion: persistCompletion, state: state };
+      window.AzSimulator = {
+        persistCompletion: persistCompletion,
+        stepInput: stepInput,
+        pollGamepadMode2: pollGamepadMode2,
+        lockActiveTarget: lockActiveTarget,
+        state: state
+      };
     })();
   </script>
 </body>

@@ -8,9 +8,15 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.IBinder;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import androidx.core.app.NotificationCompat;
+import java.util.Locale;
 
 public class AzimuteQthService extends Service {
     public static final String CHANNEL_ID = "azimute_qth_live";
@@ -53,20 +59,34 @@ public class AzimuteQthService extends Service {
 
         if (street == null || street.trim().isEmpty()) {
             street = "Sincronizando endereço via GPS...";
-        }
-        StringBuilder meta = new StringBuilder();
-        if (suburb != null && !suburb.trim().isEmpty()) {
-            meta.append(suburb.trim());
         } else {
-            meta.append("Patrulhamento tático");
+            street = street.trim();
         }
+        String suburbUpper = (suburb != null && !suburb.trim().isEmpty())
+            ? suburb.trim().toUpperCase(Locale.ROOT)
+            : "PATRULHAMENTO TATICO";
+
+        StringBuilder metaTail = new StringBuilder();
         if (unit != null && !unit.trim().isEmpty()) {
-            meta.append(" • ").append(unit.trim());
+            metaTail.append(unit.trim());
         }
         if (acc != null && !acc.trim().isEmpty()) {
-            meta.append(" (").append(acc.trim()).append(")");
+            if (metaTail.length() > 0) metaTail.append(" • ");
+            metaTail.append(acc.trim());
         }
-        String subText = meta.toString();
+        String subText = metaTail.length() > 0 ? (suburbUpper + " • " + metaTail) : ("BAIRRO " + suburbUpper);
+
+        SpannableStringBuilder bigBody = new SpannableStringBuilder();
+        String bigSubLine = "BAIRRO: " + suburbUpper + "\n";
+        bigBody.append(bigSubLine);
+        bigBody.setSpan(new StyleSpan(Typeface.BOLD), 0, bigSubLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        bigBody.setSpan(new RelativeSizeSpan(1.45f), 0, bigSubLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        bigBody.append(street);
+        if (metaTail.length() > 0) {
+            bigBody.append("\n").append(metaTail.toString());
+        }
+
+        String titleCompact = "BAIRRO " + suburbUpper + " • QTH: " + street;
 
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -77,9 +97,11 @@ public class AzimuteQthService extends Service {
 
         Notification notif = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(getApplicationInfo().icon)
-            .setContentTitle("QTH: " + street)
+            .setContentTitle(titleCompact)
             .setContentText(subText)
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(street + "\n" + subText))
+            .setStyle(new NotificationCompat.BigTextStyle()
+                .setBigContentTitle("BAIRRO " + suburbUpper)
+                .bigText(bigBody))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)

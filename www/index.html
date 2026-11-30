@@ -1574,6 +1574,42 @@
                 <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Aeronaves Remotamente Pilotadas</span>
             </div>
             <div id="rpasSubtabPainel" class="space-y-4">
+                <!-- SIMULADOR DE VOO 3D (CONTROLE USB • MODO DE PILOTAGEM 2) -->
+                <div id="rpasSim3dCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
+                    <button type="button" onclick="if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox();" id="btnToggleRpasSim3dBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-gold border border-[#C5A869]/45 shrink-0">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="13.5" r="1"/></svg>
+                            </div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
+                                    Simulador de Voo 3D
+                                </h3>
+                                <span id="rpasSimUsbStatusBadge" class="px-2 py-0.5 rounded bg-[#0D0D0D] text-[10px] font-mono font-bold text-[#C5A869] border border-[#C5A869]/40">USB MODO 2 PRONTO</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="lblRpasSim3dToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="iconRpasSim3dChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="rpasSim3dExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                            <p class="text-gray-300 font-mono leading-relaxed">
+                                <strong class="text-[#C5A869]">Modo 2 Padrao:</strong> Stick Esq (Subir/Descer + Girar) | Stick Dir (Frente/Tras + Lat.). Conecte controle via cabo OTG/USB.
+                            </p>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" id="rpasSimStartInlineBtn" onclick="if (typeof window.azLaunchEmbeddedSim3d === 'function') window.azLaunchEmbeddedSim3d();" class="px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] font-extrabold uppercase tracking-wide cursor-pointer">Iniciar Simulador</button>
+                                <a href="./sim/simulador.html" id="rpasSimFullscreenLink" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-extrabold uppercase tracking-wide">Tela Cheia</a>
+                            </div>
+                        </div>
+                        <div id="rpasSim3dFrameWrap" class="hidden rounded-xl overflow-hidden border border-[#C5A869]/60 bg-[#010101]" style="height:440px;">
+                            <iframe id="rpasSim3dFrame" title="Simulador 3D RPAS M3E (USB Modo 2)" data-src="./sim/simulador.html?embed=1" class="w-full h-full border-0" allow="gamepad *; fullscreen"></iframe>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 1º CAIXA DE SELEÇÃO DE RPA (COM ABA EXPANSÍVEL "ESPECIFICAÇÕES" INTEGRADA) -->
                 <div id="rpasFleetSelectorCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
                     <button type="button" onclick="toggleRpasFleetSelectorBox()" id="btnToggleRpasFleetSelectorBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
@@ -2664,231 +2700,140 @@
                             </div>
                         </div>
 
-                        <!-- ILUSTRAÇÃO VETORIAL (SVG) DE ALTA LEGIBILIDADE PARA O POLICIAL MILITAR -->
-                        <div class="bg-[#121316] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg viewBox="0 0 1100 800"class="w-full min-w-[820px] h-auto select-none font-sans">
+                        <!-- CROQUI ARQUITETÔNICO LIMPO (SEM SOBREPOSIÇÃO E 100% HORIZONTAL) -->
+                        <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
+                            <svg id="svgMapaMineirao" viewBox="0 0 1100 820" class="w-full min-w-[780px] h-auto select-none font-sans">
                                 <defs>
-                                    <!-- Gradiente do Gramado -->
-                                    <linearGradient id="pitchGrad"x1="0%"y1="0%"x2="100%"y2="0%">
-                                        <stop offset="0%"stop-color="#14532d"/>
-                                        <stop offset="25%"stop-color="#166534"/>
-                                        <stop offset="50%"stop-color="#14532d"/>
-                                        <stop offset="75%"stop-color="#166534"/>
-                                        <stop offset="100%"stop-color="#14532d"/>
+                                    <linearGradient id="pitchGradMin" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#14532d"/>
+                                        <stop offset="50%" stop-color="#166534"/>
+                                        <stop offset="100%" stop-color="#14532d"/>
                                     </linearGradient>
-                                    <!-- Sombra da Estrutura do Mineirão -->
-                                    <filter id="dropShadow"x="-10%"y="-10%"width="120%"height="120%">
-                                        <feDropShadow dx="0"dy="6"stdDeviation="8"flood-color="#000000"flood-opacity="0.65"/>
-                                    </filter>
+                                    <marker id="minArrowMand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+                                    </marker>
+                                    <marker id="minArrowVis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+                                    </marker>
                                 </defs>
+                                <rect x="0" y="0" width="1100" height="820" rx="14" fill="#0B0D12"/>
 
-                                <!-- Fundo Geral -->
-                                <rect x="0"y="0"width="1100"height="800"rx="14"fill="#0f1115"/>
-
-                                <!-- Rosa dos Ventos (Norte / Sul / Leste / Oeste) -->
-                                <g transform="translate(65, 70)">
-                                    <circle cx="0"cy="0"r="32"fill="#181b20"stroke="#C2B280"stroke-width="1.5"/>
-                                    <polygon points="0,-24 -7,0 7,0"fill="#C2B280"/>
-                                    <polygon points="0,24 -7,0 7,0"fill="#4b5563"/>
-                                    <text x="0"y="-36"fill="#C2B280"font-size="11"font-weight="800"text-anchor="middle">NORTE</text>
-                                    <text x="0"y="45"fill="#9ca3af"font-size="10"font-weight="800"text-anchor="middle">SUL</text>
-                                    <text x="-40"y="4"fill="#9ca3af"font-size="10"font-weight="800"text-anchor="end">OESTE</text>
-                                    <text x="40"y="4"fill="#9ca3af"font-size="10"font-weight="800"text-anchor="start">LESTE</text>
+                                <!-- Rosa dos Ventos compacta (canto superior direito) -->
+                                <g transform="translate(1038, 62)">
+                                    <circle cx="0" cy="0" r="24" fill="#14161D" stroke="#C5A869" stroke-width="1.5"/>
+                                    <polygon points="0,-17 -5,0 5,0" fill="#C5A869"/>
+                                    <polygon points="0,17 -5,0 5,0" fill="#4b5563"/>
+                                    <text x="0" y="-28" fill="#C5A869" font-size="10" font-weight="900" text-anchor="middle">NORTE</text>
+                                    <text x="0" y="34" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="middle">SUL</text>
+                                    <text x="-29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="end">O</text>
+                                    <text x="29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="start">L</text>
                                 </g>
 
-                                <!-- ================= VIAS E AVENIDAS DO ENTORNO (REALISTAS - OSM VERIFICADO) ================= -->
-                                <!-- AV. ANTÔNIO ABRAHÃO CARAM (NORTE - ESPLANADA NORTE & PAMPULHA) -->
-                                <path d="M 185 42 L 905 42 Q 995 42 995 140" fill="none" stroke="#252932" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 185 42 L 905 42 Q 995 42 995 140" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="12,10"/>
-                                <text x="580" y="47" fill="#f9fafb" font-size="14.5" font-weight="800" text-anchor="middle" letter-spacing="1.2">AV. ANTÔNIO ABRAHÃO CARAM (ESPLANADA NORTE • ANTÔNIO CARLOS)</text>
+                                <!-- PERÍMETRO VIÁRIO (4 BORDAS LIMPAS, TODAS HORIZONTAIS) -->
+                                <rect x="275" y="18" width="665" height="36" rx="8" fill="#1A1F2B" stroke="#475569" stroke-width="1.5"/>
+                                <text x="607" y="41" fill="#f8fafc" font-size="13" font-weight="900" text-anchor="middle">NORTE: AV. ANTÔNIO ABRAHÃO CARAM (ESPLANADA NORTE • BILHETERIA NORTE)</text>
 
-                                <!-- AV. REI PELÉ (CONTORNO LESTE • LIGAÇÃO CARLOS LUZ <-> ABRAHÃO CARAM) -->
-                                <path d="M 995 140 L 995 620" fill="none" stroke="#252932" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 995 140 L 995 620" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="12,10"/>
-                                <text x="995" y="385" fill="#f9fafb" font-size="14.5" font-weight="800" text-anchor="middle" transform="rotate(90, 995, 385)" letter-spacing="1.2">AV. REI PELÉ (CONTORNO LESTE • ACESSO G1 SUL)</text>
+                                <rect x="255" y="766" width="600" height="36" rx="8" fill="#172554" stroke="#60a5fa" stroke-width="1.5"/>
+                                <text x="555" y="789" fill="#bfdbfe" font-size="13" font-weight="900" text-anchor="middle">SUL: AV. PRES. CARLOS LUZ (CATALÃO) &amp; ESPLANADA SUL (MANDANTE CRUZEIRO)</text>
 
-                                <!-- AV. CHAFFIR FERREIRA & GINÁSIO MINEIRINHO (NOROESTE - ACESSO VISITANTE) -->
-                                <g transform="translate(132, 68)" filter="url(#dropShadow)">
-                                    <rect x="0" y="0" width="166" height="84" rx="12" fill="#271c15" stroke="#f59e0b" stroke-width="2.5"/>
-                                    <circle cx="83" cy="42" r="30" fill="#1c140d" stroke="#d97706" stroke-width="1.5" stroke-dasharray="4,3"/>
-                                    <text x="83" y="23" fill="#fbbf24" font-size="11.5" font-weight="800" text-anchor="middle">GINÁSIO MINEIRINHO</text>
-                                    <text x="83" y="44" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle">PORTÃO 03 (VISITANTE)</text>
-                                    <text x="83" y="63" fill="#fde68a" font-size="9.5" font-weight="700" text-anchor="middle">Av. Chaffir Ferreira (Noroeste)</text>
-                                </g>
+                                <!-- Esplanada Base -->
+                                <ellipse cx="555" cy="410" rx="255" ry="205" fill="#161922" stroke="#C5A869" stroke-width="2" stroke-dasharray="8,6"/>
 
-                                <!-- AV. CORONEL OSCAR PASCHOAL (OESTE - DIVISA UFMG / CEU) -->
-                                <path d="M 75 180 L 75 625" fill="none" stroke="#252932" stroke-width="44" stroke-linecap="round"/>
-                                <path d="M 75 180 L 75 625" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="10,10"/>
-                                <text x="75" y="400" fill="#e5e7eb" font-size="13.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 75, 400)" letter-spacing="1">AV. CEL. OSCAR PASCHOAL (OESTE • DIVISA UFMG / CEU)</text>
+                                <!-- FLUXOS DE TORCIDA CLAROS -->
+                                <path d="M 190 120 L 295 215 L 365 258" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#minArrowVis)"/>
+                                <path d="M 555 760 L 555 628" fill="none" stroke="#60a5fa" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#minArrowMand)"/>
+                                <path d="M 555 58 L 555 182" fill="none" stroke="#60a5fa" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#minArrowMand)"/>
 
-                                <!-- AV. PRESIDENTE CARLOS LUZ / CATALÃO (SUL / SUDOESTE) -->
-                                <path d="M 85 655 L 535 745" fill="none" stroke="#1e293b" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 85 655 L 535 745" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="10,10"/>
-                                <text x="305" y="707" fill="#93c5fd" font-size="14" font-weight="800" text-anchor="middle" transform="rotate(11.3, 305, 707)" letter-spacing="1">AV. PRES. CARLOS LUZ (CATALÃO)</text>
+                                <!-- ANEL PRINCIPAL DO MINEIRÃO (4 SETORES SEPARADOS COM FOLGA) -->
+                                <ellipse cx="555" cy="410" rx="215" ry="172" fill="#0F1218" stroke="#475569" stroke-width="3"/>
 
-                                <!-- AV. REI PELÉ / LIGAÇÃO CARLOS LUZ <-> ESPLANADA SUL (SUDESTE / SUL) -->
-                                <path d="M 535 745 L 980 655" fill="none" stroke="#1e293b" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 535 745 L 980 655" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="10,10"/>
-                                <text x="760" y="707" fill="#93c5fd" font-size="14" font-weight="800" text-anchor="middle" transform="rotate(-11.4, 760, 707)" letter-spacing="1">ESPLANADA SUL • AV. REI PELÉ / OSCAR PASCHOAL</text>
+                                <!-- Setor Laranja Norte -->
+                                <path d="M 412 276 Q 555 196 698 276 L 664 316 Q 555 252 446 316 Z" fill="#ea580c" stroke="#0B0D12" stroke-width="3"/>
+                                <text x="555" y="255" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle">SETOR LARANJA (NORTE)</text>
 
-                                <!-- ================= ESPLANADA DO MINEIRÃO (PLATAFORMA REALISTA 80.000m²) ================= -->
-                                <path d="M 245 140 C 370 90, 690 90, 815 145 C 910 215, 920 545, 815 620 C 690 675, 370 675, 245 620 C 145 545, 145 215, 245 140 Z" fill="#1e222a" stroke="#C2B280" stroke-width="3" filter="url(#dropShadow)"/>
-                                <path d="M 260 155 C 375 110, 685 110, 800 160 C 888 225, 895 535, 800 605 C 685 655, 375 655, 260 605 C 165 535, 165 225, 260 155 Z" fill="none" stroke="#374151" stroke-width="1.5" stroke-dasharray="6,6"/>
+                                <!-- Setor Amarelo Sul -->
+                                <path d="M 412 544 Q 555 624 698 544 L 664 504 Q 555 568 446 504 Z" fill="#eab308" stroke="#0B0D12" stroke-width="3"/>
+                                <text x="555" y="575" fill="#010101" font-size="13" font-weight="900" text-anchor="middle">SETOR AMARELO (SUL)</text>
 
-                                <!-- ESCADARIAS / RAMPAS DE ACESSO EXTERNO NORTE E SUL -->
-                                <!-- Escadaria / Portão Externo Norte (Abrahão Caram) -->
-                                <g transform="translate(530, 92)">
-                                    <rect x="-145" y="-16" width="290" height="34" rx="6" fill="#172554" stroke="#3b82f6" stroke-width="2"/>
-                                    <text x="0" y="5" fill="#93c5fd" font-size="11.5" font-weight="800" text-anchor="middle">PORTÕES EXTERNOS • ESPLANADA NORTE (ABRAHÃO CARAM)</text>
-                                </g>
+                                <!-- Setor Roxo Oeste (Visitante NW + Mandante SW) -->
+                                <path d="M 402 286 Q 326 346 332 406 L 382 406 Q 380 358 438 324 Z" fill="#6b21a8" stroke="#f59e0b" stroke-width="2.5"/>
+                                <path d="M 332 414 Q 326 474 402 534 L 438 496 Q 380 462 382 414 Z" fill="#7e22ce" stroke="#0B0D12" stroke-width="2.5"/>
+                                <text x="382" y="366" fill="#fde68a" font-size="10.5" font-weight="900" text-anchor="middle">ROXO</text>
+                                <text x="382" y="379" fill="#fde68a" font-size="9" font-weight="800" text-anchor="middle">VIS.</text>
+                                <text x="382" y="454" fill="#ffffff" font-size="10.5" font-weight="900" text-anchor="middle">ROXO</text>
+                                <text x="382" y="467" fill="#bfdbfe" font-size="9" font-weight="800" text-anchor="middle">MAND.</text>
 
-                                <!-- Escadaria / Portão Externo Sul (Carlos Luz / Rei Pelé) -->
-                                <g transform="translate(530, 656)">
-                                    <rect x="-165" y="-17" width="330" height="34" rx="6" fill="#172554" stroke="#3b82f6" stroke-width="2"/>
-                                    <text x="0" y="5" fill="#93c5fd" font-size="11.5" font-weight="800" text-anchor="middle">PORTÕES EXTERNOS • ESPLANADA SUL (ACESSO CRUZEIRO)</text>
-                                </g>
+                                <!-- Setor Vermelho Leste -->
+                                <path d="M 708 286 Q 788 410 708 534 L 672 496 Q 730 410 672 324 Z" fill="#dc2626" stroke="#0B0D12" stroke-width="3"/>
+                                <text x="726" y="406" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">VERMELHO</text>
+                                <text x="726" y="422" fill="#fee2e2" font-size="9.5" font-weight="800" text-anchor="middle">(SICOOB)</text>
 
-                                <!-- ESTACIONAMENTOS G1 (NORTE E SUL), G2 E G3 -->
-                                <g transform="translate(795, 145)">
-                                    <rect x="-68" y="-22" width="136" height="44" rx="7" fill="#24231f" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-3" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle">ESTAC. G1 NORTE</text>
-                                    <text x="0" y="12" fill="#d1d5db" font-size="9" font-weight="600" text-anchor="middle">Coberto • Av. Abrahão Caram</text>
-                                </g>
+                                <!-- GRAMADO CENTRAL NORTE-SUL -->
+                                <rect x="492" y="330" width="126" height="160" rx="5" fill="url(#pitchGradMin)" stroke="#ffffff" stroke-width="2"/>
+                                <line x1="492" y1="410" x2="618" y2="410" stroke="#ffffff" stroke-width="1.5"/>
+                                <circle cx="555" cy="410" r="20" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+                                <rect x="525" y="330" width="60" height="22" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+                                <rect x="525" y="468" width="60" height="22" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+                                <text x="555" y="414" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle" opacity="0.85">MINEIRÃO</text>
 
-                                <g transform="translate(815, 595)">
-                                    <rect x="-68" y="-22" width="136" height="44" rx="7" fill="#24231f" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-3" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle">ESTAC. G1 SUL</text>
-                                    <text x="0" y="12" fill="#d1d5db" font-size="9" font-weight="600" text-anchor="middle">Coberto • Av. Rei Pelé / Sul</text>
-                                </g>
+                                <!-- PILULAS LIMPAS DOS 6 PORTÕES + HALL (ZERO SOBREPOSIÇÃO) -->
+                                <!-- Portão E (Norte) -->
+                                <rect x="475" y="182" width="160" height="34" rx="8" fill="#c2410c" stroke="#60a5fa" stroke-width="2"/>
+                                <text x="555" y="203" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">PORTÃO E • LARANJA</text>
 
-                                <g transform="translate(155, 295)">
-                                    <rect x="-48" y="-22" width="96" height="44" rx="7" fill="#24231f" stroke="#9ca3af" stroke-width="1.5"/>
-                                    <text x="0" y="-3" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">ESTAC. G2</text>
-                                    <text x="0" y="12" fill="#9ca3af" font-size="9" text-anchor="middle">Av. Oscar Paschoal</text>
-                                </g>
+                                <!-- Portão C (Sul) -->
+                                <rect x="475" y="604" width="160" height="34" rx="8" fill="#ca8a04" stroke="#60a5fa" stroke-width="2"/>
+                                <text x="555" y="625" fill="#010101" font-size="12" font-weight="900" text-anchor="middle">PORTÃO C • AMARELO</text>
 
-                                <g transform="translate(155, 485)">
-                                    <rect x="-48" y="-22" width="96" height="44" rx="7" fill="#24231f" stroke="#9ca3af" stroke-width="1.5"/>
-                                    <text x="0" y="-3" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">ESTAC. G3</text>
-                                    <text x="0" y="12" fill="#9ca3af" font-size="9" text-anchor="middle">Av. Oscar Paschoal / Sul</text>
-                                </g>
+                                <!-- COLUNA ESQUERDA (OESTE • 100% LEGÍVEL COM LINHAS-GUIA) -->
+                                <rect x="20" y="26" width="235" height="90" rx="10" fill="#271c15" stroke="#f59e0b" stroke-width="2.5"/>
+                                <text x="137" y="49" fill="#fbbf24" font-size="12" font-weight="900" text-anchor="middle">GINÁSIO MINEIRINHO (NW)</text>
+                                <text x="137" y="69" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">Portão 03 -> Corredor Gradis</text>
+                                <text x="137" y="88" fill="#fde68a" font-size="10" font-weight="700" text-anchor="middle">Av. Chaffir Ferreira (Visitante)</text>
 
-                                <!-- PONTOS DE APOIO NA ESPLANADA (BILHETERIAS, POSTO MÉDICO E JECRIM/PMMG) -->
-                                <g transform="translate(650, 140)">
-                                    <rect x="-55" y="-14" width="110" height="28" rx="5" fill="#1f2937" stroke="#60a5fa" stroke-width="1.2"/>
-                                    <text x="0" y="4" fill="#bfdbfe" font-size="9.5" font-weight="700" text-anchor="middle">BILHETERIA NORTE</text>
-                                </g>
-                                <g transform="translate(360, 610)">
-                                    <rect x="-55" y="-14" width="110" height="28" rx="5" fill="#1f2937" stroke="#60a5fa" stroke-width="1.2"/>
-                                    <text x="0" y="4" fill="#bfdbfe" font-size="9.5" font-weight="700" text-anchor="middle">BILHETERIA SUL</text>
-                                </g>
-                                <g transform="translate(855, 385)">
-                                    <rect x="-54" y="-18" width="108" height="36" rx="5" fill="#18181b" stroke="#ef4444" stroke-width="1.5"/>
-                                    <text x="0" y="-2" fill="#fca5a5" font-size="9.5" font-weight="800" text-anchor="middle">POSTO MÉDICO</text>
-                                    <text x="0" y="10" fill="#d1d5db" font-size="8.5" text-anchor="middle">JECRIM / PMMG</text>
-                                </g>
+                                <line x1="255" y1="265" x2="365" y2="292" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5,3"/>
+                                <rect x="20" y="232" width="235" height="58" rx="9" fill="#581c87" stroke="#f59e0b" stroke-width="2.5"/>
+                                <text x="137" y="256" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">PORTÃO A • ROXO VISITANTE</text>
+                                <text x="137" y="275" fill="#fde68a" font-size="10" font-weight="800" text-anchor="middle">Entrada Isolada Superior</text>
 
-                                <!-- ================= ANEL MONUMENTAL DO MINEIRÃO (88 PÓRTICOS & ARQUIBANCADAS) ================= -->
-                                <ellipse cx="530" cy="380" rx="260" ry="205" fill="#111317" stroke="#4b5563" stroke-width="4" filter="url(#dropShadow)"/>
+                                <line x1="255" y1="358" x2="335" y2="410" stroke="#c084fc" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="20" y="328" width="235" height="58" rx="9" fill="#1F1630" stroke="#c084fc" stroke-width="2"/>
+                                <text x="137" y="352" fill="#e9d5ff" font-size="11.5" font-weight="900" text-anchor="middle">HALL PRINCIPAL (OESTE)</text>
+                                <text x="137" y="370" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">98 Camarotes • VIP • Imprensa</text>
 
-                                <!-- SETOR LARANJA (NORTE - PORTÃO E) - SUPERIOR E INFERIOR -->
-                                <path d="M 355 232 Q 530 142 705 232 L 675 268 Q 530 195 385 268 Z" fill="#ea580c" stroke="#111317" stroke-width="2.5"/>
-                                <path d="M 388 272 Q 530 202 672 272 L 642 305 Q 530 250 418 305 Z" fill="#fb923c" stroke="#111317" stroke-width="2"/>
-                                <text x="530" y="218" fill="#ffffff" font-size="13" font-weight="800" text-anchor="middle">SETOR LARANJA SUPERIOR</text>
-                                <text x="530" y="262" fill="#111317" font-size="11" font-weight="800" text-anchor="middle">LARANJA INFERIOR (Mandante)</text>
+                                <line x1="255" y1="455" x2="365" y2="475" stroke="#60a5fa" stroke-width="2" stroke-dasharray="4,3"/>
+                                <rect x="20" y="424" width="235" height="58" rx="9" fill="#6b21a8" stroke="#60a5fa" stroke-width="2"/>
+                                <text x="137" y="448" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">PORTÃO B • ROXO MANDANTE</text>
+                                <text x="137" y="466" fill="#bfdbfe" font-size="10" font-weight="700" text-anchor="middle">Roxo Inf./Sup. Cruzeiro</text>
 
-                                <!-- SETOR AMARELO (SUL - PORTÃO C) - SUPERIOR E INFERIOR -->
-                                <path d="M 355 528 Q 530 618 705 528 L 675 492 Q 530 565 385 492 Z" fill="#eab308" stroke="#111317" stroke-width="2.5"/>
-                                <path d="M 388 488 Q 530 558 672 488 L 642 455 Q 530 510 418 455 Z" fill="#facc15" stroke="#111317" stroke-width="2"/>
-                                <text x="530" y="548" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">SETOR AMARELO SUPERIOR</text>
-                                <text x="530" y="505" fill="#111317" font-size="11" font-weight="800" text-anchor="middle">AMARELO INFERIOR (Mandante)</text>
+                                <rect x="20" y="520" width="235" height="90" rx="9" fill="#181b24" stroke="#6b7280" stroke-width="1.5"/>
+                                <text x="137" y="544" fill="#f3f4f6" font-size="11" font-weight="900" text-anchor="middle">VIA OESTE: OSCAR PASCHOAL</text>
+                                <text x="137" y="564" fill="#9ca3af" font-size="10" font-weight="700" text-anchor="middle">Divisa UFMG / CEU</text>
+                                <text x="137" y="586" fill="#C5A869" font-size="10.5" font-weight="800" text-anchor="middle">Estac. G2 e G3 (Oeste/Sul)</text>
 
-                                <!-- SETOR ROXO (OESTE - PORTÕES A & B + CAMAROTES) - SUPERIOR E INFERIOR -->
-                                <path d="M 348 238 Q 262 305 270 378 L 315 378 Q 312 318 380 272 Z" fill="#6b21a8" stroke="#f59e0b" stroke-width="2.5"/>
-                                <path d="M 270 382 Q 262 455 348 522 L 380 488 Q 312 442 315 382 Z" fill="#7e22ce" stroke="#111317" stroke-width="2.5"/>
-                                <path d="M 384 276 Q 318 380 384 484 L 415 450 Q 362 380 415 310 Z" fill="#a855f7" stroke="#111317" stroke-width="2"/>
-                                <text x="305" y="330" fill="#fde68a" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-72, 305, 330)">ROXO SUP. VISITANTE</text>
-                                <text x="305" y="435" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(72, 305, 435)">ROXO SUP. MANDANTE</text>
-                                <text x="372" y="380" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 372, 380)">ROXO INFERIOR &amp; CAMAROTES</text>
+                                <!-- COLUNA DIREITA (LESTE • 100% LEGÍVEL COM LINHAS-GUIA) -->
+                                <rect x="850" y="135" width="230" height="60" rx="9" fill="#1e222a" stroke="#C5A869" stroke-width="2"/>
+                                <text x="965" y="160" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">ESTAC. G1 NORTE</text>
+                                <text x="965" y="178" fill="#d1d5db" font-size="10" text-anchor="middle">Coberto • Av. Abrahão Caram</text>
 
-                                <!-- SETOR VERMELHO / SICOOB (LESTE - PORTÕES D & F) - SUPERIOR E INFERIOR -->
-                                <path d="M 712 238 Q 798 380 712 522 L 680 488 Q 748 380 680 272 Z" fill="#dc2626" stroke="#111317" stroke-width="2.5"/>
-                                <path d="M 676 276 Q 742 380 676 484 L 645 450 Q 698 380 645 310 Z" fill="#ef4444" stroke="#111317" stroke-width="2"/>
-                                <text x="752" y="380" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle" transform="rotate(90, 752, 380)">SETOR VERMELHO (SICOOB) SUP.</text>
-                                <text x="692" y="380" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(90, 692, 380)">VERMELHO INFERIOR (Mandante)</text>
+                                <line x1="726" y1="305" x2="850" y2="275" stroke="#60a5fa" stroke-width="2" stroke-dasharray="4,3"/>
+                                <rect x="850" y="242" width="230" height="58" rx="9" fill="#b91c1c" stroke="#60a5fa" stroke-width="2"/>
+                                <text x="965" y="266" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">PORTÃO F • VERMELHO NORTE</text>
+                                <text x="965" y="284" fill="#bfdbfe" font-size="10" font-weight="700" text-anchor="middle">Sicoob / Vermelho Mandante</text>
 
-                                <!-- PÓRTICOS ESTRUTURAIS EXTERNOS -->
-                                <ellipse cx="530" cy="380" rx="262" ry="207" fill="none" stroke="#9ca3af" stroke-width="8" stroke-dasharray="4,10" opacity="0.65"/>
+                                <rect x="850" y="346" width="230" height="72" rx="9" fill="#18181b" stroke="#ef4444" stroke-width="1.8"/>
+                                <text x="965" y="370" fill="#fca5a5" font-size="11" font-weight="900" text-anchor="middle">AV. REI PELÉ (CONTORNO LESTE)</text>
+                                <text x="965" y="390" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">Posto Médico • JECRIM • PMMG</text>
+                                <text x="965" y="406" fill="#9ca3af" font-size="9.5" text-anchor="middle">Ligação Carlos Luz &lt;-&gt; A. Caram</text>
 
-                                <!-- ================= GRAMADO ORIENTAÇÃO NORTE-SUL REAL (GOL NORTE LARANJA / GOL SUL AMARELO) ================= -->
-                                <ellipse cx="530" cy="380" rx="108" ry="118" fill="#181b20" stroke="#4b5563" stroke-width="2"/>
-                                <rect x="468" y="295" width="124" height="170" rx="4" fill="url(#pitchGrad)" stroke="#ffffff" stroke-width="2"/>
-                                <!-- Linha de Meio Campo (Leste-Oeste) & Círculo Central -->
-                                <line x1="468" y1="380" x2="592" y2="380" stroke="#ffffff" stroke-width="1.5" opacity="0.9"/>
-                                <circle cx="530" cy="380" r="20" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.9"/>
-                                <circle cx="530" cy="380" r="2.5" fill="#ffffff"/>
-                                <!-- Grandes Áreas (Gols Norte e Sul) -->
-                                <rect x="498" y="295" width="64" height="24" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.9"/>
-                                <rect x="498" y="441" width="64" height="24" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.9"/>
-                                <!-- Pequenas Áreas -->
-                                <rect x="513" y="295" width="34" height="10" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.9"/>
-                                <rect x="513" y="455" width="34" height="10" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.9"/>
-                                <text x="530" y="286" fill="#9ca3af" font-size="9" font-weight="700" text-anchor="middle">EIXO NORTE-SUL • COBERTURA ~30M (88 PÓRTICOS)</text>
+                                <line x1="726" y1="510" x2="850" y2="495" stroke="#60a5fa" stroke-width="2" stroke-dasharray="4,3"/>
+                                <rect x="850" y="466" width="230" height="58" rx="9" fill="#b91c1c" stroke="#60a5fa" stroke-width="2"/>
+                                <text x="965" y="490" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">PORTÃO D • VERMELHO SUL</text>
+                                <text x="965" y="508" fill="#bfdbfe" font-size="10" font-weight="700" text-anchor="middle">Sicoob Sul / Acesso PCD</text>
 
-                                <!-- ================= OS 6 PORTÕES INTERNOS (A, B, C, D, E, F) + HALL PRINCIPAL ================= -->
-                                <!-- PORTÃO E (NORTE - LARANJA) -->
-                                <g transform="translate(530, 162)" filter="url(#dropShadow)">
-                                    <rect x="-68" y="-18" width="136" height="34" rx="7" fill="#ea580c" stroke="#3b82f6" stroke-width="2.5"/>
-                                    <text x="0" y="-1" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO E (Norte)</text>
-                                    <text x="0" y="11" fill="#ffedd5" font-size="9" font-weight="700" text-anchor="middle">Setor Laranja • Esplanada Norte</text>
-                                </g>
-
-                                <!-- PORTÃO C (SUL - AMARELO) -->
-                                <g transform="translate(530, 595)" filter="url(#dropShadow)">
-                                    <rect x="-68" y="-18" width="136" height="34" rx="7" fill="#eab308" stroke="#3b82f6" stroke-width="2.5"/>
-                                    <text x="0" y="-1" fill="#000000" font-size="12" font-weight="800" text-anchor="middle">PORTÃO C (Sul)</text>
-                                    <text x="0" y="11" fill="#1f2937" font-size="9" font-weight="800" text-anchor="middle">Setor Amarelo • Esplanada Sul</text>
-                                </g>
-
-                                <!-- PORTÃO A (OESTE/NOROESTE - ROXO VISITANTE / NORTE) -->
-                                <g transform="translate(275, 250)" filter="url(#dropShadow)">
-                                    <rect x="-72" y="-20" width="144" height="40" rx="7" fill="#6b21a8" stroke="#f59e0b" stroke-width="3"/>
-                                    <text x="0" y="-3" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO A</text>
-                                    <text x="0" y="11" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">ROXO VISITANTE (ISOLADO)</text>
-                                </g>
-
-                                <!-- HALL PRINCIPAL (OESTE - ACESSO CAMAROTES / IMPRENSA / VIP) -->
-                                <g transform="translate(238, 380)" filter="url(#dropShadow)">
-                                    <rect x="-72" y="-22" width="144" height="44" rx="7" fill="#3b0764" stroke="#c084fc" stroke-width="2.5"/>
-                                    <text x="0" y="-4" fill="#f3e8ff" font-size="11.5" font-weight="800" text-anchor="middle">HALL PRINCIPAL (OESTE)</text>
-                                    <text x="0" y="11" fill="#fbbf24" font-size="9.5" font-weight="800" text-anchor="middle">98 Camarotes • Tribuna VIP</text>
-                                </g>
-
-                                <!-- PORTÃO B (OESTE/SUDOESTE - ROXO MANDANTE) -->
-                                <g transform="translate(275, 505)" filter="url(#dropShadow)">
-                                    <rect x="-68" y="-19" width="136" height="38" rx="7" fill="#7e22ce" stroke="#3b82f6" stroke-width="2.5"/>
-                                    <text x="0" y="-2" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO B</text>
-                                    <text x="0" y="11" fill="#93c5fd" font-size="9.5" font-weight="800" text-anchor="middle">Roxo Inf./Sup. Mandante</text>
-                                </g>
-
-                                <!-- PORTÃO F (NORDESTE - VERMELHO / SICOOB NORTE) -->
-                                <g transform="translate(780, 265)" filter="url(#dropShadow)">
-                                    <rect x="-68" y="-19" width="136" height="38" rx="7" fill="#dc2626" stroke="#3b82f6" stroke-width="2.5"/>
-                                    <text x="0" y="-2" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO F</text>
-                                    <text x="0" y="11" fill="#93c5fd" font-size="9.5" font-weight="800" text-anchor="middle">Vermelho/Sicoob (Norte)</text>
-                                </g>
-
-                                <!-- PORTÃO D (SUDESTE - VERMELHO / SICOOB SUL / PCD) -->
-                                <g transform="translate(780, 495)" filter="url(#dropShadow)">
-                                    <rect x="-68" y="-19" width="136" height="38" rx="7" fill="#dc2626" stroke="#3b82f6" stroke-width="2.5"/>
-                                    <text x="0" y="-2" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO D</text>
-                                    <text x="0" y="11" fill="#93c5fd" font-size="9.5" font-weight="800" text-anchor="middle">Vermelho/Sicoob (Sul/PCD)</text>
-                                </g>
-
-                                <!-- ================= ROTA TRACEJADA ISOLADA DA TORCIDA VISITANTE (MINEIRINHO NW -> PORTÃO A) ================= -->
-                                <path d="M 215 152 L 215 198 Q 215 218 242 228" fill="none" stroke="#f59e0b" stroke-width="5" stroke-dasharray="9,5"/>
-                                <rect x="115" y="162" width="196" height="24" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.5"/>
-                                <text x="213" y="178" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">VIA ISOLADA VISITANTE (GRADIS)</text>
+                                <rect x="850" y="572" width="230" height="60" rx="9" fill="#1e222a" stroke="#C5A869" stroke-width="2"/>
+                                <text x="965" y="597" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">ESTAC. G1 SUL &amp; BILHETERIA SUL</text>
+                                <text x="965" y="615" fill="#d1d5db" font-size="10" text-anchor="middle">Av. Rei Pelé / Carlos Luz</text>
                             </svg>
                         </div>
 
@@ -3574,116 +3519,120 @@
                             </div>
                         </div>
 
-                        <!-- ILUSTRAÇÃO VETORIAL (SVG) DA ARENA MRV (OESTE/LESTE CORRIGIDOS VIA OSM) -->
-                        <div class="bg-[#121316] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg viewBox="0 0 1100 780" class="w-full min-w-[820px] h-auto select-none font-sans">
-                                <rect x="0" y="0" width="1100" height="780" rx="14" fill="#0f1115"/>
+                        <!-- CROQUI ARQUITETÔNICO LIMPO DA ARENA MRV (OESTE/LESTE CORRIGIDOS VIA OSM) -->
+                        <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
+                            <svg id="svgMapaArenaMrv" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans">
+                                <defs>
+                                    <marker id="mrvArrowMand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff"/>
+                                    </marker>
+                                    <marker id="mrvArrowVis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+                                    </marker>
+                                </defs>
+                                <rect x="0" y="0" width="1100" height="800" rx="14" fill="#0B0D12"/>
 
                                 <!-- Rosa dos Ventos -->
-                                <g transform="translate(65, 70)">
-                                    <circle cx="0" cy="0" r="30" fill="#181b20" stroke="#C2B280" stroke-width="1.5"/>
-                                    <polygon points="0,-22 -6,0 6,0" fill="#C2B280"/>
-                                    <polygon points="0,22 -6,0 6,0" fill="#4b5563"/>
-                                    <text x="0" y="-34" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle">NORTE</text>
-                                    <text x="0" y="44" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="middle">SUL</text>
-                                    <text x="-36" y="4" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="end">OESTE</text>
-                                    <text x="36" y="4" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="start">LESTE</text>
+                                <g transform="translate(1038, 62)">
+                                    <circle cx="0" cy="0" r="24" fill="#14161D" stroke="#C5A869" stroke-width="1.5"/>
+                                    <polygon points="0,-17 -5,0 5,0" fill="#C5A869"/>
+                                    <polygon points="0,17 -5,0 5,0" fill="#4b5563"/>
+                                    <text x="0" y="-28" fill="#C5A869" font-size="10" font-weight="900" text-anchor="middle">NORTE</text>
+                                    <text x="0" y="34" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="middle">SUL</text>
+                                    <text x="-29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="end">O</text>
+                                    <text x="29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="start">L</text>
                                 </g>
 
-                                <!-- VIAS DO ENTORNO -->
-                                <!-- NORTE: RUA MARGARIDA ASSIS FONSECA / AV. CÍCERO IDELFONSO / EMERENCIANA CAMARGOS (ROTA VISITANTE) -->
-                                <path d="M 160 45 L 920 45" fill="none" stroke="#271c15" stroke-width="44" stroke-linecap="round"/>
-                                <path d="M 160 45 L 920 45" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="10,8"/>
-                                <text x="540" y="50" fill="#fde68a" font-size="14" font-weight="800" text-anchor="middle" letter-spacing="1">RUA MARGARIDA ASSIS FONSECA • CHEGADA VISITANTE (BR-040 / R. EMERENCIANA CAMARGOS)</text>
+                                <!-- VIAS EXTERNAS HORIZONTAIS -->
+                                <rect x="150" y="18" width="800" height="36" rx="8" fill="#271c15" stroke="#f59e0b" stroke-width="1.8"/>
+                                <text x="550" y="41" fill="#fde68a" font-size="12.5" font-weight="900" text-anchor="middle">NORTE: RUA MARGARIDA ASSIS FONSECA • PORTARIA F VISITANTE (BR-040 / EMERENCIANA CAMARGOS)</text>
 
-                                <!-- OESTE: RUA CRISTINA MARIA DE ASSIS, 410 (PORTARIAS G e H • ESTAC. E1-E4) -->
-                                <path d="M 75 110 L 75 630" fill="none" stroke="#252932" stroke-width="44" stroke-linecap="round"/>
-                                <text x="75" y="370" fill="#ffffff" font-size="13.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 75, 370)" letter-spacing="1">RUA CRISTINA MARIA DE ASSIS, 410 (PORTARIAS G e H • ESTAC. E1–E4)</text>
+                                <rect x="150" y="746" width="800" height="36" rx="8" fill="#181b24" stroke="#ffffff" stroke-width="1.8"/>
+                                <text x="550" y="769" fill="#ffffff" font-size="12.5" font-weight="900" text-anchor="middle">SUL: VIA EXPRESSA DE BELO HORIZONTE • ACESSOS A &amp; B (ELEVADO DA MASSA / CONTAGEM)</text>
 
-                                <!-- LESTE: RUA WALFRIDO MENDES / RUA EVANGELINA PRATES (ACESSOS C, D, E) & ANEL RODOVIÁRIO -->
-                                <path d="M 1015 110 L 1015 630" fill="none" stroke="#252932" stroke-width="44" stroke-linecap="round"/>
-                                <text x="1015" y="370" fill="#e5e7eb" font-size="13" font-weight="800" text-anchor="middle" transform="rotate(90, 1015, 370)" letter-spacing="1">RUA WALFRIDO MENDES (ACESSOS C, D e E) • ANEL RODOVIÁRIO</text>
+                                <!-- Esplanada -->
+                                <rect x="285" y="135" width="530" height="530" rx="68" fill="#161922" stroke="#ffffff" stroke-width="2" stroke-dasharray="8,6"/>
 
-                                <!-- SUL: VIA EXPRESSA DE BELO HORIZONTE (ACESSOS A E B - PISTA REVERSÍVEL) -->
-                                <path d="M 100 725 L 990 725" fill="none" stroke="#1e293b" stroke-width="52" stroke-linecap="round"/>
-                                <path d="M 100 725 L 990 725" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="12,10"/>
-                                <text x="545" y="730" fill="#ffffff" font-size="14.5" font-weight="800" text-anchor="middle" letter-spacing="1.2">VIA EXPRESSA DE BELO HORIZONTE (ACESSOS A e B • PISTA REVERSÍVEL CONTAGEM)</text>
+                                <!-- FLUXOS CLAROS -->
+                                <path d="M 550 56 L 550 162" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#mrvArrowVis)"/>
+                                <path d="M 550 744 L 550 632" fill="none" stroke="#ffffff" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#mrvArrowMand)"/>
 
-                                <!-- ESPLANADA DA ARENA MRV -->
-                                <rect x="145" y="110" width="790" height="545" rx="65" fill="#1e222a" stroke="#ffffff" stroke-width="2.5"/>
+                                <!-- ANEL DA ARENA MRV -->
+                                <ellipse cx="550" cy="400" rx="220" ry="175" fill="#0F1218" stroke="#ffffff" stroke-width="3.5"/>
 
-                                <!-- PORTARIA F (NORTE - EXCLUSIVA VISITANTE) -->
-                                <g transform="translate(540, 98)">
-                                    <rect x="-165" y="-18" width="330" height="36" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="2.5"/>
-                                    <text x="0" y="5" fill="#fde68a" font-size="12" font-weight="800" text-anchor="middle">PORTARIA F (R. Margarida Fonseca) • ACESSO VISITANTE</text>
-                                </g>
+                                <!-- Setor Norte (Visitante P.19/20 + Brahma 4 / Arcelor 17) -->
+                                <path d="M 400 268 Q 550 184 700 268 L 664 312 Q 550 248 436 312 Z" fill="#374151" stroke="#f59e0b" stroke-width="2.5"/>
+                                <text x="550" y="242" fill="#fde68a" font-size="12" font-weight="900" text-anchor="middle">NORTE • VISITANTE (P. 19 e 20)</text>
+                                <text x="550" y="264" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle">Brahma P.4 • Arcelor P.17</text>
 
-                                <!-- ACESSOS A E B (SUL / SUDOESTE - ELEVADO DA MASSA / PRAÇA DO TORCEDOR) -->
-                                <g transform="translate(540, 658)">
-                                    <rect x="-185" y="-18" width="370" height="36" rx="6" fill="#18181b" stroke="#ffffff" stroke-width="2.5"/>
-                                    <text x="0" y="5" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">ACESSOS A &amp; B • ELEVADO DA MASSA / CONEXÃO ARENA MRV</text>
-                                </g>
+                                <!-- Setor Sul (Brahma Sul P.13 Sem Cadeiras + Inter Sul P.11/15) -->
+                                <path d="M 400 532 Q 550 616 700 532 L 664 488 Q 550 552 436 488 Z" fill="#e5e7eb" stroke="#0F1218" stroke-width="2.5"/>
+                                <text x="550" y="544" fill="#010101" font-size="12" font-weight="900" text-anchor="middle">SUL • BRAHMA (P. 13 SEM CADEIRAS)</text>
+                                <text x="550" y="566" fill="#1f2937" font-size="10.5" font-weight="800" text-anchor="middle">Inter Sul P. 11 e 15 (Acústica)</text>
 
-                                <!-- PORTARIAS G (IMPRENSA) E H (BILHETERIA / GNV) - LADO OESTE (RUA CRISTINA MARIA DE ASSIS) -->
-                                <g transform="translate(145, 255)">
-                                    <rect x="-24" y="-75" width="48" height="150" rx="6" fill="#18181b" stroke="#D4AF37" stroke-width="2"/>
-                                    <text x="0" y="4" fill="#D4AF37" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 0, 0)">PORTARIA G (IMPRENSA)</text>
-                                </g>
-                                <g transform="translate(145, 430)">
-                                    <rect x="-24" y="-75" width="48" height="150" rx="6" fill="#18181b" stroke="#ffffff" stroke-width="2"/>
-                                    <text x="0" y="4" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 0, 0)">PORTARIA H (BILHETERIA / GNV)</text>
-                                </g>
+                                <!-- Setor Oeste -->
+                                <path d="M 392 276 Q 312 400 392 524 L 430 482 Q 368 400 430 318 Z" fill="#27272a" stroke="#C5A869" stroke-width="2.5"/>
+                                <text x="372" y="395" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">OESTE</text>
+                                <text x="372" y="411" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle">VIP/Loja</text>
 
-                                <!-- ACESSOS C, D, E (LESTE / SUDESTE - RUA WALFRIDO MENDES) -->
-                                <g transform="translate(935, 390)">
-                                    <rect x="-24" y="-105" width="48" height="210" rx="6" fill="#18181b" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="4" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle" transform="rotate(90, 0, 0)">ACESSOS C (SERVIÇO), D (BRAHMA) &amp; E (ARCELOR)</text>
-                                </g>
+                                <!-- Setor Leste -->
+                                <path d="M 708 276 Q 788 400 708 524 L 670 482 Q 732 400 670 318 Z" fill="#3f3f46" stroke="#ffffff" stroke-width="2.5"/>
+                                <text x="728" y="395" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">LESTE</text>
+                                <text x="728" y="411" fill="#d1d5db" font-size="9.5" font-weight="800" text-anchor="middle">Massa/Inter</text>
 
-                                <!-- ANEL DA ARENA MRV (ESTÁDIO ALVINEGRO) -->
-                                <ellipse cx="540" cy="380" rx="255" ry="200" fill="#111317" stroke="#ffffff" stroke-width="4"/>
+                                <!-- GRAMADO SINTÉTICO NORTE-SUL -->
+                                <rect x="490" y="325" width="120" height="150" rx="4" fill="#15803d" stroke="#ffffff" stroke-width="2"/>
+                                <line x1="490" y1="400" x2="610" y2="400" stroke="#ffffff" stroke-width="1.5"/>
+                                <circle cx="550" cy="400" r="19" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+                                <rect x="522" y="325" width="56" height="20" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+                                <rect x="522" y="455" width="56" height="20" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+                                <text x="550" y="404" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle" opacity="0.9">ARENA MRV</text>
 
-                                <!-- SETOR NORTE (PORTÕES 4, 17 + VISITANTE 19 e 20) -->
-                                <path d="M 365 235 Q 540 145 715 235 L 675 285 Q 540 215 405 285 Z" fill="#374151" stroke="#f59e0b" stroke-width="2"/>
-                                <text x="540" y="216" fill="#fde68a" font-size="12" font-weight="800" text-anchor="middle">INTER NORTE VISITANTE (PORTÕES 19 e 20)</text>
-                                <text x="540" y="253" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">BRAHMA NORTE (PORTÃO 4) • ARCELOR NORTE (PORTÃO 17)</text>
+                                <!-- PORTÕES EXTERNOS NORTE / SUL -->
+                                <rect x="425" y="100" width="250" height="32" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="2"/>
+                                <text x="550" y="121" fill="#fde68a" font-size="11.5" font-weight="900" text-anchor="middle">PORTARIA F • VISITANTE (P. 19 e 20)</text>
 
-                                <!-- SETOR SUL (BRAHMA SUL SEM CADEIRAS P. 13 + INTER SUL P. 11 e 15 / ACÚSTICA ACM) -->
-                                <path d="M 365 525 Q 540 615 715 525 L 675 475 Q 540 545 405 475 Z" fill="#e5e7eb" stroke="#111317" stroke-width="2"/>
-                                <text x="540" y="544" fill="#000000" font-size="12" font-weight="800" text-anchor="middle">INTER SUL SUPERIOR (PORTÕES 11 e 15) • ACÚSTICA ACM</text>
-                                <text x="540" y="508" fill="#111317" font-size="11" font-weight="800" text-anchor="middle">BRAHMA SUL INFERIOR (PORTÃO 13 • SEM CADEIRAS)</text>
+                                <rect x="425" y="668" width="250" height="32" rx="8" fill="#18181b" stroke="#ffffff" stroke-width="2"/>
+                                <text x="550" y="689" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">ACESSOS A &amp; B • ELEVADO DA MASSA</text>
 
-                                <!-- SETOR OESTE (HALL OESTE, CAMAROTES, LOJA DO GALO, BRAHMA & INTER OESTE) -->
-                                <path d="M 358 242 Q 268 380 358 518 L 402 470 Q 332 380 402 290 Z" fill="#27272a" stroke="#C2B280" stroke-width="2"/>
-                                <text x="335" y="380" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle" transform="rotate(-90, 335, 380)">OESTE • HALL VIP (P. 1 e 2) • BRAHMA (P. 3 e 16) • INTER (P. 14)</text>
+                                <!-- COLUNA OESTE (RUA CRISTINA MARIA DE ASSIS, 410 • ZERO TEXTO GIRADO) -->
+                                <rect x="20" y="135" width="245" height="62" rx="9" fill="#181b24" stroke="#6b7280" stroke-width="1.5"/>
+                                <text x="142" y="160" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">VIA OESTE: CRISTINA M. DE ASSIS</text>
+                                <text x="142" y="180" fill="#9ca3af" font-size="10" text-anchor="middle">Nº 410 • Bairro Califórnia</text>
 
-                                <!-- SETOR LESTE (BRAHMA P. 7/10, INTER P. 5/6/12 & ARCELOR P. 8/9/18) -->
-                                <path d="M 722 242 Q 812 380 722 518 L 678 470 Q 748 380 678 290 Z" fill="#3f3f46" stroke="#ffffff" stroke-width="2"/>
-                                <text x="745" y="380" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle" transform="rotate(90, 745, 380)">LESTE • BRAHMA (P. 7, 10) • INTER (P. 5, 6, 12) • ARCELOR (P. 8, 9, 18)</text>
+                                <line x1="265" y1="262" x2="368" y2="310" stroke="#C5A869" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="20" y="232" width="245" height="58" rx="9" fill="#18181b" stroke="#C5A869" stroke-width="2"/>
+                                <text x="142" y="256" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">PORTARIA G • HALL VIP (P. 1 e 2)</text>
+                                <text x="142" y="274" fill="#d1d5db" font-size="10" text-anchor="middle">Imprensa • Portão 3 • Loja do Galo</text>
 
-                                <!-- GRAMADO SINTÉTICO ORIENTAÇÃO NORTE-SUL REAL (+72CM) -->
-                                <rect x="478" y="300" width="124" height="160" rx="4" fill="#15803d" stroke="#ffffff" stroke-width="2"/>
-                                <line x1="478" y1="380" x2="602" y2="380" stroke="#ffffff" stroke-width="1.5"/>
-                                <circle cx="540" cy="380" r="20" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-                                <rect x="508" y="300" width="64" height="22" fill="none" stroke="#ffffff" stroke-width="1.4"/>
-                                <rect x="508" y="438" width="64" height="22" fill="none" stroke="#ffffff" stroke-width="1.4"/>
-                                <text x="540" y="290" fill="#9ca3af" font-size="9" font-weight="700" text-anchor="middle">EIXO NORTE-SUL • GRAMADO SINTÉTICO (+72CM) • 112 CAMAROTES</text>
+                                <line x1="265" y1="368" x2="345" y2="395" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="20" y="338" width="245" height="58" rx="9" fill="#18181b" stroke="#ffffff" stroke-width="2"/>
+                                <text x="142" y="362" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">PORTARIA H • BILHETERIA / GNV</text>
+                                <text x="142" y="380" fill="#d1d5db" font-size="10" text-anchor="middle">Brahma P. 16 • Inter Oeste P. 14</text>
 
-                                <!-- DESTAQUES DOS PORTÕES NA ESPLANADA -->
-                                <g transform="translate(540, 152)">
-                                    <rect x="-85" y="-15" width="170" height="30" rx="6" fill="#451a03" stroke="#f59e0b" stroke-width="2"/>
-                                    <text x="0" y="4" fill="#fde68a" font-size="11" font-weight="800" text-anchor="middle">PORTÕES 19 &amp; 20 (VISITANTE)</text>
-                                </g>
-                                <g transform="translate(245, 290)">
-                                    <rect x="-62" y="-18" width="124" height="36" rx="6" fill="#18181b" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-2" fill="#C2B280" font-size="10.5" font-weight="800" text-anchor="middle">PORTÕES 1, 2 e 3</text>
-                                    <text x="0" y="10" fill="#d1d5db" font-size="8.5" text-anchor="middle">Hall Oeste &amp; Loja do Galo</text>
-                                </g>
-                                <g transform="translate(245, 575)">
-                                    <rect x="-82" y="-20" width="164" height="40" rx="6" fill="#24231f" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-3" fill="#C2B280" font-size="10.5" font-weight="800" text-anchor="middle">ESTACIONAMENTO E1–E4 (~2.300)</text>
-                                    <text x="0" y="11" fill="#d1d5db" font-size="8.5" text-anchor="middle">Lado Oeste • Reserva Super App</text>
-                                </g>
+                                <rect x="20" y="452" width="245" height="62" rx="9" fill="#24231f" stroke="#C5A869" stroke-width="2"/>
+                                <text x="142" y="478" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">ESTAC. E1–E4 (~2.300 VAGAS)</text>
+                                <text x="142" y="497" fill="#d1d5db" font-size="10" text-anchor="middle">Acesso Oeste • Reserva Super App</text>
+
+                                <!-- COLUNA LESTE (RUA WALFRIDO MENDES • ZERO TEXTO GIRADO) -->
+                                <rect x="835" y="135" width="245" height="62" rx="9" fill="#181b24" stroke="#6b7280" stroke-width="1.5"/>
+                                <text x="957" y="160" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">VIA LESTE: R. WALFRIDO MENDES</text>
+                                <text x="957" y="180" fill="#9ca3af" font-size="10" text-anchor="middle">Ligação Anel Rodoviário / Ev. Prates</text>
+
+                                <line x1="728" y1="315" x2="835" y2="265" stroke="#C5A869" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="835" y="232" width="245" height="60" rx="9" fill="#18181b" stroke="#C5A869" stroke-width="2"/>
+                                <text x="957" y="256" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">ACESSOS C &amp; D (LESTE / SERV.)</text>
+                                <text x="957" y="274" fill="#d1d5db" font-size="10" text-anchor="middle">Brahma Leste P. 7 e 10 • Posto PMMG</text>
+
+                                <line x1="750" y1="400" x2="835" y2="380" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="835" y="346" width="245" height="62" rx="9" fill="#18181b" stroke="#ffffff" stroke-width="2"/>
+                                <text x="957" y="370" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">ACESSO E • SETOR INTER LESTE</text>
+                                <text x="957" y="389" fill="#d1d5db" font-size="10" text-anchor="middle">Portões 5, 6 e 12 (Inter Leste)</text>
+
+                                <line x1="728" y1="488" x2="835" y2="478" stroke="#60a5fa" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="835" y="446" width="245" height="60" rx="9" fill="#18181b" stroke="#60a5fa" stroke-width="1.8"/>
+                                <text x="957" y="470" fill="#bfdbfe" font-size="11.5" font-weight="900" text-anchor="middle">ARCELOR MITTAL (LESTE SUP.)</text>
+                                <text x="957" y="489" fill="#d1d5db" font-size="10" text-anchor="middle">Portões 8, 9 e 18 • Postos Médicos</text>
                             </svg>
                         </div>
                     </div>
@@ -4255,127 +4204,136 @@
                             </div>
                         </div>
 
-                        <!-- ILUSTRAÇÃO VETORIAL (SVG) DA ARENA INDEPENDÊNCIA (ORIENTAÇÃO REAL LESTE-OESTE VIA OSM) -->
-                        <div class="bg-[#121316] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
-                            <svg viewBox="0 0 1100 780" class="w-full min-w-[820px] h-auto select-none font-sans">
-                                <rect x="0" y="0" width="1100" height="780" rx="14" fill="#0f1115"/>
+                        <!-- CROQUI ARQUITETÔNICO LIMPO DA ARENA INDEPENDÊNCIA (EM "U" LESTE-OESTE • 100% HORIZONTAL) -->
+                        <div class="bg-[#0A0B0E] p-3 sm:p-5 rounded-xl border border-pmmg-border overflow-x-auto">
+                            <svg id="svgMapaIndependencia" viewBox="0 0 1100 800" class="w-full min-w-[780px] h-auto select-none font-sans">
+                                <defs>
+                                    <marker id="indArrowMand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+                                    </marker>
+                                    <marker id="indArrowVis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                        <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+                                    </marker>
+                                </defs>
+                                <rect x="0" y="0" width="1100" height="800" rx="14" fill="#0B0D12"/>
 
                                 <!-- Rosa dos Ventos -->
-                                <g transform="translate(65, 70)">
-                                    <circle cx="0" cy="0" r="30" fill="#181b20" stroke="#C2B280" stroke-width="1.5"/>
-                                    <polygon points="0,-22 -6,0 6,0" fill="#C2B280"/>
-                                    <polygon points="0,22 -6,0 6,0" fill="#4b5563"/>
-                                    <text x="0" y="-34" fill="#C2B280" font-size="11" font-weight="800" text-anchor="middle">NORTE</text>
-                                    <text x="0" y="44" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="middle">SUL</text>
-                                    <text x="-36" y="4" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="end">OESTE</text>
-                                    <text x="36" y="4" fill="#9ca3af" font-size="10" font-weight="800" text-anchor="start">LESTE</text>
+                                <g transform="translate(1038, 62)">
+                                    <circle cx="0" cy="0" r="24" fill="#14161D" stroke="#C5A869" stroke-width="1.5"/>
+                                    <polygon points="0,-17 -5,0 5,0" fill="#C5A869"/>
+                                    <polygon points="0,17 -5,0 5,0" fill="#4b5563"/>
+                                    <text x="0" y="-28" fill="#C5A869" font-size="10" font-weight="900" text-anchor="middle">NORTE</text>
+                                    <text x="0" y="34" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="middle">SUL</text>
+                                    <text x="-29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="end">O</text>
+                                    <text x="29" y="3" fill="#9ca3af" font-size="9" font-weight="800" text-anchor="start">L</text>
                                 </g>
 
-                                <!-- ================= VIAS DO ENTORNO (REALISTAS - OSM VERIFICADO) ================= -->
-                                <!-- NORTE: RUA PITANGUI, 3230 (ACESSO PRINCIPAL MANDANTE AMÉRICA FC) -->
-                                <path d="M 150 55 L 940 55" fill="none" stroke="#064e3b" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 150 55 L 940 55" fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="10,8"/>
-                                <text x="545" y="60" fill="#a7f3d0" font-size="14" font-weight="800" text-anchor="middle" letter-spacing="1.2">RUA PITANGUI, 3230 • NORTE (MANDANTE AFC • BILHETERIA &amp; PORTÕES 03, 04 e 05)</text>
+                                <!-- VIAS PERIMETRAIS (TODAS HORIZONTAIS) -->
+                                <rect x="180" y="18" width="760" height="36" rx="8" fill="#064e3b" stroke="#10b981" stroke-width="1.8"/>
+                                <text x="560" y="41" fill="#a7f3d0" font-size="13" font-weight="900" text-anchor="middle">NORTE: RUA PITANGUI, 3230 • ACESSO PRINCIPAL MANDANTE AFC (PORTÕES 03, 04 e 05)</text>
 
-                                <!-- OESTE: RUA ALEXANDRE TOURINHO / R. DONA NANCY DE V. GOMES (ACESSO BLOCO MINAS) -->
-                                <path d="M 85 110 L 85 660" fill="none" stroke="#252932" stroke-width="44" stroke-linecap="round"/>
-                                <path d="M 85 110 L 85 660" fill="none" stroke="#C2B280" stroke-width="2" stroke-dasharray="10,8"/>
-                                <text x="85" y="385" fill="#f9fafb" font-size="13.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 85, 385)" letter-spacing="1">RUA ALEXANDRE TOURINHO • OESTE (BLOCO MINAS • PORTÕES 06, 07 e 09)</text>
+                                <rect x="180" y="746" width="760" height="36" rx="8" fill="#271c15" stroke="#f59e0b" stroke-width="1.8"/>
+                                <text x="560" y="769" fill="#fde68a" font-size="12.5" font-weight="900" text-anchor="middle">SUL: RUA ISMÊNIA TUNES • VISITANTE (P. 10 / P. 08 SW) • VIP (P. 01) • ESPECIAL (P. 02)</text>
 
-                                <!-- LESTE: AV. SILVIANO BRANDÃO / RUA SANTA CLARA (EIXO DELEGAÇÕES, VESTIÁRIOS & TELÃO) -->
-                                <path d="M 1010 110 L 1010 660" fill="none" stroke="#1e293b" stroke-width="48" stroke-linecap="round"/>
-                                <text x="1010" y="385" fill="#cbd5e1" font-size="13.5" font-weight="800" text-anchor="middle" transform="rotate(90, 1010, 385)" letter-spacing="1">AV. SILVIANO BRANDÃO • LESTE (EIXO VESTIÁRIOS &amp; ESTAÇÃO HORTO)</text>
+                                <!-- PERÍMETRO DO ESTÁDIO -->
+                                <rect x="275" y="132" width="540" height="536" rx="30" fill="#161922" stroke="#10b981" stroke-width="2.5"/>
 
-                                <!-- SUL: RUA ISMÊNIA TUNES (ACESSO VISITANTE PORTÃO 10/08 + VIP P. 01 + ESPECIAL P. 02) -->
-                                <path d="M 110 725 L 980 725" fill="none" stroke="#271c15" stroke-width="48" stroke-linecap="round"/>
-                                <path d="M 110 725 L 980 725" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="10,8"/>
-                                <text x="545" y="730" fill="#fde68a" font-size="14" font-weight="800" text-anchor="middle" letter-spacing="1.2">RUA ISMÊNIA TUNES • SUL (VISITANTE P. 10/08 • VIP P. 01 • ESPECIAL P. 02 • SENTIDO METRÔ HORTO)</text>
+                                <!-- FLUXOS CLAROS -->
+                                <path d="M 550 56 L 550 144" fill="none" stroke="#10b981" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#indArrowMand)"/>
+                                <path d="M 380 744 L 380 638" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="8,5" marker-end="url(#indArrowVis)"/>
 
-                                <!-- PERÍMETRO DO ESTÁDIO INDEPENDÊNCIA -->
-                                <rect x="175" y="105" width="755" height="565" rx="36" fill="#181b20" stroke="#10b981" stroke-width="3"/>
+                                <!-- ARQUIBANCADAS EM FORMATO "U" (LESTE ABERTO) -->
+                                <!-- 1. Bloco Pitangui (Norte) -->
+                                <path d="M 300 155 L 740 155 L 695 250 L 385 250 Z" fill="#047857" stroke="#34d399" stroke-width="2.5"/>
+                                <text x="530" y="196" fill="#ffffff" font-size="13.5" font-weight="900" text-anchor="middle">BLOCO PITANGUI (NORTE)</text>
+                                <text x="530" y="218" fill="#d1fae5" font-size="11" font-weight="800" text-anchor="middle">Especial P.03 • VIP P.04 • Cadeira P.05</text>
 
-                                <!-- ================= ARQUIBANCADAS EM FORMATO "U" (ABERTURA A LESTE) ================= -->
-                                <!-- 1. BLOCO PITANGUI (NORTE - LATERAL PRINCIPAL AMÉRICA FC) -->
-                                <path d="M 215 135 L 820 135 L 775 235 L 305 235 Z" fill="#047857" stroke="#34d399" stroke-width="2.5"/>
-                                <text x="530" y="175" fill="#ffffff" font-size="14" font-weight="800" text-anchor="middle">BLOCO PITANGUI (NORTE • MANDANTE AFC)</text>
-                                <text x="530" y="200" fill="#d1fae5" font-size="11.5" font-weight="700" text-anchor="middle">Especial Pitangui (P. 03) • VIP Pitangui (P. 04) • Cadeira (P. 05)</text>
+                                <!-- 2. Bloco Minas (Oeste • Horizontal) -->
+                                <path d="M 295 162 L 380 254 L 380 546 L 295 638 Z" fill="#065f46" stroke="#C5A869" stroke-width="2.5"/>
+                                <text x="338" y="388" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">BLOCO</text>
+                                <text x="338" y="405" fill="#ffffff" font-size="12" font-weight="900" text-anchor="middle">MINAS</text>
+                                <text x="338" y="423" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">P.06/07/09</text>
 
-                                <!-- 2. BLOCO MINAS (OESTE - ATRÁS DO GOL OESTE • 3 NÍVEIS) -->
-                                <path d="M 210 145 L 305 240 L 305 530 L 210 625 Z" fill="#065f46" stroke="#C2B280" stroke-width="2.5"/>
-                                <text x="255" y="385" fill="#ffffff" font-size="13.5" font-weight="800" text-anchor="middle" transform="rotate(-90, 255, 385)">BLOCO MINAS (OESTE • 3 NÍVEIS)</text>
-                                <text x="282" y="385" fill="#fde68a" font-size="10" font-weight="700" text-anchor="middle" transform="rotate(-90, 282, 385)">Esp. P.06 • Cad. P.07 • VIP P.09</text>
+                                <!-- 3. Bloco Ismênia (Sul: SW Visitante P.10/08 + SE VIP/Esp P.01/02) -->
+                                <path d="M 300 645 L 385 550 L 535 550 L 535 645 Z" fill="#78350f" stroke="#f59e0b" stroke-width="2.5"/>
+                                <text x="425" y="592" fill="#fde68a" font-size="11.5" font-weight="900" text-anchor="middle">VISITANTE ISMÊNIA</text>
+                                <text x="425" y="612" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle">PORTÃO 10 (e 08 SW)</text>
 
-                                <!-- 3. BLOCO ISMÊNIA (SUL - VISITANTE P. 10/08 A SW + VIP P. 01 + ESPECIAL P. 02 A SE) -->
-                                <!-- Parte Visitante (Cadeira Visitante Ismênia - canto SW / Rua Ismênia Tunes) -->
-                                <path d="M 215 635 L 305 535 L 520 535 L 520 635 Z" fill="#78350f" stroke="#f59e0b" stroke-width="2.5"/>
-                                <text x="380" y="575" fill="#fde68a" font-size="12" font-weight="800" text-anchor="middle">SETOR VISITANTE ISMÊNIA</text>
-                                <text x="380" y="596" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle">PORTÃO 10 (e Portão 08 SW)</text>
+                                <path d="M 541 550 L 695 550 L 740 645 L 541 645 Z" fill="#065f46" stroke="#10b981" stroke-width="2"/>
+                                <text x="632" y="592" fill="#a7f3d0" font-size="11" font-weight="900" text-anchor="middle">VIP ISMÊNIA (P. 01)</text>
+                                <text x="632" y="612" fill="#ffffff" font-size="10.5" font-weight="800" text-anchor="middle">ESPECIAL (P. 02)</text>
 
-                                <!-- Parte VIP / Especial Ismênia (Portões 01 e 02 - Centro/SE Sul) -->
-                                <path d="M 526 535 L 775 535 L 820 635 L 526 635 Z" fill="#065f46" stroke="#10b981" stroke-width="2"/>
-                                <text x="668" y="578" fill="#a7f3d0" font-size="11.5" font-weight="800" text-anchor="middle">VIP ISMÊNIA (P. 01)</text>
-                                <text x="668" y="598" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">ESPECIAL ISMÊNIA (P. 02)</text>
-
-                                <!-- 4. LADO LESTE (EDIFÍCIO LESTE: VESTIÁRIOS, ADMINISTRAÇÃO, TELÃO & COMANDO PMMG) -->
-                                <rect x="805" y="165" width="95" height="440" rx="10" fill="#27272a" stroke="#C2B280" stroke-width="2"/>
-                                <text x="842" y="385" fill="#C2B280" font-size="12" font-weight="800" text-anchor="middle" transform="rotate(90, 842, 385)">EDIFÍCIO LESTE • VESTIÁRIOS, TELÃO &amp; DELEGAÇÕES</text>
-                                <text x="866" y="385" fill="#d1d5db" font-size="10" font-weight="700" text-anchor="middle" transform="rotate(90, 866, 385)">Posto PMMG • JECRIM • Posto Médico • Subsolo</text>
+                                <!-- 4. Edifício Leste (Abertura do U • Lado Leste Horizontal) -->
+                                <rect x="720" y="255" width="84" height="290" rx="8" fill="#27272a" stroke="#C5A869" stroke-width="2"/>
+                                <text x="762" y="388" fill="#C5A869" font-size="11" font-weight="900" text-anchor="middle">EDIFÍCIO</text>
+                                <text x="762" y="405" fill="#C5A869" font-size="11" font-weight="900" text-anchor="middle">LESTE</text>
+                                <text x="762" y="424" fill="#d1d5db" font-size="9" font-weight="700" text-anchor="middle">PMMG / Telão</text>
 
                                 <!-- GRAMADO CENTRAL (ORIENTAÇÃO LESTE-OESTE REAL) -->
-                                <rect x="340" y="255" width="430" height="260" rx="6" fill="#15803d" stroke="#ffffff" stroke-width="2.5"/>
-                                <line x1="555" y1="255" x2="555" y2="515" stroke="#ffffff" stroke-width="1.5"/>
-                                <circle cx="555" cy="385" r="32" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-                                <rect x="340" y="310" width="48" height="150" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-                                <rect x="722" y="310" width="48" height="150" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-                                <text x="555" y="380" fill="#ffffff" font-size="13" font-weight="800" text-anchor="middle" opacity="0.9">ARENA INDEPENDÊNCIA</text>
-                                <text x="555" y="399" fill="#d1fae5" font-size="10.5" font-weight="700" text-anchor="middle">23.018 Lugares • Eixo Leste–Oeste • Alt. ~27–30m</text>
+                                <rect x="405" y="275" width="295" height="250" rx="6" fill="#15803d" stroke="#ffffff" stroke-width="2"/>
+                                <line x1="552" y1="275" x2="552" y2="525" stroke="#ffffff" stroke-width="1.5"/>
+                                <circle cx="552" cy="400" r="28" fill="none" stroke="#ffffff" stroke-width="1.5"/>
+                                <rect x="405" y="330" width="42" height="140" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+                                <rect x="658" y="330" width="42" height="140" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+                                <text x="552" y="395" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle" opacity="0.9">INDEPENDÊNCIA</text>
+                                <text x="552" y="413" fill="#d1fae5" font-size="9.5" font-weight="800" text-anchor="middle">Eixo Leste–Oeste</text>
 
-                                <!-- ================= CAIXAS DOS 10 PORTÕES (EM POSIÇÕES REAIS OSM) ================= -->
-                                <!-- NORTE (RUA PITANGUI): PORTÕES 05, 04 e 03 (+ BILHETERIA) -->
-                                <g transform="translate(345, 108)">
-                                    <rect x="-56" y="-18" width="112" height="36" rx="6" fill="#1f2937" stroke="#10b981" stroke-width="2"/>
-                                    <text x="0" y="-2" fill="#6ee7b7" font-size="10.5" font-weight="800" text-anchor="middle">PORTÃO 05 (NW)</text>
-                                    <text x="0" y="10" fill="#ffffff" font-size="8.5" text-anchor="middle">Cadeira Pitangui</text>
-                                </g>
-                                <g transform="translate(515, 108)">
-                                    <rect x="-58" y="-18" width="116" height="36" rx="6" fill="#18181b" stroke="#10b981" stroke-width="2"/>
-                                    <text x="0" y="-2" fill="#34d399" font-size="11" font-weight="800" text-anchor="middle">PORTÃO 04</text>
-                                    <text x="0" y="10" fill="#d1d5db" font-size="9" text-anchor="middle">VIP Pitangui</text>
-                                </g>
-                                <g transform="translate(705, 108)">
-                                    <rect x="-74" y="-20" width="148" height="40" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="2.5"/>
-                                    <text x="0" y="-3" fill="#ffffff" font-size="11.5" font-weight="800" text-anchor="middle">PORTÃO 03 • BILHETERIA</text>
-                                    <text x="0" y="11" fill="#6ee7b7" font-size="9" font-weight="800" text-anchor="middle">Especial Pitangui (Principal AFC)</text>
-                                </g>
+                                <!-- PORTÕES NORTE & SUL (EM CAIXAS LIMPAS SEM SOBREPOR ARQUIBANCADA) -->
+                                <rect x="295" y="80" width="135" height="38" rx="7" fill="#18181b" stroke="#10b981" stroke-width="2"/>
+                                <text x="362" y="97" fill="#6ee7b7" font-size="11" font-weight="900" text-anchor="middle">PORTÃO 05 (NW)</text>
+                                <text x="362" y="111" fill="#d1d5db" font-size="9" text-anchor="middle">Cadeira Pitangui</text>
 
-                                <!-- CANTO NOROESTE & OESTE (BLOCO MINAS): PORTÕES 06, 07 e 09 -->
-                                <g transform="translate(175, 175)">
-                                    <rect x="-64" y="-22" width="128" height="44" rx="6" fill="#18181b" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-4" fill="#C2B280" font-size="10.5" font-weight="800" text-anchor="middle">PORTÕES 06 &amp; 07</text>
-                                    <text x="0" y="10" fill="#d1d5db" font-size="8.5" text-anchor="middle">Esp. Minas / Cad. Minas (NW)</text>
-                                </g>
-                                <g transform="translate(175, 575)">
-                                    <rect x="-62" y="-20" width="124" height="40" rx="6" fill="#18181b" stroke="#C2B280" stroke-width="2"/>
-                                    <text x="0" y="-3" fill="#C2B280" font-size="10.5" font-weight="800" text-anchor="middle">PORTÃO 09 (SW)</text>
-                                    <text x="0" y="10" fill="#d1d5db" font-size="8.5" text-anchor="middle">VIP / Cadeira Minas</text>
-                                </g>
+                                <rect x="455" y="80" width="130" height="38" rx="7" fill="#18181b" stroke="#10b981" stroke-width="2"/>
+                                <text x="520" y="97" fill="#34d399" font-size="11" font-weight="900" text-anchor="middle">PORTÃO 04</text>
+                                <text x="520" y="111" fill="#d1d5db" font-size="9" text-anchor="middle">VIP Pitangui</text>
 
-                                <!-- SUL (RUA ISMÊNIA TUNES): PORTÕES 08, 10 (VISITANTE) E PORTÕES 01, 02 (VIP / ESPECIAL ISMÊNIA) -->
-                                <g transform="translate(365, 665)">
-                                    <rect x="-78" y="-24" width="156" height="48" rx="7" fill="#451a03" stroke="#f59e0b" stroke-width="3"/>
-                                    <text x="0" y="-5" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle">PORTÃO 10 (e 08)</text>
-                                    <text x="0" y="10" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">CADEIRA VISITANTE • R. Ismênia</text>
-                                </g>
-                                <g transform="translate(555, 665)">
-                                    <rect x="-56" y="-20" width="112" height="40" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="2.5"/>
-                                    <text x="0" y="-3" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">PORTÃO 01</text>
-                                    <text x="0" y="11" fill="#fde68a" font-size="9" font-weight="800" text-anchor="middle">Camarotes / VIP Ismênia</text>
-                                </g>
-                                <g transform="translate(715, 665)">
-                                    <rect x="-58" y="-20" width="116" height="40" rx="6" fill="#18181b" stroke="#10b981" stroke-width="2"/>
-                                    <text x="0" y="-3" fill="#34d399" font-size="11" font-weight="800" text-anchor="middle">PORTÃO 02</text>
-                                    <text x="0" y="11" fill="#d1d5db" font-size="9" text-anchor="middle">Especial Ismênia</text>
-                                </g>
+                                <rect x="605" y="80" width="190" height="38" rx="7" fill="#064e3b" stroke="#10b981" stroke-width="2.5"/>
+                                <text x="700" y="97" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle">PORTÃO 03 • BILHETERIA</text>
+                                <text x="700" y="111" fill="#6ee7b7" font-size="9" font-weight="800" text-anchor="middle">Especial Pitangui (Principal AFC)</text>
+
+                                <!-- PORTÕES SUL (FORA DO RECORTE DO ESTÁDIO) -->
+                                <rect x="295" y="682" width="175" height="42" rx="7" fill="#451a03" stroke="#f59e0b" stroke-width="2.5"/>
+                                <text x="382" y="700" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">PORTÃO 10 &amp; P. 08</text>
+                                <text x="382" y="716" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">Cadeira Visitante (Ismênia)</text>
+
+                                <rect x="490" y="682" width="125" height="42" rx="7" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+                                <text x="552" y="700" fill="#ffffff" font-size="11.5" font-weight="900" text-anchor="middle">PORTÃO 01</text>
+                                <text x="552" y="716" fill="#fde68a" font-size="9.5" font-weight="800" text-anchor="middle">Camarotes / VIP</text>
+
+                                <rect x="635" y="682" width="145" height="42" rx="7" fill="#18181b" stroke="#10b981" stroke-width="2"/>
+                                <text x="707" y="700" fill="#34d399" font-size="11.5" font-weight="900" text-anchor="middle">PORTÃO 02</text>
+                                <text x="707" y="716" fill="#d1d5db" font-size="9.5" text-anchor="middle">Especial Ismênia</text>
+
+                                <!-- COLUNA OESTE (BLOCO MINAS & VIAS • HORIZONTAL COM LINHAS-GUIA) -->
+                                <rect x="20" y="150" width="230" height="62" rx="9" fill="#181b24" stroke="#6b7280" stroke-width="1.5"/>
+                                <text x="135" y="175" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle">VIA OESTE: ALEXANDRE TOURINHO</text>
+                                <text x="135" y="195" fill="#9ca3af" font-size="10" text-anchor="middle">R. Dona Nancy de V. Gomes</text>
+
+                                <line x1="250" y1="278" x2="295" y2="278" stroke="#C5A869" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="20" y="248" width="230" height="58" rx="9" fill="#18181b" stroke="#C5A869" stroke-width="2"/>
+                                <text x="135" y="272" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">PORTÕES 06 &amp; 07 (NW/OESTE)</text>
+                                <text x="135" y="290" fill="#d1d5db" font-size="10" text-anchor="middle">Esp. Minas / Cad. Minas (3 Níveis)</text>
+
+                                <line x1="250" y1="538" x2="295" y2="538" stroke="#C5A869" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="20" y="508" width="230" height="58" rx="9" fill="#18181b" stroke="#C5A869" stroke-width="2"/>
+                                <text x="135" y="532" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">PORTÃO 09 (SW/OESTE)</text>
+                                <text x="135" y="550" fill="#d1d5db" font-size="10" text-anchor="middle">VIP / Cadeira Minas • Subsolo</text>
+
+                                <!-- COLUNA LESTE (AV. SILVIANO BRANDÃO & METRÔ HORTO) -->
+                                <rect x="840" y="165" width="240" height="62" rx="9" fill="#181b24" stroke="#6b7280" stroke-width="1.5"/>
+                                <text x="960" y="190" fill="#ffffff" font-size="11" font-weight="900" text-anchor="middle">VIA LESTE: AV. SILVIANO BRANDÃO</text>
+                                <text x="960" y="210" fill="#9ca3af" font-size="10" text-anchor="middle">R. Santa Clara • Acesso Delegações</text>
+
+                                <line x1="804" y1="380" x2="840" y2="380" stroke="#C5A869" stroke-width="1.8" stroke-dasharray="4,3"/>
+                                <rect x="840" y="335" width="240" height="90" rx="9" fill="#18181b" stroke="#C5A869" stroke-width="2"/>
+                                <text x="960" y="360" fill="#C5A869" font-size="11.5" font-weight="900" text-anchor="middle">COMANDO &amp; VESTIÁRIOS (LESTE)</text>
+                                <text x="960" y="381" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">Posto PMMG • JECRIM • Posto Médico</text>
+                                <text x="960" y="402" fill="#d1d5db" font-size="10" text-anchor="middle">Saída rápida Ambulância (Hosp.)</text>
+
+                                <rect x="840" y="495" width="240" height="72" rx="9" fill="#181b24" stroke="#60a5fa" stroke-width="1.8"/>
+                                <text x="960" y="520" fill="#bfdbfe" font-size="11.5" font-weight="900" text-anchor="middle">METRÔ ESTAÇÃO HORTO</text>
+                                <text x="960" y="540" fill="#d1d5db" font-size="10" text-anchor="middle">~500m Sul/Sudeste (R. Pouso Alegre)</text>
+                                <text x="960" y="556" fill="#9ca3af" font-size="9.5" text-anchor="middle">Linha 9033 • Eixo Coletivo</text>
                             </svg>
                         </div>
 
@@ -4520,6 +4478,20 @@
                     <div>
                         <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Conversor Rádio (Motorola ↔ Baofeng)</h3>
                         <p class="text-[11px] text-gray-400 font-semibold mt-1">Canais 1–26 • Subtons CTCSS (0–38) e DCS (39–121) 100% offline</p>
+                    </div>
+                </div>
+                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+            </button>
+
+            <!-- NEXO • MOTOR TATICO OFFLINE (5 ESTAGIOS) -->
+            <button type="button" id="azFuncoesNexoBtn" onclick="if (typeof window.azOpenNexoModal === 'function') window.azOpenNexoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="3"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NEXO • Monitor Tático (5 Estágios)</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Sombra de sinal, fila Outbox offline, progresso de rota e socorro próximo</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
@@ -7431,6 +7403,49 @@
                     </div>
                 </div>
 
+                <!-- 8. GESTO SACUDIR 3X (ATALHO RAPIDO / EMERGENCIA HOSPITAL DE REFERENCIA) -->
+                <div class="bg-pmmg-dark rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('gesto_sacudir')" id="btnToggleAjustesSec-gesto_sacudir" class="w-full p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="smartphone" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>8. Gesto Sacudir 3x (Emergencia / Hospital)</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="azShakeStatusBadge" class="text-[10px] font-mono font-bold text-[#4ADE80]">ATIVO (HOSPITAL)</span>
+                            <span id="lblAjustesSec-gesto_sacudir" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-gesto_sacudir" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-gesto_sacudir" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
+                        <div class="flex items-center justify-between gap-3 bg-pmmg-black p-3 rounded-xl border border-pmmg-border">
+                            <div>
+                                <div class="text-xs font-extrabold text-white uppercase">Ativar deteccao por sacudida 3x</div>
+                                <p class="text-[11px] text-gray-400 mt-0.5">Mecanica estilo lanterna (3 golpes firmes em 1,5s com cooldown de 4s).</p>
+                            </div>
+                            <label class="inline-flex items-center cursor-pointer shrink-0">
+                                <input type="checkbox" id="azShakeEnabledToggle" checked class="w-5 h-5 accent-[#C5A869] cursor-pointer">
+                            </label>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label for="azShakeModeSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Finalidade ao sacudir 3x</label>
+                            <select id="azShakeModeSelect" class="w-full px-3 py-2.5 bg-pmmg-black text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                <option value="hospital">Rota para Hospital de Referencia mais proximo (Padrao)</option>
+                                <option value="unit">Rota para Unidade / Batalhao mais proximo</option>
+                                <option value="qth_announce">Falar e Copiar QTH atual em voz alta</option>
+                                <option value="emergency_pin">Marcar Pin de Apoio Urgente no QTH</option>
+                                <option value="off">Desativado</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <button type="button" id="azShakeTestBtn" class="px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869]/70 text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer">Testar Gesto 3x Agora</button>
+                            <button type="button" onclick="if (window.AzShakeAction) window.AzShakeAction.requestPermission();" class="px-3 py-2 rounded-lg bg-pmmg-black hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Permitir Sensor</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- INTERRUPTOR COMPARATIVO: MODO PERFORMANCE (SEM BLUR) -->
                 <div class="bg-pmmg-dark rounded-xl border border-pmmg-border p-3.5 sm:p-4 flex items-center justify-between gap-3">
                     <div>
@@ -7694,7 +7709,7 @@
       <button type="button" id="azCloseWaGroupBtn" class="az-atak-tool-btn" style="height:36px !important;">← VOLTAR</button>
       <div style="min-width:0;">
         <div id="azWaGroupTitle" style="font-size:13px;font-weight:900;color:var(--az-theme-accent, #C5A869);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">GRUPO AZIMUTE</div>
-        <div id="azWaGroupSubtitle" style="font-size:11px;color:#D1D5DB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Conecte-se a uma sala (ex: PMMG01)</div>
+        <div id="azWaGroupSubtitle" style="font-size:11px;color:#D1D5DB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Quem fizer o grupo cria a senha</div>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -7708,9 +7723,10 @@
   </div>
 
   <div style="position:relative;z-index:1;background:#121212;border-bottom:1px solid #28271F;padding:8px 12px;display:flex;flex-direction:column;gap:6px;">
-    <div style="display:flex;gap:5px;">
-      <input type="text" id="azWaQraInput" class="az-team-input" placeholder="Nome:" maxlength="16" autocomplete="off">
-      <input type="text" id="azWaRoomInput" class="az-team-input" placeholder="Sala (ex: PMMG01)" maxlength="14" autocomplete="off">
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      <input type="text" id="azWaQraInput" class="az-team-input" placeholder="Nome:" maxlength="16" autocomplete="off" style="flex:1 1 95px;">
+      <input type="text" id="azWaRoomInput" class="az-team-input" placeholder="Sala" maxlength="14" autocomplete="off" style="flex:1 1 85px;">
+      <input type="password" id="azWaRoomPassInput" class="az-team-input" placeholder="Senha da sala" maxlength="32" autocomplete="new-password" style="flex:1 1 95px;">
       <button type="button" id="azWaJoinBtn" class="az-atak-tool-btn is-active" style="height:36px !important;">ENTRAR</button>
     </div>
     <div id="azWaMembersChips" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;"></div>
@@ -8177,11 +8193,13 @@
       </span>
     </summary>
     <div style="display:flex;flex-direction:column;gap:6px;">
-      <form autocomplete="off" onsubmit="return false;" class="az-team-row">
-        <input type="text" id="azMyQraInput" class="az-team-input" placeholder="Nome:" maxlength="16" autocomplete="off">
-        <input type="text" id="azRoomCodeInput" class="az-team-input" placeholder="Equipe" maxlength="14" autocomplete="off">
+      <form autocomplete="off" onsubmit="return false;" class="az-team-row" style="flex-wrap:wrap;gap:5px;">
+        <input type="text" id="azMyQraInput" class="az-team-input" placeholder="Nome:" maxlength="16" autocomplete="off" style="flex:1 1 90px;">
+        <input type="text" id="azRoomCodeInput" class="az-team-input" placeholder="Sala" maxlength="14" autocomplete="off" style="flex:1 1 75px;">
+        <input type="password" id="azDockRoomPassInput" class="az-team-input" placeholder="Senha da sala" maxlength="32" autocomplete="new-password" style="flex:1 1 90px;">
         <button type="button" class="az-atak-tool-btn is-active" id="azConnectNetBtn">ENTRAR</button>
       </form>
+      <div style="font-size:8.5px;color:#C5A869;font-weight:700;">Quem fizer o grupo cria a senha</div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <span id="azLiveNetStatus" style="font-size:9px;font-weight:800;color:#F59E0B;">AGUARDANDO TURNO</span>
         <button type="button" id="azDockEnlaceBtn" class="az-atak-tool-btn" style="height:22px !important;padding:0 7px !important;gap:4px;font-size:8.5px !important;border-color:#38BDF8 !important;color:#38BDF8 !important;" title="Testar link real e áudio da equipe">
@@ -9200,9 +9218,10 @@
     <span id="azCommsStatusText" style="color:#F59E0B;">FORA DE SALA</span>
     <span id="azCommsOnlineCount" style="color:#4ADE80;">0 ONLINE</span>
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:5px;">
-    <input type="text" id="azCommsQraInput" class="az-team-input" placeholder="Seu QRA" maxlength="16" autocomplete="off">
-    <input type="text" id="azCommsRoomInput" class="az-team-input" placeholder="Sala / Canal" maxlength="14" autocomplete="off">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+    <input type="text" id="azCommsQraInput" class="az-team-input" placeholder="Seu Nome" maxlength="16" autocomplete="off">
+    <input type="text" id="azCommsRoomInput" class="az-team-input" placeholder="Sala" maxlength="14" autocomplete="off">
+    <input type="password" id="azCommsRoomPassInput" class="az-team-input" placeholder="Senha (quem fizer cria)" maxlength="32" autocomplete="new-password">
     <button type="button" id="azCommsJoinBtn" class="az-atak-tool-btn is-active" style="height:29px !important;padding:0 10px !important;">ENTRAR</button>
   </div>
   <div>
@@ -9267,9 +9286,31 @@
   </div>
   <div class="az-lock-qth-screen">
     <span id="azLockQthServiceBadge" class="az-nexo-pill">MODO VISOR LOCAL</span>
+    <div id="azLockQthSuburbVal" class="az-lock-qth-suburb az-tabular">BAIRRO: EM SINCRONIZACAO</div>
     <div id="azLockQthStreetVal" class="az-lock-qth-street az-tabular">Sincronizando QTH...</div>
     <div id="azLockQthMetaVal" class="az-lock-qth-meta">Aguardando coordenadas GPS</div>
     <button type="button" id="azLockQthToggleServiceBtn" class="az-atak-tool-btn is-active" style="width:100%;min-height:46px;">ATIVAR NA TELA BLOQUEADA</button>
+  </div>
+</dialog>
+
+<dialog id="azNexoModal" class="az-native-dialog" aria-labelledby="azNexoModalTitle">
+  <div class="az-dialog-head">
+    <span id="azNexoModalTitle" class="az-dialog-title">NEXO • MOTOR TATICO 5 ESTAGIOS</span>
+    <button type="button" id="azNexoCloseBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal();" class="az-dialog-close" aria-label="Fechar NEXO">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
+    <span id="azNexoModalAlertVal" class="az-nexo-pill">OPERACIONAL NORMAL</span>
+    <div style="background:#010101;border:1px solid #332E24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;">
+      <div><span style="color:#B0ACA1;">QTH PERCEBIDO:</span> <strong id="azNexoModalQthVal" style="color:#F2F0EA;">--</strong></div>
+      <div><span style="color:#B0ACA1;">PROGRESSO DE ROTA:</span> <strong id="azNexoModalRouteVal" style="color:#C5A869;">--</strong></div>
+      <div><span style="color:#B0ACA1;">ENLACE / SOMBRA:</span> <strong id="azNexoModalSignalVal" style="color:#4ADE80;">--</strong></div>
+      <div><span style="color:#B0ACA1;">SOCORRO MAIS PROXIMO:</span> <strong id="azNexoModalHospVal" style="color:#F2F0EA;">--</strong></div>
+      <div><span style="color:#B0ACA1;">BASE OFFLINE:</span> <strong id="azNexoModalShardsVal" style="color:#C5A869;">--</strong></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" id="azNexoRunCycleBtn" onclick="if (window.azRefreshNexoModalData) window.azRefreshNexoModalData();" class="az-atak-tool-btn is-active" style="min-height:44px;">Executar Ciclo</button>
+      <button type="button" id="azNexoRouteHospBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal(); if (window.azTestShakeTripleAction) window.azTestShakeTripleAction();" class="az-atak-tool-btn" style="min-height:44px;">Rota Hospital</button>
+    </div>
   </div>
 </dialog>
 
@@ -9359,6 +9400,7 @@
     <script defer src="./js/modules/radio-converter.js"></script>
     <script defer src="./js/modules/perf-ui.js"></script>
     <script defer src="./js/modules/group-comms.js"></script>
+    <script defer src="./js/modules/shake-action.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {
         if (window._azDronesModPromise) return window._azDronesModPromise;

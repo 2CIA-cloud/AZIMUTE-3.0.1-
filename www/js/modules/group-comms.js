@@ -20,7 +20,9 @@
                     { box: 'boxAjustesSec-rodape_topo', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('rodape_topo', false) },
                     { box: 'boxAjustesSec-modo_exibicao', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('modo_exibicao', false) },
                     { box: 'boxAjustesSec-mapcache', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('mapcache', false) },
-                    { box: 'boxAjustesSec-acordeao_global', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('acordeao_global', false) }
+                    { box: 'boxAjustesSec-acordeao_global', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('acordeao_global', false) },
+                    { box: 'boxAjustesSec-limpeza_dados', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('limpeza_dados', false) },
+                    { box: 'boxAjustesSec-gesto_sacudir', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('gesto_sacudir', false) }
                 ],
                 // 2. Aba Geolocalização
                 [
@@ -41,6 +43,7 @@
                 ],
                 // 4. Aba Drones / RPAS
                 [
+                    { box: 'rpasSim3dExpandableBody', close: () => window.toggleRpasSim3dBox && window.toggleRpasSim3dBox(false) },
                     { box: 'rpasFleetSelectorExpandableBody', close: () => window.toggleRpasFleetSelectorBox && window.toggleRpasFleetSelectorBox(false) },
                     { box: 'rpasFlightParamsExpandableBody', close: () => window.toggleRpasFlightParamsBox && window.toggleRpasFlightParamsBox(false) },
                     { box: 'rpasChecklistExpandableBody', close: () => window.toggleRpasChecklistBox && window.toggleRpasChecklistBox(false) },
@@ -435,7 +438,7 @@ carregarUnidades1RPM();
     const modal = document.getElementById("azWhatsappGroupModal");
     if (!modal) return;
     document.getElementById("azWaQraInput").value = tac.myQra || "";
-    document.getElementById("azWaRoomInput").value = tac.roomCode || "PMMG01";
+    document.getElementById("azWaRoomInput").value = tac.roomCode || "";
     syncWaGroupHeaderAndMembers();
     modal.classList.add("is-halfscreen");
     const toggleBtn = document.getElementById("azWaToggleFullBtn");
@@ -527,16 +530,13 @@ carregarUnidades1RPM();
 
   onClick("azWaJoinBtn", function () {
     unlockAudioOutput();
-    const qra = (document.getElementById("azWaQraInput").value || "").trim().toUpperCase();
-    const room = (document.getElementById("azWaRoomInput").value || "").trim().toUpperCase();
-    if (!qra || !room) { showToast("Preencha QRA e Sala."); return; }
-    tac.myQra = qra;
-    tac.roomCode = room;
-    document.getElementById("azMyQraInput").value = qra;
-    document.getElementById("azRoomCodeInput").value = room;
-    localStorage.setItem("az_tac_my_qra", qra);
-    localStorage.setItem("az_tac_room", room);
-    connectLiveRoom();
+    const qra = (document.getElementById("azWaQraInput")?.value || "").trim().toUpperCase();
+    const room = (document.getElementById("azWaRoomInput")?.value || "").trim().toUpperCase();
+    const pass = (document.getElementById("azWaRoomPassInput")?.value || "").trim();
+    if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
+      const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
+      if (!res || !res.ok) return;
+    }
     const myHex = getColorHex(tac.myColorId);
     localStorage.setItem("az_geo_arrow_color", myHex);
     if (typeof window.azimuteApplyMyArrowColor === "function") window.azimuteApplyMyArrowColor(myHex);
@@ -634,22 +634,125 @@ carregarUnidades1RPM();
     tac.isRecordingPtt ? stopSelectedPtt() : startSelectedPtt();
   });
 
-  // Suporte a botão físico de Volume / Fone P2 para PTT quando não estiver digitando
+  // Suporte a botão físico de Volume / Fone P2 (toque rápido alterna ON/OFF, segurar >=350ms transmite enquanto pressionado)
+  let _hwPttDownAt = 0;
+  let _hwPttStartedOnPress = false;
+  let _hwPttActiveHoldKey = null;
+
+  function canTriggerHardwarePtt(allowOutsideMap) {
+    if (!tac.roomCode) return false;
+    if (allowOutsideMap) return true;
+    return isMapTabVisible()
+      || document.getElementById("azWhatsappGroupModal")?.style.display === "flex"
+      || document.getElementById("azTeamCommsModal")?.classList.contains("is-open");
+  }
+
+  function handleHardwarePttEvent(type, keyCode, opts) {
+    const cfg = opts || {};
+    if (!tac.roomCode) {
+      if (type === "down" || type === "toggle") showToast("Entre em uma sala do grupo para usar o PTT do fone.");
+      return false;
+    }
+    if (!canTriggerHardwarePtt(Boolean(cfg.fromNative || keyCode === 79 || keyCode === 85 || keyCode === 126 || keyCode === 127 || keyCode === 86))) {
+      return false;
+    }
+    if (type === "toggle") {
+      tac.isRecordingPtt ? stopSelectedPtt() : startSelectedPtt();
+      return true;
+    }
+    if (type === "down") {
+      if (_hwPttActiveHoldKey !== null) return true;
+      _hwPttActiveHoldKey = keyCode;
+      _hwPttDownAt = Date.now();
+      if (!tac.isRecordingPtt) {
+        _hwPttStartedOnPress = true;
+        startSelectedPtt();
+      } else {
+        _hwPttStartedOnPress = false;
+        stopSelectedPtt();
+      }
+      return true;
+    }
+    if (type === "up") {
+      const heldMs = Date.now() - _hwPttDownAt;
+      const startedHere = _hwPttStartedOnPress;
+      _hwPttActiveHoldKey = null;
+      _hwPttStartedOnPress = false;
+      if (startedHere && heldMs >= 350 && tac.isRecordingPtt) {
+        stopSelectedPtt();
+      } else if (startedHere && heldMs < 350 && tac.isRecordingPtt && (keyCode === 79 || keyCode === 85 || keyCode === 126 || keyCode === 127)) {
+        showToast("PTT Fone P2: TRANSMITINDO (pressione novamente para encerrar)", 1800);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener("az:hardware-ptt", function (ev) {
+    const d = ev && ev.detail ? ev.detail : {};
+    if (!d.type) return;
+    handleHardwarePttEvent(d.type, Number(d.keyCode) || 79, { fromNative: true });
+  });
+
+  function isP2HeadsetKeyEvent(ev) {
+    const k = ev && ev.key;
+    const kc = ev && ev.keyCode;
+    return k === "HeadsetHook"
+      || k === "MediaPlayPause"
+      || k === "MediaPlay"
+      || k === "MediaPause"
+      || k === "MediaStop"
+      || kc === 79
+      || kc === 85
+      || kc === 126
+      || kc === 127
+      || kc === 86
+      || kc === 179;
+  }
+
   document.addEventListener("keydown", function (ev) {
     const tag = (ev.target && ev.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (ev.key === "AudioVolumeUp" || ev.key === "AudioVolumeDown" || ev.key === "MediaPlayPause") {
-      if (tac.roomCode && (isMapTabVisible() || document.getElementById("azWhatsappGroupModal")?.style.display === "flex")) {
+    const isP2 = isP2HeadsetKeyEvent(ev);
+    if (!isP2 && (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT")) return;
+    if (isP2) {
+      if (ev.repeat) return;
+      if (handleHardwarePttEvent("down", Number(ev.keyCode) || 79, { fromNative: false })) {
+        ev.preventDefault();
+      }
+      return;
+    }
+    if (ev.key === "AudioVolumeUp" || ev.key === "AudioVolumeDown") {
+      if (canTriggerHardwarePtt(false)) {
         ev.preventDefault();
         if (!tac.isRecordingPtt) startSelectedPtt();
       }
     }
   });
   document.addEventListener("keyup", function (ev) {
+    if (isP2HeadsetKeyEvent(ev)) {
+      if (handleHardwarePttEvent("up", Number(ev.keyCode) || 79, { fromNative: false })) {
+        ev.preventDefault();
+      }
+      return;
+    }
     if (ev.key === "AudioVolumeUp" || ev.key === "AudioVolumeDown") {
       if (tac.isRecordingPtt) stopSelectedPtt();
     }
   });
+
+  if (typeof navigator !== "undefined" && navigator.mediaSession && typeof navigator.mediaSession.setActionHandler === "function") {
+    ["play", "pause", "stop"].forEach(function (act) {
+      try {
+        navigator.mediaSession.setActionHandler(act, function () {
+          handleHardwarePttEvent(act === "stop" ? "up" : "toggle", 85, { fromNative: false });
+        });
+      } catch (_) {}
+    });
+  }
+
+  window.AzPttBridge = {
+    handleHardwarePttEvent: handleHardwarePttEvent
+  };
 
   // Handlers do Modal de Detalhes de Traçado Articulado (Bloco 3)
   onClick("azCloseTraceDetailBtn", function () {
@@ -801,15 +904,11 @@ carregarUnidades1RPM();
     unlockAudioOutput();
     const qra = (document.getElementById("azCommsQraInput")?.value || "").trim().toUpperCase();
     const room = (document.getElementById("azCommsRoomInput")?.value || "").trim().toUpperCase();
-    if (!qra || !room) { showToast("Preencha seu QRA e o nome da sala."); return; }
-    tac.myQra = qra;
-    tac.roomCode = room;
-    localStorage.setItem("az_tac_my_qra", qra);
-    localStorage.setItem("az_tac_room", room);
-    const q1 = document.getElementById("azMyQraInput"); if (q1) q1.value = qra;
-    const r1 = document.getElementById("azRoomCodeInput"); if (r1) r1.value = room;
-    removeGhostForUid(tac.myId);
-    connectLiveRoom();
+    const pass = (document.getElementById("azCommsRoomPassInput")?.value || "").trim();
+    if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
+      const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
+      if (!res || !res.ok) return;
+    }
     renderTeamCommsModal();
   });
   const commsPttSel = document.getElementById("azCommsPttSelect");

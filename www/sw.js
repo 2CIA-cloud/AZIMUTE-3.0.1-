@@ -46,6 +46,7 @@ const ASSETS = [
   './js/modules/radio-converter.js',
   './js/modules/perf-ui.js',
   './js/modules/group-comms.js',
+  './js/modules/shake-action.js',
   './js/modules/drones-reports.js'
 ];
 

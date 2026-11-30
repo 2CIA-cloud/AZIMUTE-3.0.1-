@@ -1133,13 +1133,19 @@
 
         function sendStreetLockNotification() {
             if (!lockScreenNotifyEnabled || Notification.permission !== 'granted') return;
-            const street = document.getElementById('hudCurrentStreet').textContent;
-            const radio = document.getElementById('hudRadioChannel').textContent;
-            const hosp = document.getElementById('hudClosestHospital').textContent;
+            const streetEl = document.getElementById('hudCurrentStreet');
+            const subEl = document.getElementById('hudCurrentSuburb');
+            const street = (streetEl && streetEl.textContent) || 'Sincronizando QTH...';
+            const subRaw = (subEl && subEl.textContent) || (typeof azimuteCurrentSuburb !== 'undefined' ? azimuteCurrentSuburb : '') || '';
+            const subClean = String(subRaw).replace(/^Bairro:\s*/i, '').split('•')[0].trim().toUpperCase();
+            const radio = (document.getElementById('hudRadioChannel') && document.getElementById('hudRadioChannel').textContent) || '';
+            const hosp = (document.getElementById('hudClosestHospital') && document.getElementById('hudClosestHospital').textContent) || '';
+            const titleText = subClean ? ('BAIRRO ' + subClean + ' • ' + street) : ('QTH: ' + street);
+            const bodyText = (subClean ? (street + '\n') : '') + radio + ' | Socorro: ' + hosp;
             if (navigator.serviceWorker && navigator.serviceWorker.ready) {
                 navigator.serviceWorker.ready.then(reg => {
-                    reg.showNotification(' ' + street, {
-                        body: radio + ' | Socorro: ' + hosp,
+                    reg.showNotification(titleText, {
+                        body: bodyText,
                         tag: 'azimute-qth-live',
                         renotify: false,
                         silent: true

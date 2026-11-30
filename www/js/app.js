@@ -1838,9 +1838,56 @@
         };
 
         window.closeAllAjustesSectionBoxes = function() {
-            ['drones', 'acesso_rapido', 'rodape_topo', 'modo_exibicao', 'mapcache', 'acordeao_global', 'limpeza_dados'].forEach(secKey => {
+            ['drones', 'acesso_rapido', 'rodape_topo', 'modo_exibicao', 'mapcache', 'acordeao_global', 'limpeza_dados', 'gesto_sacudir'].forEach(secKey => {
                 window.toggleAjustesSectionBox(secKey, false);
             });
+        };
+
+        window.azRefreshNexoModalData = async function() {
+            const alertEl = document.getElementById('azNexoModalAlertVal');
+            const qthEl = document.getElementById('azNexoModalQthVal');
+            const routeEl = document.getElementById('azNexoModalRouteVal');
+            const signalEl = document.getElementById('azNexoModalSignalVal');
+            const hospEl = document.getElementById('azNexoModalHospVal');
+            const shardsEl = document.getElementById('azNexoModalShardsVal');
+            let briefing = null;
+            if (window.AzNexo && typeof window.AzNexo.runCycle === 'function') {
+                try { briefing = await window.AzNexo.runCycle(); } catch (_) {}
+            }
+            const v = briefing && briefing.value ? briefing.value : null;
+            if (alertEl) alertEl.textContent = (v && v.priorityAlert) || 'OPERACIONAL NORMAL';
+            if (qthEl) qthEl.textContent = (v && v.street) || (document.getElementById('hudCurrentStreet') && document.getElementById('hudCurrentStreet').textContent) || 'Aguardando GPS...';
+            if (routeEl) routeEl.textContent = (v && v.route && v.route.active) ? (v.route.percent + '% (' + v.route.remainingM + ' m restantes)') : 'Nenhuma rota ativa';
+            if (signalEl) signalEl.textContent = v && v.signal ? (v.signal.label + ' • Fila Outbox: ' + (v.signal.outboxQueued || 0)) : 'ENLACE LOCAL';
+            if (hospEl) hospEl.textContent = (v && v.nearestHospital) ? (v.nearestHospital.nome + ' (~' + v.nearestHospital.distanceM + ' m)') : ((document.getElementById('hudClosestHospital') && document.getElementById('hudClosestHospital').textContent) || '--');
+            if (shardsEl) {
+                if (v && v.packages) {
+                    shardsEl.textContent = v.packages.shardCount + ' pacotes IDB • ' + v.packages.pmtilesCount + ' PMTiles';
+                } else if (window.AzIdb && typeof window.AzIdb.getAll === 'function') {
+                    try {
+                        const rows = await window.AzIdb.getAll('shards');
+                        shardsEl.textContent = rows.length + ' pacotes IDB';
+                    } catch (_) { shardsEl.textContent = '--'; }
+                }
+            }
+        };
+
+        window.azOpenNexoModal = function() {
+            const dlg = document.getElementById('azNexoModal');
+            if (!dlg) return;
+            window.azRefreshNexoModalData();
+            if (typeof dlg.showModal === 'function') {
+                if (!dlg.open) dlg.showModal();
+            } else {
+                dlg.setAttribute('open', 'open');
+            }
+        };
+
+        window.azCloseNexoModal = function() {
+            const dlg = document.getElementById('azNexoModal');
+            if (!dlg) return;
+            if (typeof dlg.close === 'function') dlg.close();
+            else dlg.removeAttribute('open');
         };
 
         window.renderFooterButtonsCustomizerList = function() {

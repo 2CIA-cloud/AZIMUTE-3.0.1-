@@ -386,6 +386,17 @@ try {
     const centerWalk = m.getCenter();
     const markerWalk = window._azGetGpsMarkerLngLat();
     const pulseAnim = getComputedStyle(document.querySelector('.az-smooth-pulse')).animationName;
+    // Testar que clicar no botao azul centralizar (#azGeoCenterFab) gira o mapa para o norte/frente do operador mesmo apos desativar rota por toque
+    const evRotateTest = new Event('deviceorientationabsolute');
+    Object.defineProperty(evRotateTest, 'alpha', { value: 265 });
+    Object.defineProperty(evRotateTest, 'absolute', { value: true });
+    window.dispatchEvent(evRotateTest);
+    await new Promise(r => setTimeout(r, 120));
+    m.jumpTo({ center: [-43.9386, -19.9191], bearing: 5 });
+    await new Promise(r => setTimeout(r, 80));
+    document.getElementById('azGeoCenterFab').click();
+    await new Promise(r => setTimeout(r, 620));
+    const bearingAfterBlueFab = m.getBearing();
     document.getElementById('azOrbeRecenterBtn')?.click();
     const orbePing = document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging');
     document.getElementById('azGeoNorthBadge').click();
@@ -396,6 +407,7 @@ try {
     return {
       centeredLat: +centered.lat.toFixed(4),
       bearingCompass: +bearingCompass.toFixed(1),
+      bearingAfterBlueFab: +bearingAfterBlueFab.toFixed(1),
       walkLat: +centerWalk.lat.toFixed(4),
       markerLat: +markerWalk.lat.toFixed(4),
       pulseAnim,
@@ -409,6 +421,7 @@ try {
   assert.strictEqual(navCheck.pulseAnim, 'azMarkerRipple');
   assert.strictEqual(navCheck.orbePing, true);
   assert.strictEqual(navCheck.northBearing, 0);
+  assert(Math.abs(navCheck.bearingAfterBlueFab - 95) < 30, `Blue center button failed to rotate map to facing direction: ${navCheck.bearingAfterBlueFab}`);
 
   // 5) Dark theme + Satellite + Clusters + Optional layers + K9 + APH + Radio
   const feat = await evalJs(`(async () => {
@@ -520,6 +533,7 @@ try {
     document.getElementById('azOpenLockQthDialogBtn')?.click();
     const lockDialogOpen = document.getElementById('azLockQthDialog')?.open === true;
     const lockStreetText = document.getElementById('azLockQthStreetVal')?.textContent || '';
+    const lockSuburbText = document.getElementById('azLockQthSuburbVal')?.textContent || '';
     document.getElementById('azLockQthCloseBtn')?.click();
 
     // Drone Live Opt-In Banner + Floating PiP + Geo Snapshot + Publisher check
@@ -572,20 +586,50 @@ try {
     const mrvSvg = document.querySelector('#sub-mrv-mapa svg');
     const indSvg = document.querySelector('#sub-ind-mapa svg');
     const minSvgHtml = minSvg?.outerHTML || '';
+    const mrvSvgHtml = mrvSvg?.outerHTML || '';
     const indSvgHtml = indSvg?.outerHTML || '';
-    const mrvWestTxt = mrvSvg?.querySelector('text[transform*="rotate(-90, 75, 370)"]')?.textContent || '';
-    const mrvEastTxt = mrvSvg?.querySelector('text[transform*="rotate(90, 1015, 370)"]')?.textContent || '';
     const stadiumMapsOk = (
-      minSvgHtml.includes('PORTÃO E (Norte)') &&
-      minSvgHtml.includes('PORTÃO F') &&
+      minSvgHtml.includes('PORTÃO E • LARANJA') &&
+      minSvgHtml.includes('PORTÃO F • VERMELHO NORTE') &&
       minSvgHtml.includes('AV. REI PELÉ') &&
-      mrvWestTxt.includes('RUA CRISTINA MARIA DE ASSIS') &&
-      mrvEastTxt.includes('RUA WALFRIDO MENDES') &&
-      indSvgHtml.includes('BLOCO PITANGUI (NORTE') &&
-      indSvgHtml.includes('BLOCO MINAS (OESTE') &&
-      indSvgHtml.includes('EDIFÍCIO LESTE') &&
+      mrvSvgHtml.includes('CRISTINA M. DE ASSIS') &&
+      mrvSvgHtml.includes('R. WALFRIDO MENDES') &&
+      indSvgHtml.includes('BLOCO PITANGUI (NORTE)') &&
+      indSvgHtml.includes('EDIFÍCIO') &&
+      !minSvg?.querySelector('text[transform]') &&
+      !mrvSvg?.querySelector('text[transform]') &&
+      !indSvg?.querySelector('text[transform]') &&
       (document.getElementById('sub-ind-interna')?.textContent || '').includes('Rua Ismênia Tunes')
     );
+
+    const waSubTxt = document.getElementById('azWaGroupSubtitle')?.textContent || '';
+    const waRmPh = document.getElementById('azWaRoomInput')?.getAttribute('placeholder') || '';
+    const hasPassInp = Boolean(document.getElementById('azWaRoomPassInput') && document.getElementById('azDockRoomPassInput'));
+    const rJoinOk = window.AzTac.verifyAndJoinRoom({ qra: 'OP1', room: 'SALA-TESTE-E2E', password: 'PASS1', connect: false });
+    const rWrongPass = window.AzTac.verifyAndJoinRoom({ qra: 'OP2', room: 'SALA-TESTE-E2E', password: 'ERRADA', connect: false });
+    const rRightPass = window.AzTac.verifyAndJoinRoom({ qra: 'OP2', room: 'SALA-TESTE-E2E', password: 'PASS1', connect: false });
+    window.AzTac.clearRoomMetaEntry('SALA-TESTE-E2E');
+    window.AzTac.tac.roomCode = '';
+    window.AzTac.tac.roomPassHash = '';
+    const roomAuthOk = !waSubTxt.includes('PMMG01') && !waRmPh.includes('PMMG01') && hasPassInp && rJoinOk.ok === true && rJoinOk.created === true && rWrongPass.ok === false && rWrongPass.reason === 'wrong_password' && rRightPass.ok === true;
+
+    const nexoBtnInFuncoes = Boolean(document.querySelector('#view-atalhos #azFuncoesNexoBtn'));
+    window.azOpenNexoModal?.();
+    const nexoModalOpen = document.getElementById('azNexoModal')?.open === true;
+    window.azCloseNexoModal?.();
+    const nexoFuncoesOk = nexoBtnInFuncoes && nexoModalOpen;
+
+    const rpasSimCard = Boolean(document.querySelector('#view-rpas #rpasSim3dCard'));
+    window.azLaunchEmbeddedSim3d?.();
+    const simFrameSrc = document.getElementById('rpasSim3dFrame')?.getAttribute('src') || '';
+    const rpasSimOk = rpasSimCard && simFrameSrc.includes('simulador.html?embed=1');
+    window.toggleRpasSim3dBox?.(false);
+
+    const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-gesto_sacudir')) && (document.getElementById('azShakeModeSelect')?.value === 'hospital');
+    window.AzTac.tac.roomCode = 'SALA-PTT';
+    const hwPttOk = typeof window.AzPttBridge?.handleHardwarePttEvent === 'function' && window.AzPttBridge.handleHardwarePttEvent('down', 79, { fromNative: true }) === true;
+    window.AzTac.tac.roomCode = '';
+    if (window.AzTac.tac.isRecordingPtt) window.AzTac.stopSelectedPtt();
 
     localStorage.setItem('azimute_auth', 'ok');
     localStorage.setItem('az_geo_pins_v1', '[{"id":"p_test"}]');
@@ -634,6 +678,12 @@ try {
       simEventReceived,
       lockDialogOpen,
       lockStreetText,
+      lockSuburbText,
+      roomAuthOk,
+      nexoFuncoesOk,
+      rpasSimOk,
+      shakeBoxExists,
+      hwPttOk,
       droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored,
       pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped,
       kmlExportOk: kmzExportRes.ok === true && kmzExportRes.byteLength > 200,
@@ -659,10 +709,18 @@ try {
   assert.strictEqual(feat.nexoRoutePct, 50);
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
+  assert(feat.lockSuburbText.includes('BAIRRO:'), 'Lock screen QTH missing prominent BAIRRO display: ' + feat.lockSuburbText);
+  assert.strictEqual(feat.roomAuthOk && feat.nexoFuncoesOk && feat.rpasSimOk && feat.shakeBoxExists && feat.hwPttOk, true, JSON.stringify({
+    roomAuthOk: feat.roomAuthOk,
+    nexoFuncoesOk: feat.nexoFuncoesOk,
+    rpasSimOk: feat.rpasSimOk,
+    shakeBoxExists: feat.shakeBoxExists,
+    hwPttOk: feat.hwPttOk
+  }));
   assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk && feat.kmlExportOk && feat.offlineQthInterpOk, true);
   assert.strictEqual(feat.loginFooterClean && feat.stadiumMapsOk && feat.cleanupOk, true, JSON.stringify({ loginFooterClean: feat.loginFooterClean, stadiumMapsOk: feat.stadiumMapsOk, cleanupOk: feat.cleanupOk }));
 
-  // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
+  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });
   let simReady = false;
   for (let i = 0; i < 30; i++) {
@@ -670,8 +728,18 @@ try {
     await new Promise(r => setTimeout(r, 150));
   }
   assert.strictEqual(simReady, true, 'Isolated simulator failed to initialize');
-  const simLog = await evalJs(`(() => window.AzSimulator.persistCompletion())()`);
-  assert.strictEqual(simLog.mode, 'M3E-SIM');
+  const simUsbCheck = await evalJs(`(() => {
+    const startAlt = window.AzSimulator.state.alt;
+    const startZ = window.AzSimulator.state.z;
+    window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 1, roll: 0, pitch: 1 });
+    return {
+      deltaAlt: window.AzSimulator.state.alt - startAlt,
+      deltaZ: window.AzSimulator.state.z - startZ,
+      log: window.AzSimulator.persistCompletion()
+    };
+  })()`);
+  assert(simUsbCheck.deltaAlt > 5 && simUsbCheck.deltaZ > 5, 'USB Mode 2 axes failed to drive simulator: ' + JSON.stringify(simUsbCheck));
+  assert.strictEqual(simUsbCheck.log.mode, 'M3E-SIM');
 
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));

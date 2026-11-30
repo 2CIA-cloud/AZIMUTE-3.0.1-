@@ -178,10 +178,12 @@
     const v = raw && raw.value && typeof raw.value === "object" ? raw.value : (raw || {});
     const unitEl = typeof document !== "undefined" ? document.getElementById("hudLocationCiaBpmBadge") : null;
     const accEl = typeof document !== "undefined" ? document.getElementById("hudGpsAccuracy") : null;
+    const domSubEl = typeof document !== "undefined" ? document.getElementById("hudCurrentSuburb") : null;
+    const domSubClean = domSubEl && domSubEl.textContent ? domSubEl.textContent.replace(/^Bairro:\s*/i, "").split("•")[0].trim() : "";
     const accText = v.acc || (accEl && accEl.textContent ? accEl.textContent.replace(/^Precisão:\s*/i, "").trim() : "");
     return {
       street: String(v.fullAddress || v.street || lastLockQth.street || "Sincronizando QTH..."),
-      suburb: String(v.suburb || v.city || lastLockQth.suburb || ""),
+      suburb: String(v.suburb || domSubClean || v.city || lastLockQth.suburb || ""),
       unit: String(v.unit || (unitEl ? unitEl.textContent : "") || ""),
       acc: String(accText || ""),
       confidence: String((raw && raw.confidence) || v.numberKind || "fallback"),
@@ -191,11 +193,16 @@
 
   function syncLockDialogDom(qth) {
     if (typeof document === "undefined") return;
+    const suburbEl = document.getElementById("azLockQthSuburbVal");
     const streetEl = document.getElementById("azLockQthStreetVal");
     const metaEl = document.getElementById("azLockQthMetaVal");
     const statusEl = document.getElementById("azLockQthServiceBadge");
+    if (suburbEl) {
+      const subUp = qth.suburb ? String(qth.suburb).trim().toUpperCase() : "";
+      suburbEl.textContent = subUp ? ("BAIRRO: " + subUp) : "BAIRRO: EM SINCRONIZACAO";
+    }
     if (streetEl) streetEl.textContent = qth.street;
-    if (metaEl) metaEl.textContent = [qth.suburb, qth.unit, qth.acc].filter(Boolean).join(" • ") || "Aguardando coordenadas GPS";
+    if (metaEl) metaEl.textContent = [qth.unit, qth.acc].filter(Boolean).join(" • ") || "Aguardando coordenadas GPS";
     if (statusEl) {
       statusEl.textContent = lockQthEnabled ? "TELA BLOQUEADA ATIVA" : "MODO VISOR LOCAL";
       statusEl.classList.toggle("is-active", lockQthEnabled);
@@ -264,7 +271,7 @@
     const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
     const roomCode = String(cfg.roomCode || tac.roomCode || "").trim().toUpperCase();
     if (!roomCode) {
-      return { ok: false, error: "Conecte-se a uma sala tática (ex: PMMG01) primeiro." };
+      return { ok: false, error: "Conecte-se a uma sala tática primeiro." };
     }
     const uid = String(cfg.uid || tac.myId || "local_op");
     const gps = (tac.myPos && Number.isFinite(tac.myPos.lat)) ? tac.myPos : (rt && rt.gps && rt.gps.getLastFix ? rt.gps.getLastFix() : null);
