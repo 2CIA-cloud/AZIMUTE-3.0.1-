@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v6.5';
+const CACHE_NAME = 'azimute-app-shell-v6.6';
 const ASSETS = [
   './',
   './index.html',
@@ -39,6 +39,7 @@ const ASSETS = [
   './js/modules/aph/aph-offline.js',
   './js/modules/comms/ptt-worklet.js',
   './js/modules/dji-m3e-ingest.js',
+  './js/modules/drone-live-rx.js',
   './js/modules/radio-converter.js',
   './js/modules/perf-ui.js',
   './js/modules/group-comms.js',

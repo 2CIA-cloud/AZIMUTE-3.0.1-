@@ -26,7 +26,7 @@
       { id: "box_markers", name: "Marcadores & Alvos", collapsed: false, items: ["gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool"] },
       { id: "box_draw", name: "Desenho & Terreno", collapsed: false, items: ["draw_free", "eraser_tool", "text_tool", "geom_tool", "circle_tool", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "planta_tool"] },
       { id: "box_nav", name: "Navegação & Rota", collapsed: false, items: ["draw_route", "clear_route_tool", "trail_tool", "toggle_ruler", "toggle_sat", "grg_tool", "drone_mode", "sim_3d_tool"] },
-      { id: "box_comms", name: "Comunicação & Equipe", collapsed: false, items: ["radio_conv_tool", "qr_sync_tool", "enlace_tool", "pinned_poll_tool"] },
+      { id: "box_comms", name: "Comunicação & Equipe", collapsed: false, items: ["radio_conv_tool", "drone_live_pub_tool", "qr_sync_tool", "enlace_tool", "pinned_poll_tool"] },
       { id: "box_sys", name: "Sistema", collapsed: false, items: ["wheel_settings", "clear_all"] }
     ];
 

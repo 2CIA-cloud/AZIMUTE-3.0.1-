@@ -54,6 +54,7 @@ const lazyAssets = [
   './js/core/az-idb.js',
   './js/modules/nexo/nexo-engine.js',
   './js/modules/tac/tac-qr-sync.js',
+  './js/modules/drone-live-rx.js',
   './data/shards/unidades-rmbh.json',
   './sim/simulador.html',
   './js/modules/aph/aph-view.html',
@@ -75,7 +76,8 @@ for (const ref of lazyAssets) {
 const nativeJavaFiles = [
   'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java',
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java',
-  'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java',
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteScreenCaptureService.java'
 ];
 for (const rel of nativeJavaFiles) {
   if (!fs.existsSync(path.join(root, rel))) throw new Error('Missing native Android Java source: ' + rel);

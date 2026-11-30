@@ -517,6 +517,31 @@ try {
     const lockStreetText = document.getElementById('azLockQthStreetVal')?.textContent || '';
     document.getElementById('azLockQthCloseBtn')?.click();
 
+    // Drone Live Opt-In Banner + Floating PiP + Geo Snapshot + Publisher check
+    const liveStreamUrl = window.location.origin + '/icon-192x192.png';
+    await window.AzTac.handleIncomingPacket({
+      kind: 'drone_live_meta',
+      uid: 'pilot_e2e',
+      broadcasterUid: 'pilot_e2e',
+      broadcasterQra: 'AGUIA-01',
+      streamId: 'dlv_e2e_1',
+      mode: 'snapshot',
+      url: liveStreamUrl,
+      active: true
+    });
+    const optInVisibleBeforeWatch = getComputedStyle(document.getElementById('azDroneLiveOptInBanner')).display === 'flex';
+    const pipClosedBeforeWatch = !document.getElementById('azDroneLivePip').classList.contains('is-open');
+    document.getElementById('azDroneLiveWatchBtn')?.click();
+    await new Promise(r => setTimeout(r, 350));
+    const pipOpenAfterWatch = document.getElementById('azDroneLivePip').classList.contains('is-open');
+    const pinsBeforeDroneSnap = window.AzTac.tac.pins.length;
+    document.getElementById('azDronePipSnapBtn')?.click();
+    const pinsAfterDroneSnap = window.AzTac.tac.pins.length;
+    document.getElementById('azDronePipCloseBtn')?.click();
+    const pipClosedAfterClose = !document.getElementById('azDroneLivePip').classList.contains('is-open');
+    const optInRestored = getComputedStyle(document.getElementById('azDroneLiveOptInBanner')).display === 'flex';
+    await window.AzTac.handleIncomingPacket({ kind: 'drone_live_stop', uid: 'pilot_e2e', broadcasterUid: 'pilot_e2e', streamId: 'dlv_e2e_1' });
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -547,7 +572,8 @@ try {
       nexoPctBadgeText,
       simEventReceived,
       lockDialogOpen,
-      lockStreetText
+      lockStreetText,
+      droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -566,6 +592,7 @@ try {
   assert.strictEqual(feat.nexoRoutePct, 50);
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
+  assert.strictEqual(feat.droneLiveOptInOk, true);
 
   // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

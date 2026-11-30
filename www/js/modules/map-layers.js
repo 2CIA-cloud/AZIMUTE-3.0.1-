@@ -6576,6 +6576,12 @@
 
   async function handleIncomingPacket(pkt) {
     if (!pkt || pkt.uid === tac.myId) return;
+    if (typeof pkt.kind === "string" && (pkt.kind.startsWith("drone_live_") || pkt.kind.startsWith("drone_rtc_"))) {
+      if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.handlePacket === "function") {
+        await window.AzDroneLiveRx.handlePacket(pkt);
+      }
+      return;
+    }
     if (pkt.kind === "pos" && typeof pkt.lat === "number") {
       removeGhostForUid(pkt.uid);
       const prev = tac.teammates[pkt.uid];
@@ -7695,6 +7701,10 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         if (window.AzQrSync && typeof window.AzQrSync.openShareModal === "function") window.AzQrSync.openShareModal();
+      } else if (act === "drone_live_pub_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.openBroadcastDialog === "function") window.AzDroneLiveRx.openBroadcastDialog();
       } else if (act === "sim_3d_tool") {
         disarmAllTacticalTools();
         refreshLeftControls();

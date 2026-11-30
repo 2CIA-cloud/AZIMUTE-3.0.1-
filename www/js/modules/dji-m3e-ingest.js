@@ -440,8 +440,20 @@
     updateUiReadout(null);
   }
 
+  let activeHls = null;
+  let customEls = {};
+
+  function resolveStreamEls(targetEls) {
+    const t = targetEls || customEls || {};
+    return {
+      videoEl: t.videoEl || document.getElementById("djiM3eLiveVideo"),
+      imgEl: t.imgEl || document.getElementById("djiM3eLiveImg"),
+      statusEl: t.statusEl || document.getElementById("djiM3eStreamStatusBadge")
+    };
+  }
+
   /* -------------------- Receptor de Stream Ao Vivo (WHEP / HLS / Snapshot / WS) -------------------- */
-  function stopStream() {
+  function stopStream(targetEls) {
     if (activePc) {
       try { activePc.close(); } catch (_) {}
       activePc = null;
@@ -450,50 +462,54 @@
       try { activeWs.close(); } catch (_) {}
       activeWs = null;
     }
+    if (activeHls) {
+      try { activeHls.destroy(); } catch (_) {}
+      activeHls = null;
+    }
     if (snapshotTimer) {
       clearInterval(snapshotTimer);
       snapshotTimer = null;
     }
-    const vid = document.getElementById("djiM3eLiveVideo");
+    const { videoEl: vid, imgEl: img } = resolveStreamEls(targetEls);
     if (vid) {
       try { vid.pause(); } catch (_) {}
       vid.srcObject = null;
       vid.removeAttribute("src");
       vid.style.display = "none";
     }
-    const img = document.getElementById("djiM3eLiveImg");
     if (img) {
       img.removeAttribute("src");
       img.style.display = "none";
     }
-    setStreamStatus("DESCONECTADO", "#9CA3AF");
+    customEls = {};
+    setStreamStatus("DESCONECTADO", "#9CA3AF", targetEls);
   }
 
-  function setStreamStatus(label, colorHex) {
-    const el = document.getElementById("djiM3eStreamStatusBadge");
+  function setStreamStatus(label, colorHex, targetEls) {
+    const { statusEl: el } = resolveStreamEls(targetEls);
     if (el) {
       el.textContent = label;
       if (colorHex) el.style.color = colorHex;
     }
   }
 
-  async function connectStream(url, mode) {
-    stopStream();
+  async function connectStream(url, mode, targetEls) {
+    stopStream(targetEls);
+    customEls = targetEls || {};
     const cleanUrl = String(url || "").trim();
     const proto = mode || currentMode || "whep";
     if (!cleanUrl) {
-      setStreamStatus("INFORME URL DO STREAM", "#F87171");
+      setStreamStatus("INFORME URL DO STREAM", "#F87171", targetEls);
       return false;
     }
-    const vid = document.getElementById("djiM3eLiveVideo");
-    const img = document.getElementById("djiM3eLiveImg");
+    const { videoEl: vid, imgEl: img } = resolveStreamEls(targetEls);
 
     if (proto === "ws") {
       try {
-        setStreamStatus("CONECTANDO WS...", "#FBBF24");
+        setStreamStatus("CONECTANDO WS...", "#FBBF24", targetEls);
         activeWs = new WebSocket(cleanUrl);
-        activeWs.onopen = () => setStreamStatus("TELEMETRIA WS ATIVA", "#4ADE80");
-        activeWs.onerror = () => setStreamStatus("ERRO WS", "#F87171");
+        activeWs.onopen = () => setStreamStatus("TELEMETRIA WS ATIVA", "#4ADE80", targetEls);
+        activeWs.onerror = () => setStreamStatus("ERRO WS", "#F87171", targetEls);
         activeWs.onmessage = (ev) => {
           try {
             const msg = JSON.parse(ev.data);
@@ -506,7 +522,7 @@
         };
         return true;
       } catch (err) {
-        setStreamStatus("FALHA WS", "#F87171");
+        setStreamStatus("FALHA WS", "#F87171", targetEls);
         return false;
       }
     }
@@ -518,8 +534,8 @@
           const sep = cleanUrl.includes("?") ? "&" : "?";
           img.src = cleanUrl + sep + "_t=" + Date.now();
         };
-        img.onload = () => setStreamStatus("SNAPSHOT ATIVO", "#4ADE80");
-        img.onerror = () => setStreamStatus("AGUARDANDO SNAPSHOT...", "#FBBF24");
+        img.onload = () => setStreamStatus("SNAPSHOT ATIVO", "#4ADE80", targetEls);
+        img.onerror = () => setStreamStatus("AGUARDANDO SNAPSHOT...", "#FBBF24", targetEls);
         loadFrame();
         snapshotTimer = setInterval(loadFrame, 1000);
         return true;
@@ -531,24 +547,24 @@
       if (!vid) return false;
       vid.style.display = "block";
       if (typeof global.Hls !== "undefined" && global.Hls.isSupported()) {
-        const hls = new global.Hls({ lowLatencyMode: true });
-        hls.loadSource(cleanUrl);
-        hls.attachMedia(vid);
-        hls.on(global.Hls.Events.MANIFEST_PARSED, () => { vid.play().catch(() => {}); setStreamStatus("HLS ATIVO", "#4ADE80"); });
+        activeHls = new global.Hls({ lowLatencyMode: true });
+        activeHls.loadSource(cleanUrl);
+        activeHls.attachMedia(vid);
+        activeHls.on(global.Hls.Events.MANIFEST_PARSED, () => { vid.play().catch(() => {}); setStreamStatus("HLS ATIVO", "#4ADE80", targetEls); });
       } else {
         vid.src = cleanUrl;
-        vid.play().then(() => setStreamStatus("VÍDEO/HLS ATIVO", "#4ADE80")).catch(() => setStreamStatus("TOQUE NO PLAYER", "#FBBF24"));
+        vid.play().then(() => setStreamStatus("VÍDEO/HLS ATIVO", "#4ADE80", targetEls)).catch(() => setStreamStatus("TOQUE NO PLAYER", "#FBBF24", targetEls));
       }
       return true;
     }
 
     // Padrão WebRTC WHEP (MediaMTX / Ant Media / SRS com stream RTMP/RTSP vindo do DJI Pilot 2)
     if (!vid || typeof RTCPeerConnection === "undefined") {
-      setStreamStatus("WEBRTC INDISPONÍVEL", "#F87171");
+      setStreamStatus("WEBRTC INDISPONÍVEL", "#F87171", targetEls);
       return false;
     }
     try {
-      setStreamStatus("NEGOCIANDO WHEP...", "#FBBF24");
+      setStreamStatus("NEGOCIANDO WHEP...", "#FBBF24", targetEls);
       vid.style.display = "block";
       activePc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
       activePc.addTransceiver("video", { direction: "recvonly" });
@@ -557,7 +573,7 @@
         if (ev.streams && ev.streams[0]) {
           vid.srcObject = ev.streams[0];
           vid.play().catch(() => {});
-          setStreamStatus("WEBRTC LIVE", "#4ADE80");
+          setStreamStatus("WEBRTC LIVE", "#4ADE80", targetEls);
         }
       };
       const offer = await activePc.createOffer();
@@ -572,14 +588,13 @@
       await activePc.setRemoteDescription({ type: "answer", sdp: ansSdp });
       return true;
     } catch (err) {
-      setStreamStatus("ERRO WHEP (VER URL/CORS)", "#F87171");
+      setStreamStatus("ERRO WHEP (VER URL/CORS)", "#F87171", targetEls);
       return false;
     }
   }
 
-  function captureStreamFrame() {
-    const vid = document.getElementById("djiM3eLiveVideo");
-    const img = document.getElementById("djiM3eLiveImg");
+  function captureStreamFrame(targetEls) {
+    const { videoEl: vid, imgEl: img } = resolveStreamEls(targetEls);
     const cv = document.createElement("canvas");
     let dataUrl = null;
     try {

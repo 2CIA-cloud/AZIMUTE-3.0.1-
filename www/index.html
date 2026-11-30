@@ -625,6 +625,12 @@
 
     <div class="az-geo-stage" id="azGeoStage">
       <div id="azGeoMap"></div>
+      <div id="azDroneLiveOptInBanner" class="az-drone-live-banner" role="region" aria-label="Transmissão de Drone Disponível">
+        <span class="az-drone-live-dot" aria-hidden="true"></span>
+        <span id="azDroneLiveOptInText" class="az-drone-live-banner-text">DRONE AO VIVO</span>
+        <button type="button" id="azDroneLiveWatchBtn" class="az-drone-pip-btn is-gold" style="min-height:38px;">Assistir</button>
+        <button type="button" id="azDroneLiveDismissBtn" class="az-drone-pip-btn" aria-label="Dispensar aviso">✕</button>
+      </div>
       <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:70px;transform:translate3d(-50%,0,0);z-index:100058;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
       <div id="azGeoLeftOverlayCol">
         <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:35px;height:26px;border-radius:6px;background:#141414;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">▲</button>
@@ -1996,6 +2002,7 @@
                                 <button type="button" id="djiM3eConnectStreamBtn" class="px-3 py-1.5 rounded-lg bg-[#161616] border border-emerald-500/60 text-emerald-400 font-bold">Conectar Stream</button>
                                 <button type="button" id="djiM3eCaptureFrameBtn" class="px-3 py-1.5 rounded-lg bg-[#161616] border border-sky-500/60 text-sky-400 font-bold">Capturar Frame + GPS</button>
                                 <button type="button" id="djiM3eStopStreamBtn" class="px-3 py-1.5 rounded-lg bg-[#161616] border border-red-500/60 text-red-400 font-bold">Parar</button>
+                                <button type="button" id="djiM3eOpenPubRoomBtn" onclick="window.AzDroneLiveRx && window.AzDroneLiveRx.openBroadcastDialog()" class="px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] font-bold">Publicar na Sala</button>
                             </div>
                             <video id="djiM3eLiveVideo" playsinline autoplay muted controls style="display:none;width:100%;max-height:240px;border-radius:8px;background:#010101;"></video>
                             <img id="djiM3eLiveImg" alt="DJI M3E Live Snapshot" style="display:none;width:100%;max-height:240px;object-fit:contain;border-radius:8px;background:#010101;" />
@@ -8066,6 +8073,10 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Menu
     </button>
+    <button type="button" class="az-grid-tile" id="azGridDroneLivePubTile" data-grid-act="drone_live_pub_tool">
+      <svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="22 8 16 12 22 16 22 8"/></svg>
+      Drone Live
+    </button>
     <button type="button" class="az-grid-tile" id="azGridQrSyncTile" data-grid-act="qr_sync_tool">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 14v5h-5M17 20h4"/></svg>
       QR Tático
@@ -9209,6 +9220,66 @@
   </div>
 </dialog>
 
+<div id="azDroneLivePip" class="az-drone-pip" role="dialog" aria-label="Monitor Ao Vivo do Drone">
+  <div id="azDronePipHead" class="az-drone-pip-head">
+    <span id="azDronePipTitle" class="az-drone-pip-title">DRONE AO VIVO</span>
+    <span id="azDronePipStatusBadge" style="font-size:9.5px;font-weight:800;color:#C5A869;">CONECTANDO</span>
+  </div>
+  <div class="az-drone-pip-stage">
+    <video id="azDronePipVideo" playsinline autoplay muted></video>
+    <img id="azDronePipImg" alt="Stream Drone ao Vivo" />
+  </div>
+  <div class="az-drone-pip-foot">
+    <button type="button" id="azDronePipFullscreenBtn" class="az-drone-pip-btn" title="Tela Cheia">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      Tela
+    </button>
+    <button type="button" id="azDronePipSnapBtn" class="az-drone-pip-btn is-gold" title="Snapshot Georreferenciado">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Snapshot
+    </button>
+    <button type="button" id="azDronePipCloseBtn" class="az-drone-pip-btn is-danger" title="Fechar Stream">Fechar</button>
+  </div>
+  <div id="azDronePipResize" class="az-drone-pip-resize" title="Arraste para redimensionar"></div>
+</div>
+
+<dialog id="azDroneBroadcastDialog" class="az-native-dialog" aria-labelledby="azDronePubTitle">
+  <div class="az-dialog-head">
+    <span id="azDronePubTitle" class="az-dialog-title">TRANSMISSÃO DRONE NA SALA</span>
+    <button type="button" id="azDronePubCloseBtn" class="az-dialog-close" aria-label="Fechar">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
+    <span id="azDronePubStatusText" class="az-nexo-pill">INATIVO • ZERO CONSUMO</span>
+    <div>
+      <label style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:4px;">ORIGEM DO VÍDEO</label>
+      <select id="azDronePubSourceSelect" class="az-team-input" style="width:100%;min-height:44px;">
+        <option value="screen">Tela DJI Pilot 2 (MediaProjection / Desktop)</option>
+        <option value="url">URL Remota (WHEP WebRTC / HLS .m3u8 / Snapshot)</option>
+        <option value="camera">Câmera Local (P2P Eco ≤480p / 3 Espectadores)</option>
+      </select>
+    </div>
+    <div id="azDronePubUrlWrap" style="display:none;flex-direction:column;gap:8px;">
+      <select id="azDronePubUrlProtoSelect" class="az-team-input" style="width:100%;min-height:44px;">
+        <option value="whep">WebRTC WHEP (Sub-segundo)</option>
+        <option value="hls">HLS (.m3u8) / Vídeo Direto</option>
+        <option value="snapshot">HTTP Snapshot JPEG</option>
+      </select>
+      <input type="url" id="azDronePubUrlInput" class="az-team-input" placeholder="https://relay-cia:8889/m3e/whep" style="width:100%;min-height:44px;">
+    </div>
+    <div>
+      <label style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:4px;">IDENTIFICAÇÃO DO VETOR</label>
+      <input type="text" id="azDronePubLabelInput" class="az-team-input" value="M3E AO VIVO" maxlength="30" style="width:100%;min-height:44px;">
+    </div>
+    <div style="font-size:10.5px;color:#B0ACA1;line-height:1.4;background:#010101;border:1px solid #332E24;border-radius:8px;padding:8px;">
+      P2P direto limitado a ~450 kbps / 15 fps para máx. 3 operadores simultâneos. Para sala cheia sem drenar bateria do piloto, prefira URL WHEP ou HLS.
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" id="azDronePubStartBtn" class="az-atak-tool-btn is-active" style="min-height:44px;">Publicar</button>
+      <button type="button" id="azDronePubStopBtn" class="az-atak-tool-btn is-danger" style="min-height:44px;" disabled>Encerrar</button>
+    </div>
+  </div>
+</dialog>
+
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
@@ -9230,6 +9301,7 @@
     <script defer src="./js/modules/tac/tac-qr-sync.js"></script>
     <script defer src="./js/modules/nexo/nexo-engine.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
+    <script defer src="./js/modules/drone-live-rx.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>
     <script defer src="./js/modules/perf-ui.js"></script>
     <script defer src="./js/modules/group-comms.js"></script>

@@ -60,15 +60,17 @@ jobs:
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_LOCATION",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECORD_AUDIO",
+            "android.permission.CAMERA",
             "android.permission.WAKE_LOCK"
           ];
           const add = perms.filter(perm => !xml.includes(perm))
             .map(perm => `    <uses-permission android:name="${perm}" />`).join("\n");
           if (add) xml = xml.replace("<application", add + "\n    <application");
           if (!xml.includes("AzimuteQthService")) {
-            const svc = "\n        <service\n            android:name=\".AzimuteQthService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"location\" />\n";
+            const svc = "\n        <service\n            android:name=\".AzimuteQthService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"location\" />\n        <service\n            android:name=\".AzimuteScreenCaptureService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"mediaProjection\" />\n";
             xml = xml.replace("</application>", svc + "    </application>");
           }
           if (!xml.includes("usesCleartextTraffic")) {

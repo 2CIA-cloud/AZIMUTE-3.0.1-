@@ -54,7 +54,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -354,12 +354,42 @@ await sandbox.AzNexos.native.stopQthService();
 assert.deepStrictEqual(nativeCalls.map(c => c.fn), ['start', 'update', 'stop']);
 assert.strictEqual(nativeCalls[1].street, 'Rua Platina, nº 580');
 
+// 8) AzDroneLiveRx isolated signaling & Opt-In guarantees
+const emittedPkts = [];
+sandbox.AzTac = {
+  tac: { myId: 'op_self', myQra: 'OP-SELF', roomCode: 'PMMG01', roomJoined: true, rtcPeers: {} },
+  broadcastPacket: p => { emittedPkts.push(p); return true; },
+  showToast: () => {}
+};
+assert.strictEqual(sandbox.AzDroneLiveRx.MAX_P2P_VIEWERS, 3);
+assert.strictEqual(sandbox.AzDroneLiveRx.MAX_P2P_BITRATE_BPS, 450000);
+await sandbox.AzDroneLiveRx.handlePacket({
+  kind: 'drone_live_meta',
+  streamId: 'dlv_u1',
+  broadcasterUid: 'pilot_1',
+  broadcasterQra: 'AGUIA-01',
+  mode: 'p2p',
+  active: true
+});
+assert.strictEqual(sandbox.AzDroneLiveRx.getState().hasAvailableMeta, true);
+assert.strictEqual(sandbox.AzDroneLiveRx.getState().watching, false, 'Opt-in: must NOT auto-watch before user clicks Assistir');
+assert.strictEqual(Object.keys(sandbox.AzTac.tac.rtcPeers).length, 0, 'Drone video must stay isolated from audio PTT rtcPeers');
+await sandbox.AzDroneLiveRx.handlePacket({ kind: 'drone_live_stop', streamId: 'dlv_u1', broadcasterUid: 'pilot_1' });
+assert.strictEqual(sandbox.AzDroneLiveRx.getState().hasAvailableMeta, false);
+
+const pubOk = await sandbox.AzDroneLiveRx.startBroadcast({ sourceType: 'url', streamMode: 'whep', url: 'https://relay.local/m3e/whep', label: 'M3E 01' });
+assert.strictEqual(pubOk, true);
+assert.strictEqual(emittedPkts.some(p => p.kind === 'drone_live_meta' && p.mode === 'whep'), true);
+await sandbox.AzDroneLiveRx.stopBroadcast(true);
+assert.strictEqual(emittedPkts.some(p => p.kind === 'drone_live_stop'), true);
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
   qrTatico: { version: qrMat.version, size: qrMat.size, bytes: qrMat.byteLength },
   nexoRoutePct: { start: pctStart.percent, mid: pctMid.percent, end: pctEnd.percent, offDevM: pctOff.deviationM },
   nativeLockQth: 'PASS',
+  droneLiveOptIn: 'PASS',
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   status: 'PASS'
