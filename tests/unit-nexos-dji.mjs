@@ -33,10 +33,12 @@ const sandbox = {
   Error,
   RegExp,
   DataView,
+  Int8Array,
   Uint8Array,
   ArrayBuffer,
   TextDecoder,
   TextEncoder,
+  navigator: { onLine: true },
   btoa: s => Buffer.from(s, 'binary').toString('base64'),
   atob: s => Buffer.from(s, 'base64').toString('binary'),
   crypto: webcrypto,
@@ -52,7 +54,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/nexo/nexo-engine.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -291,9 +293,73 @@ assert(Math.abs(parsedExifOnly.lat - (-19.916667)) < 1e-4);
 assert(Math.abs(parsedExifOnly.lng - (-43.933333)) < 1e-4);
 assert(Math.abs(parsedExifOnly.absAltM - 842.0) < 0.2);
 
+// 5) AzQrSync pure-JS ISO QR generator + AZQR1 codec roundtrip
+const qrStr = sandbox.AzQrSync.encodeTacticalPayload({
+  kind: 'LRF',
+  lat: -19.921,
+  lng: -43.9355,
+  label: 'ALVO LRF 01',
+  colorHex: '#EF4444',
+  pinType: 'gpe',
+  meta: 'alvo'
+});
+const qrDecoded = sandbox.AzQrSync.parseTacticalPayload(qrStr);
+assert.strictEqual(qrDecoded.kind, 'LRF');
+assert.strictEqual(qrDecoded.label, 'ALVO LRF 01');
+assert(Math.abs(qrDecoded.lat - (-19.921)) < 1e-5);
+const qrMat = sandbox.AzQrSync.generateQrMatrix(qrStr);
+assert.strictEqual(qrMat.size, 17 + 4 * qrMat.version);
+assert.strictEqual(qrMat.modules[0][0], 1, 'QR finder pattern top-left outer ring');
+assert.strictEqual(qrMat.modules[1][1], 0, 'QR finder pattern top-left inner whitespace');
+assert.strictEqual(qrMat.modules[2][2], 1, 'QR finder pattern top-left center block');
+const qrSvg = sandbox.AzQrSync.renderQrSvg(qrStr);
+assert(qrSvg.includes('<svg') && qrSvg.includes('viewBox="0 0 ' + (qrMat.size + 8)));
+
+// 6) AzIdb + AzNexo 5-stage deterministic engine & polyline route % projection
+await sandbox.AzIdb.put('shards', { id: 'rmbh-unidades-v1', data: { hospitals: [{ nome: 'Hosp. Municipal', lat: -19.9322, lon: -44.0758 }] } });
+const idbRec = await sandbox.AzIdb.get('shards', 'rmbh-unidades-v1');
+assert.strictEqual(idbRec.id, 'rmbh-unidades-v1');
+
+const routeCoords = [[-44.0820, -19.9160], [-44.0780, -19.9160]];
+const pctStart = sandbox.AzNexo.calcRouteProgressPercent(-19.9160, -44.0820, routeCoords);
+const pctMid = sandbox.AzNexo.calcRouteProgressPercent(-19.9160, -44.0800, routeCoords);
+const pctEnd = sandbox.AzNexo.calcRouteProgressPercent(-19.9160, -44.0780, routeCoords);
+const pctOff = sandbox.AzNexo.calcRouteProgressPercent(-19.9180, -44.0800, routeCoords);
+assert.strictEqual(pctStart.percent, 0);
+assert.strictEqual(pctMid.percent, 50);
+assert.strictEqual(pctEnd.percent, 100);
+assert(pctOff.deviationM > 150, 'Expected deviation > 150m, got ' + pctOff.deviationM);
+
+let nexoBriefing = null;
+sandbox.AzRuntime.events.on('nexo:briefing_ready', d => { nexoBriefing = d; });
+await sandbox.AzNexo.runCycle(routeCoords);
+assert(nexoBriefing && nexoBriefing.value.route.active === true);
+assert.strictEqual(nexoBriefing.value.packages.shardCount, 1);
+
+// 7) AzNexos.native Lock-Screen QTH Android Capacitor mock plugin integration
+const nativeCalls = [];
+sandbox.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: {
+    AzimuteNative: {
+      startQthService: async p => { nativeCalls.push({ fn: 'start', ...p }); },
+      updateLockScreenQth: async p => { nativeCalls.push({ fn: 'update', ...p }); },
+      stopQthService: async () => { nativeCalls.push({ fn: 'stop' }); }
+    }
+  }
+};
+await sandbox.AzNexos.native.startQthService({ street: 'Av. Amazonas, nº 6455', suburb: 'Gameleira' });
+await sandbox.AzNexos.native.updateLockScreenQth({ value: { fullAddress: 'Rua Platina, nº 580', suburb: 'Prado' } });
+await sandbox.AzNexos.native.stopQthService();
+assert.deepStrictEqual(nativeCalls.map(c => c.fn), ['start', 'update', 'stop']);
+assert.strictEqual(nativeCalls[1].street, 'Rua Platina, nº 580');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
+  qrTatico: { version: qrMat.version, size: qrMat.size, bytes: qrMat.byteLength },
+  nexoRoutePct: { start: pctStart.percent, mid: pctMid.percent, end: pctEnd.percent, offDevM: pctOff.deviationM },
+  nativeLockQth: 'PASS',
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   status: 'PASS'

@@ -6459,6 +6459,9 @@
           if (tac.myPos) {
             broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: getEffectiveMyStatus() });
           }
+          setTimeout(function () {
+            if (tac.roomJoined) broadcastPacket({ kind: "sync_hello", sinceTs: Date.now() });
+          }, 420);
           setTimeout(runSilentHeartbeatEcho, 900);
         }, 120);
       };
@@ -6793,6 +6796,78 @@
     } else if (pkt.kind === "crumb_route") {
       tac.breadcrumbs = Array.isArray(pkt.crumbs) ? pkt.crumbs : [];
       renderBreadcrumbRoute(true);
+    } else if (pkt.kind === "sync_hello") {
+      const now = Date.now();
+      if (!tac._lastSnapshotSentAt || now - tac._lastSnapshotSentAt > 4000) {
+        tac._lastSnapshotSentAt = now;
+        const jitter = 150 + Math.floor(Math.random() * 380);
+        setTimeout(function () {
+          if (!tac.roomJoined) return;
+          const nonGhostPins = (tac.pins || []).filter(function (p) { return !p.isGhost; }).slice(-40).map(function (p) {
+            return { id: p.id, type: p.type, label: p.label, rawTitle: p.rawTitle, colorHex: p.colorHex, iconId: p.iconId || "padrao", camAngleDeg: p.camAngleDeg || 0, lng: p.lng, lat: p.lat };
+          });
+          if (!nonGhostPins.length && !(tac.waspItems || []).length && !(tac.tacticalGeoms || []).length && !(tac.flags || []).length && !(tac.breadcrumbs || []).length) return;
+          broadcastPacket({
+            kind: "sync_snapshot",
+            targetUid: pkt.uid,
+            pins: nonGhostPins,
+            wasps: cloneTacData((tac.waspItems || []).slice(-35)),
+            geoms: cloneTacData((tac.tacticalGeoms || []).slice(-20)),
+            flags: cloneTacData((tac.flags || []).slice(-25)),
+            crumbs: cloneTacData((tac.breadcrumbs || []).slice(-30))
+          });
+        }, jitter);
+      }
+    } else if (pkt.kind === "sync_snapshot") {
+      if (!pkt.targetUid || pkt.targetUid === tac.myId) {
+        let merged = 0;
+        if (Array.isArray(pkt.pins)) {
+          const seenPins = new Set((tac.pins || []).map(function (p) { return p.id; }));
+          pkt.pins.forEach(function (p) {
+            if (p && p.id && !seenPins.has(p.id) && typeof p.lat === "number") {
+              seenPins.add(p.id);
+              upsertTacticalPin(p, true);
+              merged++;
+            }
+          });
+        }
+        if (Array.isArray(pkt.wasps)) {
+          const seenWasps = new Set((tac.waspItems || []).map(function (w) { return w.id; }));
+          pkt.wasps.forEach(function (w) {
+            if (w && w.id && !seenWasps.has(w.id)) {
+              seenWasps.add(w.id);
+              upsertWaspMarker(w, true);
+              merged++;
+            }
+          });
+          if (pkt.wasps.length) { saveWaspsToStorage(); syncWaspHudBar(); }
+        }
+        if (Array.isArray(pkt.geoms)) {
+          const seenGeoms = new Set((tac.tacticalGeoms || []).map(function (g) { return g.id; }));
+          pkt.geoms.forEach(function (g) {
+            if (g && g.id && !seenGeoms.has(g.id)) { tac.tacticalGeoms.push(g); merged++; }
+          });
+          if (pkt.geoms.length) renderTacticalGeomsOnMaps();
+        }
+        if (Array.isArray(pkt.flags)) {
+          const seenFlags = new Set((tac.flags || []).map(function (f) { return f.id; }));
+          pkt.flags.forEach(function (f) {
+            if (f && f.id && !seenFlags.has(f.id)) { tac.flags.push(f); merged++; }
+          });
+          if (pkt.flags.length) renderFlagsOnMaps(true);
+        }
+        if (Array.isArray(pkt.crumbs) && pkt.crumbs.length && (!tac.breadcrumbs || !tac.breadcrumbs.length)) {
+          tac.breadcrumbs = pkt.crumbs;
+          renderBreadcrumbRoute(true);
+          merged++;
+        }
+        if (merged > 0) {
+          showToast("Snapshot P2P aplicado (" + merged + " itens táticos sincronizados)");
+        }
+        if (window.AzRuntime && window.AzRuntime.events) {
+          window.AzRuntime.events.emit("sync:snapshot_applied", { fromUid: pkt.uid, mergedCount: merged, ts: Date.now() });
+        }
+      }
     } else if (pkt.kind === "msg" && pkt.text) {
       vibratePattern([180, 80, 180]);
       showToast(`[${pkt.qra}]: ${pkt.text}`, 4200);
@@ -7616,6 +7691,15 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         if (window.AzTac && typeof window.AzTac.openTeamCommsModal === "function") window.AzTac.openTeamCommsModal();
+      } else if (act === "qr_sync_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (window.AzQrSync && typeof window.AzQrSync.openShareModal === "function") window.AzQrSync.openShareModal();
+      } else if (act === "sim_3d_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (typeof window.azOpenSimulator === "function") window.azOpenSimulator();
+        else window.location.href = "./sim/simulador.html";
       } else if (act === "planta_tool") {
         disarmAllTacticalTools();
         renderFloorplansListModal();
@@ -9045,6 +9129,9 @@
     getColorHex: getColorHex,
     getActiveMap: getActiveMap,
     broadcastPacket: broadcastPacket,
+    upsertTacticalPin: upsertTacticalPin,
+    deletePinById: deletePinById,
+    renderBreadcrumbRoute: renderBreadcrumbRoute,
     updateHud: updateHud,
     syncSinglePttMode: syncSinglePttMode,
     renderMateOnMap: renderMateOnMap,

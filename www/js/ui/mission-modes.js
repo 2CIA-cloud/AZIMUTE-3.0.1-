@@ -86,6 +86,56 @@
       });
     }
 
+    const lockOpenBtn = document.getElementById("azOpenLockQthDialogBtn");
+    const lockDlg = document.getElementById("azLockQthDialog");
+    const lockCloseBtn = document.getElementById("azLockQthCloseBtn");
+    const lockToggleBtn = document.getElementById("azLockQthToggleServiceBtn");
+    if (lockOpenBtn && lockDlg && !lockOpenBtn._azBound) {
+      lockOpenBtn._azBound = true;
+      lockOpenBtn.addEventListener("click", function () {
+        if (global.AzNexos && global.AzNexos.native) {
+          global.AzNexos.native.updateLockScreenQth(global.AzNexos.native.getLastLockQth());
+        }
+        if (typeof lockDlg.showModal === "function") {
+          if (!lockDlg.open) lockDlg.showModal();
+        } else {
+          lockDlg.setAttribute("open", "open");
+        }
+      });
+    }
+    if (lockCloseBtn && lockDlg && !lockCloseBtn._azBound) {
+      lockCloseBtn._azBound = true;
+      lockCloseBtn.addEventListener("click", function () {
+        if (typeof lockDlg.close === "function") lockDlg.close();
+        else lockDlg.removeAttribute("open");
+      });
+    }
+    if (lockToggleBtn && !lockToggleBtn._azBound) {
+      lockToggleBtn._azBound = true;
+      lockToggleBtn.addEventListener("click", async function () {
+        const nat = global.AzNexos && global.AzNexos.native;
+        if (!nat) return;
+        const nextEnable = !nat.isLockQthEnabled();
+        if (nextEnable) await nat.startQthService();
+        else await nat.stopQthService();
+        lockToggleBtn.textContent = nat.isLockQthEnabled() ? "DESATIVAR TELA BLOQUEADA" : "ATIVAR NA TELA BLOQUEADA";
+      });
+    }
+
+    const pinQrBtn = document.getElementById("azSharePinQrBtn");
+    if (pinQrBtn && !pinQrBtn._azBound) {
+      pinQrBtn._azBound = true;
+      pinQrBtn.addEventListener("click", function () {
+        if (global.AzQrSync && typeof global.AzQrSync.openShareModal === "function") {
+          global.AzQrSync.openShareModal();
+        }
+      });
+    }
+
+    global.azOpenSimulator = function () {
+      window.location.href = "./sim/simulador.html";
+    };
+
     applyMissionMode(currentMode, true);
   }
 

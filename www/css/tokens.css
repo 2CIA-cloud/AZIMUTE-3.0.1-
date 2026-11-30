@@ -194,3 +194,124 @@ body.az-mission-patrol #azK9HudBtn:not(.has-targets) {
 body.az-mission-aero #azLeftControlsRow {
   display: none !important;
 }
+
+.az-nexo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-surface-card);
+  color: var(--az-accent);
+  white-space: nowrap;
+}
+
+.az-nexo-pill.is-warn {
+  border-color: #F59E0B;
+  color: var(--az-status-warn);
+}
+
+/* Native <dialog> e modernizacao sem blur para 60fps em dispositivos moveis */
+dialog.az-native-dialog {
+  margin: auto;
+  width: min(440px, calc(100vw - 24px));
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--az-surface-base);
+  color: var(--az-text-strong);
+  border: 1.5px solid var(--az-prim-gold-hex);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+dialog.az-native-dialog::backdrop {
+  background: rgba(1, 1, 1, 0.88);
+}
+
+@starting-style {
+  dialog.az-native-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+.az-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--az-border-subtle);
+  margin-bottom: 12px;
+}
+
+.az-dialog-title {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--az-prim-gold-hex);
+}
+
+.az-dialog-close {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--az-border-subtle);
+  background: var(--az-surface-card);
+  color: var(--az-text-strong);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+/* Alvos minimos e hierarquia limpa em modais taticos existentes */
+@scope (#azRadioConvModal, #azPinEditorModal, #azWaspDetailModal, #azTraceDetailModal, #azK9Popover) {
+  :scope button[id*="Close"],
+  :scope button[id*="Confirm"],
+  :scope button[id*="Save"],
+  :scope button[id*="Delete"] {
+    min-height: 40px;
+  }
+}
+
+.az-lock-qth-screen {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.az-lock-qth-street {
+  font-size: clamp(1.35rem, 4.8vw, 1.95rem);
+  font-weight: 900;
+  line-height: 1.18;
+  color: var(--az-text-strong);
+  background: var(--az-surface-void);
+  border: 1px solid var(--az-border-strong);
+  border-left: 4px solid var(--az-prim-gold-hex);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.az-lock-qth-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--az-text-muted);
+}
+
+.az-qr-box {
+  background: #FFFFFF;
+  border-radius: 12px;
+  padding: 10px;
+  width: min(220px, 68vw);
+  margin: 0 auto;
+}

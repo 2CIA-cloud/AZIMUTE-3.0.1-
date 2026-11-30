@@ -1,0 +1,26 @@
+{
+  "shardId": "rmbh-unidades-v1",
+  "schemaVersion": 1,
+  "region": "RMBH / MG",
+  "updatedAt": "2026-11-30T00:00:00Z",
+  "validUntil": "2027-12-31T23:59:59Z",
+  "source": "offline-shard-rmbh",
+  "hospitals": [
+    { "id": "joao23", "nome": "Hospital João XXIII", "lat": -19.9242, "lon": -43.9317 },
+    { "id": "hmc", "nome": "Hosp. Municipal de Contagem (HMC)", "lat": -19.9322, "lon": -44.0758 },
+    { "id": "risoleta", "nome": "Hosp. Risoleta Tolentino Neves", "lat": -19.8195, "lon": -43.9535 },
+    { "id": "odilon", "nome": "Hosp. Municipal Odilon Behrens", "lat": -19.9048, "lon": -43.9482 },
+    { "id": "jk", "nome": "Hosp. Júlia Kubitschek", "lat": -19.9897, "lon": -44.0114 },
+    { "id": "betim", "nome": "Hosp. Regional de Betim", "lat": -19.9567, "lon": -44.1925 }
+  ],
+  "units": [
+    { "id": "18bpm", "nome": "18º BPM • Sede / 133ª e 283ª Cia", "lat": -19.9162, "lon": -44.0809, "tipo": "unidade" },
+    { "id": "131cia", "nome": "131ª Cia PM (18º BPM - Ressaca)", "lat": -19.8885, "lon": -44.0405, "tipo": "unidade" },
+    { "id": "38cia", "nome": "38ª Cia PM Especial (Nova Contagem)", "lat": -19.8350, "lon": -44.1480, "tipo": "unidade" },
+    { "id": "39cia", "nome": "39ª Cia PM (Kennedy / Ceasa)", "lat": -19.8690, "lon": -44.0430, "tipo": "unidade" },
+    { "id": "ger", "nome": "Batalhão GER (2ª RPM - Contagem)", "lat": -19.8895, "lon": -44.0390, "tipo": "unidade" },
+    { "id": "39bpm", "nome": "39º BPM (Industrial / Eldorado)", "lat": -19.9540, "lon": -44.0320, "tipo": "unidade" },
+    { "id": "34bpm", "nome": "34º BPM (Caiçara / Pampulha)", "lat": -19.8658, "lon": -43.9711, "tipo": "unidade" },
+    { "id": "rotam", "nome": "Batalhão ROTAM (Centro - BH)", "lat": -19.9142, "lon": -43.9378, "tipo": "unidade" }
+  ]
+}

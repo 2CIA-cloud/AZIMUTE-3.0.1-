@@ -618,6 +618,8 @@
       <div class="az-mission-qth-strip">
         <span id="hudMapQthLine" class="az-mission-qth-text az-tabular">Sincronizando endereço...</span>
         <span id="hudMapQthConfBadge" class="az-qth-conf-pill is-fallback">VIA / BAIRRO</span>
+        <span id="azNexoRoutePctBadge" class="az-nexo-pill">NEXO OK</span>
+        <span id="azNexoStatusPill" class="az-nexo-pill">ENLACE</span>
       </div>
     </div>
 
@@ -980,12 +982,15 @@
                             <p id="hudCurrentSuburb" class="text-xs sm:text-sm text-gray-300">Bairro • Município</p>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-pmmg-border/60">
-                            <button type="button" onclick="copyCurrentQth()" class="py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-pmmg-border/60">
+                            <button type="button" onclick="copyCurrentQth()" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer">
                                 <i data-lucide="copy" class="w-4 h-4"></i> <span>Copiar QTH</span>
                             </button>
-                            <a id="btnOpenCurrentInMaps" href="https://www.google.com/maps/search/?api=1&query=-19.9162,-44.0809" target="_blank" class="py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all uppercase tracking-wide">
-                                <i data-lucide="map-pin" class="w-4 h-4"></i> <span>LOCALIZAÇÃO EXATA</span>
+                            <button type="button" id="azOpenLockQthDialogBtn" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-emerald-400 border border-emerald-500/50 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer">
+                                <i data-lucide="lock" class="w-4 h-4"></i> <span>Tela Bloqueada</span>
+                            </button>
+                            <a id="btnOpenCurrentInMaps" href="https://www.google.com/maps/search/?api=1&query=-19.9162,-44.0809" target="_blank" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all uppercase tracking-wide">
+                                <i data-lucide="map-pin" class="w-4 h-4"></i> <span>Localização Exata</span>
                             </a>
                         </div>
                     </div>
@@ -8061,6 +8066,14 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       Menu
     </button>
+    <button type="button" class="az-grid-tile" id="azGridQrSyncTile" data-grid-act="qr_sync_tool">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 14v5h-5M17 20h4"/></svg>
+      QR Tático
+    </button>
+    <button type="button" class="az-grid-tile" id="azGridSim3dTile" data-grid-act="sim_3d_tool">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 22 7.5 22 16.5 12 22 2 16.5 2 7.5 12 2"/><polyline points="12 22 12 12"/><polyline points="22 7.5 12 12 2 7.5"/></svg>
+      Simulador 3D
+    </button>
     <button type="button" class="az-grid-tile" data-grid-act="clear_all">
       <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
       Limpar Mapa
@@ -8264,8 +8277,9 @@
     </div>
   </div>
   <div style="display:flex;gap:6px;">
-    <button type="button" class="az-atak-tool-btn is-active" id="azConfirmPinSaveBtn" style="flex:1;height:32px;">CONFIRMAR NO MAPA</button>
-    <button type="button" class="az-atak-tool-btn is-danger" id="azDeletePinEditorBtn" style="display:none;height:32px;padding:0 10px;">APAGAR</button>
+    <button type="button" class="az-atak-tool-btn is-active" id="azConfirmPinSaveBtn" style="flex:1;min-height:40px;">Salvar</button>
+    <button type="button" class="az-atak-tool-btn" id="azSharePinQrBtn" style="min-height:40px;padding:0 10px;">QR Tático</button>
+    <button type="button" class="az-atak-tool-btn is-danger" id="azDeletePinEditorBtn" style="display:none;min-height:40px;padding:0 10px;">Apagar</button>
   </div>
 </div>
 
@@ -9156,12 +9170,52 @@
   <div id="azSidebarToolTipTitle" style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:4px;"></div>
   <div id="azSidebarToolTipDesc" style="color:#E0E0E0;"></div>
 </div>
+<dialog id="azQrSyncDialog" class="az-native-dialog" aria-labelledby="azQrDialogTitle">
+  <div class="az-dialog-head">
+    <span id="azQrDialogTitle" class="az-dialog-title">QR TÁTICO OFFLINE</span>
+    <button type="button" id="azQrCloseBtn" class="az-dialog-close" aria-label="Fechar QR">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <div id="azQrSvgContainer" class="az-qr-box"></div>
+    <div id="azQrRawCodeText" style="font-family:monospace;font-size:10px;word-break:break-all;color:#B0ACA1;background:#010101;border:1px solid #332E24;border-radius:8px;padding:8px;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" id="azQrCopyPayloadBtn" class="az-atak-tool-btn is-active" style="min-height:44px;">Copiar Código</button>
+      <button type="button" id="azQrStartCamBtn" class="az-atak-tool-btn" style="min-height:44px;">Ler Câmera</button>
+    </div>
+    <div id="azQrCamWrap" style="display:none;border:1px solid #C5A869;border-radius:10px;overflow:hidden;">
+      <video id="azQrScanVideo" playsinline muted style="width:100%;max-height:180px;object-fit:cover;"></video>
+    </div>
+    <label class="az-atak-tool-btn" style="min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+      Ler Foto QR
+      <input type="file" id="azQrImageFileInput" accept="image/*" capture="environment" style="display:none;">
+    </label>
+    <div style="display:flex;gap:6px;">
+      <input type="text" id="azQrImportInput" class="az-team-input" placeholder="Colar AZQR1|... para plotar" style="flex:1;min-height:44px;">
+      <button type="button" id="azQrImportApplyBtn" class="az-atak-tool-btn is-active" style="min-height:44px;padding:0 14px;">Plotar</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="azLockQthDialog" class="az-native-dialog" aria-labelledby="azLockQthTitle">
+  <div class="az-dialog-head">
+    <span id="azLockQthTitle" class="az-dialog-title">VISOR QTH • TELA BLOQUEADA</span>
+    <button type="button" id="azLockQthCloseBtn" class="az-dialog-close" aria-label="Fechar Visor">✕</button>
+  </div>
+  <div class="az-lock-qth-screen">
+    <span id="azLockQthServiceBadge" class="az-nexo-pill">MODO VISOR LOCAL</span>
+    <div id="azLockQthStreetVal" class="az-lock-qth-street az-tabular">Sincronizando QTH...</div>
+    <div id="azLockQthMetaVal" class="az-lock-qth-meta">Aguardando coordenadas GPS</div>
+    <button type="button" id="azLockQthToggleServiceBtn" class="az-atak-tool-btn is-active" style="width:100%;min-height:46px;">ATIVAR NA TELA BLOQUEADA</button>
+  </div>
+</dialog>
+
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
     <script defer src="./js/core/az-runtime.js"></script>
     <script defer src="./js/core/az-contracts.js"></script>
     <script defer src="./js/core/az-crypto.js"></script>
+    <script defer src="./js/core/az-idb.js"></script>
     <script defer src="./js/core/nexos-sdk.js"></script>
     <script defer src="./js/ui/mission-modes.js"></script>
     <script defer src="./js/modules/territory-units.js"></script>
@@ -9173,6 +9227,8 @@
     <script defer src="./js/modules/tac/tac-planta-ui.js"></script>
     <script defer src="./js/modules/tac/tac-dock-menu.js"></script>
     <script defer src="./js/modules/tac/tac-pen-controls.js"></script>
+    <script defer src="./js/modules/tac/tac-qr-sync.js"></script>
+    <script defer src="./js/modules/nexo/nexo-engine.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>
     <script defer src="./js/modules/perf-ui.js"></script>

@@ -51,6 +51,11 @@ if (!azContractsJs.includes('AzContracts') || !azContractsJs.includes('AZIMUTE_B
 
 // Verify lazy assets & offloaded DOM modules are present on disk and cached in sw.js
 const lazyAssets = [
+  './js/core/az-idb.js',
+  './js/modules/nexo/nexo-engine.js',
+  './js/modules/tac/tac-qr-sync.js',
+  './data/shards/unidades-rmbh.json',
+  './sim/simulador.html',
   './js/modules/aph/aph-view.html',
   './js/modules/aph/aph-offline.js',
   './js/modules/comms/ptt-worklet.js',
@@ -65,6 +70,23 @@ for (const ref of lazyAssets) {
     throw new Error('Lazy module missing from www/sw.js ASSETS: ' + ref);
   }
 }
+
+// Verify Android native QTH foreground lock-screen plugin files exist cleanly
+const nativeJavaFiles = [
+  'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java',
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java',
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'
+];
+for (const rel of nativeJavaFiles) {
+  if (!fs.existsSync(path.join(root, rel))) throw new Error('Missing native Android Java source: ' + rel);
+}
+
+// Verify isolated simulator HTML inline script syntax
+const simHtml = fs.readFileSync(path.join(wwwDir, 'sim/simulador.html'), 'utf8');
+const simScriptMatch = simHtml.match(/<script>([\s\S]*?)<\/script>/);
+if (!simScriptMatch) throw new Error('Missing script block in www/sim/simulador.html');
+new (await import('vm')).Script(simScriptMatch[1], { filename: 'www/sim/simulador.html' });
+
 if (indexHtml.includes('id="offlineAphProtocolModal"')) {
   throw new Error('APH modal DOM should be loaded lazily from aph-view.html, not embedded in index.html');
 }

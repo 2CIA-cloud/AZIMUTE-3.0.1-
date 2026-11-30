@@ -159,6 +159,118 @@
     }
   }
 
+  /* -------------------- Lock-Screen QTH & Background GPS -------------------- */
+  const LOCK_QTH_KEY = "az_lock_qth_enabled_v1";
+  const SIM_LAST_KEY = "az_sim_last_completed_v1";
+  let lockQthEnabled = false;
+  try { lockQthEnabled = global.localStorage.getItem(LOCK_QTH_KEY) === "1"; } catch (_) {}
+
+  let lastLockQth = {
+    street: "Sincronizando endereço...",
+    suburb: "Patrulhamento ativo",
+    unit: "",
+    acc: "",
+    confidence: "fallback",
+    updatedAt: 0
+  };
+
+  function normalizeLockQthPayload(raw) {
+    const v = raw && raw.value && typeof raw.value === "object" ? raw.value : (raw || {});
+    const unitEl = typeof document !== "undefined" ? document.getElementById("hudLocationCiaBpmBadge") : null;
+    const accEl = typeof document !== "undefined" ? document.getElementById("hudGpsAccuracy") : null;
+    const accText = v.acc || (accEl && accEl.textContent ? accEl.textContent.replace(/^Precisão:\s*/i, "").trim() : "");
+    return {
+      street: String(v.fullAddress || v.street || lastLockQth.street || "Sincronizando QTH..."),
+      suburb: String(v.suburb || v.city || lastLockQth.suburb || ""),
+      unit: String(v.unit || (unitEl ? unitEl.textContent : "") || ""),
+      acc: String(accText || ""),
+      confidence: String((raw && raw.confidence) || v.numberKind || "fallback"),
+      updatedAt: Date.now()
+    };
+  }
+
+  function syncLockDialogDom(qth) {
+    if (typeof document === "undefined") return;
+    const streetEl = document.getElementById("azLockQthStreetVal");
+    const metaEl = document.getElementById("azLockQthMetaVal");
+    const statusEl = document.getElementById("azLockQthServiceBadge");
+    if (streetEl) streetEl.textContent = qth.street;
+    if (metaEl) metaEl.textContent = [qth.suburb, qth.unit, qth.acc].filter(Boolean).join(" • ") || "Aguardando coordenadas GPS";
+    if (statusEl) {
+      statusEl.textContent = lockQthEnabled ? "TELA BLOQUEADA ATIVA" : "MODO VISOR LOCAL";
+      statusEl.classList.toggle("is-active", lockQthEnabled);
+    }
+  }
+
+  async function updateLockScreenQth(raw) {
+    lastLockQth = normalizeLockQthPayload(raw);
+    syncLockDialogDom(lastLockQth);
+    if (!lockQthEnabled) return { ok: true, localOnly: true, payload: lastLockQth };
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.updateLockScreenQth === "function") {
+      try {
+        await plugin.updateLockScreenQth({
+          street: lastLockQth.street,
+          suburb: lastLockQth.suburb,
+          unit: lastLockQth.unit,
+          acc: lastLockQth.acc,
+          confidence: lastLockQth.confidence
+        });
+        return { ok: true, native: true, payload: lastLockQth };
+      } catch (_) {}
+    }
+    return { ok: true, localOnly: true, payload: lastLockQth };
+  }
+
+  async function startQthService(raw) {
+    lockQthEnabled = true;
+    try { global.localStorage.setItem(LOCK_QTH_KEY, "1"); } catch (_) {}
+    if (raw) lastLockQth = normalizeLockQthPayload(raw);
+    syncLockDialogDom(lastLockQth);
+    await keepAwake(true);
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.startQthService === "function") {
+      try {
+        await plugin.startQthService({
+          street: lastLockQth.street,
+          suburb: lastLockQth.suburb,
+          unit: lastLockQth.unit,
+          acc: lastLockQth.acc
+        });
+        return { ok: true, native: true };
+      } catch (_) {}
+    }
+    return { ok: true, native: false };
+  }
+
+  async function stopQthService() {
+    lockQthEnabled = false;
+    try { global.localStorage.setItem(LOCK_QTH_KEY, "0"); } catch (_) {}
+    syncLockDialogDom(lastLockQth);
+    await keepAwake(false);
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.stopQthService === "function") {
+      try { await plugin.stopQthService(); return { ok: true, native: true }; } catch (_) {}
+    }
+    return { ok: true, native: false };
+  }
+
+  function flushPendingSimLog() {
+    if (!rt || !rt.events) return null;
+    try {
+      const raw = global.localStorage.getItem(SIM_LAST_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.id || parsed._consumed) return null;
+      parsed._consumed = true;
+      global.localStorage.setItem(SIM_LAST_KEY, JSON.stringify(parsed));
+      rt.events.emit("sim:session_completed", parsed);
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /* -------------------- Barramento DJI / RPAS para Nexos e MSDK -------------------- */
   function normalizeDroneTelemetry(raw) {
     if (!raw || typeof raw !== "object") return null;
@@ -248,7 +360,13 @@
       getPlugin: getCapacitorPlugin,
       vibrate: vibrate,
       keepAwake: keepAwake,
-      attachNativeGps: attachNativeCapacitorGpsPlugin
+      attachNativeGps: attachNativeCapacitorGpsPlugin,
+      startQthService: startQthService,
+      stopQthService: stopQthService,
+      updateLockScreenQth: updateLockScreenQth,
+      isLockQthEnabled: function () { return lockQthEnabled; },
+      getLastLockQth: function () { return Object.assign({}, lastLockQth); },
+      flushPendingSimLog: flushPendingSimLog
     },
     drone: droneBus,
     on: on,
@@ -265,6 +383,17 @@
   });
 
   if (rt && typeof rt.events === "object") {
+    const qthTopic = (global.AzContracts && global.AzContracts.TOPICS && global.AzContracts.TOPICS.NEXO_QTH_UPDATED) || "nexo:qth_updated";
+    rt.events.on(qthTopic, function (datum) {
+      updateLockScreenQth(datum);
+    });
+    if (lockQthEnabled && isCapacitorNative()) {
+      startQthService(lastLockQth);
+    }
+    if (typeof global.addEventListener === "function") {
+      global.addEventListener("focus", flushPendingSimLog);
+    }
+    flushPendingSimLog();
     rt.events.emit("nexos:ready", { version: "3.0.0", native: isCapacitorNative() });
   }
 })(window);

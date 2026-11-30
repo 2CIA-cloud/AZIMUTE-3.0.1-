@@ -478,6 +478,45 @@ try {
     }));
     const qthBannerText = document.getElementById('hudMapQthLine')?.textContent || '';
     const qthBadgeExact = document.getElementById('hudMapQthConfBadge')?.classList.contains('is-exact');
+
+    // QR Tatico Offline dialog + import + P2P snapshot merge + NEXO 5-stage real route % + Sim log pickup
+    window.AzQrSync.openShareModal({ kind: 'PIN', lat: -19.9191, lng: -43.9386, label: 'PONTO QR', colorHex: '#EF4444' });
+    const qrDialogOpen = document.getElementById('azQrSyncDialog')?.open === true;
+    const qrSvgLen = document.querySelectorAll('#azQrSvgContainer svg rect').length;
+    document.getElementById('azQrCloseBtn')?.click();
+
+    const pinsBeforeQr = window.AzTac.tac.pins.length;
+    const qrImportRes = window.AzQrSync.applyImportedTarget('AZQR1|LRF|-19.9165|-44.0812|ALVO QR E2E|#EF4444|gpe|alvo');
+    const pinsAfterQr = window.AzTac.tac.pins.length;
+
+    await window.AzTac.handleIncomingPacket({
+      kind: 'sync_snapshot',
+      uid: 'peer_e2e',
+      pins: [{ id: 'snap_pin_1', type: 'custom', label: 'PIN P2P SNAP', rawTitle: 'PIN P2P SNAP', colorHex: '#22C55E', lng: -43.937, lat: -19.918 }]
+    });
+    const pinsAfterSnap = window.AzTac.tac.pins.length;
+    await window.AzTac.handleIncomingPacket({
+      kind: 'sync_snapshot',
+      uid: 'peer_e2e',
+      pins: [{ id: 'snap_pin_1', type: 'custom', label: 'PIN P2P SNAP', rawTitle: 'PIN P2P SNAP', colorHex: '#22C55E', lng: -43.937, lat: -19.918 }]
+    });
+    const pinsAfterDupSnap = window.AzTac.tac.pins.length;
+
+    const briefing = await window.AzNexo.runCycle([[-43.9400, -19.9178], [-43.9344, -19.9178]]);
+    const nexoPctBadgeText = document.getElementById('azNexoRoutePctBadge')?.textContent || '';
+
+    let simEventReceived = false;
+    window.AzRuntime.events.on('sim:session_completed', function (log) {
+      if (log && log.id === 'sim_e2e_1') simEventReceived = true;
+    });
+    localStorage.setItem('az_sim_last_completed_v1', JSON.stringify({ id: 'sim_e2e_1', score: 200, targetsLocked: 2, _consumed: false }));
+    window.AzNexos.native.flushPendingSimLog();
+
+    document.getElementById('azOpenLockQthDialogBtn')?.click();
+    const lockDialogOpen = document.getElementById('azLockQthDialog')?.open === true;
+    const lockStreetText = document.getElementById('azLockQthStreetVal')?.textContent || '';
+    document.getElementById('azLockQthCloseBtn')?.click();
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -499,7 +538,16 @@ try {
       patrolHiddenDraw,
       aeroShortcutVisible,
       qthBannerText,
-      qthBadgeExact
+      qthBadgeExact,
+      qrDialogOpen,
+      qrSvgLen,
+      qrImportOk: qrImportRes.ok === true && pinsAfterQr === pinsBeforeQr + 1,
+      snapIdempotent: pinsAfterSnap === pinsAfterQr + 1 && pinsAfterDupSnap === pinsAfterSnap,
+      nexoRoutePct: briefing?.value?.route?.percent,
+      nexoPctBadgeText,
+      simEventReceived,
+      lockDialogOpen,
+      lockStreetText
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -513,6 +561,22 @@ try {
   assert.strictEqual(feat.m3eSrcFeatures, 4);
   assert.strictEqual(feat.housenumberMinzoom, 17);
   assert.strictEqual(feat.k9Lines, 2);
+  assert.strictEqual(feat.qrDialogOpen && feat.qrSvgLen > 80 && feat.qrImportOk, true);
+  assert.strictEqual(feat.snapIdempotent && feat.simEventReceived && feat.lockDialogOpen, true);
+  assert.strictEqual(feat.nexoRoutePct, 50);
+  assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
+  assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
+
+  // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });
+  let simReady = false;
+  for (let i = 0; i < 30; i++) {
+    if (await evalJs(`typeof window.AzSimulator?.persistCompletion === 'function'`)) { simReady = true; break; }
+    await new Promise(r => setTimeout(r, 150));
+  }
+  assert.strictEqual(simReady, true, 'Isolated simulator failed to initialize');
+  const simLog = await evalJs(`(() => window.AzSimulator.persistCompletion())()`);
+  assert.strictEqual(simLog.mode, 'M3E-SIM');
 
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
