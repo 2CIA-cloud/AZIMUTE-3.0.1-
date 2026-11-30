@@ -738,7 +738,7 @@
             if (typeof global.showToast === "function") {
               if (!diag.online) global.showToast("Chaves salvas offline.");
               else if (brainOk.length && !brainFail.length) global.showToast("IA conectada e verificada!");
-              else if (brainFail.length) global.showToast(brainFail[0].name + ": " + brainFail[0].message);
+              else if (brainFail.length) global.showToast("Falha no " + brainFail[0].name + " — veja detalhes no painel.");
               else global.showToast("Configuracao salva.");
             }
           }

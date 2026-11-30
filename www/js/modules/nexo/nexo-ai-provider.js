@@ -7,6 +7,38 @@
   "use strict";
 
   const AI_CFG_KEY = "az_nexo_ai_config_v1";
+  const GEMINI_CACHE_MODEL_KEY = "az_nexo_gemini_model_v1";
+  const GEMINI_DEFAULT_MODELS = [
+    "gemini-flash-lite-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash"
+  ];
+  let cachedGeminiModel = "";
+
+  function loadCachedGeminiModel() {
+    if (cachedGeminiModel) return cachedGeminiModel;
+    try {
+      const m = global.localStorage && global.localStorage.getItem(GEMINI_CACHE_MODEL_KEY);
+      if (m) {
+        cachedGeminiModel = String(m).trim();
+        return cachedGeminiModel;
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function saveCachedGeminiModel(model) {
+    cachedGeminiModel = String(model || "").trim();
+    try {
+      if (global.localStorage) {
+        if (cachedGeminiModel) global.localStorage.setItem(GEMINI_CACHE_MODEL_KEY, cachedGeminiModel);
+        else global.localStorage.removeItem(GEMINI_CACHE_MODEL_KEY);
+      }
+    } catch (_) {}
+  }
 
   function loadConfig() {
     const def = {
@@ -52,6 +84,9 @@
     ["geminiKey", "openaiKey", "groqKey", "elevenKey", "elevenVoiceId"].forEach(function (k) {
       if (typeof next[k] === "string") next[k] = cleanApiKey(next[k], k);
     });
+    if (patch && typeof patch.geminiKey === "string" && next.geminiKey !== cur.geminiKey) {
+      saveCachedGeminiModel("");
+    }
     if (patch && typeof patch.elevenKey === "string" && patch.elevenKey !== cur.elevenKey) {
       if (!patch.elevenVoiceId) next.elevenVoiceId = "";
       if (typeof patch.elevenError !== "string") next.elevenError = "";
@@ -294,9 +329,24 @@
     return prov;
   }
 
+  function formatGeminiLabel(model) {
+    const m = String(model || "");
+    if (m === "gemini-flash-lite-latest") return "Gemini Flash Lite";
+    if (m === "gemini-flash-latest") return "Gemini Flash";
+    const numMatch = m.match(/gemini-(\d+(?:\.\d+)?)/i);
+    if (numMatch) return "Gemini " + numMatch[1] + (/lite/i.test(m) ? " Lite" : "");
+    return "Gemini";
+  }
+
   function translateProviderError(prov, status, rawMsg, keyVal) {
     const msg = String(rawMsg || "").trim();
     if (prov === "gemini") {
+      if (status === 404 || /is no longer available|NOT_FOUND/i.test(msg)) {
+        return "Modelo Gemini indisponivel nesta conta (" + (msg || "HTTP 404") + ").";
+      }
+      if (status === 503 || /high demand|UNAVAILABLE/i.test(msg)) {
+        return "Servidores Gemini temporariamente congestionados (HTTP 503). Tente novamente em instantes.";
+      }
       if (status === 400 || /API_KEY_INVALID|API key not valid/i.test(msg)) {
         const prefixOk = /^AQ\.|^AIza/.test(String(keyVal || ""));
         return prefixOk
@@ -320,44 +370,103 @@
     return msg || ("HTTP " + status);
   }
 
-  async function callGeminiModels(cfg, sysPrompt, contents, genConfig) {
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
-    let lastErr = "network";
-    for (let i = 0; i < models.length; i++) {
-      const model = models[i];
-      const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
-      try {
-        const resp = await global.fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": cfg.geminiKey
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sysPrompt }] },
-            contents: contents,
-            generationConfig: genConfig || { temperature: 0.4, maxOutputTokens: 480 }
-          })
-        });
-        const data = await resp.json().catch(function () { return {}; });
-        if (!resp.ok) {
-          const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
-          lastErr = translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey);
-          if ((resp.status === 404 || resp.status === 429 || resp.status === 503) && i + 1 < models.length) {
-            continue;
-          }
-          return { ok: false, reason: lastErr };
-        }
-        const cand = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-        const rawOut = Array.isArray(cand) ? cand.map(function (p) { return p.text || ""; }).join("").trim() : "";
-        if (!rawOut) return { ok: false, reason: "empty_reply" };
+  async function discoverGeminiModels(geminiKey) {
+    if (!geminiKey || typeof global.fetch !== "function") return [];
+    try {
+      const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80", {
+        method: "GET",
+        headers: { "x-goog-api-key": geminiKey }
+      });
+      if (!resp || !resp.ok) return [];
+      const data = await resp.json().catch(function () { return {}; });
+      const list = Array.isArray(data.models) ? data.models : [];
+      return list
+        .filter(function (m) {
+          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          if (methods.indexOf("generateContent") === -1) return false;
+          const id = String(m.name || "").replace(/^models\//, "");
+          return /gemini/i.test(id) && !/image|tts|banana|robotics|computer-use|deep-research|antigravity|transcribe|lyria|2\.0|2\.5-flash|2\.5-pro|pro-latest|pro-preview/i.test(id);
+        })
+        .map(function (m) { return String(m.name || "").replace(/^models\//, ""); });
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig) {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    try {
+      const resp = await global.fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": cfg.geminiKey
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents: contents,
+          generationConfig: genConfig || { temperature: 0.4, maxOutputTokens: 480 }
+        })
+      });
+      const data = await resp.json().catch(function () { return {}; });
+      if (!resp.ok) {
+        const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
         return {
-          ok: true,
-          rawOut: rawOut,
-          providerLabel: model === "gemini-2.0-flash" ? "Gemini 2.0" : "Gemini 2.5"
+          ok: false,
+          status: resp.status,
+          retryable: resp.status === 404 || resp.status === 429 || resp.status === 503,
+          reason: translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey)
         };
-      } catch (e) {
-        lastErr = (e && e.message) || "network";
+      }
+      const cand = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      const rawOut = Array.isArray(cand) ? cand.map(function (p) { return p.text || ""; }).join("").trim() : "";
+      if (!rawOut) return { ok: false, status: 200, retryable: false, reason: "empty_reply" };
+      saveCachedGeminiModel(model);
+      return {
+        ok: true,
+        rawOut: rawOut,
+        model: model,
+        providerLabel: formatGeminiLabel(model)
+      };
+    } catch (e) {
+      return { ok: false, status: 0, retryable: true, reason: (e && e.message) || "network" };
+    }
+  }
+
+  async function callGeminiModels(cfg, sysPrompt, contents, genConfig) {
+    const cached = loadCachedGeminiModel();
+    const initialList = cached
+      ? [cached].concat(GEMINI_DEFAULT_MODELS.filter(function (m) { return m !== cached; }))
+      : GEMINI_DEFAULT_MODELS.slice();
+    const tried = Object.create(null);
+    let lastErr = "network";
+    let canDiscover = true;
+
+    for (let i = 0; i < initialList.length; i++) {
+      const model = initialList[i];
+      tried[model] = true;
+      const res = await trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig);
+      if (res.ok) return res;
+      lastErr = res.reason;
+      if (model === cached && res.retryable) saveCachedGeminiModel("");
+      if (!res.retryable) {
+        canDiscover = false;
+        return { ok: false, reason: lastErr };
+      }
+    }
+
+    if (canDiscover) {
+      const extra = await discoverGeminiModels(cfg.geminiKey);
+      let extraTried = 0;
+      for (let j = 0; j < extra.length && extraTried < 4; j++) {
+        const dynModel = extra[j];
+        if (tried[dynModel]) continue;
+        tried[dynModel] = true;
+        extraTried++;
+        const dynRes = await trySingleGeminiModel(dynModel, cfg, sysPrompt, contents, genConfig);
+        if (dynRes.ok) return dynRes;
+        lastErr = dynRes.reason;
+        if (!dynRes.retryable) return { ok: false, reason: lastErr };
       }
     }
     return { ok: false, reason: lastErr };

@@ -703,7 +703,7 @@ sandbox.fetch = async (url) => {
 
 const aiOrchRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Abrir Mineirao');
 assert.strictEqual(aiOrchRes.intent, 'ai_chat');
-assert.strictEqual(aiOrchRes.providerLabel, 'Gemini 2.5');
+assert(String(aiOrchRes.providerLabel || '').startsWith('Gemini'), 'Expected Gemini provider label, got: ' + aiOrchRes.providerLabel);
 assert.strictEqual(aiOrchRes.actions[0].toolId, 'estadios');
 
 const elClone = await sandbox.AzNexoAi.cloneVoiceInElevenLabs('data:audio/mpeg;base64,SUQzAw==', 'voz_21s.mp3');
@@ -740,25 +740,47 @@ assert.strictEqual(aiPanelHiddenState, false, 'Clicking persisted Conectar Minha
 delete sandbox.document;
 sandbox.AzNexoOrchestrator.clearConversationLog();
 
-// 19b) Gemini AQ. header, 2.5->2.0 fallback, auto failover to ChatGPT, and explicit ai_error reporting
+// 19b) Gemini AQ. header, 503/404 fallback + model cache, dynamic discovery, auto failover to ChatGPT, and explicit ai_error reporting
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: 'Chave: AQ.Ab8TestAuthKey99', openaiKey: 'sk-test-oai', groqKey: '' });
 assert.strictEqual(sandbox.AzNexoAi.loadConfig().geminiKey, 'AQ.Ab8TestAuthKey99', 'cleanApiKey must extract AQ. token if label text pasted');
 let sawXGoogHeader = false;
+const gemUrlsCalled = [];
 sandbox.fetch = async (url, init) => {
   const hdrs = (init && init.headers) || {};
-  if (String(url).includes('gemini-2.5-flash') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
+  gemUrlsCalled.push(String(url));
+  if (String(url).includes('gemini-flash-lite-latest') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
     sawXGoogHeader = true;
-    return { ok: false, status: 429, json: async () => ({ error: { message: 'Quota 2.5 exceeded' } }) };
+    return { ok: false, status: 503, json: async () => ({ error: { message: 'High demand 503' } }) };
   }
-  if (String(url).includes('gemini-2.0-flash') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
-    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bom dia operador, Gemini 2.0 pronto.' }] } }] }) };
+  if (String(url).includes('gemini-3.5-flash-lite') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bom dia operador, Gemini 3.5 Lite pronto.' }] } }] }) };
   }
-  return { ok: false, status: 500 };
+  return { ok: false, status: 404, json: async () => ({ error: { message: 'Model not found' } }) };
 };
 const gemFallbackRes = await sandbox.AzNexoAi.askAi({ prompt: 'Bom dia' });
 assert.strictEqual(sawXGoogHeader, true, 'Gemini request must send AQ. key in x-goog-api-key header');
 assert.strictEqual(gemFallbackRes.ok, true);
-assert.strictEqual(gemFallbackRes.providerLabel, 'Gemini 2.0');
+assert.strictEqual(gemFallbackRes.providerLabel, 'Gemini 3.5 Lite');
+gemUrlsCalled.length = 0;
+const gemCachedRes = await sandbox.AzNexoAi.askAi({ prompt: 'Confirmar QTH' });
+assert.strictEqual(gemCachedRes.ok, true);
+assert.strictEqual(gemUrlsCalled.length, 1, 'Working Gemini model must be cached for 1-hop fast follow-up calls');
+assert(gemUrlsCalled[0].includes('gemini-3.5-flash-lite'));
+
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8DynDiscoveryKey' });
+sandbox.fetch = async (url) => {
+  if (String(url).includes('/v1beta/models?pageSize=')) {
+    return { ok: true, json: async () => ({ models: [{ name: 'models/gemini-4.2-flash', supportedGenerationMethods: ['generateContent'] }] }) };
+  }
+  if (String(url).includes('gemini-4.2-flash:generateContent')) {
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Descoberto dinamicamente OK.' }] } }] }) };
+  }
+  return { ok: false, status: 404, json: async () => ({ error: { message: 'This model is no longer available' } }) };
+};
+const gemDynRes = await sandbox.AzNexoAi.askAi({ prompt: 'Teste descoberta dinamica' });
+assert.strictEqual(gemDynRes.ok, true);
+assert.strictEqual(gemDynRes.providerLabel, 'Gemini 4.2');
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8TestAuthKey99' });
 
 sandbox.fetch = async (url) => {
   if (String(url).includes('generativelanguage.googleapis.com')) {
