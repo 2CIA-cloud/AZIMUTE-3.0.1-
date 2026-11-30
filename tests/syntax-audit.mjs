@@ -99,8 +99,40 @@ if (indexHtml.includes('id="offlineAphProtocolModal"')) {
   throw new Error('APH modal DOM should be loaded lazily from aph-view.html, not embedded in index.html');
 }
 
-// Verify zero picture emojis in new v3 UI modules & native Java services
-const emojiRe = /[\u{1F300}-\u{1FAFF}]/u;
+// Verify Android custom icon resources & APK workflow resource sync
+const requiredAndroidRes = [
+  'native/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
+  'native/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png',
+  'native/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+  'native/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml',
+  'native/android/app/src/main/res/values/ic_launcher_background.xml',
+  'native/android/app/src/main/res/drawable/splash.png'
+];
+for (const rel of requiredAndroidRes) {
+  if (!fs.existsSync(path.join(root, rel))) throw new Error('Missing Android resource: ' + rel);
+}
+if (!apkWf.includes('native/android/app/src/main/res/')) {
+  throw new Error('Missing custom res copy step in build-apk.yml');
+}
+
+// Verify login footer neutrality, Service Worker message handlers, valid SVG XML header, and Limpeza de Dados UI
+const loginModalSlice = indexHtml.slice(indexHtml.indexOf('id="azimuteLoginModal"'), indexHtml.indexOf('id="toastNotification"'));
+if (loginModalSlice.includes('Polícia Militar de Minas Gerais')) {
+  throw new Error('Unwanted PMMG footer text still present in #azimuteLoginModal');
+}
+for (const swMsg of ['GET_MAP_CACHE_STATS', 'CLEAR_MAP_CACHE', 'PRECACHE_MAP_URLS', 'azimute-map-tiles-v1']) {
+  if (!swJs.includes(swMsg)) throw new Error('Missing Service Worker cache handler: ' + swMsg);
+}
+const appJs = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
+if (!appJs.includes('version="1.0" encoding="UTF-8"')) {
+  throw new Error('Invalid SVG XML declaration in downloadStadiumMap (app.js)');
+}
+if (!indexHtml.includes('id="boxAjustesSec-limpeza_dados"')) {
+  throw new Error('Missing Limpeza de Dados section (#boxAjustesSec-limpeza_dados) in view-configuracoes');
+}
+
+// Verify zero picture emojis in new v3 UI modules, native Java services, Estadios view, & Limpeza de Dados
+const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2B1B}\u{2B1C}]/u;
 const uiCleanPaths = [
   'www/js/modules/drone-live-rx.js',
   'www/js/modules/tac/tac-qr-sync.js',
@@ -113,6 +145,8 @@ for (const rel of uiCleanPaths) {
   const txt = fs.readFileSync(path.join(root, rel), 'utf8');
   if (emojiRe.test(txt)) throw new Error('Emoji detected in tactical UI module: ' + rel);
 }
+const estadiosSlice = indexHtml.slice(indexHtml.indexOf('id="view-estadios"'), indexHtml.indexOf('id="estadio-content-independencia"') + 32000);
+if (emojiRe.test(estadiosSlice)) throw new Error('Emoji detected in #view-estadios');
 
 console.log(JSON.stringify({
   syntaxCheckedFiles: files.map(f => path.relative(root, f).replace(/\\/g, '/')),

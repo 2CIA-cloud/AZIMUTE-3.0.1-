@@ -1332,30 +1332,71 @@
 
 
 
+        async function azDirectMapCacheStats() {
+            if (typeof caches === 'undefined') return null;
+            const cache = await caches.open('azimute-map-tiles-v1');
+            const keys = await cache.keys();
+            let bytes = 0;
+            for (let i = 0; i < keys.length; i++) {
+                const r = await cache.match(keys[i]);
+                if (!r) continue;
+                const lh = r.headers && r.headers.get ? Number(r.headers.get('content-length')) : 0;
+                bytes += (Number.isFinite(lh) && lh > 0) ? lh : 20480;
+            }
+            return { count: keys.length, max: 3500, mb: (bytes / (1024 * 1024)).toFixed(1) };
+        }
+
         window.azRefreshMapCacheStats = function() {
             const cEl = document.getElementById('azMapCacheCountTxt');
             const sEl = document.getElementById('azMapCacheSizeTxt');
             const tEl = document.getElementById('azMapCacheStatusTxt');
-            if (!cEl || !sEl) return;
+            const renderStats = (stats) => {
+                if (cEl) cEl.textContent = stats.count + ' / ' + stats.max;
+                if (sEl) sEl.textContent = stats.mb + ' MB';
+                if (tEl) tEl.textContent = 'Os mapas visualizados ficam salvos no aparelho e abrem sem baixar de novo (limite de ' + stats.max + ' blocos).';
+                if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats(stats);
+            };
             azSwRequest({ type: 'GET_MAP_CACHE_STATS' }).then(res => {
                 if (res && res.ok && res.stats) {
-                    cEl.textContent = res.stats.count + ' / ' + res.stats.max;
-                    sEl.textContent = res.stats.mb + ' MB';
-                    if (tEl) tEl.textContent = 'Os mapas visualizados ficam salvos no aparelho e abrem sem baixar de novo (limite de ' + res.stats.max + ' blocos).';
+                    renderStats(res.stats);
+                    return;
                 }
+                return azDirectMapCacheStats().then(st => st && renderStats(st));
             }).catch(() => {
-                cEl.textContent = '--';
-                sEl.textContent = '--';
-                if (tEl) tEl.textContent = 'Cache offline indisponível: o Service Worker só ativa quando o app é aberto por https (GitHub Pages) ou localhost.';
+                azDirectMapCacheStats().then(st => {
+                    if (st) {
+                        renderStats(st);
+                    } else {
+                        if (cEl) cEl.textContent = '0 / 3500';
+                        if (sEl) sEl.textContent = '0.0 MB';
+                        if (tEl) tEl.textContent = 'Cache de blocos vazio ou aguardando ativação offline.';
+                    }
+                }).catch(() => {
+                    if (cEl) cEl.textContent = '--';
+                    if (sEl) sEl.textContent = '--';
+                    if (tEl) tEl.textContent = 'Cache offline indisponível neste contexto.';
+                });
             });
         };
 
         window.azClearMapCache = function() {
+            const clearFallback = () => {
+                try { localStorage.removeItem('az_map_precache_last_v1'); } catch (_) {}
+                if (typeof caches !== 'undefined') {
+                    return caches.delete('azimute-map-tiles-v1').then(() => caches.open('azimute-map-tiles-v1')).then(() => true).catch(() => false);
+                }
+                return Promise.resolve(false);
+            };
             azSwRequest({ type: 'CLEAR_MAP_CACHE' }).then(res => {
-                if (typeof showToast === 'function') showToast(res && res.ok ? 'Cache do mapa limpo.' : 'Falha ao limpar o cache do mapa.');
-                window.azRefreshMapCacheStats();
+                return clearFallback().then(() => {
+                    if (typeof showToast === 'function') showToast(res && res.ok ? 'Cache do mapa limpo.' : 'Cache local do mapa limpo.');
+                    window.azRefreshMapCacheStats();
+                });
             }).catch(() => {
-                if (typeof showToast === 'function') showToast('Service Worker inativo: nada para limpar.');
+                clearFallback().then(ok => {
+                    if (typeof showToast === 'function') showToast(ok ? 'Cache do mapa limpo.' : 'Nada para limpar no cache de mapa.');
+                    window.azRefreshMapCacheStats();
+                });
             });
         };
 

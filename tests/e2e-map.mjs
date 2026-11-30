@@ -564,6 +564,41 @@ try {
     await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.94840, street: 'Av. Contorno', number: '300', suburb: 'Prado', city: 'BH' });
     const e2eOffQth = await window.AzIdb.lookupOfflineQth(-19.92500, -43.94920);
 
+    // Login footer check, Stadium orientation & gates verification, & Limpeza de Dados UI check
+    const loginFooterText = document.querySelector('#azimuteLoginModal')?.textContent || '';
+    const loginFooterClean = !loginFooterText.includes('Polícia Militar de Minas Gerais') && loginFooterText.includes('ORIENTAÇÃO & CARTOGRAFIA OFFLINE');
+
+    const minSvg = document.querySelector('#sub-min-mapa svg');
+    const mrvSvg = document.querySelector('#sub-mrv-mapa svg');
+    const indSvg = document.querySelector('#sub-ind-mapa svg');
+    const minSvgHtml = minSvg?.outerHTML || '';
+    const indSvgHtml = indSvg?.outerHTML || '';
+    const mrvWestTxt = mrvSvg?.querySelector('text[transform*="rotate(-90, 75, 370)"]')?.textContent || '';
+    const mrvEastTxt = mrvSvg?.querySelector('text[transform*="rotate(90, 1015, 370)"]')?.textContent || '';
+    const stadiumMapsOk = (
+      minSvgHtml.includes('PORTÃO E (Norte)') &&
+      minSvgHtml.includes('PORTÃO F') &&
+      minSvgHtml.includes('AV. REI PELÉ') &&
+      mrvWestTxt.includes('RUA CRISTINA MARIA DE ASSIS') &&
+      mrvEastTxt.includes('RUA WALFRIDO MENDES') &&
+      indSvgHtml.includes('BLOCO PITANGUI (NORTE') &&
+      indSvgHtml.includes('BLOCO MINAS (OESTE') &&
+      indSvgHtml.includes('EDIFÍCIO LESTE') &&
+      (document.getElementById('sub-ind-interna')?.textContent || '').includes('Rua Ismênia Tunes')
+    );
+
+    localStorage.setItem('azimute_auth', 'ok');
+    localStorage.setItem('az_geo_pins_v1', '[{"id":"p_test"}]');
+    window.toggleAjustesSectionBox('limpeza_dados', true);
+    await window.azExecuteDataCleanup('tactical_state');
+    await window.azExecuteDataCleanup('offline_qth');
+    const cleanupOk = (
+      localStorage.getItem('azimute_auth') === 'ok' &&
+      localStorage.getItem('az_geo_pins_v1') === null &&
+      !document.getElementById('boxAjustesSec-limpeza_dados').classList.contains('hidden') &&
+      (document.getElementById('azCleanQthVal')?.textContent || '').startsWith('0 reg.')
+    );
+
     return {
       darkLocal: !!m.getSource('az-local-src'),
       darkSaved: !!m.getSource('az-saved-pins-src'),
@@ -602,7 +637,10 @@ try {
       droneLiveOptInOk: optInVisibleBeforeWatch && pipClosedBeforeWatch && pipOpenAfterWatch && pinsAfterDroneSnap === pinsBeforeDroneSnap + 1 && pipClosedAfterClose && optInRestored,
       pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped,
       kmlExportOk: kmzExportRes.ok === true && kmzExportRes.byteLength > 200,
-      offlineQthInterpOk: e2eOffQth?.numberKind === 'estimated' && Number(e2eOffQth.number) >= 185 && Number(e2eOffQth.number) <= 215
+      offlineQthInterpOk: e2eOffQth?.numberKind === 'estimated' && Number(e2eOffQth.number) >= 185 && Number(e2eOffQth.number) <= 215,
+      loginFooterClean,
+      stadiumMapsOk,
+      cleanupOk
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -622,6 +660,7 @@ try {
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
   assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk && feat.kmlExportOk && feat.offlineQthInterpOk, true);
+  assert.strictEqual(feat.loginFooterClean && feat.stadiumMapsOk && feat.cleanupOk, true, JSON.stringify({ loginFooterClean: feat.loginFooterClean, stadiumMapsOk: feat.stadiumMapsOk, cleanupOk: feat.cleanupOk }));
 
   // Verify isolated 3D simulator page loads and persists completion without runtime/console errors
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });

@@ -53,6 +53,12 @@ jobs:
           npx cap sync android
           mkdir -p android/app/src/main/java/br/com/azimute/app
           cp native/android/app/src/main/java/br/com/azimute/app/*.java android/app/src/main/java/br/com/azimute/app/
+          rm -f android/app/src/main/res/mipmap-*/*.webp android/app/src/main/res/mipmap-*/*.png android/app/src/main/res/mipmap-anydpi-v26/*.xml
+          cp -rf native/android/app/src/main/res/. android/app/src/main/res/
+          for f in android/app/src/main/res/drawable*/splash.png; do
+            [ -f "$f" ] && cp -f native/android/app/src/main/res/drawable/splash.png "$f"
+          done
+          ls -la android/app/src/main/res/mipmap-xxxhdpi/ android/app/src/main/res/mipmap-anydpi-v26/
 
       - name: Configure Android Permissions & Cleartext Traffic
         run: |

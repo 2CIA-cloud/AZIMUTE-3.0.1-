@@ -1,4 +1,6 @@
-const CACHE_NAME = 'azimute-app-shell-v6.7';
+const CACHE_NAME = 'azimute-app-shell-v6.8';
+const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
+const MAP_CACHE_MAX = 3500;
 const ASSETS = [
   './',
   './index.html',
@@ -54,10 +56,74 @@ self.addEventListener('install', (event) => {
   );
 });
 
+function isMapTileUrl(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    const host = u.hostname.toLowerCase();
+    if (
+      host.includes('openfreemap.org') ||
+      host.includes('arcgisonline.com') ||
+      host.includes('cartocdn.com') ||
+      host.includes('openstreetmap.org') ||
+      host.includes('elevation-tiles-prod') ||
+      host === 'mt0.google.com' ||
+      host === 'mt1.google.com' ||
+      host === 'mt2.google.com' ||
+      host === 'mt3.google.com'
+    ) {
+      return true;
+    }
+    return /\.(pbf|mvt|png|jpe?g|webp|terrain)(\?.*)?$/i.test(u.pathname) && !host.endsWith(self.location.hostname);
+  } catch (_) {
+    return false;
+  }
+}
+
+async function trimMapCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAP_CACHE_MAX) return;
+  const removeCount = keys.length - MAP_CACHE_MAX;
+  for (let i = 0; i < removeCount; i++) {
+    await cache.delete(keys[i]);
+  }
+}
+
+async function computeMapCacheStats() {
+  const cache = await caches.open(MAP_CACHE_NAME);
+  const keys = await cache.keys();
+  let totalBytes = 0;
+  for (let i = 0; i < keys.length; i++) {
+    const resp = await cache.match(keys[i]);
+    if (!resp) continue;
+    const lenHdr = resp.headers && resp.headers.get ? Number(resp.headers.get('content-length')) : 0;
+    if (Number.isFinite(lenHdr) && lenHdr > 0) {
+      totalBytes += lenHdr;
+    } else if (resp.type === 'opaque') {
+      totalBytes += 24576;
+    } else {
+      try {
+        const buf = await resp.clone().arrayBuffer();
+        totalBytes += buf.byteLength;
+      } catch (_) {
+        totalBytes += 18432;
+      }
+    }
+  }
+  return {
+    count: keys.length,
+    max: MAP_CACHE_MAX,
+    mb: (totalBytes / (1024 * 1024)).toFixed(1)
+  };
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && k !== MAP_CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
@@ -65,7 +131,68 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (isMapTileUrl(event.request.url)) {
+    event.respondWith(
+      caches.open(MAP_CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((networkResp) => {
+            if (networkResp && (networkResp.ok || networkResp.type === 'opaque')) {
+              cache.put(event.request, networkResp.clone()).then(() => trimMapCache(cache)).catch(() => {});
+            }
+            return networkResp;
+          }).catch(() => cached || new Response('', { status: 504 }));
+        })
+      )
+    );
+    return;
+  }
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  const port = event.ports && event.ports[0];
+  const reply = (payload) => {
+    try {
+      if (port) port.postMessage(payload);
+      else if (event.source && typeof event.source.postMessage === 'function') event.source.postMessage(payload);
+    } catch (_) {}
+  };
+
+  if (data.type === 'GET_MAP_CACHE_STATS') {
+    event.waitUntil(
+      computeMapCacheStats()
+        .then((stats) => reply({ ok: true, stats }))
+        .catch(() => reply({ ok: false }))
+    );
+  } else if (data.type === 'CLEAR_MAP_CACHE') {
+    event.waitUntil(
+      caches.delete(MAP_CACHE_NAME)
+        .then(() => caches.open(MAP_CACHE_NAME))
+        .then(() => reply({ ok: true }))
+        .catch(() => reply({ ok: false }))
+    );
+  } else if (data.type === 'PRECACHE_MAP_URLS' && Array.isArray(data.urls)) {
+    event.waitUntil(
+      caches.open(MAP_CACHE_NAME).then(async (cache) => {
+        let stored = 0;
+        for (const url of data.urls) {
+          try {
+            const hit = await cache.match(url);
+            if (hit) { stored++; continue; }
+            const resp = await fetch(url);
+            if (resp && (resp.ok || resp.type === 'opaque')) {
+              await cache.put(url, resp);
+              stored++;
+            }
+          } catch (_) {}
+        }
+        await trimMapCache(cache).catch(() => {});
+        reply({ ok: true, stored });
+      }).catch(() => reply({ ok: false, stored: 0 }))
+    );
+  }
 });

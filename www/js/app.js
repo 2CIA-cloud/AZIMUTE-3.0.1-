@@ -1656,7 +1656,11 @@
             }
             const clone = svgEl.cloneNode(true);
             clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-            const svgData = '<?xml version="1.0"encoding="UTF-8"?>\n' + clone.outerHTML;
+            if (!clone.getAttribute('width') && svgEl.viewBox && svgEl.viewBox.baseVal && svgEl.viewBox.baseVal.width) {
+                clone.setAttribute('width', String(svgEl.viewBox.baseVal.width));
+                clone.setAttribute('height', String(svgEl.viewBox.baseVal.height));
+            }
+            const svgData = '<?xml version="1.0" encoding="UTF-8"?>\n' + clone.outerHTML;
             const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1665,8 +1669,8 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            setTimeout(() =>URL.revokeObjectURL(url), 1500);
-            if (typeof showToast === 'function') showToast('Mapa do ' + cfg.label + 'baixado para uso offline!');
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            if (typeof showToast === 'function') showToast('Mapa do ' + cfg.label + ' baixado para uso offline!');
         };
 
         // ALTERNADOR DOS 3 MODOS DE VISUALIZAÇÃO E PERSONALIZAÇÃO TOTAL (LOCALSTORAGE)
@@ -1823,6 +1827,8 @@
                     window.renderFooterButtonsCustomizerList();
                 } else if (secKey === 'mapcache' && typeof window.azRefreshMapCacheStats === 'function') {
                     window.azRefreshMapCacheStats();
+                } else if (secKey === 'limpeza_dados' && typeof window.azRefreshDataCleanupStats === 'function') {
+                    window.azRefreshDataCleanupStats();
                 }
             } else {
                 boxEl.classList.add('hidden');
@@ -1832,7 +1838,7 @@
         };
 
         window.closeAllAjustesSectionBoxes = function() {
-            ['drones', 'acesso_rapido', 'rodape_topo', 'modo_exibicao', 'mapcache', 'acordeao_global'].forEach(secKey => {
+            ['drones', 'acesso_rapido', 'rodape_topo', 'modo_exibicao', 'mapcache', 'acordeao_global', 'limpeza_dados'].forEach(secKey => {
                 window.toggleAjustesSectionBox(secKey, false);
             });
         };
@@ -2298,6 +2304,135 @@
             if (typeof showToast === 'function') {
                 showToast('Todas as configurações foram restauradas para o padrão!');
             }
+        };
+
+        // TELEMETRIA E EXECUÇÃO DE LIMPEZA DE DADOS DO APARELHO (AJUSTES -> 7. LIMPEZA DE DADOS)
+        function azMeasureLocalStorageBytes() {
+            let keys = 0;
+            let chars = 0;
+            try {
+                keys = localStorage.length;
+                for (let i = 0; i < localStorage.length; i++) {
+                    const k = localStorage.key(i);
+                    const v = k ? localStorage.getItem(k) : '';
+                    chars += (k ? k.length : 0) + (v ? v.length : 0);
+                }
+            } catch (_) {}
+            return { keys, kb: ((chars * 2) / 1024).toFixed(1) };
+        }
+
+        window.azRefreshDataCleanupStats = async function(preloadedTileStats = null) {
+            const tilesEl = document.getElementById('azCleanTilesVal');
+            const qthEl = document.getElementById('azCleanQthVal');
+            const localEl = document.getElementById('azCleanLocalVal');
+            const quotaEl = document.getElementById('azCleanQuotaVal');
+
+            const ls = azMeasureLocalStorageBytes();
+            if (localEl) localEl.textContent = `${ls.keys} chaves (${ls.kb} KB)`;
+
+            let tileStats = preloadedTileStats;
+            if (!tileStats) {
+                try {
+                    const swRes = await azSwRequest({ type: 'GET_MAP_CACHE_STATS' });
+                    if (swRes && swRes.ok && swRes.stats) tileStats = swRes.stats;
+                } catch (_) {}
+                if (!tileStats && typeof caches !== 'undefined') {
+                    try {
+                        const c = await caches.open('azimute-map-tiles-v1');
+                        const ks = await c.keys();
+                        tileStats = { count: ks.length, max: 3500, mb: ((ks.length * 20480) / (1024 * 1024)).toFixed(1) };
+                    } catch (_) {}
+                }
+            }
+            if (tilesEl) {
+                tilesEl.textContent = tileStats ? `${tileStats.count} blocos (${tileStats.mb} MB)` : '0 blocos (0.0 MB)';
+            }
+
+            let idbTotal = 0;
+            let addrSamples = 0;
+            if (window.AzIdb && typeof window.AzIdb.getStats === 'function') {
+                try {
+                    const st = await window.AzIdb.getStats();
+                    idbTotal = st && typeof st.total === 'number' ? st.total : 0;
+                    addrSamples = st && typeof st.addressSamples === 'number' ? st.addressSamples : 0;
+                } catch (_) {}
+            }
+            if (qthEl) qthEl.textContent = `${idbTotal} reg. (${addrSamples} end.)`;
+
+            if (quotaEl) {
+                try {
+                    if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+                        const est = await navigator.storage.estimate();
+                        const usedMb = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
+                        const quotaMb = est.quota ? ((est.quota || 0) / (1024 * 1024)).toFixed(0) : '--';
+                        quotaEl.textContent = `${usedMb} MB / ${quotaMb} MB`;
+                    } else {
+                        const fallbackMb = (Number(ls.kb) / 1024 + Number(tileStats ? tileStats.mb : 0)).toFixed(1);
+                        quotaEl.textContent = `~${fallbackMb} MB est.`;
+                    }
+                } catch (_) {
+                    quotaEl.textContent = `${ls.kb} KB locais`;
+                }
+            }
+        };
+
+        window.azExecuteDataCleanup = async function(scope) {
+            const stEl = document.getElementById('azCleanStatusTxt');
+            const authPreserve = new Set(['azimute_auth', 'azimute_saved_user', 'azimute_saved_pass', 'azimute_remember']);
+            const setStatus = (txt) => {
+                if (stEl) stEl.textContent = txt;
+                if (typeof showToast === 'function') showToast(txt);
+            };
+
+            try {
+                if (scope === 'map_tiles') {
+                    if (typeof window.azClearMapCache === 'function') window.azClearMapCache();
+                    try { localStorage.removeItem('az_map_precache_last_v1'); } catch (_) {}
+                    setStatus('Cache de mapas offline limpo com sucesso.');
+                } else if (scope === 'offline_qth') {
+                    if (window.AzIdb && typeof window.AzIdb.clearAll === 'function') {
+                        await window.AzIdb.clearAll();
+                    }
+                    try {
+                        ['azimute_unified_units_cache_v1', 'azimute_unified_units_cache_v2', 'azimute_unidades_1rpm_v1', 'azimute_last_valid_qth', 'azimute_base_qth_v1'].forEach(k => localStorage.removeItem(k));
+                    } catch (_) {}
+                    setStatus('Base offline QTH e shards IndexedDB limpos.');
+                } else if (scope === 'tactical_state') {
+                    const keysToRemove = [
+                        'az_geo_pins_v1', 'az_tac_saved_pins_v1', 'az_tac_terrain_traces_v1',
+                        'az_tac_passive_pegadas_v1', 'az_recon_qmarks_v1', 'az_recon_reports_v1',
+                        'azimute_project_ideas', 'azimute_rpas_preflight_checklist', 'pmmg_18bpm_notepad'
+                    ];
+                    try {
+                        for (let i = localStorage.length - 1; i >= 0; i--) {
+                            const k = localStorage.key(i);
+                            if (k && (keysToRemove.includes(k) || k.startsWith('droneHeight') || k.startsWith('droneSignal') || k.startsWith('droneCollision') || k.startsWith('droneDifficulties') || k.startsWith('droneNotepad') || k.startsWith('az_draft_'))) {
+                                localStorage.removeItem(k);
+                            }
+                        }
+                    } catch (_) {}
+                    setStatus('Pins táticos, traços, relatórios e notas locais limpos.');
+                } else if (scope === 'all_keep_login') {
+                    if (typeof window.azClearMapCache === 'function') window.azClearMapCache();
+                    if (window.AzIdb && typeof window.AzIdb.clearAll === 'function') {
+                        await window.AzIdb.clearAll();
+                    }
+                    try {
+                        for (let i = localStorage.length - 1; i >= 0; i--) {
+                            const k = localStorage.key(i);
+                            if (k && !authPreserve.has(k)) localStorage.removeItem(k);
+                        }
+                    } catch (_) {}
+                    if (typeof window.resetAllAzimuteSettings === 'function') {
+                        window.resetAllAzimuteSettings();
+                    }
+                    setStatus('Limpeza completa concluída (sessão de login preservada).');
+                }
+            } catch (_) {
+                setStatus('Falha parcial ao limpar armazenamento local.');
+            }
+            await window.azRefreshDataCleanupStats();
+            if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
         };
 
         window.setLayoutMode = function(mode, notify = true) {

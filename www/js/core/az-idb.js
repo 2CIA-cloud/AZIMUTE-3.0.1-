@@ -312,12 +312,65 @@
     return null;
   }
 
+  async function clearStore(store) {
+    if (!STORES.includes(store)) return false;
+    if (store === "shards") addrPointsMem = [];
+    Array.from(memoryFallback.keys()).forEach(function (k) {
+      if (k.startsWith(FALLBACK_PREFIX + store + ":")) memoryFallback.delete(k);
+    });
+    try {
+      const prefix = FALLBACK_PREFIX + store + ":";
+      for (let i = global.localStorage.length - 1; i >= 0; i--) {
+        const k = global.localStorage.key(i);
+        if (k && k.startsWith(prefix)) global.localStorage.removeItem(k);
+      }
+    } catch (_) {}
+    const db = await openDb();
+    if (db) {
+      try {
+        await new Promise(function (resolve, reject) {
+          const tx = db.transaction(store, "readwrite");
+          tx.objectStore(store).clear();
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  async function clearAll() {
+    for (let i = 0; i < STORES.length; i++) {
+      await clearStore(STORES[i]);
+    }
+    addrPointsMem = [];
+    return true;
+  }
+
+  async function getStats() {
+    const counts = {};
+    let total = 0;
+    for (let i = 0; i < STORES.length; i++) {
+      const s = STORES[i];
+      const rows = await getAll(s);
+      counts[s] = rows.length;
+      total += rows.length;
+    }
+    const addrList = await loadAddressCache();
+    counts.addressSamples = Array.isArray(addrList) ? addrList.length : 0;
+    counts.total = total;
+    return counts;
+  }
+
   global.AzIdb = {
     DB_NAME: DB_NAME,
     STORES: STORES.slice(),
     put: put,
     get: get,
     getAll: getAll,
+    clearStore: clearStore,
+    clearAll: clearAll,
+    getStats: getStats,
     hydrateCoreShards: hydrateCoreShards,
     recordAddressSample: recordAddressSample,
     recordOverpassAddressElements: recordOverpassAddressElements,

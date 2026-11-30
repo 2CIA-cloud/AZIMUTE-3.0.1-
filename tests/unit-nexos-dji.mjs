@@ -436,6 +436,14 @@ assert.strictEqual(offInterpolated.numberKind, 'estimated');
 assert.strictEqual(offInterpolated.source, 'idb-numeral-interpolated');
 assert(Number(offInterpolated.number) >= 480 && Number(offInterpolated.number) <= 520, 'Expected ~500, got ' + offInterpolated.number);
 
+const statsBeforeClear = await sandbox.AzIdb.getStats();
+assert(statsBeforeClear.total >= 1 && statsBeforeClear.addressSamples >= 2, 'Expected populated AzIdb stats before clear');
+await sandbox.AzIdb.clearAll();
+const statsAfterClear = await sandbox.AzIdb.getStats();
+assert.strictEqual(statsAfterClear.total, 0, 'Expected AzIdb total === 0 after clearAll()');
+assert.strictEqual(statsAfterClear.addressSamples, 0, 'Expected addressSamples === 0 after clearAll()');
+assert.strictEqual(await sandbox.AzIdb.lookupOfflineQth(-19.92100, -43.94120), null, 'Expected null QTH after clearAll()');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
