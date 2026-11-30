@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'www/**'
+      - 'native/**'
       - 'capacitor.config.json'
       - '.github/workflows/build-apk.yml'
 
@@ -31,6 +32,11 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
 
       - name: Verify Pre-installed Android SDK & Accept Licenses
         run: |
@@ -114,14 +120,16 @@ jobs:
           cd android
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Building signed Release APK..."
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-key.jks
-            ./gradlew assembleRelease \
+            ./gradlew assembleRelease --no-daemon --stacktrace \
               -Paz.signing.store.file="$(pwd)/app/release-key.jks" \
               -Paz.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Paz.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Paz.signing.key.password="$ANDROID_KEY_PASSWORD"
           else
-            ./gradlew assembleDebug
+            echo "Building Debug Sideload APK (no keystore secret set)..."
+            ./gradlew assembleDebug --no-daemon --stacktrace
           fi
 
       - name: Upload APK Artifact
