@@ -1,5 +1,7 @@
 # AZIMUTE v3.0.1 — Arquitetura Modular (Web/PWA + Capacitor Android)
 
+> Referência principal unificada em [ARCHITECTURE.md](../ARCHITECTURE.md) (inclui a **Diretriz Fundamental — Evolução Aditiva**, o inventário completo **Implementado vs. Planejado** e o método de evolução em 7 passos).
+
 Plataforma tática modular construída sob a premissa **Custo Zero (R\$ 0 em APIs e servidores pagos)** e **base única `www/`**:
 - **WEB / iPhone (PWA):** servido estaticamente a partir de `www/` via GitHub Pages (`.github/workflows/pages.yml`).
 - **Android APK Privado:** empacotado a partir de `www/` via Capacitor (`capacitor.config.json` -> `webDir: "www"`) pelo workflow gratuito `.github/workflows/build-apk.yml`.

@@ -395,6 +395,7 @@ try {
     m.jumpTo({ center: [-43.9386, -19.9191], bearing: 5 });
     await new Promise(r => setTimeout(r, 80));
     document.getElementById('azGeoCenterFab').click();
+    const centerFabTriggeredPulse = Boolean(document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging'));
     await new Promise(r => setTimeout(r, 620));
     const bearingAfterBlueFab = m.getBearing();
     document.getElementById('azOrbeRecenterBtn')?.click();
@@ -408,6 +409,7 @@ try {
       centeredLat: +centered.lat.toFixed(4),
       bearingCompass: +bearingCompass.toFixed(1),
       bearingAfterBlueFab: +bearingAfterBlueFab.toFixed(1),
+      centerFabTriggeredPulse,
       walkLat: +centerWalk.lat.toFixed(4),
       markerLat: +markerWalk.lat.toFixed(4),
       pulseAnim,
@@ -420,6 +422,7 @@ try {
   assert(Math.abs(navCheck.markerLat - (-19.9178)) <= 0.0002, `Expected marker near -19.9178, got ${navCheck.markerLat}`);
   assert.strictEqual(navCheck.pulseAnim, 'azMarkerRipple');
   assert.strictEqual(navCheck.orbePing, true);
+  assert.strictEqual(navCheck.centerFabTriggeredPulse, true, 'Center FAB should trigger Pulso sonar cycle as well');
   assert.strictEqual(navCheck.northBearing, 0);
   assert(Math.abs(navCheck.bearingAfterBlueFab - 95) < 30, `Blue center button failed to rotate map to facing direction: ${navCheck.bearingAfterBlueFab}`);
 

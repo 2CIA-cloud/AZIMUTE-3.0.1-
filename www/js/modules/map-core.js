@@ -2494,10 +2494,20 @@ if (window.__azimuteGeoInitialized) {
     window.azimuteSetCameraFocus("operator");
     clearCityHighlight();
     try { requestCompassPermissionIfNeeded(); } catch (_) {}
+
+    const orbeBtn = document.getElementById("azOrbeRecenterBtn");
+    if (orbeBtn) {
+      orbeBtn.classList.add("is-pinging");
+      setTimeout(() => orbeBtn.classList.remove("is-pinging"), 1400);
+    }
+    triggerOrbeSonarAnimation();
+    triggerSmoothMarkerPulse();
+
+    compassSamples = [];
     userTouchPauseUntil = 0;
     handlingFreezeUntil = 0;
     setHeadingLockState(false);
-    syncFromMainAzimuteGps(false);
+    syncFromMainAzimuteGps(true);
 
     const tState = getTacState();
     const markerLngLat = gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null;
@@ -2514,15 +2524,29 @@ if (window.__azimuteGeoInitialized) {
 
     const pullFreshGps = () => {
       if (window.AzRuntime && window.AzRuntime.gps) {
-        window.AzRuntime.gps.requestImmediateFix();
+        window.AzRuntime.gps.requestImmediateFix(
+          (fix) => {
+            handleIncomingGpsCoords(fix, false);
+            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+          },
+          () => {
+            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+          }
+        );
         return;
       }
-      if (!("geolocation" in navigator)) return;
+      if (!("geolocation" in navigator)) {
+        if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+        return;
+      }
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           handleIncomingGpsCoords(pos.coords, false);
+          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
         },
-        () => {},
+        () => {
+          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+        },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
       );
     };
@@ -2594,6 +2618,8 @@ if (window.__azimuteGeoInitialized) {
         });
       }
       pullFreshGps();
+      if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+      if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
       if (statusEl) statusEl.textContent = "Centralizado na sua posicao";
     } else if ("geolocation" in navigator) {
       if (statusEl) statusEl.textContent = "Buscando sinal GPS...";
