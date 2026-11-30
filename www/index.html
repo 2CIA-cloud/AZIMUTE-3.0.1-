@@ -4490,8 +4490,8 @@
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="3"/></svg>
                     </div>
                     <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NEXO • Monitor Tático (5 Estágios)</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Sombra de sinal, fila Outbox offline, progresso de rota e socorro próximo</p>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NEXO • Monitor & Central Contextual</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Monitor 5 estágios, Central de Contexto (NEXO WEB), Ponte IA, Fontes e Pesquisas</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
@@ -9309,22 +9309,101 @@
 
 <dialog id="azNexoModal" class="az-native-dialog" aria-labelledby="azNexoModalTitle">
   <div class="az-dialog-head">
-    <span id="azNexoModalTitle" class="az-dialog-title">NEXO • MOTOR TATICO 5 ESTAGIOS</span>
+    <span id="azNexoModalTitle" class="az-dialog-title">NEXO • MOTOR TATICO &amp; CENTRAL WEB</span>
     <button type="button" id="azNexoCloseBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal();" class="az-dialog-close" aria-label="Fechar NEXO">✕</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
-    <span id="azNexoModalAlertVal" class="az-nexo-pill">OPERACIONAL NORMAL</span>
-    <div style="background:#010101;border:1px solid #332E24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;">
-      <div><span style="color:#B0ACA1;">QTH PERCEBIDO:</span> <strong id="azNexoModalQthVal" style="color:#F2F0EA;">--</strong></div>
-      <div><span style="color:#B0ACA1;">PROGRESSO DE ROTA:</span> <strong id="azNexoModalRouteVal" style="color:#C5A869;">--</strong></div>
-      <div><span style="color:#B0ACA1;">ENLACE / SOMBRA:</span> <strong id="azNexoModalSignalVal" style="color:#4ADE80;">--</strong></div>
-      <div><span style="color:#B0ACA1;">SOCORRO MAIS PROXIMO:</span> <strong id="azNexoModalHospVal" style="color:#F2F0EA;">--</strong></div>
-      <div><span style="color:#B0ACA1;">BASE OFFLINE:</span> <strong id="azNexoModalShardsVal" style="color:#C5A869;">--</strong></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+      <button type="button" data-nexo-tab="monitor" class="az-atak-tool-btn is-active" style="min-height:36px;font-size:10px;padding:4px 6px;">Monitor</button>
+      <button type="button" data-nexo-tab="central" class="az-atak-tool-btn" style="min-height:36px;font-size:10px;padding:4px 6px;">Contexto</button>
+      <button type="button" data-nexo-tab="ia" class="az-atak-tool-btn" style="min-height:36px;font-size:10px;padding:4px 6px;">IA Ponte</button>
+      <button type="button" data-nexo-tab="historico" class="az-atak-tool-btn" style="min-height:36px;font-size:10px;padding:4px 6px;">Pesquisas</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button type="button" id="azNexoRunCycleBtn" onclick="if (window.azRefreshNexoModalData) window.azRefreshNexoModalData();" class="az-atak-tool-btn is-active" style="min-height:44px;">Executar Ciclo</button>
-      <button type="button" id="azNexoRouteHospBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal(); if (window.azTestShakeTripleAction) window.azTestShakeTripleAction();" class="az-atak-tool-btn" style="min-height:44px;">Rota Hospital</button>
+
+    <div id="azNexoPane_monitor" style="display:flex;flex-direction:column;gap:10px;">
+      <span id="azNexoModalAlertVal" class="az-nexo-pill">OPERACIONAL NORMAL</span>
+      <div style="background:#010101;border:1px solid #332E24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;">
+        <div><span style="color:#B0ACA1;">QTH PERCEBIDO:</span> <strong id="azNexoModalQthVal" style="color:#F2F0EA;">--</strong></div>
+        <div><span style="color:#B0ACA1;">PROGRESSO DE ROTA:</span> <strong id="azNexoModalRouteVal" style="color:#C5A869;">--</strong></div>
+        <div><span style="color:#B0ACA1;">ENLACE / SOMBRA:</span> <strong id="azNexoModalSignalVal" style="color:#4ADE80;">--</strong></div>
+        <div><span style="color:#B0ACA1;">SOCORRO MAIS PROXIMO:</span> <strong id="azNexoModalHospVal" style="color:#F2F0EA;">--</strong></div>
+        <div><span style="color:#B0ACA1;">BASE OFFLINE:</span> <strong id="azNexoModalShardsVal" style="color:#C5A869;">--</strong></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" id="azNexoRunCycleBtn" onclick="if (window.azRefreshNexoModalData) window.azRefreshNexoModalData();" class="az-atak-tool-btn is-active" style="min-height:44px;">Executar Ciclo</button>
+        <button type="button" id="azNexoRouteHospBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal(); if (window.azTestShakeTripleAction) window.azTestShakeTripleAction();" class="az-atak-tool-btn" style="min-height:44px;">Rota Hospital</button>
+      </div>
     </div>
+
+    <div id="azNexoPane_central" style="display:none;flex-direction:column;gap:8px;">
+      <div style="font-size:10.5px;color:#B0ACA1;line-height:1.35;">Informe cidade/destino e objetivo. O NEXO prepara coordenadas, clima verificavel (Open-Meteo), shards offline e distribui tarefas pelos modulos.</div>
+      <div>
+        <label for="azNexoWebCityInput" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">CIDADE, ENDERECO OU REGIAO</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="azNexoWebCityInput" class="az-team-input" placeholder="Ex.: Juiz de Fora, MG" style="flex:1;min-height:42px;">
+          <button type="button" id="azNexoWebUseGpsBtn" class="az-atak-tool-btn" style="min-height:42px;font-size:10px;padding:4px 9px;">Usar GPS</button>
+        </div>
+      </div>
+      <div>
+        <label for="azNexoWebObjectiveSelect" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">O QUE DESEJA CONHECER?</label>
+        <select id="azNexoWebObjectiveSelect" class="az-team-input" style="width:100%;min-height:42px;">
+          <option value="cidade">Cidade (Perfil e Infraestrutura)</option>
+          <option value="deslocamento">Deslocamento (Chegada e Mobilidade)</option>
+          <option value="eventos">Eventos (Programacao e Acontecimentos)</option>
+          <option value="territorio">Territorio (Mapas e Reconhecimento)</option>
+        </select>
+      </div>
+      <div>
+        <span style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:4px;">MODULOS ACIONADOS AUTOMATICAMENTE:</span>
+        <div id="azNexoWebDistributionBox" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+      </div>
+      <div id="azNexoWebBaselineBox" style="display:none;flex-direction:column;gap:4px;background:#010101;border:1px solid #332E24;border-radius:8px;padding:8px;font-size:11px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" id="azNexoWebPrepareBtn" class="az-atak-tool-btn is-active" style="min-height:42px;">Preparar Contexto</button>
+        <button type="button" id="azNexoWebToIaBtn" class="az-atak-tool-btn" style="min-height:42px;">Avancar p/ IA</button>
+      </div>
+    </div>
+
+    <div id="azNexoPane_ia" style="display:none;flex-direction:column;gap:8px;">
+      <div>
+        <label for="azNexoWebAiProvider" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">PROVEDOR PREFERENCIAL • MODO 1 ATIVO (PONTE CUSTO ZERO)</label>
+        <select id="azNexoWebAiProvider" class="az-team-input" style="width:100%;min-height:40px;">
+          <option value="chatgpt">ChatGPT (Web / Conta do Usuario)</option>
+          <option value="gemini">Gemini (Web / Conta Google)</option>
+          <option value="dupla">Dupla Analise Comparativa (ChatGPT + Gemini)</option>
+        </select>
+        <div style="font-size:9.5px;color:#B0ACA1;margin-top:3px;">Modo 1 usa sua sessao ChatGPT/Gemini sem chave no codigo. Regra: IA nao substitui fonte verificavel (IBGE/INMET/ANATEL/OSM).</div>
+      </div>
+      <div>
+        <label for="azNexoWebPromptOut" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">PROMPT CONTEXTUALIZADO (MODO 1)</label>
+        <textarea id="azNexoWebPromptOut" rows="3" readonly class="az-team-input" placeholder="Clique em Preparar Contexto ou Gerar Prompt..." style="width:100%;font-size:10.5px;line-height:1.3;resize:vertical;"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+        <button type="button" id="azNexoWebCopyPromptBtn" class="az-atak-tool-btn is-active" style="min-height:38px;font-size:10px;">Copiar Prompt</button>
+        <button type="button" id="azNexoWebOpenChatGptBtn" class="az-atak-tool-btn" style="min-height:38px;font-size:10px;">Abrir ChatGPT</button>
+        <button type="button" id="azNexoWebOpenGeminiBtn" class="az-atak-tool-btn" style="min-height:38px;font-size:10px;">Abrir Gemini</button>
+      </div>
+      <div>
+        <label for="azNexoWebReportAInput" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">COLAR RESPOSTA DA IA (JSON OU TEXTO ESTRUTURADO)</label>
+        <textarea id="azNexoWebReportAInput" rows="3" class="az-team-input" placeholder="Cole aqui a resposta do ChatGPT ou Gemini (ou deixe vazio para salvar base verificavel offline)..." style="width:100%;font-size:10.5px;line-height:1.3;resize:vertical;"></textarea>
+      </div>
+      <div id="azNexoWebReportBWrap" style="display:none;flex-direction:column;gap:3px;">
+        <label for="azNexoWebReportBInput" style="font-size:10px;color:#C5A869;display:block;">PARECER B (GEMINI) • DUPLA ANALISE COMPARATIVA</label>
+        <textarea id="azNexoWebReportBInput" rows="3" class="az-team-input" placeholder="Cole aqui a segunda resposta (Gemini) para cruzar consensos e divergencias..." style="width:100%;font-size:10.5px;line-height:1.3;resize:vertical;"></textarea>
+      </div>
+      <button type="button" id="azNexoWebConsolidateBtn" class="az-atak-tool-btn is-active" style="min-height:42px;">Consolidar &amp; Salvar Missao</button>
+      <div id="azNexoWebPreviewBox" style="display:none;flex-direction:column;gap:6px;background:#010101;border:1px solid #332E24;border-radius:8px;padding:9px;"></div>
+    </div>
+
+    <div id="azNexoPane_historico" style="display:none;flex-direction:column;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="font-size:11px;color:#F2F0EA;">MINHAS PESQUISAS INDIVIDUAIS</strong>
+        <span id="azNexoWebOwnerBadge" style="font-size:9.5px;color:#C5A869;font-weight:800;">OPERADOR: --</span>
+      </div>
+      <div id="azNexoWebHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
+    </div>
+
+    <div id="azNexoWebStatusLine" style="font-size:10px;color:#C5A869;min-height:14px;">NEXO WEB v1.0 ativo em modo aditivo (Custo Zero).</div>
   </div>
 </dialog>
 
@@ -9436,6 +9515,7 @@
     <script defer src="./js/modules/tac/tac-kml-export.js"></script>
     <script defer src="./js/modules/nexo/nexo-engine.js"></script>
     <script defer src="./js/modules/deslocamento/deslocamento-engine.js"></script>
+    <script defer src="./js/modules/nexo/nexo-central.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/drone-live-rx.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>

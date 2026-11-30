@@ -2120,47 +2120,152 @@ if (window.__azimuteGeoInitialized) {
     orbePingAnimId = requestAnimationFrame(step);
   }
 
+  function runExactOrbeRecenter(moveCameraToCursor) {
+    const recBtn = document.getElementById("azOrbeRecenterBtn");
+    if (recBtn) {
+      recBtn.classList.add("is-pinging");
+      setTimeout(() => recBtn.classList.remove("is-pinging"), 1400);
+    }
+    triggerOrbeSonarAnimation();
+    triggerSmoothMarkerPulse();
+    try { requestCompassPermissionIfNeeded(); } catch (_) {}
+
+    if (moveCameraToCursor) {
+      window.azimuteSetCameraFocus("operator");
+      clearCityHighlight();
+      setFollowState(true);
+      preferHeadingUp = true;
+      try { localStorage.setItem("az_geo_heading_up", "1"); } catch (_) {}
+      headingUpMode = true;
+      compassPriorityUntil = Date.now() + 3000;
+      const rtCompass = window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.getLastHeading === "function"
+        ? window.AzRuntime.compass.getLastHeading()
+        : null;
+      if (rtCompass && typeof rtCompass.rawDeg === "number" && Number.isFinite(rtCompass.rawDeg)) {
+        rawCompassHeading = normalizeAngle(rtCompass.rawDeg);
+        hasAbsoluteCompass = Boolean(rtCompass.isAbsolute);
+        hasCompassReading = true;
+      }
+      if (headingUpBtn) {
+        headingUpBtn.textContent = "Ativado";
+        headingUpBtn.classList.add("active");
+        headingUpBtn.classList.remove("subtle");
+      }
+      if (centerFab) {
+        centerFab.classList.add("is-heading-up");
+      }
+    }
+
+    compassSamples = [];
+    handlingFreezeUntil = 0;
+    userTouchPauseUntil = 0;
+    setHeadingLockState(false);
+    refreshStabilizedHeading(true);
+    syncFromMainAzimuteGps(true);
+
+    if (moveCameraToCursor) {
+      const tState = getTacState();
+      const markerLngLat = gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null;
+      const syncedMain = readMainAzimuteGpsCoords();
+      const myPos = tState.myPos || window.azimuteCurrentGps || null;
+      const cursorLngLat = lastPos
+        ? [lastPos[1], lastPos[0]]
+        : (syncedMain
+          ? [syncedMain.longitude, syncedMain.latitude]
+          : (markerLngLat
+            ? [markerLngLat.lng, markerLngLat.lat]
+            : (myPos && Number.isFinite(myPos.lat) && Number.isFinite(myPos.lng)
+              ? [myPos.lng, myPos.lat]
+              : (typeof azimuteLastGeoLat === "number" && typeof azimuteLastGeoLon === "number"
+                ? [azimuteLastGeoLon, azimuteLastGeoLat]
+                : null))));
+      if (cursorLngLat) {
+        lastPos = [cursorLngLat[1], cursorLngLat[0]];
+        setFluidMarkerTarget(cursorLngLat[1], cursorLngLat[0]);
+        centerZoomFloorVal = Math.max(map.getZoom(), 16.8);
+        centerZoomFloorUntil = Date.now() + 900;
+        pendingCenterRotateUntil = 0;
+        map.stop();
+        safeMapResize();
+        if (isNavigationStarted) {
+          const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
+          const navBearing = getActiveRouteBearing(cursorLngLat[1], cursorLngLat[0]);
+          stableHeading = navBearing;
+          lastMapBearingApplied = navBearing;
+          if (northBadge) northBadge.style.transform = `rotate(${-navBearing}deg)`;
+          updateDirectionalIcons(true);
+          map.easeTo({
+            center: cursorLngLat,
+            zoom: 17.5,
+            bearing: navBearing,
+            pitch: 60,
+            padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
+            duration: 480,
+            essential: true
+          }, { azInternalRotate: true });
+        } else {
+          const targetBearing = (hasCompassReading || isMovingCourseActive())
+            ? getTargetHeading(true)
+            : stableHeading;
+          if (typeof targetBearing === "number" && Number.isFinite(targetBearing)) {
+            stableHeading = targetBearing;
+            lastMapBearingApplied = targetBearing;
+            if (northBadge) northBadge.style.transform = `rotate(${-targetBearing}deg)`;
+          }
+          updateDirectionalIcons(true);
+          map.easeTo({
+            center: cursorLngLat,
+            zoom: centerZoomFloorVal,
+            bearing: Number.isFinite(stableHeading) ? stableHeading : map.getBearing(),
+            duration: 480,
+            essential: true
+          }, { azInternalRotate: true });
+        }
+        if (statusEl) statusEl.textContent = "Centralizado na sua posicao";
+      } else if (statusEl) {
+        statusEl.textContent = "Buscando sinal GPS...";
+      }
+    }
+
+    if (window.AzRuntime && window.AzRuntime.gps) {
+      window.AzRuntime.gps.requestImmediateFix(
+        (fix) => {
+          handleIncomingGpsCoords(fix, false);
+          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+        },
+        (err) => {
+          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+          else if (moveCameraToCursor && statusEl && err && err.message) {
+            statusEl.textContent = "Permita o GPS (" + err.message + ")";
+          }
+        }
+      );
+    } else if ("geolocation" in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          handleIncomingGpsCoords(pos.coords, false);
+          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
+        },
+        (err) => {
+          if (moveCameraToCursor && statusEl) {
+            statusEl.textContent = "Permita o GPS (" + ((err && err.message) || "bloqueado") + ")";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
+      );
+    } else if (lastPos) {
+      fetchNearbyStreets(lastPos[0], lastPos[1], true);
+    }
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+  }
+
   function bindOrbeRecenterButton() {
     const recBtn = document.getElementById("azOrbeRecenterBtn");
     if (!recBtn || recBtn.dataset.bound === "1") return;
     recBtn.dataset.bound = "1";
     recBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      recBtn.classList.add("is-pinging");
-      setTimeout(() => recBtn.classList.remove("is-pinging"), 1400);
-      triggerOrbeSonarAnimation();
-      triggerSmoothMarkerPulse();
-      try { requestCompassPermissionIfNeeded(); } catch (_) {}
-
-      compassSamples = [];
-      handlingFreezeUntil = 0;
-      userTouchPauseUntil = 0;
-      setHeadingLockState(false);
-      refreshStabilizedHeading(true);
-      syncFromMainAzimuteGps(true);
-      if (window.AzRuntime && window.AzRuntime.gps) {
-        window.AzRuntime.gps.requestImmediateFix(
-          (fix) => {
-            handleIncomingGpsCoords(fix, false);
-            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-          },
-          () => {
-            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-          }
-        );
-      } else if ("geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            handleIncomingGpsCoords(pos.coords, false);
-            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-          },
-          () => {},
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
-        );
-      } else if (lastPos) {
-        fetchNearbyStreets(lastPos[0], lastPos[1], true);
-      }
-      if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+      runExactOrbeRecenter(false);
     });
   }
   ensureQuadranteCardMounted();
@@ -2496,174 +2601,7 @@ if (window.__azimuteGeoInitialized) {
   }
 
   function triggerCenterOnMyPosition() {
-    window.azimuteSetCameraFocus("operator");
-    clearCityHighlight();
-    try { requestCompassPermissionIfNeeded(); } catch (_) {}
-
-    const orbeBtn = document.getElementById("azOrbeRecenterBtn");
-    if (orbeBtn) {
-      orbeBtn.classList.add("is-pinging");
-      setTimeout(() => orbeBtn.classList.remove("is-pinging"), 1400);
-    }
-    triggerOrbeSonarAnimation();
-    triggerSmoothMarkerPulse();
-
-    compassSamples = [];
-    userTouchPauseUntil = 0;
-    handlingFreezeUntil = 0;
-    compassPriorityUntil = Date.now() + 3000;
-    setHeadingLockState(false);
-
-    const tState = getTacState();
-    const markerLngLat = gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null;
-    const syncedMain = readMainAzimuteGpsCoords();
-    const myPos = tState.myPos || window.azimuteCurrentGps || null;
-    const operatorLngLat = syncedMain
-      ? [syncedMain.longitude, syncedMain.latitude]
-      : (lastPos
-        ? [lastPos[1], lastPos[0]]
-        : (markerLngLat
-          ? [markerLngLat.lng, markerLngLat.lat]
-          : (myPos && Number.isFinite(myPos.lat) && Number.isFinite(myPos.lng)
-            ? [myPos.lng, myPos.lat]
-            : (typeof azimuteLastGeoLat === "number" && typeof azimuteLastGeoLon === "number"
-              ? [azimuteLastGeoLon, azimuteLastGeoLat]
-              : null))));
-
-    const pullFreshGps = () => {
-      if (window.AzRuntime && window.AzRuntime.gps) {
-        window.AzRuntime.gps.requestImmediateFix(
-          (fix) => {
-            handleIncomingGpsCoords(fix, false);
-            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-          },
-          () => {
-            if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-          }
-        );
-        return;
-      }
-      if (!("geolocation" in navigator)) {
-        if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          handleIncomingGpsCoords(pos.coords, false);
-          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-        },
-        () => {
-          if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
-      );
-    };
-
-    if (operatorLngLat) {
-      if (!lastPos || (syncedMain && (Math.abs(lastPos[0] - operatorLngLat[1]) > 0.00001 || Math.abs(lastPos[1] - operatorLngLat[0]) > 0.00001))) {
-        lastPos = [operatorLngLat[1], operatorLngLat[0]];
-        setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
-      } else if (!gpsMarker) {
-        setFluidMarkerTarget(operatorLngLat[1], operatorLngLat[0]);
-      }
-      triggerSmoothMarkerPulse();
-      map.stop();
-      safeMapResize();
-      setFollowState(true);
-      preferHeadingUp = true;
-      try { localStorage.setItem("az_geo_heading_up", "1"); } catch (_) {}
-      headingUpMode = true;
-      compassSamples = [];
-      centerZoomFloorVal = Math.max(map.getZoom(), 16.8);
-      centerZoomFloorUntil = Date.now() + 900;
-      const rtCompass = window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.getLastHeading === "function"
-        ? window.AzRuntime.compass.getLastHeading()
-        : null;
-      if (rtCompass && typeof rtCompass.rawDeg === "number" && Number.isFinite(rtCompass.rawDeg)) {
-        rawCompassHeading = normalizeAngle(rtCompass.rawDeg);
-        hasAbsoluteCompass = Boolean(rtCompass.isAbsolute);
-        hasCompassReading = true;
-      }
-      if (headingUpBtn) {
-        headingUpBtn.textContent = "Ativado";
-        headingUpBtn.classList.add("active");
-        headingUpBtn.classList.remove("subtle");
-      }
-      if (centerFab) {
-        centerFab.classList.add("is-heading-up");
-      }
-      if (isNavigationStarted) {
-        const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
-        const navBearing = getActiveRouteBearing(operatorLngLat[1], operatorLngLat[0]);
-        stableHeading = navBearing;
-        lastMapBearingApplied = navBearing;
-        if (northBadge) northBadge.style.transform = `rotate(${-navBearing}deg)`;
-        updateDirectionalIcons(true);
-        map.easeTo({
-          center: operatorLngLat,
-          zoom: 17.5,
-          bearing: navBearing,
-          pitch: 60,
-          padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
-          duration: 480,
-          essential: true
-        }, { azInternalRotate: true });
-      } else if (hasCompassReading || isMovingCourseActive()) {
-        pendingCenterRotateUntil = 0;
-        const targetBearing = getTargetHeading(true);
-        stableHeading = targetBearing;
-        lastMapBearingApplied = targetBearing;
-        if (northBadge) northBadge.style.transform = `rotate(${-targetBearing}deg)`;
-        updateDirectionalIcons(true);
-        map.easeTo({
-          center: operatorLngLat,
-          zoom: centerZoomFloorVal,
-          bearing: targetBearing,
-          duration: 480,
-          essential: true
-        }, { azInternalRotate: true });
-      } else {
-        pendingCenterRotateUntil = Date.now() + 3000;
-        map.easeTo({
-          center: operatorLngLat,
-          zoom: centerZoomFloorVal,
-          duration: 420,
-          essential: true
-        });
-      }
-      pullFreshGps();
-      if (lastPos) fetchNearbyStreets(lastPos[0], lastPos[1], true);
-      if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
-      if (statusEl) statusEl.textContent = "Centralizado na sua posicao";
-    } else if ("geolocation" in navigator) {
-      if (statusEl) statusEl.textContent = "Buscando sinal GPS...";
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          preferHeadingUp = true;
-          headingUpMode = true;
-          compassPriorityUntil = Date.now() + 3000;
-          handleIncomingGpsCoords(pos.coords, false);
-          if (lastPos) {
-            fetchNearbyStreets(lastPos[0], lastPos[1], true);
-            map.stop();
-            safeMapResize();
-            setFollowState(true);
-            const fallbackBearing = getTargetHeading(true);
-            map.easeTo({
-              center: [lastPos[1], lastPos[0]],
-              zoom: Math.max(map.getZoom(), 16.8),
-              bearing: (hasCompassReading || isMovingCourseActive()) ? fallbackBearing : map.getBearing(),
-              duration: 500,
-              essential: true
-            }, { azInternalRotate: true });
-          }
-        },
-        (err) => {
-          if (statusEl) statusEl.textContent = "Permita o GPS (" + (err.message || "bloqueado") + ")";
-        },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
-      );
-    }
+    runExactOrbeRecenter(true);
   }
 
   if (munToggleBtn && munBox) {

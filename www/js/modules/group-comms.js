@@ -695,19 +695,44 @@ carregarUnidades1RPM();
   });
 
   function isP2HeadsetKeyEvent(ev) {
-    const k = ev && ev.key;
-    const kc = ev && ev.keyCode;
-    return k === "HeadsetHook"
+    if (!ev) return false;
+    const k = typeof ev.key === "string" ? ev.key : "";
+    const code = typeof ev.code === "string" ? ev.code : "";
+    const kc = Number(ev.keyCode || ev.which || 0);
+    if (
+      k === "HeadsetHook"
       || k === "MediaPlayPause"
       || k === "MediaPlay"
       || k === "MediaPause"
       || k === "MediaStop"
-      || kc === 79
-      || kc === 85
-      || kc === 126
-      || kc === 127
-      || kc === 86
-      || kc === 179;
+      || code === "MediaPlayPause"
+      || code === "MediaPlay"
+      || code === "MediaPause"
+      || code === "MediaStop"
+      || code === "HeadsetHook"
+    ) {
+      return true;
+    }
+    // Single printable characters (e.g. 'u'/'U' whose ASCII/DOM keyCode is 85,
+    // 'o'/'O' = 79, 'v'/'V' = 86) must never trigger P2 headset PTT.
+    if (k.length === 1) {
+      return false;
+    }
+    // Keyboard letter codes (KeyU, KeyO, KeyV, etc.) must never trigger P2 headset PTT.
+    if (code && !/^Media|^Headset/i.test(code)) {
+      return false;
+    }
+    if (!k || k === "Unidentified" || k === "Dead") {
+      return (
+        kc === 79
+        || kc === 85
+        || kc === 126
+        || kc === 127
+        || kc === 86
+        || kc === 179
+      );
+    }
+    return false;
   }
 
   document.addEventListener("keydown", function (ev) {
@@ -751,7 +776,8 @@ carregarUnidades1RPM();
   }
 
   window.AzPttBridge = {
-    handleHardwarePttEvent: handleHardwarePttEvent
+    handleHardwarePttEvent: handleHardwarePttEvent,
+    isP2HeadsetKeyEvent: isP2HeadsetKeyEvent
   };
 
   // Handlers do Modal de Detalhes de Traçado Articulado (Bloco 3)

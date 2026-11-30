@@ -95,6 +95,7 @@ azimute-3.0.1/
             ├── aph/                 # aph-offline.js + aph-view.html (carregado sob demanda)
             ├── comms/ptt-worklet.js # Captura PCM 16 kHz fora da main thread
             ├── nexo/nexo-engine.js  # Pipeline determinístico 5 estágios (NEXO)
+            │   └── nexo-central.js  # NEXO WEB (Entrega 1): Central de Contexto, Ponte IA, Importador e Histórico
             ├── deslocamento/        # deslocamento-engine.js (rotas, alternativas, paradas e progresso)
             ├── tac/                 # Dock, caneta, plantas, QR tático e exportador KML/KMZ
             └── voice/voice-tactical.js # NEXO VOZ (síntese e fonética NATO)
@@ -134,3 +135,27 @@ npm run check      # syntax-audit.mjs: sintaxe JS/HTML/MJS, zero emojis em UI t�
 npm run test:unit  # unit-nexos-dji.mjs: barramento, outbox, QR, NEXO, DJI XMP/LRF, IDB, Shake 3x e nativo Java
 npm run test:e2e   # e2e-map.mjs: suíte completa no Chromium headless (WebGL, centralizar/giro, salas, PTT P2, estádios, sim 3D)
 ```
+
+---
+
+## 7. NEXO WEB & Central de Contextualização (4 Entregas Progressivas)
+
+A evolução de pesquisa contextual transforma o NEXO em um orquestrador que recebe **Cidade/Destino + Objetivo** (`cidade`, `deslocamento`, `eventos`, `territorio`) e organiza inteligência verificável e operável dentro do próprio AZIMUTE.
+
+### Central de Inteligência Artificial (Modos 1, 2 e 3)
+1. **Modo 1 — Ponte por Prompt (`nexo-central.js` — Ativo / Custo Zero):** Gera um prompt técnico estruturado com o contexto do AZIMUTE, abre **ChatGPT** ou **Gemini** na conta do próprio usuário (ou copia o prompt) e reimporta o retorno em JSON ou texto estruturado. Nenhuma chave de API fica no frontend público.
+2. **Modo 2 — Chave Própria do Usuário (Futuro):** Chamadas autenticadas via ponte segura/endpoint configurado pelo usuário, sem embutir segredos no código versionado.
+3. **Modo 3 — IA Local Offline (Futuro):** Suporte a modelos locais no computador ou celular em campo sem internet.
+
+### Princípio "IA Não Substitui Fonte Verificável"
+- Todo resumo consolidado pelo NEXO distingue **Fatos Verificáveis / Fontes Oficiais** (IBGE, INMET / Open-Meteo, ANATEL, OpenStreetMap, Prefeitura, Concessionárias/ANTT e shards offline `AzIdb`) de **Pendentes de Validação**.
+- A **Dupla Análise Comparativa** permite confrontar um parecer do **ChatGPT** com um parecer do **Gemini**, evidenciando pontos de consenso, divergências numéricas/factuais e recomendações de checagem.
+- **Histórico Individual:** O painel `MINHAS PESQUISAS` armazena missões localmente por operador (namespace isolado), com exportação de roteiro direto para `DESLOCAMENTO` e marcação de pinos georreferenciados no MapLibre.
+
+### Roteiro em 4 Entregas
+| Entrega | Escopo Principal | Status |
+| :--- | :--- | :--- |
+| **ENTREGA 1 — NEXO WEB** | Central de Contextualização, seleção de cidade/objetivo, preferência ChatGPT/Gemini, Ponte por Prompt (Modo 1), importador JSON/texto, Dupla Análise comparativa, clima Open-Meteo + shard offline local, histórico individual e integração com `DESLOCAMENTO`. | **Implementada (v1.0)** |
+| **ENTREGA 2 — FONTES REAIS** | Conectores públicos estruturados (IBGE municípios, INMET alertas, ANATEL ERBs/cobertura, concessionárias e agenda de eventos). | Planejada |
+| **ENTREGA 3 — CONECTIVIDADE E CAMPO** | Camadas comparativas TIM/Vivo/Claro, consolidação de reconhecimento `NOMAD`/`RECON` e pacotes regionais offline completos. | Planejada |
+| **ENTREGA 4 — APP E VOZ** | Operação guiada proativa via `NEXO VOZ`, histórico sincronizado autenticado do operador e telemetria integrada no APK Android. | Planejada |

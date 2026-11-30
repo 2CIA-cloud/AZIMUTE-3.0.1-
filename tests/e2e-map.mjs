@@ -396,8 +396,11 @@ try {
     await new Promise(r => setTimeout(r, 80));
     document.getElementById('azGeoCenterFab').click();
     const centerFabTriggeredPulse = Boolean(document.getElementById('azOrbeRecenterBtn')?.classList.contains('is-pinging'));
+    await new Promise(r => setTimeout(r, 560));
+    const bearingImmediateBlueFab = m.getBearing();
+    const zoomImmediateBlueFab = m.getZoom();
     window.AzRuntime.gps.pushExternalFix({ latitude: -19.9178, longitude: -43.9372, accuracy: 12, speed: 1.5, heading: 65 });
-    await new Promise(r => setTimeout(r, 650));
+    await new Promise(r => setTimeout(r, 350));
     const bearingAfterBlueFab = m.getBearing();
     const zoomAfterBlueFab = m.getZoom();
     document.getElementById('azOrbeRecenterBtn')?.click();
@@ -410,6 +413,8 @@ try {
     return {
       centeredLat: +centered.lat.toFixed(4),
       bearingCompass: +bearingCompass.toFixed(1),
+      bearingImmediateBlueFab: +bearingImmediateBlueFab.toFixed(1),
+      zoomImmediateBlueFab: +zoomImmediateBlueFab.toFixed(2),
       bearingAfterBlueFab: +bearingAfterBlueFab.toFixed(1),
       zoomAfterBlueFab: +zoomAfterBlueFab.toFixed(2),
       centerFabTriggeredPulse,
@@ -427,6 +432,8 @@ try {
   assert.strictEqual(navCheck.orbePing, true);
   assert.strictEqual(navCheck.centerFabTriggeredPulse, true, 'Center FAB should trigger Pulso sonar cycle as well');
   assert.strictEqual(navCheck.northBearing, 0);
+  assert(Math.abs(navCheck.bearingImmediateBlueFab - 95) < 30, `Center button failed immediate Orbe bearing rotation: ${navCheck.bearingImmediateBlueFab}`);
+  assert(navCheck.zoomImmediateBlueFab >= 16.5, `Center button failed immediate zoom to cursor: ${navCheck.zoomImmediateBlueFab}`);
   assert(Math.abs(navCheck.bearingAfterBlueFab - 95) < 30, `Blue center button failed to rotate map to facing direction: ${navCheck.bearingAfterBlueFab}`);
   assert(navCheck.zoomAfterBlueFab >= 16.5, `Blue center button failed to zoom to cursor: ${navCheck.zoomAfterBlueFab}`);
 
@@ -623,8 +630,38 @@ try {
     const nexoBtnInFuncoes = Boolean(document.querySelector('#view-atalhos #azFuncoesNexoBtn'));
     window.azOpenNexoModal?.();
     const nexoModalOpen = document.getElementById('azNexoModal')?.open === true;
+    window.AzNexoCentral?.switchModalSubTab?.('central');
+    const nexoCityInp = document.getElementById('azNexoWebCityInput');
+    if (nexoCityInp) nexoCityInp.value = 'Juiz de Fora, MG';
+    document.getElementById('azNexoWebPrepareBtn')?.click();
+    let nexoPromptGenerated = false;
+    for (let i = 0; i < 20; i++) {
+      if ((document.getElementById('azNexoWebPromptOut')?.value || '').includes('Juiz de Fora')) {
+        nexoPromptGenerated = true;
+        break;
+      }
+      await new Promise(r => setTimeout(r, 150));
+    }
+    window.AzNexoCentral?.switchModalSubTab?.('ia');
+    const nexoReportA = document.getElementById('azNexoWebReportAInput');
+    if (nexoReportA) {
+      nexoReportA.value = JSON.stringify({
+        resumo: 'Juiz de Fora verificada via ponte web.',
+        territorio: ['BR-040 acesso principal'],
+        fontes: ['IBGE', 'INMET'],
+        pontos: [{ nome: 'Centro JF', lat: -21.7642, lon: -43.3503, categoria: 'apoio' }]
+      });
+    }
+    document.getElementById('azNexoWebConsolidateBtn')?.click();
+    let nexoSavedMission = false;
+    for (let i = 0; i < 25; i++) {
+      nexoSavedMission = (window.AzNexoCentral?.listMissions?.() || []).some(ms => String(ms.city || '').includes('Juiz de Fora'));
+      if (nexoSavedMission && document.getElementById('azNexoWebPreviewBox')?.style.display === 'flex') break;
+      await new Promise(r => setTimeout(r, 150));
+    }
+    const nexoPreviewShown = document.getElementById('azNexoWebPreviewBox')?.style.display === 'flex';
     window.azCloseNexoModal?.();
-    const nexoFuncoesOk = nexoBtnInFuncoes && nexoModalOpen;
+    const nexoFuncoesOk = nexoBtnInFuncoes && nexoModalOpen && nexoPromptGenerated && nexoSavedMission && nexoPreviewShown;
 
     const deslocBtnInFuncoes = Boolean(document.querySelector('#view-atalhos #azFuncoesDeslocamentoBtn'));
     window.azOpenDeslocamentoModal?.();
@@ -643,7 +680,10 @@ try {
 
     const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-gesto_sacudir')) && (document.getElementById('azShakeModeSelect')?.value === 'hospital');
     window.AzTac.tac.roomCode = 'SALA-PTT';
-    const hwPttOk = typeof window.AzPttBridge?.handleHardwarePttEvent === 'function' && window.AzPttBridge.handleHardwarePttEvent('down', 79, { fromNative: true }) === true;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
+    const uKeyBlockedOk = window.AzTac.tac.isRecordingPtt === false;
+    const hwPttOk = uKeyBlockedOk && typeof window.AzPttBridge?.handleHardwarePttEvent === 'function' && window.AzPttBridge.handleHardwarePttEvent('down', 79, { fromNative: true }) === true;
     window.AzTac.tac.roomCode = '';
     if (window.AzTac.tac.isRecordingPtt) window.AzTac.stopSelectedPtt();
 

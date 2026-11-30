@@ -55,7 +55,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -486,6 +486,125 @@ const prog = sandbox.AzDeslocamento.updateTripProgressFromFix({ lat: midFixLat, 
 assert(prog && prog.percent >= 45 && prog.percent <= 55, 'Expected ~50% midpoint progress, got ' + JSON.stringify(prog));
 sandbox.AzDeslocamento.stopActiveTrip();
 
+// 14) NEXO WEB (ENTREGA 1): Prompt Bridge, JSON+Text parser, Dupla Analise & Scoped History
+let nexoMissionEv = null;
+sandbox.AzRuntime.events.on('nexo:mission_ready', d => { nexoMissionEv = d; });
+const promptJf = sandbox.AzNexoCentral.buildResearchPrompt({
+  city: 'Juiz de Fora, MG',
+  lat: -21.7642,
+  lon: -43.3503,
+  objective: 'deslocamento',
+  provider: 'dupla',
+  weatherLabel: '22 C | Vento 8 km/h'
+});
+assert(promptJf.includes('Juiz de Fora, MG') && promptJf.includes('IBGE') && promptJf.includes('INMET') && promptJf.includes('ANATEL'));
+assert(promptJf.includes('IA nao substitui fonte verificavel'));
+
+const rawChatGptJson = [
+  'Resumo estruturado segue abaixo:',
+  '```json',
+  JSON.stringify({
+    resumo: 'Corredor pela BR-040 com terreno serrano e apoio medico central.',
+    territorio: ['Vale do Rio Paraibuna e acessos pela BR-040 km 790'],
+    clima: ['Temperatura amena 22 C com possibilidade de garoa na serra'],
+    apoio: ['HPS Juiz de Fora e UPA Norte', 'Posto KM 782 BR-040'],
+    eventos: ['Sem grandes bloqueios oficiais confirmados no periodo'],
+    conectividade: ['Cobertura 4G/5G TIM, Vivo e Claro na area urbana; sombra em trechos de serra'],
+    fontes: ['IBGE', 'INMET', 'ANATEL', 'https://www.ibge.gov.br/cidades-e-estados/mg/juiz-de-fora.html'],
+    pendentes: ['Confirmar obras na BR-040 com concessionaria antes da partida'],
+    pontos: [{ nome: 'HPS Juiz de Fora', lat: -21.7611, lon: -43.3489, categoria: 'apoio' }]
+  }),
+  '```'
+].join('\n');
+
+const rawGeminiText = [
+  '# Territorio e Acessos',
+  '- Rio Paraibuna cruza o setor central e rodovia BR-040 apresenta 265 km a partir de BH.',
+  '# Meteorologia e Risco',
+  '- Vento moderado de 14 km/h e 18 C na madrugada (INMET).',
+  '# Conectividade Movel',
+  '- Sombra parcial em serra entre Santos Dumont e Juiz de Fora.',
+  '# Fontes e Referencias',
+  '- INMET e OpenStreetMap https://portal.inmet.gov.br/',
+  'Coordenada de referencia -21.7642, -43.3503'
+].join('\n');
+
+const missionJf = await sandbox.AzNexoCentral.consolidateMission({
+  city: 'Juiz de Fora, MG',
+  objective: 'deslocamento',
+  provider: 'dupla',
+  rawA: rawChatGptJson,
+  rawB: rawGeminiText,
+  weather: { ok: true, offline: false, label: '22 C | Umid. 60% | Vento 8 km/h', source: 'Open-Meteo' }
+});
+assert.strictEqual(missionJf.city, 'Juiz de Fora, MG');
+assert.strictEqual(missionJf.comparison.compared, true);
+assert(missionJf.comparison.consensos.length >= 2, 'Expected consensus detection in dual analysis');
+assert(missionJf.pins.some(p => p.nome === 'HPS Juiz de Fora'), 'Expected parsed JSON POI pin');
+assert(missionJf.pins.some(p => Math.abs(p.lat - (-21.7642)) < 0.001), 'Expected regex coordinate extraction from text');
+assert(nexoMissionEv && nexoMissionEv.value && nexoMissionEv.value.id === missionJf.id, 'Expected nexo:mission_ready event');
+assert.strictEqual(sandbox.AzNexoCentral.listMissions().length, 1);
+
+// 15) P2 Headset PTT guard: printable keyboard keys ('u'/'o'/'v') must NEVER trigger PTT
+const gcCode = fs.readFileSync(path.join(wwwDir, 'js/modules/group-comms.js'), 'utf8');
+assert(gcCode.includes('if (k.length === 1)'), 'Missing single-character keyboard PTT block');
+const keyListeners = {};
+const gcSandbox = {
+  console, Date, Math, Number, String, Array, Object, Set, Map, JSON, Promise,
+  setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
+  fetch: () => Promise.resolve({ ok: false, json: async () => [] }),
+  onClick: () => {},
+  showView: () => {},
+  addEventListener: () => {},
+  localStorage: makeStorage(),
+  navigator: {},
+  document: {
+    body: { classList: { contains: () => true } },
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => { (keyListeners[ev] = keyListeners[ev] || []).push(fn); }
+  },
+  AzTac: {
+    tac: { roomCode: 'SALA-TESTE', myQra: '', isRecordingPtt: false, pttMode: 'hold', voiceList: [], terrainTraces: [], maps: [] },
+    onClick: () => {},
+    showToast: () => {},
+    getColorHex: () => '#C5A869',
+    isMapTabVisible: () => true,
+    playTone: () => {},
+    unlockAudioOutput: () => {},
+    scanAndCaptureExistingMaps: () => {},
+    syncPenDockUi: () => {},
+    syncSinglePttMode: () => {},
+    renderTerrainTracesOnMaps: () => {},
+    connectLiveRoom: () => {},
+    monitorGps: () => {},
+    updateHud: () => {},
+    startSelectedPtt: () => { gcSandbox.AzTac.tac.isRecordingPtt = true; return Promise.resolve(true); },
+    stopSelectedPtt: () => { gcSandbox.AzTac.tac.isRecordingPtt = false; return Promise.resolve(true); },
+    toggleSelectedPtt: () => { gcSandbox.AzTac.tac.isRecordingPtt = !gcSandbox.AzTac.tac.isRecordingPtt; }
+  }
+};
+gcSandbox.window = gcSandbox;
+vm.createContext(gcSandbox);
+vm.runInContext(gcCode, gcSandbox, { filename: 'www/js/modules/group-comms.js' });
+assert.strictEqual(gcSandbox.AzPttBridge.isP2HeadsetKeyEvent({ key: 'u', code: 'KeyU', keyCode: 85 }), false);
+assert.strictEqual(gcSandbox.AzPttBridge.isP2HeadsetKeyEvent({ key: 'U', code: 'KeyU', keyCode: 85 }), false);
+assert.strictEqual(gcSandbox.AzPttBridge.isP2HeadsetKeyEvent({ key: 'Unidentified', code: '', keyCode: 85 }), true);
+assert.strictEqual(gcSandbox.AzPttBridge.isP2HeadsetKeyEvent({ key: 'HeadsetHook', code: '', keyCode: 79 }), true);
+for (const fn of (keyListeners.keydown || [])) {
+  fn({ key: 'u', code: 'KeyU', keyCode: 85, which: 85, preventDefault() {} });
+  fn({ key: 'U', code: 'KeyU', keyCode: 85, which: 85, preventDefault() {} });
+  fn({ key: 'o', code: 'KeyO', keyCode: 79, which: 79, preventDefault() {} });
+  fn({ key: 'v', code: 'KeyV', keyCode: 86, which: 86, preventDefault() {} });
+}
+assert.strictEqual(gcSandbox.AzTac.tac.isRecordingPtt, false, 'Typing letters u/U/o/v must NEVER toggle PTT');
+for (const fn of (keyListeners.keydown || [])) {
+  fn({ key: 'HeadsetHook', code: '', keyCode: 79, which: 79, preventDefault() {} });
+}
+assert.strictEqual(gcSandbox.AzTac.tac.isRecordingPtt, true, 'Real HeadsetHook key MUST trigger hardware PTT');
+gcSandbox.AzTac.stopSelectedPtt();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -495,6 +614,8 @@ console.log(JSON.stringify({
   droneLiveOptIn: 'PASS',
   shakeHospitalAction: shakeRoutes[0].label,
   deslocamentoTripKm: deslocPlan.plan.value.routes[0].distanceKm,
+  nexoWebMission: { id: missionJf.id, city: missionJf.city, pins: missionJf.pins.length, consensos: missionJf.comparison.consensos.length },
+  pttLetterGuard: 'PASS',
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   status: 'PASS'

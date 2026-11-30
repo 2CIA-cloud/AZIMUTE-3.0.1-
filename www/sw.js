@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v6.9';
+const CACHE_NAME = 'azimute-app-shell-v7.0';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 3500;
 const ASSETS = [
@@ -33,6 +33,7 @@ const ASSETS = [
   './js/modules/voice/voice-tactical.js',
   './js/modules/map-layers.js',
   './js/modules/nexo/nexo-engine.js',
+  './js/modules/nexo/nexo-central.js',
   './js/modules/deslocamento/deslocamento-engine.js',
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',

@@ -1876,6 +1876,9 @@
             const dlg = document.getElementById('azNexoModal');
             if (!dlg) return;
             window.azRefreshNexoModalData();
+            if (window.AzNexoCentral && typeof window.AzNexoCentral.refreshOnModalOpen === 'function') {
+                try { window.AzNexoCentral.refreshOnModalOpen(); } catch (_) {}
+            }
             if (typeof dlg.showModal === 'function') {
                 if (!dlg.open) dlg.showModal();
             } else {
