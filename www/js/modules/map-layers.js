@@ -447,45 +447,7 @@
     if (typeof syncWaspHudBar === "function") syncWaspHudBar();
   }
 
-  /* =====================================================================
-     VOZ DE RECEPÇÃO (SOMENTE QUEM RECEBE A MENSAGEM OUVE)
-     ===================================================================== */
-  const TTS_STORAGE_KEY = "az_tac_tts_voice_uri";
-  let ttsVoices = [];
-
-  function loadTtsVoices() {
-    if (!("speechSynthesis" in window)) return;
-    ttsVoices = window.speechSynthesis.getVoices() || [];
-    const sel = document.getElementById("azTtsVoiceSelect");
-    if (!sel || !ttsVoices.length) return;
-    const saved = localStorage.getItem(TTS_STORAGE_KEY) || "";
-    const sorted = ttsVoices.slice().sort(function (a, b) {
-      const aPt = /pt/i.test(a.lang) ? 0 : 1;
-      const bPt = /pt/i.test(b.lang) ? 0 : 1;
-      return aPt - bPt || a.name.localeCompare(b.name);
-    });
-    sel.innerHTML = sorted.map(function (v) {
-      return `<option value="${v.voiceURI}" ${v.voiceURI === saved ? "selected" : ""}>${v.name}</option>`;
-    }).join("");
-  }
-
-  function speakReceivedTacticalText(text) {
-    if (!text || tac.audioMuted || !("speechSynthesis" in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const uri = localStorage.getItem(TTS_STORAGE_KEY) || "";
-      const v = ttsVoices.find(function (item) { return item.voiceURI === uri; });
-      if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-      u.rate = 1.1;
-      window.speechSynthesis.speak(u);
-    } catch (_) {}
-  }
-
-  if ("speechSynthesis" in window) {
-    loadTtsVoices();
-    window.speechSynthesis.onvoiceschanged = loadTtsVoices;
-  }
+  function speakReceivedTacticalText(text) { if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text); }
 
   function reconnectWhenResuming() {
     if (!tac.roomCode || !tac.myQra) return;
@@ -550,11 +512,11 @@
     const hint = document.getElementById("azPttEngineHint");
     if (!hint) return;
     if (tac.pttEngine === "pcm_binary") {
-      hint.textContent = "Modo 2 ativo: 16kHz mono binário MQTT (~250ms delay, sem cortes).";
+      hint.textContent = "Modo 2 ativo: AudioWorklet 16kHz + VAD cifrado AES-GCM fora da UI.";
     } else if (tac.pttEngine === "webrtc_p2p") {
-      hint.textContent = "Modo 3 ativo: WebRTC P2P direto (<150ms, sujeito a CGNAT 4G/5G).";
+      hint.textContent = "Modo 3 ativo: WebRTC P2P Opus com fallback automático Opus AES-GCM.";
     } else {
-      hint.textContent = "Modo 1 ativo: blocos curtos WebM/Opus (padrão).";
+      hint.textContent = "Modo 1 ativo: blocos curtos Opus WebM cifrados em AES-GCM.";
     }
   }
 
@@ -666,29 +628,48 @@
     return new Uint8Array(result.buffer);
   }
 
+  function pushRamPttReplay(qra, pcmBytes) {
+    if (!tac.rxRamReplay) tac.rxRamReplay = [];
+    tac.rxRamReplay.push({ ts: Date.now(), qra: qra || "OPERADOR", pcm: pcmBytes });
+    if (tac.rxRamReplay.length > 250) tac.rxRamReplay.shift();
+  }
+
   function broadcastBinaryPcmFrame(pcmBytes) {
-    if (!tac.roomCode) return;
-    // Cabeçalho binário leve: [16 bytes uid] + [16 bytes qra] + [pcm Int16 16kHz]
+    if (!tac.roomCode || !pcmBytes || !pcmBytes.length) return;
     const header = new Uint8Array(32);
     const enc = new TextEncoder();
     header.set(enc.encode(tac.myId.slice(0, 16)), 0);
     header.set(enc.encode((tac.myQra || "OPERADOR").slice(0, 16)), 16);
-    const frame = new Uint8Array(32 + pcmBytes.length);
-    frame.set(header, 0);
-    frame.set(pcmBytes, 32);
+    const plainFrame = new Uint8Array(32 + pcmBytes.length);
+    plainFrame.set(header, 0);
+    plainFrame.set(pcmBytes, 32);
 
-    if (tac.bc) {
-      tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), pcmFrame: frame });
-    }
-    if (tac.ws && tac.ws.readyState === 1) {
-      const pcmTopic = "azimute/pmmg/pcm/" + roomTopicHash(tac.roomCode);
-      const body = [...mqttEncodeStr(pcmTopic), ...frame];
-      tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
+    const sendWire = function (wireFrame) {
+      if (!tac.roomCode) return;
+      if (tac.bc) {
+        tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), pcmFrame: wireFrame });
+      }
+      if (tac.ws && tac.ws.readyState === 1) {
+        const pcmTopic = "azimute/pmmg/pcm/" + roomTopicHash(tac.roomCode);
+        const body = [...mqttEncodeStr(pcmTopic), ...wireFrame];
+        tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
+      }
+    };
+
+    if (window.AzCrypto && typeof window.AzCrypto.encryptBytes === "function") {
+      window.AzCrypto.encryptBytes(plainFrame, tac.roomCode).then(sendWire).catch(function () {});
+    } else {
+      sendWire(plainFrame);
     }
   }
 
-  function playBinaryPcmFrame(frameBytes) {
-    if (tac.audioMuted || !frameBytes || frameBytes.length <= 34) return;
+  async function playBinaryPcmFrame(rawBytes) {
+    if (tac.audioMuted || !rawBytes || rawBytes.length <= 34) return;
+    let frameBytes = rawBytes;
+    if (window.AzCrypto && typeof window.AzCrypto.decryptBytes === "function") {
+      frameBytes = await window.AzCrypto.decryptBytes(rawBytes, tac.roomCode);
+      if (!frameBytes || frameBytes.length <= 34) return;
+    }
     const dec = new TextDecoder();
     const senderUid = dec.decode(frameBytes.slice(0, 16)).replace(/\0/g, "").trim();
     if (!senderUid || senderUid === tac.myId) return;
@@ -696,6 +677,11 @@
     const senderQra = dec.decode(frameBytes.slice(16, 32)).replace(/\0/g, "").trim() || "OPERADOR";
 
     const pcmRaw = frameBytes.slice(32);
+    pushRamPttReplay(senderQra, pcmRaw);
+    scheduleInt16PcmPlayback(pcmRaw, senderQra);
+  }
+
+  function scheduleInt16PcmPlayback(pcmRaw, senderQra) {
     const alignedLen = pcmRaw.byteLength - (pcmRaw.byteLength % 2);
     if (alignedLen <= 0) return;
     const view = new DataView(pcmRaw.buffer, pcmRaw.byteOffset, alignedLen);
@@ -704,15 +690,11 @@
     unlockAudioOutput();
     const ctx = tac.audioCtx;
     if (!ctx) return;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(function () {});
-    }
+    if (ctx.state === "suspended") ctx.resume().catch(function () {});
 
     const audioBuf = ctx.createBuffer(1, samples, 16000);
     const ch = audioBuf.getChannelData(0);
-    for (let i = 0; i < samples; i++) {
-      ch[i] = view.getInt16(i * 2, true) / 32768;
-    }
+    for (let i = 0; i < samples; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
 
     const src = ctx.createBufferSource();
     src.buffer = audioBuf;
@@ -730,6 +712,19 @@
     tac._pcmBannerTimer = setTimeout(function () { setSpeakerBanner("", false); }, 550);
   }
 
+  window.azReplayLastPtt = function () {
+    if (!tac.rxRamReplay || !tac.rxRamReplay.length) {
+      showToast("Nenhuma transmissão recente na RAM.");
+      return 0;
+    }
+    const cutoff = Date.now() - 30000;
+    const items = tac.rxRamReplay.filter(function (it) { return it.ts >= cutoff; });
+    if (!items.length) { showToast("Buffer RAM de 30s vazio."); return 0; }
+    tac.pcmNextPlayTime = 0;
+    items.forEach(function (it) { scheduleInt16PcmPlayback(it.pcm, "REPLAY • " + it.qra); });
+    return items.length;
+  };
+
   async function startPcmBinaryStream() {
     unlockAudioOutput();
     const ctx = tac.audioCtx;
@@ -742,17 +737,35 @@
     });
     tac.pttStream = stream;
     const source = ctx.createMediaStreamSource(stream);
-    const processor = ctx.createScriptProcessor(4096, 1, 1);
     const silentGain = ctx.createGain();
     silentGain.gain.value = 0;
 
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+      try {
+        if (!ctx._azPttWorkletReady) {
+          await ctx.audioWorklet.addModule("./js/modules/comms/ptt-worklet.js");
+          ctx._azPttWorkletReady = true;
+        }
+        const workletNode = new AudioWorkletNode(ctx, "az-ptt-processor");
+        workletNode.port.onmessage = function (ev) {
+          if (ev.data && ev.data.pcm) broadcastBinaryPcmFrame(ev.data.pcm);
+        };
+        source.connect(workletNode);
+        workletNode.connect(silentGain);
+        silentGain.connect(ctx.destination);
+        tac.pcmSource = source;
+        tac.pcmProcessor = workletNode;
+        tac.pcmSilentGain = silentGain;
+        return;
+      } catch (_) {}
+    }
+
+    const processor = ctx.createScriptProcessor(4096, 1, 1);
     processor.onaudioprocess = function (ev) {
       if (!tac.isRecordingPtt) return;
       const input = ev.inputBuffer.getChannelData(0);
-      const pcmBytes = downsampleTo16kInt16(input, ctx.sampleRate);
-      broadcastBinaryPcmFrame(pcmBytes);
+      broadcastBinaryPcmFrame(downsampleTo16kInt16(input, ctx.sampleRate));
     };
-
     source.connect(processor);
     processor.connect(silentGain);
     silentGain.connect(ctx.destination);
@@ -762,7 +775,15 @@
   }
 
   function stopPcmBinaryStream() {
-    if (tac.pcmProcessor) { try { tac.pcmProcessor.disconnect(); } catch (_) {} tac.pcmProcessor = null; }
+    if (tac.pcmProcessor) {
+      try {
+        if (tac.pcmProcessor.port && typeof tac.pcmProcessor.port.postMessage === "function") {
+          tac.pcmProcessor.port.postMessage({ cmd: "flush" });
+        }
+      } catch (_) {}
+      try { tac.pcmProcessor.disconnect(); } catch (_) {}
+      tac.pcmProcessor = null;
+    }
     if (tac.pcmSource) { try { tac.pcmSource.disconnect(); } catch (_) {} tac.pcmSource = null; }
     if (tac.pcmSilentGain) { try { tac.pcmSilentGain.disconnect(); } catch (_) {} tac.pcmSilentGain = null; }
   }
@@ -799,6 +820,11 @@
       }
     };
 
+    pc.oniceconnectionstatechange = function () {
+      if ((pc.iceConnectionState === "failed" || pc.iceConnectionState === "disconnected") && tac.isRecordingPtt && !tac.activeSegmentRec) {
+        recordSingleWebmSegment();
+      }
+    };
     pc.ontrack = function (ev) {
       if (tac.audioMuted) return;
       if (tac.audioBlockedUids && tac.audioBlockedUids.has(remoteUid)) return;
@@ -6452,8 +6478,9 @@
           playBinaryPcmFrame(payloadBytes);
           return;
         }
-        const pkt = decodePayload(new TextDecoder().decode(payloadBytes), tac.roomCode);
-        if (pkt) {
+        const rawJson = new TextDecoder().decode(payloadBytes);
+        const handleDecPkt = function (pkt) {
+          if (!pkt) return;
           if (pkt.uid === tac.myId) {
             if (pkt.kind === "hb_echo" && pkt.echoId && pkt.echoId === tac._pendingHbEchoId) {
               clearTimeout(tac._enlaceEchoTimeout);
@@ -6469,6 +6496,13 @@
             return;
           }
           handleIncomingPacket(pkt);
+        };
+        if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
+          window.AzCrypto.decryptJson(rawJson, tac.roomCode).then(function (pkt) {
+            handleDecPkt(pkt || decodePayload(rawJson, tac.roomCode));
+          });
+        } else {
+          handleDecPkt(decodePayload(rawJson, tac.roomCode));
         }
       };
       ws.onerror = function () {
@@ -6517,15 +6551,24 @@
 
   function broadcastPacket(pkt) {
     pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = Date.now();
-    let sent = false;
-    if (tac.bc && tac.roomCode) { tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encodePayload(pkt, tac.roomCode) }); sent = true; }
-    if (tac.ws && tac.ws.readyState === 1 && tac.roomCode) {
-      const topic = "azimute/pmmg/turno/" + roomTopicHash(tac.roomCode);
-      const body = [...mqttEncodeStr(topic), ...new TextEncoder().encode(encodePayload(pkt, tac.roomCode))];
-      tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
-      sent = true;
+    if (!tac.roomCode) return false;
+    const hasChan = Boolean(tac.bc || (tac.ws && tac.ws.readyState === 1));
+    if (!hasChan) return false;
+    const dispatchEncoded = function (encoded) {
+      if (!tac.roomCode) return;
+      if (tac.bc) tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encoded });
+      if (tac.ws && tac.ws.readyState === 1) {
+        const topic = "azimute/pmmg/turno/" + roomTopicHash(tac.roomCode);
+        const body = [...mqttEncodeStr(topic), ...new TextEncoder().encode(encoded)];
+        tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
+      }
+    };
+    if (window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
+      window.AzCrypto.encryptJson(pkt, tac.roomCode).then(dispatchEncoded).catch(function () { dispatchEncoded(encodePayload(pkt, tac.roomCode)); });
+    } else {
+      dispatchEncoded(encodePayload(pkt, tac.roomCode));
     }
-    return sent;
+    return true;
   }
 
   async function handleIncomingPacket(pkt) {
@@ -6775,8 +6818,15 @@
         playBinaryPcmFrame(ev.data.pcmFrame);
         return;
       }
-      const pkt = decodePayload(ev.data.data, tac.roomCode);
-      if (pkt) handleIncomingPacket(pkt);
+      if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
+        window.AzCrypto.decryptJson(ev.data.data, tac.roomCode).then(function (pkt) {
+          const finalPkt = pkt || decodePayload(ev.data.data, tac.roomCode);
+          if (finalPkt) handleIncomingPacket(finalPkt);
+        });
+      } else {
+        const pkt = decodePayload(ev.data.data, tac.roomCode);
+        if (pkt) handleIncomingPacket(pkt);
+      }
     };
   }
 
@@ -7238,11 +7288,7 @@
     onClick(id, function (e) { e.preventDefault(); e.stopPropagation(); tac.isRecordingPtt ? stopSelectedPtt() : startSelectedPtt(); });
   });
   onClick("azTestSpeakerBtn", function () { unlockAudioOutput(); playTone(660, 990, 0.28, 0.24); showToast("Áudio de teste emitido.", 2000); });
-  document.getElementById("azTtsVoiceSelect").addEventListener("change", function () {
-    localStorage.setItem(TTS_STORAGE_KEY, this.value || "");
-    speakReceivedTacticalText("Voz configurada.");
-  });
-  onClick("azTestTtsVoiceBtn", function () { speakReceivedTacticalText("Atenção, apoio solicitado. No visual."); });
+  // Controles TTS gerenciados por www/js/modules/voice/voice-tactical.js
 
   // Lupa Busca
   onClick("azHudSearchToggleBtn", function () {

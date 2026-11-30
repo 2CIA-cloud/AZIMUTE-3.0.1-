@@ -49,6 +49,26 @@ if (!azContractsJs.includes('AzContracts') || !azContractsJs.includes('AZIMUTE_B
   throw new Error('AzContracts / AZIMUTE_BUS export missing from www/js/core/az-contracts.js');
 }
 
+// Verify lazy assets & offloaded DOM modules are present on disk and cached in sw.js
+const lazyAssets = [
+  './js/modules/aph/aph-view.html',
+  './js/modules/aph/aph-offline.js',
+  './js/modules/comms/ptt-worklet.js',
+  './js/modules/voice/voice-tactical.js',
+  './js/map/pmtiles-adapter.js',
+  './js/core/az-crypto.js'
+];
+for (const ref of lazyAssets) {
+  const diskPath = path.join(wwwDir, ref.slice(2));
+  if (!fs.existsSync(diskPath)) throw new Error('Missing lazy module file: ' + ref);
+  if (!swJs.includes(`'${ref}'`) && !swJs.includes(`"${ref}"`)) {
+    throw new Error('Lazy module missing from www/sw.js ASSETS: ' + ref);
+  }
+}
+if (indexHtml.includes('id="offlineAphProtocolModal"')) {
+  throw new Error('APH modal DOM should be loaded lazily from aph-view.html, not embedded in index.html');
+}
+
 console.log(JSON.stringify({
   syntaxCheckedFiles: files.map(f => path.relative(root, f).replace(/\\/g, '/')),
   indexAssetsInSwCount: assetRefs.length,

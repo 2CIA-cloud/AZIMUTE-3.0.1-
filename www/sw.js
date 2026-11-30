@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v6.3';
+const CACHE_NAME = 'azimute-app-shell-v6.4';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './css/modules.css',
   './js/core/az-runtime.js',
   './js/core/az-contracts.js',
+  './js/core/az-crypto.js',
   './js/core/nexos-sdk.js',
   './js/core/storage-state.js',
   './js/core/firebase-persistence.js',
@@ -22,11 +23,16 @@ const ASSETS = [
   './js/app.js',
   './js/modules/territory-units.js',
   './js/modules/orientation-orbe.js',
+  './js/map/pmtiles-adapter.js',
   './js/modules/map-core.js',
+  './js/modules/voice/voice-tactical.js',
   './js/modules/map-layers.js',
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',
   './js/modules/tac/tac-pen-controls.js',
+  './js/modules/aph/aph-view.html',
+  './js/modules/aph/aph-offline.js',
+  './js/modules/comms/ptt-worklet.js',
   './js/modules/dji-m3e-ingest.js',
   './js/modules/radio-converter.js',
   './js/modules/perf-ui.js',

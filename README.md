@@ -18,4 +18,5 @@ git push -u origin main
 ```
 
 1. **GitHub Pages (iPhone/Web):** no repositório GitHub → `Settings` → `Pages` → `Source: GitHub Actions`.
-2. **APK Android privado (sem Play Store):** na aba `Actions` → `Build Android APK (Capacitor)` → baixe o artefato `azimute-android-apk` e compartilhe com o grupo restrito. *(Opcional: cadastre o Secret `ANDROID_KEYSTORE_BASE64` para assinatura Release definitiva).*
+2. **APK Android privado (sem Play Store):** na aba `Actions` → `Build Android APK (Capacitor)` → baixe o artefato `azimute-android-apk` e compartilhe com o grupo restrito.
+3. **Assinatura fixa (atualizações por cima sem desinstalar):** siga o guia [docs/APK_SIGNING.md](./docs/APK_SIGNING.md) para gerar sua chave `.jks` uma vez e cadastrar os 4 Secrets.

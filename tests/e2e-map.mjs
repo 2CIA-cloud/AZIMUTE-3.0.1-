@@ -429,12 +429,23 @@ try {
     await new Promise(r => setTimeout(r, 250));
     const k9Lines = m.getSource('az-bloodhound-src')?._data?.features?.length;
     document.getElementById('azStopBloodhoundBtn')?.click();
+    const aphNotInInitialDom = !document.getElementById('offlineAphProtocolModal');
+    await window.azimuteLoadAphModule();
     window.openOfflineAphProtocol('hemorragia');
-    const aphVisible = !document.getElementById('offlineAphProtocolModal').classList.contains('hidden');
+    const aphVisible = !document.getElementById('offlineAphProtocolModal')?.classList.contains('hidden');
     window.closeOfflineAphProtocol();
     window.azOpenRadioConvModal();
     const radioOpen = document.getElementById('azRadioConvModal').classList.contains('is-open');
     document.getElementById('azCloseRadioConvBtn')?.click();
+    // AzCrypto AES-GCM + AzVoiceTactical + AzPmtiles + Adaptive GPU/3D check
+    const cryptoCipher = await window.AzCrypto.encryptJson({ ok: true, num: 412 }, 'PMMG01');
+    const cryptoDec = await window.AzCrypto.decryptJson(cryptoCipher, 'PMMG01');
+    const cryptoOk = cryptoCipher.startsWith('az1:') && cryptoDec?.num === 412;
+    const voiceOk = window.AzVoiceTactical?.version === '3.0.1' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
+    const pmtilesOk = window.AzPmtiles?.version === '3.0.1' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
+    window.azSetMapQualityMode('eco');
+    const qualityEco = window.azGetMapQualityMode() === 'eco';
+    window.azSetMapQualityMode('auto');
     // Nexos SDK v3.0 & DJI M3E plotting + RPAS UI check
     const nexosOk = window.AzNexos?.version === '3.0.0';
     window.AzNexos.sync.clearOutbox();
@@ -473,8 +484,13 @@ try {
       hillshade: !!m.getLayer('az-hillshade-layer'),
       housenumberMinzoom: m.getLayer('az-housenumber-layer')?.minzoom,
       k9Lines,
+      aphNotInInitialDom,
       aphVisible,
       radioOpen,
+      cryptoOk,
+      voiceOk,
+      pmtilesOk,
+      qualityEco,
       nexosOk,
       outboxLen,
       m3eOk,
@@ -488,7 +504,8 @@ try {
   })()`);
   const pxDark = await sampleMapPixels();
   assert(pxDark.nonBlackRatio > 0.5, `Dark map black screen check failed: ${pxDark.nonBlackRatio}`);
-  assert.strictEqual(feat.darkLocal && feat.darkSaved && feat.hillshade && feat.aphVisible && feat.radioOpen, true);
+  assert.strictEqual(feat.darkLocal && feat.darkSaved && feat.hillshade && feat.aphNotInInitialDom && feat.aphVisible && feat.radioOpen, true);
+  assert.strictEqual(feat.cryptoOk && feat.voiceOk && feat.pmtilesOk && feat.qualityEco, true);
   assert.strictEqual(feat.nexosOk && feat.m3eOk && feat.m3ePanelOpen, true);
   assert.strictEqual(feat.patrolHiddenDraw && feat.aeroShortcutVisible && feat.qthBadgeExact, true);
   assert.strictEqual(feat.qthBannerText, 'Rua da Bahia, nº 1420');

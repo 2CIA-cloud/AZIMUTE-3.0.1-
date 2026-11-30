@@ -77,6 +77,20 @@ jobs:
           }
           '
 
+      - name: Configure AGP 8 Release Signing Block in app/build.gradle
+        run: |
+          node -e '
+          const fs = require("fs");
+          const gPath = "android/app/build.gradle";
+          let gradle = fs.readFileSync(gPath, "utf8");
+          if (!gradle.includes("az.signing.store.file")) {
+            const signCfg = `    signingConfigs {\n        release {\n            def sf = project.findProperty("az.signing.store.file")\n            if (sf) {\n                storeFile file(sf)\n                storePassword project.findProperty("az.signing.store.password")\n                keyAlias project.findProperty("az.signing.key.alias")\n                keyPassword project.findProperty("az.signing.key.password")\n            }\n        }\n    }\n    buildTypes {`;
+            gradle = gradle.replace(/buildTypes\s*\{/, signCfg);
+            gradle = gradle.replace(/(release\s*\{)/, "$1\n            if (project.findProperty(\"az.signing.store.file\")) { signingConfig signingConfigs.release }");
+            fs.writeFileSync(gPath, gradle);
+          }
+          '
+
       - name: Build Android APK (Signed Release if Keystore Secret Set, else Debug Sideload)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -89,10 +103,10 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-key.jks
             ./gradlew assembleRelease \
-              -Pandroid.injected.signing.store.file="$(pwd)/app/release-key.jks" \
-              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+              -Paz.signing.store.file="$(pwd)/app/release-key.jks" \
+              -Paz.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Paz.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Paz.signing.key.password="$ANDROID_KEY_PASSWORD"
           else
             ./gradlew assembleDebug
           fi

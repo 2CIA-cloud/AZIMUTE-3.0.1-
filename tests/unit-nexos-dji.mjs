@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import assert from 'assert';
+import { webcrypto } from 'crypto';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,6 +36,11 @@ const sandbox = {
   Uint8Array,
   ArrayBuffer,
   TextDecoder,
+  TextEncoder,
+  btoa: s => Buffer.from(s, 'binary').toString('base64'),
+  atob: s => Buffer.from(s, 'base64').toString('binary'),
+  crypto: webcrypto,
+  azCustomGunzip: buf => new Uint8Array(zlib.gunzipSync(Buffer.from(buf))),
   setTimeout,
   clearTimeout,
   setInterval,
@@ -45,10 +52,65 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/nexos-sdk.js', 'js/modules/dji-m3e-ingest.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/az-crypto.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
+
+// Verify AES-GCM encryption/decryption (JSON + binary PCM/Opus frames)
+const encJson = await sandbox.AzCrypto.encryptJson({ qth: 'Rua da Bahia, 1420', pin: 1 }, 'PMMG01');
+assert(encJson.startsWith('az1:'), 'Encrypted JSON must use az1: AES-GCM envelope');
+const decOk = await sandbox.AzCrypto.decryptJson(encJson, 'PMMG01');
+assert.strictEqual(decOk.qth, 'Rua da Bahia, 1420');
+const decWrong = await sandbox.AzCrypto.decryptJson(encJson, 'OUTRASALA');
+assert.strictEqual(decWrong, null, 'Wrong room key must fail AES-GCM decryption');
+
+const rawAudio = new Uint8Array([10, 20, 30, 40, 50]);
+const encBin = await sandbox.AzCrypto.encryptBytes(rawAudio, 'PMMG01');
+assert.strictEqual(String.fromCharCode(encBin[0], encBin[1], encBin[2]), 'AZ1');
+const decBin = await sandbox.AzCrypto.decryptBytes(encBin, 'PMMG01');
+assert.deepStrictEqual(Array.from(decBin), [10, 20, 30, 40, 50]);
+
+// Verify PMTiles v3 binary parser + Hilbert tile ID + gzip tile extraction
+function encVarint(n) {
+  const out = [];
+  let v = n;
+  do {
+    let b = v % 128;
+    v = Math.floor(v / 128);
+    if (v > 0) b |= 128;
+    out.push(b);
+  } while (v > 0);
+  return out;
+}
+assert.strictEqual(sandbox.AzPmtiles.zxyToTileId(0, 0, 0), 0);
+const tid111 = sandbox.AzPmtiles.zxyToTileId(1, 1, 1);
+assert.strictEqual(tid111, 3);
+const sampleTile = Buffer.from('MVT_PBH_TILE_DATA_OK', 'utf8');
+const gzTile = zlib.gzipSync(sampleTile);
+const gzMeta = zlib.gzipSync(Buffer.from(JSON.stringify({ name: 'PBH-Teste', vector_layers: [{ id: 'housenumber' }] })));
+const dirPlain = Buffer.from([...encVarint(1), ...encVarint(tid111), ...encVarint(1), ...encVarint(gzTile.length), ...encVarint(1)]);
+const gzDir = zlib.gzipSync(dirPlain);
+
+const pmHdr = Buffer.alloc(127);
+const pmDv = new DataView(pmHdr.buffer);
+pmHdr.write('PMTiles', 0, 'ascii');
+pmHdr[7] = 3;
+const rootOff = 127;
+const metaOff = rootOff + gzDir.length;
+const tileOff = metaOff + gzMeta.length;
+pmDv.setUint32(8, rootOff, true); pmDv.setUint32(16, gzDir.length, true);
+pmDv.setUint32(24, metaOff, true); pmDv.setUint32(32, gzMeta.length, true);
+pmDv.setUint32(56, tileOff, true); pmDv.setUint32(64, gzTile.length, true);
+pmHdr[97] = 2; pmHdr[98] = 2; pmHdr[99] = 1; pmHdr[100] = 0; pmHdr[101] = 4;
+const pmFull = Buffer.concat([pmHdr, gzDir, gzMeta, gzTile]);
+
+const arch = await sandbox.AzPmtiles.openArchive({
+  readRange: async (off, len) => new Uint8Array(pmFull.subarray(off, off + len))
+}, 'pbh-local.pmtiles');
+assert.strictEqual(arch.metadata.name, 'PBH-Teste');
+const tileOut = await arch.getTileBytes(1, 1, 1);
+assert.strictEqual(Buffer.from(tileOut).toString('utf8'), 'MVT_PBH_TILE_DATA_OK');
 
 assert.strictEqual(sandbox.AZIMUTE_BUS, sandbox.AzRuntime.events, 'AZIMUTE_BUS alias must point directly to AzRuntime.events');
 const qthExact = sandbox.AzContracts.formatQthText({

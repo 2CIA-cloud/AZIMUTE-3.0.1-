@@ -161,6 +161,46 @@ if (window.__azimuteGeoInitialized) {
   }
 
   const isMobileGpu = Boolean(window.Capacitor || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""));
+  let mapQualityMode = "auto";
+  try {
+    const qSaved = localStorage.getItem("az_map_quality_mode");
+    if (qSaved === "auto" || qSaved === "high" || qSaved === "eco") mapQualityMode = qSaved;
+  } catch (_) {}
+
+  function isAdaptiveEcoActive(satOn) {
+    return mapQualityMode === "eco" || (mapQualityMode === "auto" && isMobileGpu && Boolean(satOn));
+  }
+
+  function syncAdaptive3dLayer(tMap, satOn) {
+    const mTarget = tMap || map;
+    if (!mTarget || typeof mTarget.getLayer !== "function") return;
+    const eco = isAdaptiveEcoActive(satOn);
+    try {
+      if (mTarget.getLayer("az-3d-buildings")) {
+        mTarget.setLayerZoomRange("az-3d-buildings", eco ? 16.5 : 15.5, 24);
+        mTarget.setPaintProperty("az-3d-buildings", "fill-extrusion-opacity", eco ? 0.25 : (satOn ? 0.35 : 0.72));
+      }
+      if (mTarget.getLayer("az-hillshade-layer")) {
+        const showHill = activeLayers.relevo && !(Boolean(satOn) && eco);
+        mTarget.setLayoutProperty("az-hillshade-layer", "visibility", showHill ? "visible" : "none");
+      }
+    } catch (_) {}
+  }
+
+  window.azGetMapQualityMode = function () { return mapQualityMode; };
+  window.azSetMapQualityMode = function (mode) {
+    mapQualityMode = (mode === "high" || mode === "eco") ? mode : "auto";
+    try { localStorage.setItem("az_map_quality_mode", mapQualityMode); } catch (_) {}
+    document.querySelectorAll("#azMapQualityChips [data-quality]").forEach((btn) => {
+      btn.classList.toggle("is-on", btn.getAttribute("data-quality") === mapQualityMode);
+    });
+    const satOn = Boolean(getTacState().satMode);
+    syncAdaptive3dLayer(map, satOn);
+    if (window.AzRuntime && window.AzRuntime.events) {
+      window.AzRuntime.events.emit("map:quality_changed", { mode: mapQualityMode, eco: isAdaptiveEcoActive(satOn) });
+    }
+    return mapQualityMode;
+  };
   const map = new maplibregl.Map({
     container: "azGeoMap",
     style: STYLE_URLS[mapTheme] || STYLE_URLS.dark,
@@ -265,11 +305,14 @@ if (window.__azimuteGeoInitialized) {
   if (tiltBadge) {
     tiltBadge.addEventListener("click", (e) => {
       e.stopPropagation();
-      const nextPitch = map.getPitch() >= 20 ? 0 : 56;
+      const satOn = Boolean(getTacState().satMode);
+      const target3dPitch = isAdaptiveEcoActive(satOn) ? 48 : 56;
+      const nextPitch = map.getPitch() >= 20 ? 0 : target3dPitch;
       userTouchPauseUntil = Date.now() + 1200;
       if (nextPitch >= 20) {
-        try { ensure3dBuildingsLayer(map, Boolean(getTacState().satMode)); } catch (_) {}
+        try { ensure3dBuildingsLayer(map, satOn); } catch (_) {}
         try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "visible"); } catch (_) {}
+        syncAdaptive3dLayer(map, satOn);
       } else {
         try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
       }
@@ -278,6 +321,18 @@ if (window.__azimuteGeoInitialized) {
   }
   map.on("pitch", syncTiltBadgeUi);
   map.on("pitchend", syncTiltBadgeUi);
+  map.on("movestart", () => {
+    const satOn = Boolean(getTacState().satMode);
+    if (isAdaptiveEcoActive(satOn) && map.getPitch() >= 20 && map.getLayer("az-3d-buildings")) {
+      try { map.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
+    }
+  });
+  map.on("moveend", () => {
+    const satOn = Boolean(getTacState().satMode);
+    if (map.getPitch() >= 20 && map.getLayer("az-3d-buildings")) {
+      try { map.setLayoutProperty("az-3d-buildings", "visibility", "visible"); } catch (_) {}
+    }
+  });
 
   function safeMapResize() {
     if (!mapEl || mapEl.clientWidth <= 0 || mapEl.clientHeight <= 0) return;
@@ -1038,7 +1093,7 @@ if (window.__azimuteGeoInitialized) {
               "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
             ],
             tileSize: 256,
-            maxzoom: 17
+            maxzoom: mapQualityMode === "eco" ? 17 : 18
           });
         }
         if (!targetMap.getLayer("az-sat-layer")) {
@@ -1110,6 +1165,7 @@ if (window.__azimuteGeoInitialized) {
     } else if (targetMap.getLayer && targetMap.getLayer("az-3d-buildings")) {
       try { targetMap.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
     }
+    syncAdaptive3dLayer(targetMap, isSat);
   }
 
   function enhanceMapReadability(targetMap, themeMode) {
@@ -1312,7 +1368,7 @@ if (window.__azimuteGeoInitialized) {
       const firstSymbol = layers.find((l) => l.type === "symbol");
       const beforeId = firstSymbol ? firstSymbol.id : undefined;
 
-      if (activeLayers.relevo) {
+      if (activeLayers.relevo && !(Boolean(getTacState().satMode) && isAdaptiveEcoActive(true))) {
         if (!m.getSource("az-dem-src")) {
           m.addSource("az-dem-src", {
             type: "raster-dem",

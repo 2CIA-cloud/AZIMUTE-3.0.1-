@@ -582,6 +582,11 @@
 
             // Atualiza também a aba Saúde / APH (Painel de Monitoramento Hospitalar Inteligente)
             updateSaudeSmartHospitalComparison(lat, lon, closestArea);
+            window.azRefreshSaudeHospitals = function () {
+                if (azimuteLastGeoLat !== null && azimuteLastGeoLon !== null && azimuteCurrentClosestArea) {
+                    updateSaudeSmartHospitalComparison(azimuteLastGeoLat, azimuteLastGeoLon, azimuteCurrentClosestArea);
+                }
+            };
 
             // 4. Lógica de Proximidade (BSC vs. Unidade Policial) com Regra de Horário (14:00 às 23:00):
             // - Das 14:00 às 23:00: considera Unidades Policiais e BSCs; se o mais próximo for uma BSC, exibe como "Base / BSC".
