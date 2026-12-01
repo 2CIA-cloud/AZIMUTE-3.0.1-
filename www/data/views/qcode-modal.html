@@ -1,0 +1,64 @@
+<div class="bg-pmmg-card border border-pmmg-khaki/50 rounded-xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            <div class="p-4 bg-pmmg-dark border-b border-pmmg-border flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="book-open" class="text-pmmg-khaki w-5 h-5"></i>
+                    <h3 class="text-lg font-military text-pmmg-khaki uppercase">AZIMUTE • Alfabeto Fonético Internacional (OTAN) e Código Q</h3>
+                </div>
+                <button onclick="toggleQCodeModal()" class="min-h-[44px] min-w-[44px] flex items-center justify-center text-gray-300 hover:text-white rounded-xl border border-pmmg-border bg-pmmg-card" aria-label="Fechar Código Q"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-4 overflow-y-auto space-y-6 text-xs">
+                <div>
+                    <h4 class="font-bold text-pmmg-khaki border-b border-pmmg-border pb-1 mb-2 uppercase">AZIMUTE & Códigos Q Principais</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">AZIMUTE:</strong>Direção/Ângulo de patrulhamento</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>Nome:</strong> Nome do operador / indivíduo</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QTH:</strong>Endereço / Localização exata</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QTR:</strong>Horário exato</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QSL:</strong>Entendido / Confirmado</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QSK:</strong>Sinal forte / escuta</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QRM:</strong>Interferência de rádio</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QTA:</strong>Cancelar mensagem / missão</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QTC:</strong>Mensagem / Comunicado urgente</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QRU:</strong>Ocorrência / Novidades</div>
+                        <div class="bg-pmmg-dark p-2 rounded border border-pmmg-border"><strong>QAP:</strong>Na escuta / Em prontidão</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-pmmg-khaki border-b border-pmmg-border pb-1 mb-2 uppercase">Alfabeto Fonético</h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>A:</strong>Alpha</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>B:</strong>Bravo</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>C:</strong>Charlie</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>D:</strong>Delta</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>E:</strong>Echo</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>F:</strong>Foxtrot</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>G:</strong>Golf</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>H:</strong>Hotel</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>I:</strong>India</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>J:</strong>Juliett</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>K:</strong>Kilo</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>L:</strong>Lima</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>M:</strong>Mike</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>N:</strong>November</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>O:</strong>Oscar</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>P:</strong>Papa</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>Q:</strong>Quebec</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>R:</strong>Romeo</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>S:</strong>Sierra</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>T:</strong>Tango</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>U:</strong>Uniform</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>V:</strong>Victor</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>W:</strong>Whiskey</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>X:</strong>X-ray</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>Y:</strong>Yankee</div>
+                        <div class="bg-pmmg-dark p-1.5 rounded"><strong>Z:</strong>Zulu</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-3 bg-pmmg-dark border-t border-pmmg-border text-right">
+                <button onclick="toggleQCodeModal()" class="px-4 py-1.5 bg-pmmg-khaki text-pmmg-black font-bold rounded">Fechar</button>
+            </div>
+        </div>

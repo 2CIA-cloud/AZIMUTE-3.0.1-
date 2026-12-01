@@ -229,6 +229,9 @@
         }
 
         function azimuteCalcDistKm(lat1, lon1, lat2, lon2) {
+            if (window.AzContracts && typeof window.AzContracts.haversineMeters === 'function') {
+                return window.AzContracts.haversineMeters(lat1, lon1, lat2, lon2) / 1000;
+            }
             const R = 6371;
             const dLat = (lat2 - lat1) * Math.PI / 180;
             const dLon = (lon2 - lon1) * Math.PI / 180;

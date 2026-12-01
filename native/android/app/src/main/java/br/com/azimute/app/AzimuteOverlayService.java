@@ -48,7 +48,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -57,6 +56,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import javax.net.ssl.SSLSocket;
@@ -102,8 +102,14 @@ public class AzimuteOverlayService extends Service {
     private boolean collapsed = false;
 
     private String roomCode = "";
+    private String roomSecretKey = "";
     private String selfUid = "";
     private String selfQra = "OPERADOR";
+    private String brokerHost = "broker.emqx.io";
+    private int brokerPort = 8883;
+    private String brokerUser = "";
+    private String brokerPass = "";
+    private String tenantPrefix = "azimute/v3";
     private double myLat = Double.NaN;
     private double myLng = Double.NaN;
     private String lastAlertLine = "Aguardando marcadores da equipe...";
@@ -153,13 +159,44 @@ public class AzimuteOverlayService extends Service {
         }
 
         if (intent != null) {
+            boolean connChanged = false;
+            String nextHost = intent.getStringExtra("brokerHost");
+            if (nextHost != null && !nextHost.trim().isEmpty()) {
+                String cleanHost = nextHost.trim();
+                if (!cleanHost.equals(brokerHost)) { brokerHost = cleanHost; connChanged = true; }
+            }
+            int nextPort = intent.getIntExtra("brokerPort", -1);
+            if (nextPort > 0 && nextPort != brokerPort) {
+                brokerPort = nextPort;
+                connChanged = true;
+            }
+            String nextUser = intent.getStringExtra("brokerUser");
+            if (nextUser != null) {
+                String cleanU = nextUser.trim();
+                if (!cleanU.equals(brokerUser)) { brokerUser = cleanU; connChanged = true; }
+            }
+            String nextPass = intent.getStringExtra("brokerPass");
+            if (nextPass != null && !nextPass.equals(brokerPass)) {
+                brokerPass = nextPass;
+                connChanged = true;
+            }
+            String nextNs = intent.getStringExtra("tenantPrefix");
+            if (nextNs != null && !nextNs.trim().isEmpty()) {
+                String cleanNs = nextNs.trim().replaceAll("^/+|/+$", "");
+                if (!cleanNs.isEmpty() && !cleanNs.equals(tenantPrefix)) { tenantPrefix = cleanNs; connChanged = true; }
+            }
             String nextRoom = intent.getStringExtra("roomCode");
+            String nextSecret = intent.getStringExtra("secretKey");
             if (nextRoom != null && !nextRoom.trim().isEmpty()) {
                 String cleanRoom = nextRoom.trim().toUpperCase(Locale.US);
-                boolean roomChanged = !cleanRoom.equals(roomCode);
+                String cleanSecret = (nextSecret != null && !nextSecret.trim().isEmpty()) ? nextSecret.trim() : cleanRoom;
+                boolean roomChanged = !cleanRoom.equals(roomCode) || !cleanSecret.equals(roomSecretKey);
                 roomCode = cleanRoom;
-                deriveAesKey(roomCode);
-                if (roomChanged) restartMqttWorker();
+                roomSecretKey = cleanSecret;
+                deriveAesKey(roomSecretKey);
+                if (roomChanged || connChanged) restartMqttWorker();
+            } else if (connChanged && !roomCode.isEmpty()) {
+                restartMqttWorker();
             }
             String nextUid = intent.getStringExtra("uid");
             if (nextUid != null && !nextUid.trim().isEmpty()) selfUid = nextUid.trim();
@@ -552,7 +589,7 @@ public class AzimuteOverlayService extends Service {
                 refreshOverlayUi();
 
                 sock = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
-                sock.connect(new InetSocketAddress("broker.emqx.io", 8883), 8000);
+                sock.connect(new InetSocketAddress(brokerHost, brokerPort), 8000);
                 sock.setSoTimeout(18000);
                 sock.startHandshake();
                 activeSocket = sock;
@@ -565,9 +602,10 @@ public class AzimuteOverlayService extends Service {
                 sendMqttConnect(out, clientId);
                 readMqttPacket(in); // CONNACK
 
-                String hash = roomTopicHash(roomCode);
-                sendMqttSubscribe(out, "azimute/pmmg/turno/" + hash, 1);
-                sendMqttSubscribe(out, "azimute/pmmg/pcm/" + hash, 2);
+                String hash = roomTopicHash(roomCode, tenantPrefix);
+                String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                sendMqttSubscribe(out, ns + "/turno/" + hash, 1);
+                sendMqttSubscribe(out, ns + "/pcm/" + hash, 2);
 
                 linkStatus = "ONLINE";
                 backoffMs = 2500;
@@ -621,15 +659,30 @@ public class AzimuteOverlayService extends Service {
 
     private void sendMqttConnect(OutputStream out, String clientId) throws IOException {
         byte[] cid = clientId.getBytes(StandardCharsets.UTF_8);
+        boolean hasUser = brokerUser != null && !brokerUser.isEmpty();
+        boolean hasPass = hasUser && brokerPass != null && !brokerPass.isEmpty();
+        int connectFlags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
         ByteArrayOutputStream vh = new ByteArrayOutputStream();
         vh.write(0x00); vh.write(0x04);
         vh.write("MQTT".getBytes(StandardCharsets.US_ASCII));
         vh.write(0x04); // 3.1.1
-        vh.write(0x02); // Clean session
+        vh.write(connectFlags);
         vh.write(0x00); vh.write(0x28); // KeepAlive 40s
         vh.write((cid.length >> 8) & 0xff);
         vh.write(cid.length & 0xff);
         vh.write(cid);
+        if (hasUser) {
+            byte[] ub = brokerUser.getBytes(StandardCharsets.UTF_8);
+            vh.write((ub.length >> 8) & 0xff);
+            vh.write(ub.length & 0xff);
+            vh.write(ub);
+        }
+        if (hasPass) {
+            byte[] pb = brokerPass.getBytes(StandardCharsets.UTF_8);
+            vh.write((pb.length >> 8) & 0xff);
+            vh.write(pb.length & 0xff);
+            vh.write(pb);
+        }
         byte[] body = vh.toByteArray();
         writeVarHeaderPacket(out, 0x10, body);
     }
@@ -719,17 +772,17 @@ public class AzimuteOverlayService extends Service {
     }
 
     private void handleIncomingPcm(byte[] wireBytes) {
-        if (wireBytes == null || wireBytes.length <= 34) return;
-        byte[] plain = wireBytes;
-        if (wireBytes.length >= 18 && wireBytes[0] == 'A' && wireBytes[1] == 'Z' && wireBytes[2] == '1') {
-            if (aesRoomKey == null) return;
-            try {
-                Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(Cipher.DECRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, wireBytes, 3, 12));
-                plain = c.doFinal(wireBytes, 15, wireBytes.length - 15);
-            } catch (Exception ignored) {
-                return;
-            }
+        if (wireBytes == null || wireBytes.length < 18 || wireBytes[0] != 'A' || wireBytes[1] != 'Z' || wireBytes[2] != '1') {
+            return;
+        }
+        if (aesRoomKey == null) return;
+        byte[] plain;
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, wireBytes, 3, 12));
+            plain = c.doFinal(wireBytes, 15, wireBytes.length - 15);
+        } catch (Exception ignored) {
+            return;
         }
         if (plain == null || plain.length <= 34) return;
         String senderUid = parseFixedHeaderStr(plain, 0, 16);
@@ -831,7 +884,8 @@ public class AzimuteOverlayService extends Service {
                 if (rec.getState() != AudioRecord.STATE_INITIALIZED) return;
                 rec.startRecording();
                 byte[] pcm = new byte[chunkSize];
-                String pcmTopic = "azimute/pmmg/pcm/" + roomTopicHash(roomCode);
+                String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                String pcmTopic = ns + "/pcm/" + roomTopicHash(roomCode, ns);
                 while (pttRecording && running && !workerStop) {
                     int n = rec.read(pcm, 0, pcm.length);
                     if (n > 32) {
@@ -862,45 +916,40 @@ public class AzimuteOverlayService extends Service {
         refreshOverlayUi();
     }
 
-    /* -------------------- Criptografia Idêntica ao AzCrypto JS -------------------- */
-    private void deriveAesKey(String normRoom) {
+    /* -------------------- Criptografia HKDF-SHA256 + AES-GCM-256 Idêntica ao AzCrypto JS -------------------- */
+    private static byte[] hmacSha256(byte[] key, byte[] data) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key, "HmacSHA256"));
+        return mac.doFinal(data);
+    }
+
+    private void deriveAesKey(String secretMaterial) {
         try {
-            byte[] raw = ("AZIMUTE_AES_GCM_V3::" + normRoom).getBytes(StandardCharsets.UTF_8);
-            byte[] sha = MessageDigest.getInstance("SHA-256").digest(raw);
-            aesRoomKey = new SecretKeySpec(sha, "AES");
+            String norm = (secretMaterial == null ? "AZIMUTE" : secretMaterial).trim().toUpperCase(Locale.US);
+            byte[] salt = "AZIMUTE_ROOM_SALT_V3".getBytes(StandardCharsets.UTF_8);
+            byte[] ikm = ("AZIMUTE_AES_GCM_V3::" + norm).getBytes(StandardCharsets.UTF_8);
+            byte[] info = "azimute-room-aes256-gcm".getBytes(StandardCharsets.UTF_8);
+            byte[] prk = hmacSha256(salt, ikm);
+            byte[] t1 = new byte[info.length + 1];
+            System.arraycopy(info, 0, t1, 0, info.length);
+            t1[info.length] = 0x01;
+            byte[] okm = hmacSha256(prk, t1);
+            aesRoomKey = new SecretKeySpec(okm, "AES");
         } catch (Exception ignored) {
             aesRoomKey = null;
         }
     }
 
     private String decryptToken(String token) {
-        if (token == null || token.isEmpty()) return null;
-        if (token.startsWith("az1:") && aesRoomKey != null) {
-            String[] parts = token.split(":", 3);
-            if (parts.length == 3) {
-                try {
-                    byte[] iv = Base64.decode(parts[1], Base64.DEFAULT);
-                    byte[] ct = Base64.decode(parts[2], Base64.DEFAULT);
-                    Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-                    cipher.init(Cipher.DECRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, iv));
-                    return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
-                } catch (Exception ignored) {
-                    return null;
-                }
-            }
-        }
-        // Fallback legado XOR compatível com az0:
+        if (token == null || !token.startsWith("az1:") || aesRoomKey == null) return null;
+        String[] parts = token.split(":", 3);
+        if (parts.length != 3) return null;
         try {
-            String b64 = token.startsWith("az0:") ? token.substring(4) : token;
-            byte[] raw = Base64.decode(b64, Base64.DEFAULT);
-            String key = roomCode.isEmpty() ? "AZIMUTE" : roomCode;
-            StringBuilder xored = new StringBuilder(raw.length);
-            for (int i = 0; i < raw.length; i++) {
-                xored.append((char) ((raw[i] & 0xff) ^ key.charAt(i % key.length())));
-            }
-            byte[] utfBytes = new byte[xored.length()];
-            for (int i = 0; i < xored.length(); i++) utfBytes[i] = (byte) xored.charAt(i);
-            return URLDecoder.decode(new String(utfBytes, StandardCharsets.ISO_8859_1), "UTF-8");
+            byte[] iv = Base64.decode(parts[1], Base64.DEFAULT);
+            byte[] ct = Base64.decode(parts[2], Base64.DEFAULT);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
             return null;
         }
@@ -984,14 +1033,23 @@ public class AzimuteOverlayService extends Service {
         refreshOverlayUi();
     }
 
-    static String roomTopicHash(String room) {
-        int h = 0x811c9dc5;
-        byte[] bytes = ("AZIMUTE_PMMG_" + room.trim().toUpperCase(Locale.US)).getBytes(StandardCharsets.UTF_8);
-        for (byte b : bytes) {
-            h ^= (b & 0xff);
-            h *= 0x01000193;
+    static String roomTopicHash(String room, String tenantPrefix) {
+        String cleanRoom = room == null ? "" : room.trim().toUpperCase(Locale.US);
+        String ns = (tenantPrefix == null || tenantPrefix.trim().isEmpty())
+            ? "azimute/v3"
+            : tenantPrefix.trim().toLowerCase(Locale.US).replaceAll("^/+|/+$", "");
+        if (ns.isEmpty()) ns = "azimute/v3";
+        try {
+            byte[] sha = MessageDigest.getInstance("SHA-256")
+                .digest(("AZIMUTE_TOPIC_V3::" + ns + "::" + cleanRoom).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(16);
+            for (int i = 0; i < 8 && i < sha.length; i++) {
+                sb.append(String.format(Locale.US, "%02x", sha[i] & 0xff));
+            }
+            return sb.toString();
+        } catch (Exception ignored) {
+            return cleanRoom;
         }
-        return Long.toHexString(h & 0xffffffffL);
     }
 
     /* -------------------- GPS Local Passivo p/ Distância/Azimute Real -------------------- */
@@ -1035,7 +1093,8 @@ public class AzimuteOverlayService extends Service {
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 2, openIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(getApplicationInfo().icon)
+            .setSmallIcon(R.drawable.ic_stat_azimute)
+            .setColor(0xFFC5A869)
             .setContentTitle("AZIMUTE • HUD Piloto Ativo")
             .setContentText("Recebendo pins da sala " + (roomCode.isEmpty() ? "tática" : roomCode))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

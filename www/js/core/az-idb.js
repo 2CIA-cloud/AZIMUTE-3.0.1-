@@ -174,6 +174,9 @@
   let addrPointsMem = null;
 
   function haversineM(lat1, lon1, lat2, lon2) {
+    if (global.AzContracts && typeof global.AzContracts.haversineMeters === "function") {
+      return global.AzContracts.haversineMeters(lat1, lon1, lat2, lon2);
+    }
     const R = 6371000;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -402,6 +405,38 @@
     return counts;
   }
 
+  const FLOORPLANS_RECORD_ID = "az_tac_floorplans_idb_v1";
+  const LEGACY_FLOORPLANS_LS_KEY = "az_tac_floorplans_v1";
+
+  async function saveFloorplans(list) {
+    const items = Array.isArray(list) ? list : [];
+    const ok = await put("packages", { id: FLOORPLANS_RECORD_ID, items: items, updatedAt: Date.now() });
+    if (ok) {
+      try { if (global.localStorage) global.localStorage.removeItem(LEGACY_FLOORPLANS_LS_KEY); } catch (_) {}
+    }
+    return ok;
+  }
+
+  async function loadFloorplans() {
+    const rec = await get("packages", FLOORPLANS_RECORD_ID);
+    if (rec && Array.isArray(rec.items) && rec.items.length > 0) {
+      return rec.items;
+    }
+    try {
+      if (global.localStorage) {
+        const legacyRaw = global.localStorage.getItem(LEGACY_FLOORPLANS_LS_KEY);
+        if (legacyRaw) {
+          const parsed = JSON.parse(legacyRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            await saveFloorplans(parsed);
+            return parsed;
+          }
+        }
+      }
+    } catch (_) {}
+    return rec && Array.isArray(rec.items) ? rec.items : [];
+  }
+
   global.AzIdb = {
     DB_NAME: DB_NAME,
     STORES: STORES.slice(),
@@ -412,6 +447,8 @@
     clearAll: clearAll,
     getStats: getStats,
     hydrateCoreShards: hydrateCoreShards,
+    saveFloorplans: saveFloorplans,
+    loadFloorplans: loadFloorplans,
     recordAddressSample: recordAddressSample,
     recordOverpassAddressElements: recordOverpassAddressElements,
     lookupOfflineQth: lookupOfflineQth

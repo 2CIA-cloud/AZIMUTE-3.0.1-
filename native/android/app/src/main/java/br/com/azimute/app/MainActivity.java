@@ -39,8 +39,14 @@ public class MainActivity extends BridgeActivity {
 
     private volatile boolean overlaySessionActive = false;
     private volatile String overlayRoomCode = "";
+    private volatile String overlaySecretKey = "";
     private volatile String overlayUid = "";
     private volatile String overlayQra = "OPERADOR";
+    private volatile String overlayBrokerHost = "broker.emqx.io";
+    private volatile int overlayBrokerPort = 8883;
+    private volatile String overlayBrokerUser = "";
+    private volatile String overlayBrokerPass = "";
+    private volatile String overlayTenantPrefix = "azimute/v3";
     private volatile double overlayLat = Double.NaN;
     private volatile double overlayLng = Double.NaN;
     private volatile boolean overlayAutoStarted = false;
@@ -83,8 +89,14 @@ public class MainActivity extends BridgeActivity {
                 Intent svc = new Intent(this, AzimuteOverlayService.class);
                 svc.setAction(AzimuteOverlayService.ACTION_START);
                 svc.putExtra("roomCode", overlayRoomCode);
+                svc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
                 svc.putExtra("uid", overlayUid);
                 svc.putExtra("qra", overlayQra);
+                svc.putExtra("brokerHost", overlayBrokerHost);
+                svc.putExtra("brokerPort", overlayBrokerPort);
+                svc.putExtra("brokerUser", overlayBrokerUser);
+                svc.putExtra("brokerPass", overlayBrokerPass);
+                svc.putExtra("tenantPrefix", overlayTenantPrefix);
                 if (!Double.isNaN(overlayLat) && !Double.isNaN(overlayLng)) {
                     svc.putExtra("lat", overlayLat);
                     svc.putExtra("lng", overlayLng);
@@ -154,11 +166,30 @@ public class MainActivity extends BridgeActivity {
         applyExternalNotificationPolicy(enabled);
     }
 
-    public void setOverlaySessionState(boolean active, String room, String uid, String qra, double lat, double lng) {
+    public void setOverlaySessionState(
+        boolean active,
+        String room,
+        String secretKey,
+        String uid,
+        String qra,
+        String brokerHost,
+        int brokerPort,
+        String brokerUser,
+        String brokerPass,
+        String tenantPrefix,
+        double lat,
+        double lng
+    ) {
         this.overlaySessionActive = active && room != null && !room.trim().isEmpty();
         this.overlayRoomCode = room != null ? room.trim() : "";
+        this.overlaySecretKey = (secretKey != null && !secretKey.trim().isEmpty()) ? secretKey.trim() : this.overlayRoomCode;
         this.overlayUid = uid != null ? uid.trim() : "";
         this.overlayQra = (qra != null && !qra.trim().isEmpty()) ? qra.trim() : "OPERADOR";
+        this.overlayBrokerHost = (brokerHost != null && !brokerHost.trim().isEmpty()) ? brokerHost.trim() : "broker.emqx.io";
+        this.overlayBrokerPort = brokerPort > 0 ? brokerPort : 8883;
+        this.overlayBrokerUser = brokerUser != null ? brokerUser.trim() : "";
+        this.overlayBrokerPass = brokerPass != null ? brokerPass : "";
+        this.overlayTenantPrefix = (tenantPrefix != null && !tenantPrefix.trim().isEmpty()) ? tenantPrefix.trim() : "azimute/v3";
         this.overlayLat = lat;
         this.overlayLng = lng;
         if (!this.overlaySessionActive && overlayAutoStarted && !manualPilotOverlayActive && AzimuteOverlayService.isRunning()) {
@@ -335,8 +366,27 @@ public class MainActivity extends BridgeActivity {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, uri);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            return true;
+            if (getPackageManager() != null && intent.resolveActivity(getPackageManager()) != null) {
+                startActivity(intent);
+                return true;
+            }
+            // Fallback seguro via HTTPS universal link se app de mapa dedicado nao estiver instalado
+            String q = uri.getQueryParameter("q");
+            if (q == null || q.isEmpty()) q = uri.getQueryParameter("ll");
+            if (q == null || q.isEmpty()) q = uri.getSchemeSpecificPart();
+            if (q != null && !q.isEmpty()) {
+                String cleanQ = Uri.encode(q.replaceAll("^/+", ""));
+                String webUrl = "waze".equals(scheme)
+                    ? ("https://waze.com/ul?ll=" + cleanQ + "&navigate=yes")
+                    : ("https://www.google.com/maps/search/?api=1&query=" + cleanQ);
+                Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(webUrl));
+                webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (getPackageManager() != null && webIntent.resolveActivity(getPackageManager()) != null) {
+                    startActivity(webIntent);
+                    return true;
+                }
+            }
+            return false;
         } catch (Exception ignored) {
             return false;
         }

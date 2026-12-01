@@ -1,0 +1,16 @@
+<div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <button onclick="showView('regioes')" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border border border-pmmg-border text-xs text-pmmg-khaki font-bold flex items-center gap-1.5 cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar às Unidades</button>
+                    </div>
+                <div id="rpm3SearchBoxWrapper" class="relative">
+                    <i data-lucide="search" class="absolute left-3 top-2.5 w-3.5 h-3.5 text-pmmg-khaki pointer-events-none"></i>
+                    <input type="text" id="rpm3SearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full pl-8 pr-7 py-2 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-pmmg-khaki/60 focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')">
+                    <button type="button" onclick="clearUnitsLocalSearch('rpm3SearchInput', 'rpm3SearchDropdown')" class="absolute right-2.5 top-2 text-gray-400 hover:text-pmmg-khaki p-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    <div id="rpm3SearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-pmmg-khaki/70 rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                </div>
+            </div>
+            <div class="bg-pmmg-card p-6 rounded-2xl tactical-border space-y-2">
+                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase border border-pmmg-khaki/30">Módulo Escalável Ativo</span>
+                <h3 class="text-lg sm:text-xl font-military text-white uppercase">Área pronta para receber os dados</h3>
+                <p class="text-xs text-gray-400">Envie os dados ou PDFs das unidades da 3ª RPM quando desejar para listarmos os batalhões aqui seguindo o padrão do 18º BPM.</p>
+            </div>

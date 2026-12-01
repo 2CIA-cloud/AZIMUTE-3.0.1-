@@ -743,7 +743,7 @@
         tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), pcmFrame: wireFrame });
       }
       if (tac.ws && tac.ws.readyState === 1) {
-        const pcmTopic = "azimute/pmmg/pcm/" + roomTopicHash(tac.roomCode);
+        const pcmTopic = getTopicPrefix() + "/pcm/" + roomTopicHash(tac.roomCode);
         const body = [...mqttEncodeStr(pcmTopic), ...wireFrame];
         tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
       }
@@ -751,8 +751,6 @@
 
     if (window.AzCrypto && typeof window.AzCrypto.encryptBytes === "function") {
       window.AzCrypto.encryptBytes(plainFrame, getRoomSecretKey()).then(sendWire).catch(function () {});
-    } else {
-      sendWire(plainFrame);
     }
   }
 
@@ -1754,6 +1752,13 @@
   }
 
   function calcDistAndBearing(lat1, lon1, lat2, lon2) {
+    const contracts = window.AzContracts;
+    if (contracts && typeof contracts.haversineMeters === "function" && typeof contracts.calcBearingDeg === "function") {
+      return {
+        dist: Math.round(contracts.haversineMeters(lat1, lon1, lat2, lon2)),
+        bearing: Math.round(contracts.calcBearingDeg(lat1, lon1, lat2, lon2))
+      };
+    }
     const R = 6371000;
     const p1 = (lat1 * Math.PI) / 180, p2 = (lat2 * Math.PI) / 180;
     const dp = ((lat2 - lat1) * Math.PI) / 180, dl = ((lon2 - lon1) * Math.PI) / 180;
@@ -2797,26 +2802,36 @@
   // ==================== BLOCO 4: PLANTA BAIXA / CROQUI SOBREPOSTO (RUBBER SHEET ATAK) ====================
   const FLOORPLANS_STORAGE_KEY = "az_tac_floorplans_v1";
 
+  function serializeCompactFloorplans(list) {
+    return (list || []).map(function (fp) {
+      return {
+        id: fp.id,
+        label: fp.label || "PLANTA",
+        dataUrl: fp.dataUrl,
+        origDataUrl: fp.origDataUrl || fp.dataUrl,
+        tintColor: fp.tintColor || "orig",
+        centerLng: fp.centerLng,
+        centerLat: fp.centerLat,
+        halfW_m: fp.halfW_m,
+        halfH_m: fp.halfH_m,
+        angleDeg: fp.angleDeg || 0,
+        opacity: typeof fp.opacity === "number" ? fp.opacity : 0.65,
+        locked: Boolean(fp.locked),
+        visible: fp.visible !== false,
+        aspect: fp.aspect || 1.4
+      };
+    });
+  }
+
   function saveFloorplansToStorage() {
+    const compact = serializeCompactFloorplans(tac.floorplans || []);
+    if (window.AzIdb && typeof window.AzIdb.saveFloorplans === "function") {
+      window.AzIdb.saveFloorplans(compact).then(function (ok) {
+        if (!ok) showToast("Armazenamento IndexedDB cheio para plantas. Remova plantas antigas.", 3200, true);
+      }).catch(function () {});
+      return;
+    }
     try {
-      const compact = (tac.floorplans || []).map(function (fp) {
-        return {
-          id: fp.id,
-          label: fp.label || "PLANTA",
-          dataUrl: fp.dataUrl,
-          origDataUrl: fp.origDataUrl || fp.dataUrl,
-          tintColor: fp.tintColor || "orig",
-          centerLng: fp.centerLng,
-          centerLat: fp.centerLat,
-          halfW_m: fp.halfW_m,
-          halfH_m: fp.halfH_m,
-          angleDeg: fp.angleDeg || 0,
-          opacity: typeof fp.opacity === "number" ? fp.opacity : 0.65,
-          locked: Boolean(fp.locked),
-          visible: fp.visible !== false,
-          aspect: fp.aspect || 1.4
-        };
-      });
       localStorage.setItem(FLOORPLANS_STORAGE_KEY, JSON.stringify(compact));
     } catch (_) {
       showToast("Armazenamento local cheio para plantas. Remova plantas antigas.", 3200, true);
@@ -2826,6 +2841,15 @@
   function restoreFloorplansFromStorage() {
     if (tac.floorplans && tac.floorplans.length > 0) {
       renderFloorplansOnMaps(true, true);
+      return;
+    }
+    if (window.AzIdb && typeof window.AzIdb.loadFloorplans === "function") {
+      window.AzIdb.loadFloorplans().then(function (saved) {
+        if (Array.isArray(saved) && saved.length > 0 && (!tac.floorplans || !tac.floorplans.length)) {
+          tac.floorplans = saved;
+          renderFloorplansOnMaps(true, true);
+        }
+      }).catch(function () {});
       return;
     }
     try {
@@ -6431,29 +6455,67 @@
   }
 
   /* =====================================================================
-     REDE MQTT + BATERIA REAL + PACOTES JSON E BINÁRIOS
+     REDE MQTT + BATERIA REAL + PACOTES JSON E BINÁRIOS (AES-GCM + HKDF + SHA-256)
      ===================================================================== */
-  function xorCipher(s, k) {
-    if (!k) return s;
-    let o = "";
-    for (let i = 0; i < s.length; i++) o += String.fromCharCode(s.charCodeAt(i) ^ k.charCodeAt(i % k.length));
-    return o;
+  const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
+  function getBrokerConfig() {
+    const profilePrefix = (typeof window.azGetTenantProfile === "function" && window.azGetTenantProfile().topicPrefix) || "azimute/v3";
+    const defaults = {
+      wsUrl: "wss://broker.emqx.io:8084/mqtt",
+      tlsHost: "broker.emqx.io",
+      tlsPort: 8883,
+      username: "",
+      password: "",
+      tenantPrefix: profilePrefix,
+      customEnabled: false
+    };
+    try {
+      const raw = localStorage.getItem(BROKER_CFG_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      const wsUrl = String(parsed.wsUrl || defaults.wsUrl).trim() || defaults.wsUrl;
+      let tlsHost = String(parsed.tlsHost || "").trim();
+      if (!tlsHost) {
+        try { tlsHost = new URL(wsUrl).hostname; } catch (_) { tlsHost = defaults.tlsHost; }
+      }
+      const ns = String(parsed.tenantPrefix || defaults.tenantPrefix).trim().replace(/^\/+|\/+$/g, "") || defaults.tenantPrefix;
+      return {
+        wsUrl: wsUrl,
+        tlsHost: tlsHost,
+        tlsPort: Math.max(1, Math.min(65535, parseInt(parsed.tlsPort, 10) || 8883)),
+        username: String(parsed.username || "").trim(),
+        password: String(parsed.password || ""),
+        tenantPrefix: ns,
+        customEnabled: Boolean(parsed.customEnabled || parsed.username || parsed.wsUrl !== defaults.wsUrl)
+      };
+    } catch (_) {
+      return defaults;
+    }
   }
-  function encodePayload(obj, k) { return btoa(xorCipher(unescape(encodeURIComponent(JSON.stringify(obj))), k || "AZIMUTE")); }
-  function decodePayload(b64, k) { try { return JSON.parse(decodeURIComponent(escape(xorCipher(atob(b64), k || "AZIMUTE")))); } catch (_) { return null; } }
+  function saveBrokerConfig(nextCfg) {
+    const cur = getBrokerConfig();
+    const merged = Object.assign({}, cur, nextCfg || {});
+    merged.wsUrl = String(merged.wsUrl || "wss://broker.emqx.io:8084/mqtt").trim();
+    if (!merged.tlsHost) {
+      try { merged.tlsHost = new URL(merged.wsUrl).hostname; } catch (_) { merged.tlsHost = "broker.emqx.io"; }
+    }
+    merged.tlsPort = Math.max(1, Math.min(65535, parseInt(merged.tlsPort, 10) || 8883));
+    merged.tenantPrefix = String(merged.tenantPrefix || "azimute/v3").trim().replace(/^\/+|\/+$/g, "") || "azimute/v3";
+    merged.customEnabled = Boolean(merged.username || merged.wsUrl !== "wss://broker.emqx.io:8084/mqtt");
+    try { localStorage.setItem(BROKER_CFG_KEY, JSON.stringify(merged)); } catch (_) {}
+    return merged;
+  }
+  function getTopicPrefix() {
+    return getBrokerConfig().tenantPrefix || "azimute/v3";
+  }
   const ROOM_META_KEY = "az_tac_room_meta_v1";
   const ROOM_META_TTL_MS = 12 * 3600 * 1000;
   function computeRoomPassHashSync(room, pass) {
-    const raw = "AZROOM_V3::" + String(room || "").trim().toUpperCase() + "::" + String(pass || "");
-    let h1 = 2166136261 >>> 0;
-    let h2 = 33554467 >>> 0;
-    for (let i = 0; i < raw.length; i++) {
-      const ch = raw.charCodeAt(i);
-      h1 ^= ch;
-      h1 = Math.imul(h1, 16777619) >>> 0;
-      h2 = (Math.imul(h2 ^ ch, 2654435761) + (i * 17)) >>> 0;
+    if (window.AzCrypto && typeof window.AzCrypto.hashPassSync === "function") {
+      return window.AzCrypto.hashPassSync(room, pass);
     }
-    return h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0");
+    return String(room || "").trim().toUpperCase() + "::" + String(pass || "");
   }
   function getRoomSecretKey() {
     return tac.roomPassHash ? (tac.roomCode + "::" + tac.roomPassHash) : tac.roomCode;
@@ -6518,10 +6580,11 @@
     return { ok: true, created: isCreator, room: cleanRoom, passHash: passHash };
   }
   function roomTopicHash(room) {
-    let h = 2166136261;
-    const s = "AZIMUTE_PMMG_" + room.toUpperCase().trim();
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(16);
+    const ns = getTopicPrefix();
+    if (window.AzCrypto && typeof window.AzCrypto.roomTopicHashSync === "function") {
+      return window.AzCrypto.roomTopicHashSync(room, ns);
+    }
+    return String(room || "").trim().toUpperCase();
   }
   function mqttEncodeStr(str) { const enc = new TextEncoder().encode(str); return [enc.length >> 8, enc.length & 0xff, ...enc]; }
   function mqttEncodeVarLen(len) { const out = []; do { let b = len % 128; len = Math.floor(len / 128); if (len > 0) b |= 128; out.push(b); } while (len > 0); return out; }
@@ -6637,19 +6700,26 @@
     }
     const st = document.getElementById("azLiveNetStatus");
     if (st) { st.textContent = "CONECTANDO..."; st.style.color = "#F59E0B"; }
+    const bCfg = getBrokerConfig();
+    const ns = bCfg.tenantPrefix || "azimute/v3";
     const hash = roomTopicHash(tac.roomCode);
-    const jsonTopic = "azimute/pmmg/turno/" + hash;
-    const pcmTopic = "azimute/pmmg/pcm/" + hash;
-    const metaTopic = "azimute/pmmg/meta/" + hash;
+    const jsonTopic = ns + "/turno/" + hash;
+    const pcmTopic = ns + "/pcm/" + hash;
+    const metaTopic = ns + "/meta/" + hash;
     let remoteMetaSeen = false;
     const clientId = "az_" + tac.myId + "_" + Math.floor(Math.random() * 999);
     try {
-      const ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", "mqtt");
+      const ws = new WebSocket(bCfg.wsUrl || "wss://broker.emqx.io:8084/mqtt", "mqtt");
       ws.binaryType = "arraybuffer";
       tac.ws = ws;
       ws.onopen = function () {
         tac._mqttRetryCount = 0;
-        const rem = [0x00, 0x04, 77, 81, 84, 84, 0x04, 0x02, 0x00, 0x3c].concat(mqttEncodeStr(clientId));
+        const hasUser = Boolean(bCfg.username);
+        const hasPass = Boolean(bCfg.username && bCfg.password);
+        const flags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
+        const rem = [0x00, 0x04, 77, 81, 84, 84, 0x04, flags, 0x00, 0x3c].concat(mqttEncodeStr(clientId));
+        if (hasUser) rem.push(...mqttEncodeStr(bCfg.username));
+        if (hasPass) rem.push(...mqttEncodeStr(bCfg.password));
         ws.send(new Uint8Array([0x10, ...mqttEncodeVarLen(rem.length), ...rem]));
         setTimeout(function () {
           if (ws.readyState !== 1) return;
@@ -6660,10 +6730,13 @@
           const sub3 = [0x00, 0x03, ...mqttEncodeStr(metaTopic), 0x00];
           ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub3.length), ...sub3]));
           setTimeout(function () {
-            if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash) {
-              const metaPayload = JSON.stringify({ passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() });
-              const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(metaPayload)];
-              try { ws.send(new Uint8Array([0x31, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
+            if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash && window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
+              const metaObj = { verifier: "azv3", passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() };
+              window.AzCrypto.encryptJson(metaObj, getRoomSecretKey()).then(function (cipherMeta) {
+                if (!cipherMeta || ws.readyState !== 1) return;
+                const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(cipherMeta)];
+                try { ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
+              }).catch(function () {});
             }
           }, 520);
 
@@ -6705,31 +6778,31 @@
         const payloadBytes = buf.slice(idx);
         if (topicStr.indexOf("/meta/") !== -1) {
           if (!payloadBytes.length) return;
-          try {
-            const meta = JSON.parse(new TextDecoder().decode(payloadBytes));
-            if (meta && meta.passHash && (Date.now() - (meta.ts || 0) < ROOM_META_TTL_MS)) {
-              remoteMetaSeen = true;
-              if (tac.roomPassHash && meta.passHash !== tac.roomPassHash) {
-                const deniedRoom = tac.roomCode;
-                ws._manualClose = true;
-                try { ws.close(); } catch (_) {}
-                tac.roomCode = "";
-                tac.roomPassHash = "";
-                tac.roomJoined = false;
-                clearRoomMetaEntry(deniedRoom);
-                try {
-                  localStorage.removeItem("az_tac_room");
-                  localStorage.removeItem("az_tac_room_passhash");
-                } catch (_) {}
-                if (st) { st.textContent = "SENHA INCORRETA"; st.style.color = "#EF4444"; }
-                renderOnlineMembersList();
-                if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
-                showToast("Senha incorreta para a sala " + deniedRoom + " (criada por " + (meta.creatorQra || "criador") + ").", 4800);
-              } else if (meta.passHash === tac.roomPassHash) {
-                writeRoomMetaEntry(tac.roomCode, meta);
-              }
+          const rawMeta = new TextDecoder().decode(payloadBytes);
+          if (rawMeta.indexOf("az1:") !== 0 || !window.AzCrypto || typeof window.AzCrypto.decryptJson !== "function") return;
+          window.AzCrypto.decryptJson(rawMeta, getRoomSecretKey()).then(function (meta) {
+            if (!meta || !meta.passHash || (Date.now() - (meta.ts || 0) >= ROOM_META_TTL_MS)) return;
+            remoteMetaSeen = true;
+            if (tac.roomPassHash && meta.passHash !== tac.roomPassHash) {
+              const deniedRoom = tac.roomCode;
+              ws._manualClose = true;
+              try { ws.close(); } catch (_) {}
+              tac.roomCode = "";
+              tac.roomPassHash = "";
+              tac.roomJoined = false;
+              clearRoomMetaEntry(deniedRoom);
+              try {
+                localStorage.removeItem("az_tac_room");
+                localStorage.removeItem("az_tac_room_passhash");
+              } catch (_) {}
+              if (st) { st.textContent = "SENHA INCORRETA"; st.style.color = "#EF4444"; }
+              renderOnlineMembersList();
+              if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+              showToast("Senha incorreta para a sala " + deniedRoom + " (criada por " + (meta.creatorQra || "criador") + ").", 4800);
+            } else if (meta.passHash === tac.roomPassHash) {
+              writeRoomMetaEntry(tac.roomCode, meta);
             }
-          } catch (_) {}
+          }).catch(function () {});
           return;
         }
         if (topicStr.indexOf("/pcm/") !== -1) {
@@ -6758,10 +6831,8 @@
         const secretKey = getRoomSecretKey();
         if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
           window.AzCrypto.decryptJson(rawJson, secretKey).then(function (pkt) {
-            handleDecPkt(pkt || decodePayload(rawJson, secretKey));
-          });
-        } else {
-          handleDecPkt(decodePayload(rawJson, secretKey));
+            handleDecPkt(pkt);
+          }).catch(function () {});
         }
       };
       ws.onerror = function () {
@@ -6814,21 +6885,20 @@
     const hasChan = Boolean(tac.bc || (tac.ws && tac.ws.readyState === 1));
     if (!hasChan) return false;
     const dispatchEncoded = function (encoded) {
-      if (!tac.roomCode) return;
+      if (!tac.roomCode || !encoded) return;
       if (tac.bc) tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encoded });
       if (tac.ws && tac.ws.readyState === 1) {
-        const topic = "azimute/pmmg/turno/" + roomTopicHash(tac.roomCode);
+        const topic = getTopicPrefix() + "/turno/" + roomTopicHash(tac.roomCode);
         const body = [...mqttEncodeStr(topic), ...new TextEncoder().encode(encoded)];
         tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
       }
     };
     const secretKey = getRoomSecretKey();
     if (window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
-      window.AzCrypto.encryptJson(pkt, secretKey).then(dispatchEncoded).catch(function () { dispatchEncoded(encodePayload(pkt, secretKey)); });
-    } else {
-      dispatchEncoded(encodePayload(pkt, secretKey));
+      window.AzCrypto.encryptJson(pkt, secretKey).then(dispatchEncoded).catch(function () {});
+      return true;
     }
-    return true;
+    return false;
   }
 
   async function handleIncomingPacket(pkt) {
@@ -7161,12 +7231,8 @@
       const secretKey = getRoomSecretKey();
       if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
         window.AzCrypto.decryptJson(ev.data.data, secretKey).then(function (pkt) {
-          const finalPkt = pkt || decodePayload(ev.data.data, secretKey);
-          if (finalPkt) handleIncomingPacket(finalPkt);
-        });
-      } else {
-        const pkt = decodePayload(ev.data.data, secretKey);
-        if (pkt) handleIncomingPacket(pkt);
+          if (pkt) handleIncomingPacket(pkt);
+        }).catch(function () {});
       }
     };
   }
@@ -9528,7 +9594,10 @@
     setBloodhoundTarget: setBloodhoundTarget,
     togglePegadasForUid: togglePegadasForUid,
     toggleSatelliteMode: toggleSatelliteMode,
-    upsertTacticalPin: upsertTacticalPin,
+    getBrokerConfig: getBrokerConfig,
+    saveBrokerConfig: saveBrokerConfig,
+    getRoomSecretKey: getRoomSecretKey,
+    roomTopicHash: roomTopicHash,
     renderAllTeamColorSwatches: function () { if (typeof window._azRenderAllTeamColorSwatches === 'function') window._azRenderAllTeamColorSwatches(); },
     syncWaGroupHeaderAndMembers: function () { if (typeof window._azSyncWaGroupHeaderAndMembers === 'function') window._azSyncWaGroupHeaderAndMembers(); },
     openTeamCommsModal: function () { if (typeof window._azOpenTeamCommsModal === 'function') window._azOpenTeamCommsModal(); },

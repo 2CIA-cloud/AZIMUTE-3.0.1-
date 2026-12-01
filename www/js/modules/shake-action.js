@@ -399,6 +399,7 @@
     triggerNow: executeConfiguredAction,
     requestPermission: requestMotionPermission,
     syncUi: syncUi,
+    bindUi: bindSettingsUi,
     resetDetector: function () {
       peakTimestamps = [];
       lastMag = null;

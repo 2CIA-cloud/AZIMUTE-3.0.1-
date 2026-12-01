@@ -79,8 +79,7 @@ jobs:
             "android.permission.ACCESS_NOTIFICATION_POLICY",
             "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.RECORD_AUDIO",
-            "android.permission.CAMERA",
-            "android.permission.WAKE_LOCK"
+            "android.permission.CAMERA"
           ];
           const add = perms.filter(perm => !xml.includes(perm))
             .map(perm => `    <uses-permission android:name="${perm}" />`).join("\n");
@@ -102,10 +101,13 @@ jobs:
           if (fs.existsSync(stPath)) {
             let st = fs.readFileSync(stPath, "utf8");
             if (!st.includes("android:windowBackground")) {
-              st = st.replace("</style>", "    <item name=\"android:windowBackground\">#010101</item>\n        <item name=\"android:colorBackground\">#010101</item>\n        <item name=\"android:statusBarColor\">#010101</item>\n        <item name=\"android:navigationBarColor\">#010101</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
+              st = st.replace(/<\/style>/g, "    <item name=\"android:windowBackground\">#010101</item>\n        <item name=\"android:colorBackground\">#010101</item>\n        <item name=\"android:statusBarColor\">#010101</item>\n        <item name=\"android:navigationBarColor\">#010101</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
               fs.writeFileSync(stPath, st);
             }
           }
+          const stV31Dir = "android/app/src/main/res/values-v31";
+          if (!fs.existsSync(stV31Dir)) fs.mkdirSync(stV31Dir, { recursive: true });
+          fs.copyFileSync("native/android/app/src/main/res/values-v31/styles.xml", stV31Dir + "/styles.xml");
           '
 
       - name: Configure AGP 8 Release Signing Block in app/build.gradle

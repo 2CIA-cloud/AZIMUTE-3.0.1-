@@ -1,0 +1,53 @@
+<div class="space-y-2 border-b border-pmmg-border pb-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <h2 id="skeletonTitle" class="text-xl sm:text-2xl font-military text-pmmg-khaki uppercase leading-none">NOME DO BATALHÃO</h2>
+                            <span id="skeletonRadioBadge" class="bg-pmmg-khakiBadge text-pmmg-gold text-xs px-2.5 py-0.5 rounded font-bold font-mono border border-pmmg-gold/40">REDE: PMMG</span>
+                            <span id="skeletonStatusBadge" class="bg-pmmg-dark text-gray-300 text-[10px] px-2 py-0.5 rounded uppercase border border-pmmg-border">Área pronta para receber os dados</span>
+                        </div>
+                        <p id="skeletonSubtitle" class="text-xs text-gray-400 mt-1">Região • Endereço Sede</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <a id="skeletonMapsBtn" href="#" target="_blank" class="px-3 py-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg text-xs font-bold hover:bg-pmmg-border flex items-center gap-1">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa Sede
+                        </a>
+                        <button type="button" onclick="showView(window._azLastUnitListView || 'regioes')" class="px-3 py-1.5 bg-pmmg-card text-pmmg-khaki border border-pmmg-khaki/40 rounded-lg text-xs font-bold hover:bg-pmmg-border flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>Voltar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Campo de Pesquisa Expansível ao clicar na Lupa dentro da Unidade/Cia -->
+                <div id="skeletonSearchBoxWrapper" class="relative pt-1">
+                    <i data-lucide="search" class="absolute left-3 top-3.5 w-3.5 h-3.5 text-pmmg-khaki pointer-events-none"></i>
+                    <input type="text" id="skeletonSearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full pl-8 pr-7 py-2 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-pmmg-khaki/60 focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'skeletonSearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'skeletonSearchDropdown')">
+                    <button type="button" onclick="clearUnitsLocalSearch('skeletonSearchInput', 'skeletonSearchDropdown')" class="absolute right-2.5 top-3 text-gray-400 hover:text-pmmg-khaki p-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    <div id="skeletonSearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-pmmg-khaki/70 rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                </div>
+            </div>
+
+            <!-- ABAS PADRONIZADAS DO BATALHÃO -->
+            <div class="bg-pmmg-card/90 border border-pmmg-border rounded-xl p-2 overflow-x-auto">
+                <div class="subtabs-bar flex items-center gap-2 text-xs min-w-max">
+                    <button onclick="switchDrawerTab('cias')" id="dtab-cias" class="px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-1.5">
+                        <i data-lucide="shield" class="w-4 h-4 shrink-0"></i> <span>Companhias (CIAs)</span>
+                    </button>
+                    <button onclick="switchDrawerTab('apoio')" id="dtab-apoio" class="px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="fuel" class="w-4 h-4 shrink-0"></i> <span>Apoio & Abastec.</span>
+                    </button>
+                    <button onclick="switchDrawerTab('divisas')" id="dtab-divisas" class="px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="map" class="w-4 h-4 shrink-0"></i> <span>Divisas & Cerco</span>
+                    </button>
+                    <button onclick="switchDrawerTab('orgaos')" id="dtab-orgaos" class="px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i> <span>Saúde & Delegacias</span>
+                    </button>
+                    <button onclick="switchDrawerTab('contatos')" id="dtab-contatos" class="px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="phone" class="w-4 h-4 shrink-0"></i> <span>Contatos & SOU</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTEÚDO DINÂMICO CARREGADO DO ARQUIVO DADOS.JSON -->
+            <div id="drawerDynamicBody" class="space-y-4"></div>
+            <p id="skeletonDesc" class="hidden"></p>

@@ -59,6 +59,122 @@
             }
         ];
 
+        const AZIMUTE_LAZY_VIEW_URLS = {
+            estadios: './data/views/estadios-view.html',
+            atalhos: './data/views/atalhos-view.html',
+            regioes: './data/views/regioes-view.html',
+            rpm1: './data/views/rpm1-view.html',
+            rpm2: './data/views/rpm2-view.html',
+            rpm3: './data/views/rpm3-view.html',
+            especializadas: './data/views/especializadas-view.html',
+            skeleton: './data/views/skeleton-view.html',
+            '18bpm': './data/views/18bpm-view.html',
+            configuracoes: './data/views/configuracoes-view.html'
+        };
+        const AZIMUTE_LAZY_FRAGMENT_URLS = {
+            qcodeModal: './data/views/qcode-modal.html',
+            pcSidebar: './data/views/pc-sidebar.html'
+        };
+        window._azLazyViewPromises = window._azLazyViewPromises || {};
+
+        window.azInitLazyViewHooks = function(viewId, rootEl) {
+            try {
+                if (viewId === 'estadios') {
+                    if (typeof window.azLoadDroneNotes === 'function') window.azLoadDroneNotes();
+                    if (typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
+                } else if (viewId === '18bpm') {
+                    if (document.getElementById('notepad18') && typeof loadNotepadContent === 'function') loadNotepadContent();
+                    if (typeof switch18Tab === 'function') switch18Tab('cias');
+                } else if (viewId === 'rpm1') {
+                    if (typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
+                } else if (viewId === 'atalhos') {
+                    try {
+                        const savedManutUrl = localStorage.getItem('azimute_notebooklm_manutencao_url');
+                        const btn = document.getElementById('btnOpenNotebookLmManutencao');
+                        if (savedManutUrl && btn) btn.href = savedManutUrl;
+                    } catch (_) {}
+                } else if (viewId === 'configuracoes') {
+                    if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();
+                    if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
+                    if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
+                    if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                    if (typeof window.renderHomeBlocksOrderCustomizerList === 'function') window.renderHomeBlocksOrderCustomizerList();
+                    if (window.AzVoiceTactical && typeof window.AzVoiceTactical.bindUi === 'function') window.AzVoiceTactical.bindUi();
+                    if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.bindAiConfigUi === 'function') window.AzNexoOrchestrator.bindAiConfigUi();
+                    if (window.AzShakeAction && typeof window.AzShakeAction.bindUi === 'function') window.AzShakeAction.bindUi();
+                    if (window.AzPmtiles && typeof window.AzPmtiles.bindUi === 'function') window.AzPmtiles.bindUi();
+                    if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                    if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
+                    if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
+                }
+            } catch (_) {}
+        };
+
+        window.azimuteLoadViewModule = function(viewId) {
+            if (viewId === 'saude' && typeof window.azimuteLoadAphModule === 'function') {
+                return window.azimuteLoadAphModule();
+            }
+            const url = AZIMUTE_LAZY_VIEW_URLS[viewId];
+            const sec = document.getElementById('view-' + viewId);
+            if (!url || !sec || sec.getAttribute('data-lazy-view') !== '1') {
+                return Promise.resolve(true);
+            }
+            if (window._azLazyViewPromises[viewId]) return window._azLazyViewPromises[viewId];
+            window._azLazyViewPromises[viewId] = (async function() {
+                try {
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error('Falha ao carregar tela ' + viewId + ' (' + res.status + ')');
+                    sec.innerHTML = await res.text();
+                    sec.setAttribute('data-lazy-view', 'loaded');
+                    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                        try { lucide.createIcons({ root: sec }); } catch (_) { lucide.createIcons(); }
+                    }
+                    window.azInitLazyViewHooks(viewId, sec);
+                    return true;
+                } catch (err) {
+                    delete window._azLazyViewPromises[viewId];
+                    throw err;
+                }
+            })();
+            return window._azLazyViewPromises[viewId];
+        };
+
+        window.azimuteLoadFragment = function(fragmentId) {
+            const url = AZIMUTE_LAZY_FRAGMENT_URLS[fragmentId];
+            const el = document.getElementById(fragmentId);
+            if (!url || !el || el.getAttribute('data-lazy-view') !== '1') {
+                return Promise.resolve(true);
+            }
+            const pKey = 'frag:' + fragmentId;
+            if (window._azLazyViewPromises[pKey]) return window._azLazyViewPromises[pKey];
+            window._azLazyViewPromises[pKey] = (async function() {
+                try {
+                    const res = await fetch(url);
+                    if (!res.ok) throw new Error('Falha ao carregar fragmento ' + fragmentId);
+                    el.innerHTML = await res.text();
+                    el.setAttribute('data-lazy-view', 'loaded');
+                    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                        try { lucide.createIcons({ root: el }); } catch (_) { lucide.createIcons(); }
+                    }
+                    return true;
+                } catch (err) {
+                    delete window._azLazyViewPromises[pKey];
+                    throw err;
+                }
+            })();
+            return window._azLazyViewPromises[pKey];
+        };
+
+        window.azimuteWarmSearchViews = function() {
+            if (window._azSearchViewsWarmed) return Promise.resolve();
+            window._azSearchViewsWarmed = true;
+            return Promise.all(
+                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm'].map(v =>
+                    window.azimuteLoadViewModule(v).catch(() => {})
+                )
+            );
+        };
+
         // APH Offline extraído para js/modules/aph/aph-offline.js + aph-view.html (carregado sob demanda)
         window.azimuteLoadAphModule = function() {
             if (window._azAphModPromise) return window._azAphModPromise;
@@ -111,7 +227,10 @@
 
 
         // ================= SEÇÃO "VIATURAS" NA ABA APOIO (APENAS ASSISTENTE NOTEBOOKLM DE MANUTENÇÃO) =================
-        window.openViaturasManutencaoSubpage = function() {
+        window.openViaturasManutencaoSubpage = async function() {
+            if (typeof window.azimuteLoadViewModule === 'function') {
+                await window.azimuteLoadViewModule('atalhos').catch(() => {});
+            }
             const modal = document.getElementById('viaturasManutencaoSubpage');
             if (!modal) return;
             modal.classList.remove('hidden');
@@ -1854,7 +1973,10 @@
 
         window.toggleAjustesSectionBox = function(secKey, forceOpen = null) {
             const resolvedKey = AZIMUTE_AJUSTES_LEGACY_MAP[secKey] || secKey;
-            const boxEl = document.getElementById(`boxAjustesSec-${resolvedKey}`) || document.getElementById(`boxAjustesSec-${secKey}`);
+            let boxEl = document.getElementById(`boxAjustesSec-${resolvedKey}`) || document.getElementById(`boxAjustesSec-${secKey}`);
+            if (!boxEl && typeof window.azimuteLoadViewModule === 'function') {
+                return window.azimuteLoadViewModule('configuracoes').then(() => window.toggleAjustesSectionBox(secKey, forceOpen)).catch(() => {});
+            }
             const lblEl = document.getElementById(`lblAjustesSec-${resolvedKey}`);
             const icoEl = document.getElementById(`icoAjustesSec-${resolvedKey}`);
             if (!boxEl) return;
@@ -2137,9 +2259,47 @@
                 if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') {
                     window.AzPmtiles.updateStatusBadge();
                 }
+                const tpSel = document.getElementById('azTenantProfileSelect');
+                if (tpSel && typeof window.azGetTenantProfile === 'function') tpSel.value = window.azGetTenantProfile().id;
+                if (window.AzTac && typeof window.AzTac.getBrokerConfig === 'function') {
+                    const bCfg = window.AzTac.getBrokerConfig();
+                    const uInp = document.getElementById('azBrokerWsUrlInput');
+                    const pInp = document.getElementById('azBrokerTlsPortInput');
+                    const nInp = document.getElementById('azBrokerTenantPrefixInput');
+                    const usrInp = document.getElementById('azBrokerUserInput');
+                    const pwdInp = document.getElementById('azBrokerPassInput');
+                    if (uInp) uInp.value = bCfg.wsUrl || '';
+                    if (pInp) pInp.value = String(bCfg.tlsPort || 8883);
+                    if (nInp) nInp.value = bCfg.tenantPrefix || 'azimute/v3';
+                    if (usrInp) usrInp.value = bCfg.username || '';
+                    if (pwdInp) pwdInp.value = bCfg.password || '';
+                }
                 const autoLbl = document.getElementById('azAjustesAutoSaveHint');
                 if (autoLbl) autoLbl.textContent = 'Ajustes aplicados e salvos automaticamente';
             } catch (_) {}
+        };
+
+        window.azSaveBrokerConfigFromUi = function(notify) {
+            if (!window.AzTac || typeof window.AzTac.saveBrokerConfig !== 'function') return null;
+            const wsUrl = (document.getElementById('azBrokerWsUrlInput')?.value || '').trim();
+            const tlsPort = parseInt(document.getElementById('azBrokerTlsPortInput')?.value || '8883', 10) || 8883;
+            const tenantPrefix = (document.getElementById('azBrokerTenantPrefixInput')?.value || '').trim() || 'azimute/v3';
+            const username = (document.getElementById('azBrokerUserInput')?.value || '').trim();
+            const password = document.getElementById('azBrokerPassInput')?.value || '';
+            let tlsHost = 'broker.emqx.io';
+            try { tlsHost = new URL(wsUrl || 'wss://broker.emqx.io:8084/mqtt').hostname; } catch (_) {}
+            const saved = window.AzTac.saveBrokerConfig({
+                wsUrl: wsUrl || 'wss://broker.emqx.io:8084/mqtt',
+                tlsHost: tlsHost,
+                tlsPort: tlsPort,
+                tenantPrefix: tenantPrefix,
+                username: username,
+                password: password
+            });
+            const hint = document.getElementById('azBrokerStatusHint');
+            if (hint) hint.textContent = (saved.customEnabled ? 'PRIVADO: ' : 'PADRAO: ') + saved.tlsHost + ':' + saved.tlsPort + ' (' + saved.tenantPrefix + ')';
+            if (notify && typeof showToast === 'function') showToast('Canal MQTT atualizado (' + saved.tenantPrefix + ').');
+            return saved;
         };
 
         window.applyAzimuteUiSettings = function() {
@@ -2425,6 +2585,7 @@
                     }
                     window.AzVoiceTactical.setCloneConfig(patch);
                 }
+                if (typeof window.azSaveBrokerConfigFromUi === 'function') window.azSaveBrokerConfigFromUi(false);
             } catch (_) {}
             renderQuickAccessGrid();
             renderQuickAccessCustomizerList();
@@ -2551,7 +2712,7 @@
 
         window.azExecuteDataCleanup = async function(scope) {
             const stEl = document.getElementById('azCleanStatusTxt');
-            const authPreserve = new Set(['azimute_auth', 'azimute_saved_user', 'azimute_saved_pass', 'azimute_remember']);
+            const authPreserve = new Set(['azimute_auth', 'azimute_saved_user', 'azimute_pin_hash_v3', 'azimute_tenant_profile', 'azimute_remember']);
             const setStatus = (txt) => {
                 if (stEl) stEl.textContent = txt;
                 if (typeof showToast === 'function') showToast(txt);
@@ -2638,6 +2799,7 @@
             } catch (e) {}
 
             if (mode === 'web') {
+                if (typeof window.azimuteLoadFragment === 'function') window.azimuteLoadFragment('pcSidebar').catch(() => {});
                 body.classList.add('mode-web');
                 body.classList.remove('pc-sidebar-closed');
                 if (btnWeb) btnWeb.className = activeCls;
@@ -3298,6 +3460,13 @@
             }
 
             const target = document.getElementById(`view-${viewId}`);
+            if (target && target.getAttribute('data-lazy-view') === '1' && typeof window.azimuteLoadViewModule === 'function') {
+                window.azimuteLoadViewModule(viewId).then(() => {
+                    if (window.azimuteCurrentViewId !== viewId) return;
+                    if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
+                    else if (viewId === 'estadios' && typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
+                }).catch(() => {});
+            }
             if (target) {
                 target.classList.remove('hidden');
                 target.classList.add('azimute-active-view');
@@ -3331,28 +3500,6 @@
 
             const footerHasEstadiosBtn = Boolean(document.getElementById('bnav-estadios') && !document.getElementById('bnav-estadios').classList.contains('hidden'));
             const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
-
-            // Atualiza Barra de Navegação Superior (#topNavBar) com visual escuro/sóbrio e bordas finas em dourado/cáqui
-            const topNavMap = {
-                home: 'nav-btn-home',
-                regioes: 'nav-btn-regioes',
-                nexo: 'nav-btn-nexo',
-                saude: 'nav-btn-saude',
-                rpas: 'nav-btn-rpas',
-                atalhos: 'nav-btn-atalhos',
-                gps: 'nav-btn-gps',
-                especializadas: 'nav-btn-especializadas',
-                estadios: 'nav-btn-estadios',
-                configuracoes: 'nav-btn-configuracoes'
-            };
-            Object.entries(topNavMap).forEach(([k, btnId]) => {
-                const btn = document.getElementById(btnId);
-                if (!btn) return;
-                const active = (k === viewId) || (k === 'regioes' && ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', 'skeleton'].includes(viewId));
-                btn.className = active
-                    ? 'px-3 py-1.5 rounded-md bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-1.5 shadow-sm'
-                    : 'px-3 py-1.5 rounded-md bg-pmmg-dark text-gray-400 border border-pmmg-border hover:text-gray-200 font-semibold flex items-center gap-1.5';
-            });
 
             // Atualiza o Menu Global Inferior de Abas (Início, Unid., Mapa, NEXO, APH, Funções, Ajustes [+ Estád. opcional])
             ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
@@ -4047,7 +4194,7 @@
                 index.push({
                     title: `Estádio: ${st.name}`,
                     category: 'Estádios • Painel Principal',
-                    badgeColor: 'bg-emerald-950 text-emerald-400 border-emerald-500/40',
+                    badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
                     keywords: `${st.name} ${st.extra} estadio eventos futebol portoes setores`,
                     snippet: `Fluxo de Torcedores, Vias de Acesso, Separação de Torcidas, Portões e Croqui.`,
                     execute: () => {
@@ -4072,7 +4219,7 @@
                     index.push({
                         title: `${st.name} • ${stTab.label}`,
                         category: `Estádios • ${st.name}`,
-                        badgeColor: stTab.tab === 'aereo' ? 'bg-sky-950 text-sky-400 border-sky-500/40' : 'bg-emerald-950 text-emerald-400 border-emerald-500/40',
+                        badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
                         keywords: `${st.name} ${st.extra} ${stTab.label} ${stTab.keys} ${subText}`,
                         snippet: subText.slice(0, 135) + '...',
                         element: subEl,
@@ -4195,6 +4342,12 @@
         }, 180);
 
         function handleGlobalSearch() {
+            if (typeof window.azimuteWarmSearchViews === 'function' && !window._azSearchViewsWarmed) {
+                window.azimuteWarmSearchViews().then(() => {
+                    const el = document.getElementById('globalSearch');
+                    if (el && el.value.trim().length >= 2) handleGlobalSearch();
+                });
+            }
             const inputEl = document.getElementById('globalSearch');
             const dropdown = document.getElementById('globalSearchDropdown');
             const clearBtn = document.getElementById('clearGlobalSearchBtn');
@@ -4215,7 +4368,7 @@
             if (normQuery.length < 2) {
                 dropdown.innerHTML = `
                     <div class="p-3 text-xs text-gray-400 flex items-center gap-2">
-                        <i data-lucide="info"class="w-4 h-4 text-pmmg-khaki"></i>
+                        <i data-lucide="info" class="w-4 h-4 text-pmmg-khaki"></i>
                         <span>Digite pelo menos 2 caracteres (ex: <strong>bn</strong>, <strong>drone</strong>, <strong>joao gomes</strong>, <strong>gasolina</strong>)...</span>
                     </div>
                 `;
@@ -4416,7 +4569,15 @@
 
 
         function toggleQCodeModal() {
-            document.getElementById('qcodeModal').classList.toggle('hidden');
+            const m = document.getElementById('qcodeModal');
+            if (!m) return;
+            if (m.getAttribute('data-lazy-view') === '1' && typeof window.azimuteLoadFragment === 'function') {
+                window.azimuteLoadFragment('qcodeModal').then(() => {
+                    document.getElementById('qcodeModal')?.classList.toggle('hidden');
+                }).catch(() => {});
+                return;
+            }
+            m.classList.toggle('hidden');
         }
 
         function saveProjectIdeas(showNotification = false) {

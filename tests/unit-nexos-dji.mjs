@@ -79,19 +79,23 @@ vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
 
-// Verify AES-GCM encryption/decryption (JSON + binary PCM/Opus frames)
+// Verify AES-GCM encryption/decryption (JSON + binary PCM/Opus frames), SHA-256/HKDF & rejection of XOR az0: downgrade
+assert.strictEqual(sandbox.AzCrypto.sha256HexSync('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+assert.notStrictEqual(sandbox.AzCrypto.roomTopicHashSync('SALA1', 'tenant-a'), sandbox.AzCrypto.roomTopicHashSync('SALA1', 'tenant-b'));
 const encJson = await sandbox.AzCrypto.encryptJson({ qth: 'Rua da Bahia, 1420', pin: 1 }, 'PMMG01');
 assert(encJson.startsWith('az1:'), 'Encrypted JSON must use az1: AES-GCM envelope');
 const decOk = await sandbox.AzCrypto.decryptJson(encJson, 'PMMG01');
 assert.strictEqual(decOk.qth, 'Rua da Bahia, 1420');
 const decWrong = await sandbox.AzCrypto.decryptJson(encJson, 'OUTRASALA');
 assert.strictEqual(decWrong, null, 'Wrong room key must fail AES-GCM decryption');
+assert.strictEqual(await sandbox.AzCrypto.decryptJson('az0:e30=', 'PMMG01'), null, 'Legacy az0 XOR JSON downgrade must be rejected');
 
 const rawAudio = new Uint8Array([10, 20, 30, 40, 50]);
 const encBin = await sandbox.AzCrypto.encryptBytes(rawAudio, 'PMMG01');
 assert.strictEqual(String.fromCharCode(encBin[0], encBin[1], encBin[2]), 'AZ1');
 const decBin = await sandbox.AzCrypto.decryptBytes(encBin, 'PMMG01');
 assert.deepStrictEqual(Array.from(decBin), [10, 20, 30, 40, 50]);
+assert.strictEqual(await sandbox.AzCrypto.decryptBytes(new Uint8Array([0x41, 0x5a, 0x30, 9, 9]), 'PMMG01'), null, 'Legacy AZ0 XOR binary downgrade must be rejected');
 
 // Verify PMTiles v3 binary parser + Hilbert tile ID + gzip tile extraction
 function encVarint(n) {
@@ -1180,6 +1184,44 @@ assert(radioRes && radioRes.freqMhz === '462.6625' && radioRes.subtone && radioR
 const radioOrch = await sandbox.AzNexoOrchestrator.interpretAndExecute('converter canal 5 motorola para baofeng com subtom 12');
 assert.strictEqual(radioOrch.intent, 'radio_converter');
 assert(radioOrch.replyText.includes('462.6625'), 'Offline NEXO radio skill must return frequency 462.6625 MHz');
+
+// 25) Onda 3 validations: AzContracts geo/search helpers, IDB floorplans migration, KMZ GroundOverlay export + unzip round-trip
+assert.strictEqual(sandbox.AzContracts.normalizeSearchText('  Av. José Cândido  '), 'av. jose candido');
+const bearingNorth = sandbox.AzContracts.calcBearingDeg(-19.92, -43.93, -19.91, -43.93);
+assert(bearingNorth >= 359 || bearingNorth <= 1, 'Expected ~0 deg North bearing: ' + bearingNorth);
+const projPt = sandbox.AzContracts.projectPoint(-19.92, -43.93, 90, 1000);
+assert(Array.isArray(projPt) && projPt[0] > -43.93 && Math.abs(projPt[1] - (-19.92)) < 0.0002, 'East projection failed: ' + JSON.stringify(projPt));
+
+sandbox.localStorage.setItem('az_tac_floorplans_v1', JSON.stringify([
+  {
+    id: 'fp_unit_1',
+    label: 'PLANTA SUBSOLO',
+    dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+    centerLat: -19.919,
+    centerLng: -43.938,
+    halfW_m: 35,
+    halfH_m: 20,
+    angleDeg: 10
+  }
+]));
+const migratedFps = await sandbox.AzIdb.loadFloorplans();
+assert.strictEqual(migratedFps.length, 1);
+assert.strictEqual(sandbox.localStorage.getItem('az_tac_floorplans_v1'), null, 'Legacy localStorage floorplans must be pruned after IDB migration');
+
+const kmlPkg = sandbox.AzKmlExport.buildTacticalPackage({
+  room: 'OP-TESTE',
+  pins: [{ id: 'p_kmz', label: 'PC', lat: -19.9191, lng: -43.9386, category: 'cmd' }],
+  floorplans: migratedFps
+}, true);
+assert(kmlPkg.kml.includes('<GroundOverlay>') && kmlPkg.kml.includes('files/floorplan_1.png'), 'KML export must serialize floorplans as GroundOverlay');
+assert(Array.isArray(kmlPkg.extraFiles) && kmlPkg.extraFiles.length === 1);
+const kmzFloorBytes = sandbox.AzKmlExport.buildKmzUint8(kmlPkg.kml, kmlPkg.extraFiles);
+const parsedKmz = await sandbox.AzKmlExport.parseKmzBytes(kmzFloorBytes);
+assert.strictEqual(parsedKmz.pins.length, 1);
+assert.strictEqual(parsedKmz.pins[0].label, 'PC');
+assert.strictEqual(parsedKmz.floorplans.length, 1);
+assert.strictEqual(parsedKmz.floorplans[0].label, 'PLANTA SUBSOLO');
+assert(parsedKmz.floorplans[0].dataUrl.startsWith('data:image/png;base64,'), 'KMZ parser must rehydrate GroundOverlay floorplan PNG');
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

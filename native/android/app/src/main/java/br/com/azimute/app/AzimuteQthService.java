@@ -165,7 +165,8 @@ public class AzimuteQthService extends Service {
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, openIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(getApplicationInfo().icon)
+            .setSmallIcon(R.drawable.ic_stat_azimute)
+            .setColor(0xFFC5A869)
             .setContentTitle("BAIRRO: " + suburbUpper)
             .setContentText(subText)
             .setStyle(new NotificationCompat.BigTextStyle()

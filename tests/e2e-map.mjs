@@ -274,8 +274,9 @@ try {
     })()`);
   }
 
-  // 1) Boot + Single geolocation watch check + Geo drawer starts closed by default
+  // 1) Boot + Initial lightweight DOM budget (< 3500 nodes) + Single geolocation watch check + Geo drawer starts closed by default
   const boot = await evalJs(`(async () => {
+    const initialDomElements = document.querySelectorAll('*').length;
     const lm = document.getElementById('azimuteLoginModal');
     if (lm) lm.style.display = 'none';
     showView('gps');
@@ -292,6 +293,7 @@ try {
     window.AzNexosBridge.dispatchCommand('SYNC_TEST', { ok: true });
     unsubCmd();
     return {
+      initialDomElements,
       runtimeVersion: window.AzRuntime?.version,
       drawerClosedByDefault,
       nexosSnapshotOk: Boolean(window.AzNexosBridge?.getSnapshot()?.camera),
@@ -306,6 +308,7 @@ try {
   })()`);
   assert.strictEqual(cdp.exceptions.length, 0, 'Boot runtime exceptions: ' + cdp.exceptions.join(' | '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Boot console errors: ' + cdp.consoleErrors.join(' | '));
+  assert(boot.initialDomElements < 3500, 'Initial boot DOM must stay below 3500 elements for fast startup; got ' + boot.initialDomElements);
   assert.strictEqual(boot.drawerClosedByDefault, true, 'Expected #azGeoDrawerBody closed by default on showView(gps)');
   assert.strictEqual(boot.geoWatchCount, 1, 'Expected exactly 1 unified navigator.geolocation.watchPosition');
   assert.strictEqual(boot.nexosSnapshotOk, true, 'Expected AzNexosBridge snapshot to include camera');
@@ -612,9 +615,21 @@ try {
     await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.94840, street: 'Av. Contorno', number: '300', suburb: 'Prado', city: 'BH' });
     const e2eOffQth = await window.AzIdb.lookupOfflineQth(-19.92500, -43.94920);
 
-    // Login footer check, Stadium orientation & gates verification, & Limpeza de Dados UI check
-    const loginFooterText = document.querySelector('#azimuteLoginModal')?.textContent || '';
-    const loginFooterClean = !loginFooterText.includes('Polícia Militar de Minas Gerais') && loginFooterText.includes('ORIENTAÇÃO & CARTOGRAFIA OFFLINE');
+    // Login footer + Nomad multi-tenant entry check, Stadium orientation & gates verification, & Limpeza de Dados UI check
+    const loginModalEl = document.getElementById('azimuteLoginModal');
+    const loginFooterText = loginModalEl?.textContent || '';
+    const loginVerticalEl = document.getElementById('loginVerticalSelect');
+    const loginGuestBtnEl = document.getElementById('btnAzimuteNomadGuest');
+    const loginFooterClean = !loginFooterText.includes('Polícia Militar de Minas Gerais')
+      && loginFooterText.includes('ORIENTAÇÃO & CARTOGRAFIA OFFLINE')
+      && Boolean(loginVerticalEl && loginVerticalEl.options.length >= 4 && loginGuestBtnEl);
+
+    await Promise.all([
+      window.azimuteLoadViewModule?.('estadios'),
+      window.azimuteLoadViewModule?.('configuracoes'),
+      window.azimuteLoadViewModule?.('atalhos'),
+      window.azimuteLoadViewModule?.('regioes')
+    ]);
 
     const minSvg = document.querySelector('#sub-min-mapa svg');
     const mrvSvg = document.querySelector('#sub-mrv-mapa svg');
@@ -829,7 +844,7 @@ try {
 
     // Regression: clicking rendered "Conectar Minha IA" button inside chat bubble (post localStorage serialization) must open #nexoAiConfigPanel
     window.showView('nexo');
-    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
     if (nPromptInp) nPromptInp.value = 'Me conte uma curiosidade sobre astronomia';
     document.getElementById('nexoCentralSendBtn')?.click();
     let connectAiBubbleBtn = null;
@@ -840,15 +855,17 @@ try {
     }
     const aiPanelClosedBeforeBtn = document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === true;
     if (connectAiBubbleBtn) connectAiBubbleBtn.click();
+    await new Promise(r => setTimeout(r, 80));
     const nexoConnectAiButtonOk = Boolean(
       connectAiBubbleBtn &&
       aiPanelClosedBeforeBtn &&
       document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === false
     );
-    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
     window.AzNexoOrchestrator?.clearConversationLog();
 
     document.getElementById('nexoToggleConfigBtn')?.click();
+    await new Promise(r => setTimeout(r, 80));
     const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
     const visBtn = document.getElementById('azToggleKeysVisBtn');
     const gemInpEl = document.getElementById('azAiGeminiKeyInp');
@@ -1138,6 +1155,7 @@ try {
     const aphChecksOk = Boolean(rcpMuteBtn && muteAfter !== muteBefore && aphRouteBtn);
 
     showView('configuracoes');
+    await window.azimuteLoadViewModule?.('configuracoes');
     window.toggleAjustesSectionBox('nexo_voz', true);
     await new Promise(r => setTimeout(r, 60));
     const ajNexoOpen = !document.getElementById('boxAjustesSec-nexo_voz')?.classList.contains('hidden');
@@ -1168,6 +1186,104 @@ try {
   })()`);
   assert.strictEqual(onda1Check.espectroRemoved && onda1Check.disconnectedHiddenOk && onda1Check.connectedHomeFloatOk && onda1Check.connectedSaudeFloatOk && onda1Check.modalVisible && onda1Check.connBackOk && onda1Check.tabBackOk && onda1Check.afterLeaveHiddenOk, true, 'Onda 1 E2E checks failed: ' + JSON.stringify(onda1Check));
   assert.strictEqual(onda1Check.aphChecksOk && onda1Check.ajNexoOpen && onda1Check.ajPmtilesUiOk && onda1Check.homeClipped === 0 && onda1Check.nonMonoHome === 0, true, 'Onda 2 E2E checks failed: ' + JSON.stringify(onda1Check));
+
+  // Onda 3 checks: Multi-tenant security, pure-JS offline QR decode without BarcodeDetector, IDB floorplans + KMZ round-trip, lazy HTML HTTP 200 coverage, and Landscape viewport
+  const onda3Check = await evalJs(`(async () => {
+    await Promise.all([
+      window.azimuteLoadViewModule?.('rpm1'),
+      window.azimuteLoadViewModule?.('rpm2'),
+      window.azimuteLoadViewModule?.('rpm3'),
+      window.azimuteLoadViewModule?.('especializadas'),
+      window.azimuteLoadViewModule?.('skeleton'),
+      window.azimuteLoadViewModule?.('18bpm'),
+      window.azimuteLoadFragment?.('pcSidebar'),
+      window.azimuteLoadFragment?.('qcodeModal')
+    ]);
+
+    const brokerCfg = window.AzTac?.getBrokerConfig?.();
+    const tenantHashDiffers = window.AzCrypto?.roomTopicHashSync?.('SALA99', 'tenant-alpha') !== window.AzCrypto?.roomTopicHashSync?.('SALA99', 'tenant-beta');
+    const az0Rejected = (await window.AzCrypto?.decryptJson?.('az0:e30=', 'SALA99')) === null;
+    const radioHydratedOk = (() => {
+      window.azOpenRadioConvModal?.();
+      const chCount = document.getElementById('azRadioChanSelect')?.options?.length || 0;
+      const cdCount = document.getElementById('azRadioCodeSelect')?.options?.length || 0;
+      const stCount = document.getElementById('azRadioSubtoneSelect')?.options?.length || 0;
+      document.getElementById('azRadioConvModal')?.classList.remove('is-open');
+      return chCount === 26 && cdCount === 122 && stCount === 122;
+    })();
+
+    const qrPayload = 'AZQR1|PIN|-19.9162|-44.0809|TESTE QR|#EF4444|vtr|';
+    const mat = window.AzQrSync.generateQrMatrix(qrPayload);
+    const scale = 6, qz = 4;
+    const size = (mat.size + qz * 2) * scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#010101';
+    for (let y = 0; y < mat.size; y++) {
+      for (let x = 0; x < mat.size; x++) {
+        if (mat.modules[y][x]) ctx.fillRect((x + qz) * scale, (y + qz) * scale, scale, scale);
+      }
+    }
+    const prevBD = window.BarcodeDetector;
+    window.BarcodeDetector = undefined;
+    let qrPureDecoded = '';
+    try {
+      qrPureDecoded = window.AzQrSync.decodeImageData(ctx.getImageData(0, 0, size, size)) || '';
+    } finally {
+      window.BarcodeDetector = prevBD;
+    }
+
+    localStorage.setItem('az_tac_floorplans_v1', JSON.stringify([{
+      id: 'fp_e2e_1',
+      label: 'PLANTA E2E',
+      dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+      centerLat: -19.92,
+      centerLng: -43.93,
+      halfW_m: 30,
+      halfH_m: 20,
+      angleDeg: 15
+    }]));
+    const loadedFps = await window.AzIdb.loadFloorplans();
+    const legacyLsPruned = localStorage.getItem('az_tac_floorplans_v1') === null;
+    const pkg = window.AzKmlExport.buildTacticalPackage({
+      room: 'E2E-ROOM',
+      pins: [{ id: 'p1', label: 'POSTO A', lat: -19.92, lng: -43.93, category: 'cmd' }],
+      floorplans: loadedFps
+    }, true);
+    const kmz = window.AzKmlExport.buildKmzUint8(pkg.kml, pkg.extraFiles);
+    const parsedKmz = await window.AzKmlExport.parseKmzBytes(kmz);
+
+    showView('gps');
+    return {
+      brokerTlsOk: Number(brokerCfg?.tlsPort) === 8883 && tenantHashDiffers && az0Rejected,
+      radioHydratedOk,
+      qrPureDecodedOk: qrPureDecoded === qrPayload,
+      idbFloorplanOk: legacyLsPruned && loadedFps.length === 1 && parsedKmz.pins.length === 1 && parsedKmz.floorplans.length === 1,
+      tenantUiPresent: Boolean(document.getElementById('azTenantProfileSelect') && document.getElementById('azBrokerWsUrlInput'))
+    };
+  })()`);
+  assert.strictEqual(
+    onda3Check.brokerTlsOk && onda3Check.radioHydratedOk && onda3Check.qrPureDecodedOk && onda3Check.idbFloorplanOk && onda3Check.tenantUiPresent,
+    true,
+    'Onda 3 E2E checks failed: ' + JSON.stringify(onda3Check)
+  );
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  const landscapeCheck = await evalJs(`(async () => {
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(r => setTimeout(r, 120));
+    const secPanel = document.getElementById('azSectorAnalysisPanel');
+    const secRect = secPanel ? secPanel.getBoundingClientRect() : null;
+    return {
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      secPanelOk: !secPanel || secPanel.classList.contains('hidden') || !secRect || secRect.right <= window.innerWidth + 2
+    };
+  })()`);
+  assert(landscapeCheck.overflowX <= 1 && landscapeCheck.secPanelOk, 'Landscape layout overflowed 844x390: ' + JSON.stringify(landscapeCheck));
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors

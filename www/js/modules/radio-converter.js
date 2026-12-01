@@ -71,24 +71,29 @@
 
     if (!chSel || !cdSel || !fqSel || !sbSel) return;
 
-    let chHtml = "";
-    for (let i = 1; i <= 26; i++) {
-      const ext = i >= 23 ? " (BR)" : "";
-      chHtml += `<option value="${i}">Canal ${i}${ext} • ${CHANNELS[i]}</option>`;
+    let optionsHydrated = false;
+    function ensureRadioOptionsHydrated() {
+      if (optionsHydrated) return;
+      optionsHydrated = true;
+      let chHtml = "";
+      for (let i = 1; i <= 26; i++) {
+        const ext = i >= 23 ? " (BR)" : "";
+        chHtml += `<option value="${i}">Canal ${i}${ext} • ${CHANNELS[i]}</option>`;
+      }
+      chSel.innerHTML = chHtml;
+      chSel.value = "1";
+
+      let cdHtml = `<option value="0">0 • SEM SUBTOM (OFF)</option>`;
+      for (let i = 1; i <= 38; i++) cdHtml += `<option value="${i}">${i} • CTCSS ${CTCSS[i]} Hz</option>`;
+      for (let i = 39; i <= 121; i++) cdHtml += `<option value="${i}">${i} • DCS ${DCS[i - 39]}</option>`;
+      cdSel.innerHTML = cdHtml;
+      cdSel.value = "9";
+
+      let fqHtml = "";
+      for (let i = 1; i <= 26; i++) fqHtml += `<option value="${CHANNELS[i]}">${CHANNELS[i]} MHz (Ch ${i})</option>`;
+      fqSel.innerHTML = fqHtml;
+      sbSel.innerHTML = cdHtml;
     }
-    chSel.innerHTML = chHtml;
-    chSel.value = "1";
-
-    let cdHtml = `<option value="0">0 • SEM SUBTOM (OFF)</option>`;
-    for (let i = 1; i <= 38; i++) cdHtml += `<option value="${i}">${i} • CTCSS ${CTCSS[i]} Hz</option>`;
-    for (let i = 39; i <= 121; i++) cdHtml += `<option value="${i}">${i} • DCS ${DCS[i - 39]}</option>`;
-    cdSel.innerHTML = cdHtml;
-    cdSel.value = "9";
-
-    let fqHtml = "";
-    for (let i = 1; i <= 26; i++) fqHtml += `<option value="${CHANNELS[i]}">${CHANNELS[i]} MHz (Ch ${i})</option>`;
-    fqSel.innerHTML = fqHtml;
-    sbSel.innerHTML = cdHtml;
 
     let radioMode = "M2B";
 
@@ -182,6 +187,7 @@
       document.getElementById("azRadioConvModal").classList.remove("is-open");
     });
     window.azOpenRadioConvModal = function () {
+      ensureRadioOptionsHydrated();
       setRadioMode(radioMode);
       document.getElementById("azRadioConvModal").classList.add("is-open");
     };

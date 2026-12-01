@@ -1,0 +1,229 @@
+<div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <button onclick="showView('regioes')" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border border border-pmmg-border text-xs text-pmmg-khaki font-bold flex items-center gap-1.5 cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar às Unidades</button>
+                    </div>
+                <div id="espSearchBoxWrapper" class="relative">
+                    <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
+                    <input type="text" id="espSearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')">
+                    <button type="button" onclick="clearUnitsLocalSearch('espSearchInput', 'espSearchDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <div id="espSearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-[#C5A869] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                
+                <!-- BATALHÃO GER -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">Recobrimento 2ª RPM</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03121916100" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar GER"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 2191-6100')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Iguacu+233+Sao+Joaquim+Contagem+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps GER"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BATALHÃO GER</h3>
+                        <p class="text-xs text-gray-300">Grupo Especializado em Recobrimento (2ª RPM)</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Rua Iguaçu, 233 – São Joaquim, Contagem/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 2191-6100</span>
+                        <button onclick="copyToClipboard('(31) 2191-6100')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BATALHÃO ROTAM (CME • COM NOTA DE ABASTECIMENTO) -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3 relative">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">CME • Patrulhamento </span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03133070900" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar ROTAM"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3307-0900')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Avenida+do+Contorno+777+Centro+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps ROTAM"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">Batalhão ROTAM</h3>
+                        <p class="text-xs text-gray-300">Rondas Especiais Metropolitanas (CME)</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Av. do Contorno, 777 – Centro, Belo Horizonte/MG</p>
+                        <div class="mt-2 bg-pmmg-khakiBadge/80 border border-pmmg-gold/50 rounded p-2 text-[11px] text-pmmg-gold font-bold flex items-center gap-1.5">
+                            <i data-lucide="fuel" class="w-4 h-4 shrink-0"></i>
+                            <span>Possui Ponto de Abastecimento Oficial (1ª RPM)</span>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/PABX: (31) 3307-0900</span>
+                        <button onclick="copyToClipboard('(31) 3307-0900')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BOPE -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">Operações Especiais</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03130712516" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar BOPE"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3071-2516')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Diabase+200+Prado+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps BOPE"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BOPE</h3>
+                        <p class="text-xs text-gray-300">Batalhão de Operações Policiais Especiais</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Av. Amazonas, 6455 (Gameleira) / Rua Diabase, 200 – Prado, BH/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3071-2516</span>
+                        <button onclick="copyToClipboard('(31) 3071-2516')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BPChq -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">Polícia de Choque</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03130712536" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar BPChq"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3071-2536')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6455+Gameleira+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps BPChq"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BPChq</h3>
+                        <p class="text-xs text-gray-300">Batalhão de Polícia de Choque (CDC / Recobrimento)</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Av. Amazonas, 6455 – Gameleira, Belo Horizonte/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3071-2536</span>
+                        <button onclick="copyToClipboard('(31) 3071-2536')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- ROCCA -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">Operações com Cães</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03130712495" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar ROCCA"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3071-2495')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Diabase+200+Prado+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps ROCCA"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">ROCCA</h3>
+                        <p class="text-xs text-gray-300">Rondas Ostensivas com Cães (Faro de Armas, Drogas e Busca)</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Rua Diabase, 200 – Prado / Av. Amazonas, 6455 – Gameleira, BH/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3071-2495</span>
+                        <button onclick="copyToClipboard('(31) 3071-2495')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BEPE -->
+                <div onclick="showView('estadios')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3 cursor-pointer">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/30">Grandes Eventos</span>
+                            <div class="flex gap-1.5" onclick="event.stopPropagation()">
+                                <a href="tel:03130712500" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar BEPE"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3071-2500')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6455+Gameleira+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps BEPE"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BEPE</h3>
+                        <p class="text-xs text-gray-300">Batalhão Especializado em Policiamento de Eventos</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Av. Amazonas, 6455 – Gameleira, Belo Horizonte/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3071-2500</span>
+                        <span class="text-pmmg-khaki font-bold flex items-center gap-1">Ver Estádios <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                </div>
+
+                <!-- BPGd -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/30 font-bold px-2 py-0.5 rounded uppercase">Polícia de Guarda</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03133070650" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar BPGd"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3307-0650')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Nossa+Senhora+da+Paz+929+Cachoeirinha+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps BPGd"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BPGd</h3>
+                        <p class="text-xs text-gray-300">Batalhão de Polícia de Guarda</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Rua Nossa Senhora da Paz, 929 – Cachoeirinha, BH/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3307-0650</span>
+                        <button onclick="copyToClipboard('(31) 3307-0650')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BPM MAmb -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-dark text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase">Meio Ambiente</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03121231600" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar MAmb"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 2123-1600')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Sete+642+Pampulha+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps MAmb"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BPM MAmb</h3>
+                        <p class="text-xs text-gray-300">Batalhão de Polícia Militar de Meio Ambiente</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Rua Sete, 642 – Pampulha / Av. Amazonas, 6227 – Gameleira, BH/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 2123-1600</span>
+                        <button onclick="copyToClipboard('(31) 2123-1600')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- BPMRv (POLÍCIA RODOVIÁRIA ESTADUAL) -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-dark text-pmmg-gold font-bold px-2 py-0.5 rounded uppercase">Polícia Rodoviária Estadual</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03121231900" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar BPMRv"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 2123-1900')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6227+Gameleira+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps BPMRv"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">BPMRv</h3>
+                        <p class="text-xs text-gray-300">Polícia Rodoviária Estadual (Batalhão de Polícia Militar Rodoviária)</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Av. Amazonas, 6227 – Gameleira, Belo Horizonte/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 2123-1900</span>
+                        <button onclick="copyToClipboard('(31) 2123-1900')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+                <!-- RCAT (CAVALARIA) -->
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card flex flex-col justify-between space-y-3">
+                    <div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] bg-pmmg-dark text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase">Policiamento Montado • Prado</span>
+                            <div class="flex gap-1.5">
+                                <a href="tel:03130712400" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar RCAT"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button onclick="copyToClipboard('(31) 3071-2400')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Platina+580+Prado+Belo+Horizonte+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Maps RCAT"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">RCAT (Cavalaria)</h3>
+                        <p class="text-xs text-gray-300">Regimento de Cavalaria Alferes Tiradentes</p>
+                        <p class="text-[11px] text-gray-400 mt-1"><strong>Endereço:</strong>Rua Platina, 580 – Prado, Belo Horizonte/MG</p>
+                    </div>
+                    <div class="pt-2 border-t border-pmmg-border flex items-center justify-between text-xs">
+                        <span class="text-pmmg-khaki font-mono font-bold">SOU/Contato: (31) 3071-2400</span>
+                        <button onclick="copyToClipboard('(31) 3071-2400')" class="text-gray-400 hover:text-pmmg-khaki"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+
+            </div>

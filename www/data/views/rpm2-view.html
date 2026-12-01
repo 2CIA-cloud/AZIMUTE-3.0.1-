@@ -1,0 +1,98 @@
+<div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <button onclick="showView('regioes')" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border border border-pmmg-border text-xs text-pmmg-khaki font-bold flex items-center gap-1.5 cursor-pointer"><i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar às Unidades</button>
+                    </div>
+                <div id="rpm2SearchBoxWrapper" class="relative">
+                    <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
+                    <input type="text" id="rpm2SearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'rpm2SearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'rpm2SearchDropdown')">
+                    <button type="button" onclick="clearUnitsLocalSearch('rpm2SearchInput', 'rpm2SearchDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    <div id="rpm2SearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-[#C5A869] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                
+                <!-- 18º BPM (ATIVO / COMPLETO) -->
+                <div onclick="showView('18bpm')" class="bg-pmmg-card p-5 rounded-xl border-2 border-pmmg-khaki tactical-card cursor-pointer shadow-xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 bg-pmmg-dark text-pmmg-khaki border-b border-l border-pmmg-gold/50 text-[10px] font-bold px-3 py-0.5 uppercase tracking-wider rounded-bl">Padrão Primário / Ativo</div>
+                    <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase">Sede Contagem</span>
+                    <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki font-bold uppercase mt-1">18º BPM</h3>
+                    <p class="text-xs text-gray-300 font-medium">Av. João César de Oliveira, 5400 - Beatriz</p>
+                    <p class="text-[11px] text-gray-400 mt-2">Guia com Teclas de Navegação (Cias, Posto ALE/ZQC, Abastecimento, Saúde, Contatos e Bloco de Notas).</p>
+                    <div class="mt-4 pt-3 border-t border-pmmg-border flex items-center justify-between text-xs font-bold text-pmmg-khaki">
+                        <span>Acessar Painel do 18º BPM</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('33º BPM', 'Betim', 'Rua Conceição Rosa Lima, 455 - Angola, Betim/MG')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Betim</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">33º BPM</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Sediado em Betim - MG</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('39º BPM', 'Contagem', 'Rua Tiradentes, 2750 - Industrial, Contagem/MG')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Contagem</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">39º BPM</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Sediado em Contagem - MG</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('40º BPM', 'Ribeirão das Neves', 'Rodovia LMG-806, KM 04 - Fazenda Castro, Ribeirão das Neves/MG')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Ribeirão das Neves</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">40º BPM</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Sediado em Ribeirão das Neves - MG</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('48º BPM', 'Ibirité', 'Avenida Marechal Hermes, 228 - Durval de Barros, Ibirité/MG')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Ibirité & Região</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">48º BPM</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Sediado em Ibirité - MG</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('66º BPM', 'Betim', 'Rua Barão do Rio Branco, 235 - Centro, Betim/MG')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Betim</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">66º BPM</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Sediado em Betim - MG</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('6ª Cia PM Ind', 'Brumadinho', 'Sediada em Brumadinho (Atende Brumadinho, Mário Campos e Sarzedo)')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Cia Independente • Brumadinho</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">6ª CIA PM IND</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Brumadinho, Mário Campos e Sarzedo</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+                <div onclick="openBattalionPlaceholder('7ª Cia PM Ind', 'Igarapé', 'Sediada em Igarapé (Atende Igarapé, São Joaquim de Bicas, Juatuba, Itatiaiuçu, Mateus Leme)')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer">
+                    <span class="text-[10px] bg-pmmg-dark text-gray-400 font-bold px-2 py-0.5 rounded uppercase">Cia Independente • Igarapé</span>
+                    <h3 class="text-lg sm:text-xl font-military text-white font-bold uppercase mt-1">7ª CIA PM IND</h3>
+                    <p class="text-xs text-gray-400 mt-0.5">Igarapé, Bicas, Juatuba, Itatiaiuçu, Mateus Leme</p>
+                    <div class="mt-4 text-[11px] text-pmmg-khaki flex items-center justify-between">
+                        <span class="italic text-gray-500">Esqueleto Padrão 18º BPM</span>
+                        <span class="font-bold">Acessar <i data-lucide="chevron-right" class="w-3 h-3 inline"></i></span>
+                    </div>
+                </div>
+
+            </div>

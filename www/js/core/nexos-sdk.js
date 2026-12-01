@@ -529,9 +529,18 @@
     const plugin = getCapacitorPlugin("AzimuteNative");
     if (plugin && typeof plugin.startPilotOverlay === "function") {
       try {
+        const bCfg = (global.AzTac && typeof global.AzTac.getBrokerConfig === "function") ? global.AzTac.getBrokerConfig() : {};
+        const secretKey = (global.AzTac && typeof global.AzTac.getRoomSecretKey === "function") ? global.AzTac.getRoomSecretKey() : roomCode;
         const payload = {
           roomCode: roomCode,
+          secretKey: secretKey || roomCode,
           uid: uid,
+          qra: String(cfg.qra || tac.myQra || "OPERADOR"),
+          brokerHost: String(bCfg.tlsHost || "broker.emqx.io"),
+          brokerPort: Number(bCfg.tlsPort || 8883),
+          brokerUser: String(bCfg.username || ""),
+          brokerPass: String(bCfg.password || ""),
+          tenantPrefix: String(bCfg.tenantPrefix || "azimute/v3"),
           initialPinsJson: JSON.stringify(recentPins)
         };
         if (Number.isFinite(lat) && Number.isFinite(lng)) {
@@ -574,7 +583,11 @@
   async function setOverlaySessionState(opts) {
     const cfg = opts || {};
     const active = Boolean(cfg.active && cfg.roomCode);
-    const sig = active ? `${cfg.roomCode}|${cfg.uid || ""}|${cfg.qra || ""}` : "off";
+    const bCfg = (global.AzTac && typeof global.AzTac.getBrokerConfig === "function") ? global.AzTac.getBrokerConfig() : {};
+    const secretKey = (global.AzTac && typeof global.AzTac.getRoomSecretKey === "function") ? global.AzTac.getRoomSecretKey() : String(cfg.roomCode || "");
+    const sig = active
+      ? `${cfg.roomCode}|${cfg.uid || ""}|${cfg.qra || ""}|${bCfg.tlsHost || ""}|${bCfg.username || ""}|${bCfg.tenantPrefix || ""}`
+      : "off";
     if (sig === _lastOverlayStateSig) return;
     _lastOverlayStateSig = sig;
     const plugin = getCapacitorPlugin("AzimuteNative");
@@ -583,8 +596,14 @@
         await plugin.setOverlaySessionState({
           active: active,
           roomCode: String(cfg.roomCode || ""),
+          secretKey: secretKey,
           uid: String(cfg.uid || ""),
           qra: String(cfg.qra || ""),
+          brokerHost: String(bCfg.tlsHost || "broker.emqx.io"),
+          brokerPort: Number(bCfg.tlsPort || 8883),
+          brokerUser: String(bCfg.username || ""),
+          brokerPass: String(bCfg.password || ""),
+          tenantPrefix: String(bCfg.tenantPrefix || "azimute/v3"),
           lat: Number.isFinite(Number(cfg.lat)) ? Number(cfg.lat) : undefined,
           lng: Number.isFinite(Number(cfg.lng)) ? Number(cfg.lng) : undefined
         });

@@ -1228,6 +1228,7 @@
     startAudioHoldCapture: startAudioHoldCapture,
     stopAudioHoldCapture: stopAudioHoldCapture,
     syncVoiceCloneUi: syncVoiceCloneUi,
+    bindUi: bindUi,
     getCloneConfig: loadCloneConfig,
     setCloneConfig: saveCloneConfig,
     saveVoiceSampleFile: saveVoiceSampleFile,

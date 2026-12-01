@@ -65,6 +65,8 @@ const lazyAssets = [
   './js/map/pmtiles-adapter.js',
   './js/core/az-crypto.js',
   './vendor/maplibre-gl.js',
+  './vendor/maplibre-gl.css',
+  './vendor/lucide.min.js',
   './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'
 ];
 for (const ref of lazyAssets) {
@@ -74,6 +76,27 @@ for (const ref of lazyAssets) {
     throw new Error('Lazy module missing from www/sw.js ASSETS: ' + ref);
   }
 }
+
+const lazyViewsDir = path.join(wwwDir, 'data', 'views');
+if (!fs.existsSync(lazyViewsDir)) throw new Error('Missing extracted lazy views directory: www/data/views');
+const diskLazyViews = fs.readdirSync(lazyViewsDir).filter(f => f.endsWith('.html')).sort();
+const requiredLazyViews = [
+  'estadios-view.html', 'atalhos-view.html', 'regioes-view.html',
+  'rpm1-view.html', 'rpm2-view.html', 'rpm3-view.html',
+  'especializadas-view.html', 'skeleton-view.html', '18bpm-view.html',
+  'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html'
+];
+for (const reqView of requiredLazyViews) {
+  if (!diskLazyViews.includes(reqView)) throw new Error('Missing expected lazy view HTML: ' + reqView);
+}
+const lazyViewEntries = diskLazyViews.map(vf => {
+  const ref = `./data/views/${vf}`;
+  if (!swJs.includes(`'${ref}'`) && !swJs.includes(`"${ref}"`)) {
+    throw new Error('Lazy HTML view missing from www/sw.js ASSETS: ' + ref);
+  }
+  return { rel: `www/data/views/${vf}`, content: fs.readFileSync(path.join(lazyViewsDir, vf), 'utf8') };
+});
+const allUiHtml = indexHtml + '\n' + lazyViewEntries.map(v => v.content).join('\n');
 
 // Verify Android native QTH foreground lock-screen plugin files exist cleanly
 const nativeJavaFiles = [
@@ -108,6 +131,8 @@ const requiredAndroidRes = [
   'native/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'native/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml',
   'native/android/app/src/main/res/values/ic_launcher_background.xml',
+  'native/android/app/src/main/res/values-v31/styles.xml',
+  'native/android/app/src/main/res/drawable/ic_stat_azimute.xml',
   'native/android/app/src/main/res/drawable/splash.png'
 ];
 for (const rel of requiredAndroidRes) {
@@ -128,9 +153,12 @@ if (loginModalSlice.includes('Polícia Militar de Minas Gerais')) {
 const layoutCss = fs.readFileSync(path.join(wwwDir, 'css/layout.css'), 'utf8');
 const modulesCss = fs.readFileSync(path.join(wwwDir, 'css/modules.css'), 'utf8');
 for (const deadId of ['id="azTerrainModal"', 'id="azGeoIncursionBtn"', 'id="azTerrain3dCanvas"', 'id="azTerrainSideCanvas"']) {
-  if (indexHtml.includes(deadId)) throw new Error('Legacy ESPECTRO/Incursion DOM still in index.html: ' + deadId);
+  if (allUiHtml.includes(deadId)) throw new Error('Legacy ESPECTRO/Incursion DOM still present in UI HTML: ' + deadId);
 }
-if ((indexHtml.match(/2\. Espectro Eletromagnético & RF/g) || []).length !== 3) {
+if ((indexHtml.match(/\bid\s*=\s*"toast"/g) || []).length !== 1) {
+  throw new Error('Expected exact single id="toast" anchor in www/index.html');
+}
+if ((allUiHtml.match(/2\. Espectro Eletromagnético & RF/g) || []).length !== 3) {
   throw new Error('Expected 3 drone cards to preserve technical label "2. Espectro Eletromagnético & RF"');
 }
 for (const deadJs of ['elevationGrid5x5', 'startEspectro3dLoop', 'azimuteToggleIncursionMode', 'azimuteToggleTerrainModal']) {
@@ -139,8 +167,18 @@ for (const deadJs of ['elevationGrid5x5', 'startEspectro3dLoop', 'azimuteToggleI
 if (layoutCss.includes('azIncursionOverlay') || modulesCss.includes('az-terrain-modal')) {
   throw new Error('Legacy ESPECTRO/Incursion CSS still present');
 }
-if (!apkWf.includes('FOREGROUND_SERVICE_MICROPHONE') || !apkWf.includes('specialUse|microphone|location')) {
-  throw new Error('Missing overlay microphone/location FGS declaration in build-apk.yml');
+if (!apkWf.includes('FOREGROUND_SERVICE_MICROPHONE') || !apkWf.includes('specialUse|microphone|location') || apkWf.includes('WAKE_LOCK')) {
+  throw new Error('Invalid Android FGS or leftover WAKE_LOCK permission in build-apk.yml');
+}
+for (const svcFile of ['AzimuteQthService.java', 'AzimuteScreenCaptureService.java', 'AzimuteOverlayService.java']) {
+  const svcSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app', svcFile), 'utf8');
+  if (!svcSrc.includes('R.drawable.ic_stat_azimute')) {
+    throw new Error('Missing monochrome R.drawable.ic_stat_azimute icon in ' + svcFile);
+  }
+}
+const capCfg = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+if (capCfg.android?.webContentsDebuggingEnabled !== false || (capCfg.server?.allowNavigation || []).includes('*')) {
+  throw new Error('Unsafe Capacitor config: webContentsDebuggingEnabled must be false and allowNavigation must not use "*"');
 }
 for (const swMsg of ['GET_MAP_CACHE_STATS', 'CLEAR_MAP_CACHE', 'PRECACHE_MAP_URLS', 'azimute-map-tiles-v1']) {
   if (!swJs.includes(swMsg)) throw new Error('Missing Service Worker cache handler: ' + swMsg);
@@ -149,32 +187,47 @@ const appJs = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 if (!appJs.includes('version="1.0" encoding="UTF-8"')) {
   throw new Error('Invalid SVG XML declaration in downloadStadiumMap (app.js)');
 }
-if (!indexHtml.includes('id="boxAjustesSec-limpeza_dados"')) {
-  throw new Error('Missing Limpeza de Dados section (#boxAjustesSec-limpeza_dados) in view-configuracoes');
-}
-for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz', 'boxAjustesSec-mapas_offline', 'boxAjustesSec-inicio_exibicao', 'boxAjustesSec-sistema_drones']) {
-  if (!indexHtml.includes(`id="${blockId}"`)) {
-    throw new Error('Missing consolidated Ajustes block #' + blockId + ' in view-configuracoes');
+for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz', 'boxAjustesSec-mapas_offline', 'boxAjustesSec-limpeza_dados', 'boxAjustesSec-inicio_exibicao', 'boxAjustesSec-sistema_drones']) {
+  if (!allUiHtml.includes(`id="${blockId}"`)) {
+    throw new Error('Missing consolidated Ajustes block #' + blockId + ' in extracted configuracoes view');
   }
 }
 
-// Check duplicate HTML IDs & malformed adjacent attributes
+// Check security invariants: no hardcoded BEPE/COLISEU credentials, no XOR downgrade, no legacy PMMG retained topics
+const storageJs = fs.readFileSync(path.join(wwwDir, 'js/core/storage-state.js'), 'utf8');
+const fbJs = fs.readFileSync(path.join(wwwDir, 'js/core/firebase-persistence.js'), 'utf8');
+const cryptoJs = fs.readFileSync(path.join(wwwDir, 'js/core/az-crypto.js'), 'utf8');
+const mapLayersJs = fs.readFileSync(path.join(wwwDir, 'js/modules/map-layers.js'), 'utf8');
+const overlayJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'), 'utf8');
+if (/['"]BEPE['"]|['"]COLISEU['"]/.test(storageJs + fbJs + indexHtml)) {
+  throw new Error('Hardcoded static credentials BEPE/COLISEU must not exist');
+}
+if (/xorFallback|xorCipher|['"]az0:/.test(cryptoJs + mapLayersJs)) {
+  throw new Error('Insecure XOR cipher/az0 downgrade still present in crypto/map-layers');
+}
+if (/pmmg\/turno|pmmg\/pcm|pmmg\/meta/.test(mapLayersJs) || /decodePayload/.test(overlayJava)) {
+  throw new Error('Legacy broker topic prefix or XOR fallback still present');
+}
+
+// Check duplicate HTML IDs & malformed adjacent attributes across www/index.html and all www/data/views/*.html
 const htmlIdCounts = new Map();
-for (const m of indexHtml.matchAll(/\bid\s*=\s*"([^"]+)"/g)) {
+for (const m of allUiHtml.matchAll(/\bid\s*=\s*"([^"]+)"/g)) {
   htmlIdCounts.set(m[1], (htmlIdCounts.get(m[1]) || 0) + 1);
 }
 const dupIds = [...htmlIdCounts.entries()].filter(([, c]) => c > 1);
 if (dupIds.length > 0) {
-  throw new Error('Duplicate HTML IDs in www/index.html: ' + JSON.stringify(dupIds));
+  throw new Error('Duplicate HTML IDs across www/index.html and www/data/views/*.html: ' + JSON.stringify(dupIds));
 }
-if (/<[a-zA-Z0-9-]+[^<>]*?["'][a-z][a-zA-Z0-9:-]*=/.test(indexHtml)) {
-  throw new Error('Malformed adjacent HTML attribute without space in www/index.html');
+for (const htmlDoc of [{ rel: 'www/index.html', content: indexHtml }, ...lazyViewEntries]) {
+  if (/<[a-zA-Z0-9-]+[^<>]*?["'][a-z][a-zA-Z0-9:-]*=/.test(htmlDoc.content)) {
+    throw new Error('Malformed adjacent HTML attribute without space in ' + htmlDoc.rel);
+  }
 }
 
-// Check MAP_CACHE_MAX = 6000 parity across sw.js, app.js, territory-units.js, and index.html
+// Check MAP_CACHE_MAX = 6000 parity across sw.js, app.js, territory-units.js, and configuracoes-view.html
 const territoryJs = fs.readFileSync(path.join(wwwDir, 'js/modules/territory-units.js'), 'utf8');
-if (!swJs.includes('const MAP_CACHE_MAX = 6000;') || !appJs.includes('max: 6000') || !territoryJs.includes('max: 6000') || !territoryJs.includes('0 / 6000') || !indexHtml.includes('6.000 blocos')) {
-  throw new Error('MAP_CACHE_MAX = 6000 parity mismatch across sw.js / app.js / territory-units.js / index.html');
+if (!swJs.includes('const MAP_CACHE_MAX = 6000;') || !appJs.includes('max: 6000') || !territoryJs.includes('max: 6000') || !territoryJs.includes('0 / 6000') || !allUiHtml.includes('6.000 blocos')) {
+  throw new Error('MAP_CACHE_MAX = 6000 parity mismatch across sw.js / app.js / territory-units.js / UI HTML');
 }
 
 // Verify zero picture emojis across entire repository HTML/CSS/JS/Java
@@ -183,6 +236,9 @@ for (const jsFile of files) {
   const txt = fs.readFileSync(jsFile, 'utf8');
   if (emojiRe.test(txt)) throw new Error('Emoji detected in JS/MJS: ' + path.relative(root, jsFile));
 }
+for (const htmlDoc of lazyViewEntries) {
+  if (emojiRe.test(htmlDoc.content)) throw new Error('Emoji detected in lazy HTML view: ' + htmlDoc.rel);
+}
 for (const rel of ['www/index.html', 'www/css/base.css', 'www/css/layout.css', 'www/css/modules.css', 'www/css/tokens.css', 'www/js/modules/aph/aph-view.html', 'www/sim/simulador.html', ...nativeJavaFiles]) {
   const txt = fs.readFileSync(path.join(root, rel), 'utf8');
   if (emojiRe.test(txt)) throw new Error('Emoji detected in UI/native file: ' + rel);
@@ -190,6 +246,7 @@ for (const rel of ['www/index.html', 'www/css/base.css', 'www/css/layout.css', '
 
 console.log(JSON.stringify({
   syntaxCheckedFiles: files.map(f => path.relative(root, f).replace(/\\/g, '/')),
+  lazyViewsCount: lazyViewEntries.length,
   indexAssetsInSwCount: assetRefs.length,
   missingInSwCount: missingInSw.length,
   status: 'PASS'

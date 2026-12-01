@@ -116,8 +116,6 @@ public class AzimuteScreenCaptureService extends Service {
         int densityDpi = 320;
         WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         if (wm != null) {
-            DisplayMetrics dm = new DisplayMetrics();
-            getResources().getDisplayMetrics();
             densityDpi = getResources().getDisplayMetrics().densityDpi;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Rect bounds = wm.getCurrentWindowMetrics().getBounds();
@@ -256,7 +254,8 @@ public class AzimuteScreenCaptureService extends Service {
         PendingIntent pendingIntent = PendingIntent.getActivity(this, 1, openIntent, piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(getApplicationInfo().icon)
+            .setSmallIcon(R.drawable.ic_stat_azimute)
+            .setColor(0xFFC5A869)
             .setContentTitle("AZIMUTE • Transmissão de Tela Ativa")
             .setContentText("Compartilhamento tático de tela em segundo plano")
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

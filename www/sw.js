@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.13';
+const CACHE_NAME = 'azimute-app-shell-v7.14';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -20,6 +20,18 @@ const ASSETS = [
   './vendor/maplibre-gl.css',
   './vendor/maplibre-gl.js',
   './data/shards/unidades-rmbh.json',
+  './data/views/estadios-view.html',
+  './data/views/atalhos-view.html',
+  './data/views/regioes-view.html',
+  './data/views/rpm1-view.html',
+  './data/views/rpm2-view.html',
+  './data/views/rpm3-view.html',
+  './data/views/especializadas-view.html',
+  './data/views/skeleton-view.html',
+  './data/views/18bpm-view.html',
+  './data/views/configuracoes-view.html',
+  './data/views/qcode-modal.html',
+  './data/views/pc-sidebar.html',
   './js/core/az-runtime.js',
   './js/core/az-contracts.js',
   './js/core/gps-kalman-filter.js',

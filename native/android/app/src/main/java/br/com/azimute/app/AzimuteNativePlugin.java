@@ -180,7 +180,13 @@ public class AzimuteNativePlugin extends Plugin {
         boolean launched = false;
         String usedApp = "fallback";
 
-        if ("gmaps".equals(mode)) {
+        if ("waze".equals(mode)) {
+            launched = tryLaunchUri("waze://?ll=" + coordsStr + "&navigate=yes", "com.waze");
+            if (!launched) {
+                launched = tryLaunchUri("https://waze.com/ul?ll=" + coordsStr + "&navigate=yes", null);
+            }
+            if (launched) usedApp = "waze";
+        } else if ("gmaps".equals(mode)) {
             launched = tryLaunchUri("google.navigation:q=" + coordsStr, "com.google.android.apps.maps");
             if (launched) usedApp = "google_maps";
         }
@@ -210,6 +216,9 @@ public class AzimuteNativePlugin extends Plugin {
                 intent.setPackage(pkg);
             }
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (getContext().getPackageManager() == null || intent.resolveActivity(getContext().getPackageManager()) == null) {
+                return false;
+            }
             getContext().startActivity(intent);
             return true;
         } catch (Exception ignored) {
@@ -267,22 +276,36 @@ public class AzimuteNativePlugin extends Plugin {
     public void setOverlaySessionState(PluginCall call) {
         boolean active = call.getBoolean("active", false);
         String room = call.getString("roomCode", "");
+        String secretKey = call.getString("secretKey", room);
         String uid = call.getString("uid", "");
         String qra = call.getString("qra", "OPERADOR");
+        String brokerHost = call.getString("brokerHost", "broker.emqx.io");
+        int brokerPort = call.getInt("brokerPort", 8883);
+        String brokerUser = call.getString("brokerUser", "");
+        String brokerPass = call.getString("brokerPass", "");
+        String tenantPrefix = call.getString("tenantPrefix", "azimute/v3");
         Double lat = call.hasOption("lat") ? call.getDouble("lat") : null;
         Double lng = call.hasOption("lng") ? call.getDouble("lng") : null;
         double dLat = lat != null ? lat.doubleValue() : Double.NaN;
         double dLng = lng != null ? lng.doubleValue() : Double.NaN;
         if (getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).setOverlaySessionState(active, room, uid, qra, dLat, dLng);
+            ((MainActivity) getActivity()).setOverlaySessionState(
+                active, room, secretKey, uid, qra, brokerHost, brokerPort, brokerUser, brokerPass, tenantPrefix, dLat, dLng
+            );
         }
         if (active && AzimuteOverlayService.isRunning()) {
             try {
                 Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
                 svc.setAction(AzimuteOverlayService.ACTION_UPDATE);
                 svc.putExtra("roomCode", room);
+                svc.putExtra("secretKey", secretKey);
                 svc.putExtra("uid", uid);
                 svc.putExtra("qra", qra);
+                svc.putExtra("brokerHost", brokerHost);
+                svc.putExtra("brokerPort", brokerPort);
+                svc.putExtra("brokerUser", brokerUser);
+                svc.putExtra("brokerPass", brokerPass);
+                svc.putExtra("tenantPrefix", tenantPrefix);
                 if (!Double.isNaN(dLat) && !Double.isNaN(dLng)) {
                     svc.putExtra("lat", dLat);
                     svc.putExtra("lng", dLng);
@@ -329,8 +352,14 @@ public class AzimuteNativePlugin extends Plugin {
             Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
             svc.setAction(action);
             svc.putExtra("roomCode", call.getString("roomCode", ""));
+            svc.putExtra("secretKey", call.getString("secretKey", call.getString("roomCode", "")));
             svc.putExtra("uid", call.getString("uid", ""));
             svc.putExtra("qra", call.getString("qra", "OPERADOR"));
+            svc.putExtra("brokerHost", call.getString("brokerHost", "broker.emqx.io"));
+            svc.putExtra("brokerPort", call.getInt("brokerPort", 8883));
+            svc.putExtra("brokerUser", call.getString("brokerUser", ""));
+            svc.putExtra("brokerPass", call.getString("brokerPass", ""));
+            svc.putExtra("tenantPrefix", call.getString("tenantPrefix", "azimute/v3"));
             svc.putExtra("initialPinsJson", call.getString("initialPinsJson", ""));
             if (call.hasOption("lat") && call.hasOption("lng")) {
                 Double lat = call.getDouble("lat");
@@ -352,6 +381,23 @@ public class AzimuteNativePlugin extends Plugin {
 
     @PluginMethod
     public void startScreenCapture(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications", call, "captureNotificationsPermCallback");
+            return;
+        }
+        launchScreenCapturePicker(call);
+    }
+
+    @PermissionCallback
+    private void captureNotificationsPermCallback(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            call.reject("Permissão de notificações necessária para transmissão contínua de tela no Android 13+.");
+            return;
+        }
+        launchScreenCapturePicker(call);
+    }
+
+    private void launchScreenCapturePicker(PluginCall call) {
         MediaProjectionManager mpm = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         if (mpm == null) {
             call.reject("MediaProjectionManager indisponível");

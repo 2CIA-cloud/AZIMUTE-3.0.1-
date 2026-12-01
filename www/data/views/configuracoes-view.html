@@ -1,0 +1,527 @@
+<div class="px-1 pt-0.5 flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ajustes</span>
+                <span id="azAjustesAutoSaveHint" class="text-[10px] font-mono text-[#C5A869]">Ajustes aplicados automaticamente</span>
+            </div>
+
+            <div id="configuracoesMainContainer" class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
+
+                <!-- BLOCO 1: NAVEGACAO, HOSPITAL ALVO & EMERGENCIA (SACUDIR 3X) -->
+                <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('nav_emergencia')" id="btnToggleAjustesSec-nav_emergencia" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="navigation" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>1. Navegacao, Hospital &amp; Emergencia</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="azShakeStatusBadge" class="text-[10px] font-mono font-bold text-[#4ADE80]">ATIVO (HOSPITAL)</span>
+                            <span id="lblAjustesSec-nav_emergencia" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-nav_emergencia" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-nav_emergencia" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3.5">
+                        <!-- A. Destino Hospitalar & Navegacao GPS Externa (Global) -->
+                        <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-3">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">A. Preferencias Globais de Rota &amp; Hospital (Barra Topo, APH e Emergencia)</span>
+                            <div class="space-y-1.5">
+                                <label for="azHospPrefSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Hospital alvo (Cruz Vermelha e Roteamento APH)</label>
+                                <select id="azHospPrefSelect" class="w-full min-h-[44px] px-3 py-2.5 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                    <option value="auto">Automatico (Hospital mais proximo pelo GPS)</option>
+                                    <option value="joao23">Hospital Joao XXIII (Centro / Santa Efigenia)</option>
+                                    <option value="odilon">Hospital Municipal Odilon Behrens (Sao Cristovao)</option>
+                                    <option value="risoleta">Hospital Risoleta Tolentino Neves (Venda Nova)</option>
+                                    <option value="contagem">Hospital Municipal de Contagem (HMC)</option>
+                                    <option value="betim">Hospital Regional de Betim</option>
+                                </select>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label for="azNavAppPrefSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">App de Navegacao Externa (Android)</label>
+                                <select id="azNavAppPrefSelect" class="w-full min-h-[44px] px-3 py-2.5 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                    <option value="gmaps">Direto no Google Maps</option>
+                                    <option value="geo">Seletor do Sistema (Maps / Waze)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- B. Gesto Sacudir 3x -->
+                        <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-3">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">B. Atalho Fisico Sacudir 3x (Emergencia)</span>
+                            <div class="flex items-center justify-between gap-3 bg-[#161616] p-3 rounded-xl border border-pmmg-border">
+                                <div>
+                                    <div class="text-xs font-extrabold text-white uppercase">Ativar deteccao por sacudida 3x</div>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">Mecanica estilo lanterna (3 golpes firmes em 1,5s com cooldown de 4s).</p>
+                                </div>
+                                <label class="inline-flex items-center cursor-pointer shrink-0 min-w-[44px] min-h-[44px] justify-center">
+                                    <input type="checkbox" id="azShakeEnabledToggle" checked class="w-5 h-5 accent-[#C5A869] cursor-pointer">
+                                </label>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div class="space-y-1.5">
+                                    <label for="azShakeModeSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Finalidade ao sacudir 3x</label>
+                                    <select id="azShakeModeSelect" class="w-full min-h-[44px] px-3 py-2.5 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                        <option value="hospital">Rota para Hospital de Referencia mais proximo (Padrao)</option>
+                                        <option value="unit">Rota para Unidade / Batalhao mais proximo</option>
+                                        <option value="qth_announce">Falar e Copiar QTH atual em voz alta</option>
+                                        <option value="emergency_pin">Marcar Pin de Apoio Urgente no QTH</option>
+                                        <option value="off">Desativado</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="azShakeSensitivitySelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Sensibilidade Sacudir 3x</label>
+                                    <select id="azShakeSensitivitySelect" class="w-full min-h-[44px] px-3 py-2.5 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                        <option value="firm">Firme (Anti-trepidacao viatura/bolso)</option>
+                                        <option value="normal">Normal (Golpe moderado)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <button type="button" id="azShakeTestBtn" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer">Testar Gesto 3x Agora</button>
+                                <button type="button" onclick="if (window.AzShakeAction) window.AzShakeAction.requestPermission();" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Permitir Sensor</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BLOCO 2: NEXO, IA & VOZ OPERACIONAL (PAINEL CANONICO UNIFICADO) -->
+                <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('nexo_voz')" id="btnToggleAjustesSec-nexo_voz" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="cpu" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>2. NEXO, IA &amp; Voz Operacional</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="azAjustesNexoStatusBadge" class="text-[10px] font-mono text-gray-300 hidden sm:inline">Modo Local</span>
+                            <span id="lblAjustesSec-nexo_voz" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-nexo_voz" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-nexo_voz" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
+                        <!-- Painel canonico unificado de IA & Voz -->
+                        <div id="nexoAiConfigPanel" class="hidden bg-[#0D0D0D] border border-pmmg-border rounded-2xl p-3.5 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+                                <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki">Conectar Minha IA &amp; Voz (API Direta)</span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Mostrar Chaves</button>
+                                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 text-[10px] font-mono font-bold text-pmmg-khaki underline">Gerar Chave Gratis Gemini</a>
+                                    <button type="button" id="nexoCloseConfigBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Fechar</button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div class="space-y-1">
+                                    <label for="azAiProviderSelect" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">IA Principal</label>
+                                    <select id="azAiProviderSelect" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                        <option value="auto">Automatico (pela chave ativa)</option>
+                                        <option value="gemini">Google Gemini (Gratis AI Studio)</option>
+                                        <option value="openai">OpenAI (ChatGPT + Voz Neural)</option>
+                                        <option value="groq">Groq (Llama 3.3 + Whisper)</option>
+                                        <option value="offline">Somente Offline (AZIMUTE Local)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azAiGeminiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Google Gemini (AI Studio)</label>
+                                    <input type="password" id="azAiGeminiKeyInp" autocomplete="off" placeholder="AQ... ou AIza..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azAiOpenAiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave OpenAI / ChatGPT (Texto + Voz Neural)</label>
+                                    <input type="password" id="azAiOpenAiKeyInp" autocomplete="off" placeholder="sk-..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azAiGroqKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Groq (Opcional)</label>
+                                    <input type="password" id="azAiGroqKeyInp" autocomplete="off" placeholder="gsk_..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azAiElevenKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave ElevenLabs (Opcional • Nuvem Paga)</label>
+                                    <input type="password" id="azAiElevenKeyInp" autocomplete="off" placeholder="Opcional: sk_..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azAiOpenAiVoiceSel" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Voz Neural ChatGPT</label>
+                                    <select id="azAiOpenAiVoiceSel" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
+                                        <option value="onyx">Onyx (Grave estilo Jarvis)</option>
+                                        <option value="ash">Ash (Firme Natural)</option>
+                                        <option value="echo">Echo (Equilibrada)</option>
+                                        <option value="nova">Nova (Clara Feminina)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="azAiConnStatusBox" class="hidden text-[11px] font-mono bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1"></div>
+
+                            <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5">
+                                Voz do aparelho ativa. Conecte ChatGPT/ElevenLabs ou anexe seu arquivo de voz.
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label for="azVoiceCloneEnabledChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Ativar Voz Personalizada</span>
+                                    <input type="checkbox" id="azVoiceCloneEnabledChk" class="w-5 h-5 accent-[#C5A869] cursor-pointer">
+                                </label>
+                                <label for="azVoiceAutoNexoChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Responder Falando Automaticamente</span>
+                                    <input type="checkbox" id="azVoiceAutoNexoChk" class="w-5 h-5 accent-[#C5A869] cursor-pointer">
+                                </label>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
+                                <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Escolher Arquivo de Voz (MP3/WAV ~21s)</button>
+                                <button type="button" id="azTestTtsVoiceBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Testar Voz Agora</button>
+                                <button type="button" id="azVoiceCloneClearBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#1C0C0C] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
+                                <button type="button" id="azAiSaveConfigBtn" class="ml-auto min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar e Testar</button>
+                            </div>
+
+                            <div class="pt-1 flex justify-end">
+                                <button type="button" onclick="if (window.azOpenNexoModal) window.azOpenNexoModal();" class="min-h-[44px] px-3 py-2 text-[10.5px] font-mono text-gray-300 hover:text-pmmg-khaki underline cursor-pointer">Prefere pesquisar por copiar e colar? Abrir IA Ponte</button>
+                            </div>
+                        </div>
+
+                        <!-- Toggle Copiloto Flutuante NEXO -->
+                        <label for="azChkNexoCopilot" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Copiloto Flutuante NEXO (Atalho Opcional)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Exibe a esfera NEXO para abrir ou segurar e falar sem sair da aba atual.
+                                </span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azChkNexoCopilot" checked onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="sr-only peer">
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- BLOCO 3: MAPAS OFFLINE, PMTILES & ARMAZENAMENTO -->
+                <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('mapas_offline')" id="btnToggleAjustesSec-mapas_offline" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="map" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>3. Mapas Offline, PMTiles &amp; Armazenamento</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="lblAjustesSec-mapas_offline" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-mapas_offline" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-mapas_offline" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3.5">
+                        <!-- Telemetria de Cache & Armazenamento -->
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Blocos em cache</span>
+                                <strong id="azMapCacheCountTxt" class="text-sm font-mono text-white font-extrabold block mt-0.5">--</strong>
+                            </div>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Espaco Mapas</span>
+                                <strong id="azMapCacheSizeTxt" class="text-sm font-mono text-pmmg-gold font-extrabold block mt-0.5">--</strong>
+                            </div>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Tiles SW Offline</span>
+                                <strong id="azCleanTilesVal" class="text-xs font-mono text-white font-bold block mt-0.5">--</strong>
+                            </div>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Base QTH (IDB)</span>
+                                <strong id="azCleanQthVal" class="text-xs font-mono text-pmmg-gold font-bold block mt-0.5">--</strong>
+                            </div>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">LocalStorage</span>
+                                <strong id="azCleanLocalVal" class="text-xs font-mono text-white font-bold block mt-0.5">--</strong>
+                            </div>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border">
+                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Uso Estimado</span>
+                                <strong id="azCleanQuotaVal" class="text-xs font-mono text-pmmg-khaki font-bold block mt-0.5">--</strong>
+                            </div>
+                        </div>
+
+                        <p id="azMapCacheStatusTxt" class="text-[11px] text-gray-400">Os mapas visualizados ficam salvos no aparelho e abrem sem baixar de novo (limite de 6.000 blocos).</p>
+
+                        <!-- Gerenciador PMTiles Multi-Arquivo -->
+                        <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold">Pacotes Regionais PMTiles (Multi-Arquivo Offline)</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" id="azAjustesPmtilesImportBtn" onclick="document.getElementById('azPmtilesFileInput')?.click()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-bold uppercase cursor-pointer">+ Importar .pmtiles</button>
+                                    <button type="button" id="azAjustesPmtilesClearBtn" onclick="document.getElementById('azPmtilesClearBtn')?.click()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#1C0C0C] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Limpar PMTiles</button>
+                                </div>
+                            </div>
+                            <div id="azPmtilesListBox" class="space-y-2">
+                                <div class="text-[11px] font-mono text-gray-400">Nenhum pacote regional (.pmtiles) importado.</div>
+                            </div>
+                        </div>
+
+                        <!-- Subbloco Limpeza Seletiva (preserva #boxAjustesSec-limpeza_dados para auditoria) -->
+                        <div id="boxAjustesSec-limpeza_dados" class="space-y-3 pt-1">
+                            <p id="azCleanStatusTxt" class="text-[11px] font-mono text-gray-400">Gerencie a limpeza seletiva de mapas em cache, banco offline QTH, pins salvos e notas sem perder sua sessao.</p>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <button type="button" onclick="azRefreshMapCacheStats(); azRefreshDataCleanupStats();" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-bold uppercase tracking-wider cursor-pointer">Atualizar Diagnostico</button>
+                                <button type="button" onclick="azClearMapCache()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-[#1C0C0C] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-bold uppercase tracking-wider cursor-pointer">Limpar Mapas Offline</button>
+                                <button type="button" onclick="azExecuteDataCleanup('offline_qth')" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-[#1C0C0C] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-bold uppercase tracking-wider cursor-pointer">Limpar Base QTH Offline</button>
+                                <button type="button" onclick="azExecuteDataCleanup('tactical_state')" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-[#1C0C0C] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-bold uppercase tracking-wider cursor-pointer">Limpar Pins, Desenhos &amp; Notas</button>
+                            </div>
+
+                            <div class="flex justify-end pt-1">
+                                <button type="button" onclick="azExecuteDataCleanup('all_keep_login')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1C0C0C] hover:bg-[#2A1010] text-red-400 border border-red-500/60 text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer">Limpeza Completa (Manter Login)</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BLOCO 4: TELA INICIAL, NAVEGACAO & EXIBICAO -->
+                <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('inicio_exibicao')" id="btnToggleAjustesSec-inicio_exibicao" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="layout-grid" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>4. Tela Inicial, Navegacao &amp; Exibicao</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="ajustesCurrentModeBadge" class="text-[10px] font-mono text-gray-400 hidden sm:inline">Modo: App</span>
+                            <span id="lblAjustesSec-inicio_exibicao" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-inicio_exibicao" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-inicio_exibicao" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-4">
+                        <!-- A. Posicao e Visibilidade dos Blocos da Tela Inicial -->
+                        <div class="space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">A. Blocos da Tela Inicial (Ordem e Visibilidade)</span>
+                                    <p class="text-[11px] text-gray-400 mt-0.5">Use as setas para definir a ordem vertical da Pesquisa, Acesso Rapido e Apoio (GPS).</p>
+                                </div>
+                                <span id="lblHomeBlocksOrderStatus" class="text-[10px] font-mono text-pmmg-khaki bg-[#0D0D0D] px-2 py-1 rounded border border-[#C5A869]">
+                                    1º Pesquisa • 2º Acesso Rapido • 3º Apoio (GPS)
+                                </span>
+                            </div>
+                            <div id="ajustesHomeBlocksOrderList" class="space-y-2"></div>
+                            <div class="hidden">
+                                <input type="checkbox" id="chkShowQuickAccessBlock" checked>
+                                <input type="checkbox" id="chkShowNearestSupportBlock" checked>
+                            </div>
+                        </div>
+
+                        <!-- B. Botoes do Acesso Rapido -->
+                        <div class="pt-3 border-t border-pmmg-border/70 space-y-2">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">B. Botoes do Acesso Rapido (Ordem e Ativos)</span>
+                            <div id="ajustesQuickAccessList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <!-- C. Ordem e Visibilidade do Rodape + Topo -->
+                        <div class="pt-3 border-t border-pmmg-border/70 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">C. Barra Inferior (Min. 3 / Max. 7 Botoes)</span>
+                                </div>
+                                <span id="ajustesFooterCountBadge" class="text-[10px] font-mono font-extrabold text-pmmg-khaki bg-[#0D0D0D] px-2.5 py-1 rounded-lg border border-[#C5A869] shrink-0">
+                                    7/7 ativos
+                                </span>
+                            </div>
+                            <div id="ajustesFooterButtonsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1"></div>
+
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block pt-2">D. Elementos de Topo e Pesquisa</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                                <label for="chkShowReloadBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Botao Recarregar (Topo)</strong>
+                                        <span class="text-[10.5px] text-gray-400">Icone de atualizacao rapida</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowReloadBtn" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                                <label for="chkShowFullscreenBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Botao Tela Cheia (Topo)</strong>
+                                        <span class="text-[10.5px] text-gray-400">Alternar visualizacao em tela cheia</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowFullscreenBtn" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                                <label for="chkShowHeaderHospBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Botao Cruz Vermelha (Topo)</strong>
+                                        <span class="text-[10.5px] text-gray-400">Rota rapida ao Hospital Alvo</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowHeaderHospBtn" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                                <label for="chkShowHeaderRede" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Rede do BPM no Topo</strong>
+                                        <span class="text-[10.5px] text-gray-400">Exibir Batalhao ao lado de AZIMUTE</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowHeaderRede" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                                <label for="chkShowStatusBarQth" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Barra GPS | QTH</strong>
+                                        <span class="text-[10.5px] text-gray-400">Endereco atual acima da pesquisa</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowStatusBarQth" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                                <label for="chkShowSearchBox" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white font-bold block">Caixa de Pesquisa Global</strong>
+                                        <span class="text-[10.5px] text-gray-400">Campo de busca rapida no Inicio</span>
+                                    </div>
+                                    <input type="checkbox" id="chkShowSearchBox" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- E. Modo de Exibicao & Acordeao Global -->
+                        <div class="pt-3 border-t border-pmmg-border/70 space-y-3">
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-bold uppercase text-pmmg-khaki block">E. Alternar Layout Manualmente</span>
+                                    <span class="text-[11px] text-gray-400">App (vertical), GRID (3 colunas) ou PC (desktop)</span>
+                                </div>
+                                <div class="flex items-center bg-[#161616] p-1 rounded-xl border border-pmmg-border text-xs gap-1">
+                                    <button type="button" onclick="setLayoutMode('app', true)" id="btn-mode-app" class="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg font-extrabold bg-[#0D0D0D] text-pmmg-khaki border border-pmmg-gold shadow-sm transition-all cursor-pointer">App</button>
+                                    <button type="button" onclick="setLayoutMode('grid', true)" id="btn-mode-grid" class="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg font-semibold text-gray-400 border border-transparent hover:text-gray-200 transition-all cursor-pointer">GRID</button>
+                                    <button type="button" onclick="setLayoutMode('web', true)" id="btn-mode-web" class="min-h-[44px] min-w-[44px] px-3 py-1.5 rounded-lg font-semibold text-gray-400 border border-transparent hover:text-gray-200 transition-all cursor-pointer">PC</button>
+                                </div>
+                            </div>
+
+                            <label for="chkAutoCloseBoxes" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                                <div>
+                                    <strong class="text-white text-xs sm:text-sm font-bold block">Fechador Automatico de Caixas (Acordeao Global)</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">
+                                        Ao abrir uma segunda caixa retratil, fecha automaticamente a caixa anterior aberta.
+                                    </span>
+                                </div>
+                                <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                    <input type="checkbox" id="chkAutoCloseBoxes" onchange="updateAzimuteUiPreferenceFromInputs()" class="sr-only peer" checked>
+                                    <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BLOCO 5: SISTEMA ANDROID, PERFORMANCE & DRONES (RPAS) -->
+                <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('sistema_drones')" id="btnToggleAjustesSec-sistema_drones" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="smartphone" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>5. Sistema Android, Performance &amp; Drones</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="lblAjustesSec-sistema_drones" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-sistema_drones" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-sistema_drones" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
+                        <label for="azChkImmersiveFullscreen" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Usar 100% da Tela (Modo Imersivo Android)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Oculta a barra superior do sistema e a barra de gestos sem bordas brancas no APK.
+                                </span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azChkImmersiveFullscreen" onchange="window.azToggleImmersiveFullscreen && window.azToggleImmersiveFullscreen(this.checked)" class="sr-only peer" checked>
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+
+                        <div class="bg-[#0D0D0D] p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
+                            <label for="azChkBlockExternalNotifs" class="flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                                <div>
+                                    <strong class="text-white text-xs sm:text-sm font-bold block">Bloquear Notificacoes Externas (Modo Foco / DND)</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">
+                                        Suprime banners externos em deslocamento sem ocultar o QTH na tela bloqueada.
+                                    </span>
+                                </div>
+                                <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                    <input type="checkbox" id="azChkBlockExternalNotifs" onchange="window.azToggleExternalNotificationsBlock && window.azToggleExternalNotificationsBlock(this.checked, true)" class="sr-only peer">
+                                    <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                </span>
+                            </label>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-pmmg-border/60">
+                                <span id="azDndStatusBadge" class="text-[10px] font-mono font-bold text-gray-400 uppercase">STATUS: DESATIVADO</span>
+                                <button type="button" onclick="window.azToggleExternalNotificationsBlock && window.azToggleExternalNotificationsBlock(true, true)" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer">Verificar Permissao Android</button>
+                            </div>
+                        </div>
+
+                        <label for="azPerfNoBlurChk" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Modo Performance (Sem Blur 60fps)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">Desativa desfoque/sombras pesadas na GPU sobre o mapa para maxima fluidez.</span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azPerfNoBlurChk" class="sr-only peer" checked>
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+
+                        <label for="chkEnableRpasAutoFleetRec" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Recomendacao Automatica de Aeronave por Clima (Drones)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Analisa comparativamente a frota cadastrada conforme vento, rajadas e temperatura na aba Drones.
+                                </span>
+                            </div>
+                            <input type="checkbox" id="chkEnableRpasAutoFleetRec" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                        </label>
+
+                        <div class="bg-[#0D0D0D] p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Perfil Multi-Tenant &amp; Broker MQTT Privado (TLS)</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Defina vertical de operacao, namespace SHA-256 e servidor MQTT autenticado (opcional para rede dedicada).
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label for="azTenantProfileSelect" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Perfil / Vertical</label>
+                                    <select id="azTenantProfileSelect" onchange="window.azSetTenantProfile && window.azSetTenantProfile(this.value)" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white cursor-pointer">
+                                        <option value="nomad">Nomade / Expedicao</option>
+                                        <option value="patrol">Seguranca / Patrulha</option>
+                                        <option value="aph">APH / Resgate</option>
+                                        <option value="rpas">UAS / Drones RPAS</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="azBrokerTenantPrefixInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Namespace do Canal</label>
+                                    <input type="text" id="azBrokerTenantPrefixInput" placeholder="azimute/v3" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                </div>
+                                <div>
+                                    <label for="azBrokerWsUrlInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">URL WebSocket TLS (WSS)</label>
+                                    <input type="text" id="azBrokerWsUrlInput" placeholder="wss://broker.emqx.io:8084/mqtt" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                </div>
+                                <div>
+                                    <label for="azBrokerTlsPortInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Porta TLS Nativo (APK)</label>
+                                    <input type="number" id="azBrokerTlsPortInput" value="8883" min="1" max="65535" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                </div>
+                                <div>
+                                    <label for="azBrokerUserInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Usuario MQTT (Opcional)</label>
+                                    <input type="text" id="azBrokerUserInput" placeholder="Usuario / Tenant ID" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
+                                </div>
+                                <div>
+                                    <label for="azBrokerPassInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Senha / Token MQTT</label>
+                                    <input type="password" id="azBrokerPassInput" placeholder="Token TLS / Senha ACL" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <span id="azBrokerStatusHint" class="text-[10px] font-mono text-gray-400">AES-GCM-256 + HKDF ativo</span>
+                                <button type="button" id="azSaveBrokerCfgBtn" onclick="window.azSaveBrokerConfigFromUi && window.azSaveBrokerConfigFromUi(true)" class="min-h-[45px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer">Aplicar Canal MQTT</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BARRA DE AÇÃO PERMANENTE: RESTAURAR PADRÃO + CONFIRMAR AJUSTES -->
+                <div class="pt-3 border-t border-pmmg-border flex flex-wrap items-center justify-between gap-3">
+                    <button type="button" onclick="resetAllAzimuteSettings()" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-dark text-gray-300 hover:text-white border border-pmmg-border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer" title="Restaurar todos os ajustes para o padrão original">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Restaurar Padrão</span>
+                    </button>
+
+                    <button type="button" onclick="saveAllAzimuteSettings(true)" class="min-h-[44px] min-w-[44px] px-5 py-2.5 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover active:scale-95 text-pmmg-khaki border-2 border-pmmg-gold font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all cursor-pointer">
+                        <i data-lucide="save" class="w-4 h-4 text-pmmg-gold"></i>
+                        <span>SALVAR AJUSTES</span>
+                    </button>
+                </div>
+
+            </div>

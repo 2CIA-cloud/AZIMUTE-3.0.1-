@@ -29,7 +29,7 @@
         let currentUser = null;
         let saveTimeout = null;
         let isApplyingRemote = false;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'azimute-pmmg-app';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'azimute-multi-tenant';
 
         async function initCloudPersistence() {
             try {
@@ -131,97 +131,6 @@
         };
 
         
-        // LOGIN HANDLING (BEPE / COLISEU) - Exposto no escopo global window
-        window.handleAzimuteLogin = window.handleAzimuteLogin || function() {
-            const u = document.getElementById('loginUser').value.trim().toUpperCase();
-            const p = document.getElementById('loginPass').value.trim().toUpperCase();
-            const errDiv = document.getElementById('loginErrorMsg');
-            const modal = document.getElementById('azimuteLoginModal');
-
-            if (u === 'BEPE' && p === 'COLISEU') {
-                localStorage.setItem('azimute_auth', 'authenticated');
-                if (modal) {
-                    modal.classList.remove('flex');
-                    modal.classList.add('hidden');
-                    modal.style.setProperty('display', 'none', 'important');
-                }
-                if (typeof showToast === 'function') showToast('Acesso liberado! Bem-vindo ao AZIMUTE.');
-            } else {
-                errDiv.classList.remove('hidden');
-                setTimeout(() =>errDiv.classList.add('hidden'), 4000);
-            }
-        };
-
-        // Check auth on load
         document.addEventListener('DOMContentLoaded', () => {
-            const isAuth = localStorage.getItem('azimute_auth');
-            if (isAuth === 'authenticated') {
-                const modal = document.getElementById('azimuteLoginModal');
-                if (modal) modal.classList.add('hidden');
-            }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         });
-
-        // WHATSAPP SHARE LOCATION BUTTON
-        window.shareLocationViaWhatsApp = function shareLocationViaWhatsApp() {
-            const street = document.getElementById('hudCurrentStreet') ? document.getElementById('hudCurrentStreet').textContent : 'Localização atual';
-            const sub = document.getElementById('hudCurrentSuburb') ? document.getElementById('hudCurrentSuburb').textContent : '';
-            const radio = document.getElementById('hudRadioChannel') ? document.getElementById('hudRadioChannel').textContent : '';
-            const hosp = document.getElementById('hudClosestHospital') ? document.getElementById('hudClosestHospital').textContent : '';
-
-            const text = ` *STATUS ATUAL - AZIMUTE PMMG*\n` +
-                         ` *QTH:* ${street}\n` +
-                         ` *Região:* ${sub}\n` +
-                         ` *Canaleta:* ${radio}\n` +
-                         ` *Socorro Ref.:* ${hosp}\n` +
-                         ` *Enviado via AZIMUTE PMMG*`;
-
-            const url = `https://wa.me/?text=` + encodeURIComponent(text);
-            window.open(url, '_blank');
-        }
-
-        // VOICE COMMANDS (SPEECH RECOGNITION)
-        window.startVoiceCommand = function startVoiceCommand() {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRecognition) {
-                if (typeof showToast === 'function') showToast('Seu navegador não suporta comandos de voz.');
-                return;
-            }
-            const recognition = new SpeechRecognition();
-            recognition.lang = 'pt-BR';
-            recognition.interimResults = false;
-            recognition.maxAlternatives = 1;
-
-            if (typeof showToast === 'function') showToast('Ouvindo comando de voz... Fale o batalhão ou rua.');
-
-            recognition.onresult = function(event) {
-                const speechResult = event.results[0][0].transcript.toLowerCase();
-                if (typeof showToast === 'function') showToast('Comando: "' + speechResult + '"');
-
-                const searchInput = document.getElementById('globalSearch');
-                if (searchInput) {
-                    searchInput.value = speechResult;
-                    handleGlobalSearch();
-                }
-
-                if (speechResult.includes('estádio') || speechResult.includes('mineirão') || speechResult.includes('estadio')) {
-                    showView('estadios');
-                } else if (speechResult.includes('drone') || speechResult.includes('rpas')) {
-                    showView('rpas');
-                } else if (speechResult.includes('18') || speechResult.includes('batalhão 18')) {
-                    showView('18bpm');
-                } else if (speechResult.includes('atalho') || speechResult.includes('reds') || speechResult.includes('sistema')) {
-                    showView('atalhos');
-                }
-            };
-
-            recognition.onerror = function() {
-                if (typeof showToast === 'function') showToast('Não foi possível reconhecer a voz.');
-            };
-
-            try {
-                recognition.start();
-            } catch (_) {
-                if (typeof showToast === 'function') showToast('Não foi possível iniciar o comando de voz.');
-            }
-        }

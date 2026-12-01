@@ -772,10 +772,14 @@
 
   let _returnToNexoFromConfig = false;
 
-  function toggleAiConfigPanel(forceOpen) {
+  async function toggleAiConfigPanel(forceOpen) {
     const doc = global.document;
     if (!doc) return;
-    const panel = doc.getElementById("nexoAiConfigPanel");
+    let panel = doc.getElementById("nexoAiConfigPanel");
+    if (!panel && forceOpen !== false && typeof global.azimuteLoadViewModule === "function") {
+      try { await global.azimuteLoadViewModule("configuracoes"); } catch (_) {}
+      panel = doc.getElementById("nexoAiConfigPanel");
+    }
     if (!panel) return;
     const hasAjustesBlock = Boolean(doc.getElementById("boxAjustesSec-nexo_voz"));
     const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
@@ -1046,53 +1050,20 @@
     });
   }
 
-  function bindNexoCentralView() {
+  function bindAiConfigUi() {
     const doc = global.document;
     if (!doc) return;
-    const orbBtn = doc.getElementById("azNexoOrbBtn");
-    const orbPill = doc.getElementById("azNexoOrbHoldPill");
-    if (orbBtn) {
-      bindHoldToTalkButton(orbBtn, function (st) {
-        orbBtn.classList.toggle("is-listening", st === "listening");
-        orbBtn.classList.toggle("is-thinking", st === "thinking");
-        if (orbPill) {
-          orbPill.style.display = (st === "listening" || st === "thinking") ? "inline-flex" : "none";
-          orbPill.textContent = st === "listening" ? "Ouvindo... Solte para enviar" : (st === "thinking" ? "Processando..." : "");
-        }
-      });
-    }
-
-    if (doc._azNexoCentralBound) return;
-    const inp = doc.getElementById("nexoCentralPromptInput");
-    const sendBtn = doc.getElementById("nexoCentralSendBtn");
-    const micBtn = doc.getElementById("nexoCentralMicBtn");
-    const clearBtn = doc.getElementById("nexoCentralClearBtn");
-    const cfgBtn = doc.getElementById("nexoToggleConfigBtn");
     const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
     const visBtn = doc.getElementById("azToggleKeysVisBtn");
-    const backBtn = doc.getElementById("nexoCentralBackBtn");
     const saveAiBtn = doc.getElementById("azAiSaveConfigBtn");
     const provSel = doc.getElementById("azAiProviderSelect");
     const ttsSel = doc.getElementById("azAiOpenAiVoiceSel");
-    if (!inp || !sendBtn) return;
-    doc._azNexoCentralBound = true;
-
-    const doSend = function () {
-      const val = inp.value.trim();
-      if (!val) return;
-      inp.value = "";
-      submitUserPrompt(val);
-    };
-
-    sendBtn.addEventListener("click", doSend);
-    inp.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
-    });
-
-    if (clearBtn) clearBtn.addEventListener("click", clearConversationLog);
-    if (cfgBtn) cfgBtn.addEventListener("click", function () { toggleAiConfigPanel(); });
-    if (closeCfgBtn) closeCfgBtn.addEventListener("click", function () { toggleAiConfigPanel(false); });
-    if (visBtn) {
+    if (closeCfgBtn && !closeCfgBtn._azAiBound) {
+      closeCfgBtn._azAiBound = true;
+      closeCfgBtn.addEventListener("click", function () { toggleAiConfigPanel(false); });
+    }
+    if (visBtn && !visBtn._azAiBound) {
+      visBtn._azAiBound = true;
       visBtn.addEventListener("click", function () {
         const keyIds = ["azAiGeminiKeyInp", "azAiOpenAiKeyInp", "azAiGroqKeyInp", "azAiElevenKeyInp"];
         const gInp = doc.getElementById("azAiGeminiKeyInp");
@@ -1104,11 +1075,8 @@
         visBtn.textContent = nextType === "text" ? "Ocultar Chaves" : "Mostrar Chaves";
       });
     }
-    if (backBtn) backBtn.addEventListener("click", function () {
-      if (typeof global.showView === "function") global.showView(lastNonNexoView && lastNonNexoView !== "nexo" ? lastNonNexoView : "home");
-    });
-
-    if (saveAiBtn) {
+    if (saveAiBtn && !saveAiBtn._azAiBound) {
+      saveAiBtn._azAiBound = true;
       saveAiBtn.addEventListener("click", async function () {
         if (!global.AzNexoAi) return;
         const gKey = (doc.getElementById("azAiGeminiKeyInp") && doc.getElementById("azAiGeminiKeyInp").value) || "";
@@ -1153,7 +1121,7 @@
               } else {
                 diag.results.forEach(function (r) {
                   const row = doc.createElement("div");
-                  row.className = r.ok ? "text-emerald-400" : "text-red-400";
+                  row.className = r.ok ? "text-[#C5A869]" : "text-red-400";
                   row.textContent = (r.ok ? "[OK] " : "[FALHA] ") + r.name + ": " + r.message;
                   diagBox.appendChild(row);
                 });
@@ -1175,6 +1143,55 @@
         }
       });
     }
+    syncAiConfigInputs();
+    syncBrainStatusBadge();
+  }
+
+  function bindNexoCentralView() {
+    const doc = global.document;
+    if (!doc) return;
+    bindAiConfigUi();
+    const orbBtn = doc.getElementById("azNexoOrbBtn");
+    const orbPill = doc.getElementById("azNexoOrbHoldPill");
+    if (orbBtn && !orbBtn._azOrbBound) {
+      orbBtn._azOrbBound = true;
+      bindHoldToTalkButton(orbBtn, function (st) {
+        orbBtn.classList.toggle("is-listening", st === "listening");
+        orbBtn.classList.toggle("is-thinking", st === "thinking");
+        if (orbPill) {
+          orbPill.style.display = (st === "listening" || st === "thinking") ? "inline-flex" : "none";
+          orbPill.textContent = st === "listening" ? "Ouvindo... Solte para enviar" : (st === "thinking" ? "Processando..." : "");
+        }
+      });
+    }
+
+    if (doc._azNexoCentralBound) return;
+    const inp = doc.getElementById("nexoCentralPromptInput");
+    const sendBtn = doc.getElementById("nexoCentralSendBtn");
+    const micBtn = doc.getElementById("nexoCentralMicBtn");
+    const clearBtn = doc.getElementById("nexoCentralClearBtn");
+    const cfgBtn = doc.getElementById("nexoToggleConfigBtn");
+    const backBtn = doc.getElementById("nexoCentralBackBtn");
+    if (!inp || !sendBtn) return;
+    doc._azNexoCentralBound = true;
+
+    const doSend = function () {
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = "";
+      submitUserPrompt(val);
+    };
+
+    sendBtn.addEventListener("click", doSend);
+    inp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+
+    if (clearBtn) clearBtn.addEventListener("click", clearConversationLog);
+    if (cfgBtn) cfgBtn.addEventListener("click", function () { toggleAiConfigPanel(); });
+    if (backBtn) backBtn.addEventListener("click", function () {
+      if (typeof global.showView === "function") global.showView(lastNonNexoView && lastNonNexoView !== "nexo" ? lastNonNexoView : "home");
+    });
 
     doc.querySelectorAll("[data-nexo-quick-ask]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1189,7 +1206,6 @@
       });
     }
 
-    syncAiConfigInputs();
     syncCopilotWidgetUi();
     renderConversationUi();
   }
@@ -1247,6 +1263,7 @@
     setCopilotEnabled,
     syncCopilotWidgetUi,
     toggleAiConfigPanel,
+    bindAiConfigUi,
     syncAiConfigInputs,
     syncBrainStatusBadge,
     clearConversationLog,

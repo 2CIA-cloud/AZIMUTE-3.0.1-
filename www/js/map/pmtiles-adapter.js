@@ -552,6 +552,7 @@
     registerMapLibreProtocol: registerMapLibreProtocol,
     applyArchiveToMap: applyArchiveToMap,
     updateStatusBadge: updateStatusBadge,
+    bindUi: bindUi,
     listLoaded: function () { return Array.from(localRegistry.keys()); }
   };
 

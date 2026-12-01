@@ -361,6 +361,374 @@
       `<g fill="#010101">${rects.join("")}</g></svg>`;
   }
 
+  /* -------------------- Decoder QR Puro JS Offline (Fallback iOS / WebView sem BarcodeDetector) -------------------- */
+  const ALIGN_POS_TABLE = [
+    null,
+    [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+    [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]
+  ];
+  // Tabelas Versoes 1..10 para EC M(0), L(1), H(2), Q(3): [totalDataCw, ecPerBlk, b1, k1, b2, k2]
+  const QR_DEC_SPEC = {
+    // EC M (format ec bits = 00)
+    M: [
+      null,
+      [16, 10, 1, 16, 0, 0], [28, 16, 1, 28, 0, 0], [44, 26, 1, 44, 0, 0], [64, 18, 2, 32, 0, 0],
+      [86, 24, 2, 43, 0, 0], [108, 16, 4, 27, 0, 0], [124, 18, 4, 31, 0, 0], [154, 22, 2, 38, 2, 39],
+      [182, 22, 3, 36, 2, 37], [216, 26, 4, 43, 1, 44]
+    ],
+    // EC L (format ec bits = 01)
+    L: [
+      null,
+      [19, 7, 1, 19, 0, 0], [34, 10, 1, 34, 0, 0], [55, 15, 1, 55, 0, 0], [80, 20, 1, 80, 0, 0],
+      [108, 26, 1, 108, 0, 0], [136, 18, 2, 68, 0, 0], [156, 20, 2, 78, 0, 0], [194, 24, 2, 97, 0, 0],
+      [232, 30, 2, 116, 0, 0], [274, 18, 2, 68, 2, 69]
+    ],
+    // EC Q (format ec bits = 11)
+    Q: [
+      null,
+      [13, 13, 1, 13, 0, 0], [22, 22, 1, 22, 0, 0], [36, 18, 2, 18, 0, 0], [52, 26, 2, 26, 0, 0],
+      [72, 18, 2, 18, 2, 18], [96, 24, 4, 24, 0, 0], [108, 18, 2, 14, 4, 15], [132, 22, 4, 18, 2, 19],
+      [160, 20, 4, 16, 4, 17], [192, 24, 6, 19, 2, 20]
+    ],
+    // EC H (format ec bits = 10)
+    H: [
+      null,
+      [9, 17, 1, 9, 0, 0], [16, 28, 1, 16, 0, 0], [26, 22, 2, 13, 0, 0], [36, 16, 4, 9, 0, 0],
+      [46, 22, 2, 11, 2, 12], [60, 28, 4, 15, 0, 0], [66, 26, 4, 13, 1, 14], [86, 26, 4, 14, 2, 15],
+      [100, 24, 4, 12, 4, 13], [122, 28, 6, 15, 2, 16]
+    ]
+  };
+  const EC_CODE_TO_LEVEL = ["M", "L", "H", "Q"];
+
+  function encodeAnyFormatBits(ecIdx, mask) {
+    const data = ((ecIdx & 3) << 3) | (mask & 7);
+    let rem = data << 10;
+    for (let i = 4; i >= 0; i--) {
+      if ((rem >> (i + 10)) & 1) rem ^= 0x537 << i;
+    }
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+
+  function decodeBestFormat(rawFmt15) {
+    let best = null;
+    let bestDist = 16;
+    for (let ec = 0; ec < 4; ec++) {
+      for (let mask = 0; mask < 8; mask++) {
+        const expected = encodeAnyFormatBits(ec, mask);
+        let diff = rawFmt15 ^ expected;
+        let dist = 0;
+        while (diff) { dist += diff & 1; diff >>>= 1; }
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { ecLevel: EC_CODE_TO_LEVEL[ec], mask: mask, dist: dist };
+        }
+      }
+    }
+    return best && bestDist <= 3 ? best : null;
+  }
+
+  function buildFuncMaskForSize(ver) {
+    const aligns = ALIGN_POS_TABLE[ver] || [];
+    return buildBaseMatrix([ver, 0, 0, 0, 0, 0, 0, aligns]).isFunc;
+  }
+
+  function rsCheckBlock(block, ecCount) {
+    const gen = rsGeneratorPoly(ecCount);
+    const total = block.length;
+    const rem = rsRemainder(block.slice(0, total - ecCount), ecCount);
+    for (let i = 0; i < ecCount; i++) {
+      if (rem[i] !== block[total - ecCount + i]) return false;
+    }
+    return true;
+  }
+
+  function decodeBytesFromModules(grid, size) {
+    const ver = Math.round((size - 17) / 4);
+    if (ver < 1 || ver > 10 || (17 + 4 * ver) !== size) return null;
+
+    let fmt1 = 0;
+    for (let i = 0; i <= 5; i++) fmt1 |= (grid[8][i] ? 1 : 0) << i;
+    fmt1 |= (grid[8][7] ? 1 : 0) << 6;
+    fmt1 |= (grid[8][8] ? 1 : 0) << 7;
+    fmt1 |= (grid[7][8] ? 1 : 0) << 8;
+    for (let i = 9; i < 15; i++) fmt1 |= (grid[14 - i][8] ? 1 : 0) << i;
+
+    let fmt2 = 0;
+    for (let i = 0; i < 7; i++) fmt2 |= (grid[size - 1 - i][8] ? 1 : 0) << i;
+    for (let i = 7; i < 15; i++) fmt2 |= (grid[8][size - 15 + i] ? 1 : 0) << i;
+
+    const fmt = decodeBestFormat(fmt1) || decodeBestFormat(fmt2);
+    if (!fmt) return null;
+
+    const specList = QR_DEC_SPEC[fmt.ecLevel];
+    const spec = specList && specList[ver];
+    if (!spec) return null;
+
+    const totalDataCw = spec[0], ecPerBlk = spec[1], b1 = spec[2], k1 = spec[3], b2 = spec[4], k2 = spec[5];
+    const isFunc = buildFuncMaskForSize(ver);
+    const bits = [];
+    let upward = true;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let step = 0; step < size; step++) {
+        const r = upward ? size - 1 - step : step;
+        for (let dx = 0; dx < 2; dx++) {
+          const c = right - dx;
+          if (!isFunc[r][c]) {
+            let v = grid[r][c] ? 1 : 0;
+            let inv = false;
+            const mId = fmt.mask;
+            if (mId === 0) inv = (r + c) % 2 === 0;
+            else if (mId === 1) inv = r % 2 === 0;
+            else if (mId === 2) inv = c % 3 === 0;
+            else if (mId === 3) inv = (r + c) % 3 === 0;
+            else if (mId === 4) inv = (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+            else if (mId === 5) inv = ((r * c) % 2 + (r * c) % 3) === 0;
+            else if (mId === 6) inv = (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+            else inv = (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+            if (inv) v ^= 1;
+            bits.push(v);
+          }
+        }
+      }
+      upward = !upward;
+    }
+
+    const totalCw = totalDataCw + (b1 + b2) * ecPerBlk;
+    if (bits.length < totalCw * 8) return null;
+    const allCw = new Array(totalCw);
+    for (let i = 0; i < totalCw; i++) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+      allCw[i] = b;
+    }
+
+    const dataOut = [];
+    const blocks = [];
+    for (let b = 0; b < b1; b++) blocks.push({ k: k1, data: [], ec: [] });
+    for (let b = 0; b < b2; b++) blocks.push({ k: k2, data: [], ec: [] });
+
+    let p = 0;
+    const maxK = Math.max(k1, k2);
+    for (let i = 0; i < maxK; i++) {
+      for (let b = 0; b < blocks.length; b++) {
+        if (i < blocks[b].k) blocks[b].data.push(allCw[p++]);
+      }
+    }
+    for (let i = 0; i < ecPerBlk; i++) {
+      for (let b = 0; b < blocks.length; b++) blocks[b].ec.push(allCw[p++]);
+    }
+    for (let b = 0; b < blocks.length; b++) {
+      const fullBlk = blocks[b].data.concat(blocks[b].ec);
+      if (!rsCheckBlock(fullBlk, ecPerBlk)) return null;
+      for (let j = 0; j < blocks[b].data.length; j++) dataOut.push(blocks[b].data[j]);
+    }
+
+    const bitStream = [];
+    for (let i = 0; i < dataOut.length; i++) {
+      for (let j = 7; j >= 0; j--) bitStream.push((dataOut[i] >> j) & 1);
+    }
+    let bp = 0;
+    function readBits(n) {
+      if (bp + n > bitStream.length) return -1;
+      let val = 0;
+      for (let i = 0; i < n; i++) val = (val << 1) | bitStream[bp++];
+      return val;
+    }
+    const mode = readBits(4);
+    if (mode !== 4) return null; // Byte mode (0100)
+    const countBits = ver <= 9 ? 8 : 16;
+    const byteCount = readBits(countBits);
+    if (byteCount <= 0 || bp + byteCount * 8 > bitStream.length) return null;
+    const rawBytes = new Uint8Array(byteCount);
+    for (let i = 0; i < byteCount; i++) rawBytes[i] = readBits(8);
+    return new TextDecoder().decode(rawBytes);
+  }
+
+  function decodeQrFromImageData(imgData) {
+    if (!imgData || !imgData.data || !imgData.width || !imgData.height) return null;
+    const w = imgData.width, h = imgData.height, rgba = imgData.data;
+    const luma = new Uint8Array(w * h);
+    let minL = 255, maxL = 0;
+    for (let i = 0, j = 0; i < luma.length; i++, j += 4) {
+      const y = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+      luma[i] = y;
+      if (y < minL) minL = y;
+      if (y > maxL) maxL = y;
+    }
+    if (maxL - minL < 20) return null;
+    const thresh = (minL + maxL) >> 1;
+    const isDark = function (x, y) {
+      const ix = Math.round(x), iy = Math.round(y);
+      if (ix < 0 || iy < 0 || ix >= w || iy >= h) return false;
+      return luma[iy * w + ix] < thresh;
+    };
+
+    // 1. Tenta detectar os 3 padrões localizadores 1:1:3:1:1 (funciona em fotos e imagens)
+    const candidates = [];
+    function checkRatio(c) {
+      const total = c[0] + c[1] + c[2] + c[3] + c[4];
+      if (total < 7) return false;
+      const u = total / 7;
+      const tol = u * 0.55;
+      return Math.abs(c[0] - u) < tol && Math.abs(c[1] - u) < tol &&
+        Math.abs(c[2] - 3 * u) < 3 * tol && Math.abs(c[3] - u) < tol && Math.abs(c[4] - u) < tol;
+    }
+    function crossCheckVertical(cx, startY, maxSpan) {
+      let y = startY;
+      const sc = [0, 0, 0, 0, 0];
+      while (y >= 0 && isDark(cx, y)) { sc[2]++; y--; }
+      if (y < 0) return -1;
+      while (y >= 0 && !isDark(cx, y) && sc[1] <= maxSpan) { sc[1]++; y--; }
+      if (y < 0 || sc[1] > maxSpan) return -1;
+      while (y >= 0 && isDark(cx, y) && sc[0] <= maxSpan) { sc[0]++; y--; }
+      y = startY + 1;
+      while (y < h && isDark(cx, y)) { sc[2]++; y++; }
+      if (y >= h) return -1;
+      while (y < h && !isDark(cx, y) && sc[3] <= maxSpan) { sc[3]++; y++; }
+      if (y >= h || sc[3] > maxSpan) return -1;
+      while (y < h && isDark(cx, y) && sc[4] <= maxSpan) { sc[4]++; y++; }
+      if (!checkRatio(sc)) return -1;
+      return (y - sc[4] - sc[3] - sc[2] / 2);
+    }
+
+    const rowStep = Math.max(1, Math.floor(h / 180));
+    for (let y = 0; y < h; y += rowStep) {
+      const sc = [0, 0, 0, 0, 0];
+      let state = 0;
+      for (let x = 0; x < w; x++) {
+        const dark = luma[y * w + x] < thresh;
+        if (dark) {
+          if (state === 1 || state === 3) state++;
+          sc[state]++;
+        } else {
+          if (state === 4) {
+            if (checkRatio(sc)) {
+              const tot = sc[0] + sc[1] + sc[2] + sc[3] + sc[4];
+              const cx = x - sc[4] - sc[3] - sc[2] / 2;
+              const cy = crossCheckVertical(cx, y, tot / 3.5);
+              if (cy >= 0) {
+                const mod = tot / 7;
+                let merged = false;
+                for (let k = 0; k < candidates.length; k++) {
+                  const pt = candidates[k];
+                  if (Math.hypot(pt.x - cx, pt.y - cy) < Math.max(mod * 2.5, 8)) {
+                    const n = pt.n + 1;
+                    pt.x = (pt.x * pt.n + cx) / n;
+                    pt.y = (pt.y * pt.n + cy) / n;
+                    pt.mod = (pt.mod * pt.n + mod) / n;
+                    pt.n = n;
+                    merged = true;
+                    break;
+                  }
+                }
+                if (!merged) candidates.push({ x: cx, y: cy, mod: mod, n: 1 });
+              }
+            }
+            sc[0] = sc[2]; sc[1] = sc[3]; sc[2] = sc[4]; sc[3] = 1; sc[4] = 0;
+            state = 3;
+          } else {
+            if (state === 0 || state === 2) state++;
+            sc[state]++;
+          }
+        }
+      }
+    }
+
+    function tryDecodeFinderTriplet(p0, p1, p2) {
+      const pts = [p0, p1, p2];
+      const d01 = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+      const d12 = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      const d02 = Math.hypot(p0.x - p2.x, p0.y - p2.y);
+      let tl, a, b;
+      if (d12 >= d01 && d12 >= d02) { tl = pts[0]; a = pts[1]; b = pts[2]; }
+      else if (d02 >= d01 && d02 >= d12) { tl = pts[1]; a = pts[0]; b = pts[2]; }
+      else { tl = pts[2]; a = pts[0]; b = pts[1]; }
+      // Produto vetorial para distinguir TR vs BL em coordenadas de tela (+X direita, +Y baixo)
+      const cross = (a.x - tl.x) * (b.y - tl.y) - (a.y - tl.y) * (b.x - tl.x);
+      const tr = cross > 0 ? a : b;
+      const bl = cross > 0 ? b : a;
+      const modAvg = (tl.mod + tr.mod + bl.mod) / 3;
+      const dTop = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+      const dLeft = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+      const spanMod = Math.round(((dTop + dLeft) * 0.5) / modAvg);
+      const estSize = spanMod + 7;
+      for (let dv = 0; dv <= 2; dv++) {
+        for (const sgn of (dv === 0 ? [0] : [-dv, dv])) {
+          const candRaw = estSize + sgn;
+          const ver = Math.round((candRaw - 17) / 4);
+          if (ver < 1 || ver > 10) continue;
+          const size = 17 + 4 * ver;
+          const span = size - 7;
+          const ux = (tr.x - tl.x) / span, uy = (tr.y - tl.y) / span;
+          const vx = (bl.x - tl.x) / span, vy = (bl.y - tl.y) / span;
+          const ox = tl.x - 3 * ux - 3 * vx;
+          const oy = tl.y - 3 * uy - 3 * vy;
+          const grid = Array.from({ length: size }, function () { return new Int8Array(size); });
+          for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+              const px = ox + c * ux + r * vx;
+              const py = oy + c * uy + r * vy;
+              let votes = 0;
+              for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                  if (isDark(px + dc * 0.22 * modAvg, py + dr * 0.22 * modAvg)) votes++;
+                }
+              }
+              grid[r][c] = votes >= 5 ? 1 : 0;
+            }
+          }
+          const txt = decodeBytesFromModules(grid, size);
+          if (txt) return txt;
+        }
+      }
+      return null;
+    }
+
+    if (candidates.length >= 3) {
+      candidates.sort(function (a, b) { return b.n - a.n; });
+      const topC = candidates.slice(0, Math.min(candidates.length, 6));
+      for (let i = 0; i < topC.length; i++) {
+        for (let j = i + 1; j < topC.length; j++) {
+          for (let k = j + 1; k < topC.length; k++) {
+            const decoded = tryDecodeFinderTriplet(topC[i], topC[j], topC[k]);
+            if (decoded) return decoded;
+          }
+        }
+      }
+    }
+
+    // 2. Fallback caixa delimitadora alinhada ao eixo (SVG/PNG nítidos)
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (luma[y * w + x] < thresh) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX > minX + 16 && maxY > minY + 16) {
+      const bw = maxX - minX + 1, bh = maxY - minY + 1;
+      for (let ver = 1; ver <= 10; ver++) {
+        const size = 17 + 4 * ver;
+        const stepX = bw / size, stepY = bh / size;
+        if (stepX < 1 || stepY < 1) continue;
+        const grid = Array.from({ length: size }, function () { return new Int8Array(size); });
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            grid[r][c] = isDark(minX + (c + 0.5) * stepX, minY + (r + 0.5) * stepY) ? 1 : 0;
+          }
+        }
+        const decoded = decodeBytesFromModules(grid, size);
+        if (decoded) return decoded;
+      }
+    }
+    return null;
+  }
+
   /* -------------------- Codec Compacto de Alvos/Pins AZQR1 -------------------- */
   function encodeTacticalPayload(item) {
     if (!item || typeof item !== "object") return "";
@@ -549,9 +917,9 @@
       camBtn.addEventListener("click", async function () {
         const video = document.getElementById("azQrScanVideo");
         const wrap = document.getElementById("azQrCamWrap");
-        if (!("BarcodeDetector" in global) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           if (global.AzTac && global.AzTac.showToast) {
-            global.AzTac.showToast("Leitor nativo indisponível neste navegador — use Imagem ou Colar.", 3600);
+            global.AzTac.showToast("Câmera indisponível neste ambiente — use Imagem ou Colar.", 3600);
           }
           return;
         }
@@ -562,13 +930,27 @@
             await video.play();
           }
           if (wrap) wrap.style.display = "block";
-          const detector = new global.BarcodeDetector({ formats: ["qr_code"] });
+          const hasNativeDet = ("BarcodeDetector" in global);
+          const detector = hasNativeDet ? new global.BarcodeDetector({ formats: ["qr_code"] }) : null;
+          const offCv = !hasNativeDet ? document.createElement("canvas") : null;
+          const offCtx = offCv ? offCv.getContext("2d", { willReadFrequently: true }) : null;
           scanTimer = setInterval(async function () {
             if (!video || video.readyState < 2) return;
             try {
-              const codes = await detector.detect(video);
-              if (codes && codes.length && codes[0].rawValue) {
-                const res = applyImportedTarget(codes[0].rawValue);
+              let rawVal = "";
+              if (detector) {
+                const codes = await detector.detect(video);
+                if (codes && codes.length && codes[0].rawValue) rawVal = codes[0].rawValue;
+              } else if (offCv && offCtx && video.videoWidth > 0 && video.videoHeight > 0) {
+                const sc = Math.min(1, 560 / Math.max(video.videoWidth, video.videoHeight));
+                offCv.width = Math.max(64, Math.round(video.videoWidth * sc));
+                offCv.height = Math.max(64, Math.round(video.videoHeight * sc));
+                offCtx.drawImage(video, 0, 0, offCv.width, offCv.height);
+                const imgData = offCtx.getImageData(0, 0, offCv.width, offCv.height);
+                rawVal = decodeQrFromImageData(imgData) || "";
+              }
+              if (rawVal) {
+                const res = applyImportedTarget(rawVal);
                 if (res.ok) {
                   stopQrCamera();
                   if (typeof dlg.close === "function") dlg.close();
@@ -587,16 +969,26 @@
       imgInput.addEventListener("change", async function () {
         const file = imgInput.files && imgInput.files[0];
         if (!file) return;
-        if (!("BarcodeDetector" in global)) {
-          if (global.AzTac && global.AzTac.showToast) global.AzTac.showToast("BarcodeDetector ausente — cole o texto AZQR1.", 3200);
-          return;
-        }
         try {
-          const bmp = await createImageBitmap(file);
-          const detector = new global.BarcodeDetector({ formats: ["qr_code"] });
-          const codes = await detector.detect(bmp);
-          if (codes && codes.length && codes[0].rawValue) {
-            const res = applyImportedTarget(codes[0].rawValue);
+          let rawVal = "";
+          if ("BarcodeDetector" in global) {
+            const bmp = await createImageBitmap(file);
+            const detector = new global.BarcodeDetector({ formats: ["qr_code"] });
+            const codes = await detector.detect(bmp);
+            if (codes && codes.length && codes[0].rawValue) rawVal = codes[0].rawValue;
+          }
+          if (!rawVal) {
+            const bmp = await createImageBitmap(file);
+            const cv = document.createElement("canvas");
+            const sc = Math.min(1, 680 / Math.max(bmp.width || 1, bmp.height || 1));
+            cv.width = Math.max(64, Math.round((bmp.width || 256) * sc));
+            cv.height = Math.max(64, Math.round((bmp.height || 256) * sc));
+            const ctx = cv.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+            rawVal = decodeQrFromImageData(ctx.getImageData(0, 0, cv.width, cv.height)) || "";
+          }
+          if (rawVal) {
+            const res = applyImportedTarget(rawVal);
             if (res.ok && typeof dlg.close === "function") dlg.close();
           } else if (global.AzTac && global.AzTac.showToast) {
             global.AzTac.showToast("Nenhum QR detectado na imagem.", 3000, true);
@@ -613,6 +1005,7 @@
   global.AzQrSync = {
     generateQrMatrix: generateQrMatrix,
     renderQrSvg: renderQrSvg,
+    decodeImageData: decodeQrFromImageData,
     encodeTacticalPayload: encodeTacticalPayload,
     parseTacticalPayload: parseTacticalPayload,
     applyImportedTarget: applyImportedTarget,

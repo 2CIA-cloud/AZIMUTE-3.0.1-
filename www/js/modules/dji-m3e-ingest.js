@@ -255,6 +255,9 @@
 
   /* -------------------- Plotagem Tática no MapLibre -------------------- */
   function projectDestPoint(lat, lng, bearingDeg, distMeters) {
+    if (global.AzContracts && typeof global.AzContracts.projectPoint === "function") {
+      return global.AzContracts.projectPoint(lat, lng, bearingDeg, distMeters);
+    }
     const R = 6371000;
     const br = (bearingDeg * Math.PI) / 180;
     const p1 = (lat * Math.PI) / 180;

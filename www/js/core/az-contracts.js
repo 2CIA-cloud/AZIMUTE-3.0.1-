@@ -230,14 +230,53 @@
     };
   }
 
+  const TENANT_PROFILES = Object.freeze({
+    nomad: { id: "nomad", label: "Nômade / Expedição", topicPrefix: "azimute/nomad", appSubtitle: "ORIENTAÇÃO, ROTAS & APH OFFLINE" },
+    patrol: { id: "patrol", label: "Segurança / Patrulha", topicPrefix: "azimute/v3", appSubtitle: "PATRULHA TÁTICA & QTH OFFLINE" },
+    aph: { id: "aph", label: "APH / Resgate", topicPrefix: "azimute/aph", appSubtitle: "PROTOCOLO APH, RCP & HOSPITAIS" },
+    rpas: { id: "rpas", label: "UAS / Drones RPAS", topicPrefix: "azimute/rpas", appSubtitle: "MISSAO AEREA, FOV & PILOT 2" }
+  });
+
+  function normalizeSearchText(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function calcBearingDeg(lat1, lon1, lat2, lon2) {
+    const p1 = (lat1 * Math.PI) / 180;
+    const p2 = (lat2 * Math.PI) / 180;
+    const dl = ((lon2 - lon1) * Math.PI) / 180;
+    const y = Math.sin(dl) * Math.cos(p2);
+    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+  }
+
+  function projectPoint(lat, lng, bearingDeg, distMeters) {
+    const r = 6371000;
+    const br = (bearingDeg * Math.PI) / 180;
+    const p1 = (lat * Math.PI) / 180;
+    const l1 = (lng * Math.PI) / 180;
+    const d = distMeters / r;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(br));
+    const l2 = l1 + Math.atan2(Math.sin(br) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+    return [(l2 * 180) / Math.PI, (p2 * 180) / Math.PI];
+  }
+
   const contractsApi = {
-    version: "3.0.2",
+    version: "3.1.0",
     TOPICS: TOPICS,
     MISSION_MODES: MISSION_MODES,
+    TENANT_PROFILES: TENANT_PROFILES,
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
+    normalizeSearchText: normalizeSearchText,
     haversineMeters: haversineMeters,
+    calcBearingDeg: calcBearingDeg,
+    projectPoint: projectPoint,
     pointToSegmentClosest: pointToSegmentClosest,
     pickHouseNumberFromOverpass: pickHouseNumberFromOverpass,
     resolveStreetFromSegments: resolveStreetFromSegments

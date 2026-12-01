@@ -1,0 +1,151 @@
+<!-- Topo da Sidebar: Título + Botões Visíveis para Recolher e Fechar a Barra Lateral -->
+        <div class="p-2.5 border-b border-pmmg-border flex items-center justify-between gap-1.5 shrink-0 bg-pmmg-black/60">
+            <span class="pc-sb-label text-[10px] font-extrabold uppercase tracking-widest text-pmmg-khaki flex items-center gap-1.5 truncate">
+                <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>Painel PC
+            </span>
+            <div class="flex items-center gap-1 mx-auto sm:mx-0">
+                <button type="button" onclick="togglePcSidebarCollapse()" id="btnTogglePcSidebar" class="px-2 py-1.5 rounded-lg bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/50 text-[10px] font-extrabold flex items-center gap-1 transition-colors cursor-pointer" title="Recolher / Expandir Barra Lateral">
+                    <i data-lucide="panel-left-close" id="iconPcSidebarToggle" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>
+                    <span id="txtPcSidebarToggle" class="pc-sb-label">Recolher</span>
+                </button>
+                <button type="button" onclick="closePcSidebarCompletely()" id="btnClosePcSidebarFull" class="px-2 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-gray-300 hover:text-white border border-pmmg-border text-[10px] font-extrabold flex items-center gap-1 transition-colors cursor-pointer" title="Fechar Barra Lateral Esquerda">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    <span>Fechar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Lista Principal de Seções -->
+        <div class="p-2.5 space-y-1.5 flex-1 text-xs">
+            <!-- 1. Início -->
+            <button type="button" onclick="showView('home')" id="pcsb-btn-home" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-3 transition-all" title="Início">
+                <i data-lucide="home" class="w-4 h-4 shrink-0"></i>
+                <span class="pc-sb-label truncate">Início</span>
+            </button>
+
+            <!-- 2. Unidades (Com Acordeão Expansível de Subpastas: 1ª RPM, 2ª RPM e Especializadas) -->
+            <div class="space-y-1">
+                <div class="flex items-center rounded-xl bg-pmmg-card border border-pmmg-border overflow-hidden transition-all" id="pcsb-group-regioes">
+                    <button type="button" onclick="handlePcSidebarRegioesClick()" id="pcsb-btn-regioes" class="pc-sb-item flex-1 px-3 py-2.5 text-left font-bold text-gray-200 hover:text-white flex items-center gap-3 transition-all" title="Unidades">
+                        <i data-lucide="shield" class="w-4 h-4 text-pmmg-khaki shrink-0"></i>
+                        <span class="pc-sb-label truncate">Unidades</span>
+                    </button>
+                    <button type="button" onclick="togglePcRegioesAccordion(event)" class="pc-sb-chevron px-2.5 py-2.5 text-gray-400 hover:text-pmmg-khaki transition-colors border-l border-pmmg-border/60" title="Expandir / Recolher Subpastas de Unidades">
+                        <i data-lucide="chevron-down" id="pcsb-regioes-arrow" class="w-4 h-4 transition-transform duration-200"></i>
+                    </button>
+                </div>
+
+                <!-- Subpastas Expansíveis (Acordeão) dentro de Unidades -->
+                <div id="pcsb-regioes-subfolders" class="pc-sb-sub pl-3 pr-1 py-1 space-y-1 border-l-2 border-pmmg-khaki/40 ml-3.5">
+                    <!-- Subpasta 1: 1ª RPM -->
+                    <div class="space-y-1">
+                        <div class="flex items-center rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/60 transition-all">
+                            <button type="button" onclick="showView('rpm1')" id="pcsb-sub-rpm1" class="flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate">
+                                <i data-lucide="folder" class="w-3.5 h-3.5 text-pmmg-khaki shrink-0"></i>
+                                <span class="truncate">1ª RPM (Capital)</span>
+                            </button>
+                            <button type="button" onclick="togglePcSubfolderUnits('rpm1', event)" class="px-2 py-2 text-gray-400 hover:text-white" title="Listar Batalhões da 1ª RPM">
+                                <i data-lucide="chevron-right" id="pcsb-arrow-rpm1" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+                            </button>
+                        </div>
+                        <div id="pcsb-units-rpm1" class="hidden pl-3 space-y-0.5 border-l border-pmmg-border ml-2 text-[11px]">
+                            <button type="button" onclick="openBattalionPlaceholder('1º BPM', 'Belo Horizonte', 'Praça Floriano Peixoto, s/n - Santa Efigênia')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 1º BPM (Sta. Efigênia)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('5º BPM', 'Belo Horizonte', 'Avenida Amazonas, 6455 - Gameleira')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 5º BPM (Gameleira)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('13º BPM', 'Belo Horizonte', 'Avenida Dr. Cristiano Guimarães, 2300 - Planalto')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 13º BPM (Planalto)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('16º BPM', 'Belo Horizonte', 'Rua Tenente Vitorino, 71 - Santa Tereza')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 16º BPM (Sta. Tereza)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('22º BPM', 'Belo Horizonte', 'Avenida Arthur Bernardes, 1337 - Santa Lúcia')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 22º BPM (Sta. Lúcia)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('34º BPM', 'Belo Horizonte', 'Avenida Américo Vespúcio, 2391 - Caiçara')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 34º BPM (Caiçara)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('41º BPM', 'Belo Horizonte', 'Avenida Afonso Vaz de Melo, 650 - Barreiro')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 41º BPM (Barreiro)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('49º BPM', 'Belo Horizonte', 'Avenida Érico Veríssimo, 561 - Venda Nova')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 49º BPM (Venda Nova)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('BPRTRAN', 'Belo Horizonte', 'Avenida Amazonas, 6227 - Gameleira')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-pmmg-gold hover:underline truncate">• BPTran (Trânsito)</button>
+                        </div>
+                    </div>
+
+                    <!-- Subpasta 2: 2ª RPM -->
+                    <div class="space-y-1">
+                        <div class="flex items-center rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-gold/60 transition-all">
+                            <button type="button" onclick="showView('rpm2')" id="pcsb-sub-rpm2" class="flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-gold flex items-center gap-2 truncate">
+                                <i data-lucide="folder" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>
+                                <span class="truncate">2ª RPM (RMBH)</span>
+                            </button>
+                            <button type="button" onclick="togglePcSubfolderUnits('rpm2', event)" class="px-2 py-2 text-gray-400 hover:text-white" title="Listar Batalhões da 2ª RPM">
+                                <i data-lucide="chevron-right" id="pcsb-arrow-rpm2" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+                            </button>
+                        </div>
+                        <div id="pcsb-units-rpm2" class="hidden pl-3 space-y-0.5 border-l border-pmmg-gold/40 ml-2 text-[11px]">
+                            <button type="button" onclick="showView('18bpm')" class="w-full text-left px-2 py-1 rounded bg-pmmg-khaki/15 text-pmmg-khaki font-extrabold hover:bg-pmmg-khaki hover:text-pmmg-black truncate">18º BPM (Contagem)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('33º BPM', 'Betim', 'Rua Conceição Rosa Lima, 455 - Angola, Betim/MG')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 33º BPM (Betim)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('39º BPM', 'Contagem', 'Rua Tiradentes, 2750 - Industrial, Contagem/MG')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 39º BPM (Contagem)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('40º BPM', 'Ribeirão das Neves', 'Rodovia LMG-806, KM 04 - Fazenda Castro, Ribeirão das Neves/MG')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 40º BPM (R. das Neves)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('48º BPM', 'Ibirité', 'Avenida Marechal Hermes, 228 - Durval de Barros, Ibirité/MG')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 48º BPM (Ibirité)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('66º BPM', 'Betim', 'Rua Barão do Rio Branco, 235 - Centro, Betim/MG')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 66º BPM (Betim)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('6ª Cia PM Ind', 'Brumadinho', 'Sediada em Brumadinho (Atende Brumadinho, Mário Campos e Sarzedo)')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 6ª Cia Ind (Brumadinho)</button>
+                            <button type="button" onclick="openBattalionPlaceholder('7ª Cia PM Ind', 'Igarapé', 'Sediada em Igarapé (Atende Igarapé, São Joaquim de Bicas, Juatuba, Itatiaiuçu, Mateus Leme)')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 7ª Cia Ind (Igarapé)</button>
+                        </div>
+                    </div>
+
+                    <!-- Subpasta 3: Especializadas -->
+                    <button type="button" onclick="showView('especializadas')" id="pcsb-sub-especializadas" class="w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all">
+                        <i data-lucide="folder" class="w-3.5 h-3.5 text-pmmg-khaki shrink-0"></i>
+                        <span class="truncate">Especializadas</span>
+                    </button>
+
+                    <!-- Subpasta 4: Estádios (movido para dentro de Unidades) -->
+                    <button type="button" onclick="showView('estadios')" id="pcsb-sub-estadios" class="w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all">
+                        <i data-lucide="trophy" class="w-3.5 h-3.5 text-pmmg-khaki shrink-0"></i>
+                        <span class="truncate">Estádios • BH</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2B. NEXO (COPILOTO INTELIGENTE & VOZ) -->
+            <button type="button" onclick="showView('nexo')" id="pcsb-btn-nexo" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="NEXO • Copiloto">
+                <i data-lucide="cpu" class="w-4 h-4 shrink-0 text-pmmg-gold"></i>
+                <span class="pc-sb-label truncate">NEXO</span>
+            </button>
+
+            <!-- 3. APH/SAÚDE -->
+            <button type="button" onclick="showView('saude')" id="pcsb-btn-saude" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="APH">
+                <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                <span class="pc-sb-label truncate">APH</span>
+            </button>
+
+            <!-- 4. Drones / RPAS -->
+            <button type="button" onclick="showView('rpas')" id="pcsb-btn-rpas" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Drones / RPAS">
+                <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0">
+                    <rect x="9" y="9" width="6" height="6" rx="1"/>
+                    <path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/>
+                    <circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/>
+                </svg>
+                <span class="pc-sb-label truncate">Drones</span>
+            </button>
+
+            <!-- 5. Recursos -->
+            <button type="button" onclick="showView('atalhos')" id="pcsb-btn-atalhos" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Funções">
+                <i data-lucide="folder" class="w-4 h-4 shrink-0"></i>
+                <span class="pc-sb-label truncate">Funções</span>
+            </button>
+
+            <!-- 6. Mapa -->
+            <button type="button" onclick="showView('gps')" id="pcsb-btn-gps" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Mapa">
+                <i data-lucide="locate-fixed" class="w-4 h-4 shrink-0"></i>
+                <span class="pc-sb-label truncate">Mapa</span>
+            </button>
+
+            <!-- 8. Configurações -->
+            <button type="button" onclick="showView('configuracoes')" id="pcsb-btn-configuracoes" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="Ajustes">
+                <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
+                <span class="pc-sb-label truncate">Ajustes</span>
+            </button>
+        </div>
+
+        <!-- Rodapé Compacto da Sidebar PC -->
+        <div class="p-3 border-t border-pmmg-border bg-pmmg-black/60 flex items-center justify-between gap-2 shrink-0">
+            <div class="pc-sb-footer-text min-w-0">
+                <span class="text-[9px] uppercase font-bold text-gray-500 block">Unidade em Foco</span>
+                <strong id="pcSidebarActiveUnit" class="text-xs font-mono text-pmmg-khaki truncate block">Painel Geral</strong>
+            </div>
+            <button type="button" onclick="toggleQCodeModal()" class="p-2 rounded-lg bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border shrink-0" title="Abrir Códigos Q & Alfabeto Fonético">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+            </button>
+        </div>
