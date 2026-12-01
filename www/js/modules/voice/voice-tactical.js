@@ -16,7 +16,72 @@
   const CLONE_SAMPLE_IDB_KEY = "az_voice_clone_sample_v1";
   const DEFAULT_VOICE_CLOUD_ENDPOINT = "https://2cia-azimute-nexo-voice.hf.space/tts";
   const LOCAL_VOICE_CLONE_ENDPOINT = "http://127.0.0.1:7860/tts";
+  const LOCAL_VOICE_HEALTH_ENDPOINT = "http://127.0.0.1:7860/health";
   const endpointBackoffMap = Object.create(null);
+  let localHealthCache = { checkedAt: 0, healthy: false };
+
+  function isDesktopBrowser() {
+    const ua = (global.navigator && global.navigator.userAgent) || "";
+    return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  }
+
+  async function probeLocalVoiceHealth() {
+    const now = Date.now();
+    if (localHealthCache.checkedAt && now - localHealthCache.checkedAt < 90000) {
+      return localHealthCache.healthy;
+    }
+    if (typeof global.fetch !== "function" || !isDesktopBrowser()) {
+      localHealthCache = { checkedAt: now, healthy: false };
+      return false;
+    }
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 500) : null;
+    try {
+      const res = await global.fetch(LOCAL_VOICE_HEALTH_ENDPOINT, {
+        method: "GET",
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      let ok = false;
+      if (res && res.ok) {
+        if (typeof res.json === "function") {
+          const j = await res.json().catch(function () { return null; });
+          ok = !!(j && j.ok === true && (!j.engine || /MOSS|NEXO|TTS/i.test(String(j.engine))));
+        } else {
+          ok = true;
+        }
+      }
+      localHealthCache = { checkedAt: Date.now(), healthy: ok };
+      return ok;
+    } catch (_) {
+      localHealthCache = { checkedAt: Date.now(), healthy: false };
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function computeDynamicSpeechBlockLimit() {
+    const cfg = loadCloneConfig();
+    const host = (global.location && global.location.hostname) || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const aiProvider = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+      ? global.AzNexoAi.getActiveVoiceProvider()
+      : "none";
+    const isCloudAiVoice = aiProvider === "gemini_tts" || aiProvider === "openai_tts" || aiProvider === "elevenlabs";
+    if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
+      return 210;
+    }
+    if (cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
+      const localUp = await probeLocalVoiceHealth();
+      if (localUp) return 210;
+      if (isCloudAiVoice) return 1500;
+      return 210;
+    }
+    if (Date.now() < (endpointBackoffMap[cfg.endpointUrl] || 0) && isCloudAiVoice) {
+      return 1500;
+    }
+    return 210;
+  }
 
   function loadCloneConfig() {
     const def = {
@@ -54,6 +119,7 @@
     const merged = Object.assign(loadCloneConfig(), patch);
     if (!merged.endpointUrl) merged.endpointUrl = DEFAULT_VOICE_CLOUD_ENDPOINT;
     Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
+    localHealthCache = { checkedAt: 0, healthy: false };
     try {
       if (global.localStorage) {
         global.localStorage.setItem(CLONE_CFG_KEY, JSON.stringify(merged));
@@ -162,7 +228,7 @@
       return null;
     }
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
     try {
       const headers = { "Content-Type": "application/json" };
       if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
@@ -235,6 +301,8 @@
       const sampleRec = await getSavedVoiceSample();
       const endpoints = [];
       if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
+        endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
+      } else if (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth()) {
         endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
       }
       if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
@@ -400,7 +468,8 @@
     const cfg = loadCloneConfig();
     const spokenInput = String(rawText).trim().replace(/\boperador\b/gi, "senhor");
     const text = jarvisController.toNatoPhonetic(spokenInput);
-    const blocks = buildSpeechBlocks(text, 240);
+    const blockLimit = await computeDynamicSpeechBlockLimit();
+    const blocks = buildSpeechBlocks(text, blockLimit);
     if (!blocks.length) return false;
 
     jarvisController.stop(true);

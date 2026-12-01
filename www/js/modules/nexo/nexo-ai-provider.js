@@ -144,6 +144,51 @@
     return new Blob([arr], { type: mime });
   }
 
+  function base64ToUint8Array(b64) {
+    const clean = String(b64 || "").replace(/\s+/g, "");
+    const bin = typeof global.atob === "function" ? global.atob(clean) : "";
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function inlineAudioToPlayableBlob(base64Data, mimeType) {
+    const rawBytes = base64ToUint8Array(base64Data);
+    if (!rawBytes.length) return null;
+    const mimeLower = String(mimeType || "audio/wav").toLowerCase();
+    // Se ja contiver cabecalho RIFF/ID3/Ogg ou MP3/OGG/AAC, encapsula direto
+    const hasRiffHeader = rawBytes.length >= 12 &&
+      rawBytes[0] === 0x52 && rawBytes[1] === 0x49 && rawBytes[2] === 0x46 && rawBytes[3] === 0x46;
+    if (hasRiffHeader || /mpeg|mp3|ogg|opus|webm|aac|flac/.test(mimeLower)) {
+      return new Blob([rawBytes], { type: mimeLower || "audio/wav" });
+    }
+    // Gemini TTS retorna audio/L16;codec=pcm;rate=24000 sem cabecalho WAV (o <audio> exige RIFF/WAV)
+    const rateMatch = mimeLower.match(/rate=(\d+)/);
+    const chMatch = mimeLower.match(/channels=(\d+)/);
+    const sampleRate = rateMatch ? Math.max(8000, parseInt(rateMatch[1], 10)) : 24000;
+    const numChannels = chMatch ? Math.max(1, parseInt(chMatch[1], 10)) : 1;
+    const wavBuf = new ArrayBuffer(44 + rawBytes.length);
+    const dv = new DataView(wavBuf);
+    const writeStr = function (off, str) {
+      for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, "RIFF");
+    dv.setUint32(4, 36 + rawBytes.length, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);
+    dv.setUint16(22, numChannels, true);
+    dv.setUint32(24, sampleRate, true);
+    dv.setUint32(28, sampleRate * numChannels * 2, true);
+    dv.setUint16(32, numChannels * 2, true);
+    dv.setUint16(34, 16, true);
+    writeStr(36, "data");
+    dv.setUint32(40, rawBytes.length, true);
+    new Uint8Array(wavBuf, 44).set(rawBytes);
+    return new Blob([wavBuf], { type: "audio/wav" });
+  }
+
   async function cloneVoiceInElevenLabs(sampleDataUrl, sampleName) {
     const cfg = loadConfig();
     if (!cfg.elevenKey) {
@@ -247,10 +292,10 @@
     }
 
     if (cfg.geminiKey) {
-      const ttsModels = ["gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+      const ttsModels = ["gemini-2.5-flash-preview-tts"];
       for (let ti = 0; ti < ttsModels.length; ti++) {
         const ctrl3 = typeof global.AbortController === "function" ? new global.AbortController() : null;
-        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 9500) : null;
+        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 40000) : null;
         try {
           const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + ttsModels[ti] + ":generateContent", {
             method: "POST",
@@ -276,7 +321,7 @@
             const j = await resp.json().catch(function () { return {}; });
             const inl = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].inlineData;
             if (inl && inl.data) {
-              const blob = dataUrlToBlob("data:" + (inl.mimeType || "audio/wav") + ";base64," + inl.data);
+              const blob = inlineAudioToPlayableBlob(inl.data, inl.mimeType || "audio/wav");
               if (blob && blob.size > 256) return { url: URL.createObjectURL(blob), blob: blob, engine: "gemini_tts" };
             }
           }
@@ -343,7 +388,7 @@
       "- Trate o usuario sempre por 'senhor' (nunca use 'operador'). Saudacao atual: " + greeting,
       "- Seja proativo e resolutivo: NUNCA encaminhe o usuario passivamente dizendo 'abra a tela tal'. Use os dados ja coletados abaixo para entregar o briefing operacional pronto.",
       "- Adote formulacoes naturais quando fizer sentido: 'Permita-me...', 'Sugiro que...', 'Deseja que eu...', 'O que acha de...', 'Poderiamos...'.",
-      "- Escreva texto limpo em portugues brasileiro, bem pontuado para leitura em voz natural, SEM emojis, SEM asteriscos markdown excesivos.",
+      "- Escreva texto limpo em portugues brasileiro, direto e fluido (prefira 2 a 4 frases objetivas, exceto quando o senhor pedir detalhes), bem pontuado para leitura em voz natural, SEM emojis, SEM asteriscos markdown excesivos.",
       "- Quando houver dados de rota, clima, unidades/batalhoes, hospitais ou web abaixo, apresente-os objetivamente e pergunte se deseja gerar a rota direto no Google Maps, Waze, Mapa interno ou AZIMUTE (e se deseja preparar a base offline para a missao).",
       "Contexto atual:",
       "- Localizacao atual: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),

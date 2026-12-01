@@ -915,16 +915,23 @@ await sandbox.AzVoiceTactical.clearVoiceProfile();
 const clearedSample = await sandbox.AzVoiceTactical.getSavedVoiceSample();
 assert(!clearedSample || clearedSample.cleared === true || !clearedSample.dataUrl, 'Cleared voice profile must remove audio data');
 
-// 20) Free Gemini TTS fallback + localhost voice clone server priority
+// 20) Free Gemini TTS fallback (PCM L16->WAV) + single-block AI voice + localhost voice clone priority
 sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8VoiceTtsTest', openaiKey: '', elevenKey: '', elevenVoiceId: '' });
 assert.strictEqual(sandbox.AzNexoAi.getActiveVoiceProvider(), 'gemini_tts');
+let gemTtsFetchCalls = 0;
+const capturedTtsBlobs = [];
+sandbox.URL = {
+  createObjectURL: (b) => { capturedTtsBlobs.push(b); return URL.createObjectURL(b); },
+  revokeObjectURL: (u) => URL.revokeObjectURL(u)
+};
 sandbox.fetch = async (url) => {
-  if (String(url).includes('gemini-3.8-flash-lite-tts:generateContent')) {
+  if (String(url).includes('gemini-2.5-flash-preview-tts:generateContent')) {
+    gemTtsFetchCalls += 1;
     return {
       ok: true,
       json: async () => ({
         candidates: [{
-          content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.alloc(400, 1).toString('base64') } }] }
+          content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: Buffer.alloc(400, 1).toString('base64') } }] }
         }]
       })
     };
@@ -933,6 +940,29 @@ sandbox.fetch = async (url) => {
 };
 const gemTtsAudio = await sandbox.AzNexoAi.synthesizeNeuralSentenceBlobUrl('QTH confirmado.', {});
 assert(gemTtsAudio && gemTtsAudio.engine === 'gemini_tts' && gemTtsAudio.url);
+assert(capturedTtsBlobs.length === 1 && capturedTtsBlobs[0].type === 'audio/wav', 'Gemini raw L16 PCM must be wrapped into audio/wav');
+const wavBytes = new Uint8Array(await capturedTtsBlobs[0].arrayBuffer());
+assert.strictEqual(String.fromCharCode(wavBytes[0], wavBytes[1], wavBytes[2], wavBytes[3]), 'RIFF');
+assert.strictEqual(String.fromCharCode(wavBytes[8], wavBytes[9], wavBytes[10], wavBytes[11]), 'WAVE');
+assert.strictEqual(wavBytes.byteLength, 44 + 400, 'RIFF/WAVE header (44B) + PCM payload must match exact size');
+
+// Long reply (~398 chars) with active Gemini TTS must synthesize as a single coherent block (no multi-request 429 burst)
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
+gemTtsFetchCalls = 0;
+spokenTexts.length = 0;
+let gemPlayCount = 0;
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.play = () => { gemPlayCount += 1; setTimeout(() => { if (this.onended) this.onended(); }, 0); return Promise.resolve(); };
+  this.pause = () => {};
+};
+const longGeminiReply = 'Bom dia, senhor. Sistemas ativos no vale do aco. Permita-me confirmar o corredor principal pela BR-381 com trezentos e vinte quilometros e cinco unidades de apoio prontas para despacho imediato. Sugiro seguir pela faixa leste e manter acompanhamento meteorologico no percurso completo. Deseja que eu inicie a rota agora mesmo no seu navegador principal?';
+await sandbox.AzVoiceTactical.speakDynamic(longGeminiReply);
+assert.strictEqual(gemTtsFetchCalls, 1, 'Gemini TTS must keep long reply in 1 single API call instead of slicing into multi-call bursts');
+assert.strictEqual(gemPlayCount, 1);
+assert.strictEqual(spokenTexts.length, 0, 'Long Gemini TTS reply must never drop into robotic speechSynthesis');
+sandbox.URL = URL;
 
 // When hosted on localhost/127.0.0.1, AzVoiceTactical must prefer local MOSS voice clone endpoint :7860
 sandbox.location = { hostname: '127.0.0.1' };
@@ -955,6 +985,48 @@ await sandbox.AzVoiceTactical.speakDynamic('Sistema NEXO conectado.');
 assert.strictEqual(hitLocal7860, true, 'On localhost/127.0.0.1, fixed voice clone server :7860 must run first');
 delete sandbox.Audio;
 delete sandbox.location;
+
+// On hosted desktop HTTPS (e.g. GitHub Pages), probe 127.0.0.1:7860/health and use local cloned server when online; mobile skips loopback probe
+sandbox.location = { hostname: '2cia-cloud.github.io' };
+const savedUaLocalProbe = sandbox.navigator.userAgent;
+sandbox.navigator.userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
+let probedDesktopHealth = false;
+let hitDesktopLocal7860 = false;
+sandbox.fetch = async (url) => {
+  if (String(url) === 'http://127.0.0.1:7860/health') {
+    probedDesktopHealth = true;
+    return { ok: true, json: async () => ({ ok: true, engine: 'MOSS-TTS-Nano-100M-ONNX' }) };
+  }
+  if (String(url) === 'http://127.0.0.1:7860/tts') {
+    hitDesktopLocal7860 = true;
+    return { ok: true, blob: async () => new Blob([new Uint8Array(600).fill(6)], { type: 'audio/wav' }) };
+  }
+  return { ok: false, status: 404 };
+};
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.play = () => { setTimeout(() => { if (this.onended) this.onended(); }, 0); return Promise.resolve(); };
+  this.pause = () => {};
+};
+await sandbox.AzVoiceTactical.speakDynamic('Desktop PWA conectado.');
+assert.strictEqual(probedDesktopHealth, true, 'Desktop browser on GitHub Pages must probe local 127.0.0.1:7860/health');
+assert.strictEqual(hitDesktopLocal7860, true, 'Desktop browser must route to local MOSS clone server when /health is ok');
+
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)';
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
+let probedMobileHealth = false;
+sandbox.fetch = async (url) => {
+  if (String(url) === 'http://127.0.0.1:7860/health') probedMobileHealth = true;
+  return { ok: false, status: 404 };
+};
+await sandbox.AzVoiceTactical.speakDynamic('Teste mobile.');
+assert.strictEqual(probedMobileHealth, false, 'Mobile browsers must skip desktop loopback /health probe');
+sandbox.navigator.userAgent = savedUaLocalProbe;
+delete sandbox.Audio;
+delete sandbox.location;
+
 sandbox.AzNexoAi.saveConfig({ geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
 // 21) Proactive JARVIS NEXO Mission Skill, Greeting by time of day, Direct Multi-App Routing & Follow-ups

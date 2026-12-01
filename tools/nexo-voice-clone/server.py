@@ -29,8 +29,7 @@ except Exception:
     pass
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
@@ -38,8 +37,8 @@ BASE_DIR = Path(__file__).resolve().parent
 ENGINE_DIR = BASE_DIR / "engine"
 MODELS_DIR = BASE_DIR / "models"
 PROMPT_CACHE_WAV = BASE_DIR / "voz_base_prompt.wav"
-CPU_THREADS = int(os.environ.get("NEXO_TTS_THREADS", str(min(4, max(1, (os.cpu_count() or 4))))))
-MAX_NEW_FRAMES = int(os.environ.get("NEXO_TTS_MAX_FRAMES", "420"))
+CPU_THREADS = int(os.environ.get("NEXO_TTS_THREADS", str(min(6, max(1, (os.cpu_count() or 4))))))
+MAX_NEW_FRAMES = int(os.environ.get("NEXO_TTS_MAX_FRAMES", "320"))
 
 CANDIDATE_SAMPLES = [
     BASE_DIR / "voz_base.mp3",
@@ -151,19 +150,21 @@ else:
 
 
 app = FastAPI(title="AZIMUTE NEXO VOICE (MOSS-TTS-Nano ONNX)")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 
 @app.middleware("http")
-async def add_pna_header(request, call_next):
-    resp = await call_next(request)
+async def cors_and_pna_middleware(request: Request, call_next):
+    if request.method == "OPTIONS":
+        resp = Response(status_code=204)
+    else:
+        resp = await call_next(request)
+    req_hdrs = request.headers.get("access-control-request-headers", "*")
+    resp.headers["Access-Control-Allow-Origin"] = request.headers.get("origin") or "*"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Access-Control-Allow-Headers"] = req_hdrs or "*"
     resp.headers["Access-Control-Allow-Private-Network"] = "true"
+    resp.headers["Access-Control-Max-Age"] = "86400"
+    resp.headers["Vary"] = "Origin"
     return resp
 
 
@@ -299,10 +300,10 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
             enable_normalize_tts_text=True,
         )
         prepared_text = str(prepared["text"])
-        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=75)
+        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=55)
         waveforms: list[np.ndarray] = []
         for idx, chunk_text in enumerate(chunks):
-            est_frames = min(MAX_NEW_FRAMES, max(95, int(len(chunk_text.split()) * 22 + 65)))
+            est_frames = min(MAX_NEW_FRAMES, max(75, int(len(chunk_text.split()) * 11 + 45)))
             gen_def["max_new_frames"] = est_frames
             chunk_res = TTS_RUNTIME.synthesize_single_chunk(
                 text=chunk_text,
