@@ -20,6 +20,7 @@
   const LOCAL_VOICE_HEALTH_ENDPOINT = "http://127.0.0.1:7860/health";
   const endpointBackoffMap = Object.create(null);
   const streamUnsupportedMap = Object.create(null);
+  const endpointHealthCache = Object.create(null);
   let localHealthCache = { checkedAt: 0, healthy: false };
 
   function isDesktopBrowser() {
@@ -27,19 +28,34 @@
     return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
   }
 
-  async function probeLocalVoiceHealth() {
+  function resolveHealthUrl(ep) {
+    const clean = String(ep || "").trim();
+    if (!clean) return "";
+    if (/\/health\/?$/i.test(clean)) return clean;
+    if (/\/tts\/stream\/?$/i.test(clean)) return clean.replace(/\/tts\/stream\/?$/i, "/health");
+    if (/\/tts\/?$/i.test(clean)) return clean.replace(/\/tts\/?$/i, "/health");
+    return clean.replace(/\/+$/, "") + "/health";
+  }
+
+  async function probeEndpointHealth(ep, timeoutMs) {
+    const cleanEp = String(ep || "").trim();
+    if (!cleanEp || typeof global.fetch !== "function") return false;
     const now = Date.now();
-    if (localHealthCache.checkedAt && now - localHealthCache.checkedAt < 90000) {
-      return localHealthCache.healthy;
+    const cached = endpointHealthCache[cleanEp];
+    if (cached && now - cached.checkedAt < 75000) {
+      return cached.ok;
     }
-    if (typeof global.fetch !== "function" || !isDesktopBrowser()) {
-      localHealthCache = { checkedAt: now, healthy: false };
+    const isLocalLoop = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(cleanEp);
+    if (!isLocalLoop && global.navigator && global.navigator.onLine === false) {
       return false;
     }
+    const healthUrl = resolveHealthUrl(cleanEp);
+    if (!healthUrl) return false;
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 500) : null;
+    const waitMs = Number(timeoutMs) || (isLocalLoop ? 450 : 2200);
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, waitMs) : null;
     try {
-      const res = await global.fetch(LOCAL_VOICE_HEALTH_ENDPOINT, {
+      const res = await global.fetch(healthUrl, {
         method: "GET",
         signal: ctrl ? ctrl.signal : undefined
       });
@@ -52,13 +68,52 @@
           ok = true;
         }
       }
-      localHealthCache = { checkedAt: Date.now(), healthy: ok };
+      endpointHealthCache[cleanEp] = { checkedAt: Date.now(), ok: ok };
+      if (cleanEp === LOCAL_VOICE_CLONE_ENDPOINT) {
+        localHealthCache = { checkedAt: endpointHealthCache[cleanEp].checkedAt, healthy: ok };
+      }
       return ok;
     } catch (_) {
-      localHealthCache = { checkedAt: Date.now(), healthy: false };
+      endpointHealthCache[cleanEp] = { checkedAt: Date.now(), ok: false };
+      if (cleanEp === LOCAL_VOICE_CLONE_ENDPOINT) {
+        localHealthCache = { checkedAt: endpointHealthCache[cleanEp].checkedAt, healthy: false };
+      }
       return false;
     } finally {
       if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function probeLocalVoiceHealth() {
+    const now = Date.now();
+    if (localHealthCache.checkedAt && now - localHealthCache.checkedAt < 90000) {
+      return localHealthCache.healthy;
+    }
+    if (typeof global.fetch !== "function" || !isDesktopBrowser()) {
+      localHealthCache = { checkedAt: now, healthy: false };
+      return false;
+    }
+    return probeEndpointHealth(LOCAL_VOICE_CLONE_ENDPOINT, 500);
+  }
+
+  function warmUpVoiceEndpoint(force) {
+    try {
+      const cfg = loadCloneConfig();
+      if (!cfg || !cfg.enabled) return Promise.resolve(false);
+      if (force) {
+        if (cfg.endpointUrl) delete endpointHealthCache[cfg.endpointUrl];
+        localHealthCache = { checkedAt: 0, healthy: false };
+      }
+      const jobs = [];
+      if (isDesktopBrowser()) {
+        jobs.push(probeLocalVoiceHealth().catch(function () { return false; }));
+      }
+      if (cfg.endpointUrl && (!global.navigator || global.navigator.onLine !== false)) {
+        jobs.push(probeEndpointHealth(cfg.endpointUrl, 2200).catch(function () { return false; }));
+      }
+      return jobs.length ? Promise.all(jobs).then(function (arr) { return arr.some(Boolean); }) : Promise.resolve(false);
+    } catch (_) {
+      return Promise.resolve(false);
     }
   }
 
@@ -67,12 +122,12 @@
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "none";
     if (aiProvider === "gemini_tts") {
-      return { firstLimit: 110, restLimit: 240 };
+      return { firstLimit: 68, restLimit: 340 };
     }
     if (aiProvider === "openai_tts" || aiProvider === "elevenlabs") {
-      return { firstLimit: 95, restLimit: 220 };
+      return { firstLimit: 62, restLimit: 320 };
     }
-    return { firstLimit: 90, restLimit: 190 };
+    return { firstLimit: 58, restLimit: 280 };
   }
 
   function loadCloneConfig() {
@@ -81,8 +136,8 @@
       endpointUrl: DEFAULT_VOICE_CLOUD_ENDPOINT,
       token: "",
       sampleName: "AUDIO JARVIS 21 FALAS.mp3",
-      pitch: 0.9,
-      rate: 0.98,
+      pitch: 0.84,
+      rate: 1.0,
       autoReplyNexo: true
     };
     try {
@@ -221,7 +276,7 @@
     }
     const isDefaultCloud = ep === DEFAULT_VOICE_CLOUD_ENDPOINT;
     const isLocalLoop = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(ep);
-    const reqTimeoutMs = isDefaultCloud ? 12000 : (isLocalLoop ? 22000 : 12000);
+    const reqTimeoutMs = isDefaultCloud ? 6000 : (isLocalLoop ? 18000 : 8500);
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
     const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, reqTimeoutMs) : null;
     try {
@@ -305,10 +360,11 @@
         const blob = new Blob([bytes], { type: "audio/wav" });
         const url = URL.createObjectURL(blob);
         activeUrls.push(url);
+        const preloadedAud = preloadAudioElement(url);
         playChain = playChain.then(function () {
           if (!canKeepSpeaking()) return false;
           playedCount += 1;
-          return playAudioUrl(url);
+          return playAudioUrl(url, preloadedAud);
         });
       };
 
@@ -436,13 +492,28 @@
     return res ? res.url : null;
   }
 
-  function playAudioUrl(url) {
+  function preloadAudioElement(url) {
+    if (!url || typeof Audio !== "function") return null;
+    try {
+      const aud = new Audio(url);
+      aud.preload = "auto";
+      if (typeof aud.load === "function") {
+        try { aud.load(); } catch (_) {}
+      }
+      return aud;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playAudioUrl(url, preloadedAud) {
     return new Promise(function (resolve) {
       try {
-        const aud = new Audio(url);
+        const aud = preloadedAud || new Audio(url);
+        if (!aud.src) aud.src = url;
         jarvisController._activeAudio = aud;
         aud.onended = function () {
-          if (url.startsWith("blob:")) try { URL.revokeObjectURL(url); } catch (_) {}
+          if (url && url.startsWith("blob:")) try { URL.revokeObjectURL(url); } catch (_) {}
           resolve(true);
         };
         aud.onerror = function () { resolve(false); };
@@ -474,8 +545,8 @@
           || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /daniel|felipe|google/i.test(v.name); })
           || ttsVoices.find(function (v) { return /pt/i.test(v.lang); });
         if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-        u.rate = Number(cfg && cfg.rate) || 0.98;
-        u.pitch = Number(cfg && cfg.pitch) || 0.9;
+        u.rate = Number(cfg && cfg.rate) || 1.0;
+        u.pitch = Number(cfg && cfg.pitch) || 0.84;
         u.onend = resolve;
         u.onerror = resolve;
         try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
@@ -588,10 +659,26 @@
 
   let activeSpeechSeq = 0;
 
+  function normalizeDryTacticalCadence(rawText) {
+    let s = String(rawText || "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+      .replace(/[*_`~#>]/g, " ")
+      .replace(/\b(?:operador|senhor)\b/gi, "")
+      .replace(/^(?:\s*(?:com certeza|claro|perfeito|maravilha|excelente|otimo|ótimo|combinado|sem problemas)[,!.:;\s]+)+/i, "")
+      .replace(/!+/g, ".")
+      .replace(/\.{2,}/g, ".")
+      .replace(/\s*:\s*/g, ". ")
+      .replace(/\s+([,.;?])/g, "$1")
+      .replace(/\.\s*\./g, ".")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return s;
+  }
+
   async function speakDynamic(rawText, opts) {
     if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) return false;
     const cfg = loadCloneConfig();
-    const spokenInput = String(rawText).trim().replace(/\b(?:operador|senhor)\b/gi, "").replace(/\s{2,}/g, " ").trim();
+    const spokenInput = normalizeDryTacticalCadence(rawText);
     const text = jarvisController.toNatoPhonetic(spokenInput);
 
     jarvisController.stop(true);
@@ -599,6 +686,7 @@
     jarvisController._pauseSecondarySounds();
     jarvisController._isSpeaking = true;
 
+    warmUpVoiceEndpoint(false);
     const blockLimits = await computeDynamicSpeechBlockLimit();
     if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
       return false;
@@ -631,10 +719,15 @@
         const prefersLocalCloneStream = blocks.length > 1 && ((isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
           (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth()))
           && aiVoiceEng !== "elevenlabs";
+        const warmedCloudHealth = cfg.endpointUrl && endpointHealthCache[cfg.endpointUrl];
+        const prefersWarmCloudStream = !prefersLocalCloneStream && blocks.length > 1 &&
+          warmedCloudHealth && warmedCloudHealth.ok === true &&
+          aiVoiceEng !== "elevenlabs" && aiVoiceEng !== "gemini_tts" && aiVoiceEng !== "openai_tts";
 
-        if (prefersLocalCloneStream) {
+        if (prefersLocalCloneStream || prefersWarmCloudStream) {
           const sampleRec = await getSavedVoiceSample();
-          const streamedOk = await tryStreamLocalCloneSpeech(LOCAL_VOICE_CLONE_ENDPOINT, text, cfg, sampleRec, canKeepSpeaking, activeUrls);
+          const streamTarget = prefersLocalCloneStream ? LOCAL_VOICE_CLONE_ENDPOINT : cfg.endpointUrl;
+          const streamedOk = await tryStreamLocalCloneSpeech(streamTarget, text, cfg, sampleRec, canKeepSpeaking, activeUrls);
           if (streamedOk) return true;
         }
         if (!canKeepSpeaking()) return false;
@@ -647,40 +740,65 @@
         if (firstRes && firstRes.url) {
           activeUrls.push(firstRes.url);
           const lockedEngine = firstRes.engine || "clone_endpoint";
-          // Pipeline paralelo limitado a 2 por vez mantendo o MESMO timbre neural em toda a resposta
-          const prebufferPromises = [];
-          const runPrebuffer = async function () {
-            for (let i = 1; i < blocks.length; i += 2) {
-              if (!canKeepSpeaking()) break;
-              const p1 = prebufferPromises[i - 1];
-              const p2 = i + 1 < blocks.length ? prebufferPromises[i] : null;
-              await Promise.all([p1, p2].filter(Boolean));
-            }
-          };
-          for (let i = 1; i < blocks.length; i++) {
-            const blkText = blocks[i];
-            prebufferPromises.push((async function () {
-              if (!canKeepSpeaking()) return null;
-              let nxt = await fetchNeuralBlockWithEngine(blkText, cfg, lockedEngine);
-              if (!nxt && lockedEngine === "clone_endpoint") {
-                nxt = await fetchNeuralBlockWithEngine(blkText, cfg, null);
-              }
-              if (nxt && nxt.url) activeUrls.push(nxt.url);
-              return nxt;
-            })());
-          }
-          runPrebuffer().catch(function () {});
+          const firstAud = preloadAudioElement(firstRes.url);
 
-          await playAudioUrl(firstRes.url);
-          for (let i = 1; i < blocks.length; i++) {
-            if (!canKeepSpeaking()) break;
-            const nxt = await prebufferPromises[i - 1];
-            if (!canKeepSpeaking()) break;
-            if (nxt && nxt.url) {
-              await playAudioUrl(nxt.url);
+          if (blocks.length > 1) {
+            // Fila ordenada de lookahead sem stampede (evita pausa entre frases nos pontos finais)
+            const concurrency = lockedEngine === "clone_endpoint" ? 1 : 2;
+            const slotPromises = new Array(blocks.length - 1);
+            const slotResolvers = new Array(blocks.length - 1);
+            for (let i = 0; i < slotPromises.length; i++) {
+              slotPromises[i] = new Promise(function (resolve) { slotResolvers[i] = resolve; });
             }
-            // Regra estrita: nunca misturar timbre neural ja iniciado com voz robotica do sistema no meio da resposta
+            let nextBlockIdx = 1;
+            const worker = async function () {
+              while (nextBlockIdx < blocks.length) {
+                if (!canKeepSpeaking()) {
+                  while (nextBlockIdx < blocks.length) {
+                    const skipSlot = nextBlockIdx - 1;
+                    nextBlockIdx += 1;
+                    slotResolvers[skipSlot](null);
+                  }
+                  break;
+                }
+                const myIdx = nextBlockIdx;
+                nextBlockIdx += 1;
+                const slot = myIdx - 1;
+                let nxt = null;
+                try {
+                  nxt = await fetchNeuralBlockWithEngine(blocks[myIdx], cfg, lockedEngine);
+                  if (!nxt && lockedEngine === "clone_endpoint" && canKeepSpeaking()) {
+                    nxt = await fetchNeuralBlockWithEngine(blocks[myIdx], cfg, null);
+                  }
+                  if (nxt && nxt.url) {
+                    activeUrls.push(nxt.url);
+                    nxt.aud = preloadAudioElement(nxt.url);
+                  }
+                } catch (_) {
+                  nxt = null;
+                }
+                slotResolvers[slot](nxt || null);
+              }
+            };
+            const workerCount = Math.min(concurrency, slotPromises.length);
+            for (let w = 0; w < workerCount; w++) {
+              worker().catch(function () {});
+            }
+
+            await playAudioUrl(firstRes.url, firstAud);
+            for (let i = 1; i < blocks.length; i++) {
+              if (!canKeepSpeaking()) break;
+              const nxt = await slotPromises[i - 1];
+              if (!canKeepSpeaking()) break;
+              if (nxt && nxt.url) {
+                await playAudioUrl(nxt.url, nxt.aud || null);
+              }
+              // Regra estrita: nunca misturar timbre neural ja iniciado com voz robotica do sistema no meio da resposta
+            }
+            return true;
           }
+
+          await playAudioUrl(firstRes.url, firstAud);
           return true;
         }
         if (canKeepSpeaking()) {
@@ -920,9 +1038,9 @@
     const capTts = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.TextToSpeech;
     if (!capTts || typeof capTts.speak !== "function") return null;
     try {
-      const rate = Number(cfg && cfg.rate) || 1.0;
-      const pitch = Number(cfg && cfg.pitch) || 0.95;
-      return capTts.speak({ text: text, lang: "pt-BR", rate: rate, pitch: pitch }).catch(function () {});
+      const rate = Number(cfg && cfg.rate) || 1.02;
+      const pitch = Number(cfg && cfg.pitch) || 0.84;
+      return capTts.speak({ text: normalizeDryTacticalCadence(text), lang: "pt-BR", rate: rate, pitch: pitch }).catch(function () {});
     } catch (_) {
       return null;
     }
@@ -947,7 +1065,7 @@
 
   function speakReceivedTacticalText(text) {
     if (!text || isMutedNow() || jarvisController.isRadioPriorityActive()) return;
-    const clean = String(text).trim();
+    const clean = normalizeDryTacticalCadence(text);
     if (!clean) return;
     const mySeq = ++activeSpeechSeq;
     jarvisController.stop(true);
@@ -959,7 +1077,7 @@
         jarvisController._resumeSecondarySoundsIfAllowed();
       }
     };
-    const capP = speakNativeCapacitorTts(clean, { rate: 1.08, pitch: 0.95 });
+    const capP = speakNativeCapacitorTts(clean, { rate: 1.04, pitch: 0.84 });
     if (capP) {
       const guard = setTimeout(done, Math.max(8000, clean.length * 120));
       Promise.resolve(capP).then(function () { clearTimeout(guard); done(); }, function () { clearTimeout(guard); done(); });
@@ -972,7 +1090,8 @@
       try { uri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
       const v = ttsVoices.find(function (item) { return item.voiceURI === uri; });
       if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-      u.rate = 1.1;
+      u.rate = 1.04;
+      u.pitch = 0.84;
       u.onend = done;
       u.onerror = done;
       try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
@@ -1295,10 +1414,13 @@
       if (testBtn && !testBtn._azVoiceBound) {
         testBtn._azVoiceBound = true;
         testBtn.addEventListener("click", function () {
-          speakDynamic("NEXO Voice calibrado e pronto para orientacao em rota.");
+          speakDynamic("NEXO Voice calibrado. Pronto para instrucoes em rota.");
         });
       }
     });
+    if (typeof setTimeout === "function") {
+      setTimeout(function () { warmUpVoiceEndpoint(false); }, 850);
+    }
 
     const chkWake = document.getElementById("azChkNexoWakeWord");
     if (chkWake && !chkWake._azBound) {
@@ -1442,6 +1564,7 @@
 
   function resetEndpointBackoffs() {
     Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
+    Object.keys(endpointHealthCache).forEach(function (k) { delete endpointHealthCache[k]; });
     localHealthCache = { checkedAt: 0, healthy: false };
   }
 
@@ -1453,6 +1576,10 @@
     speak: jarvisController.speak.bind(jarvisController),
     speakTts: speakReceivedTacticalText,
     speakDynamic: speakDynamic,
+    warmUpVoiceEndpoint: warmUpVoiceEndpoint,
+    normalizeDryTacticalCadence: normalizeDryTacticalCadence,
+    computeDynamicSpeechBlockLimit: computeDynamicSpeechBlockLimit,
+    buildSpeechBlocks: buildSpeechBlocks,
     startListening: startListening,
     startAudioHoldCapture: startAudioHoldCapture,
     stopAudioHoldCapture: stopAudioHoldCapture,

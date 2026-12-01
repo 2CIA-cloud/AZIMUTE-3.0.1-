@@ -1323,10 +1323,14 @@ try {
     await new Promise(r => setTimeout(r, 80));
     const hdrContrastRect = document.getElementById('btnHeaderContrast')?.getBoundingClientRect();
     const hdrFsBeforeRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    const pureAccent = getComputedStyle(document.querySelector('#view-home h1, .text-pmmg-khaki')).color;
     window.azSetContrastProfile?.('tactical_gray', true);
     const tacBg = getComputedStyle(document.body).backgroundColor;
+    const tacAccent = getComputedStyle(document.querySelector('#view-home h1, .text-pmmg-khaki')).color;
     window.azSetContrastProfile?.('negative_gray', true);
     const negBg = getComputedStyle(document.body).backgroundColor;
+    const negRgbMatch = String(negBg || '').match(/[0-9]+/g)?.map(Number) || [255, 255, 255];
+    const negIsDarkAntiGlare = negRgbMatch.length >= 3 && negRgbMatch[0] < 65 && negRgbMatch[1] < 65 && negRgbMatch[2] < 65;
     const negGlobalInputOp = parseFloat(getComputedStyle(document.getElementById('globalSearch')).opacity || '0');
     const negWhiteBorders = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
       const cs = getComputedStyle(el);
@@ -1334,15 +1338,28 @@ try {
       return cs.borderTopColor === 'rgb(255, 255, 255)' || cs.borderTopColor === 'rgb(229, 231, 235)' || cs.borderTopColor === 'rgb(242, 240, 234)';
     }).length;
     window.azSetContrastProfile?.('pure_black', true);
+    const contrastDiag = {
+      hdrOk: Boolean(hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44),
+      pureAccent,
+      tacBg,
+      tacAccent,
+      negBg,
+      negIsDarkAntiGlare,
+      negGlobalInputOp,
+      negWhiteBorders,
+      finalAttr: document.documentElement.getAttribute('data-az-contrast')
+    };
     const contrastProfilesOk = Boolean(
-      hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44 &&
-      tacBg !== 'rgb(1, 1, 1)' && negBg !== tacBg && negGlobalInputOp === 1 && negWhiteBorders === 0 &&
-      document.documentElement.getAttribute('data-az-contrast') === 'pure_black'
+      contrastDiag.hdrOk &&
+      tacBg !== 'rgb(1, 1, 1)' && tacAccent !== pureAccent &&
+      negBg !== tacBg && negIsDarkAntiGlare && negGlobalInputOp === 1 && negWhiteBorders === 0 &&
+      contrastDiag.finalAttr === 'pure_black'
     );
 
     await window.AzFullscreenManager?.enter?.();
     await new Promise(r => setTimeout(r, 60));
     const fsActiveHome = document.body.classList.contains('is-fullscreen');
+    const fsContainerRect = document.getElementById('mainContainer')?.getBoundingClientRect();
     const hdrFsActiveRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
     window.showView('regioes');
     await new Promise(r => setTimeout(r, 60));
@@ -1350,6 +1367,7 @@ try {
     await window.AzFullscreenManager?.exit?.();
     const fullscreenUnifiedOk = Boolean(
       fsActiveHome &&
+      fsContainerRect && fsContainerRect.width >= window.innerWidth - 8 &&
       hdrFsBeforeRect && hdrFsBeforeRect.width >= 44 && hdrFsBeforeRect.height >= 44 &&
       hdrFsActiveRect && hdrFsActiveRect.width >= 44 && hdrFsActiveRect.height >= 44 &&
       fsExitBtnRect && fsExitBtnRect.width >= 44 && fsExitBtnRect.height >= 44 &&
@@ -1425,6 +1443,21 @@ try {
       document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb')
     );
+    const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
+    const viewSweepAnomalies = [];
+    for (const vid of allViewIds) {
+      window.showView(vid);
+      if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule(vid);
+      await new Promise(r => setTimeout(r, 25));
+      const ovX = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+      const transpCnt = Array.from(document.querySelectorAll('#view-' + vid + ' input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), #view-' + vid + ' select, #view-' + vid + ' textarea')).filter(el => {
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || s.visibility === 'hidden' || el.offsetParent === null) return false;
+        return parseFloat(s.opacity || '1') < 0.9 || s.backgroundColor === 'rgba(0, 0, 0, 0)' || s.backgroundColor === 'transparent';
+      }).length;
+      if (ovX > 1 || transpCnt > 0) viewSweepAnomalies.push({ vid, ovX, transpCnt });
+    }
+    const allViewsSweepOk = viewSweepAnomalies.length === 0;
     window.showView('gps');
     await new Promise(r => setTimeout(r, 80));
 
@@ -1432,11 +1465,14 @@ try {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       nexoHudFitsPortrait,
       contrastProfilesOk,
+      contrastDiag,
       fullscreenUnifiedOk,
       expandedBlueFabOk,
       playerBridgeOk,
       playerBridgeDiag,
-      ajustesContrastControlsOk
+      ajustesContrastControlsOk,
+      allViewsSweepOk,
+      viewSweepAnomalies
     };
   })()`);
   assert(
@@ -1446,7 +1482,8 @@ try {
     portraitCheck.fullscreenUnifiedOk &&
     portraitCheck.expandedBlueFabOk &&
     portraitCheck.playerBridgeOk &&
-    portraitCheck.ajustesContrastControlsOk,
+    portraitCheck.ajustesContrastControlsOk &&
+    portraitCheck.allViewsSweepOk,
     'Portrait layout or Onda 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );
 

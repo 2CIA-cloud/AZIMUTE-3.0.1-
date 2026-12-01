@@ -1,11 +1,22 @@
 /* AZIMUTE — css/layout.css (Modos App, GRID, PC, HUD 4 botoes, barras e gavetas) */
 
         html, body {
-            background-color: #010101;
-            color: #E5E7EB;
+            background-color: var(--az-surface-void, #010101);
+            color: var(--az-text-strong, #E5E7EB);
             min-height: 100dvh;
             width: 100%;
             margin: 0;
+        }
+        main#mainContainer {
+            min-height: calc(100dvh - 118px);
+        }
+        #mainTopHeader {
+            background-color: var(--az-surface-base, #070709) !important;
+            border-bottom-color: var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
+        }
+        #operationalStatusBar {
+            background-color: var(--az-surface-void, #010101) !important;
+            border-top-color: var(--az-border-hairline, rgba(197, 168, 105, 0.16)) !important;
         }
         body.mode-app,
         body.mode-grid {
@@ -182,8 +193,8 @@
             bottom: 0;
             width: 265px;
             z-index: 45;
-            background: #0D0D0D;
-            border-right: 1px solid rgba(197, 168, 105, 0.35);
+            background: var(--az-surface-base, #070709);
+            border-right: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.22));
             box-shadow: none;
             transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
             overflow-y: auto;
@@ -270,7 +281,15 @@
             display: none !important;
         }
         body.is-fullscreen #mainTopHeader {
-            border-bottom-color: rgba(197, 168, 105, 0.55) !important;
+            border-bottom-color: var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
+        }
+        body.is-fullscreen .app-main-container {
+            max-width: 100% !important;
+            width: 100% !important;
+            min-height: 100dvh !important;
+            padding-top: max(0.25rem, env(safe-area-inset-top, 0px)) !important;
+            padding-left: max(0.6rem, env(safe-area-inset-left, 0px)) !important;
+            padding-right: max(0.6rem, env(safe-area-inset-right, 0px)) !important;
         }
         body.is-fullscreen #mainTopHeader > div {
             padding-top: 0.3rem !important;
@@ -320,57 +339,57 @@
             display: none !important;
         }
 
-        /* VISUAL ESCURO E SÓBRIO (#0D0D0D, #161616, #C5A869): CONTORNO DOURADO EXCLUSIVO NO BOTÃO ACIONADO */
+        /* VISUAL ESCURO E SÓBRIO CONTINUO: CONTORNO DE REALCE EXCLUSIVO NO BOTÃO ACIONADO */
         #mobileBottomNav {
-            background: #0D0D0D !important;
-            border-top: 1px solid #26231c !important;
+            background: var(--az-surface-base, #070709) !important;
+            border-top: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
             padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
         }
         #mobileBottomNav button {
-            background: #161616 !important;
-            color: #8c8c8c !important;
-            border: 1px solid #242424 !important;
+            background: var(--az-surface-card, #0E0E11) !important;
+            color: var(--az-text-muted, #9A968B) !important;
+            border: 1px solid var(--az-border-subtle, #25221B) !important;
             box-shadow: none;
         }
         #mobileBottomNav button i,
         #mobileBottomNav button svg {
-            color: #8c8c8c !important;
+            color: var(--az-text-muted, #9A968B) !important;
             stroke-width: 1.75;
         }
         #mobileBottomNav button:hover:not(.bnav-active) {
-            background: #1a1a1a !important;
-            color: #b8b8b8 !important;
-            border: 1px solid #2e2e2e !important;
+            background: var(--az-surface-elevated, #141418) !important;
+            color: var(--az-text-strong, #F2F0EA) !important;
+            border: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.32)) !important;
         }
         #mobileBottomNav button:hover:not(.bnav-active) i,
         #mobileBottomNav button:hover:not(.bnav-active) svg {
-            color: #b8b8b8 !important;
+            color: var(--az-text-strong, #F2F0EA) !important;
         }
         /* BORDA VERMELHA FINA E OPACA (DISCRETA) NO BOTÃO APH/SAÚDE QUANDO INATIVO */
         #mobileBottomNav button#bnav-saude:not(.bnav-active) {
             border: 1px solid rgba(220, 38, 38, 0.38) !important;
         }
-        /* APENAS O BOTÃO ACIONADO (ABA ATUAL) RECEBE CONTORNO E REALCE DOURADO (#C5A869) */
+        /* APENAS O BOTÃO ACIONADO (ABA ATUAL) RECEBE CONTORNO E REALCE DO PERFIL */
         #mobileBottomNav button.bnav-active {
-            background: #1b1915 !important;
-            color: #C5A869 !important;
-            border: 1px solid #C5A869 !important;
+            background: var(--az-surface-elevated, #141418) !important;
+            color: var(--az-accent, #C5A869) !important;
+            border: 1px solid var(--az-border-strong, #C5A869) !important;
             box-shadow: none;
         }
         #mobileBottomNav button.bnav-active i,
         #mobileBottomNav button.bnav-active svg {
-            color: #C5A869 !important;
+            color: var(--az-accent, #C5A869) !important;
         }
         #mobileBottomNav button#bnav-home.bnav-active {
-            background: #1b1915 !important;
-            color: #C5A869 !important;
-            border-color: #C5A869 !important;
+            background: var(--az-surface-elevated, #141418) !important;
+            color: var(--az-accent, #C5A869) !important;
+            border-color: var(--az-border-strong, #C5A869) !important;
         }
         #mobileBottomNav button#bnav-home.bnav-active span,
         #mobileBottomNav button#bnav-home.bnav-active i,
         #mobileBottomNav button#bnav-home.bnav-active svg {
-            color: #C5A869 !important;
-            stroke: #C5A869 !important;
+            color: var(--az-accent, #C5A869) !important;
+            stroke: var(--az-accent, #C5A869) !important;
         }
         /* DATA E HORA DISCRETA EM MODO TELA CHEIA NA TELA INÍCIO */
         #fullscreenDateTimeBadge {
@@ -1842,8 +1861,8 @@
     border: none;
   }
   .az-player-head {
-    background: #161616;
-    border-bottom: 1px solid #332E24;
+    background: var(--az-surface-card, #0E0E11);
+    border-bottom: 1px solid var(--az-border-subtle, #25221B);
     padding: 6px 8px;
     display: flex;
     align-items: center;
@@ -1856,9 +1875,9 @@
     min-height: 44px;
     padding: 0 8px;
     border-radius: 8px;
-    background: #0D0D0D;
-    border: 1px solid #332E24;
-    color: #C5A869;
+    background: var(--az-surface-base, #070709);
+    border: 1px solid var(--az-border-subtle, #25221B);
+    color: var(--az-accent, #C5A869);
     font-size: 10.5px;
     font-weight: 800;
     display: inline-flex;
@@ -1868,13 +1887,13 @@
   }
   .az-player-btn:hover,
   .az-player-btn.is-active {
-    border-color: #C5A869;
+    border-color: var(--az-border-strong, #C5A869);
   }
   .az-player-body {
     position: relative;
     flex: 1;
     min-height: 0;
-    background: #010101;
+    background: var(--az-surface-void, #010101);
     display: flex;
     flex-direction: column;
   }
@@ -1883,11 +1902,11 @@
     height: 100%;
     flex: 1;
     border: none;
-    background: #010101;
+    background: var(--az-surface-void, #010101);
   }
   .az-player-bridge-bar {
-    background: #161616;
-    border-top: 1px solid #332E24;
+    background: var(--az-surface-card, #0E0E11);
+    border-top: 1px solid var(--az-border-subtle, #25221B);
     padding: 6px 8px;
     display: flex;
     align-items: center;

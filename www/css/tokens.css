@@ -17,13 +17,14 @@
 
   /* Tokens Semanticos */
   --az-surface-void: var(--az-prim-void);
-  --az-surface-base: var(--az-prim-obsidian);
-  --az-surface-card: var(--az-prim-charcoal);
-  --az-surface-elevated: oklch(from #161616 calc(l + 0.04) c h);
+  --az-surface-base: #070709;
+  --az-surface-card: #0E0E11;
+  --az-surface-elevated: #141418;
 
   --az-text-strong: #F2F0EA;
-  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #0D0D0D / #161616 */
-  --az-border-subtle: #332E24;
+  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #070709 / #0E0E11 */
+  --az-border-subtle: #25221B;
+  --az-border-hairline: rgba(197, 168, 105, 0.22);
   --az-border-strong: var(--az-prim-gold);
 
   --az-accent: var(--az-prim-gold);
@@ -36,47 +37,51 @@
   --az-touch-min: 44px;
 }
 
-/* Perfil 2: Cinza Tatico Fosco (Diurno sob sol forte) */
+/* Perfil 2: Patch Cinza / Prata sobre Preto (Destaque tatico fosco cinza-prata sobre base escura) */
 html[data-az-contrast="tactical_gray"] {
   color-scheme: dark;
-  background-color: #242930;
-  --az-prim-void: #242930;
-  --az-prim-obsidian: #2D333C;
-  --az-prim-charcoal: #363E49;
-  --az-prim-gold: #DEC283;
-  --az-prim-gold-hex: #DEC283;
-  --az-surface-void: #242930;
-  --az-surface-base: #2D333C;
-  --az-surface-card: #363E49;
-  --az-surface-elevated: #404957;
-  --az-text-strong: #FFFFFF;
-  --az-text-muted: #D5D9DF;
-  --az-border-subtle: #5B6470;
-  --az-border-strong: #DEC283;
-  --az-accent: #DEC283;
+  background-color: #090A0D;
+  --az-prim-void: #090A0D;
+  --az-prim-obsidian: #0E1014;
+  --az-prim-charcoal: #13161B;
+  --az-prim-gold: #B4BCC8;
+  --az-prim-gold-hex: #B4BCC8;
+  --az-surface-void: #090A0D;
+  --az-surface-base: #0E1014;
+  --az-surface-card: #13161B;
+  --az-surface-elevated: #1A1E25;
+  --az-text-strong: #EDF0F4;
+  --az-text-muted: #9FA8B6;
+  --az-border-subtle: #2B303A;
+  --az-border-hairline: rgba(180, 188, 200, 0.22);
+  --az-border-strong: #B4BCC8;
+  --az-accent: #B4BCC8;
+  --az-accent-hover: #CED4DE;
 }
 
-/* Perfil 3: Cinza Negativo (Inversao controlada diurna alto contraste) */
+/* Perfil 3: Cinza Negativo (Base grafite fosco anti-ofuscamento, alto contraste sem estourar tela branca) */
 html[data-az-contrast="negative_gray"] {
-  color-scheme: light;
-  background-color: #D3D7DC;
-  --az-prim-void: #D3D7DC;
-  --az-prim-obsidian: #E2E5E9;
-  --az-prim-charcoal: #EEF0F3;
-  --az-prim-gold: #C5A869;
-  --az-prim-gold-hex: #C5A869;
-  --az-surface-void: #D3D7DC;
-  --az-surface-base: #E2E5E9;
-  --az-surface-card: #EEF0F3;
-  --az-surface-elevated: #F8F9FA;
-  --az-text-strong: #121417;
-  --az-text-muted: #3A4049;
-  --az-border-subtle: #8C95A2;
-  --az-border-strong: #7B5F22;
-  --az-accent: #6D521C;
-  --az-status-ok: #15803D;
-  --az-status-warn: #B45309;
-  --az-status-danger: #DC2626;
+  color-scheme: dark;
+  background-color: #1B1F25;
+  --az-prim-void: #1B1F25;
+  --az-prim-obsidian: #22272F;
+  --az-prim-charcoal: #282E38;
+  --az-prim-gold: #D4BA7C;
+  --az-prim-gold-hex: #D4BA7C;
+  --az-surface-void: #1B1F25;
+  --az-surface-base: #22272F;
+  --az-surface-card: #282E38;
+  --az-surface-elevated: #313844;
+  --az-text-strong: #F2F4F7;
+  --az-text-muted: #B6BFC9;
+  --az-border-subtle: #3E4654;
+  --az-border-hairline: rgba(212, 186, 124, 0.24);
+  --az-border-strong: #D4BA7C;
+  --az-accent: #D4BA7C;
+  --az-accent-hover: #E2CCA0;
+  --az-status-ok: #4ADE80;
+  --az-status-warn: #FBBF24;
+  --az-status-danger: #F87171;
 }
 
 .az-tabular {

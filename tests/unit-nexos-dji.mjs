@@ -1401,6 +1401,47 @@ const kbMockEl = {
 sandbox.AzTacticalKeyboard.setEnabled(true);
 assert.strictEqual(sandbox.AzTacticalKeyboard.isEnabled(), true);
 
+// Voz seca / rapida / sem pausa entre periodos
+const dryNormalized = sandbox.AzVoiceTactical.normalizeDryTacticalCadence('Com certeza! Rota livre pela BR-381... Pronto!');
+assert.strictEqual(dryNormalized, 'Rota livre pela BR-381. Pronto.', 'normalizeDryTacticalCadence must strip cheerful openers and flatten exclamations/ellipses');
+assert(!dryNormalized.includes('!') && !dryNormalized.includes('...'));
+const dynLimits = await sandbox.AzVoiceTactical.computeDynamicSpeechBlockLimit();
+assert(dynLimits.firstLimit <= 68 && dynLimits.restLimit >= 260, 'First voice block must stay short for fast startup while tail coalesces sentences');
+
+// Multi-block sequential ordered lookahead (0, 1, 2...) on single-lock clone endpoint without robotic mix
+const orderedCalls = [];
+let multiAudioCount = 0;
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.preload = '';
+  this.load = () => {};
+  this.play = () => {
+    multiAudioCount += 1;
+    setTimeout(() => { if (this.onended) this.onended(); }, 0);
+    return Promise.resolve();
+  };
+  this.pause = () => {};
+};
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
+sandbox.fetch = async (url, init) => {
+  if (String(url).includes('/tts')) {
+    const parsed = JSON.parse(String((init && init.body) || '{}'));
+    orderedCalls.push(parsed.text || '');
+    return { ok: true, blob: async () => new Blob([new Uint8Array(600).fill(5)], { type: 'audio/wav' }) };
+  }
+  return { ok: false, status: 404 };
+};
+spokenTexts.length = 0;
+const longThreePart = 'Setor centro liberado agora para deslocamento tatico rapido pela avenida principal da cidade. ' +
+  'Pontos de apoio hospitalar cadastrados e equipes posicionadas nos cruzamentos principais do perimetro oeste com transmissao estavel. ' +
+  'Confirmado contato continuo em frequencia tatica e registro de patrulha encerrado neste quadrante de operacao. ' +
+  'Retorno programado pela via expressa norte sem bloqueios nem ocorrencias adicionais na malha viaria municipal.';
+await sandbox.AzVoiceTactical.speakDynamic(longThreePart);
+assert(orderedCalls.length >= 2 && multiAudioCount === orderedCalls.length, 'Ordered lookahead must fetch and play all neural blocks cleanly');
+assert.strictEqual(spokenTexts.length, 0, 'Ordered neural lookahead must not mix native speechSynthesis');
+delete sandbox.Audio;
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',

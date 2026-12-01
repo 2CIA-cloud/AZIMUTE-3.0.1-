@@ -245,7 +245,9 @@ def _prepare_spoken_portuguese(text: str) -> str:
     s = re.sub(r"\bRPM\b", "região", s, flags=re.IGNORECASE)
     s = re.sub(r"\bBPM\b", "batalhão", s, flags=re.IGNORECASE)
     s = re.sub(r"(\d+)\s*km\b", r"\1 quilômetros", s, flags=re.IGNORECASE)
-    # Restaura acentos comuns quando strings ASCII chegam do motor tatico
+    # Cadencia seca e neutra: remover pontuacao efusiva e pausas alongadas
+    s = s.replace("...", ".").replace("!", ".")
+    s = re.sub(r"\.{2,}", ".", s)
     accent_map = [
         (r"\bmissao\b", "missão"),
         (r"\bregiao\b", "região"),
@@ -286,28 +288,43 @@ def _prepare_spoken_portuguese(text: str) -> str:
     return s
 
 
+def _trim_waveform_edges(waveform: np.ndarray, sample_rate: int, threshold: float = 0.006) -> np.ndarray:
+    audio = np.asarray(waveform, dtype=np.float32)
+    if audio.size == 0:
+        return audio
+    mono = np.max(np.abs(audio), axis=1) if audio.ndim > 1 else np.abs(audio)
+    idx = np.where(mono > threshold)[0]
+    if idx.size == 0:
+        return audio[: min(len(audio), int(sample_rate * 0.05))]
+    pad = max(1, int(sample_rate * 0.035))
+    start = max(0, int(idx[0]) - pad)
+    end = min(len(audio), int(idx[-1]) + pad + 1)
+    return audio[start:end]
+
+
 def _configure_tts_gen_defaults() -> dict[str, Any]:
     TTS_RUNTIME.rng = np.random.default_rng(42)
     gen_def = TTS_RUNTIME.manifest.get("generation_defaults", {})
     gen_def["sample_mode"] = "fixed"
     gen_def["do_sample"] = True
-    gen_def["audio_temperature"] = 0.35
-    gen_def["text_temperature"] = 0.50
-    gen_def["audio_top_k"] = 12
-    gen_def["audio_top_p"] = 0.85
-    gen_def["audio_repetition_penalty"] = 1.15
+    # Temperaturas menores estabilizam entonacao seca, firme e uniforme sem oscilacao alegre
+    gen_def["audio_temperature"] = 0.22
+    gen_def["text_temperature"] = 0.30
+    gen_def["audio_top_k"] = 8
+    gen_def["audio_top_p"] = 0.76
+    gen_def["audio_repetition_penalty"] = 1.18
     return gen_def
 
 
 def _split_fast_first_chunks(prepared_text: str) -> list[str]:
-    base_chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=44)
+    base_chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=56)
     if not base_chunks:
         return []
     first = base_chunks[0]
-    if len(first) > 90:
-        sub_chunks = TTS_RUNTIME.split_voice_clone_text(first, max_tokens=22)
+    if len(first) > 58:
+        sub_chunks = TTS_RUNTIME.split_voice_clone_text(first, max_tokens=16)
         if len(sub_chunks) > 1:
-            return sub_chunks + base_chunks[1:]
+            return [sub_chunks[0]] + TTS_RUNTIME.split_voice_clone_text(" ".join(sub_chunks[1:] + base_chunks[1:]), max_tokens=56)
     return base_chunks
 
 
@@ -329,20 +346,24 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
             enable_normalize_tts_text=True,
         )
         prepared_text = str(prepared["text"])
-        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=46)
+        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=56)
         waveforms: list[np.ndarray] = []
         for idx, chunk_text in enumerate(chunks):
-            est_frames = min(MAX_NEW_FRAMES, max(65, int(len(chunk_text.split()) * 11 + 40)))
+            est_frames = min(MAX_NEW_FRAMES, max(56, int(len(chunk_text.split()) * 11 + 34)))
             gen_def["max_new_frames"] = est_frames
             chunk_res = TTS_RUNTIME.synthesize_single_chunk(
                 text=chunk_text,
                 prompt_audio_codes=codes,
                 streaming=False,
             )
-            waveforms.append(np.asarray(chunk_res["waveform"], dtype=np.float32))
+            trimmed = _trim_waveform_edges(chunk_res["waveform"], SAMPLE_RATE)
+            if trimmed.ndim == 1:
+                trimmed = trimmed.reshape(-1, 1)
+            waveforms.append(trimmed)
             if idx < len(chunks) - 1:
-                pause_s = TTS_RUNTIME.estimate_voice_clone_inter_chunk_pause_seconds(chunk_text)
-                pause_samples = max(0, int(round(SAMPLE_RATE * pause_s)))
+                raw_pause_s = TTS_RUNTIME.estimate_voice_clone_inter_chunk_pause_seconds(chunk_text)
+                pause_s = min(0.08, max(0.02, float(raw_pause_s)))
+                pause_samples = int(round(SAMPLE_RATE * pause_s))
                 if pause_samples > 0:
                     waveforms.append(np.zeros((pause_samples, CHANNELS), dtype=np.float32))
         merged = _concat_waveforms(waveforms)
@@ -366,14 +387,15 @@ def _iter_tts_ndjson_stream(text: str, sample_data_url: str | None = None):
         )
         chunks = _split_fast_first_chunks(str(prepared["text"]))
         for idx, chunk_text in enumerate(chunks):
-            est_frames = min(MAX_NEW_FRAMES, max(60, int(len(chunk_text.split()) * 11 + 38)))
+            est_frames = min(MAX_NEW_FRAMES, max(48, int(len(chunk_text.split()) * 11 + 30)))
             gen_def["max_new_frames"] = est_frames
             chunk_res = TTS_RUNTIME.synthesize_single_chunk(
                 text=chunk_text,
                 prompt_audio_codes=codes,
                 streaming=False,
             )
-            wav_bytes = _waveform_to_wav_bytes(np.asarray(chunk_res["waveform"], dtype=np.float32), SAMPLE_RATE)
+            trimmed = _trim_waveform_edges(chunk_res["waveform"], SAMPLE_RATE)
+            wav_bytes = _waveform_to_wav_bytes(trimmed, SAMPLE_RATE)
             line = json.dumps({
                 "idx": idx,
                 "total": len(chunks),

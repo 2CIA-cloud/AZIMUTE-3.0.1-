@@ -2316,8 +2316,8 @@
         };
 
         const AZ_CONTRAST_LABELS = {
-            pure_black: 'Preto Puro',
-            tactical_gray: 'Cinza Tatico',
+            pure_black: 'Preto + Caqui',
+            tactical_gray: 'Patch Cinza',
             negative_gray: 'Cinza Negativo'
         };
 

@@ -211,6 +211,37 @@
     return out;
   }
 
+  function trimPcm16Silence(rawBytes, sampleRate, numChannels) {
+    const frameBytes = Math.max(2, numChannels * 2);
+    const totalFrames = Math.floor(rawBytes.length / frameBytes);
+    if (totalFrames < 16) return rawBytes;
+    const dv = new DataView(rawBytes.buffer, rawBytes.byteOffset, totalFrames * frameBytes);
+    const threshold = 280; // ~ -41dBFS
+    let firstActive = 0;
+    let lastActive = totalFrames - 1;
+    for (let f = 0; f < totalFrames; f++) {
+      let peak = 0;
+      for (let c = 0; c < numChannels; c++) {
+        const val = Math.abs(dv.getInt16((f * numChannels + c) * 2, true));
+        if (val > peak) peak = val;
+      }
+      if (peak > threshold) { firstActive = f; break; }
+    }
+    for (let f = totalFrames - 1; f >= firstActive; f--) {
+      let peak = 0;
+      for (let c = 0; c < numChannels; c++) {
+        const val = Math.abs(dv.getInt16((f * numChannels + c) * 2, true));
+        if (val > peak) peak = val;
+      }
+      if (peak > threshold) { lastActive = f; break; }
+    }
+    const padFrames = Math.round(sampleRate * 0.035);
+    const startF = Math.max(0, firstActive - padFrames);
+    const endF = Math.min(totalFrames, lastActive + padFrames + 1);
+    if (endF <= startF) return rawBytes;
+    return rawBytes.subarray(startF * frameBytes, endF * frameBytes);
+  }
+
   function inlineAudioToPlayableBlob(base64Data, mimeType) {
     const rawBytes = base64ToUint8Array(base64Data);
     if (!rawBytes.length) return null;
@@ -221,18 +252,19 @@
     if (hasRiffHeader || /mpeg|mp3|ogg|opus|webm|aac|flac/.test(mimeLower)) {
       return new Blob([rawBytes], { type: mimeLower || "audio/wav" });
     }
-    // Gemini TTS retorna audio/L16;codec=pcm;rate=24000 sem cabecalho WAV (o <audio> exige RIFF/WAV)
+    // Gemini TTS retorna audio/L16;codec=pcm;rate=24000 sem cabecalho WAV: aparar silêncio de borda evita pausas nos pontos
     const rateMatch = mimeLower.match(/rate=(\d+)/);
     const chMatch = mimeLower.match(/channels=(\d+)/);
     const sampleRate = rateMatch ? Math.max(8000, parseInt(rateMatch[1], 10)) : 24000;
     const numChannels = chMatch ? Math.max(1, parseInt(chMatch[1], 10)) : 1;
-    const wavBuf = new ArrayBuffer(44 + rawBytes.length);
+    const trimmedPcm = trimPcm16Silence(rawBytes, sampleRate, numChannels);
+    const wavBuf = new ArrayBuffer(44 + trimmedPcm.length);
     const dv = new DataView(wavBuf);
     const writeStr = function (off, str) {
       for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i));
     };
     writeStr(0, "RIFF");
-    dv.setUint32(4, 36 + rawBytes.length, true);
+    dv.setUint32(4, 36 + trimmedPcm.length, true);
     writeStr(8, "WAVE");
     writeStr(12, "fmt ");
     dv.setUint32(16, 16, true);
@@ -243,8 +275,8 @@
     dv.setUint16(32, numChannels * 2, true);
     dv.setUint16(34, 16, true);
     writeStr(36, "data");
-    dv.setUint32(40, rawBytes.length, true);
-    new Uint8Array(wavBuf, 44).set(rawBytes);
+    dv.setUint32(40, trimmedPcm.length, true);
+    new Uint8Array(wavBuf, 44).set(trimmedPcm);
     return new Blob([wavBuf], { type: "audio/wav" });
   }
 
@@ -308,7 +340,7 @@
           body: JSON.stringify({
             text: sentence,
             model_id: "eleven_multilingual_v2",
-            voice_settings: { stability: 0.52, similarity_boost: 0.78 }
+            voice_settings: { stability: 0.88, similarity_boost: 0.80, style: 0.0, use_speaker_boost: false }
           })
         });
         if (t) clearTimeout(t);
@@ -352,9 +384,10 @@
 
     if (cfg.geminiKey) {
       const ttsModels = ["gemini-2.5-flash-preview-tts"];
+      const dryText = String(sentence || "").replace(/!+/g, ".").replace(/\.{2,}/g, ".").trim();
       for (let ti = 0; ti < ttsModels.length; ti++) {
         const ctrl3 = typeof global.AbortController === "function" ? new global.AbortController() : null;
-        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 40000) : null;
+        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 18000) : null;
         try {
           const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + ttsModels[ti] + ":generateContent", {
             method: "POST",
@@ -364,12 +397,12 @@
               "x-goog-api-key": cfg.geminiKey
             },
             body: JSON.stringify({
-              contents: [{ parts: [{ text: sentence }] }],
+              contents: [{ parts: [{ text: dryText }] }],
               generationConfig: {
                 responseModalities: ["AUDIO"],
                 speechConfig: {
                   voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: "Charon" }
+                    prebuiltVoiceConfig: { voiceName: "Orus" }
                   }
                 }
               }
