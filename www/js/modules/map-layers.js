@@ -1156,7 +1156,6 @@
     const satTile = document.getElementById("azGridSatTile");
     if (satTile) satTile.classList.toggle("is-on", tac.satMode);
     if (typeof window.azFlashMapLayerTransition === "function") window.azFlashMapLayerTransition();
-    showToast(tac.satMode ? "Camada Satélite Híbrido ATIVADA" : "Mapa Padrão ATIVADO", 2200);
   }
 
   window.azFlashMapLayerTransition = function () {
@@ -1215,7 +1214,6 @@
         setupCustomMapLayers();
       } catch (_) {}
     }
-    showToast(tac.monoTechMode ? "Camada Técnica Monocromática ATIVADA" : "Camada Padrão Restaurada", 2000);
   };
 
   function buildCircleGeoJson(lng, lat, rMeters) {

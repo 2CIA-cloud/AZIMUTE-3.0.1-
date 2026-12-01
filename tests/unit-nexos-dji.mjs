@@ -74,7 +74,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/ui/embedded-player-bridge.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -486,11 +486,11 @@ assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 200
 assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 20220, true), false);
 assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 20440, true), false, 'Disabled mode must suppress triggers');
 
-// 12) Android native P2 Headset PTT & Prominent QTH Suburb checks
+// 12) Android native P2 Headset PTT & Expanded Street-First QTH Lockscreen checks
 const mainActJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
 assert(mainActJava.includes('KEYCODE_HEADSETHOOK') && mainActJava.includes('MediaSession') && mainActJava.includes('az:hardware-ptt'));
 const qthSvcJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
-assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('BAIRRO: '));
+assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('.setContentTitle(street)') && qthSvcJava.includes('Bairro: ') && qthSvcJava.includes('IMPORTANCE_HIGH'));
 
 // 13) DESLOCAMENTO additive trip planner (BH -> Juiz de Fora offline + NEXO + NEXO VOZ)
 const prevVoiceTactical = sandbox.AzVoiceTactical;
@@ -653,7 +653,7 @@ assert.strictEqual(kForce.moved, true);
 
 // 17) Native Android Edge-to-Edge, DND, QTH Lockscreen v2 & Multi-platform Nav URL checks
 assert(mainActJava.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES') && mainActJava.includes('WindowInsetsControllerCompat') && mainActJava.includes('INTERRUPTION_FILTER_ALARMS') && mainActJava.includes('shouldOverrideUrlLoading'));
-assert(qthSvcJava.includes('azimute_qth_live_v2') && qthSvcJava.includes('IMPORTANCE_DEFAULT') && qthSvcJava.includes('setBypassDnd(true)') && qthSvcJava.includes('Geocoder'));
+assert(qthSvcJava.includes('azimute_qth_live_v3') && qthSvcJava.includes('IMPORTANCE_HIGH') && qthSvcJava.includes('setBypassDnd(true)') && qthSvcJava.includes('Geocoder'));
 sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)';
 assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('maps://?daddr=-19.924200,-43.931700'));
 sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; Pixel 8)';
@@ -718,14 +718,15 @@ const neuralAudio = await sandbox.AzNexoAi.synthesizeNeuralSentenceBlobUrl('QTH 
 assert(neuralAudio && neuralAudio.engine === 'elevenlabs' && neuralAudio.url);
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
-// Regression: serialized offline action buttons ("Conectar Minha IA" & "Rota Hospital Agora") must keep actionId across JSON round-trip
+// Regression: serialized offline action buttons ("IA Opcional" & "Rota Hospital Agora") must keep actionId across JSON round-trip
 sandbox.AzNexoOrchestrator.clearConversationLog();
 const noKeyRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Me conte uma curiosidade sobre astronomia');
-assert.strictEqual(noKeyRes.intent, 'pesquisa_externa');
-assert.strictEqual(noKeyRes.actions[0].actionId, 'connect_ai');
+assert.strictEqual(noKeyRes.intent, 'local_assist');
+const connectAct = noKeyRes.actions.find(a => a.actionId === 'connect_ai');
+assert(connectAct, 'Expected optional connect_ai action on local_assist');
 sandbox.AzNexoOrchestrator.saveConversationEntry(noKeyRes);
 const storedAfterNoKey = sandbox.AzNexoOrchestrator.loadConversationLog();
-const savedConnectAct = storedAfterNoKey[storedAfterNoKey.length - 1].actions[0];
+const savedConnectAct = storedAfterNoKey[storedAfterNoKey.length - 1].actions.find(a => a.actionId === 'connect_ai');
 assert.strictEqual(savedConnectAct.actionId, 'connect_ai');
 assert.strictEqual(typeof savedConnectAct.run, 'undefined', 'localStorage JSON serialization strips function closures');
 let aiPanelHiddenState = true;
@@ -1362,26 +1363,50 @@ delete sandbox.document;
 if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '' });
 
-// 28. Onda 2 unit tests: Embedded Player URL sanitizer / CSP blocker + WhatsApp/Team Chat Bridge + Tactical Landscape Keyboard
-const ytWatch = sandbox.AzEmbeddedPlayer.toEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-assert.strictEqual(ytWatch.mode, 'YOUTUBE');
-assert(ytWatch.url.startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'));
-const blockedHost = sandbox.AzEmbeddedPlayer.toEmbedUrl('https://helios.policiamilitar.mg.gov.br/#/principal');
-assert.strictEqual(blockedHost.mode, 'EXT_GUARD');
-assert.strictEqual(blockedHost.frameBlockedLikely, true);
+// 28. Parte 2 Unit Tests: Tactical Keyboard + NEXO 100% Offline Base + Safe Native Mic Guard (no embedded player / no AI key blocker)
+sandbox.AZIMUTE_DB = {
+  all: [
+    {
+      nome: '18º BPM',
+      cidade: 'Contagem',
+      regiao: '2ª RPM',
+      endereco_sede: 'Av. João César de Oliveira, 5400 - Beatriz',
+      telefone_sou: '(31) 2191-6110',
+      companhias: [
+        {
+          nome: '131ª Cia PM',
+          setor: 'Ressaca / Laguna',
+          endereco: 'Rua Diamante, 950 - São Joaquim',
+          telefone: '(31) 3357-6111',
+          bairros: ['Jardim Laguna', 'Ressaca', 'São Joaquim'],
+          vias: ['Av. Severino Ballesteros', 'Av. João Gomes Cardoso']
+        }
+      ]
+    }
+  ]
+};
+sandbox.navigator = { onLine: false, userAgent: 'Android AZIMUTE APK' };
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '' });
+const offlineLagunaRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual companhia atende o Jardim Laguna?');
+assert.strictEqual(offlineLagunaRes.intent, 'unidades_offline', 'Offline NEXO must query AZIMUTE_DB bairros/companies without AI key');
+assert(offlineLagunaRes.replyText.includes('131ª Cia PM') && offlineLagunaRes.replyText.includes('3357-6111'), 'Offline NEXO must return real company address/phone');
+const offlineQapRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('O que significa QAP e QSL?');
+assert.strictEqual(offlineQapRes.intent, 'codigo_q');
+assert(/escuta/i.test(offlineQapRes.replyText) && /confirmada|entendido/i.test(offlineQapRes.replyText));
+const offlineUnknownRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Resumo geral offline para patrulhamento agora');
+assert(!/conecte chave gemini|pesquisa online ampliada/i.test(offlineUnknownRes.replyText), 'Offline NEXO must never block user demanding Gemini/ChatGPT API keys');
 
-const formattedShare = sandbox.AzBridgeShare.formatPayloadText({
-  title: 'MISSÃO OP-01',
-  text: 'Deslocamento M3E',
-  lat: -19.9191,
-  lng: -43.9386
-});
-assert(formattedShare.includes('[MISSÃO OP-01]') && formattedShare.includes('https://maps.google.com/?q=-19.91910,-43.93860'));
-let openedWaUrl = '';
-sandbox.open = (u) => { openedWaUrl = String(u || ''); };
-const waRes = sandbox.AzBridgeShare.sendToWhatsApp({ title: 'QTH', text: 'Centro BH', lat: -19.9191, lng: -43.9386 });
-assert.strictEqual(waRes.ok, true);
-assert(openedWaUrl.startsWith('https://wa.me/?text=') && openedWaUrl.includes('Centro%20BH'));
+// Native Android mic permission denial guard on Hold-to-Talk
+sandbox.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: { AzimuteNative: { ensureMicrophonePermission: async () => ({ granted: false }) } }
+};
+let micErrMsg = '';
+const micOk = await sandbox.AzVoiceTactical.startAudioHoldCapture({ onError: (m) => { micErrMsg = m; } });
+assert.strictEqual(micOk, false, 'Denied RECORD_AUDIO runtime permission must abort cleanly without native crash');
+assert(/microfone/i.test(micErrMsg));
+delete sandbox.Capacitor;
+sandbox.navigator = { onLine: true, userAgent: 'NodeVM' };
 
 const kbMockEl = {
   tagName: 'INPUT',

@@ -238,15 +238,24 @@ public class AzimuteOverlayService extends Service {
 
     private void startOverlayForeground(Notification notif, boolean requireMic) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            int fgsTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
-            boolean hasLoc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-            boolean hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-            if (hasLoc) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
-            if (requireMic && hasMic) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
-            startForeground(NOTIF_ID, notif, fgsTypes);
+            int baseTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            try {
+                int fgsTypes = baseTypes;
+                boolean hasLoc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                if (hasLoc) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+                if (requireMic && hasMic) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                startForeground(NOTIF_ID, notif, fgsTypes);
+            } catch (Throwable err) {
+                try {
+                    startForeground(NOTIF_ID, notif, baseTypes);
+                } catch (Throwable ignored) {}
+            }
         } else {
-            startForeground(NOTIF_ID, notif);
+            try {
+                startForeground(NOTIF_ID, notif);
+            } catch (Throwable ignored) {}
         }
     }
 
@@ -434,14 +443,18 @@ public class AzimuteOverlayService extends Service {
         pttLp.topMargin = dp(6);
         pttBtnView.setLayoutParams(pttLp);
         pttBtnView.setOnTouchListener((v, ev) -> {
-            switch (ev.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    startNativeOverlayPtt();
-                    return true;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    stopNativeOverlayPtt();
-                    return true;
+            try {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startNativeOverlayPtt();
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        stopNativeOverlayPtt();
+                        return true;
+                }
+            } catch (Throwable ignored) {
+                try { stopNativeOverlayPtt(); } catch (Throwable ignored2) {}
             }
             return false;
         });
@@ -862,49 +875,55 @@ public class AzimuteOverlayService extends Service {
     }
 
     private void startNativeOverlayPtt() {
-        if (pttRecording) return;
-        if (roomCode == null || roomCode.isEmpty()) {
-            mainHandler.post(() -> Toast.makeText(this, "Conecte-se a uma sala tática antes.", Toast.LENGTH_SHORT).show());
-            return;
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            mainHandler.post(() -> Toast.makeText(this, "Autorize o microfone no AZIMUTE para transmitir PTT.", Toast.LENGTH_SHORT).show());
-            return;
-        }
-        startOverlayForeground(buildNotification(), true);
-        pttRecording = true;
-        refreshOverlayUi();
-        pttRecordThread = new Thread(() -> {
-            AudioRecord rec = null;
-            try {
-                int minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                int chunkSize = 6400; // 200ms a 16kHz Int16 mono
-                int bufSize = Math.max(minBuf * 2, chunkSize * 2);
-                rec = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) return;
-                rec.startRecording();
-                byte[] pcm = new byte[chunkSize];
-                String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
-                String pcmTopic = ns + "/pcm/" + roomTopicHash(roomCode, ns);
-                while (pttRecording && running && !workerStop) {
-                    int n = rec.read(pcm, 0, pcm.length);
-                    if (n > 32) {
-                        int aligned = n & ~1;
-                        byte[] wire = buildEncryptedPcmFrame(pcm, aligned);
-                        try { publishBinaryMqtt(pcmTopic, wire); } catch (Exception ignored) {}
-                    }
-                }
-            } catch (SecurityException | IllegalArgumentException ignored) {
-            } finally {
-                if (rec != null) {
-                    try { rec.stop(); } catch (Exception ignored) {}
-                    try { rec.release(); } catch (Exception ignored) {}
-                }
-                pttRecording = false;
-                refreshOverlayUi();
+        try {
+            if (pttRecording) return;
+            if (roomCode == null || roomCode.isEmpty()) {
+                mainHandler.post(() -> Toast.makeText(this, "Conecte-se a uma sala tática antes.", Toast.LENGTH_SHORT).show());
+                return;
             }
-        }, "AzimuteOverlayPttTx");
-        pttRecordThread.start();
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                mainHandler.post(() -> Toast.makeText(this, "Autorize o microfone no AZIMUTE para transmitir PTT.", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            startOverlayForeground(buildNotification(), true);
+            pttRecording = true;
+            refreshOverlayUi();
+            pttRecordThread = new Thread(() -> {
+                AudioRecord rec = null;
+                try {
+                    int minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                    int chunkSize = 6400; // 200ms a 16kHz Int16 mono
+                    int bufSize = Math.max(minBuf * 2, chunkSize * 2);
+                    rec = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+                    if (rec.getState() != AudioRecord.STATE_INITIALIZED) return;
+                    rec.startRecording();
+                    byte[] pcm = new byte[chunkSize];
+                    String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                    String pcmTopic = ns + "/pcm/" + roomTopicHash(roomCode, ns);
+                    while (pttRecording && running && !workerStop) {
+                        int n = rec.read(pcm, 0, pcm.length);
+                        if (n > 32) {
+                            int aligned = n & ~1;
+                            byte[] wire = buildEncryptedPcmFrame(pcm, aligned);
+                            try { publishBinaryMqtt(pcmTopic, wire); } catch (Exception ignored) {}
+                        }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (rec != null) {
+                        try { rec.stop(); } catch (Exception ignored) {}
+                        try { rec.release(); } catch (Exception ignored) {}
+                    }
+                    pttRecording = false;
+                    refreshOverlayUi();
+                }
+            }, "AzimuteOverlayPttTx");
+            pttRecordThread.start();
+        } catch (Throwable err) {
+            pttRecording = false;
+            refreshOverlayUi();
+            mainHandler.post(() -> Toast.makeText(this, "Microfone indisponível neste modo.", Toast.LENGTH_SHORT).show());
+        }
     }
 
     private void stopNativeOverlayPtt() {

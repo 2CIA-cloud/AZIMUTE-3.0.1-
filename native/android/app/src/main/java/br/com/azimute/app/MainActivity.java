@@ -334,6 +334,11 @@ public class MainActivity extends BridgeActivity {
             if (getBridge() == null || getBridge().getWebView() == null) return;
             WebView wv = getBridge().getWebView();
             wv.setBackgroundColor(Color.parseColor("#010101"));
+            try {
+                wv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
+                wv.getSettings().setDomStorageEnabled(true);
+                wv.getSettings().setDatabaseEnabled(true);
+            } catch (Exception ignored) {}
             getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {

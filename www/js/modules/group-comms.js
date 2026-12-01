@@ -576,21 +576,6 @@ carregarUnidades1RPM();
     return sendWaGroupText(String(text || ""), Boolean(coords || tac.myPos), coords);
   };
 
-  onClick("azWaForwardWhatsappBtn", function () {
-    const inpVal = (document.getElementById("azWaMsgInput")?.value || "").trim();
-    const listEl = document.getElementById("azWaChatMessages");
-    const lastBubble = listEl && listEl.lastElementChild ? String(listEl.lastElementChild.textContent || "").trim() : "";
-    const txt = inpVal || lastBubble || (document.getElementById("azHudStreetLine")?.textContent || "QTH Operacional");
-    if (window.AzBridgeShare && typeof window.AzBridgeShare.sendToWhatsApp === "function") {
-      window.AzBridgeShare.sendToWhatsApp({
-        title: tac.roomCode ? ("AZIMUTE GRUPO " + tac.roomCode) : "AZIMUTE QTH",
-        text: txt,
-        lat: tac.myPos ? tac.myPos.lat : null,
-        lng: tac.myPos ? tac.myPos.lng : null
-      });
-    }
-  });
-
   onClick("azWaSendTextBtn", function () { sendWaGroupText(); });
   // Envio leve de fotos no chat de Especializadas (redimensionamento cliente <= 720px para 60fps e baixa memória)
   let _waPendingPhotoDataUrl = null;

@@ -84,7 +84,7 @@ const requiredLazyViews = [
   'estadios-view.html', 'atalhos-view.html', 'regioes-view.html',
   'rpm1-view.html', 'rpm2-view.html', 'rpm3-view.html',
   'especializadas-view.html', 'skeleton-view.html', '18bpm-view.html',
-  'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html', 'player-overlay-view.html'
+  'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html'
 ];
 for (const reqView of requiredLazyViews) {
   if (!diskLazyViews.includes(reqView)) throw new Error('Missing expected lazy view HTML: ' + reqView);
@@ -112,6 +112,14 @@ for (const rel of nativeJavaFiles) {
 const apkWf = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
 if (!apkWf.includes('FOREGROUND_SERVICE_SPECIAL_USE') || !apkWf.includes('SYSTEM_ALERT_WINDOW') || !apkWf.includes('AzimuteOverlayService')) {
   throw new Error('Missing Android 14 Overlay permissions/service declaration in build-apk.yml');
+}
+const nativePlugJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+if (!nativePlugJava.includes('ensureMicrophonePermission')) {
+  throw new Error('Missing ensureMicrophonePermission in AzimuteNativePlugin.java');
+}
+const nativeQthJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
+if (!nativeQthJava.includes('azimute_qth_live_v3') || !nativeQthJava.includes('IMPORTANCE_HIGH') || !nativeQthJava.includes('.setContentTitle(street)')) {
+  throw new Error('Missing expanded street-first QTH lockscreen hierarchy in AzimuteQthService.java');
 }
 
 // Verify isolated simulator HTML inline script syntax

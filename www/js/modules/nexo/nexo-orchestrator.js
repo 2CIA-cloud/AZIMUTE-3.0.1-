@@ -429,6 +429,110 @@
     return item;
   }
 
+  const OFFLINE_Q_CODES = Object.freeze({
+    qap: "QAP: Na escuta / atento no canal.",
+    qrv: "QRV: Pronto e a disposicao para operar.",
+    qsl: "QSL: Entendido / mensagem recebida e confirmada.",
+    qth: "QTH: Localizacao / endereco exato da guarnicao.",
+    qtc: "QTC: Mensagem / ocorrencia a transmitir.",
+    qti: "QTI: Em deslocamento / destino a caminho.",
+    qtr: "QTR: Hora exata.",
+    qso: "QSO: Contato / comunicacao direta entre estacoes.",
+    qrx: "QRX: Aguardar / silencio temporario no canal.",
+    qru: "QRU: Sem alteracao / sem novidades no setor.",
+    qra: "QRA: Indicativo / nome do operador ou prefixo da viatura.",
+    qsa: "QSA: Qualidade/intensidade do sinal recebido (1 a 5)."
+  });
+
+  function queryLocalUnitsAndStreetsOffline(rawPrompt) {
+    const db = global.AZIMUTE_DB && Array.isArray(global.AZIMUTE_DB.all) ? global.AZIMUTE_DB.all : [];
+    const qClean = norm(rawPrompt).replace(/[^a-z0-9\s]/g, " ");
+    const stop = new Set(["qual", "quais", "onde", "fica", "como", "sobre", "para", "pelo", "pela", "esta", "meu", "minha", "seu", "sua", "dos", "das", "nos", "nas", "com", "sem", "por", "que", "telefone", "endereco", "bairro", "bairros", "rua", "avenida", "vias", "cia", "companhia", "batalhao", "unidade", "atalho", "aqui"]);
+    const tokens = qClean.split(/\s+/).filter(function (t) { return t.length >= 2 && !stop.has(t); });
+    if (!tokens.length || !db.length) return null;
+
+    let best = null;
+    const scoreText = function (hay) {
+      const h = norm(hay);
+      if (!h) return 0;
+      let sc = 0;
+      for (let i = 0; i < tokens.length; i++) {
+        if (h.includes(tokens[i])) sc += (tokens[i].length >= 4 ? 3 : 2);
+      }
+      if (tokens.length >= 2 && h.includes(tokens.join(" "))) sc += 4;
+      return sc;
+    };
+
+    db.forEach(function (u) {
+      const unitHeader = [u.nome, u.cidade, u.regiao, u.endereco_sede, u.rede_radio, u.divisas].filter(Boolean).join(" ");
+      const uScore = scoreText(unitHeader);
+      if (uScore > 0 && (!best || uScore > best.score)) {
+        best = {
+          score: uScore,
+          unit: u.nome,
+          title: u.nome + " (" + (u.cidade || "RMBH") + ")",
+          reply: u.nome + " (" + (u.regiao || u.cidade || "PMMG") + "): Sede em " + (u.endereco_sede || "RMBH") + (u.telefone_sou ? (" | Contato: " + u.telefone_sou) : "") + (u.rede_radio ? (" | " + u.rede_radio) : "") + ".",
+          confirmed: [
+            "Sede: " + (u.endereco_sede || "--"),
+            u.telefone_sou ? ("Telefone SOU: " + u.telefone_sou) : ("Cidade: " + (u.cidade || "--"))
+          ],
+          toolId: /18.*bpm/i.test(String(u.nome || "")) ? "18bpm" : "regioes"
+        };
+      }
+
+      (u.companhias || []).forEach(function (c) {
+        const cBlob = [c.nome, c.setor, c.endereco, (c.bairros || []).join(" "), (c.vias || []).join(" ")].join(" ");
+        const cScore = scoreText(cBlob) + (uScore > 0 ? 1 : 0);
+        if (cScore > 1 && (!best || cScore > best.score)) {
+          const bList = (c.bairros || []).slice(0, 5).join(", ");
+          const vList = (c.vias || []).slice(0, 4).join(", ");
+          best = {
+            score: cScore,
+            unit: u.nome,
+            title: c.nome + " • " + u.nome,
+            reply: c.nome + " (" + u.nome + (c.setor ? " - " + c.setor : "") + "): Sede em " + (c.endereco || u.endereco_sede || "--") + (c.telefone ? (" | Tel: " + c.telefone) : "") + (bList ? (" | Bairros: " + bList) : "") + (vList ? (" | Vias: " + vList) : "") + ".",
+            confirmed: [
+              "Unidade/Setor: " + c.nome + " / " + u.nome,
+              "Endereco: " + (c.endereco || u.endereco_sede || "--") + (c.telefone ? (" | Tel: " + c.telefone) : ""),
+              bList ? ("Bairros: " + bList) : ""
+            ].filter(Boolean),
+            toolId: /18.*bpm/i.test(String(u.nome || "")) ? "18bpm" : "regioes"
+          };
+        }
+      });
+
+      (u.apoio_abastecimento || []).forEach(function (a) {
+        const aScore = scoreText((a.nome || "") + " " + (a.endereco || ""));
+        if (aScore > 1 && (!best || aScore > best.score)) {
+          best = {
+            score: aScore,
+            unit: u.nome,
+            title: a.nome + " • " + u.nome,
+            reply: a.nome + " (" + u.nome + "): " + (a.endereco || "--") + ".",
+            confirmed: ["Apoio/Abastecimento: " + a.nome + " - " + (a.endereco || "--")],
+            toolId: "regioes"
+          };
+        }
+      });
+
+      (u.saude_delegacias || []).forEach(function (o) {
+        const oScore = scoreText((o.tipo || "") + " " + (o.nome || "") + " " + (o.endereco || ""));
+        if (oScore > 1 && (!best || oScore > best.score)) {
+          best = {
+            score: oScore,
+            unit: u.nome,
+            title: o.nome + " (" + (o.tipo || "Orgao") + ")",
+            reply: o.nome + " (" + (o.tipo || "Orgao") + "): " + (o.endereco || "--") + (o.telefone ? (" | Tel: " + o.telefone) : "") + ".",
+            confirmed: [o.nome + " - " + (o.endereco || "--") + (o.telefone ? (" (" + o.telefone + ")") : "")],
+            toolId: "regioes"
+          };
+        }
+      });
+    });
+
+    return best && best.score >= 2 ? best : null;
+  }
+
   async function runOfflineInterpret(rawInput, opts) {
     const prompt = String(rawInput || "").trim();
     const q = norm(prompt);
@@ -585,8 +689,18 @@
       return result;
     }
 
-    // Skill offline: Jurisdicao / Batalhao / Unidade PMMG local
+    // Skill offline: Jurisdicao / Batalhao / Unidade / Bairro / Via PMMG local
     if (/\b(batalhao|bpm|cia|companhia|jurisdicao|atende|unidade|comand|quartel)\b/.test(q)) {
+      const dbDirectHit = queryLocalUnitsAndStreetsOffline(prompt);
+      if (dbDirectHit) {
+        result.intent = "unidades_offline";
+        result.title = dbDirectHit.title;
+        result.providerLabel = "MODO LOCAL";
+        result.confirmed = dbDirectHit.confirmed;
+        result.replyText = dbDirectHit.reply;
+        result.actions.push({ label: "Abrir Unidades PMMG", toolId: dbDirectHit.toolId || "regioes" });
+        return result;
+      }
       result.intent = "unidades";
       result.title = "Consulta de Unidade / Jurisdicao";
       let unitSummary = "";
@@ -685,6 +799,55 @@
       }
     }
 
+    // Skill offline: Codigo Q especifico / Alfabeto fonetico
+    const matchedQKeys = Object.keys(OFFLINE_Q_CODES).filter(function (code) {
+      return new RegExp("\\b" + code + "\\b").test(q);
+    });
+    if (matchedQKeys.length || /\b(codigo\s*q|alfabeto\s*fonetico|otan)\b/.test(q)) {
+      result.intent = "codigo_q";
+      result.title = matchedQKeys.length ? ("Codigo Q • " + matchedQKeys.map(function (k) { return k.toUpperCase(); }).join(", ")) : "Codigo Q Operacional";
+      result.providerLabel = "MODO LOCAL";
+      const items = matchedQKeys.length
+        ? matchedQKeys.map(function (k) { return OFFLINE_Q_CODES[k]; })
+        : ["QAP (Na escuta)", "QRV (Pronto)", "QSL (Confirmado)", "QTH (Endereco/Local)", "QTI (Destino)", "QTR (Hora)", "QRA (Operador)"];
+      result.confirmed = items.slice(0, 4);
+      result.replyText = items.slice(0, 4).join(" | ");
+      result.actions.push({ label: "Abrir Codigo Q", toolId: "atalhos" });
+      return result;
+    }
+
+    // Skill offline: Posicao atual / QTH / Rua / Bairro / Rede GPS local
+    if (/\b(onde\s+estou|meu\s+qth|qual\s+(?:a\s+|o\s+)?(?:rua|bairro|via|local|area|rede|unidade|setor)|localizacao\s+atual|posicao\s+atual|coordenada)\b/.test(q)) {
+      result.intent = "live_qth";
+      result.title = "QTH & Setor Atual (Offline)";
+      result.providerLabel = "MODO LOCAL";
+      const coordTxt = (typeof pos.lat === "number" && typeof pos.lon === "number")
+        ? (pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5))
+        : "GPS sincronizando";
+      result.confirmed = [
+        "QTH: " + liveQth.street,
+        "Area/Rede: " + liveQth.area,
+        "Hospital Ref.: " + liveQth.hospital,
+        "Coords: " + coordTxt
+      ];
+      result.replyText = "QTH atual: " + liveQth.street + " | Area: " + liveQth.area + " | Hospital mais proximo: " + liveQth.hospital + ".";
+      result.actions.push({ label: "Abrir Mapa", toolId: "gps" });
+      result.actions.push({ label: "Rota Hospital", actionId: "rota_hospital", toolId: "saude" });
+      return result;
+    }
+
+    // Skill offline: Busca em toda a base de Unidades, Companhias, Bairros, Ruas, Abastecimento e Orgaos (RMBH)
+    const unitDbHit = queryLocalUnitsAndStreetsOffline(prompt);
+    if (unitDbHit) {
+      result.intent = "unidades_offline";
+      result.title = unitDbHit.title;
+      result.providerLabel = "MODO LOCAL";
+      result.confirmed = unitDbHit.confirmed;
+      result.replyText = unitDbHit.reply;
+      result.actions.push({ label: "Abrir Unidades PMMG", toolId: unitDbHit.toolId || "regioes" });
+      return result;
+    }
+
     if (global.AzCatalog && typeof global.AzCatalog.getRagContextForQuery === "function") {
       const ragHit = global.AzCatalog.getRagContextForQuery(prompt, { qth: liveQth, pos: pos });
       if (ragHit) {
@@ -698,7 +861,7 @@
       }
     }
 
-    // Online Open Web Search fallback when no API key is configured
+    // Online Open Web Search fallback apenas quando usuario perguntar algo externo e houver rede
     if (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
       try {
         const webHit = await global.AzNexoCentral.fetchLiveWebSearch(prompt);
@@ -714,14 +877,18 @@
       } catch (_) {}
     }
 
-    result.intent = "pesquisa_externa";
-    result.title = "Conectar IA Externa";
-    result.replyText = "Operando apenas com base offline do AZIMUTE neste momento. Conecte chave Gemini, ChatGPT ou Groq em Ajustes IA/Voz para respostas livres ou pesquisas online ampliadas.";
-    result.actions.push({
-      label: "Conectar Minha IA",
-      actionId: "connect_ai",
-      run: function () { toggleAiConfigPanel(true); }
-    });
+    result.intent = "local_assist";
+    result.title = "NEXO Offline Operacional";
+    result.providerLabel = "MODO LOCAL";
+    result.confirmed = [
+      "QTH: " + liveQth.street + " | Rede: " + liveQth.area,
+      "Base offline ativa: Unidades/Bairros/Vias PMMG, APH M.A.R.C.H., Hospitais, Drones M3E, Radio e Rotas."
+    ];
+    result.replyText = "Base offline AZIMUTE pronta. QTH atual: " + liveQth.street + " (" + liveQth.area + "). Informe nome de bairro, rua, unidade PMMG (ex.: 18º BPM, 131ª Cia), protocolo APH M.A.R.C.H., canal de radio, drone M3E ou destino para planejamento offline.";
+    result.actions.push({ label: "Mapa Tatico", toolId: "gps" });
+    result.actions.push({ label: "Unidades PMMG", toolId: "regioes" });
+    result.actions.push({ label: "APH M.A.R.C.H.", toolId: "saude" });
+    result.actions.push({ label: "IA Opcional", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } });
     return result;
   }
 
@@ -803,7 +970,7 @@
             );
           }
           const localFallback = await runOfflineInterpret(prompt, params);
-          const hasLocalTool = Boolean(localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral");
+          const hasLocalTool = Boolean(localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "local_assist" && localFallback.intent !== "geral");
           if (hasLocalTool || (localFallback && localFallback.intent === "web_search") || internalRagContext) {
             transientLocalFallbackMode = true;
             transientFallbackReason = aiRes.reason;
@@ -902,14 +1069,15 @@
         query: "(Comando de Voz)",
         intent: "offline_voice_hint",
         transientOnly: true,
-        title: "Voz sem transcricao offline",
-        providerLabel: "NEXO Local",
-        replyText: "Navegador/modo offline nao transcreveu audio localmente. Digite o comando ou conecte Gemini/Groq em Ajustes.",
-        confirmed: [],
+        title: "Entrada de Texto Offline",
+        providerLabel: "MODO LOCAL",
+        replyText: "Audio capturado sem transcricao de voz no aparelho. Digite o comando ou termo (rua, bairro, batalhao, APH, M3E) para consulta 100% offline.",
+        confirmed: ["Base offline do AZIMUTE disponivel por texto sem internet e sem chave externa."],
         inferred: [],
         pending: [],
         actions: [
-          { label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
+          { label: "Abrir Mapa", toolId: "gps" },
+          { label: "Unidades PMMG", toolId: "regioes" }
         ]
       };
     }
@@ -988,24 +1156,14 @@
       }
       return;
     }
-    if (aid === "open_embedded_player") {
-      if (global.AzEmbeddedPlayer && typeof global.AzEmbeddedPlayer.open === "function") {
-        let pOpts = {};
-        try { pOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { url: String(act.arg || "") }; } catch (_) { pOpts = { url: String(act.arg || "") }; }
-        global.AzEmbeddedPlayer.open(pOpts);
-      }
-      return;
-    }
-    if (aid === "share_whatsapp" && global.AzBridgeShare && typeof global.AzBridgeShare.sendToWhatsApp === "function") {
-      let wOpts = {};
-      try { wOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { text: String(act.arg || "") }; } catch (_) { wOpts = { text: String(act.arg || "") }; }
-      global.AzBridgeShare.sendToWhatsApp(wOpts);
-      return;
-    }
-    if (aid === "share_group" && global.AzBridgeShare && typeof global.AzBridgeShare.sendToTeamChat === "function") {
+    if (aid === "share_group") {
       let gOpts = {};
       try { gOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { text: String(act.arg || "") }; } catch (_) { gOpts = { text: String(act.arg || "") }; }
-      global.AzBridgeShare.sendToTeamChat(gOpts);
+      if (typeof global.azSendWaBridgeMessage === "function") {
+        global.azSendWaBridgeMessage(gOpts.text || "", gOpts.lat, gOpts.lng);
+      }
+      const mod = global.document && global.document.getElementById("azWhatsappGroupModal");
+      if (mod) mod.style.display = "flex";
       return;
     }
     if (aid === "nexo_web") {
@@ -1622,6 +1780,10 @@
             global.showToast("Nenhuma fala detectada.");
           }
         }
+      } catch (_) {
+        if (typeof global.showToast === "function") {
+          global.showToast("Falha segura na captura de voz. Tente novamente.");
+        }
       } finally {
         if (typeof onVisualState === "function") onVisualState("idle");
       }
@@ -1635,22 +1797,31 @@
       clearTimeout(holdTimer);
       holdTimer = setTimeout(async function () {
         isHoldingAudio = true;
-        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
-          try { global.AzVoiceTactical.stopSpeech(false); } catch (_) {}
-        }
-        if (typeof onVisualState === "function") onVisualState("listening");
-        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startAudioHoldCapture === "function") {
-          const ok = await global.AzVoiceTactical.startAudioHoldCapture({
-            onError: function (msg) {
+        try {
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
+            try { global.AzVoiceTactical.stopSpeech(false); } catch (_) {}
+          }
+          if (typeof onVisualState === "function") onVisualState("listening");
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startAudioHoldCapture === "function") {
+            const ok = await global.AzVoiceTactical.startAudioHoldCapture({
+              onError: function (msg) {
+                isHoldingAudio = false;
+                if (typeof onVisualState === "function") onVisualState("idle");
+                if (typeof global.showToast === "function") global.showToast(msg || "Microfone indisponivel.");
+              }
+            });
+            if (!ok) {
               isHoldingAudio = false;
               if (typeof onVisualState === "function") onVisualState("idle");
-              if (typeof global.showToast === "function") global.showToast(msg || "Microfone indisponivel.");
             }
-          });
-          if (!ok) {
+          } else {
             isHoldingAudio = false;
             if (typeof onVisualState === "function") onVisualState("idle");
           }
+        } catch (_) {
+          isHoldingAudio = false;
+          if (typeof onVisualState === "function") onVisualState("idle");
+          if (typeof global.showToast === "function") global.showToast("Microfone indisponivel no momento.");
         }
       }, 280);
     });
@@ -1658,7 +1829,7 @@
     btn.addEventListener("pointerup", function () {
       clearTimeout(holdTimer);
       if (isHoldingAudio) {
-        finishRecordingAndSend();
+        finishRecordingAndSend().catch(function () {});
       } else if (Date.now() - startTs < 280) {
         const useHeadless = (btn.id === "azNexoOrbBtn") && getCurView() !== "nexo";
         if (btn.id === "azNexoOrbBtn") {
@@ -1687,31 +1858,35 @@
         }
         if (canSpeechRec && global.AzVoiceTactical && typeof global.AzVoiceTactical.startListening === "function") {
           if (typeof onVisualState === "function") onVisualState("listening");
-          global.AzVoiceTactical.startListening({
-            onResult: function (spokenTxt) {
-              if (typeof onVisualState === "function") onVisualState("idle");
-              if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
-            },
-            onError: function () {
-              if (typeof onVisualState === "function") onVisualState("idle");
-              if (btn.id === "azNexoOrbBtn" && useHeadless) {
-                renderHeadlessHudCard({
-                  id: "nx_hud_ready",
-                  query: "",
-                  providerLabel: "NEXO Comando Rapido",
-                  replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
-                  actions: []
-                });
+          try {
+            global.AzVoiceTactical.startListening({
+              onResult: function (spokenTxt) {
+                if (typeof onVisualState === "function") onVisualState("idle");
+                if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
+              },
+              onError: function () {
+                if (typeof onVisualState === "function") onVisualState("idle");
+                if (btn.id === "azNexoOrbBtn" && useHeadless) {
+                  renderHeadlessHudCard({
+                    id: "nx_hud_ready",
+                    query: "",
+                    providerLabel: "NEXO Comando Rapido",
+                    replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
+                    actions: []
+                  });
+                }
               }
-            }
-          });
+            });
+          } catch (_) {
+            if (typeof onVisualState === "function") onVisualState("idle");
+          }
         }
       }
     });
 
     btn.addEventListener("pointercancel", function () {
       clearTimeout(holdTimer);
-      if (isHoldingAudio) finishRecordingAndSend();
+      if (isHoldingAudio) finishRecordingAndSend().catch(function () {});
     });
   }
 

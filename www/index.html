@@ -126,13 +126,13 @@
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 space-y-2">
             
             <!-- LINHA 1 DO TOPO: ESQUERDA ("AZIMUTE | [Batalhão]" FOLGADO SEM ÍCONE) + DIREITA (DATA/HORA EM TELA CHEIA + CRUZ VERMELHA + ÍCONE RECARREGAR + ÍCONE TELA CHEIA) -->
-            <div class="flex items-center justify-between gap-2">
-                <!-- Esquerda: Apenas "AZIMUTE | [Batalhão]" com caixa ampla e folgada -->
-                <div class="flex items-center gap-2 flex-1 min-w-0">
-                    <h1 onclick="showView('home')" class="text-xl sm:text-2xl font-mono font-extrabold tracking-widest text-pmmg-khaki uppercase leading-none cursor-pointer shrink-0 select-none">AZIMUTE</h1>
-                    <span id="headerRedePipe" class="text-pmmg-khaki/50 font-light text-lg select-none shrink-0">|</span>
-                    <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-xs sm:text-sm flex items-center justify-center whitespace-nowrap shrink-0 shadow-sm transition-all cursor-pointer" title="Ver dados do Batalhão da Rede atual">
-                        <span id="statusBarRedeText" class="tracking-wide">Aguardando GPS</span>
+            <div class="flex items-center justify-between gap-2 min-w-0">
+                <!-- Esquerda: Apenas "AZIMUTE | [Batalhão]" com caixa adaptavel sem colidir com botoes direitos -->
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0 overflow-hidden">
+                    <h1 onclick="showView('home')" class="text-lg sm:text-2xl font-mono font-extrabold tracking-widest text-pmmg-khaki uppercase leading-none cursor-pointer shrink-0 select-none">AZIMUTE</h1>
+                    <span id="headerRedePipe" class="text-pmmg-khaki/50 font-light text-base sm:text-lg select-none shrink-0">|</span>
+                    <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-[44px] max-w-full px-2 sm:px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-[11px] sm:text-sm flex items-center justify-center overflow-hidden shadow-sm transition-all cursor-pointer" title="Ver dados do Batalhão da Rede atual">
+                        <span id="statusBarRedeText" class="tracking-wide truncate block">Aguardando GPS</span>
                     </button>
                 </div>
 
@@ -157,8 +157,8 @@
                         <i data-lucide="refresh-cw" class="w-4 h-4 text-pmmg-khaki shrink-0"></i>
                     </button>
 
-                    <!-- 2.5. Alternar Contraste Tatico (Preto Puro / Cinza Tatico / Cinza Negativo) -->
-                    <button type="button" id="btnHeaderContrast" onclick="window.azCycleContrastProfile && window.azCycleContrastProfile()" class="w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer" title="Contraste: Preto Puro (clique para alternar)" aria-label="Alternar Contraste Tatico">
+                    <!-- 2.5. Alternar Contraste Tatico (Preto com Caqui / Cinza com Preto) -->
+                    <button type="button" id="btnHeaderContrast" onclick="window.azCycleContrastProfile && window.azCycleContrastProfile()" class="w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer" title="Contraste: Preto com Cáqui (clique para alternar)" aria-label="Alternar Contraste Tatico">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" opacity="0.4"/></svg>
                     </button>
 
@@ -2049,7 +2049,6 @@
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
       <button type="button" id="azWaToggleFullBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;font-size:10px !important;" title="Alternar Meia Tela / Tela Cheia">TELA CHEIA</button>
-      <button type="button" id="azWaForwardWhatsappBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;border-color:#4ADE80 !important;color:#4ADE80 !important;font-size:10px !important;" title="Enviar para WhatsApp">WHATSAPP</button>
       <button type="button" id="azWaEnlaceBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;gap:4px;border-color:var(--az-theme-accent, #C5A869) !important;color:var(--az-theme-accent, #C5A869) !important;font-size:11px !important;" title="Testar sinal e áudio da equipe">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
         ENLACE
@@ -3993,7 +3992,6 @@
   <span id="azNexoOrbHoldPill" style="display:none;pointer-events:none;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-family:monospace;font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.75);">Ouvindo... Solte para enviar</span>
 </div>
 
-<div id="azEmbeddedPlayerMount" data-lazy-view="1"></div>
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
@@ -4028,7 +4026,6 @@
     <script defer src="./js/modules/group-comms.js"></script>
     <script defer src="./js/modules/shake-action.js"></script>
     <script defer src="./js/modules/ui/tactical-landscape-kb.js"></script>
-    <script defer src="./js/modules/ui/embedded-player-bridge.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {
         if (window._azDronesModPromise) return window._azDronesModPromise;

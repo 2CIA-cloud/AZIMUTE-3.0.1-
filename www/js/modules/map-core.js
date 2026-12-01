@@ -187,10 +187,16 @@ function initAzimuteGeo() {
     } catch (_) {}
   }
 
+  const isNativeApk = Boolean(
+    window.Capacitor &&
+    typeof window.Capacitor.isNativePlatform === "function" &&
+    window.Capacitor.isNativePlatform()
+  );
+
   function getTargetPixelRatio(mode) {
-    if (mode === "high") return Math.min(window.devicePixelRatio || 1.75, 2.0);
+    if (mode === "high") return Math.min(window.devicePixelRatio || 1.75, isNativeApk ? 1.6 : 2.0);
     if (mode === "eco") return 1.0;
-    return 1.25;
+    return isNativeApk ? 1.0 : 1.25;
   }
 
   window.azGetMapQualityMode = function () { return mapQualityMode; };
@@ -256,9 +262,10 @@ function initAzimuteGeo() {
     fadeDuration: 0,
     refreshExpiredTiles: false,
     collectResourceTiming: false,
-    cancelPendingTileRequestsWhileZooming: false,
-    maxTileCacheSize: isMobileGpu ? 300 : 450,
-    maxTileCacheZoomLevels: 6,
+    cancelPendingTileRequestsWhileZooming: isMobileGpu,
+    maxTileCacheSize: isMobileGpu ? 220 : 450,
+    maxTileCacheZoomLevels: isMobileGpu ? 4 : 6,
+    trackResize: true,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
     dragRotate: true,
     touchZoomRotate: true,
@@ -797,9 +804,14 @@ function initAzimuteGeo() {
     return compassVal;
   }
 
+  let lastHeadingRenderMs = 0;
   function refreshStabilizedHeading(forceSnap) {
     if (!forceSnap && (isHeadingManuallyLocked || Date.now() < handlingFreezeUntil)) {
       updateCalibratorReadout();
+      return;
+    }
+    const nowHeadingMs = performance.now ? performance.now() : Date.now();
+    if (!forceSnap && isMobileGpu && (nowHeadingMs - lastHeadingRenderMs) < 65) {
       return;
     }
 
@@ -809,6 +821,7 @@ function initAzimuteGeo() {
     const deadzone = moving ? 3 : 4;
 
     if (forceSnap || Math.abs(diff) >= deadzone) {
+      lastHeadingRenderMs = nowHeadingMs;
       const factor = forceSnap ? 1 : moving ? 0.55 : 0.4;
       stableHeading = normalizeAngle(stableHeading + diff * factor);
       if (headingUpMode) {
@@ -1744,9 +1757,6 @@ function initAzimuteGeo() {
   window.azToggleMapLightDark = function () {
     const next = (mapTheme === "dark") ? "light" : "dark";
     window.azApplyMapTheme(next);
-    if (typeof showToast === "function") {
-      showToast(next === "dark" ? "Modo Escuro do Mapa ATIVADO" : "Modo Claro do Mapa ATIVADO", 2000);
-    }
   };
   window.azEnsureReducedLightMap = function () {
     safeMapResize();
@@ -4924,6 +4934,9 @@ function initAzimuteGeo() {
 
     if (!forceFix) {
       if (fixSeq !== null && fixSeq === lastProcessedFixSeq) return;
+      if (isMobileGpu && lastProcessedFixAtMs > 0 && (nowMs - lastProcessedFixAtMs) < 350) {
+        return;
+      }
       if (
         fixSeq === null &&
         lastProcessedFixCoords &&
@@ -5051,6 +5064,13 @@ function initAzimuteGeo() {
       map.jumpTo({ center: [longitude, latitude], zoom: 17 });
       if (headingUpMode) applyMapHeadingUp(stableHeading, true);
     } else if ((followGps || camTarget === "operator") && camTarget !== "drone" && Date.now() >= userTouchPauseUntil) {
+      const curC = map.getCenter ? map.getCenter() : null;
+      const curB = map.getBearing ? map.getBearing() : 0;
+      const camDistKm = curC ? calcDistanceKm(curC.lat, curC.lng, latitude, longitude) : 1;
+      const camBearDiff = headingUpMode ? Math.abs(shortestAngleDiff(curB, stableHeading)) : 0;
+      if (!isNavigationStarted && isMobileGpu && camDistKm < 0.004 && camBearDiff < 3.5 && Date.now() >= centerZoomFloorUntil) {
+        return;
+      }
       const camDur = animUseLinearEasing ? Math.min(1200, animPosDuration) : 480;
       const camEase = animUseLinearEasing ? ((t) => t) : ((t) => 1 - Math.pow(1 - t, 2));
       if (isNavigationStarted) {

@@ -867,7 +867,7 @@ try {
     let connectAiBubbleBtn = null;
     for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 40));
-      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Conectar Minha IA/i.test(b.textContent || ''));
+      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /IA Opcional|Conectar Minha IA/i.test(b.textContent || ''));
       if (connectAiBubbleBtn) break;
     }
     if (window.AzNexoCentral && _prevFetchLiveWeb) window.AzNexoCentral.fetchLiveWebSearch = _prevFetchLiveWeb;
@@ -1318,41 +1318,48 @@ try {
     const nexoHudFitsPortrait = Boolean(hudRect && hudRect.width > 100 && hudRect.left >= 0 && hudRect.right <= window.innerWidth + 2 && hudRect.top >= 0 && hudRect.bottom <= window.innerHeight + 2 && hudBtnsOk);
     window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
 
-    // Onda 2 E2E Portrait: Contrast 3 profiles + Unified Fullscreen + Expanded Blue FAB + Player & Ponte
+    // Parte 2 E2E Portrait: Contrast 2 profiles (no Cinza Negativo, no auto toggle toast) + Header/Estadios spacing + 18BPM closed accordions + Player/WhatsApp-bounce removed
     window.showView('home');
     await new Promise(r => setTimeout(r, 80));
     const hdrContrastRect = document.getElementById('btnHeaderContrast')?.getBoundingClientRect();
-    const hdrFsBeforeRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    const hdrRedeRect = document.getElementById('statusBarBtnRede')?.getBoundingClientRect();
+    const hdrHospRect = document.getElementById('statusBarBtnHosp')?.getBoundingClientRect();
+    const headerNoOverlapOk = Boolean(hdrRedeRect && hdrHospRect && hdrRedeRect.right <= hdrHospRect.left + 1);
+    const estadiosLabelEl = Array.from(document.querySelectorAll('#homeQuickAccessGrid span')).find(el => /Estádios/.test(el.textContent || ''));
+    const estadiosRange = estadiosLabelEl ? (() => {
+      const r = document.createRange();
+      r.selectNodeContents(estadiosLabelEl);
+      return r.getClientRects().length;
+    })() : 99;
+    const estadiosSingleLineOk = estadiosRange === 1;
+
     const pureAccent = getComputedStyle(document.querySelector('#view-home h1, .text-pmmg-khaki')).color;
+    document.getElementById('toast')?.classList.add('hidden');
+    const tacHudToast = document.getElementById('azTacHudToast');
+    if (tacHudToast) tacHudToast.style.display = 'none';
     window.azSetContrastProfile?.('tactical_gray', true);
+    const toastAfterContrastGray = Boolean(!document.getElementById('toast')?.classList.contains('hidden') || (tacHudToast && getComputedStyle(tacHudToast).display !== 'none'));
     const tacBg = getComputedStyle(document.body).backgroundColor;
     const tacAccent = getComputedStyle(document.querySelector('#view-home h1, .text-pmmg-khaki')).color;
-    window.azSetContrastProfile?.('negative_gray', true);
-    const negBg = getComputedStyle(document.body).backgroundColor;
-    const negRgbMatch = String(negBg || '').match(/[0-9]+/g)?.map(Number) || [255, 255, 255];
-    const negIsDarkAntiGlare = negRgbMatch.length >= 3 && negRgbMatch[0] < 65 && negRgbMatch[1] < 65 && negRgbMatch[2] < 65;
-    const negGlobalInputOp = parseFloat(getComputedStyle(document.getElementById('globalSearch')).opacity || '0');
-    const negWhiteBorders = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
-      const cs = getComputedStyle(el);
-      if (parseFloat(cs.borderTopWidth) <= 0 || cs.borderTopStyle === 'none') return false;
-      return cs.borderTopColor === 'rgb(255, 255, 255)' || cs.borderTopColor === 'rgb(229, 231, 235)' || cs.borderTopColor === 'rgb(242, 240, 234)';
-    }).length;
+    const negFallbackVal = window.azSetContrastProfile?.('negative_gray', true);
+    window.azCycleContrastProfile?.();
+    const toastAfterCycle = Boolean(!document.getElementById('toast')?.classList.contains('hidden') || (tacHudToast && getComputedStyle(tacHudToast).display !== 'none'));
     window.azSetContrastProfile?.('pure_black', true);
     const contrastDiag = {
       hdrOk: Boolean(hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44),
       pureAccent,
       tacBg,
       tacAccent,
-      negBg,
-      negIsDarkAntiGlare,
-      negGlobalInputOp,
-      negWhiteBorders,
+      negFallbackVal,
+      toastAfterContrastGray,
+      toastAfterCycle,
       finalAttr: document.documentElement.getAttribute('data-az-contrast')
     };
     const contrastProfilesOk = Boolean(
       contrastDiag.hdrOk &&
       tacBg !== 'rgb(1, 1, 1)' && tacAccent !== pureAccent &&
-      negBg !== tacBg && negIsDarkAntiGlare && negGlobalInputOp === 1 && negWhiteBorders === 0 &&
+      negFallbackVal === 'pure_black' &&
+      !toastAfterContrastGray && !toastAfterCycle &&
       contrastDiag.finalAttr === 'pure_black'
     );
 
@@ -1360,6 +1367,7 @@ try {
     await new Promise(r => setTimeout(r, 60));
     const fsActiveHome = document.body.classList.contains('is-fullscreen');
     const fsContainerRect = document.getElementById('mainContainer')?.getBoundingClientRect();
+    const hdrFsBeforeRect = hdrContrastRect;
     const hdrFsActiveRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
     window.showView('regioes');
     await new Promise(r => setTimeout(r, 60));
@@ -1393,54 +1401,36 @@ try {
     document.getElementById('azExpandMapScreenBtn')?.click();
     await new Promise(r => setTimeout(r, 80));
 
-    // Lazy Player Overlay + WhatsApp/Chat Bridge check
-    const ytNormalizedOk = Boolean(
-      window.AzEmbeddedPlayer?.toEmbedUrl?.('https://www.youtube.com/watch?v=dQw4w9WgXcQ')?.url?.includes('youtube-nocookie.com/embed/dQw4w9WgXcQ')
-    );
-    await window.AzEmbeddedPlayer?.open?.({
-      url: './sim/simulador.html?embed=1',
-      title: 'Treinamento M3E',
-      size: 'half'
-    });
-    await new Promise(r => setTimeout(r, 80));
-    const playerEl = document.getElementById('azEmbeddedPlayerOverlay');
-    const playerOpenedBeforeClose = Boolean(playerEl?.classList.contains('is-open'));
-    const playerFrameSrc = document.getElementById('azEmbeddedPlayerFrame')?.getAttribute('src') || '';
-    const playerRect = playerEl ? playerEl.getBoundingClientRect() : null;
-    window.AzBridgeShare?.sendToTeamChat?.({ title: 'QTH', text: 'Equipe QAP BH', lat: -19.9191, lng: -43.9386 });
-    const bridgeMsgVal = document.getElementById('azWaMsgInput')?.value || '';
-    const bridgeHasWaBtn = Boolean(document.getElementById('azWaForwardWhatsappBtn') && document.getElementById('azPlayerBridgeWaBtn'));
-    window.AzEmbeddedPlayer?.close?.();
-    const playerClosedCleanOk = Boolean(playerEl && !playerEl.classList.contains('is-open'));
-    const waMod = document.getElementById('azWhatsappGroupModal');
-    if (waMod) waMod.style.display = 'none';
+    // Verify embedded player, WhatsApp-bounce and redundant buttons are cleanly removed while Group remains intact
+    window.showView('atalhos');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
+    await new Promise(r => setTimeout(r, 40));
     const playerBridgeOk = Boolean(
-      ytNormalizedOk &&
-      playerOpenedBeforeClose &&
-      playerClosedCleanOk &&
-      playerFrameSrc.includes('sim/simulador.html?embed=1') &&
-      playerRect && playerRect.height > 100 &&
-      bridgeMsgVal.includes('[QTH] | Equipe QAP BH') &&
-      bridgeHasWaBtn
+      !window.AzEmbeddedPlayer &&
+      !document.getElementById('azEmbeddedPlayerOverlay') &&
+      !document.getElementById('azFuncoesEmbeddedPlayerBtn') &&
+      !document.getElementById('azWaForwardWhatsappBtn') &&
+      document.getElementById('azWhatsappGroupOpenBtn') &&
+      document.getElementById('azWhatsappGroupModal')
     );
-    const playerBridgeDiag = {
-      hasObj: Boolean(window.AzEmbeddedPlayer),
-      ytNormalizedOk,
-      hasEl: Boolean(playerEl),
-      playerOpenedBeforeClose,
-      playerClosedCleanOk,
-      playerFrameSrc,
-      playerHeight: playerRect ? playerRect.height : 0,
-      bridgeMsgVal,
-      bridgeHasWaBtn
-    };
+    const playerBridgeDiag = { playerRemoved: playerBridgeOk };
+
+    // Verify 18bpm companies are closed accordions by default & expand cleanly on tap
+    window.showView('18bpm');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('18bpm');
+    await new Promise(r => setTimeout(r, 40));
+    const cia131ClosedInitially = Boolean(document.getElementById('ciaBody-131')?.classList.contains('hidden'));
+    window.toggle18CiaAccordion?.('131');
+    const cia131OpenedOnTap = Boolean(!document.getElementById('ciaBody-131')?.classList.contains('hidden'));
+    window.toggle18CiaAccordion?.('131');
+    const companiesAccordionOk = cia131ClosedInitially && cia131OpenedOnTap;
 
     window.showView('configuracoes');
     await window.azimuteLoadViewModule?.('configuracoes');
     const ajustesContrastControlsOk = Boolean(
       document.getElementById('btnContrast-pure_black') &&
       document.getElementById('btnContrast-tactical_gray') &&
-      document.getElementById('btnContrast-negative_gray') &&
+      !document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb')
     );
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
@@ -1463,6 +1453,9 @@ try {
 
     return {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      headerNoOverlapOk,
+      estadiosSingleLineOk,
+      companiesAccordionOk,
       nexoHudFitsPortrait,
       contrastProfilesOk,
       contrastDiag,
@@ -1477,6 +1470,9 @@ try {
   })()`);
   assert(
     portraitCheck.overflowX <= 1 &&
+    portraitCheck.headerNoOverlapOk &&
+    portraitCheck.estadiosSingleLineOk &&
+    portraitCheck.companiesAccordionOk &&
     portraitCheck.nexoHudFitsPortrait &&
     portraitCheck.contrastProfilesOk &&
     portraitCheck.fullscreenUnifiedOk &&
@@ -1484,7 +1480,7 @@ try {
     portraitCheck.playerBridgeOk &&
     portraitCheck.ajustesContrastControlsOk &&
     portraitCheck.allViewsSweepOk,
-    'Portrait layout or Onda 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
+    'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );
 
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });

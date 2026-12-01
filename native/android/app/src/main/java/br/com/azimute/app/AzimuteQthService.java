@@ -33,7 +33,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class AzimuteQthService extends Service {
-    public static final String CHANNEL_ID = "azimute_qth_live_v2";
+    public static final String CHANNEL_ID = "azimute_qth_live_v3";
     public static final int NOTIF_ID = 30101;
     public static final String ACTION_START = "br.com.azimute.app.ACTION_START_QTH";
     public static final String ACTION_UPDATE = "br.com.azimute.app.ACTION_UPDATE_QTH";
@@ -145,14 +145,17 @@ public class AzimuteQthService extends Service {
             if (metaTail.length() > 0) metaTail.append(" • ");
             metaTail.append(lastAcc.trim());
         }
-        String subText = metaTail.length() > 0 ? (street + " • " + metaTail) : street;
+        String collapsedLine = "Bairro: " + suburbUpper + (metaTail.length() > 0 ? (" • " + metaTail) : "");
 
         SpannableStringBuilder bigBody = new SpannableStringBuilder();
-        String bigSubLine = "BAIRRO: " + suburbUpper + "\n";
+        String bigStreetLine = street + "\n";
+        bigBody.append(bigStreetLine);
+        bigBody.setSpan(new StyleSpan(Typeface.BOLD), 0, bigStreetLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        bigBody.setSpan(new RelativeSizeSpan(1.22f), 0, bigStreetLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        String bigSubLine = "Bairro: " + suburbUpper;
+        int subStart = bigBody.length();
         bigBody.append(bigSubLine);
-        bigBody.setSpan(new StyleSpan(Typeface.BOLD), 0, bigSubLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        bigBody.setSpan(new RelativeSizeSpan(1.45f), 0, bigSubLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        bigBody.append("QTH: ").append(street);
+        bigBody.setSpan(new StyleSpan(Typeface.BOLD), subStart, bigBody.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (metaTail.length() > 0) {
             bigBody.append("\n").append(metaTail.toString());
         }
@@ -167,13 +170,13 @@ public class AzimuteQthService extends Service {
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_azimute)
             .setColor(0xFFC5A869)
-            .setContentTitle("BAIRRO: " + suburbUpper)
-            .setContentText(subText)
+            .setContentTitle(street)
+            .setContentText(collapsedLine)
             .setStyle(new NotificationCompat.BigTextStyle()
-                .setBigContentTitle("BAIRRO: " + suburbUpper)
+                .setBigContentTitle(street)
                 .bigText(bigBody))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -339,12 +342,15 @@ public class AzimuteQthService extends Service {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (mgr == null) return;
+        try {
+            mgr.deleteNotificationChannel("azimute_qth_live_v2");
+        } catch (Exception ignored) {}
         NotificationChannel ch = new NotificationChannel(
             CHANNEL_ID,
             "AZIMUTE QTH Tela Bloqueada",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         );
-        ch.setDescription("Exibe bairro, rua e numeral visiveis diretamente na tela bloqueada");
+        ch.setDescription("Exibe rua em destaque e bairro visiveis expandidos na tela bloqueada");
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         ch.setSound(null, null);
         ch.enableVibration(false);

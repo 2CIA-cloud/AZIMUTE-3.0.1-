@@ -54,7 +54,7 @@ window.AzTac = window.AzTac || {};
             try {
                 var rawUi = localStorage.getItem('azimute_ui_settings_v3');
                 var parsedUi = rawUi ? JSON.parse(rawUi) : null;
-                var cProf = parsedUi && ['pure_black', 'tactical_gray', 'negative_gray'].indexOf(parsedUi.contrastProfile) !== -1
+                var cProf = parsedUi && (parsedUi.contrastProfile === 'pure_black' || parsedUi.contrastProfile === 'tactical_gray')
                     ? parsedUi.contrastProfile
                     : 'pure_black';
                 root.setAttribute('data-az-contrast', cProf);

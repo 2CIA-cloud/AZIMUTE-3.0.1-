@@ -32,6 +32,33 @@ import java.util.Locale;
 public class AzimuteNativePlugin extends Plugin {
 
     @PluginMethod
+    public void ensureMicrophonePermission(PluginCall call) {
+        try {
+            if (getPermissionState("microphone") == PermissionState.GRANTED) {
+                JSObject ret = new JSObject();
+                ret.put("granted", true);
+                call.resolve(ret);
+                return;
+            }
+            requestPermissionForAlias("microphone", call, "microphonePermCallback");
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("granted", false);
+            ret.put("error", err.getMessage() != null ? err.getMessage() : "mic_permission_error");
+            call.resolve(ret);
+        }
+    }
+
+    @PermissionCallback
+    private void microphonePermCallback(PluginCall call) {
+        if (call == null) return;
+        boolean ok = getPermissionState("microphone") == PermissionState.GRANTED;
+        JSObject ret = new JSObject();
+        ret.put("granted", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void startQthService(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
             requestPermissionForAlias("notifications", call, "notificationsPermCallback");

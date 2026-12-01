@@ -73,8 +73,7 @@
         };
         const AZIMUTE_LAZY_FRAGMENT_URLS = {
             qcodeModal: './data/views/qcode-modal.html',
-            pcSidebar: './data/views/pc-sidebar.html',
-            azEmbeddedPlayerMount: './data/views/player-overlay-view.html'
+            pcSidebar: './data/views/pc-sidebar.html'
         };
         window._azLazyViewPromises = window._azLazyViewPromises || {};
 
@@ -1906,7 +1905,7 @@
         }
 
         function normalizeContrastProfile(raw) {
-            return ['pure_black', 'tactical_gray', 'negative_gray'].includes(raw) ? raw : 'pure_black';
+            return raw === 'tactical_gray' ? 'tactical_gray' : 'pure_black';
         }
 
         function getAzimuteUiSettings() {
@@ -2316,9 +2315,8 @@
         };
 
         const AZ_CONTRAST_LABELS = {
-            pure_black: 'Preto + Caqui',
-            tactical_gray: 'Patch Cinza',
-            negative_gray: 'Cinza Negativo'
+            pure_black: 'Preto com Cáqui',
+            tactical_gray: 'Cinza com Preto'
         };
 
         window.azSyncContrastUi = function(profile) {
@@ -2331,7 +2329,7 @@
             }
             const ajBadge = document.getElementById('azContrastActiveBadge');
             if (ajBadge) ajBadge.textContent = AZ_CONTRAST_LABELS[clean] || clean;
-            ['pure_black', 'tactical_gray', 'negative_gray'].forEach(p => {
+            ['pure_black', 'tactical_gray'].forEach(p => {
                 const b = document.getElementById('btnContrast-' + p);
                 if (!b) return;
                 const active = p === clean;
@@ -2354,16 +2352,12 @@
                 saveAzimuteUiSettingsToStorage(s);
             }
             window.azSyncContrastUi(clean);
-            if (persist && typeof showToast === 'function') {
-                showToast('Contraste: ' + (AZ_CONTRAST_LABELS[clean] || clean));
-            }
             return clean;
         };
 
         window.azCycleContrastProfile = function() {
-            const order = ['pure_black', 'tactical_gray', 'negative_gray'];
             const cur = window.azGetContrastProfile();
-            const next = order[(order.indexOf(cur) + 1) % order.length];
+            const next = cur === 'tactical_gray' ? 'pure_black' : 'tactical_gray';
             return window.azSetContrastProfile(next, true);
         };
 
@@ -2539,7 +2533,6 @@
             saveAzimuteUiSettingsToStorage(s);
             window.applyAzimuteUiSettings();
             if (typeof lucide !== 'undefined') lucide.createIcons();
-            if (typeof showToast === 'function') showToast('Ordem dos blocos da Tela Inicial atualizada!');
         };
 
         window.toggleHomeBlockVisibilityByKey = function(key) {
@@ -2873,7 +2866,6 @@
                 body.classList.add('mode-web');
                 body.classList.remove('pc-sidebar-closed');
                 if (btnWeb) btnWeb.className = activeCls;
-                if (notify && typeof showToast === 'function') showToast('Modo PC ativado!');
             } else if (mode === 'grid') {
                 body.classList.remove('pc-sidebar-closed', 'pc-sidebar-collapsed');
                 body.classList.add('mode-grid');
@@ -2881,12 +2873,10 @@
                 if (typeof syncGridCockpitVisibility === 'function') syncGridCockpitVisibility(azimuteCurrentViewId || 'home');
                 if (typeof renderQuickAccessGrid === 'function') renderQuickAccessGrid();
                 window.dispatchEvent(new Event('resize'));
-                if (notify && typeof showToast === 'function') showToast('Modo GRID ativado!');
             } else {
                 body.classList.remove('pc-sidebar-closed', 'pc-sidebar-collapsed');
                 body.classList.add('mode-app');
                 if (btnApp) btnApp.className = activeCls;
-                if (notify && typeof showToast === 'function') showToast('Modo App ativado!');
             }
 
             window.syncAjustesInputsFromStorage();
@@ -3276,14 +3266,15 @@
                 return;
             }
 
-            const colCount = Math.min(Math.max(enabledItems.length, 1), 5);
+            const smColCount = Math.min(Math.max(enabledItems.length, 1), 5);
+            const mobileColCount = Math.min(Math.max(enabledItems.length, 1), 3);
 
             if (gridEl) {
-                gridEl.className = `grid grid-cols-${colCount} gap-2 sm:gap-3`;
-                const btnCls = 'min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow';
+                gridEl.className = `grid grid-cols-${mobileColCount} sm:grid-cols-${smColCount} gap-2.5 sm:gap-3`;
+                const btnCls = 'min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group shadow';
                 gridEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, false);
-                    const labelHtml = `<span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[11px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal tracking-tight w-full mt-0.5">${item.label}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${btnCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -3292,11 +3283,11 @@
             }
 
             if (gridModeEl) {
-                gridModeEl.className = `grid grid-cols-${colCount} gap-1.5`;
-                const compactCls = 'min-h-[48px] py-2 px-1 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
+                gridModeEl.className = `grid grid-cols-${mobileColCount} sm:grid-cols-${smColCount} gap-1.5`;
+                const compactCls = 'min-h-[48px] py-2 px-1.5 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
                 gridModeEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, true);
-                    const labelHtml = `<span class="text-[9px] font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full mt-1">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[10px] font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal w-full mt-1">${item.label}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${compactCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -4636,11 +4627,21 @@
             showToast(`"${text}"copiado!`);
         }
 
+        let azMainToastTimer = null;
         function showToast(message) {
+            const msg = String(message || '').trim();
+            if (!msg) return;
+            // Nunca exibir caixa/toast flutuante ao alternar contraste, tema, camada ou switches visuais
+            if (/^(?:Contraste:|Modo (?:App|GRID|PC|Eco|Escuro|Claro)|Camada |Tela 100%|Barras do sistema|Notificacoes externas|Ordem dos blocos|Tema |Ajustes salvos|Todas as configurações foram restauradas)/i.test(msg)) {
+                return;
+            }
             const toast = document.getElementById('toast');
-            document.getElementById('toastText').textContent = message;
+            const toastText = document.getElementById('toastText');
+            if (!toast || !toastText) return;
+            toastText.textContent = msg;
             toast.classList.remove('hidden');
-            setTimeout(() => { toast.classList.add('hidden'); }, 2200);
+            if (azMainToastTimer) clearTimeout(azMainToastTimer);
+            azMainToastTimer = setTimeout(() => { toast.classList.add('hidden'); }, 2200);
         }
 
         function saveNotepadContent() {
@@ -4936,9 +4937,6 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
         await nat.setImmersiveFullscreen(on);
       }
     }
-    if (typeof showToast === "function") {
-      showToast(on ? "Tela 100% Imersiva ativada." : "Barras do sistema reexibidas.");
-    }
     syncSystemUiPreferences();
   };
 
@@ -4953,8 +4951,6 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
         if (typeof showToast === "function") {
           showToast("Autorize o AZIMUTE em 'Acesso a Nao Perturbe' e ative novamente.", 4800);
         }
-      } else if (typeof showToast === "function") {
-        showToast(on ? "Notificacoes externas (WhatsApp/Pop-ups) bloqueadas em operacao." : "Notificacoes externas restauradas.");
       }
     }
     syncSystemUiPreferences();

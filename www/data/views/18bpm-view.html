@@ -112,18 +112,20 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     
                     <!-- 131ª CIA PM -->
-                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg space-y-3 p-4">
-                        <div class="flex justify-between items-start border-b border-pmmg-border pb-2">
-                            <div>
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="131">
+                        <div onclick="toggle18CiaAccordion('131')" id="ciaHdr-131" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
                                 <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">131ª CIA PM</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-0.5">Região da Ressaca & ZQC Padre Feijó</p>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Região da Ressaca & ZQC Padre Feijó</p>
                             </div>
-                            <div class="flex gap-1">
-                                <a href="tel:03133576111" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar 131ª Cia"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
-                                <button onclick="copyToClipboard('(31) 3357-6111')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
-                                <a href="https://maps.app.goo.gl/PjWM9fCvchnGEabs9" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03133576111" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 131ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3357-6111')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://maps.app.goo.gl/PjWM9fCvchnGEabs9" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle18CiaAccordion('131')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-131" class="w-4 h-4 transition-transform duration-200"></i></button>
                             </div>
                         </div>
+                        <div id="ciaBody-131" class="az-cia-acc-body hidden space-y-3 pt-3 mt-2.5 border-t border-pmmg-border">
                         <div class="text-xs space-y-1">
                             <p class="text-gray-300"><strong>Sede:</strong> Rua Diamante, 950 – São Joaquim</p>
                             <p class="text-gray-300"><strong>Telefone:</strong> <span class="font-mono text-white font-bold">(31) 3357-6111</span></p>
@@ -193,21 +195,24 @@
                                 <a href="https://www.google.com/maps/search/?api=1&query=BR-040+Ressaca+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>BR-040</a>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     <!-- 133ª CIA PM -->
-                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg space-y-3 p-4">
-                        <div class="flex justify-between items-start border-b border-pmmg-border pb-2">
-                            <div>
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="133">
+                        <div onclick="toggle18CiaAccordion('133')" id="ciaHdr-133" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
                                 <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">133ª CIA PM</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-0.5">Sede & Região Central</p>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Sede & Região Central</p>
                             </div>
-                            <div class="flex gap-1">
-                                <a href="tel:03121916110" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar 133ª Cia"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
-                                <button onclick="copyToClipboard('(31) 2191-6110')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
-                                <a href="https://maps.app.goo.gl/FbyCRKWhg4BrkaiTA" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03121916110" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 133ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 2191-6110')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://maps.app.goo.gl/FbyCRKWhg4BrkaiTA" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle18CiaAccordion('133')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-133" class="w-4 h-4 transition-transform duration-200"></i></button>
                             </div>
                         </div>
+                        <div id="ciaBody-133" class="az-cia-acc-body hidden space-y-3 pt-3 mt-2.5 border-t border-pmmg-border">
                         <div class="text-xs space-y-1">
                             <p class="text-gray-300"><strong>Sede:</strong> Av. João César de Oliveira, 5400 – Beatriz</p>
                             <p class="text-gray-300"><strong>Telefone:</strong> <span class="font-mono text-white font-bold">(31) 2191-6110</span></p>
@@ -270,21 +275,24 @@
                                 <a href="https://www.google.com/maps/search/?api=1&query=BR-262+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>BR-262</a>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     <!-- 283ª CIA PM -->
-                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg space-y-3 p-4">
-                        <div class="flex justify-between items-start border-b border-pmmg-border pb-2">
-                            <div>
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="283">
+                        <div onclick="toggle18CiaAccordion('283')" id="ciaHdr-283" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
                                 <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">283ª CIA PM</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-0.5">Petrolândia & Entorno</p>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Petrolândia & Entorno</p>
                             </div>
-                            <div class="flex gap-1">
-                                <a href="tel:03121916110" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar 283ª Cia"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
-                                <button onclick="copyToClipboard('(31) 2191-6110')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
-                                <a href="https://maps.app.goo.gl/FbyCRKWhg4BrkaiTA" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03121916110" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 283ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 2191-6110')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://maps.app.goo.gl/FbyCRKWhg4BrkaiTA" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle18CiaAccordion('283')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-283" class="w-4 h-4 transition-transform duration-200"></i></button>
                             </div>
                         </div>
+                        <div id="ciaBody-283" class="az-cia-acc-body hidden space-y-3 pt-3 mt-2.5 border-t border-pmmg-border">
                         <div class="text-xs space-y-1">
                             <p class="text-gray-300"><strong>Sede:</strong> No Batalhão (Av. João César, 5400)</p>
                             <p class="text-gray-300"><strong>Telefone:</strong> <span class="font-mono text-white font-bold">(31) 2191-6110</span></p>
@@ -336,21 +344,24 @@
                                 <a href="https://www.google.com/maps/search/?api=1&query=Rua+Acetona+Petrolandia+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>Rua Acetona</a>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     <!-- 38ª CIA PM ESPECIAL -->
-                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg space-y-3 p-4">
-                        <div class="flex justify-between items-start border-b border-pmmg-border pb-2">
-                            <div>
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="38">
+                        <div onclick="toggle18CiaAccordion('38')" id="ciaHdr-38" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
                                 <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">38ª CIA ESPECIAL</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-0.5">Nova Contagem • 26ª AISP</p>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Nova Contagem • 26ª AISP</p>
                             </div>
-                            <div class="flex gap-1">
-                                <a href="tel:03139115260" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar AISP"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
-                                <button onclick="copyToClipboard('(31) 3911-5260')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
-                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Maria+José+Chiodi+960+Nova+Contagem+Contagem+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Google Maps 38ª Cia"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03139115260" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 38ª CIA ESPECIAL"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3911-5260')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&query=Rua+Maria+José+Chiodi+960+Nova+Contagem+Contagem+MG" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle18CiaAccordion('38')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-38" class="w-4 h-4 transition-transform duration-200"></i></button>
                             </div>
                         </div>
+                        <div id="ciaBody-38" class="az-cia-acc-body hidden space-y-3 pt-3 mt-2.5 border-t border-pmmg-border">
                         <div class="text-xs space-y-1">
                             <p class="text-gray-300"><strong>Sede:</strong> Rua Maria José Chiodi, 960 – Nova Contagem</p>
                             <p class="text-gray-300"><strong>Telefone AISP:</strong> <span class="font-mono text-white font-bold">(31) 3911-5260</span></p>
@@ -399,21 +410,24 @@
                                 <a href="https://www.google.com/maps/search/?api=1&query=Penitenciaria+Nelson+Hungria+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>Penitenciária Nelson Hungria</a>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     <!-- 39ª CIA PM -->
-                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg space-y-3 p-4">
-                        <div class="flex justify-between items-start border-b border-pmmg-border pb-2">
-                            <div>
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="39">
+                        <div onclick="toggle18CiaAccordion('39')" id="ciaHdr-39" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
                                 <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">39ª CIA PM</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-0.5">Kennedy • Nacional • Ceasa</p>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Kennedy • Nacional • Ceasa</p>
                             </div>
-                            <div class="flex gap-1">
-                                <a href="tel:03133038120" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar 39ª Cia"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
-                                <button onclick="copyToClipboard('(31) 3303-8120')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
-                                <a href="https://maps.app.goo.gl/zvCCLBJwewazQw3j6" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03133038120" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 39ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3303-8120')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://maps.app.goo.gl/zvCCLBJwewazQw3j6" target="_blank" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle18CiaAccordion('39')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-39" class="w-4 h-4 transition-transform duration-200"></i></button>
                             </div>
                         </div>
+                        <div id="ciaBody-39" class="az-cia-acc-body hidden space-y-3 pt-3 mt-2.5 border-t border-pmmg-border">
                         <div class="text-xs space-y-1">
                             <p class="text-gray-300"><strong>Endereço:</strong> Av. Carandaí – Kennedy, Contagem</p>
                             <p class="text-gray-300"><strong>Telefone:</strong> <span class="font-mono text-white font-bold">(31) 3303-8120</span></p>
@@ -448,6 +462,7 @@
                                 <a href="https://www.google.com/maps/search/?api=1&query=CEASA+Avenida+Vice-Presidente+Jose+Alencar+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>Av. Vice-Pres. José Alencar (Ceasa)</a>
                                 <a href="https://www.google.com/maps/search/?api=1&query=BR-040+Ceasa+Contagem+MG" target="_blank" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border hover:border-pmmg-khaki hover:text-pmmg-khaki rounded text-gray-300 inline-flex items-center gap-1 transition-colors"><i data-lucide="map-pin" class="w-2.5 h-2.5 text-pmmg-khaki"></i>BR-040</a>
                             </div>
+                        </div>
                         </div>
                     </div>
 

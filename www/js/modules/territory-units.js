@@ -1396,6 +1396,10 @@
                     }
                     if (text.includes(query)) {
                         card.classList.remove('hidden');
+                        const accBody = card.querySelector('.az-cia-acc-body');
+                        if (accBody) accBody.classList.remove('hidden');
+                        const ico = card.querySelector('[id^="icoCia-"]');
+                        if (ico) ico.style.transform = 'rotate(180deg)';
                         count++;
                     } else {
                         card.classList.add('hidden');
@@ -1408,6 +1412,58 @@
                 clear18Search();
             }
         }
+
+        window.toggle18CiaAccordion = function(ciaKey) {
+            const body = document.getElementById('ciaBody-' + ciaKey);
+            const hdr = document.getElementById('ciaHdr-' + ciaKey);
+            const ico = document.getElementById('icoCia-' + ciaKey);
+            if (!body) return;
+            const willOpen = body.classList.contains('hidden');
+            try {
+                const s = typeof getAzimuteUiSettings === 'function' ? getAzimuteUiSettings() : null;
+                if (willOpen && (!s || s.autoCloseBoxes !== false)) {
+                    document.querySelectorAll('#sub18-cias .az-cia-acc-body').forEach(el => {
+                        if (el !== body) el.classList.add('hidden');
+                    });
+                    document.querySelectorAll('#sub18-cias [id^="ciaHdr-"]').forEach(el => {
+                        if (el !== hdr) el.setAttribute('aria-expanded', 'false');
+                    });
+                    document.querySelectorAll('#sub18-cias [id^="icoCia-"]').forEach(el => {
+                        if (el !== ico) el.style.transform = 'rotate(0deg)';
+                    });
+                }
+            } catch (_) {}
+            body.classList.toggle('hidden', !willOpen);
+            if (hdr) hdr.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (ico) ico.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        };
+
+        window.toggleDrawerCiaAccordion = function(drawerId) {
+            const body = document.getElementById('drawerCiaBody-' + drawerId);
+            const hdr = document.getElementById('drawerCiaHdr-' + drawerId);
+            const ico = document.getElementById('icoDrawerCia-' + drawerId);
+            if (!body) return;
+            const willOpen = body.classList.contains('hidden');
+            try {
+                const s = typeof getAzimuteUiSettings === 'function' ? getAzimuteUiSettings() : null;
+                if (willOpen && (!s || s.autoCloseBoxes !== false)) {
+                    document.querySelectorAll('#drawerDynamicBody .az-drawer-cia-acc-body').forEach(el => {
+                        if (el !== body) el.classList.add('hidden');
+                    });
+                    document.querySelectorAll('#drawerDynamicBody [id^="drawerCiaHdr-"]').forEach(el => {
+                        if (el !== hdr) el.setAttribute('aria-expanded', 'false');
+                    });
+                    document.querySelectorAll('#drawerDynamicBody [id^="icoDrawerCia-"]').forEach(el => {
+                        if (el !== ico) el.style.transform = 'rotate(0deg)';
+                    });
+                }
+            } catch (_) {}
+            body.classList.toggle('hidden', !willOpen);
+            if (hdr) hdr.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (ico) ico.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        };
 
         window.toggleCiaMoreBairros = function(ciaId) {
             const box = document.getElementById('moreBairros-' + ciaId);
@@ -1480,7 +1536,10 @@
             document.getElementById('internalSearch18').value = '';
             document.getElementById('clear18SearchBtn').classList.add('hidden');
             document.getElementById('internal18Stats').classList.add('hidden');
-            document.querySelectorAll('#view-18bpm .bg-pmmg-card').forEach(card =>card.classList.remove('hidden'));
+            document.querySelectorAll('#view-18bpm .bg-pmmg-card').forEach(card => card.classList.remove('hidden'));
+            document.querySelectorAll('#sub18-cias .az-cia-acc-body').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('#sub18-cias [id^="ciaHdr-"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
+            document.querySelectorAll('#sub18-cias [id^="icoCia-"]').forEach(el => el.style.transform = 'rotate(0deg)');
             switch18Tab('cias');
         }
 
@@ -2066,28 +2125,34 @@
                         const dId = 'drawer_' + idx;
                         const telClean = (c.telefone || '').split('/')[0].replace(/\D/g, '');
                         return `
-                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
-                            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-pmmg-border pb-2">
-                                <h4 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase">${c.nome}${c.setor ? ' • ' + c.setor : ''}</h4>
-                                <div class="flex items-center gap-1.5">
-                                    ${telClean ? `<a href="tel:${telClean}" class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-gold/40 rounded text-xs font-mono font-bold text-pmmg-gold hover:bg-pmmg-border">${c.telefone}</a>` : `<span class="text-xs font-mono font-bold text-white">${c.telefone || ''}</span>`}
+                        <div class="bg-pmmg-card p-3.5 sm:p-4 rounded-xl tactical-border overflow-hidden">
+                            <div onclick="toggleDrawerCiaAccordion('${dId}')" id="drawerCiaHdr-${dId}" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                                <div class="min-w-0">
+                                    <h4 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none">${c.nome}${c.setor ? ' • ' + c.setor : ''}</h4>
+                                    ${c.endereco ? `<p class="text-[11px] text-gray-400 mt-1 truncate">${c.endereco}</p>` : ''}
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                    ${telClean ? `<a href="tel:${telClean}" class="px-2 py-1 bg-pmmg-dark border border-pmmg-gold/40 rounded-lg text-xs font-mono font-bold text-pmmg-gold hover:bg-pmmg-border min-h-[36px] inline-flex items-center">${c.telefone}</a>` : ''}
+                                    <button type="button" onclick="toggleDrawerCiaAccordion('${dId}')" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/40 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoDrawerCia-${dId}" class="w-4 h-4 transition-transform duration-200"></i></button>
                                 </div>
                             </div>
-                            <p class="text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
-                                <span><strong>Endereço:</strong> ${c.endereco || ''}</span>
-                                ${c.endereco ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco + ' ' + currentDrawerUnit.cidade)}" target="_blank" class="text-[10px] font-bold text-pmmg-khaki underline shrink-0">Abrir no Maps</a>` : ''}
-                            </p>
-                            <div class="text-[11px] space-y-1.5">
-                                <div class="flex items-center justify-between">
-                                    <strong class="text-pmmg-khaki">Principais Bairros:</strong>
-                                    ${restB.length > 0 ? `<button type="button" onclick="toggleCiaMoreBairros('${dId}')" id="btnMoreBairros-${dId}" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/40 text-[10px] font-bold cursor-pointer">Ver mais (${restB.length})</button>` : ''}
+                            <div id="drawerCiaBody-${dId}" class="az-drawer-cia-acc-body hidden space-y-2.5 pt-3 mt-2.5 border-t border-pmmg-border">
+                                <p class="text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
+                                    <span><strong>Endereço:</strong> ${c.endereco || ''}</span>
+                                    ${c.endereco ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco + ' ' + currentDrawerUnit.cidade)}" target="_blank" class="text-[10px] font-bold text-pmmg-khaki underline shrink-0">Abrir no Maps</a>` : ''}
+                                </p>
+                                <div class="text-[11px] space-y-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <strong class="text-pmmg-khaki">Principais Bairros:</strong>
+                                        ${restB.length > 0 ? `<button type="button" onclick="toggleCiaMoreBairros('${dId}')" id="btnMoreBairros-${dId}" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/40 text-[10px] font-bold cursor-pointer">Ver mais (${restB.length})</button>` : ''}
+                                    </div>
+                                    <div class="flex flex-wrap gap-1">
+                                        ${primB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-200 inline-flex items-center gap-1">${b}</span>`).join('')}
+                                    </div>
+                                    ${restB.length > 0 ? `<div id="moreBairros-${dId}" class="hidden flex-wrap gap-1 pt-1 border-t border-pmmg-border/60">${restB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-300 inline-flex items-center gap-1">${b}</span>`).join('')}</div>` : ''}
                                 </div>
-                                <div class="flex flex-wrap gap-1">
-                                    ${primB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-200 inline-flex items-center gap-1">${b}</span>`).join('')}
-                                </div>
-                                ${restB.length > 0 ? `<div id="moreBairros-${dId}" class="hidden flex-wrap gap-1 pt-1 border-t border-pmmg-border/60">${restB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-300 inline-flex items-center gap-1">${b}</span>`).join('')}</div>` : ''}
+                                ${allV.length > 0 ? `<div class="bg-pmmg-dark border border-pmmg-border rounded-lg p-2.5 space-y-1.5 text-[11px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-pmmg-card border border-pmmg-border rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
                             </div>
-                            ${allV.length > 0 ? `<div class="bg-pmmg-dark border border-pmmg-border rounded-lg p-2.5 space-y-1.5 text-[11px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-pmmg-card border border-pmmg-border rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
                         </div>`;
                     }).join('');
                 }
