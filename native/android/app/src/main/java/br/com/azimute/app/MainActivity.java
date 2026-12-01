@@ -291,6 +291,7 @@ public class MainActivity extends BridgeActivity {
             if (window == null) return;
             final int deepBlack = Color.parseColor("#010101");
             window.getDecorView().setBackgroundColor(deepBlack);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             WindowCompat.setDecorFitsSystemWindows(window, false);
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {

@@ -36,6 +36,49 @@
   --az-touch-min: 44px;
 }
 
+/* Perfil 2: Cinza Tatico Fosco (Diurno sob sol forte) */
+html[data-az-contrast="tactical_gray"] {
+  color-scheme: dark;
+  background-color: #242930;
+  --az-prim-void: #242930;
+  --az-prim-obsidian: #2D333C;
+  --az-prim-charcoal: #363E49;
+  --az-prim-gold: #DEC283;
+  --az-prim-gold-hex: #DEC283;
+  --az-surface-void: #242930;
+  --az-surface-base: #2D333C;
+  --az-surface-card: #363E49;
+  --az-surface-elevated: #404957;
+  --az-text-strong: #FFFFFF;
+  --az-text-muted: #D5D9DF;
+  --az-border-subtle: #5B6470;
+  --az-border-strong: #DEC283;
+  --az-accent: #DEC283;
+}
+
+/* Perfil 3: Cinza Negativo (Inversao controlada diurna alto contraste) */
+html[data-az-contrast="negative_gray"] {
+  color-scheme: light;
+  background-color: #D3D7DC;
+  --az-prim-void: #D3D7DC;
+  --az-prim-obsidian: #E2E5E9;
+  --az-prim-charcoal: #EEF0F3;
+  --az-prim-gold: #C5A869;
+  --az-prim-gold-hex: #C5A869;
+  --az-surface-void: #D3D7DC;
+  --az-surface-base: #E2E5E9;
+  --az-surface-card: #EEF0F3;
+  --az-surface-elevated: #F8F9FA;
+  --az-text-strong: #121417;
+  --az-text-muted: #3A4049;
+  --az-border-subtle: #8C95A2;
+  --az-border-strong: #7B5F22;
+  --az-accent: #6D521C;
+  --az-status-ok: #15803D;
+  --az-status-warn: #B45309;
+  --az-status-danger: #DC2626;
+}
+
 .az-tabular {
   font-variant-numeric: tabular-nums;
 }

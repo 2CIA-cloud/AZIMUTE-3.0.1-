@@ -2221,9 +2221,18 @@ function initAzimuteGeo() {
             essential: true
           }, { azInternalRotate: true });
         } else {
-          const targetBearing = (hasCompassReading || isMovingCourseActive())
-            ? getTargetHeading(true)
-            : stableHeading;
+          const curCenter = map.getCenter ? map.getCenter() : null;
+          const alreadyNearCursor = curCenter
+            && calcDistanceKm(curCenter.lat, curCenter.lng, cursorLngLat[1], cursorLngLat[0]) < 0.035
+            && map.getZoom && map.getZoom() >= 16.2;
+          let targetBearing;
+          if (hasCompassReading || isMovingCourseActive()) {
+            targetBearing = getTargetHeading(true);
+          } else if (alreadyNearCursor) {
+            targetBearing = (Math.round(((getMapBearing() + 360) % 360) / 90) * 90 + 90) % 360;
+          } else {
+            targetBearing = stableHeading;
+          }
           if (typeof targetBearing === "number" && Number.isFinite(targetBearing)) {
             stableHeading = targetBearing;
             lastMapBearingApplied = targetBearing;

@@ -16,8 +16,8 @@
 }
 
 html {
-    background-color: #010101;
-    color: #E5E7EB;
+    background-color: var(--az-surface-void, #010101);
+    color: var(--az-text-strong, #E5E7EB);
     font-family: var(--az-font-mono);
     min-height: 100%;
     width: 100%;
@@ -28,8 +28,8 @@ html {
 }
 
 body {
-    background-color: #010101;
-    color: #E5E7EB;
+    background-color: var(--az-surface-void, #010101);
+    color: var(--az-text-strong, #E5E7EB);
     font-family: var(--az-font-mono);
     min-height: 100dvh;
     width: 100%;
@@ -328,4 +328,182 @@ html.az-fouc-ready body { opacity: 1; transition: opacity 0.12s ease-out; }
 #azNexoOrbBtn.is-thinking {
     border-color: #C5A869;
     box-shadow: 0 0 0 5px rgba(197, 168, 105, 0.25), 0 8px 22px rgba(0, 0, 0, 0.85);
+}
+
+/* ==========================================================================
+   PERFIS DE CONTRASTE TÁTICOS (PRETO PURO | CINZA TÁTICO | CINZA NEGATIVO)
+   ========================================================================== */
+html[data-az-contrast="tactical_gray"],
+html[data-az-contrast="tactical_gray"] body,
+html[data-az-contrast="tactical_gray"] #azimuteLoginModal {
+    background-color: #242930 !important;
+    color: #FFFFFF !important;
+}
+html[data-az-contrast="tactical_gray"] header,
+html[data-az-contrast="tactical_gray"] #mainTopHeader,
+html[data-az-contrast="tactical_gray"] #mobileBottomNav,
+html[data-az-contrast="tactical_gray"] #azWhatsappGroupModal,
+html[data-az-contrast="tactical_gray"] #azEmbeddedPlayerOverlay,
+html[data-az-contrast="tactical_gray"] .bg-pmmg-black,
+html[data-az-contrast="tactical_gray"] .bg-\[\#010101\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#0A0B0E\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#0D0D0D\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#121212\] {
+    background-color: #2D333C !important;
+}
+html[data-az-contrast="tactical_gray"] .bg-pmmg-dark,
+html[data-az-contrast="tactical_gray"] .bg-pmmg-card,
+html[data-az-contrast="tactical_gray"] .bg-\[\#161616\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#191610\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#1E1E1E\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#222\],
+html[data-az-contrast="tactical_gray"] .bg-\[\#221E15\] {
+    background-color: #363E49 !important;
+}
+html[data-az-contrast="tactical_gray"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-az-contrast="tactical_gray"] select,
+html[data-az-contrast="tactical_gray"] textarea {
+    background-color: #303741 !important;
+    color: #FFFFFF !important;
+    border-color: #DEC283 !important;
+    opacity: 1 !important;
+}
+html[data-az-contrast="tactical_gray"] .border-pmmg-border,
+html[data-az-contrast="tactical_gray"] .border-\[\#2E2B24\],
+html[data-az-contrast="tactical_gray"] .border-\[\#2e2b24\],
+html[data-az-contrast="tactical_gray"] .border-\[\#332E24\] {
+    border-color: #5B6470 !important;
+}
+html[data-az-contrast="tactical_gray"] .text-gray-400,
+html[data-az-contrast="tactical_gray"] .text-gray-300 {
+    color: #E2E6EC !important;
+}
+html[data-az-contrast="tactical_gray"] #mobileBottomNav button:not(.bnav-active) {
+    background: #363E49 !important;
+    color: #E2E6EC !important;
+    border-color: #5B6470 !important;
+}
+html[data-az-contrast="tactical_gray"] #mobileBottomNav button.bnav-active {
+    background: #242930 !important;
+    color: #DEC283 !important;
+    border-color: #DEC283 !important;
+}
+html[data-az-contrast="tactical_gray"] #azNexoOrbBtn {
+    background: #2D333C !important;
+    color: #DEC283 !important;
+    border-color: #DEC283 !important;
+}
+
+/* Perfil 3: Cinza Negativo (Polaridade Invertida Controlada — zero cores de jogo, alto contraste WCAG) */
+html[data-az-contrast="negative_gray"],
+html[data-az-contrast="negative_gray"] body,
+html[data-az-contrast="negative_gray"] #azimuteLoginModal {
+    background-color: #D3D7DC !important;
+    color: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] header,
+html[data-az-contrast="negative_gray"] #mainTopHeader,
+html[data-az-contrast="negative_gray"] #mobileBottomNav,
+html[data-az-contrast="negative_gray"] #azWhatsappGroupModal,
+html[data-az-contrast="negative_gray"] #azEmbeddedPlayerOverlay,
+html[data-az-contrast="negative_gray"] .bg-pmmg-black,
+html[data-az-contrast="negative_gray"] .bg-\[\#010101\],
+html[data-az-contrast="negative_gray"] .bg-\[\#0A0B0E\],
+html[data-az-contrast="negative_gray"] .bg-\[\#0D0D0D\],
+html[data-az-contrast="negative_gray"] .bg-\[\#121212\] {
+    background-color: #E2E5E9 !important;
+    color: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] .bg-pmmg-dark,
+html[data-az-contrast="negative_gray"] .bg-pmmg-card,
+html[data-az-contrast="negative_gray"] .bg-\[\#161616\],
+html[data-az-contrast="negative_gray"] .bg-\[\#191610\],
+html[data-az-contrast="negative_gray"] .bg-\[\#1E1E1E\],
+html[data-az-contrast="negative_gray"] .bg-\[\#222\],
+html[data-az-contrast="negative_gray"] .bg-\[\#221E15\],
+html[data-az-contrast="negative_gray"] .bg-\[\#26231c\] {
+    background-color: #EEF0F3 !important;
+    color: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] .bg-\[\#C5A869\],
+html[data-az-contrast="negative_gray"] .bg-pmmg-khaki {
+    background-color: #C5A869 !important;
+    color: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] .text-white,
+html[data-az-contrast="negative_gray"] .text-\[\#F2F0EA\],
+html[data-az-contrast="negative_gray"] .text-\[\#F0F0F0\],
+html[data-az-contrast="negative_gray"] .text-gray-200 {
+    color: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] .text-gray-300,
+html[data-az-contrast="negative_gray"] .text-gray-400,
+html[data-az-contrast="negative_gray"] .text-gray-500 {
+    color: #3A4049 !important;
+}
+html[data-az-contrast="negative_gray"] .text-pmmg-khaki,
+html[data-az-contrast="negative_gray"] .text-pmmg-gold,
+html[data-az-contrast="negative_gray"] .text-\[\#C5A869\] {
+    color: #6D521C !important;
+}
+html[data-az-contrast="negative_gray"] .text-red-500,
+html[data-az-contrast="negative_gray"] .text-red-400 {
+    color: #B91C1C !important;
+}
+html[data-az-contrast="negative_gray"] .text-emerald-400,
+html[data-az-contrast="negative_gray"] .text-\[\#4ADE80\] {
+    color: #15803D !important;
+}
+html[data-az-contrast="negative_gray"] .border-pmmg-border,
+html[data-az-contrast="negative_gray"] .border-\[\#2E2B24\],
+html[data-az-contrast="negative_gray"] .border-\[\#2e2b24\],
+html[data-az-contrast="negative_gray"] .border-\[\#332E24\] {
+    border-color: #8C95A2 !important;
+}
+html[data-az-contrast="negative_gray"] .border-\[\#C5A869\],
+html[data-az-contrast="negative_gray"] .border-pmmg-gold,
+html[data-az-contrast="negative_gray"] .border-pmmg-khaki {
+    border-color: #7B5F22 !important;
+}
+html[data-az-contrast="negative_gray"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html[data-az-contrast="negative_gray"] select,
+html[data-az-contrast="negative_gray"] textarea {
+    background-color: #F8F9FA !important;
+    color: #121417 !important;
+    border-color: #7B5F22 !important;
+    opacity: 1 !important;
+}
+html[data-az-contrast="negative_gray"] input::placeholder,
+html[data-az-contrast="negative_gray"] textarea::placeholder {
+    color: #4B5563 !important;
+}
+html[data-az-contrast="negative_gray"] #mobileBottomNav button:not(.bnav-active) {
+    background: #EEF0F3 !important;
+    color: #3A4049 !important;
+    border-color: #8C95A2 !important;
+}
+html[data-az-contrast="negative_gray"] #mobileBottomNav button:not(.bnav-active) i,
+html[data-az-contrast="negative_gray"] #mobileBottomNav button:not(.bnav-active) svg {
+    color: #3A4049 !important;
+}
+html[data-az-contrast="negative_gray"] #mobileBottomNav button.bnav-active {
+    background: #C5A869 !important;
+    color: #121417 !important;
+    border-color: #6D521C !important;
+}
+html[data-az-contrast="negative_gray"] #mobileBottomNav button.bnav-active i,
+html[data-az-contrast="negative_gray"] #mobileBottomNav button.bnav-active svg,
+html[data-az-contrast="negative_gray"] #mobileBottomNav button.bnav-active span {
+    color: #121417 !important;
+    stroke: #121417 !important;
+}
+html[data-az-contrast="negative_gray"] #azNexoOrbBtn {
+    background: #C5A869 !important;
+    color: #121417 !important;
+    border-color: #6D521C !important;
+}
+html[data-az-contrast="negative_gray"] #azGeoCenterFab.is-heading-up,
+html[data-az-contrast="negative_gray"] #azGeoCenterFab.is-active,
+html[data-az-contrast="negative_gray"] #azGeoCenterFab {
+    color: #FFFFFF !important;
 }

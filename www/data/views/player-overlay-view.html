@@ -1,0 +1,29 @@
+<div id="azEmbeddedPlayerOverlay" data-size="mini" role="dialog" aria-label="Janela Embutida Estilo Player">
+  <div id="azPlayerDragHead" class="az-player-head">
+    <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+      <span id="azPlayerModeBadge" class="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] shrink-0">PLAYER</span>
+      <span id="azPlayerTitle" class="text-xs font-mono font-bold text-[#F2F0EA] truncate">Janela Tatica</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+      <button type="button" id="azPlayerSizeMiniBtn" class="az-player-btn is-active" title="Modo Mini Player">MINI</button>
+      <button type="button" id="azPlayerSizeHalfBtn" class="az-player-btn" title="Meia Tela sobre o Mapa">MEIA</button>
+      <button type="button" id="azPlayerSizeFullBtn" class="az-player-btn" title="Expandir Player">MAX</button>
+      <button type="button" id="azPlayerCloseBtn" class="az-player-btn" style="border-color:#EF4444;color:#F87171;" aria-label="Fechar Player" title="Fechar Player">X</button>
+    </div>
+  </div>
+  <div class="az-player-body">
+    <iframe id="azEmbeddedPlayerFrame" title="Conteudo Embutido AZIMUTE" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation" allowfullscreen loading="lazy" style="display:none;"></iframe>
+    <div id="azPlayerCardReader" style="display:none;flex:1;overflow-y:auto;padding:10px;font-size:12px;line-height:1.45;color:#F2F0EA;white-space:pre-wrap;"></div>
+    <div id="azPlayerFallbackBanner" style="display:none;padding:8px 10px;background:#161616;border-top:1px solid #C5A869;align-items:center;justify-content:space-between;gap:8px;">
+      <span id="azPlayerFallbackMsg" class="text-[11px] font-mono text-[#F2F0EA] flex-1">Se este portal bloquear exibicao embutida, abra na guia externa mantendo HUD e PTT ativos.</span>
+      <button type="button" id="azPlayerBannerExtBtn" class="az-player-btn is-active" style="background:#C5A869;color:#0D0D0D;border-color:#C5A869;shrink-0;">ABRIR GUIA</button>
+    </div>
+  </div>
+  <div class="az-player-bridge-bar">
+    <input type="text" id="azPlayerQuickUrlInp" placeholder="Cole link YouTube ou texto para ponte..." class="az-team-input" style="flex:1;min-width:120px;min-height:44px;font-size:11px;">
+    <button type="button" id="azPlayerLoadUrlBtn" class="az-player-btn" title="Abrir link no player embutido">ABRIR</button>
+    <button type="button" id="azPlayerBridgeGroupBtn" class="az-player-btn" style="border-color:#C5A869;" title="Enviar para Chat da Equipe">GRUPO</button>
+    <button type="button" id="azPlayerBridgeWaBtn" class="az-player-btn" style="border-color:#4ADE80;color:#4ADE80;" title="Enviar via WhatsApp">WHATSAPP</button>
+    <button type="button" id="azPlayerOpenExtBtn" class="az-player-btn" title="Abrir fora mantendo overlay/PTT">EXTERNO</button>
+  </div>
+</div>

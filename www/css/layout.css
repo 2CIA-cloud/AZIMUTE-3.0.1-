@@ -264,8 +264,57 @@
             transition: transform 0.08s ease;
         }
         body.is-fullscreen #operationalStatusBar {
-            padding-top: 0.25rem !important;
-            padding-bottom: 0.25rem !important;
+            display: none !important;
+        }
+        body.is-fullscreen #homeSearchBoxContainer:not(:focus-within) {
+            display: none !important;
+        }
+        body.is-fullscreen #mainTopHeader {
+            border-bottom-color: rgba(197, 168, 105, 0.55) !important;
+        }
+        body.is-fullscreen #mainTopHeader > div {
+            padding-top: 0.3rem !important;
+            padding-bottom: 0.3rem !important;
+            gap: 0.25rem !important;
+        }
+        #azGlobalFsExitBtn {
+            display: none !important;
+        }
+        body.is-fullscreen:not(.has-home-header):not(.az-map-expanded) #azGlobalFsExitBtn {
+            display: inline-flex !important;
+            position: fixed !important;
+            top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+            right: calc(10px + env(safe-area-inset-right, 0px)) !important;
+            z-index: 100068 !important;
+            min-width: 44px !important;
+            min-height: 44px !important;
+            width: 44px !important;
+            height: 44px !important;
+            border-radius: 10px !important;
+            background: #0D0D0D !important;
+            color: #C5A869 !important;
+            border: 1.5px solid #C5A869 !important;
+            align-items: center !important;
+            justify-content: center !important;
+            cursor: pointer !important;
+        }
+        body.is-fullscreen.az-map-expanded #azGlobalFsExitBtn {
+            display: inline-flex !important;
+            position: fixed !important;
+            bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+            right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+            z-index: 100047 !important;
+            min-width: 44px !important;
+            min-height: 44px !important;
+            width: 44px !important;
+            height: 44px !important;
+            border-radius: 10px !important;
+            background: #0D0D0D !important;
+            color: #C5A869 !important;
+            border: 1.5px solid #C5A869 !important;
+            align-items: center !important;
+            justify-content: center !important;
+            cursor: pointer !important;
         }
         .hidden:not(.sm\:inline):not(.lg\:flex) {
             display: none !important;
@@ -582,8 +631,8 @@
     height: 375px;
   }
 
-  /* 3. Botão de centralizar: visível dentro do mapa na aba Geolocalização */
-  body:not(.az-map-fullscreen) #azGeoCenterFab {
+  /* 3. Botão azul de centralizar e rotacionar: visível diretamente dentro do mapa (normal e expandido) */
+  body:not(.az-map-fullscreen):not(.az-map-expanded) #azGeoCenterFab {
     display: none !important;
     visibility: hidden !important;
     pointer-events: none !important;
@@ -598,9 +647,14 @@
     right: calc(12px + env(safe-area-inset-right, 0px)) !important;
     top: auto !important;
     left: auto !important;
-    z-index: 100045 !important;
+    z-index: 100047 !important;
     width: 50px !important;
     height: 50px !important;
+    min-width: 48px !important;
+    min-height: 48px !important;
+  }
+  body.az-map-expanded #azGeoDrawerBody {
+    display: block !important;
   }
 
   /* 4. Barra Superior ATAK */
@@ -938,13 +992,15 @@
     body.az-map-fullscreen #azGeoCenterFab,
     body.az-map-expanded #azGeoCenterFab {
       position: absolute !important;
-      width: 42px !important;
-      height: 42px !important;
+      width: 48px !important;
+      height: 48px !important;
+      min-width: 48px !important;
+      min-height: 48px !important;
       bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-      right: 10px !important;
+      right: 12px !important;
       top: auto !important;
       left: auto !important;
-      z-index: 100045 !important;
+      z-index: 100047 !important;
     }
     #azMapSearchOverlay {
       top: calc(46px + env(safe-area-inset-top, 0px)) !important;
@@ -1488,17 +1544,18 @@
     visibility: visible !important;
   }
 
-  /* 4. Botão Centralizar GPS (#azGeoCenterFab): fundo escuro/preto com ícone e borda em dourado #C5A869 */
+  /* 4. Botão Centralizar & Rotacionar GPS (#azGeoCenterFab): identidade azul tática explícita */
   body.az-perf-noblur #azGeoCenterFab:not(.is-heading-up):not(.is-active) {
-    background-color: #0D0D0D !important;
-    color: #C5A869 !important;
-    border: 1.5px solid #C5A869 !important;
+    background-color: #0F274A !important;
+    color: #DBEAFE !important;
+    border: 2px solid #3B82F6 !important;
     box-shadow: none;
   }
-  body.az-perf-noblur #azGeoCenterFab.is-heading-up {
-    background-color: rgba(37, 99, 235, 0.94) !important;
+  body.az-perf-noblur #azGeoCenterFab.is-heading-up,
+  body.az-perf-noblur #azGeoCenterFab.is-active {
+    background-color: #2563EB !important;
     color: #FFFFFF !important;
-    border: 1.5px solid #93C5FD !important;
+    border: 2px solid #93C5FD !important;
     box-shadow: none;
   }
 
@@ -1659,4 +1716,181 @@
     opacity: 0;
     pointer-events: none;
     transform: translate3d(0, -10px, 0);
+  }
+
+  /* ==========================================================================
+     TECLADO TÁTICO TRANSLÚCIDO EM PAISAGEM (NÃO OBSTRUTIVO)
+     ========================================================================== */
+  #azTacticalLandscapeKb {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100080;
+    background: rgba(13, 13, 13, 0.74);
+    border-top: 1.5px solid #C5A869;
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 44dvh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #azTacticalLandscapeKb.is-open {
+    display: flex !important;
+  }
+  .az-tkb-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 2px;
+  }
+  .az-tkb-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #C5A869;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-tkb-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+  }
+  .az-tkb-key {
+    flex: 1 1 0;
+    min-width: 28px;
+    min-height: 36px;
+    max-height: 44px;
+    border-radius: 6px;
+    background: rgba(22, 22, 22, 0.78);
+    border: 1px solid rgba(197, 168, 105, 0.45);
+    color: #F2F0EA;
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .az-tkb-key:active {
+    background: #C5A869 !important;
+    color: #0D0D0D !important;
+  }
+  .az-tkb-key.is-wide {
+    flex: 2.8 1 0;
+  }
+  .az-tkb-key.is-fn {
+    flex: 1.4 1 0;
+    font-size: 10.5px;
+    color: #C5A869;
+    background: rgba(13, 13, 13, 0.85);
+  }
+  .az-tkb-key.is-submit {
+    flex: 1.7 1 0;
+    background: #C5A869 !important;
+    color: #0D0D0D !important;
+    border-color: #C5A869 !important;
+    font-size: 11px;
+  }
+  body.az-tactical-kb-open #azFloatingPttGroup,
+  body.az-tactical-kb-open #azNexoCopilotWidget {
+    bottom: calc(var(--az-tkb-h, 170px) + 10px) !important;
+  }
+
+  /* ==========================================================================
+     JANELA EMBUTIDA ESTILO PLAYER + PONTE DE COMPARTILHAMENTO
+     ========================================================================== */
+  #azEmbeddedPlayerOverlay {
+    position: fixed;
+    z-index: 100065;
+    background: #0D0D0D;
+    border: 1.5px solid #C5A869;
+    border-radius: 12px;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    color: #F2F0EA;
+  }
+  #azEmbeddedPlayerOverlay.is-open {
+    display: flex !important;
+  }
+  #azEmbeddedPlayerOverlay[data-size="mini"] {
+    right: 10px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    width: min(350px, calc(100vw - 20px));
+    height: 255px;
+  }
+  #azEmbeddedPlayerOverlay[data-size="half"] {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 44%;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+  }
+  #azEmbeddedPlayerOverlay[data-size="full"] {
+    inset: 0;
+    border-radius: 0;
+    border: none;
+  }
+  .az-player-head {
+    background: #161616;
+    border-bottom: 1px solid #332E24;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: move;
+  }
+  .az-player-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: #0D0D0D;
+    border: 1px solid #332E24;
+    color: #C5A869;
+    font-size: 10.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .az-player-btn:hover,
+  .az-player-btn.is-active {
+    border-color: #C5A869;
+  }
+  .az-player-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #010101;
+    display: flex;
+    flex-direction: column;
+  }
+  #azEmbeddedPlayerFrame {
+    width: 100%;
+    height: 100%;
+    flex: 1;
+    border: none;
+    background: #010101;
+  }
+  .az-player-bridge-bar {
+    background: #161616;
+    border-top: 1px solid #332E24;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
   }

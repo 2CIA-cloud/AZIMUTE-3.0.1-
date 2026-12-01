@@ -73,7 +73,8 @@
         };
         const AZIMUTE_LAZY_FRAGMENT_URLS = {
             qcodeModal: './data/views/qcode-modal.html',
-            pcSidebar: './data/views/pc-sidebar.html'
+            pcSidebar: './data/views/pc-sidebar.html',
+            azEmbeddedPlayerMount: './data/views/player-overlay-view.html'
         };
         window._azLazyViewPromises = window._azLazyViewPromises || {};
 
@@ -1887,6 +1888,8 @@
         function getDefaultAzimuteUiSettings() {
             return {
                 manualMode: 'app',
+                contrastProfile: 'pure_black',
+                landscapeTacticalKb: true,
                 showReloadBtn: true,
                 showFullscreenBtn: true,
                 showHeaderRede: true,
@@ -1902,6 +1905,10 @@
             };
         }
 
+        function normalizeContrastProfile(raw) {
+            return ['pure_black', 'tactical_gray', 'negative_gray'].includes(raw) ? raw : 'pure_black';
+        }
+
         function getAzimuteUiSettings() {
             const def = getDefaultAzimuteUiSettings();
             try {
@@ -1911,6 +1918,8 @@
                 if (!parsed || typeof parsed !== 'object') return def;
                 return {
                     manualMode: ['app', 'grid', 'web'].includes(parsed.manualMode) ? parsed.manualMode : def.manualMode,
+                    contrastProfile: normalizeContrastProfile(parsed.contrastProfile),
+                    landscapeTacticalKb: parsed.landscapeTacticalKb !== undefined ? Boolean(parsed.landscapeTacticalKb) : def.landscapeTacticalKb,
                     showReloadBtn: parsed.showReloadBtn !== undefined ? Boolean(parsed.showReloadBtn) : def.showReloadBtn,
                     showFullscreenBtn: parsed.showFullscreenBtn !== undefined ? Boolean(parsed.showFullscreenBtn) : def.showFullscreenBtn,
                     showHeaderRede: parsed.showHeaderRede !== undefined ? Boolean(parsed.showHeaderRede) : def.showHeaderRede,
@@ -2239,12 +2248,16 @@
                 chkShowQuickAccessBlock: s.showQuickAccessBlock,
                 chkShowNearestSupportBlock: s.showNearestSupportBlock,
                 chkEnableRpasAutoFleetRec: s.enableRpasAutoFleetRec,
-                chkAutoCloseBoxes: s.autoCloseBoxes !== false
+                chkAutoCloseBoxes: s.autoCloseBoxes !== false,
+                chkLandscapeTacticalKb: s.landscapeTacticalKb !== false
             };
             Object.entries(mapChecks).forEach(([id, val]) => {
                 const el = document.getElementById(id);
                 if (el) el.checked = Boolean(val);
             });
+            if (typeof window.azSyncContrastUi === 'function') {
+                window.azSyncContrastUi(s.contrastProfile || 'pure_black');
+            }
 
             const orderLbl = document.getElementById('lblHomeBlocksOrderStatus');
             if (orderLbl) {
@@ -2302,8 +2315,64 @@
             return saved;
         };
 
+        const AZ_CONTRAST_LABELS = {
+            pure_black: 'Preto Puro',
+            tactical_gray: 'Cinza Tatico',
+            negative_gray: 'Cinza Negativo'
+        };
+
+        window.azSyncContrastUi = function(profile) {
+            const clean = normalizeContrastProfile(profile);
+            document.documentElement.setAttribute('data-az-contrast', clean);
+            const hdrBtn = document.getElementById('btnHeaderContrast');
+            if (hdrBtn) {
+                hdrBtn.title = 'Contraste: ' + (AZ_CONTRAST_LABELS[clean] || clean) + ' (clique para alternar)';
+                hdrBtn.setAttribute('data-contrast', clean);
+            }
+            const ajBadge = document.getElementById('azContrastActiveBadge');
+            if (ajBadge) ajBadge.textContent = AZ_CONTRAST_LABELS[clean] || clean;
+            ['pure_black', 'tactical_gray', 'negative_gray'].forEach(p => {
+                const b = document.getElementById('btnContrast-' + p);
+                if (!b) return;
+                const active = p === clean;
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
+                b.className = active
+                    ? 'min-h-[44px] px-3 py-2 rounded-lg font-extrabold text-xs bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] shadow-sm transition-all cursor-pointer'
+                    : 'min-h-[44px] px-3 py-2 rounded-lg font-semibold text-xs bg-[#161616] text-gray-400 border border-[#2e2b24] hover:text-gray-200 transition-all cursor-pointer';
+            });
+        };
+
+        window.azGetContrastProfile = function() {
+            return normalizeContrastProfile(getAzimuteUiSettings().contrastProfile);
+        };
+
+        window.azSetContrastProfile = function(profile, persist = true) {
+            const clean = normalizeContrastProfile(profile);
+            if (persist) {
+                const s = getAzimuteUiSettings();
+                s.contrastProfile = clean;
+                saveAzimuteUiSettingsToStorage(s);
+            }
+            window.azSyncContrastUi(clean);
+            if (persist && typeof showToast === 'function') {
+                showToast('Contraste: ' + (AZ_CONTRAST_LABELS[clean] || clean));
+            }
+            return clean;
+        };
+
+        window.azCycleContrastProfile = function() {
+            const order = ['pure_black', 'tactical_gray', 'negative_gray'];
+            const cur = window.azGetContrastProfile();
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            return window.azSetContrastProfile(next, true);
+        };
+
         window.applyAzimuteUiSettings = function() {
             const s = getAzimuteUiSettings();
+            window.azSyncContrastUi(s.contrastProfile || 'pure_black');
+            if (window.AzTacticalKeyboard && typeof window.AzTacticalKeyboard.setEnabled === 'function') {
+                window.AzTacticalKeyboard.setEnabled(s.landscapeTacticalKb !== false);
+            }
             const isHome = (typeof azimuteCurrentViewId === 'undefined' || azimuteCurrentViewId === 'home');
 
             // 1. Botão Recarregar (Ícone no topo)
@@ -2452,6 +2521,7 @@
             s.showNearestSupportBlock = getChk('chkShowNearestSupportBlock', s.showNearestSupportBlock);
             s.enableRpasAutoFleetRec = getChk('chkEnableRpasAutoFleetRec', s.enableRpasAutoFleetRec);
             s.autoCloseBoxes = getChk('chkAutoCloseBoxes', s.autoCloseBoxes !== false);
+            s.landscapeTacticalKb = getChk('chkLandscapeTacticalKb', s.landscapeTacticalKb !== false);
 
             saveAzimuteUiSettingsToStorage(s);
             window.applyAzimuteUiSettings();
@@ -2841,14 +2911,10 @@
         setInterval(updateAzimuteFullscreenClock, 1000);
 
         let azimuteImmersiveMode = false;
+        let _azNativeFsActive = false;
 
-        // MODO TELA CHEIA INSTANTÂNEO VIA CSS (SEM AVISO PRETO DO NAVEGADOR E SEM ATRASO)
-        function isAzimuteCurrentlyFullscreen() {
-            return azimuteImmersiveMode || !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
-        }
-
-        function updateFullscreenButtonsUi() {
-            const isFull = isAzimuteCurrentlyFullscreen();
+        function syncFullscreenButtonsUi() {
+            const isFull = azimuteImmersiveMode || !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
             document.body.classList.toggle('is-fullscreen', isFull);
             updateAzimuteFullscreenClock();
 
@@ -2858,41 +2924,71 @@
                 iconTop.setAttribute('data-lucide', isFull ? 'minimize' : 'maximize');
             }
             if (btnTop) {
+                btnTop.setAttribute('aria-pressed', isFull ? 'true' : 'false');
                 btnTop.className = isFull
-                    ? 'w-8 h-8 bg-pmmg-card hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-sm'
-                    : 'w-8 h-8 bg-pmmg-black hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-pmmg-gold/50 rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer';
+                    ? 'w-11 h-11 min-w-[44px] min-h-[44px] bg-pmmg-card hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-sm'
+                    : 'w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer';
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
+            return isFull;
         }
+
+        window.AzFullscreenManager = {
+            version: '1.0.0',
+            isActive: function() {
+                return azimuteImmersiveMode || !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+            },
+            enter: async function() {
+                azimuteImmersiveMode = true;
+                try {
+                    const nat = window.AzNexos && window.AzNexos.native;
+                    if (nat && typeof nat.setImmersiveFullscreen === 'function') {
+                        await nat.setImmersiveFullscreen(true);
+                    }
+                    const el = document.documentElement;
+                    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                        if (el.requestFullscreen) el.requestFullscreen().then(() => { _azNativeFsActive = true; }).catch(() => {});
+                        else if (el.webkitRequestFullscreen) { _azNativeFsActive = true; el.webkitRequestFullscreen(); }
+                    }
+                } catch (_) {}
+                syncFullscreenButtonsUi();
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                return true;
+            },
+            exit: async function() {
+                azimuteImmersiveMode = false;
+                try {
+                    if (document.fullscreenElement || document.webkitFullscreenElement) {
+                        _azNativeFsActive = false;
+                        if (document.exitFullscreen) await document.exitFullscreen().catch(() => {});
+                        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                    }
+                    const nat = window.AzNexos && window.AzNexos.native;
+                    if (nat && typeof nat.setImmersiveFullscreen === 'function') {
+                        await nat.setImmersiveFullscreen(false);
+                    }
+                } catch (_) {}
+                syncFullscreenButtonsUi();
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                return false;
+            },
+            toggle: function(ev) {
+                if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+                return this.isActive() ? this.exit() : this.enter();
+            },
+            syncUi: syncFullscreenButtonsUi
+        };
 
         document.addEventListener('DOMContentLoaded', () => {
             window.applyAzimuteUiSettings();
             const s = getAzimuteUiSettings();
             window.setLayoutMode(s.manualMode || 'app', false);
             updateAzimuteFullscreenClock();
-            updateFullscreenButtonsUi();
+            syncFullscreenButtonsUi();
         });
 
-        let _azNativeFsActive = false;
         window.toggleAzimuteFullscreen = function(ev) {
-            if (ev && typeof ev.stopPropagation === 'function') {
-                ev.stopPropagation();
-            }
-            azimuteImmersiveMode = !azimuteImmersiveMode;
-            try {
-                if (azimuteImmersiveMode) {
-                    const el = document.documentElement;
-                    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                        if (el.requestFullscreen) el.requestFullscreen().then(() => { _azNativeFsActive = true; }).catch(() => {});
-                        else if (el.webkitRequestFullscreen) { _azNativeFsActive = true; el.webkitRequestFullscreen(); }
-                    }
-                } else if (document.fullscreenElement || document.webkitFullscreenElement) {
-                    _azNativeFsActive = false;
-                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-                }
-            } catch (e) {}
-            updateFullscreenButtonsUi();
+            return window.AzFullscreenManager.toggle(ev);
         };
 
         function handleNativeFullscreenChange() {
@@ -2904,7 +3000,7 @@
                 _azNativeFsActive = false;
                 azimuteImmersiveMode = false;
             }
-            updateFullscreenButtonsUi();
+            syncFullscreenButtonsUi();
         }
         document.addEventListener('fullscreenchange', handleNativeFullscreenChange);
         document.addEventListener('webkitfullscreenchange', handleNativeFullscreenChange);
@@ -3332,6 +3428,9 @@
                 if (topShell && topSlot && topShell.parentElement !== topSlot) topSlot.appendChild(topShell);
             }
             document.body.classList.remove('kb-landscape-active');
+            if (window.AzTacticalKeyboard && typeof window.AzTacticalKeyboard.close === 'function') {
+                window.AzTacticalKeyboard.close(false);
+            }
             document.documentElement.style.overflowY = '';
             document.body.style.overflowY = '';
             if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
@@ -4828,14 +4927,14 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
 
   window.azToggleImmersiveFullscreen = async function (enabled) {
     const on = Boolean(enabled);
-    const nat = window.AzNexos && window.AzNexos.native;
-    if (nat && typeof nat.setImmersiveFullscreen === "function") {
-      await nat.setImmersiveFullscreen(on);
-    }
-    if (on && !nat?.isCapacitor?.() && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      try { await document.documentElement.requestFullscreen(); } catch (_) {}
-    } else if (!on && document.fullscreenElement && document.exitFullscreen) {
-      try { await document.exitFullscreen(); } catch (_) {}
+    if (window.AzFullscreenManager) {
+      if (on) await window.AzFullscreenManager.enter();
+      else await window.AzFullscreenManager.exit();
+    } else {
+      const nat = window.AzNexos && window.AzNexos.native;
+      if (nat && typeof nat.setImmersiveFullscreen === "function") {
+        await nat.setImmersiveFullscreen(on);
+      }
     }
     if (typeof showToast === "function") {
       showToast(on ? "Tela 100% Imersiva ativada." : "Barras do sistema reexibidas.");

@@ -51,6 +51,16 @@ window.AzTac = window.AzTac || {};
 
         (function () {
             var root = document.documentElement;
+            try {
+                var rawUi = localStorage.getItem('azimute_ui_settings_v3');
+                var parsedUi = rawUi ? JSON.parse(rawUi) : null;
+                var cProf = parsedUi && ['pure_black', 'tactical_gray', 'negative_gray'].indexOf(parsedUi.contrastProfile) !== -1
+                    ? parsedUi.contrastProfile
+                    : 'pure_black';
+                root.setAttribute('data-az-contrast', cProf);
+            } catch (_) {
+                root.setAttribute('data-az-contrast', 'pure_black');
+            }
             root.classList.add('az-fouc-pending');
             var revealed = false;
             window.__azimuteRevealUI = function () {

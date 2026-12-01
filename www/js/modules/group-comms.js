@@ -547,24 +547,49 @@ carregarUnidades1RPM();
     showToast(`Conectado na sala ${room}`);
   });
 
-  function sendWaGroupText(customText, includeCoords) {
+  function sendWaGroupText(customText, includeCoords, overrideCoords) {
     const inp = document.getElementById("azWaMsgInput");
     const txt = (customText !== undefined ? customText : (inp ? inp.value : "")).trim();
-    if (!txt) return;
-    if (!tac.roomCode) { showToast("Entre na sala antes de enviar."); return; }
+    if (!txt) return false;
+    if (!tac.roomCode) { showToast("Entre na sala antes de enviar."); return false; }
     const payload = { kind: "msg", text: txt, colorId: tac.myColorId };
-    if (includeCoords && tac.myPos) {
+    if (overrideCoords && Number.isFinite(Number(overrideCoords.lat)) && Number.isFinite(Number(overrideCoords.lng))) {
+      payload.lat = Number(overrideCoords.lat);
+      payload.lng = Number(overrideCoords.lng);
+    } else if (includeCoords && tac.myPos) {
       payload.lat = tac.myPos.lat;
       payload.lng = tac.myPos.lng;
     }
     const sent = broadcastPacket(payload);
     if (!sent) {
       showToast("Conecte-se à sala antes de enviar.");
-      return;
+      return false;
     }
     appendWaChatMessage({ uid: tac.myId, qra: tac.myQra || "VOCÊ", colorId: tac.myColorId, text: txt, lat: payload.lat, lng: payload.lng, ts: Date.now() });
     if (inp && customText === undefined) inp.value = "";
+    return true;
   }
+
+  window.azSendWaBridgeMessage = function (text, lat, lng) {
+    if (!tac.roomCode) return false;
+    const coords = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { lat: Number(lat), lng: Number(lng) } : null;
+    return sendWaGroupText(String(text || ""), Boolean(coords || tac.myPos), coords);
+  };
+
+  onClick("azWaForwardWhatsappBtn", function () {
+    const inpVal = (document.getElementById("azWaMsgInput")?.value || "").trim();
+    const listEl = document.getElementById("azWaChatMessages");
+    const lastBubble = listEl && listEl.lastElementChild ? String(listEl.lastElementChild.textContent || "").trim() : "";
+    const txt = inpVal || lastBubble || (document.getElementById("azHudStreetLine")?.textContent || "QTH Operacional");
+    if (window.AzBridgeShare && typeof window.AzBridgeShare.sendToWhatsApp === "function") {
+      window.AzBridgeShare.sendToWhatsApp({
+        title: tac.roomCode ? ("AZIMUTE GRUPO " + tac.roomCode) : "AZIMUTE QTH",
+        text: txt,
+        lat: tac.myPos ? tac.myPos.lat : null,
+        lng: tac.myPos ? tac.myPos.lng : null
+      });
+    }
+  });
 
   onClick("azWaSendTextBtn", function () { sendWaGroupText(); });
   // Envio leve de fotos no chat de Especializadas (redimensionamento cliente <= 720px para 60fps e baixa memória)

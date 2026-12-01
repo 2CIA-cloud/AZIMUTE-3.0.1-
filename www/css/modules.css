@@ -318,10 +318,12 @@
       z-index: 750 !important;
       width: 50px;
       height: 50px;
+      min-width: 48px;
+      min-height: 48px;
       border-radius: 50%;
-      background: #0D0D0D;
-      border: 1.5px solid rgba(197, 168, 105, 0.95);
-      color: #C5A869;
+      background: #0F274A;
+      border: 2px solid #3B82F6;
+      color: #DBEAFE;
       display: flex !important;
       align-items: center;
       justify-content: center;
@@ -335,9 +337,9 @@
     }
 
     .az-geo-locate-fab.is-heading-up {
-      background: #C5A869;
-      border-color: #FFFFFF;
-      color: #010101;
+      background: #2563EB;
+      border-color: #93C5FD;
+      color: #FFFFFF;
     }
 
     .az-geo-locate-fab.is-pulse {
@@ -1481,10 +1483,12 @@
   }
   #azDroneCenterFab {
     position: absolute !important;
-    width: 42px !important;
-    height: 42px !important;
-    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 70px !important;
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px !important;
+    min-height: 46px !important;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 74px !important;
     left: auto !important;
     top: auto !important;
     z-index: 100046 !important;

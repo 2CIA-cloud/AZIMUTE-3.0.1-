@@ -860,14 +860,17 @@ try {
     // Regression: clicking rendered "Conectar Minha IA" button inside chat bubble (post localStorage serialization) must open #nexoAiConfigPanel
     window.showView('nexo');
     await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    const _prevFetchLiveWeb = window.AzNexoCentral?.fetchLiveWebSearch;
+    if (window.AzNexoCentral) window.AzNexoCentral.fetchLiveWebSearch = async () => ({ ok: false });
     if (nPromptInp) nPromptInp.value = 'Me conte uma curiosidade sobre astronomia';
     document.getElementById('nexoCentralSendBtn')?.click();
     let connectAiBubbleBtn = null;
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 40));
       connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Conectar Minha IA/i.test(b.textContent || ''));
       if (connectAiBubbleBtn) break;
     }
+    if (window.AzNexoCentral && _prevFetchLiveWeb) window.AzNexoCentral.fetchLiveWebSearch = _prevFetchLiveWeb;
     const aiPanelClosedBeforeBtn = document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === true;
     if (connectAiBubbleBtn) connectAiBubbleBtn.click();
     await new Promise(r => setTimeout(r, 80));
@@ -1027,6 +1030,13 @@ try {
       nexoOrchestratorReplyOk,
       copilotToggleOk: copilotOrbVisibleHome && copilotHiddenAfterOff,
       nexoVoiceUiOk,
+      nexoVoiceUiDiag: {
+        aiPanelOpenOk,
+        aiDiagUiOk,
+        voiceFixedDefaultsOk,
+        nexoConnectAiButtonOk,
+        voiceAutoEnabledOk
+      },
       mapFontGuardOk,
       vehicleCruiseOk,
       scrollUnlockOk: lockPanClassOk && expCleanedOnTabLeave && rootOverflowOk && verticalScrollWorksOk,
@@ -1307,12 +1317,138 @@ try {
     });
     const nexoHudFitsPortrait = Boolean(hudRect && hudRect.width > 100 && hudRect.left >= 0 && hudRect.right <= window.innerWidth + 2 && hudRect.top >= 0 && hudRect.bottom <= window.innerHeight + 2 && hudBtnsOk);
     window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
+
+    // Onda 2 E2E Portrait: Contrast 3 profiles + Unified Fullscreen + Expanded Blue FAB + Player & Ponte
+    window.showView('home');
+    await new Promise(r => setTimeout(r, 80));
+    const hdrContrastRect = document.getElementById('btnHeaderContrast')?.getBoundingClientRect();
+    const hdrFsBeforeRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    window.azSetContrastProfile?.('tactical_gray', true);
+    const tacBg = getComputedStyle(document.body).backgroundColor;
+    window.azSetContrastProfile?.('negative_gray', true);
+    const negBg = getComputedStyle(document.body).backgroundColor;
+    const negGlobalInputOp = parseFloat(getComputedStyle(document.getElementById('globalSearch')).opacity || '0');
+    const negWhiteBorders = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.borderTopWidth) <= 0 || cs.borderTopStyle === 'none') return false;
+      return cs.borderTopColor === 'rgb(255, 255, 255)' || cs.borderTopColor === 'rgb(229, 231, 235)' || cs.borderTopColor === 'rgb(242, 240, 234)';
+    }).length;
+    window.azSetContrastProfile?.('pure_black', true);
+    const contrastProfilesOk = Boolean(
+      hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44 &&
+      tacBg !== 'rgb(1, 1, 1)' && negBg !== tacBg && negGlobalInputOp === 1 && negWhiteBorders === 0 &&
+      document.documentElement.getAttribute('data-az-contrast') === 'pure_black'
+    );
+
+    await window.AzFullscreenManager?.enter?.();
+    await new Promise(r => setTimeout(r, 60));
+    const fsActiveHome = document.body.classList.contains('is-fullscreen');
+    const hdrFsActiveRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    window.showView('regioes');
+    await new Promise(r => setTimeout(r, 60));
+    const fsExitBtnRect = document.getElementById('azGlobalFsExitBtn')?.getBoundingClientRect();
+    await window.AzFullscreenManager?.exit?.();
+    const fullscreenUnifiedOk = Boolean(
+      fsActiveHome &&
+      hdrFsBeforeRect && hdrFsBeforeRect.width >= 44 && hdrFsBeforeRect.height >= 44 &&
+      hdrFsActiveRect && hdrFsActiveRect.width >= 44 && hdrFsActiveRect.height >= 44 &&
+      fsExitBtnRect && fsExitBtnRect.width >= 44 && fsExitBtnRect.height >= 44 &&
+      !document.body.classList.contains('is-fullscreen')
+    );
+
+    // Expanded Map Blue FAB direct interaction in portrait
+    window.showView('gps');
+    if (!document.body.classList.contains('az-map-expanded')) {
+      document.getElementById('azExpandMapScreenBtn')?.click();
+    }
+    await new Promise(r => setTimeout(r, 150));
+    const expBlueFabRect = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
+    window.azGeoMap?.jumpTo?.({ center: [-43.965, -19.945], zoom: 13 });
+    document.getElementById('azGeoCenterFab')?.click();
+    await new Promise(r => setTimeout(r, 550));
+    const expandedBlueFabOk = Boolean(
+      document.body.classList.contains('az-map-expanded') &&
+      expBlueFabRect && expBlueFabRect.width >= 48 && expBlueFabRect.height >= 48 &&
+      expBlueFabRect.bottom <= window.innerHeight + 2 &&
+      (window.azGeoMap?.getZoom?.() || 0) >= 16.2
+    );
+    document.getElementById('azExpandMapScreenBtn')?.click();
+    await new Promise(r => setTimeout(r, 80));
+
+    // Lazy Player Overlay + WhatsApp/Chat Bridge check
+    const ytNormalizedOk = Boolean(
+      window.AzEmbeddedPlayer?.toEmbedUrl?.('https://www.youtube.com/watch?v=dQw4w9WgXcQ')?.url?.includes('youtube-nocookie.com/embed/dQw4w9WgXcQ')
+    );
+    await window.AzEmbeddedPlayer?.open?.({
+      url: './sim/simulador.html?embed=1',
+      title: 'Treinamento M3E',
+      size: 'half'
+    });
+    await new Promise(r => setTimeout(r, 80));
+    const playerEl = document.getElementById('azEmbeddedPlayerOverlay');
+    const playerOpenedBeforeClose = Boolean(playerEl?.classList.contains('is-open'));
+    const playerFrameSrc = document.getElementById('azEmbeddedPlayerFrame')?.getAttribute('src') || '';
+    const playerRect = playerEl ? playerEl.getBoundingClientRect() : null;
+    window.AzBridgeShare?.sendToTeamChat?.({ title: 'QTH', text: 'Equipe QAP BH', lat: -19.9191, lng: -43.9386 });
+    const bridgeMsgVal = document.getElementById('azWaMsgInput')?.value || '';
+    const bridgeHasWaBtn = Boolean(document.getElementById('azWaForwardWhatsappBtn') && document.getElementById('azPlayerBridgeWaBtn'));
+    window.AzEmbeddedPlayer?.close?.();
+    const playerClosedCleanOk = Boolean(playerEl && !playerEl.classList.contains('is-open'));
+    const waMod = document.getElementById('azWhatsappGroupModal');
+    if (waMod) waMod.style.display = 'none';
+    const playerBridgeOk = Boolean(
+      ytNormalizedOk &&
+      playerOpenedBeforeClose &&
+      playerClosedCleanOk &&
+      playerFrameSrc.includes('sim/simulador.html?embed=1') &&
+      playerRect && playerRect.height > 100 &&
+      bridgeMsgVal.includes('[QTH] | Equipe QAP BH') &&
+      bridgeHasWaBtn
+    );
+    const playerBridgeDiag = {
+      hasObj: Boolean(window.AzEmbeddedPlayer),
+      ytNormalizedOk,
+      hasEl: Boolean(playerEl),
+      playerOpenedBeforeClose,
+      playerClosedCleanOk,
+      playerFrameSrc,
+      playerHeight: playerRect ? playerRect.height : 0,
+      bridgeMsgVal,
+      bridgeHasWaBtn
+    };
+
+    window.showView('configuracoes');
+    await window.azimuteLoadViewModule?.('configuracoes');
+    const ajustesContrastControlsOk = Boolean(
+      document.getElementById('btnContrast-pure_black') &&
+      document.getElementById('btnContrast-tactical_gray') &&
+      document.getElementById('btnContrast-negative_gray') &&
+      document.getElementById('chkLandscapeTacticalKb')
+    );
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 80));
+
     return {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
-      nexoHudFitsPortrait
+      nexoHudFitsPortrait,
+      contrastProfilesOk,
+      fullscreenUnifiedOk,
+      expandedBlueFabOk,
+      playerBridgeOk,
+      playerBridgeDiag,
+      ajustesContrastControlsOk
     };
   })()`);
-  assert(portraitCheck.overflowX <= 1 && portraitCheck.nexoHudFitsPortrait, 'Portrait layout failed 390x844: ' + JSON.stringify(portraitCheck));
+  assert(
+    portraitCheck.overflowX <= 1 &&
+    portraitCheck.nexoHudFitsPortrait &&
+    portraitCheck.contrastProfilesOk &&
+    portraitCheck.fullscreenUnifiedOk &&
+    portraitCheck.expandedBlueFabOk &&
+    portraitCheck.playerBridgeOk &&
+    portraitCheck.ajustesContrastControlsOk,
+    'Portrait layout or Onda 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
+  );
 
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   const landscapeCheck = await evalJs(`(async () => {
@@ -1331,13 +1467,60 @@ try {
     window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
     const secPanel = document.getElementById('azSectorAnalysisPanel');
     const secRect = secPanel ? secPanel.getBoundingClientRect() : null;
+
+    // Landscape 844x390: Expanded Map Blue FAB >= 48px + Translucent Tactical Keyboard on input focus
+    window.showView('gps');
+    if (!document.body.classList.contains('az-map-expanded')) {
+      document.getElementById('azExpandMapScreenBtn')?.click();
+    }
+    await new Promise(r => setTimeout(r, 140));
+    const landBlueFabRect = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
+    const landscapeBlueFabOk = Boolean(landBlueFabRect && landBlueFabRect.width >= 48 && landBlueFabRect.height >= 48 && landBlueFabRect.bottom <= window.innerHeight + 2);
+    document.getElementById('azExpandMapScreenBtn')?.click();
+    await new Promise(r => setTimeout(r, 60));
+
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 80));
+    const nInp = document.getElementById('nexoCentralPromptInput');
+    if (nInp) {
+      nInp.value = '';
+      nInp.focus();
+      nInp.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    }
+    await new Promise(r => setTimeout(r, 80));
+    const tkbEl = document.getElementById('azTacticalLandscapeKb');
+    const tkbRect = tkbEl ? tkbEl.getBoundingClientRect() : null;
+    window.AzTacticalKeyboard?.insertChar?.('b');
+    window.AzTacticalKeyboard?.insertChar?.('h');
+    const tkbTypedOk = Boolean(nInp && nInp.value === 'bh' && nInp.getAttribute('inputmode') === 'none');
+    const tkbBg = tkbEl ? getComputedStyle(tkbEl).backgroundColor : '';
+    const nInpBg = nInp ? getComputedStyle(nInp).backgroundColor : '';
+    const landscapeKbOk = Boolean(
+      tkbEl?.classList.contains('is-open') &&
+      tkbRect && tkbRect.height > 80 && tkbRect.height <= window.innerHeight * 0.46 &&
+      /rgba/.test(tkbBg) &&
+      !/rgba\(0,\s*0,\s*0,\s*0\)/.test(nInpBg) &&
+      tkbTypedOk
+    );
+    window.AzTacticalKeyboard?.close?.(true);
+    if (nInp) nInp.value = '';
+
     return {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       secPanelOk: !secPanel || secPanel.classList.contains('hidden') || !secRect || secRect.right <= window.innerWidth + 2,
-      nexoHudFitsLandscape
+      nexoHudFitsLandscape,
+      landscapeBlueFabOk,
+      landscapeKbOk
     };
   })()`);
-  assert(landscapeCheck.overflowX <= 1 && landscapeCheck.secPanelOk && landscapeCheck.nexoHudFitsLandscape, 'Landscape layout overflowed 844x390: ' + JSON.stringify(landscapeCheck));
+  assert(
+    landscapeCheck.overflowX <= 1 &&
+    landscapeCheck.secPanelOk &&
+    landscapeCheck.nexoHudFitsLandscape &&
+    landscapeCheck.landscapeBlueFabOk &&
+    landscapeCheck.landscapeKbOk,
+    'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
+  );
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors

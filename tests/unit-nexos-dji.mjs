@@ -74,7 +74,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/ui/embedded-player-bridge.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -1361,6 +1361,45 @@ assert(mockBadges.nexoActiveBrainBadge.textContent.startsWith('MODO LOCAL'), 'To
 delete sandbox.document;
 if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '' });
+
+// 28. Onda 2 unit tests: Embedded Player URL sanitizer / CSP blocker + WhatsApp/Team Chat Bridge + Tactical Landscape Keyboard
+const ytWatch = sandbox.AzEmbeddedPlayer.toEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+assert.strictEqual(ytWatch.mode, 'YOUTUBE');
+assert(ytWatch.url.startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'));
+const blockedHost = sandbox.AzEmbeddedPlayer.toEmbedUrl('https://helios.policiamilitar.mg.gov.br/#/principal');
+assert.strictEqual(blockedHost.mode, 'EXT_GUARD');
+assert.strictEqual(blockedHost.frameBlockedLikely, true);
+
+const formattedShare = sandbox.AzBridgeShare.formatPayloadText({
+  title: 'MISSÃO OP-01',
+  text: 'Deslocamento M3E',
+  lat: -19.9191,
+  lng: -43.9386
+});
+assert(formattedShare.includes('[MISSÃO OP-01]') && formattedShare.includes('https://maps.google.com/?q=-19.91910,-43.93860'));
+let openedWaUrl = '';
+sandbox.open = (u) => { openedWaUrl = String(u || ''); };
+const waRes = sandbox.AzBridgeShare.sendToWhatsApp({ title: 'QTH', text: 'Centro BH', lat: -19.9191, lng: -43.9386 });
+assert.strictEqual(waRes.ok, true);
+assert(openedWaUrl.startsWith('https://wa.me/?text=') && openedWaUrl.includes('Centro%20BH'));
+
+const kbMockEl = {
+  tagName: 'INPUT',
+  type: 'text',
+  value: '',
+  disabled: false,
+  readOnly: false,
+  attrs: new Map(),
+  setAttribute(k, v) { this.attrs.set(k, String(v)); },
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+  hasAttribute(k) { return this.attrs.has(k); },
+  removeAttribute(k) { this.attrs.delete(k); },
+  setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; },
+  dispatchEvent() {},
+  scrollIntoView() {}
+};
+sandbox.AzTacticalKeyboard.setEnabled(true);
+assert.strictEqual(sandbox.AzTacticalKeyboard.isEnabled(), true);
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

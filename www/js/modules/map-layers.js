@@ -7248,6 +7248,10 @@
   }
 
   function isMapTabVisible() {
+    const viewGps = document.getElementById("view-gps");
+    if (document.body.classList.contains("az-map-expanded") && (!viewGps || !viewGps.classList.contains("hidden"))) {
+      return true;
+    }
     const geo = document.getElementById("azGeoMap");
     if (!geo) return false;
     let cur = geo;
@@ -9400,7 +9404,9 @@
 
   onClick("azExpandMapScreenBtn", function () {
     const expanded = document.body.classList.toggle("az-map-expanded");
+    document.body.classList.toggle("az-map-fullscreen", expanded || isMapTabVisible());
     this.classList.toggle("is-active", expanded);
+    this.setAttribute("aria-pressed", expanded ? "true" : "false");
     this.title = expanded ? "Sair da Tela Cheia" : "Expandir Mapa";
     const topShell = document.getElementById("azTopHudShell");
     const topSlot = document.getElementById("azTopHudSlot");
@@ -9411,6 +9417,7 @@
         topSlot.appendChild(topShell);
       }
     }
+    updateHud();
     if (typeof window.azSyncExpandedViewportVars === "function") window.azSyncExpandedViewportVars();
     const doResize = function () {
       if (typeof window.azSyncExpandedViewportVars === "function") window.azSyncExpandedViewportVars();

@@ -157,6 +157,11 @@
                         <i data-lucide="refresh-cw" class="w-4 h-4 text-pmmg-khaki shrink-0"></i>
                     </button>
 
+                    <!-- 2.5. Alternar Contraste Tatico (Preto Puro / Cinza Tatico / Cinza Negativo) -->
+                    <button type="button" id="btnHeaderContrast" onclick="window.azCycleContrastProfile && window.azCycleContrastProfile()" class="w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer" title="Contraste: Preto Puro (clique para alternar)" aria-label="Alternar Contraste Tatico">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" opacity="0.4"/></svg>
+                    </button>
+
                     <!-- 3. Botão Tela Cheia (Apenas Ícone) -->
                     <button type="button" id="btnHeaderFullscreen" onclick="toggleAzimuteFullscreen(event)" class="w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer" title="Alternar Tela Cheia">
                         <i data-lucide="maximize" id="iconHeaderFullscreen" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
@@ -203,6 +208,11 @@
         <!-- NAVEGAÇÃO SUPERIOR OCULTA DE COMPATIBILIDADE -->
         
     </header>
+
+    <!-- BOTAO FIXO DE RETORNO 1-TOQUE DA TELA CHEIA REAL QUANDO HEADER OCULTO -->
+    <button type="button" id="azGlobalFsExitBtn" onclick="window.AzFullscreenManager && window.AzFullscreenManager.exit()" aria-label="Sair da Tela Cheia" title="Sair da Tela Cheia">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    </button>
 
     <!-- BOTÃO FLUTUANTE PARA REABRIR A BARRA LATERAL QUANDO FECHADA NO MODO PC -->
     <button type="button" id="btnFloatingOpenPcSidebar" onclick="openPcSidebarCompletely()" class="fixed left-3 bottom-4 z-50 px-3 py-2 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold shadow-2xl text-xs font-extrabold items-center gap-1.5 cursor-pointer transition-all" title="Abrir Barra Lateral do Modo PC">
@@ -2039,6 +2049,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
       <button type="button" id="azWaToggleFullBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;font-size:10px !important;" title="Alternar Meia Tela / Tela Cheia">TELA CHEIA</button>
+      <button type="button" id="azWaForwardWhatsappBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;border-color:#4ADE80 !important;color:#4ADE80 !important;font-size:10px !important;" title="Enviar para WhatsApp">WHATSAPP</button>
       <button type="button" id="azWaEnlaceBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;gap:4px;border-color:var(--az-theme-accent, #C5A869) !important;color:var(--az-theme-accent, #C5A869) !important;font-size:11px !important;" title="Testar sinal e áudio da equipe">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
         ENLACE
@@ -3982,6 +3993,7 @@
   <span id="azNexoOrbHoldPill" style="display:none;pointer-events:none;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-family:monospace;font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.75);">Ouvindo... Solte para enviar</span>
 </div>
 
+<div id="azEmbeddedPlayerMount" data-lazy-view="1"></div>
 <div id="azTacHudToast"></div>
 
     <script type="module" src="./js/core/firebase-persistence.js"></script>
@@ -4015,6 +4027,8 @@
     <script defer src="./js/modules/perf-ui.js"></script>
     <script defer src="./js/modules/group-comms.js"></script>
     <script defer src="./js/modules/shake-action.js"></script>
+    <script defer src="./js/modules/ui/tactical-landscape-kb.js"></script>
+    <script defer src="./js/modules/ui/embedded-player-bridge.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {
         if (window._azDronesModPromise) return window._azDronesModPromise;

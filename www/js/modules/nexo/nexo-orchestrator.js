@@ -897,6 +897,26 @@
       }
       return;
     }
+    if (aid === "open_embedded_player") {
+      if (global.AzEmbeddedPlayer && typeof global.AzEmbeddedPlayer.open === "function") {
+        let pOpts = {};
+        try { pOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { url: String(act.arg || "") }; } catch (_) { pOpts = { url: String(act.arg || "") }; }
+        global.AzEmbeddedPlayer.open(pOpts);
+      }
+      return;
+    }
+    if (aid === "share_whatsapp" && global.AzBridgeShare && typeof global.AzBridgeShare.sendToWhatsApp === "function") {
+      let wOpts = {};
+      try { wOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { text: String(act.arg || "") }; } catch (_) { wOpts = { text: String(act.arg || "") }; }
+      global.AzBridgeShare.sendToWhatsApp(wOpts);
+      return;
+    }
+    if (aid === "share_group" && global.AzBridgeShare && typeof global.AzBridgeShare.sendToTeamChat === "function") {
+      let gOpts = {};
+      try { gOpts = act.arg && String(act.arg).trim().startsWith("{") ? JSON.parse(act.arg) : { text: String(act.arg || "") }; } catch (_) { gOpts = { text: String(act.arg || "") }; }
+      global.AzBridgeShare.sendToTeamChat(gOpts);
+      return;
+    }
     if (aid === "nexo_web") {
       if (typeof global.azOpenNexoModal === "function") global.azOpenNexoModal("central");
       return;

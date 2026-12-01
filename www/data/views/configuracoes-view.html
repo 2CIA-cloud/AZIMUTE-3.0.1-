@@ -382,6 +382,37 @@
                             </div>
                         </div>
 
+                        <!-- E. Contraste Tatico (Preto Puro / Cinza Tatico / Cinza Negativo) & Teclado Paisagem -->
+                        <div class="pt-3 border-t border-pmmg-border/70 space-y-3">
+                            <div id="azContrastProfileBox" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-[10px] font-bold uppercase text-pmmg-khaki block">E. Contraste Tatico de Campo</span>
+                                        <span class="text-[11px] text-gray-400">Alternancia rapida para operacao noturna ou sol forte</span>
+                                    </div>
+                                    <span id="azContrastActiveBadge" class="text-[10px] font-mono font-bold px-2 py-1 rounded bg-[#161616] text-pmmg-gold border border-pmmg-border">Preto Puro</span>
+                                </div>
+                                <div id="azContrastProfileGroup" class="grid grid-cols-3 gap-2">
+                                    <button type="button" id="btnContrast-pure_black" onclick="window.azSetContrastProfile && window.azSetContrastProfile('pure_black', true)" class="min-h-[44px] px-3 py-2 rounded-lg font-extrabold text-xs bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] shadow-sm transition-all cursor-pointer" aria-pressed="true">Preto Puro</button>
+                                    <button type="button" id="btnContrast-tactical_gray" onclick="window.azSetContrastProfile && window.azSetContrastProfile('tactical_gray', true)" class="min-h-[44px] px-3 py-2 rounded-lg font-semibold text-xs bg-[#161616] text-gray-400 border border-[#2e2b24] hover:text-gray-200 transition-all cursor-pointer" aria-pressed="false">Cinza Tatico</button>
+                                    <button type="button" id="btnContrast-negative_gray" onclick="window.azSetContrastProfile && window.azSetContrastProfile('negative_gray', true)" class="min-h-[44px] px-3 py-2 rounded-lg font-semibold text-xs bg-[#161616] text-gray-400 border border-[#2e2b24] hover:text-gray-200 transition-all cursor-pointer" aria-pressed="false">Cinza Negativo</button>
+                                </div>
+                            </div>
+
+                            <label for="chkLandscapeTacticalKb" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                                <div>
+                                    <strong class="text-white text-xs sm:text-sm font-bold block">Teclado Tatico Translucido em Paisagem</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">
+                                        Mantem mapa e controles visiveis atras ao digitar na horizontal (alterna para sistema via tecla SIS KB).
+                                    </span>
+                                </div>
+                                <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                    <input type="checkbox" id="chkLandscapeTacticalKb" onchange="updateAzimuteUiPreferenceFromInputs()" class="sr-only peer" checked>
+                                    <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                </span>
+                            </label>
+                        </div>
+
                         <!-- E. Modo de Exibicao & Acordeao Global -->
                         <div class="pt-3 border-t border-pmmg-border/70 space-y-3">
                             <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border flex flex-wrap items-center justify-between gap-2">

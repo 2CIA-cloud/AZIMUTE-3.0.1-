@@ -84,7 +84,7 @@ const requiredLazyViews = [
   'estadios-view.html', 'atalhos-view.html', 'regioes-view.html',
   'rpm1-view.html', 'rpm2-view.html', 'rpm3-view.html',
   'especializadas-view.html', 'skeleton-view.html', '18bpm-view.html',
-  'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html'
+  'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html', 'player-overlay-view.html'
 ];
 for (const reqView of requiredLazyViews) {
   if (!diskLazyViews.includes(reqView)) throw new Error('Missing expected lazy view HTML: ' + reqView);
