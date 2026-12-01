@@ -183,11 +183,25 @@
                             <div>
                                 <strong class="text-white text-xs sm:text-sm font-bold block">Copiloto Flutuante NEXO (Atalho Opcional)</strong>
                                 <span class="text-[11px] text-gray-400 block mt-0.5">
-                                    Exibe a esfera NEXO para abrir ou segurar e falar sem sair da aba atual.
+                                    Exibe a esfera NEXO para comando rapido HUD ou segurar e falar sem sair da aba atual.
                                 </span>
                             </div>
                             <span class="relative inline-flex items-center shrink-0 cursor-pointer">
                                 <input type="checkbox" id="azChkNexoCopilot" checked onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="sr-only peer">
+                                <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                            </span>
+                        </label>
+
+                        <!-- Toggle Palavra de Despertar NEXO (2 silabas) -->
+                        <label for="azChkNexoWakeWord" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                            <div>
+                                <strong class="text-white text-xs sm:text-sm font-bold block">Ativar por Palavra de Despertar ("NEXO" / "AZMU")</strong>
+                                <span class="text-[11px] text-gray-400 block mt-0.5">
+                                    Escuta leve quando o NEXO nao esta falando e o PTT nao esta pressionado.
+                                </span>
+                            </div>
+                            <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                <input type="checkbox" id="azChkNexoWakeWord" onchange="window.AzVoiceTactical && window.AzVoiceTactical.setWakeWordEnabled(this.checked)" class="sr-only peer">
                                 <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
                             </span>
                         </label>

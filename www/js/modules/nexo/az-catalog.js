@@ -92,15 +92,15 @@
     },
     {
       id: "rpas",
-      name: "Drones (RPAS) & Simulador 3D USB",
-      location: "Aba Funcoes -> RPAS / Simulador (ou Personalizar Acesso Rapido)",
-      purpose: "Avaliar vento e condicoes de voo (Open-Meteo), ingerir fotos DJI M3E/M3T e treinar no Simulador 3D.",
-      howToUse: "Abra Drones para checar janela meteorologica ou inicie o Simulador 3D com controle USB Modo 2.",
-      inputs: "GPS, telemetria climatica, fotos XMP DJI ou joystick USB.",
-      outputs: "Parecer tecnico de voo, plotagem de alvo LRF/FOV no mapa e treino de pilotagem.",
+      name: "Drones (RPAS) • DJI Mavic 3 Enterprise (M3E) & Simulador 3D USB",
+      location: "Aba Drones (ou Acesso Rapido -> Drones/RPAS)",
+      purpose: "Operar o DJI Mavic 3 Enterprise (Prefixo PP-373745025, S/N 1581F5FHD233T00DH581): transmissao O3 Enterprise ate 15 km FCC / 8 km CE, zoom hibrido 56x (optico 7x), vento max 12 m/s (~43 km/h), autonomia 45 min, SEM protecao IP contra chuva. Inclui janela climatica Open-Meteo, receptor XMP/LRF e Simulador 3D USB.",
+      howToUse: "Abra Drones/RPAS para verificar janela de vento, checklist pre-voo de 6 itens, manual PT-BR oficial do M3E ou iniciar o Simulador 3D Modo 2.",
+      inputs: "GPS, telemetria climatica, fotos JPEG/XMP DJI Pilot 2 (drone-dji:*) ou controle USB.",
+      outputs: "Parecer meteorologico, plotagem de cone FOV/alvo LRF no mapa e missao simulada.",
       permissions: "Localizacao e USB (opcional).",
       offlineReady: true,
-      keywords: ["drone", "drones", "rpas", "voo", "simulador", "controle", "usb", "m3e", "m3t", "vento", "meteorologia", "clima"],
+      keywords: ["drone", "drones", "rpas", "mavic", "mavic 3", "enterprise", "voo", "simulador", "controle", "usb", "m3e", "m3t", "pp-373745025", "1581f5fhd233t00dh581", "vento", "chuva", "zoom", "alcance", "autonomia", "meteorologia", "clima"],
       open: function () { if (typeof global.showView === "function") global.showView("rpas"); }
     },
     {
@@ -248,11 +248,63 @@
     }
   }
 
+  function getRagContextForQuery(query, env) {
+    const q = norm(query);
+    if (!q) return "";
+    const blocks = [];
+
+    if (/\b(drone|rpas|mavic|matrice|m3e|m3t|aeronave|voo|vento|chuva|autonomia|bateria|alcance|zoom|simulador|lrf|pp-?373745025)\b/.test(q)) {
+      blocks.push([
+        "FICHA OFICIAL RPAS CADASTRADA NO AZIMUTE (NAO CONFUNDIR COM MATRICE):",
+        "- Modelo oficial: DJI Mavic 3 Enterprise (M3E) — NUNCA responder Matrice 3E.",
+        "- Numero de Serie (S/N): 1581F5FHD233T00DH581 | Prefixo ANAC/SARPAS: PP-373745025.",
+        "- Transmissao: DJI O3 Enterprise ate 15 km (FCC) / 8 km (CE).",
+        "- Camera Tele: Zoom hibrido ate 56x e zoom optico de 7x.",
+        "- Resistencia maxima ao vento: 12 m/s (~43 km/h).",
+        "- Indice IP / Chuva: SEM protecao IP contra chuva — NAO operar sob precipitacao.",
+        "- Autonomia maxima: ate 45 min em condicoes ideais.",
+        "- Receptor integrado: JPEG/EXIF/XMP drone-dji:* (LRF Laser, Gimbal Yaw/Pitch, stream WHEP/HLS/WS) + Simulador 3D Modo 2."
+      ].join("\n"));
+    }
+
+    if (/\b(hospital|aph|trauma|march|xabcde|rcp|torniquete|hemorrag|joao|odilon|hpm|socorro|ferid)\b/.test(q)) {
+      blocks.push([
+        "BASE INTERNA APH / HOSPITAIS AZIMUTE:",
+        "- Hospitais de referencia em trauma grave na RMBH: Joao XXIII, Odilon Behrens, Eduardo de Menezes, Julia Kubitschek (HPM NAO e referencia de trauma grave).",
+        "- Protocolos 100% offline na aba APH: XABCDE / MARCH, controle de hemorragia/torniquete, via aerea, choque e metronomo RCP 100-120 bpm."
+      ].join("\n"));
+    }
+
+    if (/\b(radio|baofeng|motorola|ctcss|dcs|subtom|canal|frequencia|ptt|grupo|cripto|aes)\b/.test(q)) {
+      blocks.push([
+        "BASE INTERNA RADIO & GRUPO PTT AZIMUTE:",
+        "- Conversor 100% offline Motorola <-> Baofeng UV-5R: Canais FRS/GMRS 1-26 (ex: CH 1 = 462.5625 MHz, CH 14 = 467.7125 MHz), subtons CTCSS 0-38 e DCS 39-121.",
+        "- Sala de equipe / PTT persistente (inclusive sobre outros apps no HUD nativo Android) usa cifragem AES-GCM-256 com derivacao HKDF-SHA256."
+      ].join("\n"));
+    }
+
+    if (/\b(azimute|modulo|aba|funcao|funcionalidade|mapa|orbe|pmtiles|kmz|kml|planta|qr|tela bloqueada|qth|unidade|batalhao|estadio)\b/.test(q)) {
+      const hits = findTools(query).slice(0, 4);
+      if (hits.length) {
+        blocks.push("MODULOS DO AZIMUTE RELEVANTES:\n" + hits.map(function (t) {
+          return "- " + t.name + " [" + t.location + "]: " + t.purpose;
+        }).join("\n"));
+      }
+    }
+
+    if (env && env.qth && env.qth.street && env.qth.street !== "--") {
+      blocks.push("TELEMETRIA ATUAL: QTH " + env.qth.street + " | Rede " + (env.qth.area || "--") + " | Hospital " + (env.qth.hospital || "--"));
+    }
+
+    return blocks.join("\n\n");
+  }
+
   const api = {
     getCatalog,
     registerTool,
     findTools,
-    openToolById
+    openToolById,
+    getRagContextForQuery
   };
 
   global.AzCatalog = api;

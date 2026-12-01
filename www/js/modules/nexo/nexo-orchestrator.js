@@ -1,17 +1,19 @@
 /* AZIMUTE — www/js/modules/nexo/nexo-orchestrator.js
  * NEXO Unificado e Fluido:
- * - Botao compacto tipo Meta AI (#azNexoOrbBtn): clique abre, segurar grava audio e envia ao soltar.
- * - Integracao direta de APIs da IA do usuario (Gemini / ChatGPT / Groq / ElevenLabs) + fallback local offline.
- * - Interface conversacional limpa estilo ChatGPT/Gemini em #view-nexo.
+ * - Botao compacto (#azNexoOrbBtn): comando headless rapido / HUD contextual sem romper a tela atual (so abre #view-nexo sob pedido).
+ * - Integracao direta de APIs da IA do usuario (Gemini / ChatGPT / Groq / ElevenLabs) + RAG interno + busca web + fallback local offline.
+ * - Interface conversacional limpa com insercao otimista (0ms) em #view-nexo e HUD flutuante.
  */
 (function (global) {
   "use strict";
 
   const COPILOT_PREF_KEY = "az_nexo_copilot_float_v1";
   const HIST_CHAT_KEY = "az_nexo_chat_log_v1";
+  const SAVED_NOTES_KEY = "az_nexo_saved_notes_v1";
   const MAX_LOG = 20;
   let lastNonNexoView = "home";
-  let lastGreetedBand = "";
+  const pendingEntries = [];
+  let latestHudEntry = null;
 
   function getGreetingBand(hourOverride) {
     const h = (typeof hourOverride === "number" && Number.isFinite(hourOverride))
@@ -22,11 +24,8 @@
     return "boa_noite";
   }
 
-  function getTimeOfDayGreeting(hourOverride) {
-    const band = getGreetingBand(hourOverride);
-    if (band === "bom_dia") return "Bom dia, senhor.";
-    if (band === "boa_tarde") return "Boa tarde, senhor.";
-    return "Boa noite, senhor.";
+  function getTimeOfDayGreeting() {
+    return "";
   }
 
   function parseMissionActionPayload(arg) {
@@ -187,6 +186,24 @@
 
   async function detectFollowUpNavCommand(rawPrompt) {
     const q = norm(rawPrompt);
+    // Explicit command to open full NEXO screen
+    if (/\b(?:abr[ea]|ir\s+para|mostrar|exibir)\s+(?:a\s+)?(?:tela|aba|chat|central)\s*(?:do\s+)?nexo\b|^\s*abrir\s+nexo\s*$/.test(q)) {
+      if (typeof global.showView === "function") global.showView("nexo");
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: rawPrompt,
+        intent: "catalog_help",
+        title: "Central NEXO",
+        providerLabel: "NEXO",
+        replyText: "Central NEXO aberta.",
+        confirmed: ["Aba NEXO em exibicao."],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
     if (!q || !global.AzNexo || typeof global.AzNexo.loadMissionMemory !== "function") return null;
     const mem = global.AzNexo.loadMissionMemory();
     if (!mem || !mem.destName || !Number.isFinite(Number(mem.lat)) || !Number.isFinite(Number(mem.lon))) return null;
@@ -239,8 +256,8 @@
         title: "Pacote Offline -> " + mem.destName,
         providerLabel: "NEXO Missao",
         replyText: prepOk
-          ? ("Pacote offline de " + mem.destName + " gravado com seguranca para os " + (mem.durationDays || 1) + " dias de missao, senhor. Unidade de referencia (" + (mem.unit || "regional") + "), apoio hospitalar e dados da regiao estao acessiveis offline. Deseja que eu trace a rota agora em qual navegador?")
-          : ("Nao foi possivel gravar o pacote offline completo para " + mem.destName + ", senhor, mas os parametros da missao seguem ativos."),
+          ? ("Pacote offline de " + mem.destName + " gravado para " + (mem.durationDays || 1) + " dia(s). Unidade (" + (mem.unit || "regional") + ") e hospital de referencia disponiveis offline.")
+          : ("Falha ao gravar pacote offline completo de " + mem.destName + "; parametros da missao seguem ativos."),
         confirmed: ["Pacote offline " + (prepOk ? "gravado" : "pendente") + ": " + mem.destName + " (" + (mem.durationDays || 1) + " dia(s))"],
         inferred: [],
         pending: [],
@@ -261,12 +278,47 @@
       intent: "deslocamento",
       title: "Rota " + label + " -> " + mem.destName,
       providerLabel: "NEXO Rota Direta",
-      replyText: "Permita-me executar agora, senhor. A rota para " + mem.destName + " foi acionada diretamente no " + label + ". Caso queira alternar o aplicativo ou preparar o pacote offline para toda a permanencia, os atalhos permanecem logo abaixo.",
+      replyText: "Rota para " + mem.destName + " acionada no " + label + ".",
       confirmed: ["Rota acionada (" + label + "): " + mem.destName + (openedRes && openedRes.target ? " [" + openedRes.target + "]" : "")],
       inferred: [],
       pending: [],
       actions: baseActions
     };
+  }
+
+  function loadSavedNotes() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(SAVED_NOTES_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveTacticalNoteRecord(payload) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const list = loadSavedNotes();
+    const text = String(p.text || "").trim();
+    if (!text) return null;
+    const item = {
+      id: "azn_" + Date.now().toString(36),
+      title: String(p.title || "Nota Tatica").slice(0, 64),
+      text: text.slice(0, 1200),
+      qth: String(p.qth || ""),
+      lat: Number.isFinite(Number(p.lat)) ? Number(p.lat) : null,
+      lon: Number.isFinite(Number(p.lon)) ? Number(p.lon) : null,
+      savedAt: Date.now()
+    };
+    list.unshift(item);
+    const trimmed = list.slice(0, 30);
+    try {
+      if (global.localStorage) global.localStorage.setItem(SAVED_NOTES_KEY, JSON.stringify(trimmed));
+    } catch (_) {}
+    if (global.AzIdb && typeof global.AzIdb.put === "function") {
+      global.AzIdb.put("packages", Object.assign({ type: "nexo_note" }, item)).catch(function () {});
+    }
+    return item;
   }
 
   async function runOfflineInterpret(rawInput, opts) {
@@ -291,10 +343,9 @@
     };
 
     if (!q) {
-      const greeting = getTimeOfDayGreeting();
-      result.title = greeting.replace(/\.$/, "");
-      result.confirmed.push("QTH atual: " + liveQth.street + " • Hospital: " + liveQth.hospital);
-      result.replyText = greeting + " Estou conectado ao seu QTH atual (" + liveQth.street + ") e pronto para apoiar a missao. Informe um deslocamento, solicite apoio hospitalar ou acione qualquer modulo — executo o levantamento completo e gero a rota diretamente.";
+      result.title = "NEXO Pronto";
+      result.confirmed.push("QTH atual: " + liveQth.street + " | Hospital: " + liveQth.hospital);
+      result.replyText = "QTH atual: " + liveQth.street + ". Sistema pronto para comandos de voz, rotas, hospitais, especificacoes RPAS M3E, codigo Q, unidades e buscas na web.";
       result.actions.push({ label: "Abrir Mapa", toolId: "gps" });
       result.actions.push({ label: "Planejar Deslocamento", toolId: "deslocamento" });
       return result;
@@ -302,6 +353,19 @@
 
     if (opts && opts.missionDossier) {
       return buildMissionResultEntry(prompt, opts.missionDossier, result.providerLabel);
+    }
+
+    if (/\b(?:minhas?\s+notas|notas\s+salvas|listar\s+anotacoes|o\s+que\s+salvei)\b/.test(q)) {
+      const notes = loadSavedNotes();
+      result.intent = "saved_notes";
+      result.title = "Notas Salvas (" + notes.length + ")";
+      if (!notes.length) {
+        result.replyText = "Nenhuma nota salva localmente ainda.";
+      } else {
+        result.confirmed = notes.slice(0, 5).map(function (n) { return n.title + ": " + n.text.slice(0, 140); });
+        result.replyText = "Notas salvas no aparelho (" + notes.length + "): " + result.confirmed.join(" | ");
+      }
+      return result;
     }
 
     if (global.AzNexo && typeof global.AzNexo.parseMissionIntent === "function" && global.AzNexo.parseMissionIntent(prompt)) {
@@ -319,7 +383,7 @@
         result.title = top.name;
         result.confirmed.push("Onde encontrar: " + top.location);
         result.inferred.push(top.howToUse);
-        result.replyText = "Senhor, " + top.name + " fica em " + top.location + ". " + top.howToUse + " Deseja que eu abra o modulo agora?";
+        result.replyText = top.name + " fica em " + top.location + ". " + top.howToUse;
         catHits.slice(0, 3).forEach(function (tool) {
           result.actions.push({ label: "Abrir " + tool.name.split("(")[0].trim(), toolId: tool.id });
         });
@@ -338,12 +402,12 @@
       const destCity = extractDestinationCity(prompt);
       if (!destCity) {
         result.title = "Definir Destino";
-        result.replyText = "Senhor, informe o nome da cidade ou endereco de destino para que eu calcule a rota, paradas e apoio regional.";
+        result.replyText = "Informe cidade ou endereco de destino para calcular rota, paradas e apoio regional.";
         result.actions.push({ label: "Abrir Planejador", toolId: "deslocamento" });
         return result;
       }
       result.title = "Deslocamento -> " + destCity;
-      result.replyText = "Permita-me estruturar o deslocamento para " + destCity + ", senhor. Deseja abrir o planejador tatico agora?";
+      result.replyText = "Destino identificado: " + destCity + ". Planejador pronto abaixo.";
       result.actions.push({ label: "Abrir Deslocamento (" + destCity + ")", toolId: "deslocamento", arg: destCity });
       return result;
     }
@@ -370,11 +434,11 @@
         result.intent = "radio_converter";
         result.title = "Radio • Canal " + chNum + " -> " + freq + " MHz";
         result.confirmed.push("Baofeng UV-5R: " + freq + " MHz | Subtom: " + subInfo.detail);
-        result.replyText = "Senhor, para falar com Motorola no canal " + chNum + (subNum ? (" subtom " + subNum) : "") + ", ajuste o Baofeng na frequencia " + freq + " MHz (" + subInfo.val + ").";
+        result.replyText = "Canal " + chNum + " Motorola" + (subNum ? (" subtom " + subNum) : "") + " corresponde a " + freq + " MHz no Baofeng (" + subInfo.val + ").";
       } else {
         result.intent = "radio_converter";
         result.title = "Conversor de Radio (Motorola <-> Baofeng)";
-        result.replyText = "Senhor, o conversor Motorola para Baofeng UV-5R opera 100% offline. Informe o numero do canal (1 a 26) ou abra o conversor completo abaixo.";
+        result.replyText = "Conversor Motorola para Baofeng UV-5R ativo offline (canais 1 a 26). Informe o numero do canal ou abra o conversor abaixo.";
       }
       result.actions.push({ label: "Abrir Conversor Radio", toolId: "radio" });
       return result;
@@ -389,8 +453,8 @@
       result.title = connected ? ("Sala Ativa • " + tac.roomCode) : "Radio / Sala de Equipe";
       result.confirmed.push(connected ? ("Conectado na sala " + tac.roomCode + " (" + (peers + 1) + " membro(s))") : "Nenhuma sala conectada no momento.");
       result.replyText = connected
-        ? ("Senhor, a comunicacao tatica esta ativa na sala " + tac.roomCode + " com " + (peers + 1) + " integrante(s). O botao PTT segue visivel para transmissao imediata.")
-        : "Senhor, o radio de equipe esta desconectado. Deseja abrir o painel de Salas & Equipe para conectar ou criar um turno?";
+        ? ("Sala " + tac.roomCode + " ativa com " + (peers + 1) + " integrante(s). Botao PTT disponivel.")
+        : "Radio de equipe desconectado. Painel de Salas disponivel abaixo.";
       result.actions.push({ label: "Abrir Sala / Radio PTT", actionId: "open_team_comms" });
       return result;
     }
@@ -412,9 +476,9 @@
       }
       if (unitSummary) {
         result.confirmed.push(unitSummary);
-        result.replyText = "Senhor, nos registros locais: " + unitSummary + ". Deseja abrir a arvore completa de Unidades?";
+        result.replyText = unitSummary + ".";
       } else {
-        result.replyText = "Senhor, nao localizei essa unidade na consulta rapida. Deseja abrir o modulo de Unidades RMBH e Especializadas?";
+        result.replyText = "Unidade nao localizada pelo nome informado; arvore completa disponivel em Unidades.";
       }
       result.actions.push({ label: "Abrir Unidades PMMG", toolId: "regioes" });
       return result;
@@ -433,7 +497,7 @@
       result.intent = "system_diag";
       result.title = "Diagnostico AZIMUTE";
       result.confirmed = alerts.map(function (a) { return a.text; }).concat([pkgMsg]);
-      result.replyText = "Senhor, diagnostico concluido: " + result.confirmed.join(" | ") + ".";
+      result.replyText = "Diagnostico: " + result.confirmed.join(" | ") + ".";
       result.actions.push({ label: "Abrir Ajustes / Cache", toolId: "configuracoes" });
       return result;
     }
@@ -451,7 +515,7 @@
         } catch (_) {}
       }
       result.confirmed.push("Hospital indicado: " + hospTxt);
-      result.replyText = "Senhor, a unidade hospitalar mais indicada a partir do QTH atual e " + hospTxt + ". Deseja que eu trace a rota imediata ou abra os protocolos APH?";
+      result.replyText = "Hospital indicado a partir do QTH atual: " + hospTxt + ".";
       result.actions.push({
         label: "Rota Hospital Agora",
         actionId: "rota_hospital",
@@ -466,16 +530,16 @@
       result.intent = "estadios";
       result.title = "Estadios e Arenas";
       result.confirmed.push("Croquis offline carregados: Mineirao, Arena MRV e Independencia.");
-      result.replyText = "Senhor, os mapas e croquis offline dos estadios estao carregados no sistema. Permita-me abrir o modulo de Estadios agora, caso deseje inspecionar os portoes.";
+      result.replyText = "Croquis offline carregados para Mineirao, Arena MRV e Independencia.";
       result.actions.push({ label: "Abrir Estadios", toolId: "estadios" });
       return result;
     }
 
-    if (/drone|rpas|voo|vento|rajada|simulador|recon|m3e|m3t|foto/.test(q)) {
+    if (/drone|rpas|mavic|voo|vento|rajada|simulador|recon|m3e|m3t|foto/.test(q)) {
       result.intent = "recon_drone";
-      result.title = "Drones / RPAS";
-      result.confirmed.push("Janela meteorologica, receptor DJI M3E/M3T e Simulador 3D USB disponiveis.");
-      result.replyText = "Senhor, a telemetria meteorologica para RPAS, o receptor DJI e o Simulador 3D estao prontos. Deseja que eu abra o painel de Drones e RPAS agora?";
+      result.title = "Drones / RPAS (Mavic 3 Enterprise)";
+      result.confirmed.push("Aeronave: DJI Mavic 3 Enterprise (M3E) | Prefixo PP-373745025 | S/N 1581F5FHD233T00DH581 | Vento max 12 m/s (~43 km/h) | Autonomia 45 min | Sem protecao IP para chuva.");
+      result.replyText = "Frota RPAS: DJI Mavic 3 Enterprise (M3E), prefixo PP-373745025, transmissao O3 Enterprise ate 15 km FCC / 8 km CE, zoom hibrido 56x (optico 7x), resistencia ao vento 12 m/s e autonomia de 45 min, sem protecao IP para chuva.";
       result.actions.push({ label: "Abrir Drones / RPAS", toolId: "rpas" });
       return result;
     }
@@ -487,7 +551,7 @@
         result.intent = "catalog_help";
         result.title = top.name;
         result.confirmed.push("Onde encontrar: " + top.location);
-        result.replyText = "Senhor, " + top.name + " (" + top.purpose + ") esta acessivel em " + top.location + ". Deseja abrir agora?";
+        result.replyText = top.name + " (" + top.purpose + ") fica em " + top.location + ".";
         hits.slice(0, 2).forEach(function (tool) {
           result.actions.push({ label: "Abrir " + tool.name.split("(")[0].trim(), toolId: tool.id });
         });
@@ -495,9 +559,25 @@
       }
     }
 
+    // Online Open Web Search fallback when no API key is configured
+    if (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
+      try {
+        const webHit = await global.AzNexoCentral.fetchLiveWebSearch(prompt);
+        if (webHit && webHit.ok && webHit.summary) {
+          result.intent = "web_search";
+          result.title = webHit.title || "Pesquisa Web";
+          result.providerLabel = "NEXO Web (" + (webHit.sourceLabel || "Web") + ")";
+          result.confirmed.push(webHit.summary);
+          if (webHit.sourceUrl) result.confirmed.push("Fonte: " + webHit.sourceUrl);
+          result.replyText = webHit.summary;
+          return result;
+        }
+      } catch (_) {}
+    }
+
     result.intent = "pesquisa_externa";
     result.title = "Conectar IA Externa";
-    result.replyText = "Senhor, estou operando com os dados locais do AZIMUTE neste momento. Conecte sua chave do Google Gemini, ChatGPT ou Groq em Conectar IA para respostas externas completas, ou informe um deslocamento para eu executar o levantamento operacional.";
+    result.replyText = "Operando apenas com base offline do AZIMUTE neste momento. Conecte chave Gemini, ChatGPT ou Groq em Ajustes IA/Voz para respostas livres ou pesquisas online ampliadas.";
     result.actions.push({
       label: "Conectar Minha IA",
       actionId: "connect_ai",
@@ -525,6 +605,11 @@
       } catch (_) {}
     }
 
+    let internalRagContext = missionDossier ? missionDossier.promptContext : "";
+    if (!internalRagContext && prompt && global.AzCatalog && typeof global.AzCatalog.getRagContextForQuery === "function") {
+      internalRagContext = global.AzCatalog.getRagContextForQuery(prompt, { qth: liveQth, pos: pos }) || "";
+    }
+
     if ((prompt || params.audioBlob) && global.AzNexoAi && typeof global.AzNexoAi.askAi === "function") {
       const brain = global.AzNexoAi.getActiveBrainProvider();
       if (brain !== "offline") {
@@ -532,7 +617,7 @@
           prompt: prompt,
           audioBlob: params.audioBlob,
           audioMime: params.audioMime,
-          missionDossier: missionDossier ? missionDossier.promptContext : "",
+          missionDossier: internalRagContext,
           context: { street: liveQth.street, area: liveQth.area, hospital: liveQth.hospital, lat: pos.lat, lon: pos.lon },
           history: loadConversationLog()
         });
@@ -545,7 +630,7 @@
             title: missionDossier ? ("Missao -> " + missionDossier.navPayload.destName) : (aiRes.providerLabel || "NEXO IA"),
             providerLabel: aiRes.providerLabel || "IA Conectada",
             replyText: aiRes.text,
-            confirmed: missionDossier ? missionDossier.confirmed : [aiRes.text],
+            confirmed: missionDossier ? missionDossier.confirmed : (Array.isArray(aiRes.sources) && aiRes.sources.length ? aiRes.sources : [aiRes.text]),
             inferred: [],
             pending: [],
             actions: mergeActions(missionDossier ? missionDossier.actions : [], aiRes.actions || [])
@@ -600,10 +685,10 @@
             providerLabel: "Falha API",
             replyText: hasLocalTool
               ? (localFallback.replyText + " (IA externa falhou: " + aiRes.reason + ")")
-              : ("Senhor, houve falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Tentar Novamente ou ative o Modo Offline."),
+              : ("Falha ao consultar IA conectada (" + aiRes.reason + "). Use Tentar Novamente ou ative Modo Offline."),
             confirmed: [aiRes.reason],
             inferred: hasLocalTool ? (localFallback.confirmed || []) : [],
-            pending: ["Confira se a chave completa foi colada em Ajustes/Voz e clique Salvar e Testar."],
+            pending: ["Confira a chave completa em Ajustes IA/Voz e clique Salvar e Testar."],
             actions: actions
           };
         }
@@ -619,7 +704,7 @@
         transientOnly: true,
         title: "Voz sem transcricao offline",
         providerLabel: "NEXO Local",
-        replyText: "Senhor, o modo offline ou navegador atual nao transcreveu sua fala localmente. Digite seu comando abaixo ou conecte Gemini/Groq em Ajustes.",
+        replyText: "Navegador/modo offline nao transcreveu audio localmente. Digite o comando ou conecte Gemini/Groq em Ajustes.",
         confirmed: [],
         inferred: [],
         pending: [],
@@ -662,11 +747,33 @@
         global.AzNexo.prepareMissionOffline(payload).then(function (pr) {
           if (typeof global.showToast === "function") {
             global.showToast(pr && pr.ok
-              ? ("Base offline gravada (" + (pr.tilesQueued || 0) + " blocos / ~" + (pr.estMb || 0) + " MB) para " + ((payload && payload.destName) || "o destino") + ", senhor.")
+              ? ("Base offline gravada (" + (pr.tilesQueued || 0) + " blocos / ~" + (pr.estMb || 0) + " MB) para " + ((payload && payload.destName) || "destino") + ".")
               : "Nao foi possivel gravar a base offline agora.");
           }
         });
       }
+      return;
+    }
+    if (aid === "save_tactical_note") {
+      let noteData = null;
+      try { noteData = act.arg ? JSON.parse(act.arg) : null; } catch (_) {}
+      const pos = readLivePosition();
+      const qth = readLiveQthSummary();
+      const saved = saveTacticalNoteRecord({
+        title: (noteData && noteData.title) || "Registro NEXO",
+        text: (noteData && noteData.text) || String(act.arg || ""),
+        qth: qth.street,
+        lat: pos.lat,
+        lon: pos.lon
+      });
+      if (typeof global.showToast === "function") {
+        global.showToast(saved ? "Salvo nas notas offline do aparelho." : "Nada para salvar.");
+      }
+      return;
+    }
+    if (aid === "open_nexo_view") {
+      closeHeadlessHudCard();
+      if (typeof global.showView === "function") global.showView("nexo");
       return;
     }
     if (aid === "retry_prompt" && act.arg) {
@@ -736,6 +843,7 @@
       ? global.azimuteCurrentViewId
       : ((doc.querySelector(".azimute-active-view") && doc.querySelector(".azimute-active-view").id) ? doc.querySelector(".azimute-active-view").id.replace(/^view-/, "") : "home");
     if (curView && curView !== "nexo") lastNonNexoView = curView;
+    if (curView === "nexo" || !on) closeHeadlessHudCard();
     if (chk) chk.checked = on;
     if (wid) {
       wid.style.display = (on && curView !== "nexo") ? "flex" : "none";
@@ -915,6 +1023,168 @@
     container.appendChild(wrap);
   }
 
+  function enrichContextualSaveActions(entry) {
+    if (!entry || entry.transientOnly || entry.pendingReply || entry.intent === "ai_error" || entry.intent === "saved_notes") {
+      return entry;
+    }
+    const text = String(entry.replyText || "");
+    const worthSaving = entry.intent === "deslocamento" ||
+      entry.intent === "web_search" ||
+      entry.intent === "hospital" ||
+      entry.intent === "unidades" ||
+      (entry.intent === "ai_chat" && text.length >= 45) ||
+      /(?:\b(?:rua|av\.?|avenida|rodovia|br-\d+|mg-\d+|bpm|cia|hospital|upa|cnpj|cpf|telefone|coordenada)\b|-1\d\.\d{3,}|-2\d\.\d{3,})/i.test(text);
+    if (!worthSaving) return entry;
+    const hasSaveAct = Array.isArray(entry.actions) && entry.actions.some(function (a) {
+      return a && (a.actionId === "save_tactical_note" || a.actionId === "prepare_mission_offline");
+    });
+    if (!hasSaveAct) {
+      const savePayload = JSON.stringify({
+        title: entry.title || "Registro NEXO",
+        text: (entry.query ? ("Pergunta: " + entry.query + " | ") : "") + text
+      });
+      entry.actions = mergeActions(entry.actions || [], [
+        { label: "Salvar Nota Offline", actionId: "save_tactical_note", arg: savePayload }
+      ]);
+    }
+    return entry;
+  }
+
+  function closeHeadlessHudCard() {
+    const doc = global.document;
+    if (!doc) return;
+    const hud = doc.getElementById("azNexoHudPopup");
+    if (hud) hud.style.display = "none";
+  }
+
+  function ensureHeadlessHudCard() {
+    const doc = global.document;
+    if (!doc || !doc.body) return null;
+    let hud = doc.getElementById("azNexoHudPopup");
+    if (hud) return hud;
+    hud = doc.createElement("div");
+    hud.id = "azNexoHudPopup";
+    hud.setAttribute("role", "dialog");
+    hud.setAttribute("aria-label", "NEXO Comando Rapido");
+    hud.style.cssText = [
+      "display:none",
+      "position:fixed",
+      "left:12px",
+      "right:12px",
+      "max-width:440px",
+      "bottom:calc(132px + env(safe-area-inset-bottom, 0px))",
+      "z-index:100048",
+      "background:#0D0D0D",
+      "border:1.5px solid #C5A869",
+      "border-radius:14px",
+      "padding:12px",
+      "color:#F2F0EA",
+      "font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace",
+      "box-shadow:0 12px 32px rgba(0,0,0,0.88)"
+    ].join(";");
+    doc.body.appendChild(hud);
+    return hud;
+  }
+
+  function renderHeadlessHudCard(entry) {
+    const doc = global.document;
+    if (!doc) return;
+    latestHudEntry = entry || latestHudEntry;
+    const curView = typeof global.azimuteCurrentViewId !== "undefined" ? global.azimuteCurrentViewId : "home";
+    if (curView === "nexo") {
+      closeHeadlessHudCard();
+      return;
+    }
+    const hud = ensureHeadlessHudCard();
+    if (!hud || !entry) return;
+    hud.innerHTML = "";
+    hud.style.display = "block";
+    if (curView === "gps" && !doc.body.classList.contains("az-map-expanded")) {
+      hud.style.left = "12px";
+      hud.style.right = "12px";
+      hud.style.marginLeft = "auto";
+      hud.style.bottom = "calc(184px + env(safe-area-inset-bottom, 0px))";
+    } else {
+      hud.style.marginLeft = "0";
+      hud.style.left = "12px";
+      hud.style.right = "12px";
+      hud.style.bottom = "calc(132px + env(safe-area-inset-bottom, 0px))";
+    }
+
+    const hdr = doc.createElement("div");
+    hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2E2B24;padding-bottom:8px;margin-bottom:8px;";
+    const ttl = doc.createElement("span");
+    ttl.style.cssText = "font-size:11px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
+    ttl.textContent = entry.pendingReply ? "NEXO • Processando..." : (entry.providerLabel || entry.title || "NEXO");
+    const hdrBtns = doc.createElement("div");
+    hdrBtns.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
+
+    if (!entry.pendingReply) {
+      const speakBtn = doc.createElement("button");
+      speakBtn.type = "button";
+      speakBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;text-transform:uppercase;cursor:pointer;";
+      speakBtn.textContent = "Ouvir";
+      speakBtn.addEventListener("click", function () {
+        const spoken = formatReplySpeechText(entry);
+        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+          global.AzVoiceTactical.speakDynamic(spoken);
+        }
+      });
+      hdrBtns.appendChild(speakBtn);
+    }
+
+    const chatBtn = doc.createElement("button");
+    chatBtn.type = "button";
+    chatBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:10.5px;font-weight:800;text-transform:uppercase;cursor:pointer;";
+    chatBtn.textContent = "Chat NEXO";
+    chatBtn.addEventListener("click", function () {
+      closeHeadlessHudCard();
+      if (typeof global.showView === "function") global.showView("nexo");
+    });
+    hdrBtns.appendChild(chatBtn);
+
+    const closeBtn = doc.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Fechar NEXO HUD");
+    closeBtn.style.cssText = "min-height:44px;min-width:44px;border-radius:8px;background:#1C0C0C;border:1px solid rgba(239,68,68,0.55);color:#FCA5A5;font-size:13px;font-weight:900;cursor:pointer;";
+    closeBtn.textContent = "X";
+    closeBtn.addEventListener("click", closeHeadlessHudCard);
+    hdrBtns.appendChild(closeBtn);
+
+    hdr.appendChild(ttl);
+    hdr.appendChild(hdrBtns);
+    hud.appendChild(hdr);
+
+    if (entry.query) {
+      const qEl = doc.createElement("div");
+      qEl.style.cssText = "font-size:11px;color:#C5A869;background:#161616;border:1px solid #2E2B24;border-radius:8px;padding:6px 8px;margin-bottom:8px;word-break:break-word;";
+      qEl.textContent = "> " + entry.query;
+      hud.appendChild(qEl);
+    }
+
+    const rEl = doc.createElement("div");
+    rEl.style.cssText = "font-size:12px;line-height:1.45;color:#F2F0EA;max-height:145px;overflow-y:auto;white-space:pre-line;word-break:break-word;";
+    rEl.textContent = entry.pendingReply ? "Processando resposta..." : formatReplySpeechText(entry);
+    hud.appendChild(rEl);
+
+    if (!entry.pendingReply && Array.isArray(entry.actions) && entry.actions.length) {
+      const actRow = doc.createElement("div");
+      actRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;";
+      entry.actions.slice(0, 4).forEach(function (act) {
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;";
+        b.textContent = act.label;
+        b.addEventListener("click", function () {
+          closeHeadlessHudCard();
+          executeActionObj(act);
+        });
+        actRow.appendChild(b);
+      });
+      hud.appendChild(actRow);
+    }
+  }
+
   async function renderConversationUi() {
     const doc = global.document;
     if (!doc) return;
@@ -922,13 +1192,14 @@
     const feed = doc.getElementById("nexoCentralChatFeed");
     if (!feed) return;
     const log = loadConversationLog();
-    if (!log.length) {
+    const combined = log.slice(-10).concat(pendingEntries);
+    if (!combined.length) {
       const intro = await interpretAndExecute("");
       feed.innerHTML = "";
       renderResponseCard(intro, feed);
     } else {
       feed.innerHTML = "";
-      log.slice(-10).forEach(function (item) { renderResponseCard(item, feed); });
+      combined.forEach(function (item) { renderResponseCard(item, feed); });
     }
     feed.scrollTop = feed.scrollHeight;
   }
@@ -937,11 +1208,43 @@
     const params = opts || {};
     const cleanTxt = String(text || "").trim();
     if (!cleanTxt && !params.audioBlob) return null;
-    const res = await interpretAndExecute(cleanTxt, params);
+
+    // 0ms optimistic render in chat feed AND in headless HUD when active
+    const pendingId = "nx_pending_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    const pendingItem = {
+      id: pendingId,
+      ts: Date.now(),
+      query: cleanTxt || "(Audio enviado)",
+      intent: "pending",
+      title: "NEXO",
+      providerLabel: "Processando...",
+      replyText: "Processando...",
+      pendingReply: true,
+      confirmed: [],
+      inferred: [],
+      pending: [],
+      actions: []
+    };
+    pendingEntries.push(pendingItem);
+    renderConversationUi();
+    if (params.headlessHud) {
+      renderHeadlessHudCard(pendingItem);
+    }
+
+    let res = null;
+    try {
+      res = await interpretAndExecute(cleanTxt, params);
+    } finally {
+      const pIdx = pendingEntries.findIndex(function (it) { return it.id === pendingId; });
+      if (pIdx !== -1) pendingEntries.splice(pIdx, 1);
+    }
+
+    enrichContextualSaveActions(res);
+
     const isTransient = Boolean(res && (res.intent === "ai_error" || res.transientOnly));
     if (!isTransient) {
       saveConversationEntry(res);
-      renderConversationUi();
+      await renderConversationUi();
     } else {
       await renderConversationUi();
       const feed = global.document && global.document.getElementById("nexoCentralChatFeed");
@@ -949,6 +1252,10 @@
         renderResponseCard(res, feed);
         feed.scrollTop = feed.scrollHeight;
       }
+    }
+
+    if (params.headlessHud) {
+      renderHeadlessHudCard(res);
     }
 
     try {
@@ -974,6 +1281,10 @@
     let isHoldingAudio = false;
     let startTs = 0;
 
+    const getCurView = function () {
+      return typeof global.azimuteCurrentViewId !== "undefined" ? global.azimuteCurrentViewId : "home";
+    };
+
     const finishRecordingAndSend = async function () {
       if (!isHoldingAudio) return;
       isHoldingAudio = false;
@@ -982,8 +1293,13 @@
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopAudioHoldCapture === "function") {
           const cap = await global.AzVoiceTactical.stopAudioHoldCapture();
           if (cap && (cap.transcript || cap.audioBlob)) {
-            if (typeof global.showView === "function") global.showView("nexo");
-            await submitUserPrompt(cap.transcript || "", { audioBlob: cap.audioBlob, audioMime: cap.audioMime, forceSpeak: true });
+            const useHeadless = (btn.id === "azNexoOrbBtn") && getCurView() !== "nexo";
+            await submitUserPrompt(cap.transcript || "", {
+              audioBlob: cap.audioBlob,
+              audioMime: cap.audioMime,
+              forceSpeak: true,
+              headlessHud: useHeadless
+            });
           } else if (typeof global.showToast === "function") {
             global.showToast("Nenhuma fala detectada.");
           }
@@ -1026,18 +1342,49 @@
       if (isHoldingAudio) {
         finishRecordingAndSend();
       } else if (Date.now() - startTs < 280) {
+        const useHeadless = (btn.id === "azNexoOrbBtn") && getCurView() !== "nexo";
         if (btn.id === "azNexoOrbBtn") {
-          if (typeof global.showView === "function") global.showView("nexo");
-        } else if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startListening === "function") {
+          const hud = global.document && global.document.getElementById("azNexoHudPopup");
+          if (hud && hud.style.display !== "none") {
+            closeHeadlessHudCard();
+            return;
+          }
+        }
+        const canSpeechRec = Boolean(global.SpeechRecognition || global.webkitSpeechRecognition);
+        if (btn.id === "azNexoOrbBtn" && useHeadless) {
+          renderHeadlessHudCard(canSpeechRec ? {
+            id: "nx_hud_listening",
+            query: "",
+            providerLabel: "NEXO Escuta Rapida",
+            pendingReply: true,
+            replyText: "Ouvindo comando... Fale ou toque em Chat NEXO.",
+            actions: []
+          } : (latestHudEntry || {
+            id: "nx_hud_ready",
+            query: "",
+            providerLabel: "NEXO Comando Rapido",
+            replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
+            actions: []
+          }));
+        }
+        if (canSpeechRec && global.AzVoiceTactical && typeof global.AzVoiceTactical.startListening === "function") {
           if (typeof onVisualState === "function") onVisualState("listening");
           global.AzVoiceTactical.startListening({
             onResult: function (spokenTxt) {
               if (typeof onVisualState === "function") onVisualState("idle");
-              if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true });
+              if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
             },
-            onError: function (msg) {
+            onError: function () {
               if (typeof onVisualState === "function") onVisualState("idle");
-              if (typeof global.showToast === "function") global.showToast(msg || "Microfone indisponivel.");
+              if (btn.id === "azNexoOrbBtn" && useHeadless) {
+                renderHeadlessHudCard({
+                  id: "nx_hud_ready",
+                  query: "",
+                  providerLabel: "NEXO Comando Rapido",
+                  replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
+                  actions: []
+                });
+              }
             }
           });
         }
@@ -1207,42 +1554,63 @@
     }
 
     syncCopilotWidgetUi();
-    renderConversationUi();
+    const nexoView = doc.getElementById("view-nexo");
+    if (nexoView && !nexoView.classList.contains("hidden")) {
+      renderConversationUi();
+    }
   }
 
   function maybeSpeakOpeningGreeting() {
-    const band = getGreetingBand();
-    if (lastGreetedBand === band) return;
-    lastGreetedBand = band;
-    try {
-      if (global.navigator && global.navigator.webdriver) return;
-      const vt = global.AzVoiceTactical;
-      if (!vt) return;
-      const vcfg = typeof vt.getCloneConfig === "function" ? vt.getCloneConfig() : null;
-      const autoOn = vcfg
-        ? vcfg.autoReplyNexo !== false
-        : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
-      if (!autoOn) return;
-      const greetingText = getTimeOfDayGreeting() + " Sistemas operacionais ativos. Em que posso ser util?";
-      if (typeof vt.speakDynamic === "function") vt.speakDynamic(greetingText);
-      else if (typeof vt.speakTts === "function") vt.speakTts(greetingText);
-    } catch (_) {}
+    // Execucao direta sem saudacao automatica ao abrir a aba.
   }
 
   global.azRefreshNexoCentralView = function () {
+    closeHeadlessHudCard();
     bindNexoCentralView();
     renderConversationUi();
     syncCopilotWidgetUi();
-    maybeSpeakOpeningGreeting();
   };
 
-  global.azAskNexoFromHome = function (promptText) {
-    if (typeof global.showView === "function") global.showView("nexo");
-    setTimeout(function () {
-      bindNexoCentralView();
-      if (promptText) submitUserPrompt(promptText);
-    }, 40);
+  global.azAskNexoFromHome = function (promptText, opts) {
+    const o = opts || {};
+    bindNexoCentralView();
+    if (o.openView === true && typeof global.showView === "function") {
+      global.showView("nexo");
+      setTimeout(function () {
+        if (promptText) submitUserPrompt(promptText);
+      }, 30);
+    } else if (promptText) {
+      submitUserPrompt(promptText, { headlessHud: true, forceSpeak: o.forceSpeak !== false });
+    }
   };
+
+  // Wake-word 2 silabas ("Nexo" / "Azmu") evento global vindo do AzVoiceTactical
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("az:nexo-wake-word", function (ev) {
+      const det = (ev && ev.detail) || {};
+      const cmd = String(det.command || "").trim();
+      const curView = typeof global.azimuteCurrentViewId !== "undefined" ? global.azimuteCurrentViewId : "home";
+      const useHeadless = curView !== "nexo";
+      if (cmd) {
+        submitUserPrompt(cmd, { forceSpeak: true, headlessHud: useHeadless });
+      } else if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startListening === "function") {
+        renderHeadlessHudCard({
+          id: "nx_wake_listen",
+          query: det.wakeWord || "NEXO",
+          providerLabel: "NEXO Escuta",
+          replyText: "Ouvindo comando...",
+          pendingReply: true,
+          actions: []
+        });
+        global.AzVoiceTactical.startListening({
+          onResult: function (spokenTxt) {
+            if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
+          },
+          onError: function () { closeHeadlessHudCard(); }
+        });
+      }
+    });
+  }
 
   if (global.document) {
     if (global.document.readyState === "loading") {
@@ -1269,7 +1637,11 @@
     clearConversationLog,
     formatReplySpeechText,
     getTimeOfDayGreeting,
-    detectFollowUpNavCommand
+    detectFollowUpNavCommand,
+    renderHeadlessHudCard,
+    closeHeadlessHudCard,
+    loadSavedNotes,
+    saveTacticalNoteRecord
   };
 
   global.AzNexoOrchestrator = api;

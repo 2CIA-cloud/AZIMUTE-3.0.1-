@@ -616,8 +616,6 @@
       ? tripPlan.stops.map(function (s) { return s.km + " km (" + s.etaText + ")"; }).join(", ")
       : "Percurso direto";
 
-    const hr = new Date().getHours();
-    const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
     const confirmed = [];
     if (r0) {
       confirmed.push("Trajeto (" + origName + " -> " + destName + "): ~" + r0.distanceKm + " km • ~" + r0.durationText + " • ~" + r0.fuelLitersEst + " L.");
@@ -662,16 +660,15 @@
       actions.push({ label: "Planejar Deslocamento", toolId: "deslocamento", arg: destName });
     }
 
-    const routePhrase = r0 ? ("Sao cerca de " + r0.distanceKm + " km com tempo estimado de " + r0.durationText + " pelo eixo " + axisTxt + ".") : ("Ja mapeei o destino " + destName + ".");
+    const routePhrase = r0 ? (origName + " -> " + destName + ": ~" + r0.distanceKm + " km (" + r0.durationText + ") via " + axisTxt + ".") : ("Destino mapeado: " + destName + (parsed.durationDays > 1 ? (" (" + parsed.whenLabel + ", " + parsed.durationDays + " dias)") : "") + ".");
     const weatherPhrase = (weatherRes && weatherRes.ok)
-      ? (" Para o periodo de " + parsed.durationDays + " dia(s), " + (weatherRes.tomorrowText || weatherRes.label) + (weatherRes.dailySummary ? " (" + weatherRes.dailySummary + ")" : "") + ".")
+      ? (" Clima " + parsed.durationDays + "d: " + (weatherRes.tomorrowText || weatherRes.label) + (weatherRes.dailySummary ? " (" + weatherRes.dailySummary + ")" : "") + ".")
       : "";
-    const webPhrase = (webRes && webRes.ok && webRes.summary) ? (" Contexto local: " + webRes.summary) : "";
+    const webPhrase = (webRes && webRes.ok && webRes.summary) ? (" Contexto: " + webRes.summary) : "";
 
     const replyText = [
-      sal + " Permita-me apresentar o levantamento para sua missao em " + destName + (parsed.durationDays > 1 ? (" (" + parsed.whenLabel + ", " + parsed.durationDays + " dias)") : "") + ".",
-      routePhrase + " Unidade de referencia: " + unitTxt + ", com apoio hospitalar em " + hospTxt + "." + weatherPhrase + webPhrase,
-      "Sugiro que o senhor revise as paradas recomendadas (" + stopsTxt + "). Deseja que eu gere a rota agora no Google Maps, no Waze, no Mapa interno ou no AZIMUTE? Poderiamos tambem preparar o pacote offline da regiao para toda a permanencia."
+      routePhrase + " Unidade: " + unitTxt + ". Hospital de referencia: " + hospTxt + ". Paradas: " + stopsTxt + "." + weatherPhrase + webPhrase,
+      "Atalhos de rota e pacote offline disponiveis abaixo."
     ].join("\n\n");
 
     return {

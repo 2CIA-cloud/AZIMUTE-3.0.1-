@@ -13,11 +13,13 @@
   const AUTO_QTH_KEY = "az_voice_auto_qth_v1";
   const CLONE_CFG_KEY = "az_nexo_voice_clone_v1";
   const AUTO_REPLY_NEXO_KEY = "az_nexo_voice_auto_reply_v1";
+  const WAKE_WORD_KEY = "az_nexo_wake_word_v1";
   const CLONE_SAMPLE_IDB_KEY = "az_voice_clone_sample_v1";
   const DEFAULT_VOICE_CLOUD_ENDPOINT = "https://2cia-azimute-nexo-voice.hf.space/tts";
   const LOCAL_VOICE_CLONE_ENDPOINT = "http://127.0.0.1:7860/tts";
   const LOCAL_VOICE_HEALTH_ENDPOINT = "http://127.0.0.1:7860/health";
   const endpointBackoffMap = Object.create(null);
+  const streamUnsupportedMap = Object.create(null);
   let localHealthCache = { checkedAt: 0, healthy: false };
 
   function isDesktopBrowser() {
@@ -61,26 +63,16 @@
   }
 
   async function computeDynamicSpeechBlockLimit() {
-    const cfg = loadCloneConfig();
-    const host = (global.location && global.location.hostname) || "";
-    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
     const aiProvider = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "none";
-    const isCloudAiVoice = aiProvider === "gemini_tts" || aiProvider === "openai_tts" || aiProvider === "elevenlabs";
-    if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
-      return 210;
+    if (aiProvider === "gemini_tts") {
+      return { firstLimit: 110, restLimit: 240 };
     }
-    if (cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
-      const localUp = await probeLocalVoiceHealth();
-      if (localUp) return 210;
-      if (isCloudAiVoice) return 1500;
-      return 210;
+    if (aiProvider === "openai_tts" || aiProvider === "elevenlabs") {
+      return { firstLimit: 95, restLimit: 220 };
     }
-    if (Date.now() < (endpointBackoffMap[cfg.endpointUrl] || 0) && isCloudAiVoice) {
-      return 1500;
-    }
-    return 210;
+    return { firstLimit: 90, restLimit: 190 };
   }
 
   function loadCloneConfig() {
@@ -228,7 +220,8 @@
       return null;
     }
     const isDefaultCloud = ep === DEFAULT_VOICE_CLOUD_ENDPOINT;
-    const reqTimeoutMs = isDefaultCloud ? 5500 : (/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(ep) ? 28000 : 12000);
+    const isLocalLoop = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(ep);
+    const reqTimeoutMs = isDefaultCloud ? 12000 : (isLocalLoop ? 22000 : 12000);
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
     const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, reqTimeoutMs) : null;
     try {
@@ -250,15 +243,104 @@
         })
       });
       if (!resp || !resp.ok) {
-        endpointBackoffMap[ep] = Date.now() + (isDefaultCloud ? 600000 : 300000);
+        endpointBackoffMap[ep] = Date.now() + 45000;
         return null;
       }
       const blob = await resp.blob();
       if (!blob || blob.size < 256) return null;
+      delete endpointBackoffMap[ep];
       return { url: URL.createObjectURL(blob), blob: blob, engine: "clone_endpoint" };
     } catch (_) {
-      endpointBackoffMap[ep] = Date.now() + (isDefaultCloud ? 600000 : 300000);
+      endpointBackoffMap[ep] = Date.now() + 45000;
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function tryStreamLocalCloneSpeech(ep, fullText, cfg, sampleRec, canKeepSpeaking, activeUrls) {
+    const streamEp = ep.replace(/\/tts\/?$/, "/tts/stream");
+    if (!ep || streamEp === ep || streamUnsupportedMap[ep] || typeof global.fetch !== "function" || Date.now() < (endpointBackoffMap[ep] || 0)) {
+      return false;
+    }
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 25000) : null;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
+      const customSampleUrl = (sampleRec && sampleRec.dataUrl && !sampleRec.cleared && !/jarvis|21\s*falas/i.test(String(sampleRec.name || "")))
+        ? sampleRec.dataUrl
+        : undefined;
+      const resp = await global.fetch(streamEp, {
+        method: "POST",
+        headers: headers,
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({
+          text: fullText,
+          language: "pt",
+          speed: Number(cfg.rate) || 1.0,
+          sampleName: cfg.sampleName || "AUDIO JARVIS 21 FALAS.mp3",
+          sampleDataUrl: customSampleUrl
+        })
+      });
+      if (!resp || !resp.ok || !resp.body || typeof resp.body.getReader !== "function") {
+        if (resp && (resp.status === 404 || resp.status === 405)) {
+          streamUnsupportedMap[ep] = true;
+        }
+        return false;
+      }
+
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder("utf-8");
+      let textBuf = "";
+      let playChain = Promise.resolve();
+      let playedCount = 0;
+
+      const enqueueB64Wav = function (wavB64) {
+        if (!wavB64 || !canKeepSpeaking()) return;
+        const bin = typeof global.atob === "function" ? global.atob(wavB64) : "";
+        if (!bin) return;
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: "audio/wav" });
+        const url = URL.createObjectURL(blob);
+        activeUrls.push(url);
+        playChain = playChain.then(function () {
+          if (!canKeepSpeaking()) return false;
+          playedCount += 1;
+          return playAudioUrl(url);
+        });
+      };
+
+      while (true) {
+        if (!canKeepSpeaking()) {
+          try { await reader.cancel(); } catch (_) {}
+          break;
+        }
+        const rd = await reader.read();
+        if (rd.done) break;
+        textBuf += dec.decode(rd.value, { stream: true });
+        let nlIdx;
+        while ((nlIdx = textBuf.indexOf("\n")) !== -1) {
+          const rawLine = textBuf.slice(0, nlIdx).trim();
+          textBuf = textBuf.slice(nlIdx + 1);
+          if (!rawLine) continue;
+          try {
+            const parsed = JSON.parse(rawLine);
+            if (parsed && parsed.wav_b64) enqueueB64Wav(parsed.wav_b64);
+          } catch (_) {}
+        }
+      }
+      if (textBuf.trim()) {
+        try {
+          const lastParsed = JSON.parse(textBuf.trim());
+          if (lastParsed && lastParsed.wav_b64) enqueueB64Wav(lastParsed.wav_b64);
+        } catch (_) {}
+      }
+      await playChain;
+      return playedCount > 0;
+    } catch (_) {
+      return false;
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -453,19 +535,49 @@
     });
   }
 
-  function buildSpeechBlocks(text, maxBlockChars) {
+  function sliceFirstClause(text, firstMax) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    const maxLen = Math.max(40, firstMax || 90);
+    if (clean.length <= maxLen) return [clean, ""];
+    const slice = clean.slice(0, maxLen + 1);
+    let breakAt = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("! "), slice.lastIndexOf("? "), slice.lastIndexOf("; "), slice.lastIndexOf(", "));
+    if (breakAt < 28) breakAt = slice.lastIndexOf(" ");
+    if (breakAt < 20) breakAt = maxLen;
+    return [clean.slice(0, breakAt + 1).trim(), clean.slice(breakAt + 1).trim()];
+  }
+
+  function buildSpeechBlocks(text, limits) {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) return [];
-    const limit = maxBlockChars || 240;
-    if (clean.length <= limit) return [clean];
-    const sents = splitIntoSentences(clean);
+    const firstLimit = typeof limits === "object" && limits ? (limits.firstLimit || 95) : (Number(limits) || 95);
+    const restLimit = typeof limits === "object" && limits ? (limits.restLimit || 200) : (Number(limits) || 200);
+    if (clean.length <= firstLimit) return [clean];
+
+    const firstPair = sliceFirstClause(clean, firstLimit);
     const blocks = [];
+    if (firstPair[0]) blocks.push(firstPair[0]);
+    const restText = firstPair[1];
+    if (!restText) return blocks;
+
+    const sents = splitIntoSentences(restText);
     let cur = "";
     for (let i = 0; i < sents.length; i++) {
-      const cand = cur ? (cur + " " + sents[i]) : sents[i];
-      if (cand.length > limit && cur) {
+      const s = sents[i];
+      if (s.length > restLimit) {
+        if (cur) { blocks.push(cur); cur = ""; }
+        let rem = s;
+        while (rem.length > restLimit) {
+          const p = sliceFirstClause(rem, restLimit);
+          if (p[0]) blocks.push(p[0]);
+          rem = p[1];
+        }
+        if (rem) cur = rem;
+        continue;
+      }
+      const cand = cur ? (cur + " " + s) : s;
+      if (cand.length > restLimit && cur) {
         blocks.push(cur);
-        cur = sents[i];
+        cur = s;
       } else {
         cur = cand;
       }
@@ -479,7 +591,7 @@
   async function speakDynamic(rawText, opts) {
     if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) return false;
     const cfg = loadCloneConfig();
-    const spokenInput = String(rawText).trim().replace(/\boperador\b/gi, "senhor");
+    const spokenInput = String(rawText).trim().replace(/\b(?:operador|senhor)\b/gi, "").replace(/\s{2,}/g, " ").trim();
     const text = jarvisController.toNatoPhonetic(spokenInput);
 
     jarvisController.stop(true);
@@ -487,11 +599,11 @@
     jarvisController._pauseSecondarySounds();
     jarvisController._isSpeaking = true;
 
-    const blockLimit = await computeDynamicSpeechBlockLimit();
+    const blockLimits = await computeDynamicSpeechBlockLimit();
     if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
       return false;
     }
-    const blocks = buildSpeechBlocks(text, blockLimit);
+    const blocks = buildSpeechBlocks(text, blockLimits);
     if (!blocks.length) {
       if (mySeq === activeSpeechSeq) jarvisController._isSpeaking = false;
       return false;
@@ -511,6 +623,22 @@
       if (!canKeepSpeaking()) return false;
 
       if (cfg.enabled && cfg.endpointUrl) {
+        const host = (global.location && global.location.hostname) || "";
+        const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+        const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+          ? global.AzNexoAi.getActiveVoiceProvider()
+          : "local";
+        const prefersLocalCloneStream = blocks.length > 1 && ((isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
+          (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth()))
+          && aiVoiceEng !== "elevenlabs";
+
+        if (prefersLocalCloneStream) {
+          const sampleRec = await getSavedVoiceSample();
+          const streamedOk = await tryStreamLocalCloneSpeech(LOCAL_VOICE_CLONE_ENDPOINT, text, cfg, sampleRec, canKeepSpeaking, activeUrls);
+          if (streamedOk) return true;
+        }
+        if (!canKeepSpeaking()) return false;
+
         const firstRes = await fetchNeuralBlockWithEngine(blocks[0], cfg, null);
         if (!canKeepSpeaking()) {
           if (firstRes && firstRes.url && firstRes.url.startsWith("blob:")) try { URL.revokeObjectURL(firstRes.url); } catch (_) {}
@@ -519,31 +647,39 @@
         if (firstRes && firstRes.url) {
           activeUrls.push(firstRes.url);
           const lockedEngine = firstRes.engine || "clone_endpoint";
-          // Pipeline real: toca bloco 0 imediatamente enquanto pre-bufferiza 1..N sequencialmente em paralelo
-          const prebufferChain = [];
-          let chainTail = Promise.resolve();
+          // Pipeline paralelo limitado a 2 por vez mantendo o MESMO timbre neural em toda a resposta
+          const prebufferPromises = [];
+          const runPrebuffer = async function () {
+            for (let i = 1; i < blocks.length; i += 2) {
+              if (!canKeepSpeaking()) break;
+              const p1 = prebufferPromises[i - 1];
+              const p2 = i + 1 < blocks.length ? prebufferPromises[i] : null;
+              await Promise.all([p1, p2].filter(Boolean));
+            }
+          };
           for (let i = 1; i < blocks.length; i++) {
             const blkText = blocks[i];
-            chainTail = chainTail.then(async function () {
+            prebufferPromises.push((async function () {
               if (!canKeepSpeaking()) return null;
-              const nxt = await fetchNeuralBlockWithEngine(blkText, cfg, lockedEngine);
+              let nxt = await fetchNeuralBlockWithEngine(blkText, cfg, lockedEngine);
+              if (!nxt && lockedEngine === "clone_endpoint") {
+                nxt = await fetchNeuralBlockWithEngine(blkText, cfg, null);
+              }
               if (nxt && nxt.url) activeUrls.push(nxt.url);
               return nxt;
-            });
-            prebufferChain.push(chainTail);
+            })());
           }
+          runPrebuffer().catch(function () {});
 
           await playAudioUrl(firstRes.url);
           for (let i = 1; i < blocks.length; i++) {
             if (!canKeepSpeaking()) break;
-            const nxt = await prebufferChain[i - 1];
+            const nxt = await prebufferPromises[i - 1];
             if (!canKeepSpeaking()) break;
             if (nxt && nxt.url) {
               await playAudioUrl(nxt.url);
-            } else {
-              await speakLocalFallbackPromise(blocks.slice(i).join(" "), cfg);
-              break;
             }
+            // Regra estrita: nunca misturar timbre neural ja iniciado com voz robotica do sistema no meio da resposta
           }
           return true;
         }
@@ -561,6 +697,7 @@
         jarvisController._isSpeaking = false;
         jarvisController._activeAudio = null;
         jarvisController._resumeSecondarySoundsIfAllowed();
+        if (typeof syncWakeWordWatcher === "function") syncWakeWordWatcher();
       }
     }
     return true;
@@ -1158,12 +1295,20 @@
       if (testBtn && !testBtn._azVoiceBound) {
         testBtn._azVoiceBound = true;
         testBtn.addEventListener("click", function () {
-          const hr = new Date().getHours();
-          const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
-          speakDynamic(sal + " Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
+          speakDynamic("NEXO Voice calibrado e pronto para orientacao em rota.");
         });
       }
     });
+
+    const chkWake = document.getElementById("azChkNexoWakeWord");
+    if (chkWake && !chkWake._azBound) {
+      chkWake._azBound = true;
+      chkWake.checked = isWakeWordEnabled();
+      chkWake.addEventListener("change", function () {
+        setWakeWordEnabled(chkWake.checked);
+      });
+    }
+    syncWakeWordWatcher();
 
     const chkEn = document.getElementById("azVoiceCloneEnabledChk");
     const chkAuto = document.getElementById("azVoiceAutoNexoChk");
@@ -1216,11 +1361,95 @@
     syncVoiceCloneUi();
   }
 
+  let wakeRecognizer = null;
+  let lastWakeTriggerAt = 0;
+
+  function isWakeWordEnabled() {
+    try { return global.localStorage && global.localStorage.getItem(WAKE_WORD_KEY) === "1"; } catch (_) { return false; }
+  }
+
+  function stopWakeWordWatcher() {
+    if (wakeRecognizer) {
+      try { wakeRecognizer.onend = null; wakeRecognizer.abort(); } catch (_) {}
+      wakeRecognizer = null;
+    }
+  }
+
+  function syncWakeWordWatcher() {
+    if (typeof global.document === "undefined") return;
+    const chk = global.document.getElementById("azChkNexoWakeWord");
+    if (chk) chk.checked = isWakeWordEnabled();
+    if (!isWakeWordEnabled() || (global.navigator && global.navigator.webdriver)) {
+      stopWakeWordWatcher();
+      return;
+    }
+    if (isMutedNow() || jarvisController.isRadioPriorityActive() || jarvisController._isSpeaking) {
+      stopWakeWordWatcher();
+      return;
+    }
+    const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+    if (!SR || wakeRecognizer || activeRecognizer) return;
+    try {
+      const rec = new SR();
+      wakeRecognizer = rec;
+      rec.lang = "pt-BR";
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = function (ev) {
+        if (!ev || !ev.results) return;
+        for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
+          const res = ev.results[i];
+          const tr = res && res[0] ? String(res[0].transcript || "").trim() : "";
+          const m = tr.match(/^(?:ok\s+)?(ne[\s-]?xo|nexo|neso|necho|az[\s-]?mu)\b[,:\s]*(.*)$/i);
+          if (!m) continue;
+          const restCmd = String(m[2] || "").trim();
+          if (!res.isFinal && !restCmd) continue;
+          const now = Date.now();
+          if (now - lastWakeTriggerAt < 2200) continue;
+          lastWakeTriggerAt = now;
+          stopWakeWordWatcher();
+          if (typeof global.dispatchEvent === "function") {
+            global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
+              detail: { wakeWord: m[1] || "NEXO", command: restCmd }
+            }));
+          }
+          break;
+        }
+      };
+      rec.onerror = function () {
+        if (wakeRecognizer === rec) wakeRecognizer = null;
+      };
+      rec.onend = function () {
+        if (wakeRecognizer === rec) wakeRecognizer = null;
+        if (isWakeWordEnabled() && !jarvisController._isSpeaking && !jarvisController.isRadioPriorityActive()) {
+          setTimeout(syncWakeWordWatcher, 800);
+        }
+      };
+      rec.start();
+    } catch (_) {
+      wakeRecognizer = null;
+    }
+  }
+
+  function setWakeWordEnabled(flag) {
+    const on = Boolean(flag);
+    try {
+      if (global.localStorage) global.localStorage.setItem(WAKE_WORD_KEY, on ? "1" : "0");
+    } catch (_) {}
+    syncWakeWordWatcher();
+    return on;
+  }
+
+  function resetEndpointBackoffs() {
+    Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
+    localHealthCache = { checkedAt: 0, healthy: false };
+  }
+
   global._azSyncStealthUi = syncStealthUi;
   global.AzVoiceJarvis = jarvisController;
   global.azSpeakTacticalText = speakReceivedTacticalText;
   global.AzVoiceTactical = {
-    version: "3.1.0",
+    version: "3.2.0",
     speak: jarvisController.speak.bind(jarvisController),
     speakTts: speakReceivedTacticalText,
     speakDynamic: speakDynamic,
@@ -1238,6 +1467,9 @@
     stopSpeech: jarvisController.stop.bind(jarvisController),
     setRadioActive: jarvisController.setRadioActive.bind(jarvisController),
     syncRadioMuteState: jarvisController.setRadioActive.bind(jarvisController),
+    isWakeWordEnabled: isWakeWordEnabled,
+    setWakeWordEnabled: setWakeWordEnabled,
+    resetEndpointBackoffs: resetEndpointBackoffs,
     isMuted: isMutedNow,
     setStealth: function (flag) {
       stealthSilent = Boolean(flag);

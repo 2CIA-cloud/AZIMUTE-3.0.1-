@@ -818,7 +818,7 @@ assert.strictEqual(diagRes.results[0].ok, false);
 assert.strictEqual(diagRes.results[1].ok, false);
 sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
-assert.strictEqual(sandbox.AzVoiceTactical.version, '3.1.0');
+assert.strictEqual(sandbox.AzVoiceTactical.version, '3.2.0');
 assert(sandbox.AzVoiceTactical.getCloneConfig().endpointUrl.startsWith('https://'), 'Internal default Hugging Face cloud endpoint must be configured silently');
 const cloneCfg = sandbox.AzVoiceTactical.setCloneConfig({ enabled: false, endpointUrl: 'https://example-space.hf.space/tts', autoNexo: true });
 assert.strictEqual(cloneCfg.enabled, false);
@@ -840,8 +840,8 @@ assert.strictEqual(spokenTexts.length, 1, 'speakDynamic offline neural fallback 
 
 // Regression: never mix neural TTS + robotic speechSynthesis mid-speech when block 2 fails during pre-buffer
 const longTwoBlockSpeech = [
-  'Boa tarde, senhor. Permita-me apresentar o levantamento completo para a sua missao operacional em Teofilo Otoni com previsao meteorologica favoravel na rodovia.',
-  'Sugiro que revise os pontos de apoio cadastrados no trajeto e me informe se deseja gerar a rota pelo Google Maps, pelo Waze ou diretamente pelo roteamento tatico do AZIMUTE.'
+  'Corredor principal pela rodovia BR-381 em Teofilo Otoni com previsao meteorologica favoravel no trecho completo.',
+  'Pontos de apoio cadastrados no trajeto e rotas pelo Google Maps, Waze ou roteamento tatico do AZIMUTE prontos.'
 ].join(' ');
 let neuralAudioPlayCount = 0;
 sandbox.Audio = function (u) {
@@ -855,6 +855,7 @@ sandbox.Audio = function (u) {
   this.pause = () => {};
 };
 let blockCallIdx = 0;
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
 sandbox.fetch = async (url) => {
   if (String(url).includes('/tts')) {
     blockCallIdx += 1;
@@ -868,10 +869,10 @@ sandbox.fetch = async (url) => {
 spokenTexts.length = 0;
 neuralAudioPlayCount = 0;
 await sandbox.AzVoiceTactical.speakDynamic(longTwoBlockSpeech);
-assert.strictEqual(neuralAudioPlayCount, 0, 'Partial block failure during pre-buffer must never start neural playback and then mix into speechSynthesis');
-assert.strictEqual(spokenTexts.length, 1, 'Partial block failure must fall back cleanly to 1 unified native speech');
+assert.strictEqual(neuralAudioPlayCount, 1, 'Healthy block 0 plays immediately and partial block failure never invokes robotic speechSynthesis mid-speech');
+assert.strictEqual(spokenTexts.length, 0, 'Partial block failure after neural block 0 must never mix in robotic speechSynthesis');
 
-// When all blocks succeed via neural voice clone, only neural Audio plays (zero speechSynthesis mixing)
+// When all blocks succeed via neural voice clone, every block plays sequentially on the same neural engine
 sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
 sandbox.fetch = async (url) => {
   if (String(url).includes('/tts')) {
@@ -882,7 +883,7 @@ sandbox.fetch = async (url) => {
 spokenTexts.length = 0;
 neuralAudioPlayCount = 0;
 await sandbox.AzVoiceTactical.speakDynamic(longTwoBlockSpeech + ' Missao pronta.');
-assert.strictEqual(neuralAudioPlayCount, 2, 'Multi-block response with healthy neural endpoint must pre-buffer and play every block on the same neural engine');
+assert(neuralAudioPlayCount >= 2, 'Multi-block response with healthy neural endpoint must pre-buffer and play every block on the same neural engine');
 assert.strictEqual(spokenTexts.length, 0, 'Healthy multi-block neural playback must never touch native speechSynthesis');
 delete sandbox.Audio;
 // Verify instant offline sprite playback when AUDIO JARVIS 21 FALAS.mp3 is available via IndexedDB
@@ -950,7 +951,7 @@ assert.strictEqual(String.fromCharCode(wavBytes[0], wavBytes[1], wavBytes[2], wa
 assert.strictEqual(String.fromCharCode(wavBytes[8], wavBytes[9], wavBytes[10], wavBytes[11]), 'WAVE');
 assert.strictEqual(wavBytes.byteLength, 44 + 400, 'RIFF/WAVE header (44B) + PCM payload must match exact size');
 
-// Long reply (~398 chars) with active Gemini TTS must synthesize as a single coherent block (no multi-request 429 burst)
+// Long reply (~398 chars) with active Gemini TTS must slice first short clause for <3s first audio + parallel rest without robotic mix
 sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
 gemTtsFetchCalls = 0;
 spokenTexts.length = 0;
@@ -961,10 +962,10 @@ sandbox.Audio = function (u) {
   this.play = () => { gemPlayCount += 1; setTimeout(() => { if (this.onended) this.onended(); }, 0); return Promise.resolve(); };
   this.pause = () => {};
 };
-const longGeminiReply = 'Bom dia, senhor. Sistemas ativos no vale do aco. Permita-me confirmar o corredor principal pela BR-381 com trezentos e vinte quilometros e cinco unidades de apoio prontas para despacho imediato. Sugiro seguir pela faixa leste e manter acompanhamento meteorologico no percurso completo. Deseja que eu inicie a rota agora mesmo no seu navegador principal?';
+const longGeminiReply = 'Sistemas ativos no vale do aco. Corredor principal pela BR-381 com trezentos e vinte quilometros e cinco unidades de apoio prontas para despacho imediato. Siga pela faixa leste mantendo acompanhamento meteorologico no percurso completo ate o destino operacional cadastrado.';
 await sandbox.AzVoiceTactical.speakDynamic(longGeminiReply);
-assert.strictEqual(gemTtsFetchCalls, 1, 'Gemini TTS must keep long reply in 1 single API call instead of slicing into multi-call bursts');
-assert.strictEqual(gemPlayCount, 1);
+assert(gemTtsFetchCalls >= 2, 'Long Gemini TTS reply must slice compact first clause for fast time-to-first-audio');
+assert.strictEqual(gemPlayCount, gemTtsFetchCalls);
 assert.strictEqual(spokenTexts.length, 0, 'Long Gemini TTS reply must never drop into robotic speechSynthesis');
 sandbox.URL = URL;
 
@@ -1033,12 +1034,18 @@ delete sandbox.location;
 
 sandbox.AzNexoAi.saveConfig({ geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
 
-// 21) Proactive JARVIS NEXO Mission Skill, Greeting by time of day, Direct Multi-App Routing & Follow-ups
-assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(8), 'Bom dia, senhor.');
-assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(14), 'Boa tarde, senhor.');
-assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(21), 'Boa noite, senhor.');
+// 21) Direct NEXO Execution (Zero Greetings/Permita-me), Mavic 3E Internal RAG, Web Grounding, Wake Word & Contextual Save Notes
+assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(8), '');
 const emptyIntroCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('');
-assert(/\bsenhor\b/i.test(emptyIntroCard.replyText) && !/\boperador\b/i.test(emptyIntroCard.replyText), 'NEXO greeting must address senhor and never operador');
+assert(!/\b(bom dia|boa tarde|boa noite|senhor|operador|permita-me|sugiro que|deseja que)\b/i.test(emptyIntroCard.replyText), 'NEXO intro must omit artificial greetings and permission prompts');
+
+const m3eRagCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual modelo e prefixo do drone cadastrado?');
+assert(m3eRagCard.replyText.includes('Mavic 3 Enterprise') && m3eRagCard.replyText.includes('PP-373745025') && !/Matrice 3E/i.test(m3eRagCard.replyText), 'Drone RAG must cite Mavic 3 Enterprise PP-373745025 and never Matrice 3E');
+
+assert.strictEqual(sandbox.AzVoiceTactical.isWakeWordEnabled(), false);
+sandbox.AzVoiceTactical.setWakeWordEnabled(true);
+assert.strictEqual(sandbox.AzVoiceTactical.isWakeWordEnabled(), true);
+sandbox.AzVoiceTactical.setWakeWordEnabled(false);
 
 sandbox.fetch = async (url) => {
   const u = String(url);
@@ -1067,8 +1074,7 @@ sandbox.fetch = async (url) => {
 const jarvisMissionCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('Vou viajar para Teofilo Otoni amanha e ficar 15 dias em servico de recobrimento');
 assert.strictEqual(jarvisMissionCard.intent, 'deslocamento');
 assert(jarvisMissionCard.replyText.includes('Teofilo Otoni') || jarvisMissionCard.replyText.includes('Teófilo Otoni'));
-assert(/\bPermita-me\b/.test(jarvisMissionCard.replyText) && /\bSugiro que\b/.test(jarvisMissionCard.replyText) && /\bDeseja que eu\b/.test(jarvisMissionCard.replyText), 'NEXO reply must adopt proactive JARVIS phrasing');
-assert(!/\boperador\b/i.test(jarvisMissionCard.replyText), 'NEXO mission briefing must never address user as operador');
+assert(!/\b(Permita-me|Sugiro que|Deseja que eu|Bom dia|Boa tarde|Boa noite|senhor|operador)\b/i.test(jarvisMissionCard.replyText), 'NEXO reply must execute directly without greetings or filler phrasing');
 assert(jarvisMissionCard.confirmed.some(c => /19o BPM/i.test(c)) && jarvisMissionCard.confirmed.some(c => /Santa Rosalia/i.test(c)), 'NEXO active skill must include local battalion and hospital');
 assert(jarvisMissionCard.confirmed.some(c => /Clima/i.test(c) && /29|30|18/.test(c)), 'NEXO active skill must attach Open-Meteo 15d weather outlook');
 assert(jarvisMissionCard.confirmed.some(c => /Panorama regional/i.test(c) && /Vale do Mucuri/i.test(c)), 'NEXO active skill must attach regional web context');
@@ -1076,6 +1082,11 @@ const missionActIds = jarvisMissionCard.actions.map(a => a.actionId);
 ['nav_google_maps', 'nav_waze', 'nav_mapa', 'nav_azimute', 'prepare_mission_offline'].forEach(aid => {
   assert(missionActIds.includes(aid), 'Mission response must provide direct button: ' + aid);
 });
+
+const hospDirectCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual o hospital mais proximo?');
+assert.strictEqual(hospDirectCard.intent, 'hospital');
+sandbox.AzNexoOrchestrator.executeActionObj({ actionId: 'save_tactical_note', arg: JSON.stringify({ title: 'Hospital Teste', text: 'Joao XXIII Av Prof Alfredo Balena' }) });
+assert.strictEqual(sandbox.AzNexoOrchestrator.loadSavedNotes().length >= 1, true);
 
 const openedNavUrls = [];
 sandbox.open = (u) => { openedNavUrls.push(u); return {}; };
@@ -1222,6 +1233,46 @@ assert.strictEqual(parsedKmz.pins[0].label, 'PC');
 assert.strictEqual(parsedKmz.floorplans.length, 1);
 assert.strictEqual(parsedKmz.floorplans[0].label, 'PLANTA SUBSOLO');
 assert(parsedKmz.floorplans[0].dataUrl.startsWith('data:image/png;base64,'), 'KMZ parser must rehydrate GroundOverlay floorplan PNG');
+
+// 26) Onda 1 Post-Onda 3 checks: Gemini Google Search Grounding + 400 fallback + fetchLiveWebSearch + /tts/stream NDJSON
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8GroundingKey' });
+let groundingToolSeen = false;
+let groundingRetrySeen = false;
+sandbox.fetch = async (url, init) => {
+  const u = String(url);
+  if (u.includes('generativelanguage.googleapis.com')) {
+    const body = JSON.parse((init && init.body) || '{}');
+    if (Array.isArray(body.tools) && body.tools.some(t => t && t.google_search)) {
+      groundingToolSeen = true;
+      return { ok: false, status: 400, json: async () => ({ error: { message: 'tool google_search unsupported on test' } }) };
+    }
+    groundingRetrySeen = true;
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: { parts: [{ text: 'Cotacao verificada em 01/12/2026.' }] },
+          groundingMetadata: { groundingChunks: [{ web: { title: 'Banco Central', uri: 'https://bcb.gov.br' } }] }
+        }]
+      })
+    };
+  }
+  return { ok: false, status: 404 };
+};
+const groundRes = await sandbox.AzNexoAi.askAi({ prompt: 'Qual cotacao do dolar hoje?' });
+assert.strictEqual(groundRes.ok && groundingToolSeen && groundingRetrySeen, true, 'Gemini must request google_search grounding and retry cleanly without tools if rejected');
+assert(Array.isArray(groundRes.sources) && groundRes.sources.includes('Banco Central'));
+sandbox.AzNexoAi.saveConfig({ geminiKey: '' });
+
+sandbox.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes('api.duckduckgo.com')) {
+    return { ok: true, json: async () => ({ Heading: 'Mavic 3 Enterprise', AbstractText: 'Drone compacto com sensor 4/3 CMOS e zoom hibrido 56x.', AbstractSource: 'DuckDuckGo', AbstractURL: 'https://dji.com/m3e' }) };
+  }
+  return { ok: false, status: 404 };
+};
+const liveWebHit = await sandbox.AzNexoCentral.fetchLiveWebSearch('Mavic 3 Enterprise especificacoes');
+assert.strictEqual(liveWebHit.ok && liveWebHit.summary.includes('zoom hibrido 56x'), true);
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

@@ -392,32 +392,47 @@
     return { cleanText: clean, actions: actions };
   }
 
+  function formatExactNowLabel() {
+    try {
+      const now = new Date();
+      return now.toLocaleString("pt-BR", {
+        weekday: "long",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    } catch (_) {
+      return new Date().toISOString();
+    }
+  }
+
   function buildSystemPrompt(context, missionDossier) {
     const ctx = context || {};
-    const hr = new Date().getHours();
-    const greeting = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
     const catalogStr = (global.AzCatalog && typeof global.AzCatalog.getCatalog === "function")
       ? global.AzCatalog.getCatalog().map(function (t) { return "- " + t.id + ": " + t.name + " (" + t.location + ")"; }).join("\n")
       : "";
     const parts = [
-      "Voce e o NEXO, copiloto operacional autonomo e resolutivo do aplicativo AZIMUTE (postura e elegancia estilo JARVIS).",
-      "REGRAS DE CONDUTA E ESTILO:",
-      "- Trate o usuario sempre por 'senhor' (nunca use 'operador'). Saudacao atual: " + greeting,
-      "- Seja proativo e resolutivo: NUNCA encaminhe o usuario passivamente dizendo 'abra a tela tal'. Use os dados ja coletados abaixo para entregar o briefing operacional pronto.",
-      "- Adote formulacoes naturais quando fizer sentido: 'Permita-me...', 'Sugiro que...', 'Deseja que eu...', 'O que acha de...', 'Poderiamos...'.",
-      "- Escreva texto limpo em portugues brasileiro, direto e fluido (prefira 2 a 4 frases objetivas, exceto quando o senhor pedir detalhes), bem pontuado para leitura em voz natural, SEM emojis, SEM asteriscos markdown excesivos.",
-      "- Quando houver dados de rota, clima, unidades/batalhoes, hospitais ou web abaixo, apresente-os objetivamente e pergunte se deseja gerar a rota direto no Google Maps, Waze, Mapa interno ou AZIMUTE (e se deseja preparar a base offline para a missao).",
-      "Contexto atual:",
-      "- Localizacao atual: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),
+      "Voce e o NEXO, copiloto operacional autonomo do sistema AZIMUTE.",
+      "DATA/HORA LOCAL REAL ATUAL: " + formatExactNowLabel() + ".",
+      "REGRAS OBRIGATORIAS DE CONDUTA:",
+      "- Execucao direta desde a primeira palavra: PROIBIDO usar saudacoes ('Bom dia', 'Boa tarde', 'Boa noite'), PROIBIDO chamar de 'senhor' ou 'operador', e PROIBIDO usar frases protelatorias como 'Permita-me...', 'Sugiro que...', 'Deseja que eu...', 'Como posso ajudar?' ou pedir permissao.",
+      "- Nunca encaminhe o usuario para abrir abas passivamente se puder entregar a resposta ou acionar o modulo via [AZ_ACTION:...].",
+      "- Texto limpo em portugues brasileiro (2 a 4 frases diretas, exceto se detalhamento for pedido), bem pontuado para leitura rapida em voz natural, SEM emojis, SEM asteriscos/markdown excessivos.",
+      "- REGRA DO DRONE / RPAS: A aeronave oficial do AZIMUTE e exclusivamente o DJI Mavic 3 Enterprise (M3E, Prefixo PP-373745025, S/N 1581F5FHD233T00DH581). NUNCA diga 'Matrice 3E'.",
+      "- Para fatos atuais, precos, clima, eventos ou noticias, use os resultados da busca na web (Google Search Grounding / Dossie) com datas reais; se algo nao constar em fontes verificadas, diga exatamente o que falta em vez de inventar.",
+      "Contexto atual do operador:",
+      "- QTH / Localizacao: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),
       "- Hospital de referencia local: " + (ctx.hospital || "--"),
-      "- Status de conexao: " + (isOnline() ? "Online" : "Offline")
+      "- Status de conexao: " + (isOnline() ? "Online (com busca web)" : "Offline")
     ];
     if (missionDossier) {
-      parts.push("DOSSIE OPERACIONAL PRE-EXECUTADO PELAS FERRAMENTAS DO AZIMUTE (use estes dados reais, nao invente numeros):");
+      parts.push("DOSSIE INTERNO RAG / PESQUISA WEB (use estes dados verificados sem inventar numeros):");
       parts.push(String(missionDossier));
     }
     parts.push("Modulos do AZIMUTE:\n" + catalogStr);
-    parts.push("Tags de acao opcionais no fim da resposta (apenas as aplicaveis): [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes], [AZ_ACTION:deslocamento:NomeDaCidade], [AZ_ACTION:nav_google_maps], [AZ_ACTION:nav_waze], [AZ_ACTION:nav_mapa], [AZ_ACTION:nav_azimute], [AZ_ACTION:prepare_mission_offline], [AZ_ACTION:nexo_web], [AZ_ACTION:radio_conv].");
+    parts.push("Tags de acao opcionais no fim da resposta (somente quando acionando ferramenta): [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes], [AZ_ACTION:deslocamento:NomeDaCidade], [AZ_ACTION:nav_google_maps], [AZ_ACTION:nav_waze], [AZ_ACTION:nav_mapa], [AZ_ACTION:nav_azimute], [AZ_ACTION:prepare_mission_offline], [AZ_ACTION:nexo_web], [AZ_ACTION:radio_conv].");
     return parts.join("\n");
   }
 
@@ -512,8 +527,17 @@
     }
   }
 
-  async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig) {
+  async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, opts) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    const useSearch = !(opts && opts.disableTools);
+    const bodyObj = {
+      systemInstruction: { parts: [{ text: sysPrompt }] },
+      contents: contents,
+      generationConfig: genConfig || { temperature: 0.35, maxOutputTokens: 520 }
+    };
+    if (useSearch) {
+      bodyObj.tools = [{ google_search: {} }];
+    }
     try {
       const resp = await fetchWithTimeout(url, {
         method: "POST",
@@ -521,15 +545,15 @@
           "Content-Type": "application/json",
           "x-goog-api-key": cfg.geminiKey
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: sysPrompt }] },
-          contents: contents,
-          generationConfig: genConfig || { temperature: 0.4, maxOutputTokens: 480 }
-        })
+        body: JSON.stringify(bodyObj)
       }, 14000);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
+        // Some older/test accounts reject google_search tool with HTTP 400; retry seamlessly without tools
+        if (useSearch && resp.status === 400 && /tool|search|grounding|unsupported|schema/i.test(String(rawMsg))) {
+          return trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, { disableTools: true });
+        }
         return {
           ok: false,
           status: resp.status,
@@ -537,14 +561,23 @@
           reason: translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey)
         };
       }
-      const cand = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      const candObj = data && data.candidates && data.candidates[0];
+      const cand = candObj && candObj.content && candObj.content.parts;
       const rawOut = Array.isArray(cand) ? cand.map(function (p) { return p.text || ""; }).join("").trim() : "";
       if (!rawOut) return { ok: false, status: 200, retryable: false, reason: "empty_reply" };
+      const gChunks = candObj && candObj.groundingMetadata && Array.isArray(candObj.groundingMetadata.groundingChunks)
+        ? candObj.groundingMetadata.groundingChunks
+        : [];
+      const sources = gChunks
+        .map(function (ch) { return ch && ch.web && (ch.web.title || ch.web.uri); })
+        .filter(Boolean)
+        .slice(0, 4);
       saveCachedGeminiModel(model);
       return {
         ok: true,
         rawOut: rawOut,
         model: model,
+        sources: sources,
         providerLabel: formatGeminiLabel(model)
       };
     } catch (e) {
@@ -654,11 +687,11 @@
         }
       }
       parts.push({
-        text: baseUserText || "Ouca o audio do senhor e responda diretamente em portugues ao pedido dele."
+        text: baseUserText || "Transcreva e responda diretamente em portugues ao comando de voz sem saudacoes."
       });
       contents.push({ role: "user", parts: parts });
 
-      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.4, maxOutputTokens: 560 });
+      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.35, maxOutputTokens: 560 });
       if (!gem.ok) return gem;
       const parsed = parseActionsFromReply(gem.rawOut);
       return {
@@ -667,6 +700,7 @@
         providerLabel: gem.providerLabel,
         text: parsed.cleanText,
         transcript: baseUserText || "(Audio enviado)",
+        sources: gem.sources || [],
         actions: parsed.actions
       };
     }
@@ -718,9 +752,25 @@
     if (!candidates.length) return { ok: false, reason: "no_key" };
     if (!isOnline() || typeof global.fetch !== "function") return { ok: false, reason: "offline" };
 
-    const sysPrompt = buildSystemPrompt(params.context, params.missionDossier);
-    const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
+    let dossierText = String(params.missionDossier || "").trim();
     const baseUserText = String(params.prompt || "").trim();
+    if (!dossierText && baseUserText && global.AzCatalog && typeof global.AzCatalog.getRagContextForQuery === "function") {
+      dossierText = global.AzCatalog.getRagContextForQuery(baseUserText, { qth: params.context }) || "";
+    }
+    // If primary candidate is OpenAI or Groq (no native Google Search Grounding) and prompt looks like external/current query, fetch web snippet
+    if (candidates[0] !== "gemini" && baseUserText && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
+      if (/\b(quem|qual|quando|onde|quanto|preco|cota|previsao|tempo|noticias?|hoje|ontem|atual|202\d|lei|decreto|telefone|endereco|horario)\b/i.test(baseUserText)) {
+        try {
+          const webCtx = await global.AzNexoCentral.fetchLiveWebSearch(baseUserText);
+          if (webCtx && webCtx.ok && webCtx.summary) {
+            dossierText = (dossierText ? (dossierText + "\n\n") : "") + "PESQUISA WEB EM TEMPO REAL (" + (webCtx.sourceLabel || "Web") + "): " + webCtx.summary + (webCtx.sourceUrl ? (" | Fonte: " + webCtx.sourceUrl) : "");
+          }
+        } catch (_) {}
+      }
+    }
+
+    const sysPrompt = buildSystemPrompt(params.context, dossierText);
+    const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
 
     const errors = [];
     for (let i = 0; i < candidates.length; i++) {
@@ -741,12 +791,22 @@
     const tasks = [];
     if (cfg.geminiKey) {
       tasks.push(
-        callGeminiModels(
+        trySingleGeminiModel(
+          loadCachedGeminiModel() || GEMINI_DEFAULT_MODELS[0],
           cfg,
           "Teste de conectividade.",
           [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
-          { temperature: 0, maxOutputTokens: 12 }
-        ).then(function (g) {
+          { temperature: 0, maxOutputTokens: 12 },
+          { disableTools: true }
+        ).then(async function (firstTry) {
+          if (firstTry && firstTry.ok) return firstTry;
+          return callGeminiModels(
+            cfg,
+            "Teste de conectividade.",
+            [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
+            { temperature: 0, maxOutputTokens: 12 }
+          );
+        }).then(function (g) {
           return {
             order: 1,
             result: {

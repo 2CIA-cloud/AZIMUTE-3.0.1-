@@ -28,9 +28,10 @@ try:
 except Exception:
     pass
 
+import json
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -145,6 +146,18 @@ if DEFAULT_SAMPLE_PATH is not None:
         f"[NEXO VOICE] Voz fixa '{DEFAULT_SAMPLE_PATH.name}' pre-codificada "
         f"({len(DEFAULT_PROMPT_CODES)} frames limpos) em {time.perf_counter() - t_enc:.2f}s!"
     )
+    try:
+        t_warm = time.perf_counter()
+        gen_def_warm = TTS_RUNTIME.manifest.get("generation_defaults", {})
+        gen_def_warm["max_new_frames"] = 24
+        TTS_RUNTIME.synthesize_single_chunk(
+            text="Pronto.",
+            prompt_audio_codes=DEFAULT_PROMPT_CODES,
+            streaming=False,
+        )
+        print(f"[NEXO VOICE] ONNX warm-up concluido em {time.perf_counter() - t_warm:.2f}s!")
+    except Exception as warm_err:
+        print(f"[NEXO VOICE] Aviso warm-up ONNX: {warm_err}")
 else:
     print("[NEXO VOICE] Aviso: nenhuma amostra voz_base.mp3 encontrada; usando voz embutida ate envio de amostra.")
 
@@ -273,6 +286,31 @@ def _prepare_spoken_portuguese(text: str) -> str:
     return s
 
 
+def _configure_tts_gen_defaults() -> dict[str, Any]:
+    TTS_RUNTIME.rng = np.random.default_rng(42)
+    gen_def = TTS_RUNTIME.manifest.get("generation_defaults", {})
+    gen_def["sample_mode"] = "fixed"
+    gen_def["do_sample"] = True
+    gen_def["audio_temperature"] = 0.35
+    gen_def["text_temperature"] = 0.50
+    gen_def["audio_top_k"] = 12
+    gen_def["audio_top_p"] = 0.85
+    gen_def["audio_repetition_penalty"] = 1.15
+    return gen_def
+
+
+def _split_fast_first_chunks(prepared_text: str) -> list[str]:
+    base_chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=44)
+    if not base_chunks:
+        return []
+    first = base_chunks[0]
+    if len(first) > 90:
+        sub_chunks = TTS_RUNTIME.split_voice_clone_text(first, max_tokens=22)
+        if len(sub_chunks) > 1:
+            return sub_chunks + base_chunks[1:]
+    return base_chunks
+
+
 def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> bytes:
     clean_text = _prepare_spoken_portuguese(text)
     if not clean_text:
@@ -283,16 +321,7 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
         if codes is None:
             codes = TTS_RUNTIME.resolve_prompt_audio_codes(voice=None, prompt_audio_path=None)
 
-        TTS_RUNTIME.rng = np.random.default_rng(42)
-        gen_def = TTS_RUNTIME.manifest.get("generation_defaults", {})
-        gen_def["sample_mode"] = "fixed"
-        gen_def["do_sample"] = True
-        gen_def["audio_temperature"] = 0.35
-        gen_def["text_temperature"] = 0.50
-        gen_def["audio_top_k"] = 12
-        gen_def["audio_top_p"] = 0.85
-        gen_def["audio_repetition_penalty"] = 1.15
-
+        gen_def = _configure_tts_gen_defaults()
         prepared = TTS_RUNTIME.prepare_synthesis_text(
             text=clean_text,
             voice="",
@@ -300,10 +329,10 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
             enable_normalize_tts_text=True,
         )
         prepared_text = str(prepared["text"])
-        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=55)
+        chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=46)
         waveforms: list[np.ndarray] = []
         for idx, chunk_text in enumerate(chunks):
-            est_frames = min(MAX_NEW_FRAMES, max(75, int(len(chunk_text.split()) * 11 + 45)))
+            est_frames = min(MAX_NEW_FRAMES, max(65, int(len(chunk_text.split()) * 11 + 40)))
             gen_def["max_new_frames"] = est_frames
             chunk_res = TTS_RUNTIME.synthesize_single_chunk(
                 text=chunk_text,
@@ -320,12 +349,45 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
         return _waveform_to_wav_bytes(merged, SAMPLE_RATE)
 
 
+def _iter_tts_ndjson_stream(text: str, sample_data_url: str | None = None):
+    clean_text = _prepare_spoken_portuguese(text)
+    if not clean_text:
+        return
+    with SYNTH_LOCK:
+        codes = _resolve_custom_prompt_codes(sample_data_url)
+        if codes is None:
+            codes = TTS_RUNTIME.resolve_prompt_audio_codes(voice=None, prompt_audio_path=None)
+        gen_def = _configure_tts_gen_defaults()
+        prepared = TTS_RUNTIME.prepare_synthesis_text(
+            text=clean_text,
+            voice="",
+            enable_wetext=False,
+            enable_normalize_tts_text=True,
+        )
+        chunks = _split_fast_first_chunks(str(prepared["text"]))
+        for idx, chunk_text in enumerate(chunks):
+            est_frames = min(MAX_NEW_FRAMES, max(60, int(len(chunk_text.split()) * 11 + 38)))
+            gen_def["max_new_frames"] = est_frames
+            chunk_res = TTS_RUNTIME.synthesize_single_chunk(
+                text=chunk_text,
+                prompt_audio_codes=codes,
+                streaming=False,
+            )
+            wav_bytes = _waveform_to_wav_bytes(np.asarray(chunk_res["waveform"], dtype=np.float32), SAMPLE_RATE)
+            line = json.dumps({
+                "idx": idx,
+                "total": len(chunks),
+                "wav_b64": base64.b64encode(wav_bytes).decode("ascii"),
+            }) + "\n"
+            yield line.encode("utf-8")
+
+
 @app.get("/")
 def index() -> JSONResponse:
     return JSONResponse({
         "service": "AZIMUTE NEXO VOICE (MOSS-TTS-Nano 100M ONNX)",
         "status": "ready",
-        "endpoints": ["/health", "/tts", "/v1/audio/speech"],
+        "endpoints": ["/health", "/tts", "/tts/stream", "/v1/audio/speech"],
         "defaultSample": DEFAULT_SAMPLE_PATH.name if DEFAULT_SAMPLE_PATH else None,
         "cachedPromptFrames": len(DEFAULT_PROMPT_CODES) if DEFAULT_PROMPT_CODES else 0,
     })
@@ -337,6 +399,7 @@ def health() -> JSONResponse:
         "ok": True,
         "engine": "MOSS-TTS-Nano-100M-ONNX",
         "language": "pt",
+        "streaming": True,
         "defaultSampleExists": DEFAULT_SAMPLE_PATH is not None,
         "defaultSampleName": DEFAULT_SAMPLE_PATH.name if DEFAULT_SAMPLE_PATH else None,
         "cachedPromptFrames": len(DEFAULT_PROMPT_CODES) if DEFAULT_PROMPT_CODES else 0,
@@ -347,6 +410,13 @@ def health() -> JSONResponse:
 def synthesize_tts(req: TtsRequest) -> Response:
     wav_bytes = _synthesize_wav_bytes(req.text, req.sampleDataUrl)
     return Response(content=wav_bytes, media_type="audio/wav")
+
+
+@app.post("/tts/stream")
+def synthesize_tts_stream(req: TtsRequest) -> StreamingResponse:
+    if not _prepare_spoken_portuguese(req.text):
+        raise HTTPException(status_code=400, detail="Campo 'text' obrigatorio")
+    return StreamingResponse(_iter_tts_ndjson_stream(req.text, req.sampleDataUrl), media_type="application/x-ndjson")
 
 
 @app.post("/v1/audio/speech")

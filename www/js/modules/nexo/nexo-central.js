@@ -288,6 +288,51 @@
     }
   }
 
+  async function fetchLiveWebSearch(rawQuery) {
+    const cleanQ = String(rawQuery || "").replace(/[?!]+$/g, "").trim();
+    if (!cleanQ || typeof global.fetch !== "function" || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      return { ok: false, summary: "", sourceUrl: "", title: "" };
+    }
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 2600) : null;
+    try {
+      const wikiUrl = "https://pt.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(cleanQ) + "&limit=3&namespace=0&format=json&origin=*";
+      const ddgUrl = "https://api.duckduckgo.com/?q=" + encodeURIComponent(cleanQ) + "&format=json&no_html=1&skip_disambig=1";
+      const [wikiRes, ddgRes] = await Promise.all([
+        global.fetch(wikiUrl, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; }),
+        global.fetch(ddgUrl, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) { return r && r.ok ? r.json() : null; }).catch(function () { return null; })
+      ]);
+      if (timer) clearTimeout(timer);
+
+      if (ddgRes && ddgRes.AbstractText && String(ddgRes.AbstractText).trim()) {
+        return {
+          ok: true,
+          title: String(ddgRes.Heading || cleanQ),
+          summary: String(ddgRes.AbstractText).trim(),
+          sourceUrl: String(ddgRes.AbstractURL || ""),
+          sourceLabel: String(ddgRes.AbstractSource || "Web")
+        };
+      }
+      const wikiTitle = Array.isArray(wikiRes) && Array.isArray(wikiRes[1]) ? wikiRes[1][0] : "";
+      if (wikiTitle) {
+        const reg = await fetchRegionalWebSummary(wikiTitle);
+        if (reg && reg.ok && reg.summary) {
+          return {
+            ok: true,
+            title: wikiTitle,
+            summary: reg.summary,
+            sourceUrl: reg.sourceUrl || (Array.isArray(wikiRes[3]) ? wikiRes[3][0] : ""),
+            sourceLabel: "Wikipedia PT"
+          };
+        }
+      }
+      return { ok: false, summary: "", sourceUrl: "", title: "" };
+    } catch (_) {
+      if (timer) clearTimeout(timer);
+      return { ok: false, summary: "", sourceUrl: "", title: "" };
+    }
+  }
+
   async function inspectOfflineShardCoverage(cityName) {
     const res = { shardCount: 0, matchedUnits: 0, sampleHospitals: [] };
     if (!global.AzIdb || typeof global.AzIdb.getAll !== "function") return res;
@@ -1175,6 +1220,7 @@
     resolveContextPlace,
     fetchWeatherBaseline,
     fetchRegionalWebSummary,
+    fetchLiveWebSearch,
     inspectOfflineShardCoverage,
     buildResearchPrompt,
     parseAiReport,

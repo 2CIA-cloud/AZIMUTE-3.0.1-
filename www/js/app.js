@@ -3309,6 +3309,9 @@
                 gridCockpit.classList.add('grid-cockpit-active');
                 gridCockpit.classList.remove('hidden');
                 gridCockpit.style.removeProperty('display');
+                if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                    try { lucide.createIcons({ root: gridCockpit }); } catch (_) {}
+                }
             } else {
                 gridCockpit.classList.remove('grid-cockpit-active');
                 gridCockpit.classList.add('hidden');
@@ -3473,6 +3476,9 @@
                 target.style.setProperty('display', 'block', 'important');
                 void target.offsetWidth;
                 target.classList.add('app-screen-animate');
+                if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                    try { lucide.createIcons({ root: target }); } catch (_) {}
+                }
             }
             if (viewId === 'gps' && typeof initAzimuteGeo === 'function') {
                 setTimeout(function () {
@@ -4635,7 +4641,7 @@
             loadProjectIdeas();
             showView('home');
         };
-(function(){ if (window.lucide && typeof window.lucide.createIcons === 'function' && !window.lucide._azCoalesced) { const _orig = window.lucide.createIcons.bind(window.lucide); let _raf = 0; window.lucide.createIcons = function(opts){ if (opts && opts.root) return _orig(opts); if (_raf) return; _raf = requestAnimationFrame(function(){ _raf = 0; _orig(); }); }; window.lucide._azCoalesced = true; } })();
+(function(){ if (window.lucide && typeof window.lucide.createIcons === 'function' && !window.lucide._azCoalesced) { const _orig = window.lucide.createIcons.bind(window.lucide); let _raf = 0; window.lucide.createIcons = function(opts){ if (opts && opts.root) return _orig(opts); if (_raf) return; _raf = requestAnimationFrame(function(){ _raf = 0; const seen = new Set(); const addRoot = function(el){ if (el && !seen.has(el)) { seen.add(el); try { _orig({ root: el }); } catch(_) {} } }; ['mainTopHeader', 'mobileBottomNav'].forEach(function(id){ addRoot(document.getElementById(id)); }); document.querySelectorAll('main section:not(.hidden), #gridModeTacticalCockpit:not(.hidden), dialog[open], .is-open').forEach(addRoot); document.querySelectorAll('body > div.fixed:not(.hidden)').forEach(function(el){ if (getComputedStyle(el).display !== 'none') addRoot(el); }); }); }; window.lucide._azCoalesced = true; } })();
 
 
 (function initHamburgerLongPressTooltips() {

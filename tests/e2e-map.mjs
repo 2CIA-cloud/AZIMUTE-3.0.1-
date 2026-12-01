@@ -239,6 +239,12 @@ try {
     throw new Error('App boot timed out: ' + JSON.stringify({ diag, exceptions: cdp.exceptions, consoleErrors: cdp.consoleErrors }));
   }
   await new Promise(r => setTimeout(r, 400));
+  const domDiag = await evalJs(`({
+    total: document.querySelectorAll('*').length,
+    htmlNonSvg: document.querySelectorAll('*:not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline):not(g)').length
+  })`);
+  const initialDomCount = domDiag.total;
+  assert(initialDomCount < 3500, 'Initial DOM element budget exceeded (< 3500): ' + JSON.stringify(domDiag));
 
   async function sampleMapPixels() {
     const rect = await evalJs(`(() => {
@@ -372,7 +378,7 @@ try {
   await sendTouch('touchEnd', []);
   await new Promise(r => setTimeout(r, 450));
   const zoomAfterPinch = await evalJs('window.azGeoMap.getZoom()');
-  assert(zoomAfterPinch > mc.zoomBefore + 0.5, 'Pinch zoom did not zoom in');
+  assert(zoomAfterPinch > mc.zoomBefore + 0.5, `Pinch zoom did not zoom in: before=${mc.zoomBefore}, after=${zoomAfterPinch}, cx=${mc.cx}, cy=${mc.cy}`);
 
   const p1 = a => ({ x: mc.cx + 110 * Math.cos(a), y: mc.cy + 110 * Math.sin(a) });
   const p2 = a => ({ x: mc.cx - 110 * Math.cos(a), y: mc.cy - 110 * Math.sin(a) });
@@ -491,7 +497,7 @@ try {
     const cryptoCipher = await window.AzCrypto.encryptJson({ ok: true, num: 412 }, 'PMMG01');
     const cryptoDec = await window.AzCrypto.decryptJson(cryptoCipher, 'PMMG01');
     const cryptoOk = cryptoCipher.startsWith('az1:') && cryptoDec?.num === 412;
-    const voiceOk = window.AzVoiceTactical?.version === '3.1.0' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
+    const voiceOk = window.AzVoiceTactical?.version === '3.2.0' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
     const pmtilesOk = window.AzPmtiles?.version === '3.0.2' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
     window.azSetMapQualityMode('eco');
     const qualityEco = window.azGetMapQualityMode() === 'eco';
@@ -777,7 +783,7 @@ try {
     const hasWhiteBorderOnHome = whiteBorderEls.length > 0;
     const homeUiUxOk = document.getElementById('homeNexoEntryCard') === null && document.getElementById('homeQuickRadio')?.classList.contains('hidden') === true && !hasWhiteBorderOnHome;
 
-    // Compact Meta-AI orb visible on Home, tap opens NEXO with time-of-day greeting for senhor
+    // Compact Meta-AI orb visible on Home: short tap triggers headless HUD without leaving Home, Chat NEXO button opens view-nexo explicitly
     window.AzNexoOrchestrator?.clearConversationLog?.();
     const orbBtn = document.getElementById('azNexoOrbBtn');
     const copilotOrbVisibleHome = Boolean(orbBtn && document.getElementById('azNexoCopilotWidget')?.style.display === 'flex');
@@ -785,13 +791,18 @@ try {
       orbBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
       orbBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
     }
-    const nexoTabVisibleOk = !document.getElementById('view-nexo')?.classList.contains('hidden');
+    const stayedOnHomeAfterOrbTap = !document.getElementById('view-home')?.classList.contains('hidden');
+    const headlessHudPopupOpenOk = document.getElementById('azNexoHudPopup')?.style.display === 'block';
+    const chatNexoHudBtn = Array.from(document.querySelectorAll('#azNexoHudPopup button')).find(b => /Chat NEXO/i.test(b.textContent || ''));
+    if (chatNexoHudBtn) chatNexoHudBtn.click();
+    else window.showView('nexo');
+    const nexoTabVisibleOk = stayedOnHomeAfterOrbTap && headlessHudPopupOpenOk && !document.getElementById('view-nexo')?.classList.contains('hidden');
     let nexoIntroGreetingOk = false;
     let nexoIntroSample = '';
     for (let i = 0; i < 30; i++) {
       const introTxt = document.getElementById('nexoCentralChatFeed')?.textContent || '';
       nexoIntroSample = introTxt.slice(0, 160);
-      if (/(Bom dia|Boa tarde|Boa noite),\\s*senhor\\./i.test(introTxt) && !/\\boperador\\b/i.test(introTxt)) {
+      if (introTxt.includes('QTH atual') && !/\\b(Bom dia|Boa tarde|Boa noite|senhor|operador|Permita-me)\\b/i.test(introTxt)) {
         nexoIntroGreetingOk = true;
         break;
       }
@@ -799,12 +810,15 @@ try {
     }
     const voiceFixedDefaultsOk = Boolean(
       document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
-      document.getElementById('azVoiceAutoNexoChk')?.checked === true
+      document.getElementById('azVoiceAutoNexoChk')?.checked === true &&
+      document.getElementById('azChkNexoWakeWord')
     );
     window.AzVoiceTactical?.setCloneConfig({ autoReplyNexo: false });
     const nPromptInp = document.getElementById('nexoCentralPromptInput');
     if (nPromptInp) nPromptInp.value = 'Vou viajar para Teofilo Otoni amanha e ficar 15 dias em servico de recobrimento';
     document.getElementById('nexoCentralSendBtn')?.click();
+    // 0ms optimistic render: user prompt bubble & Processando card must appear immediately right after synchronous click
+    const nexoOptimisticImmediateOk = (document.getElementById('nexoCentralChatFeed')?.textContent || '').includes('Teofilo Otoni');
     let nexoMissionSkillE2eOk = false;
     let nexoMissionSample = '';
     for (let i = 0; i < 120; i++) {
@@ -813,6 +827,7 @@ try {
       const btnLabels = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).map(b => (b.textContent || '').trim());
       nexoMissionSample = JSON.stringify({ txt: feedTxt.slice(-220), btns: btnLabels });
       if (
+        nexoOptimisticImmediateOk &&
         feedTxt.includes('Teofilo Otoni') &&
         feedTxt.includes('19o BPM') &&
         btnLabels.includes('Google Maps') &&
@@ -1263,7 +1278,8 @@ try {
       radioHydratedOk,
       qrPureDecodedOk: qrPureDecoded === qrPayload,
       idbFloorplanOk: legacyLsPruned && loadedFps.length === 1 && parsedKmz.pins.length === 1 && parsedKmz.floorplans.length === 1,
-      tenantUiPresent: Boolean(document.getElementById('azTenantProfileSelect') && document.getElementById('azBrokerWsUrlInput'))
+      tenantUiPresent: Boolean(document.getElementById('azTenantProfileSelect') && document.getElementById('azBrokerWsUrlInput')),
+      initialDomCountOk: document.querySelectorAll('*').length
     };
   })()`);
   assert.strictEqual(
@@ -1272,18 +1288,56 @@ try {
     'Onda 3 E2E checks failed: ' + JSON.stringify(onda3Check)
   );
 
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  const portraitCheck = await evalJs(`(async () => {
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(r => setTimeout(r, 100));
+    window.AzNexoOrchestrator?.renderHeadlessHudCard?.({
+      id: 'nx_port_hud',
+      query: 'Drone',
+      providerLabel: 'NEXO',
+      replyText: 'DJI Mavic 3 Enterprise PP-373745025.',
+      actions: [{ label: 'Abrir Drones / RPAS', toolId: 'rpas' }]
+    });
+    const hudEl = document.getElementById('azNexoHudPopup');
+    const hudRect = hudEl ? hudEl.getBoundingClientRect() : null;
+    const hudBtnsOk = Array.from(document.querySelectorAll('#azNexoHudPopup button')).every(b => {
+      const r = b.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44;
+    });
+    const nexoHudFitsPortrait = Boolean(hudRect && hudRect.width > 100 && hudRect.left >= 0 && hudRect.right <= window.innerWidth + 2 && hudRect.top >= 0 && hudRect.bottom <= window.innerHeight + 2 && hudBtnsOk);
+    window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
+    return {
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      nexoHudFitsPortrait
+    };
+  })()`);
+  assert(portraitCheck.overflowX <= 1 && portraitCheck.nexoHudFitsPortrait, 'Portrait layout failed 390x844: ' + JSON.stringify(portraitCheck));
+
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   const landscapeCheck = await evalJs(`(async () => {
     window.dispatchEvent(new Event('resize'));
     await new Promise(r => setTimeout(r, 120));
+    window.AzNexoOrchestrator?.renderHeadlessHudCard?.({
+      id: 'nx_land_hud',
+      query: 'Drone',
+      providerLabel: 'NEXO',
+      replyText: 'DJI Mavic 3 Enterprise PP-373745025.',
+      actions: [{ label: 'Abrir Drones / RPAS', toolId: 'rpas' }]
+    });
+    const hudEl = document.getElementById('azNexoHudPopup');
+    const hudRect = hudEl ? hudEl.getBoundingClientRect() : null;
+    const nexoHudFitsLandscape = Boolean(hudRect && hudRect.width > 100 && hudRect.left >= 0 && hudRect.right <= window.innerWidth + 2 && hudRect.top >= 0 && hudRect.bottom <= window.innerHeight + 2);
+    window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
     const secPanel = document.getElementById('azSectorAnalysisPanel');
     const secRect = secPanel ? secPanel.getBoundingClientRect() : null;
     return {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
-      secPanelOk: !secPanel || secPanel.classList.contains('hidden') || !secRect || secRect.right <= window.innerWidth + 2
+      secPanelOk: !secPanel || secPanel.classList.contains('hidden') || !secRect || secRect.right <= window.innerWidth + 2,
+      nexoHudFitsLandscape
     };
   })()`);
-  assert(landscapeCheck.overflowX <= 1 && landscapeCheck.secPanelOk, 'Landscape layout overflowed 844x390: ' + JSON.stringify(landscapeCheck));
+  assert(landscapeCheck.overflowX <= 1 && landscapeCheck.secPanelOk && landscapeCheck.nexoHudFitsLandscape, 'Landscape layout overflowed 844x390: ' + JSON.stringify(landscapeCheck));
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors
@@ -1313,7 +1367,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();
