@@ -561,7 +561,7 @@
         </div>
 
         <!-- ================= VIEW EXCLUSIVA: MAPA ================= -->
-        <section id="view-gps" class="hidden relative overflow-hidden rounded-2xl space-y-4 p-1">
+        <section id="view-gps" class="hidden relative overflow-x-clip rounded-2xl space-y-4 p-1">
             <div class="relative z-10 flex items-center justify-between gap-2 border-b border-pmmg-border pb-2.5 px-3 pt-1">
                 <h2 class="text-xl sm:text-2xl font-military text-pmmg-khaki uppercase leading-none">MAPA</h2>
                 <button type="button" onclick="showView('home')" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border border border-pmmg-border text-xs text-pmmg-khaki font-bold flex items-center gap-1.5 cursor-pointer">
@@ -4937,7 +4937,7 @@
                 </div>
 
                 <!-- Stream de conversa estilo ChatGPT / Gemini -->
-                <div id="nexoCentralChatFeed" class="space-y-3 min-h-[34vh] max-h-[54vh] overflow-y-auto pr-0.5"></div>
+                <div id="nexoCentralChatFeed" class="space-y-3 min-h-[34vh] max-h-[54vh] overflow-y-auto pr-0.5" style="-webkit-overflow-scrolling:touch;overscroll-behavior:auto;touch-action:pan-y;"></div>
 
                 <!-- Barra de mensagem + Segurar para Falar -->
                 <div class="flex items-center gap-2 pt-2 border-t border-pmmg-border">

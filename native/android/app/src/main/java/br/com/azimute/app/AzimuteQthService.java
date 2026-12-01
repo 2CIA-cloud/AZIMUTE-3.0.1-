@@ -227,11 +227,11 @@ public class AzimuteQthService extends Service {
                 };
                 if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                     locationManager.requestLocationUpdates(
-                        LocationManager.GPS_PROVIDER, 12000L, 25f, nativeLocListener
+                        LocationManager.GPS_PROVIDER, 2000L, 5f, nativeLocListener
                     );
                 } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                     locationManager.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER, 15000L, 35f, nativeLocListener
+                        LocationManager.NETWORK_PROVIDER, 5000L, 12f, nativeLocListener
                     );
                 }
                 refreshFromLastKnownNativeLocation(false);
@@ -255,8 +255,8 @@ public class AzimuteQthService extends Service {
     private void handleNativeBackgroundLocation(final Location loc, final boolean forceResolve) {
         if (loc == null || !running) return;
         long now = System.currentTimeMillis();
-        // If WebView JS updated QTH very recently (< 8s), only keep native accuracy updated.
-        if (!forceResolve && (now - lastJsUpdateMs) < 8000L) {
+        // If WebView JS updated QTH very recently (< 4s), only keep native accuracy updated.
+        if (!forceResolve && (now - lastJsUpdateMs) < 4000L) {
             return;
         }
         final double lat = loc.getLatitude();
@@ -268,7 +268,7 @@ public class AzimuteQthService extends Service {
         if (!forceResolve && !Double.isNaN(lastResolvedLat) && !Double.isNaN(lastResolvedLon)) {
             float[] res = new float[1];
             Location.distanceBetween(lastResolvedLat, lastResolvedLon, lat, lon, res);
-            if (res[0] < 22f) {
+            if (res[0] < 10f) {
                 return;
             }
         }

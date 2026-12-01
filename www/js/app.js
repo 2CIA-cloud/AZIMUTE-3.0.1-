@@ -1146,16 +1146,22 @@
             const cleanCity = (cityName || '').trim();
             const coreRoadRaw = stripStreetPrefix(roadName);
             const expandedRoad = expandPtAbbr(coreRoadRaw);
+            const cepCacheStore = window._azStreetCepCache || (window._azStreetCepCache = new Map());
+            const cepCacheKey = norm(`${uf}|${cleanCity}|${suburbName}|${roadName}`);
+            if (cepCacheKey && cepCacheStore.has(cepCacheKey)) {
+                return cepCacheStore.get(cepCacheKey);
+            }
 
             // Não inventa CEP: exige retorno exato daquela via na base oficial ViaCEP (ou tag explícita da própria via no OSM)
             if (cleanCity && expandedRoad.length >= 3 && navigator.onLine !== false) {
                 const queryCandidates = [expandedRoad];
                 if (coreRoadRaw !== expandedRoad && coreRoadRaw.length >= 3) {
                     queryCandidates.push(coreRoadRaw);
-                }
-                const words = expandedRoad.split(/\s+/).filter(w => w.length >= 3);
-                if (words.length >= 3) {
-                    queryCandidates.push(words.slice(-2).join(' '));
+                } else {
+                    const words = expandedRoad.split(/\s+/).filter(w => w.length >= 3);
+                    if (words.length >= 3) {
+                        queryCandidates.push(words.slice(-2).join(' '));
+                    }
                 }
 
                 const normFullTarget = norm(expandPtAbbr(roadName));
@@ -1165,7 +1171,7 @@
                 for (const qStreet of queryCandidates) {
                     try {
                         const vcCtrl = new AbortController();
-                        const vcTimer = setTimeout(() => vcCtrl.abort(), 3500);
+                        const vcTimer = setTimeout(() => vcCtrl.abort(), 1800);
                         const vcUrl = `https://viacep.com.br/ws/${encodeURIComponent(uf)}/${encodeURIComponent(cleanCity)}/${encodeURIComponent(qStreet)}/json/`;
                         const vcRes = await fetch(vcUrl, { signal: vcCtrl.signal });
                         clearTimeout(vcTimer);
@@ -1183,7 +1189,9 @@
                                 if (streetMatches.length > 0) {
                                     const uniqueAll = [...new Set(streetMatches.map(m => formatCep(m.cep)))];
                                     if (uniqueAll.length === 1) {
-                                        return ' • CEP: ' + uniqueAll[0];
+                                        const outCep = ' • CEP: ' + uniqueAll[0];
+                                        if (cepCacheKey) cepCacheStore.set(cepCacheKey, outCep);
+                                        return outCep;
                                     }
 
                                     if (normSuburb) {
@@ -1193,19 +1201,26 @@
                                         });
                                         const uniqueSub = [...new Set(suburbMatches.map(m => formatCep(m.cep)))];
                                         if (uniqueSub.length === 1) {
-                                            return ' • CEP: ' + uniqueSub[0];
+                                            const outSub = ' • CEP: ' + uniqueSub[0];
+                                            if (cepCacheKey) cepCacheStore.set(cepCacheKey, outSub);
+                                            return outSub;
                                         }
                                         const nomCep = nominatimData?.address?.postcode ? formatCep(nominatimData.address.postcode) : '';
                                         if (nomCep && uniqueSub.includes(nomCep)) {
-                                            return ' • CEP: ' + nomCep;
+                                            const outNomSub = ' • CEP: ' + nomCep;
+                                            if (cepCacheKey) cepCacheStore.set(cepCacheKey, outNomSub);
+                                            return outNomSub;
                                         }
                                     }
 
                                     const nomCepGlobal = nominatimData?.address?.postcode ? formatCep(nominatimData.address.postcode) : '';
                                     if (nomCepGlobal && uniqueAll.includes(nomCepGlobal)) {
-                                        return ' • CEP: ' + nomCepGlobal;
+                                        const outNom = ' • CEP: ' + nomCepGlobal;
+                                        if (cepCacheKey) cepCacheStore.set(cepCacheKey, outNom);
+                                        return outNom;
                                     }
                                     // Via possui múltiplos CEPs por faixa de numeração sem identificação exata do trecho -> oculta CEP
+                                    if (cepCacheKey) cepCacheStore.set(cepCacheKey, '');
                                     return '';
                                 }
                             }
@@ -1217,10 +1232,13 @@
             // Fallback estrito offline: aceita apenas se a própria way da rua no OSM tiver tag postal_code / addr:postcode específica
             const extraCep = nominatimData?.extratags?.['addr:postcode'] || nominatimData?.extratags?.['postal_code'];
             if (nominatimData?.osm_type === 'way' && isValidSpecificCep(extraCep)) {
-                return ' • CEP: ' + formatCep(extraCep);
+                const outOsm = ' • CEP: ' + formatCep(extraCep);
+                if (cepCacheKey) cepCacheStore.set(cepCacheKey, outOsm);
+                return outOsm;
             }
 
             // Sem retorno exato confirmado para aquela rua: oculta o CEP
+            if (cepCacheKey) cepCacheStore.set(cepCacheKey, '');
             return '';
         }
 
@@ -3042,7 +3060,18 @@
             if (viewId === 'unidades') viewId = 'regioes';
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
-if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
+            if (viewId !== 'gps') {
+                document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting', 'az-incursion-halfscreen');
+                const expBtn = document.getElementById('azExpandMapScreenBtn');
+                if (expBtn) expBtn.classList.remove('is-active');
+                const topShell = document.getElementById('azTopHudShell');
+                const topSlot = document.getElementById('azTopHudSlot');
+                if (topShell && topSlot && topShell.parentElement !== topSlot) topSlot.appendChild(topShell);
+            }
+            document.body.classList.remove('kb-landscape-active');
+            document.documentElement.style.overflowY = '';
+            document.body.style.overflowY = '';
+            if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
             if (typeof window.azimuteCloseSidebarTooltip === 'function') window.azimuteCloseSidebarTooltip();
             if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();
             if (viewId === 'rpas' && typeof window.renderRpasFleetSelector !== 'function' && typeof window.azimuteLoadDronesModule === 'function') { window.azimuteLoadDronesModule().then(function(){ if (typeof window.renderRpasFleetSelector === 'function') window.renderRpasFleetSelector(); }); }

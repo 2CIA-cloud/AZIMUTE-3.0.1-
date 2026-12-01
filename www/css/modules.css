@@ -224,6 +224,21 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
+    body.az-map-pan-locked #azGeoStage,
+    body.az-map-pan-locked #azGeoMap,
+    body.az-map-pan-locked #azGeoMap .maplibregl-canvas-container,
+    body.az-map-pan-locked #azGeoMap .maplibregl-canvas {
+      touch-action: pan-y !important;
+    }
+    body:not(.az-map-expanded) #view-gps,
+    body:not(.az-map-expanded) #az-geo-module,
+    body:not(.az-map-expanded) #azGeoDrawerToggle,
+    body:not(.az-map-expanded) #azGeoDrawerBody,
+    body:not(.az-map-expanded) #azExternalRadioWrap,
+    body:not(.az-map-expanded) #azMissionModeBar,
+    body:not(.az-map-expanded) #azTopHudSlot {
+      touch-action: pan-y;
+    }
     #azGeoLeftOverlayCol {
       position: absolute;
       left: 10px;

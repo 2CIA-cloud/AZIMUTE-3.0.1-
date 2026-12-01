@@ -97,6 +97,7 @@
   let gpsRetryTimer = null;
   let lastFix = null;
   let gpsRunning = false;
+  let gpsFixSeq = 0;
 
   function normalizeFix(coords, sourceTag) {
     if (!coords) return null;
@@ -108,6 +109,7 @@
     const speed = typeof coords.speed === "number" && !Number.isNaN(coords.speed) ? coords.speed : null;
     const heading = typeof coords.heading === "number" && !Number.isNaN(coords.heading) ? coords.heading : null;
     return {
+      seq: ++gpsFixSeq,
       latitude: lat,
       longitude: lng,
       lat: lat,
@@ -117,7 +119,7 @@
       speed: speed,
       heading: heading,
       source: sourceTag || "browser",
-      ts: Date.now()
+      ts: (typeof coords.timestamp === "number" && Number.isFinite(coords.timestamp) && coords.timestamp > 0) ? coords.timestamp : Date.now()
     };
   }
 
@@ -126,6 +128,7 @@
     if (!fix) return null;
     lastFix = fix;
     global.azimuteCurrentGps = {
+      seq: fix.seq,
       lat: fix.lat,
       lng: fix.lng,
       accuracy: fix.accuracy,
@@ -167,7 +170,7 @@
           emit("gps:error", err || { message: "Geolocation watch error" });
           scheduleGpsRetry();
         },
-        { enableHighAccuracy: true, maximumAge: 1500, timeout: 20000 }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
       );
       return true;
     } catch (err) {
@@ -203,7 +206,7 @@
         emit("gps:error", err);
         if (typeof onErr === "function") onErr(err);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 1500 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }
 

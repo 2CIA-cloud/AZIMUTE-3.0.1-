@@ -31,6 +31,8 @@
     let anchor = null;
     let kalmanLat = null;
     let kalmanLon = null;
+    let velLat = 0;
+    let velLon = 0;
     let varianceM2 = 100;
     let lastTs = 0;
     let lastAcc = 999;
@@ -39,6 +41,8 @@
       anchor = null;
       kalmanLat = null;
       kalmanLon = null;
+      velLat = 0;
+      velLon = 0;
       varianceM2 = 100;
       lastTs = 0;
       lastAcc = 999;
@@ -96,6 +100,8 @@
       const withinDeadband = distM < minMoveM;
 
       if (!force && !accuracySignificantlyImproved && lowSpeed && (withinDeadband || noisyHighAcc)) {
+        velLat = 0;
+        velLon = 0;
         lastTs = now;
         return {
           lat: anchor.lat,
@@ -109,22 +115,45 @@
         };
       }
 
-      // Movimento confirmado ou jump/force: passo de Kalman 2D suavizando ruído
+      // Movimento confirmado ou jump/force: Kalman 2D com predicao de velocidade em deslocamento
+      const prevOutLat = kalmanLat;
+      const prevOutLon = kalmanLon;
+      const effSpeedMps = speedMps !== null ? speedMps : estSpeedMps;
       let outLat = fix.lat;
       let outLon = fix.lon;
       if (!force && distM < 85) {
-        const qPerSec = (speedMps !== null && speedMps >= 2.0) ? 5.0 : 1.8;
+        if (dtSec <= 6 && effSpeedMps >= 1.2 && (velLat !== 0 || velLon !== 0)) {
+          kalmanLat = kalmanLat + velLat * dtSec;
+          kalmanLon = kalmanLon + velLon * dtSec;
+        }
+        const moveStepM = Math.max(distM, effSpeedMps * dtSec);
+        const qPerSec = effSpeedMps >= 2.2
+          ? Math.max(20.0, (moveStepM * moveStepM * 0.9) / dtSec)
+          : (effSpeedMps >= 1.2 ? Math.max(6.0, (moveStepM * moveStepM * 0.45) / dtSec) : 1.8);
         varianceM2 = varianceM2 + qPerSec * dtSec;
-        const measVar = Math.max(9, Math.min(2500, rawAcc * rawAcc));
-        const gain = varianceM2 / (varianceM2 + measVar);
+        const measVar = Math.max(6, Math.min(2500, rawAcc * rawAcc));
+        let gain = varianceM2 / (varianceM2 + measVar);
+        if (effSpeedMps >= 6.0 && rawAcc <= 28) {
+          gain = Math.max(gain, 0.85);
+        } else if (effSpeedMps >= 2.2 && rawAcc <= 35) {
+          gain = Math.max(gain, 0.72);
+        }
         kalmanLat = kalmanLat + gain * (fix.lat - kalmanLat);
         kalmanLon = kalmanLon + gain * (fix.lon - kalmanLon);
         varianceM2 = (1 - gain) * varianceM2;
         outLat = kalmanLat;
         outLon = kalmanLon;
+        if (dtSec >= 0.25 && dtSec <= 8) {
+          const instVelLat = (outLat - prevOutLat) / dtSec;
+          const instVelLon = (outLon - prevOutLon) / dtSec;
+          velLat = velLat * 0.35 + instVelLat * 0.65;
+          velLon = velLon * 0.35 + instVelLon * 0.65;
+        }
       } else {
         kalmanLat = fix.lat;
         kalmanLon = fix.lon;
+        velLat = 0;
+        velLon = 0;
         varianceM2 = rawAcc * rawAcc;
       }
 

@@ -27,10 +27,10 @@
         /* ANIMAÇÃO DE TRANSIÇÃO ESTILO APP SMARTPHONE */
         @keyframes appScreenSlide {
             0% { opacity: 0; transform: translateY(10px) scale(0.99); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 1; transform: none; }
         }
         .app-screen-animate {
-            animation: appScreenSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: appScreenSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         /* AJUSTES DOS 3 MODOS DE VISUALIZAÇÃO: App | GRID | PC (SEM DUPLICAÇÃO DE MENUS) */
@@ -68,7 +68,7 @@
         }
         body.mode-grid {
             padding-bottom: 0.5rem !important;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
         /* Cabeçalho e rodapé compactos e estáticos no Modo GRID para nunca encobrirem o conteúdo central */
         body.mode-grid header.sticky {

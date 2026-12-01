@@ -1016,6 +1016,37 @@ const followOffline = await sandbox.AzNexoOrchestrator.interpretAndExecute('prep
 assert(followOffline.replyText.includes('offline') && followOffline.confirmed.some(c => /gravado/i.test(c)), 'Follow-up offline prep must persist mission pack');
 delete sandbox.open;
 
+// 22) Regression: Vehicle-speed Kalman zero-lag tracking + Vector street turn disambiguation (Contorno vs Andradas)
+const fSeqA = sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9200, longitude: -43.9300, accuracy: 10, speed: 12 });
+const fSeqB = sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9199, longitude: -43.9300, accuracy: 10, speed: 12 });
+assert(fSeqB.seq === fSeqA.seq + 1, 'AzRuntime.gps must tag strictly monotonic seq per fix to prevent duplicate Kalman throttling');
+
+const kfDrive = sandbox.AzGpsFilter.createStationaryKalmanFilter({ minMoveM: 5.0, minSpeedKmh: 1.2, highAccGateM: 20.0 });
+let driveFix = null;
+for (let step = 0; step < 6; step++) {
+  const stepLat = -19.9250 + step * 0.00012; // ~13.3m/s (48 km/h) northward
+  driveFix = kfDrive.processFix({ lat: stepLat, lon: -43.9380, accuracy: 18, speed: 13.3, ts: 10000 + step * 1000 });
+}
+const finalTargetLat = -19.9250 + 5 * 0.00012;
+const lagMeters = sandbox.AzGpsFilter.haversineMeters(driveFix.lat, driveFix.lon, finalTargetLat, -43.9380);
+assert.strictEqual(driveFix.moved, true);
+assert(lagMeters <= 5.5, `Cruising Kalman filter lagged ${lagMeters.toFixed(1)}m behind patrol vehicle`);
+
+const intersectionSegments = [
+  {
+    name: 'Avenida do Contorno',
+    lines: [[[-19.9210, -43.9260], [-19.9190, -43.9260]]] // N-S (~0 deg)
+  },
+  {
+    name: 'Rua dos Andradas',
+    lines: [[[-19.9200, -43.9270], [-19.9200, -43.9240]]] // E-W (~90 deg)
+  }
+];
+// Vehicle turned onto Rua dos Andradas heading East (~90 deg); temporarily 14m from Andradas and 12m from Contorno
+const turnMatch = sandbox.AzContracts.resolveStreetFromSegments(-19.92012, -43.92588, 90, intersectionSegments);
+assert(turnMatch && turnMatch.street === 'Rua dos Andradas', 'Heading-aware vector resolver must pick Rua dos Andradas over perpendicular Avenida do Contorno after turn');
+assert(turnMatch.cornerRoad === 'Avenida do Contorno', 'Expected cross-street corner to identify Avenida do Contorno');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',

@@ -875,12 +875,38 @@ try {
       voiceAutoEnabledOk
     );
 
-    // Map font-guard check: verify az-housenumber-layer and az-local-labels got valid text-font (never Open Sans 404)
+    // Map font-guard + Scroll lock prevention + Vehicle GPS cruise dedup checks
     window.showView('gps');
     m.setZoom(16.8);
     await new Promise(r => setTimeout(r, 200));
     const houseFont = m.getLayoutProperty('az-housenumber-layer', 'text-font');
     const mapFontGuardOk = Array.isArray(houseFont) && houseFont.length > 0 && !String(houseFont[0]).includes('Open Sans');
+
+    // Sequential vehicle cruise fixes must keep Rumo GPS active without false stationary drop
+    window.AzRuntime.gps.pushExternalFix({ latitude: -19.9175, longitude: -43.9370, accuracy: 10, speed: 12.5, heading: 90 });
+    window.AzRuntime.gps.pushExternalFix({ latitude: -19.9173, longitude: -43.9368, accuracy: 10, speed: 12.5, heading: 90 });
+    await new Promise(r => setTimeout(r, 450));
+    const cruiseStatusTxt = document.getElementById('azGeoStatus')?.textContent || '';
+    const vehicleCruiseOk = cruiseStatusTxt.includes('Rumo GPS') && !cruiseStatusTxt.includes('Parado');
+
+    // Locking map pan enables touch-action: pan-y so user can scroll vertically across locked map
+    const lockBtn = document.getElementById('azLockMapDrawBtn');
+    lockBtn?.click();
+    const lockPanClassOk = document.body.classList.contains('az-map-pan-locked') && getComputedStyle(document.getElementById('azGeoMap')).touchAction === 'pan-y';
+    lockBtn?.click();
+
+    // Expanding map and switching tabs must auto-clean az-map-expanded & leave vertical page scroll unblocked
+    document.getElementById('azExpandMapScreenBtn')?.click();
+    const wasExpBeforeSwitch = document.body.classList.contains('az-map-expanded');
+    window.showView('configuracoes');
+    const expCleanedOnTabLeave = wasExpBeforeSwitch && !document.body.classList.contains('az-map-expanded');
+    const rootOverflowOk = getComputedStyle(document.documentElement).overflowX === 'clip' && getComputedStyle(document.body).overflowX === 'clip';
+    window.scrollTo(0, 140);
+    await new Promise(r => setTimeout(r, 80));
+    const verticalScrollWorksOk = document.documentElement.scrollHeight > window.innerHeight ? window.scrollY > 0 : true;
+    window.scrollTo(0, 0);
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 150));
 
     return {
       darkLocal: !!m.getSource('az-local-src'),
@@ -948,7 +974,13 @@ try {
       nexoOrchestratorReplyOk,
       copilotToggleOk: copilotOrbVisibleHome && copilotHiddenAfterOff,
       nexoVoiceUiOk,
-      mapFontGuardOk
+      mapFontGuardOk,
+      vehicleCruiseOk,
+      scrollUnlockOk: lockPanClassOk && expCleanedOnTabLeave && rootOverflowOk && verticalScrollWorksOk,
+      lockPanClassOk,
+      expCleanedOnTabLeave,
+      rootOverflowOk,
+      verticalScrollWorksOk
     };
   })()`);
   const pxDark = await sampleMapPixels();
@@ -987,7 +1019,7 @@ try {
     cleanupOk: feat.cleanupOk
   }));
   assert.strictEqual(
-    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoIntroGreetingOk && feat.nexoMissionSkillE2eOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk && feat.mapFontGuardOk,
+    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoIntroGreetingOk && feat.nexoMissionSkillE2eOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk && feat.mapFontGuardOk && feat.vehicleCruiseOk && feat.scrollUnlockOk,
     true,
     JSON.stringify({
       unidadesEstadiosOk: feat.unidadesEstadiosOk,
@@ -1003,7 +1035,13 @@ try {
       nexoOrchestratorReplyOk: feat.nexoOrchestratorReplyOk,
       copilotToggleOk: feat.copilotToggleOk,
       nexoVoiceUiOk: feat.nexoVoiceUiOk,
-      mapFontGuardOk: feat.mapFontGuardOk
+      mapFontGuardOk: feat.mapFontGuardOk,
+      vehicleCruiseOk: feat.vehicleCruiseOk,
+      scrollUnlockOk: feat.scrollUnlockOk,
+      lockPanClassOk: feat.lockPanClassOk,
+      expCleanedOnTabLeave: feat.expCleanedOnTabLeave,
+      rootOverflowOk: feat.rootOverflowOk,
+      verticalScrollWorksOk: feat.verticalScrollWorksOk
     })
   );
 

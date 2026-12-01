@@ -117,14 +117,106 @@
     return bestSameRoad || bestAny;
   }
 
+  function resolveStreetFromSegments(lat, lon, headingDeg, segmentGroups, opts) {
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN) || !Array.isArray(segmentGroups) || !segmentGroups.length) {
+      return null;
+    }
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const maxDistM = Number.isFinite(Number(cfg.maxDistM)) ? Number(cfg.maxDistM) : 55;
+    const cornerMaxDistM = Number.isFinite(Number(cfg.cornerMaxDistM)) ? Number(cfg.cornerMaxDistM) : 48;
+    const hVal = headingDeg !== null && headingDeg !== undefined && headingDeg !== "" ? Number(headingDeg) : NaN;
+    const hasHeading = Number.isFinite(hVal);
+    const cosLat = Math.max(0.2, Math.cos((latN * Math.PI) / 180));
+    const mPerLon = 111320 * cosLat;
+    const byRoad = new Map();
+
+    for (let i = 0; i < segmentGroups.length; i++) {
+      const grp = segmentGroups[i];
+      const name = grp && grp.name ? String(grp.name).trim() : "";
+      const lines = grp && Array.isArray(grp.lines) ? grp.lines : [];
+      if (!name || !lines.length) continue;
+
+      let bestDistM = Infinity;
+      let bestAngleDiff = 45;
+      for (let j = 0; j < lines.length; j++) {
+        const pair = lines[j];
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const a = pair[0];
+        const b = pair[1];
+        if (!a || !b) continue;
+        const dx = (b[1] - a[1]) * mPerLon;
+        const dy = (b[0] - a[0]) * 111320;
+        const px = (lonN - a[1]) * mPerLon;
+        const py = (latN - a[0]) * 111320;
+        const lenSq = dx * dx + dy * dy;
+        let t = lenSq > 0.25 ? (px * dx + py * dy) / lenSq : 0;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+        const cx = t * dx;
+        const cy = t * dy;
+        const distM = Math.hypot(px - cx, py - cy);
+
+        let angleDiff = 45;
+        if (hasHeading && lenSq > 2) {
+          const segBearing = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+          const d1 = Math.abs((((segBearing - hVal) % 360) + 540) % 360 - 180);
+          const d2 = Math.abs((((segBearing + 180 - hVal) % 360) + 540) % 360 - 180);
+          angleDiff = Math.min(d1, d2);
+        }
+
+        const alignPenalty = hasHeading ? Math.pow(Math.sin((angleDiff * Math.PI) / 180), 2) * 22 : 0;
+        const score = distM + alignPenalty;
+        const prev = byRoad.get(name.toLowerCase());
+        if (distM < bestDistM) {
+          bestDistM = distM;
+          bestAngleDiff = angleDiff;
+        }
+        if (!prev || score < prev.score) {
+          byRoad.set(name.toLowerCase(), {
+            name: name,
+            distM: distM,
+            angleDiff: angleDiff,
+            score: score
+          });
+        }
+      }
+      const saved = byRoad.get(name.toLowerCase());
+      if (saved && bestDistM < saved.distM) {
+        saved.distM = bestDistM;
+        saved.angleDiff = bestAngleDiff;
+      }
+    }
+
+    const candidates = Array.from(byRoad.values())
+      .filter(function (c) { return c.distM <= maxDistM; })
+      .sort(function (a, b) { return a.score - b.score; });
+    if (!candidates.length) return null;
+
+    const top = candidates[0];
+    const corner = candidates.slice(1).find(function (c) {
+      return c.distM <= cornerMaxDistM && c.name.toLowerCase() !== top.name.toLowerCase();
+    });
+    return {
+      street: top.name,
+      distM: Math.round(top.distM * 10) / 10,
+      angleDiff: Math.round(top.angleDiff),
+      aligned: hasHeading ? top.angleDiff <= 32 : false,
+      cornerRoad: corner ? corner.name : null,
+      candidates: candidates
+    };
+  }
+
   const contractsApi = {
-    version: "3.0.1",
+    version: "3.0.2",
     TOPICS: TOPICS,
     MISSION_MODES: MISSION_MODES,
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
-    pickHouseNumberFromOverpass: pickHouseNumberFromOverpass
+    pickHouseNumberFromOverpass: pickHouseNumberFromOverpass,
+    resolveStreetFromSegments: resolveStreetFromSegments
   };
 
   global.AzContracts = contractsApi;

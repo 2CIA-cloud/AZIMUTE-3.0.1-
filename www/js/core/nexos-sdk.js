@@ -149,7 +149,7 @@
     const geo = getCapacitorPlugin("Geolocation");
     if (!geo || typeof geo.watchPosition !== "function" || !rt || !rt.gps) return false;
     try {
-      geo.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 1000 }, function (pos, err) {
+      geo.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }, function (pos, err) {
         if (err || !pos || !pos.coords) return;
         rt.gps.pushExternalFix(pos.coords, "capacitor-native");
       });

@@ -7195,13 +7195,28 @@
   }
 
   async function resolveAddr(lat, lng) {
-    const k = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const hdg = (window.azimuteCurrentGps && typeof window.azimuteCurrentGps.heading === "number") ? window.azimuteCurrentGps.heading : null;
+    const vecHit = (typeof window.azResolveInstantLocalStreet === "function")
+      ? window.azResolveInstantLocalStreet(lat, lng, hdg)
+      : null;
+    if (vecHit && vecHit.street && vecHit.distM <= 24) {
+      tac.resolvedAddress = vecHit.street + (typeof azimuteCurrentSuburb === "string" && azimuteCurrentSuburb ? ` • ${azimuteCurrentSuburb}` : "");
+      updateHud();
+    }
+    const k = `${lat.toFixed(5)},${lng.toFixed(5)}`;
     if (k === tac.lastGeocodeKey && tac.resolvedAddress) return;
     tac.lastGeocodeKey = k;
-    tac.resolvedAddress = `LAT ${lat.toFixed(5)}, LNG ${lng.toFixed(5)}`;
+    if (!tac.resolvedAddress) tac.resolvedAddress = `LAT ${lat.toFixed(5)}, LNG ${lng.toFixed(5)}`;
     try {
-      const d = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18`)).json();
-      if (d && d.address && d.address.road) tac.resolvedAddress = d.address.road + (d.address.suburb ? ` • ${d.address.suburb}` : "");
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&accept-language=pt-BR`, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      const d = await res.json();
+      if (d && d.address && d.address.road) {
+        tac.resolvedAddress = d.address.road + (d.address.suburb ? ` • ${d.address.suburb}` : "");
+        updateHud();
+      }
     } catch (_) {}
   }
 
@@ -7220,15 +7235,16 @@
     tac.prevPos = { lat: lat, lng: lng, ts: now };
     tac.myPos = { lat: lat, lng: lng };
     window.azimuteCurrentGps = {
+      seq: pos.coords.seq,
       lat: lat,
       lng: lng,
       accuracy: pos.coords.accuracy,
       altitude: pos.coords.altitude,
       speed: pos.coords.speed,
       heading: pos.coords.heading,
-      ts: now
+      ts: pos.coords.ts || now
     };
-    if (typeof window.azimuteOnMainGpsFix === "function") {
+    if (typeof window.azimuteOnMainGpsFix === "function" && typeof pos.coords.seq !== "number") {
       try { window.azimuteOnMainGpsFix(pos.coords); } catch (_) {}
     }
     if (typeof pos.coords.accuracy !== "number" || pos.coords.accuracy <= 45) {
@@ -7279,7 +7295,7 @@
       return;
     }
     if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(onNewPosition, function () {}, { enableHighAccuracy: true, timeout: 5000, maximumAge: 2000 });
+    navigator.geolocation.getCurrentPosition(onNewPosition, function () {}, { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 });
   }
 
   if (window.AzRuntime && window.AzRuntime.gps) {
@@ -7288,7 +7304,7 @@
     });
     window.AzRuntime.gps.start(false);
   } else if (navigator.geolocation) {
-    navigator.geolocation.watchPosition(onNewPosition, function () {}, { enableHighAccuracy: true, maximumAge: 1500 });
+    navigator.geolocation.watchPosition(onNewPosition, function () {}, { enableHighAccuracy: true, maximumAge: 0 });
   }
 
   // Sincronia de Viewport Real + Altura Segura do Cabeçalho em Paisagem/Tela Cheia
@@ -7478,6 +7494,7 @@
   onClick("azLockMapDrawBtn", function () {
     tac.mapLocked = !tac.mapLocked;
     this.classList.toggle("is-locked", tac.mapLocked);
+    document.body.classList.toggle("az-map-pan-locked", Boolean(tac.mapLocked));
     this.title = tac.mapLocked ? "Mapa travado (toque para destravar)" : "Travar / Destravar movimento do mapa";
     const ico = document.getElementById("azLockMapIcon");
     if (ico) {
