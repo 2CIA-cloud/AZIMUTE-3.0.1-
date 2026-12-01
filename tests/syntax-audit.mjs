@@ -27,7 +27,7 @@ for (const file of files) {
 const indexHtml = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(wwwDir, 'sw.js'), 'utf8');
 
-const assetRefs = [...indexHtml.matchAll(/(?:src|href)=["'](\.\/(?:js|css)\/[^"']+)["']/g)].map(m => m[1]);
+const assetRefs = [...indexHtml.matchAll(/(?:src|href)=["'](\.\/(?:js|css|vendor)\/[^"']+)["']/g)].map(m => m[1]);
 const missingInSw = assetRefs.filter(ref => !swJs.includes(`'${ref}'`) && !swJs.includes(`"${ref}"`));
 if (missingInSw.length > 0) {
   throw new Error('Assets referenced in www/index.html missing from www/sw.js ASSETS: ' + missingInSw.join(', '));
@@ -64,6 +64,7 @@ const lazyAssets = [
   './js/modules/voice/voice-tactical.js',
   './js/map/pmtiles-adapter.js',
   './js/core/az-crypto.js',
+  './vendor/maplibre-gl.js',
   './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'
 ];
 for (const ref of lazyAssets) {
@@ -117,9 +118,29 @@ if (!apkWf.includes('native/android/app/src/main/res/')) {
 }
 
 // Verify login footer neutrality, Service Worker message handlers, valid SVG XML header, and Limpeza de Dados UI
-const loginModalSlice = indexHtml.slice(indexHtml.indexOf('id="azimuteLoginModal"'), indexHtml.indexOf('id="toastNotification"'));
+const loginStart = indexHtml.indexOf('id="azimuteLoginModal"');
+const loginModalSlice = indexHtml.slice(loginStart, loginStart + 6000);
 if (loginModalSlice.includes('Polícia Militar de Minas Gerais')) {
   throw new Error('Unwanted PMMG footer text still present in #azimuteLoginModal');
+}
+
+// Verify complete removal of legacy ESPECTRO / Incursao while preserving drone RF spec text
+const layoutCss = fs.readFileSync(path.join(wwwDir, 'css/layout.css'), 'utf8');
+const modulesCss = fs.readFileSync(path.join(wwwDir, 'css/modules.css'), 'utf8');
+for (const deadId of ['id="azTerrainModal"', 'id="azGeoIncursionBtn"', 'id="azTerrain3dCanvas"', 'id="azTerrainSideCanvas"']) {
+  if (indexHtml.includes(deadId)) throw new Error('Legacy ESPECTRO/Incursion DOM still in index.html: ' + deadId);
+}
+if ((indexHtml.match(/2\. Espectro Eletromagnético & RF/g) || []).length !== 3) {
+  throw new Error('Expected 3 drone cards to preserve technical label "2. Espectro Eletromagnético & RF"');
+}
+for (const deadJs of ['elevationGrid5x5', 'startEspectro3dLoop', 'azimuteToggleIncursionMode', 'azimuteToggleTerrainModal']) {
+  if (mapCoreJs.includes(deadJs)) throw new Error('Legacy ESPECTRO/Incursion code still in map-core.js: ' + deadJs);
+}
+if (layoutCss.includes('azIncursionOverlay') || modulesCss.includes('az-terrain-modal')) {
+  throw new Error('Legacy ESPECTRO/Incursion CSS still present');
+}
+if (!apkWf.includes('FOREGROUND_SERVICE_MICROPHONE') || !apkWf.includes('specialUse|microphone|location')) {
+  throw new Error('Missing overlay microphone/location FGS declaration in build-apk.yml');
 }
 for (const swMsg of ['GET_MAP_CACHE_STATS', 'CLEAR_MAP_CACHE', 'PRECACHE_MAP_URLS', 'azimute-map-tiles-v1']) {
   if (!swJs.includes(swMsg)) throw new Error('Missing Service Worker cache handler: ' + swMsg);

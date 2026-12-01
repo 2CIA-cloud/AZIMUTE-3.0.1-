@@ -185,7 +185,7 @@
         const found = await global.AzDeslocamento.resolvePlace(q);
         if (found && Number.isFinite(Number(found.lat)) && Number.isFinite(Number(found.lon))) {
           return {
-            name: found.name || q,
+            name: found.nome || found.name || q,
             lat: Number(found.lat),
             lon: Number(found.lon),
             source: found.source || "deslocamento_resolver"
@@ -297,7 +297,12 @@
       const needle = normalizeText(String(cityName || "").split(",")[0]);
       if (Array.isArray(shards)) {
         for (const s of shards) {
-          const items = (s && Array.isArray(s.items)) ? s.items : [];
+          const items = [].concat(
+            (s && Array.isArray(s.items)) ? s.items : [],
+            (s && s.data && Array.isArray(s.data.units)) ? s.data.units : [],
+            (s && s.data && Array.isArray(s.data.unidades)) ? s.data.unidades : [],
+            (s && s.data && Array.isArray(s.data.hospitals)) ? s.data.hospitals : []
+          );
           for (const it of items) {
             const hay = normalizeText((it.municipio || "") + " " + (it.cidade || "") + " " + (it.nome || "") + " " + (it.endereco || ""));
             if (!needle || hay.indexOf(needle) !== -1) {
@@ -720,7 +725,7 @@
       createdAtIso: new Date().toISOString(),
       owner: getCurrentOperatorKey(),
       ownerLabel: getCurrentOperatorLabel(),
-      city: (place && place.name) || String(cfg.city || "Destino"),
+      city: (cfg.city && String(cfg.city).trim()) || (place && place.name) || "Destino",
       lat: place ? place.lat : null,
       lon: place ? place.lon : null,
       objective: objId,
@@ -743,7 +748,7 @@
     if (!mission) return false;
     try {
       if (typeof global.showView === "function") {
-        global.showView("map");
+        global.showView("gps");
       }
       if (Number.isFinite(Number(mission.lat)) && Number.isFinite(Number(mission.lon))) {
         if (typeof global.azShowGeoSearchGeometry === "function") {
@@ -806,7 +811,7 @@
       }
       if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function" && mission.city) {
         setTimeout(() => {
-          global.AzDeslocamento.planTrip({ destination: mission.city }).catch(() => {});
+          global.AzDeslocamento.planTrip({ dest: mission.city }).catch(() => {});
         }, 60);
       }
       return true;
@@ -1170,6 +1175,7 @@
     resolveContextPlace,
     fetchWeatherBaseline,
     fetchRegionalWebSummary,
+    inspectOfflineShardCoverage,
     buildResearchPrompt,
     parseAiReport,
     compareDualResponses,

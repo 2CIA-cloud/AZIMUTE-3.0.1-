@@ -238,6 +238,80 @@
     return Boolean(tac.roomCode && (tac.roomJoined || (tac.ws && tac.ws.readyState === 1)));
   }
 
+  function loadSavedFloatPttPos() {
+    if (tac.floatPttPos && Number.isFinite(tac.floatPttPos.left) && Number.isFinite(tac.floatPttPos.top)) {
+      return tac.floatPttPos;
+    }
+    try {
+      const raw = localStorage.getItem("az_tac_float_ptt_pos_v1");
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) {
+          tac.floatPttPos = { left: p.left, top: p.top };
+          return tac.floatPttPos;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveFloatPttPos(pos) {
+    if (!pos || !Number.isFinite(pos.left) || !Number.isFinite(pos.top)) return;
+    tac.floatPttPos = { left: Math.round(pos.left), top: Math.round(pos.top) };
+    try { localStorage.setItem("az_tac_float_ptt_pos_v1", JSON.stringify(tac.floatPttPos)); } catch (_) {}
+  }
+
+  function computeSafeFloatingPttPos(group) {
+    const vvW = window.innerWidth || document.documentElement.clientWidth || 360;
+    const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const vvTop = window.visualViewport ? (window.visualViewport.offsetTop || 0) : 0;
+    const gW = Math.max(44, group.offsetWidth || 104);
+    const gH = Math.max(44, group.offsetHeight || 44);
+    const navEl = document.getElementById("mobileBottomNav");
+    const navRect = (navEl && window.getComputedStyle(navEl).display !== "none") ? navEl.getBoundingClientRect() : null;
+    const bottomReserve = (navRect && navRect.height > 0 && navRect.top < vvH) ? Math.max(72, vvH - navRect.top + 10) : 72;
+    const maxY = Math.max(52, vvH - gH - bottomReserve);
+    const defX = 12;
+    const defY = maxY;
+    const saved = loadSavedFloatPttPos() || { left: defX, top: defY };
+    let x = Math.min(Math.max(8, saved.left), Math.max(8, vvW - gW - 8));
+    let y = Math.min(Math.max(vvTop + 48, saved.top), maxY);
+
+    const avoidIds = ["azNexoCopilotWidget"];
+    const ae = document.activeElement;
+    const avoidRects = [];
+    avoidIds.forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el && window.getComputedStyle(el).display !== "none") {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) avoidRects.push(r);
+      }
+    });
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT")) {
+      const ar = ae.getBoundingClientRect();
+      if (ar.width > 0 && ar.height > 0) avoidRects.push(ar);
+    }
+
+    const overlaps = function (px, py, r) {
+      return px < (r.right + 8) && (px + gW) > (r.left - 8) && py < (r.bottom + 8) && (py + gH) > (r.top - 8);
+    };
+    for (let i = 0; i < avoidRects.length; i++) {
+      const r = avoidRects[i];
+      if (!overlaps(x, y, r)) continue;
+      const aboveY = r.top - gH - 12;
+      if (aboveY >= vvTop + 48) {
+        y = aboveY;
+      } else {
+        const rightX = r.right + 12;
+        if (rightX + gW <= vvW - 8) x = rightX;
+        else x = Math.max(8, Math.min(vvW - gW - 8, r.left - gW - 12));
+      }
+    }
+    x = Math.min(Math.max(8, x), Math.max(8, vvW - gW - 8));
+    y = Math.min(Math.max(vvTop + 48, y), maxY);
+    return { left: Math.round(x), top: Math.round(y) };
+  }
+
   function getRoomOnlineCount() {
     const mateCount = Object.keys(tac.teammates || {}).length;
     return isLocalOnlineInRoom() ? (1 + mateCount) : mateCount;
@@ -5684,11 +5758,9 @@
   /* =====================================================================
      MAPA, CANETA, BORRACHA & MIGALHAS DE PÃO
      ===================================================================== */
-  function registerCapturedMap(mapInst) {
-    if (!mapInst || typeof mapInst.unproject !== "function" || typeof mapInst.getContainer !== "function") return;
-    if (!tac.maps.includes(mapInst)) {
-      tac.maps.push(mapInst);
-      bindSingleMap(mapInst);
+  function rehydrateAllMapLayers(mapInst) {
+    if (!mapInst || !canDrawOnMap(mapInst)) return;
+    try {
       if (tac.satMode) applySatelliteLayer(mapInst, true);
       tac.pins.forEach(function (p) { attachPinToMap(p, mapInst); });
       Object.values(tac.teammates).forEach(function (m) { renderMateOnMap(m, mapInst); });
@@ -5701,6 +5773,24 @@
       restoreTerrainTracesFromStorage();
       restoreFloorplansFromStorage();
       restoreWaspsFromStorage();
+      if (typeof window.azimuteRefreshK9Routes === "function") {
+        window.azimuteRefreshK9Routes();
+      }
+    } catch (_) {}
+  }
+
+  function registerCapturedMap(mapInst) {
+    if (!mapInst || typeof mapInst.unproject !== "function" || typeof mapInst.getContainer !== "function") return;
+    const container = mapInst.getContainer();
+    if (container && container.id === "azRadarMiniMap") return;
+    if (!tac.maps.includes(mapInst)) {
+      tac.maps.push(mapInst);
+      bindSingleMap(mapInst);
+      if (!mapInst._azStyleRehydrateBound && typeof mapInst.on === "function") {
+        mapInst._azStyleRehydrateBound = true;
+        mapInst.on("style.load", function () { rehydrateAllMapLayers(mapInst); });
+      }
+      rehydrateAllMapLayers(mapInst);
       if (!mapInst._azTraceClickBound) {
         mapInst._azTraceClickBound = true;
         mapInst.on("click", function (e) {
@@ -5770,23 +5860,31 @@
   }
 
   function scanAndCaptureExistingMaps() {
-    if (window.maplibregl && window.maplibregl.Map && !window.maplibregl.Map.prototype._azHooked) {
-      const proto = window.maplibregl.Map.prototype;
-      proto._azHooked = true;
-      ["resize", "setCenter", "flyTo", "jumpTo"].forEach(function (fn) {
-        if (typeof proto[fn] === "function") {
-          const orig = proto[fn];
-          proto[fn] = function () { registerCapturedMap(this); return orig.apply(this, arguments); };
-        }
-      });
+    if (window.azGeoMap && typeof window.azGeoMap.unproject === "function" && typeof window.azGeoMap.getCanvas === "function") {
+      registerCapturedMap(window.azGeoMap);
+      return;
     }
     if (tac.maps.length > 0) return;
     for (const k of Object.keys(window)) {
+      if (k === "azRadarMap" || k === "azRadarMiniMap") continue;
       try {
         const v = window[k];
         if (v && typeof v === "object" && typeof v.unproject === "function" && typeof v.getCanvas === "function") registerCapturedMap(v);
       } catch (_) {}
     }
+  }
+
+  window.addEventListener("az:map-style-load", function (ev) {
+    const m = (ev && ev.detail && ev.detail.map) || getActiveMap();
+    if (m) {
+      registerCapturedMap(m);
+      rehydrateAllMapLayers(m);
+    }
+  });
+  if (window.AzRuntime && window.AzRuntime.events) {
+    window.AzRuntime.events.on("map:core_ready", function (ev) {
+      if (ev && ev.map) registerCapturedMap(ev.map);
+    });
   }
 
   function getActiveMap() { return tac.maps[0] || null; }
@@ -7053,8 +7151,6 @@
     }).catch(function () {});
   }
 
-  function disableIncursionCompletely() {}
-
   function isMapTabVisible() {
     const geo = document.getElementById("azGeoMap");
     if (!geo) return false;
@@ -7067,26 +7163,55 @@
     return true;
   }
 
-  // Controle Único Inteligente de PTT: NUNCA dois botões PTT visíveis ao mesmo tempo
+  // Controle Único Inteligente de PTT & Visibilidade por Sessão
   function syncSinglePttMode() {
     const group = document.getElementById("azFloatingPttGroup");
     const stage = document.getElementById("azGeoStage");
     const dockPtt = document.getElementById("azPttHoldBtn");
     const waModal = document.getElementById("azWhatsappGroupModal");
     const waPtt = document.getElementById("azWaPttBtn");
+    const endBtn = document.getElementById("azEndSessionBtn");
     const waOpen = Boolean(waModal && waModal.style.display === "flex");
     const dockOpen = Boolean(tac.dockOpen);
     const mapVis = isMapTabVisible();
-    const onlineCount = getRoomOnlineCount();
+    const inRoom = isLocalOnlineInRoom();
+
+    if (endBtn) endBtn.style.display = inRoom ? "inline-flex" : "none";
+    ["azCommsLeaveBtn", "azCommsMuteBtn", "azCommsEnlaceBtn", "azCommsOpenGroupBtn", "azCommsPinnedPollBtn"].forEach(function (cid) {
+      const el = document.getElementById(cid);
+      if (el) el.style.display = inRoom ? "" : "none";
+    });
+    if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.setOverlaySessionState === "function") {
+      window.AzNexos.native.setOverlaySessionState({
+        active: inRoom,
+        roomCode: inRoom ? tac.roomCode : "",
+        uid: tac.myId,
+        qra: tac.myQra || "OPERADOR",
+        lat: tac.myPos ? tac.myPos.lat : undefined,
+        lng: tac.myPos ? tac.myPos.lng : undefined
+      });
+    }
+
+    if (!inRoom) {
+      if (group) {
+        if (stage && group.parentElement !== stage) stage.appendChild(group);
+        group.classList.remove("is-visible", "is-global-float");
+        group.style.left = "";
+        group.style.top = "";
+      }
+      if (dockPtt) dockPtt.style.display = "none";
+      if (waPtt) waPtt.style.display = "none";
+      return;
+    }
 
     if (waOpen) {
-      if (group) { group.classList.remove("is-visible"); group.classList.remove("is-global-float"); }
+      if (group) group.classList.remove("is-visible", "is-global-float");
       if (dockPtt) dockPtt.style.display = "none";
       if (waPtt) waPtt.style.display = "";
       return;
     }
     if (dockOpen) {
-      if (group) { group.classList.remove("is-visible"); group.classList.remove("is-global-float"); }
+      if (group) group.classList.remove("is-visible", "is-global-float");
       if (dockPtt) dockPtt.style.display = "block";
       if (waPtt) waPtt.style.display = "none";
       return;
@@ -7104,28 +7229,15 @@
       group.style.right = "";
       group.style.bottom = "";
       group.classList.add("is-visible");
-    } else if (onlineCount >= 2) {
+    } else {
       if (group.parentElement !== document.body) document.body.appendChild(group);
       group.classList.add("is-global-float");
       group.classList.add("is-visible");
-      const vvW = window.innerWidth || document.documentElement.clientWidth || 360;
-      const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-      const gW = group.offsetWidth || 96;
-      const gH = group.offsetHeight || 38;
-      const defX = 12;
-      const defY = Math.max(56, Math.round(vvH - gH - 76));
-      const pos = tac.floatPttPos || { left: defX, top: defY };
-      const safeLeft = Math.min(Math.max(8, pos.left), Math.max(8, vvW - gW - 8));
-      const safeTop = Math.min(Math.max(48, pos.top), Math.max(48, vvH - gH - 64));
-      tac.floatPttPos = { left: safeLeft, top: safeTop };
-      group.style.left = safeLeft + "px";
-      group.style.top = safeTop + "px";
+      const safe = computeSafeFloatingPttPos(group);
+      group.style.left = safe.left + "px";
+      group.style.top = safe.top + "px";
       group.style.right = "auto";
       group.style.bottom = "auto";
-    } else {
-      if (stage && group.parentElement !== stage) stage.appendChild(group);
-      group.classList.remove("is-global-float");
-      group.classList.remove("is-visible");
     }
   }
 
@@ -7135,7 +7247,6 @@
     lastVis: null, lastUnitText: "", lastStreetText: ""
   };
   function updateHud() {
-    disableIncursionCompletely();
     const vis = isMapTabVisible();
     const visChanged = _hudDomCache.lastVis !== vis;
     _hudDomCache.lastVis = vis;
@@ -7345,7 +7456,10 @@
         group.style.left = nx + "px";
         group.style.top = ny + "px";
       });
-      function endPttDrag() { dragging = false; }
+      function endPttDrag() {
+        if (dragging && tac.floatPttPos) saveFloatPttPos(tac.floatPttPos);
+        dragging = false;
+      }
       dragHandle.addEventListener("pointerup", endPttDrag);
       dragHandle.addEventListener("pointercancel", endPttDrag);
     }
@@ -7705,7 +7819,7 @@
     renderOnlineMembersList();
     if (window.AzTac && typeof window.AzTac.renderAllTeamColorSwatches === "function") window.AzTac.renderAllTeamColorSwatches();
     const endBtn = document.getElementById("azEndSessionBtn");
-    if (endBtn) endBtn.style.display = tac.roomCode ? "flex" : "none";
+    if (endBtn) endBtn.style.display = isLocalOnlineInRoom() ? "inline-flex" : "none";
     tac.dockOpen = !tac.dockOpen;
     document.getElementById("azAtakRightDock").classList.toggle("is-open", tac.dockOpen);
     this.classList.toggle("is-active", tac.dockOpen);
@@ -8977,6 +9091,14 @@
       finalizeAndClosePinnedPoll("author");
     }
   });
+  onClick("azPinnedPollDismissBtn", function () {
+    const b = document.getElementById("azPinnedPollBanner");
+    if (b) b.classList.remove("is-open");
+    if (tac.activePinnedPoll) {
+      tac._pinnedDismissedPollId = tac.activePinnedPoll.pollId;
+      tac.activePinnedPoll = null;
+    }
+  });
   onClick("azWaPinnedPollBtn", function () {
     openPinnedComposerModal();
   });
@@ -9050,7 +9172,10 @@
   document.querySelectorAll("[data-quick-msg]").forEach(function (b) {
     b.addEventListener("click", function () {
       const txt = b.getAttribute("data-quick-msg");
-      broadcastPacket({ kind: "msg", text: txt });
+      if (!broadcastPacket({ kind: "msg", text: txt })) {
+        showToast("Conecte-se a uma sala antes de enviar.");
+        return;
+      }
       showToast(`Enviado: ${txt}`);
     });
   });
@@ -9059,7 +9184,10 @@
     const inp = document.getElementById("azSilentMsgInput");
     const txt = (inp.value || "").trim();
     if (!txt) return;
-    broadcastPacket({ kind: "msg", text: txt });
+    if (!broadcastPacket({ kind: "msg", text: txt })) {
+      showToast("Conecte-se a uma sala antes de enviar.");
+      return;
+    }
     inp.value = "";
     showToast(`Enviado: ${txt}`);
   });
@@ -9111,46 +9239,39 @@
     if (tac.isRecordingPtt) stopSelectedPtt();
     closeAllRtcPeers();
     if (tac.roomCode) broadcastPacket({ kind: "leave" });
-    if (tac.ws) { try { tac.ws.close(); } catch (_) {} tac.ws = null; }
+    if (tac.ws) { try { tac.ws._manualClose = true; tac.ws.close(); } catch (_) {} tac.ws = null; }
 
-    const lastPos = tac.myPos;
-    const lastQra = tac.myQra || "OPERADOR";
-    tac.pins.forEach(function (p) { p.markers.forEach(function (i) { i.marker.remove(); }); });
-    tac.pins = [];
-    tac.undoHistory = [];
-    tac.bloodhoundTarget = null;
-    updateBloodhoundVector();
-    clearCircleFromMaps(false);
-    clearRouteFromMaps();
-
-    if (tac.ghostEnabled && lastPos) {
-      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      upsertTacticalPin({
-        id: "ghost_" + tac.myId,
-        type: "ghost",
-        isGhost: true,
-        lastSeenStr: nowStr,
-        label: `[OFF] ${lastQra}`,
-        rawTitle: lastQra,
-        colorHex: "#9CA3AF",
-        lng: lastPos.lng,
-        lat: lastPos.lat
-      }, true);
-    }
+    Object.keys(tac.teammates || {}).forEach(function (uid) {
+      const mate = tac.teammates[uid];
+      if (mate && Array.isArray(mate.markers)) {
+        mate.markers.forEach(function (it) { try { it.marker.remove(); } catch (_) {} });
+      }
+      delete tac.teammates[uid];
+    });
 
     tac.roomCode = "";
     tac.roomPassHash = "";
     tac.roomJoined = false;
-    localStorage.removeItem("az_tac_room");
-    localStorage.removeItem("az_tac_room_passhash");
-    document.getElementById("azRoomCodeInput").value = "";
-    document.getElementById("azLiveNetStatus").textContent = "SESSÃO ENCERRADA";
-    document.getElementById("azLiveNetStatus").style.color = "#EF4444";
+    try {
+      localStorage.removeItem("az_tac_room");
+      localStorage.removeItem("az_tac_room_passhash");
+    } catch (_) {}
+    const rmInp = document.getElementById("azRoomCodeInput");
+    if (rmInp) rmInp.value = "";
+    const stNet = document.getElementById("azLiveNetStatus");
+    if (stNet) {
+      stNet.textContent = "DESCONECTADO DA SALA";
+      stNet.style.color = "#EF4444";
+    }
+    const teamModal = document.getElementById("azTeamCommsModal");
+    if (teamModal) teamModal.classList.remove("is-open");
+    const waModal = document.getElementById("azWhatsappGroupModal");
+    if (waModal) waModal.style.display = "none";
     renderOnlineMembersList();
     if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
     closeDock();
-    showToast("Sessão encerrada.");
+    showToast("Desconectado da sala de equipe. Seus dados locais foram preservados.");
   });
 
   // ================= ROLAGEM LATERAL NA GEOLOCALIZAÇÃO =================
@@ -9362,6 +9483,7 @@
     syncPenDockUi: syncPenDockUi,
     TEAM_PALETTE: TEAM_PALETTE,
     canDrawOnMap: canDrawOnMap,
+    applySatelliteLayer: applySatelliteLayer,
     clearBloodhoundMarker: clearBloodhoundMarker,
     openPinEditorModal: openPinEditorModal,
     saveTerrainTracesToStorage: saveTerrainTracesToStorage,

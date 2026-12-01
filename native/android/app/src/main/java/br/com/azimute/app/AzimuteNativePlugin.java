@@ -24,7 +24,9 @@ import java.util.Locale;
 @CapacitorPlugin(
     name = "AzimuteNative",
     permissions = {
-        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
+        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
+        @Permission(alias = "microphone", strings = { "android.permission.RECORD_AUDIO" }),
+        @Permission(alias = "location", strings = { "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" })
     }
 )
 public class AzimuteNativePlugin extends Plugin {
@@ -35,16 +37,45 @@ public class AzimuteNativePlugin extends Plugin {
             requestPermissionForAlias("notifications", call, "notificationsPermCallback");
             return;
         }
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "locationPermCallback");
+            return;
+        }
         dispatchService(call, AzimuteQthService.ACTION_START);
     }
 
     @PermissionCallback
     private void notificationsPermCallback(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            call.reject("Permissão de notificações necessária para exibir o QTH na tela bloqueada.");
+            return;
+        }
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            requestPermissionForAlias("location", call, "locationPermCallback");
+            return;
+        }
+        dispatchService(call, AzimuteQthService.ACTION_START);
+    }
+
+    @PermissionCallback
+    private void locationPermCallback(PluginCall call) {
+        if (getPermissionState("location") != PermissionState.GRANTED) {
+            call.reject("Permissão de localização necessária para o serviço QTH em segundo plano.");
+            return;
+        }
         dispatchService(call, AzimuteQthService.ACTION_START);
     }
 
     @PluginMethod
     public void updateLockScreenQth(PluginCall call) {
+        if (!AzimuteQthService.isRunning()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("active", false);
+            ret.put("skipped", true);
+            call.resolve(ret);
+            return;
+        }
         dispatchService(call, AzimuteQthService.ACTION_UPDATE);
     }
 
@@ -196,6 +227,13 @@ public class AzimuteNativePlugin extends Plugin {
             startActivityForResult(call, permIntent, "overlayPermCallback");
             return;
         }
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "overlayMicPermCallback");
+            return;
+        }
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setManualPilotOverlayActive(true);
+        }
         dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
     }
 
@@ -203,10 +241,58 @@ public class AzimuteNativePlugin extends Plugin {
     private void overlayPermCallback(PluginCall call, ActivityResult result) {
         if (call == null) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(getContext())) {
-            call.reject("Permissão 'Sobrepor a outros apps' necessária para exibir o HUD sobre o DJI Pilot 2.");
+            call.reject("Permissão 'Sobrepor a outros apps' necessária para exibir o HUD sobre outros aplicativos.");
             return;
         }
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "overlayMicPermCallback");
+            return;
+        }
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setManualPilotOverlayActive(true);
+        }
         dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
+    }
+
+    @PermissionCallback
+    private void overlayMicPermCallback(PluginCall call) {
+        if (call == null) return;
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setManualPilotOverlayActive(true);
+        }
+        dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
+    }
+
+    @PluginMethod
+    public void setOverlaySessionState(PluginCall call) {
+        boolean active = call.getBoolean("active", false);
+        String room = call.getString("roomCode", "");
+        String uid = call.getString("uid", "");
+        String qra = call.getString("qra", "OPERADOR");
+        Double lat = call.hasOption("lat") ? call.getDouble("lat") : null;
+        Double lng = call.hasOption("lng") ? call.getDouble("lng") : null;
+        double dLat = lat != null ? lat.doubleValue() : Double.NaN;
+        double dLng = lng != null ? lng.doubleValue() : Double.NaN;
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setOverlaySessionState(active, room, uid, qra, dLat, dLng);
+        }
+        if (active && AzimuteOverlayService.isRunning()) {
+            try {
+                Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
+                svc.setAction(AzimuteOverlayService.ACTION_UPDATE);
+                svc.putExtra("roomCode", room);
+                svc.putExtra("uid", uid);
+                svc.putExtra("qra", qra);
+                if (!Double.isNaN(dLat) && !Double.isNaN(dLng)) {
+                    svc.putExtra("lat", dLat);
+                    svc.putExtra("lng", dLng);
+                }
+                getContext().startService(svc);
+            } catch (Exception ignored) {}
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -223,6 +309,9 @@ public class AzimuteNativePlugin extends Plugin {
 
     @PluginMethod
     public void stopPilotOverlay(PluginCall call) {
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).setManualPilotOverlayActive(false);
+        }
         try {
             Intent svc = new Intent(getContext(), AzimuteOverlayService.class);
             svc.setAction(AzimuteOverlayService.ACTION_STOP);
@@ -241,6 +330,7 @@ public class AzimuteNativePlugin extends Plugin {
             svc.setAction(action);
             svc.putExtra("roomCode", call.getString("roomCode", ""));
             svc.putExtra("uid", call.getString("uid", ""));
+            svc.putExtra("qra", call.getString("qra", "OPERADOR"));
             svc.putExtra("initialPinsJson", call.getString("initialPinsJson", ""));
             if (call.hasOption("lat") && call.hasOption("lng")) {
                 Double lat = call.getDouble("lat");

@@ -647,4 +647,9 @@
             if (beatCounter) beatCounter.textContent = '0/' + st.targetRatio;
         };
 
+window.azStopAllAphMetronomes = function() {
+    stopRcpMetronomeInternal('adult');
+    stopRcpMetronomeInternal('pediatric');
+};
+
 window.__azAphOfflineLoaded = true;

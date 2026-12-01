@@ -126,7 +126,11 @@
 
   async function verifyOfflinePackages() {
     const shards = global.AzIdb ? await global.AzIdb.getAll("shards") : [];
-    const pmList = global.AzPmtiles && typeof global.AzPmtiles.listPackages === "function" ? global.AzPmtiles.listPackages() : [];
+    const pmList = global.AzPmtiles
+      ? (typeof global.AzPmtiles.listLoaded === "function"
+          ? global.AzPmtiles.listLoaded()
+          : (typeof global.AzPmtiles.listPackages === "function" ? global.AzPmtiles.listPackages() : []))
+      : [];
     const now = Date.now();
     const expiredShards = shards.filter(function (s) {
       return s.validUntil && Number(s.validUntil) < now;
@@ -426,29 +430,57 @@
       origLabel = "gps";
     }
 
+    const knownProfile = (global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function")
+      ? global.AzDeslocamento.findCityProfile(parsed.dest)
+      : null;
+    const forecastDays = Math.min(16, Math.max(3, parsed.durationDays + parsed.dayOffset));
+
     let tripPlan = null;
-    if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function") {
+    let weatherRes = null;
+    let webRes = null;
+
+    if (knownProfile && Number.isFinite(Number(knownProfile.lat)) && Number.isFinite(Number(knownProfile.lon))) {
+      const [planRes, wRes, wbRes] = await Promise.all([
+        (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function")
+          ? global.AzDeslocamento.planTrip({ origin: origLabel, dest: knownProfile.nome || parsed.dest, forceOffline: !online }).catch(function () { return null; })
+          : Promise.resolve(null),
+        (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchWeatherBaseline === "function")
+          ? global.AzNexoCentral.fetchWeatherBaseline(knownProfile.lat, knownProfile.lon, { forecastDays: forecastDays }).catch(function () { return null; })
+          : Promise.resolve({ ok: false, label: "Clima indisponivel offline", dailySummary: "", tomorrowText: "" }),
+        (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchRegionalWebSummary === "function")
+          ? global.AzNexoCentral.fetchRegionalWebSummary(knownProfile.nome || parsed.dest).catch(function () { return null; })
+          : Promise.resolve({ ok: false, summary: "", sourceUrl: "" })
+      ]);
+      if (planRes && planRes.ok && planRes.plan && planRes.plan.value) tripPlan = planRes.plan.value;
+      weatherRes = wRes;
+      webRes = wbRes;
+    } else if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function") {
       try {
         const res = await global.AzDeslocamento.planTrip({ origin: origLabel, dest: parsed.dest, forceOffline: !online });
         if (res && res.ok && res.plan && res.plan.value) tripPlan = res.plan.value;
       } catch (_) {}
     }
 
-    const destObj = (tripPlan && tripPlan.destination) || (global.AzDeslocamento && global.AzDeslocamento.findCityProfile ? global.AzDeslocamento.findCityProfile(parsed.dest) : null) || { nome: parsed.dest, lat: null, lon: null };
+    const destObj = (tripPlan && tripPlan.destination) || knownProfile || { nome: parsed.dest, lat: null, lon: null };
     const destName = destObj.nome || parsed.dest;
-    const cityProfile = (global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function")
+    const cityProfile = knownProfile || ((global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function")
       ? global.AzDeslocamento.findCityProfile(destName)
-      : null;
+      : null);
 
-    const forecastDays = Math.min(16, Math.max(3, parsed.durationDays + parsed.dayOffset));
-    const [weatherRes, webRes] = await Promise.all([
-      (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchWeatherBaseline === "function" && Number.isFinite(Number(destObj.lat)))
-        ? global.AzNexoCentral.fetchWeatherBaseline(destObj.lat, destObj.lon, { forecastDays: forecastDays })
-        : Promise.resolve({ ok: false, label: "Clima indisponivel offline", dailySummary: "", tomorrowText: "" }),
-      (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchRegionalWebSummary === "function")
-        ? global.AzNexoCentral.fetchRegionalWebSummary(destName)
-        : Promise.resolve({ ok: false, summary: "", sourceUrl: "" })
-    ]);
+    if (!weatherRes || !webRes) {
+      const pair = await Promise.all([
+        weatherRes ? Promise.resolve(weatherRes)
+          : ((online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchWeatherBaseline === "function" && Number.isFinite(Number(destObj.lat)))
+              ? global.AzNexoCentral.fetchWeatherBaseline(destObj.lat, destObj.lon, { forecastDays: forecastDays })
+              : Promise.resolve({ ok: false, label: "Clima indisponivel offline", dailySummary: "", tomorrowText: "" })),
+        webRes ? Promise.resolve(webRes)
+          : ((online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchRegionalWebSummary === "function")
+              ? global.AzNexoCentral.fetchRegionalWebSummary(destName)
+              : Promise.resolve({ ok: false, summary: "", sourceUrl: "" }))
+      ]);
+      weatherRes = pair[0];
+      webRes = pair[1];
+    }
 
     const r0 = tripPlan && Array.isArray(tripPlan.routes) && tripPlan.routes[0] ? tripPlan.routes[0] : null;
     const origName = (tripPlan && tripPlan.origin && tripPlan.origin.nome) || "Belo Horizonte";

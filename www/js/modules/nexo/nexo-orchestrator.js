@@ -729,12 +729,13 @@
     syncBrainStatusBadge();
     const feed = doc.getElementById("nexoCentralChatFeed");
     if (!feed) return;
-    feed.innerHTML = "";
     const log = loadConversationLog();
     if (!log.length) {
       const intro = await interpretAndExecute("");
+      feed.innerHTML = "";
       renderResponseCard(intro, feed);
     } else {
+      feed.innerHTML = "";
       log.slice(-10).forEach(function (item) { renderResponseCard(item, feed); });
     }
     feed.scrollTop = feed.scrollHeight;

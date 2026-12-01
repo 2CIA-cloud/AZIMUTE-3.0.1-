@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.11';
+const CACHE_NAME = 'azimute-app-shell-v7.12';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -16,6 +16,9 @@ const ASSETS = [
   './css/base.css',
   './css/layout.css',
   './css/modules.css',
+  './vendor/lucide.min.js',
+  './vendor/maplibre-gl.css',
+  './vendor/maplibre-gl.js',
   './data/shards/unidades-rmbh.json',
   './js/core/az-runtime.js',
   './js/core/az-contracts.js',
@@ -60,7 +63,9 @@ const ASSETS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).catch(() => {}))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(ASSETS.map((asset) => cache.add(asset)))
+    )
   );
 });
 
@@ -156,7 +161,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
+    fetch(event.request)
+      .then((networkResp) => {
+        if (networkResp && networkResp.ok) {
+          const reqUrl = new URL(event.request.url);
+          if (reqUrl.origin === self.location.origin) {
+            const copy = networkResp.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          }
+          return networkResp;
+        }
+        return caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || networkResp);
+      })
+      .catch(() =>
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || new Response('', { status: 504 }))
+      )
   );
 });
 

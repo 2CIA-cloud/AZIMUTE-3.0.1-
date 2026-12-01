@@ -243,10 +243,16 @@ try {
       const b = document.getElementById('azGeoMap')?.getBoundingClientRect();
       return b ? { x: b.left, y: b.top, width: b.width, height: b.height } : null;
     })()`);
+    if (!rect || rect.width < 10 || rect.height < 10) {
+      throw new Error('azGeoMap bounding rect invalid for screenshot: ' + JSON.stringify(rect));
+    }
     const shot = await cdp.send('Page.captureScreenshot', {
       format: 'png',
       clip: { x: rect.x, y: rect.y, width: Math.min(rect.width, 412), height: Math.min(rect.height, 600), scale: 1 }
     });
+    if (!shot?.result?.data) {
+      throw new Error('captureScreenshot failed: ' + JSON.stringify(shot));
+    }
     return evalJs(`(async () => {
       const img = new Image();
       img.src = 'data:image/png;base64,${shot.result.data}';
@@ -266,11 +272,13 @@ try {
     })()`);
   }
 
-  // 1) Boot + Single geolocation watch check
+  // 1) Boot + Single geolocation watch check + Geo drawer starts closed by default
   const boot = await evalJs(`(async () => {
     const lm = document.getElementById('azimuteLoginModal');
     if (lm) lm.style.display = 'none';
     showView('gps');
+    const drawerClosedByDefault = !document.getElementById('azGeoDrawerBody')?.classList.contains('is-open');
+    document.getElementById('azGeoDrawerToggle')?.click();
     for (let i = 0; i < 40; i++) {
       if (window.azGeoMap && typeof window.azGeoMap.loaded === 'function' && window.azGeoMap.loaded()) break;
       await new Promise(r => setTimeout(r, 250));
@@ -283,6 +291,7 @@ try {
     unsubCmd();
     return {
       runtimeVersion: window.AzRuntime?.version,
+      drawerClosedByDefault,
       nexosSnapshotOk: Boolean(window.AzNexosBridge?.getSnapshot()?.camera),
       nexosAdapterOk: window.AzNexosBridge.getAdapter('nexos-host')?.ping?.() === 'pong',
       nexosCommandOk: cmdReceived?.command === 'SYNC_TEST' && cmdReceived?.payload?.ok === true,
@@ -295,6 +304,7 @@ try {
   })()`);
   assert.strictEqual(cdp.exceptions.length, 0, 'Boot runtime exceptions: ' + cdp.exceptions.join(' | '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Boot console errors: ' + cdp.consoleErrors.join(' | '));
+  assert.strictEqual(boot.drawerClosedByDefault, true, 'Expected #azGeoDrawerBody closed by default on showView(gps)');
   assert.strictEqual(boot.geoWatchCount, 1, 'Expected exactly 1 unified navigator.geolocation.watchPosition');
   assert.strictEqual(boot.nexosSnapshotOk, true, 'Expected AzNexosBridge snapshot to include camera');
   assert.strictEqual(boot.nexosAdapterOk && boot.nexosCommandOk, true, 'Expected AzNexosBridge adapter and command bus to work');
@@ -877,6 +887,9 @@ try {
 
     // Map font-guard + Scroll lock prevention + Vehicle GPS cruise dedup checks
     window.showView('gps');
+    if (!document.getElementById('azGeoDrawerBody')?.classList.contains('is-open')) {
+      document.getElementById('azGeoDrawerToggle')?.click();
+    }
     m.setZoom(16.8);
     await new Promise(r => setTimeout(r, 200));
     const houseFont = m.getLayoutProperty('az-housenumber-layer', 'text-font');
@@ -906,6 +919,9 @@ try {
     const verticalScrollWorksOk = document.documentElement.scrollHeight > window.innerHeight ? window.scrollY > 0 : true;
     window.scrollTo(0, 0);
     window.showView('gps');
+    if (!document.getElementById('azGeoDrawerBody')?.classList.contains('is-open')) {
+      document.getElementById('azGeoDrawerToggle')?.click();
+    }
     await new Promise(r => setTimeout(r, 150));
 
     return {
@@ -1045,7 +1061,69 @@ try {
     })
   );
 
-  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, and persists completion without runtime/console errors
+  // 11) Onda 1 Regression: ESPECTRO removed, Dual Session/PTT Rule (disconnected vs connected), Back Nav, Z-index
+  const onda1Check = await evalJs(`(async () => {
+    const espectroRemoved = !document.getElementById('azTerrainModal')
+      && !document.getElementById('azGeoIncursionBtn')
+      && !document.getElementById('azTerrain3dCanvas')
+      && (document.body.innerHTML.match(/2\\. Espectro Eletromagnético &amp; RF|2\\. Espectro Eletromagnético & RF/g) || []).length === 3;
+
+    // Force disconnected state first
+    const tac = window.AzTac.tac;
+    tac.roomCode = '';
+    tac.roomJoined = false;
+    window.AzTac.syncSinglePttMode();
+    if (window.AzTac.renderTeamCommsModal) window.AzTac.renderTeamCommsModal();
+    const pttGroup = document.getElementById('azFloatingPttGroup');
+    const dockPtt = document.getElementById('azPttHoldBtn');
+    const waPtt = document.getElementById('azWaPttBtn');
+    const endBtn = document.getElementById('azEndSessionBtn');
+    const commsLeave = document.getElementById('azCommsLeaveBtn');
+    const disconnectedHiddenOk = !pttGroup.classList.contains('is-visible')
+      && getComputedStyle(pttGroup).display === 'none'
+      && getComputedStyle(dockPtt).display === 'none'
+      && getComputedStyle(waPtt).display === 'none'
+      && getComputedStyle(endBtn).display === 'none'
+      && getComputedStyle(commsLeave).display === 'none';
+
+    // Simulate connected room with 1 operator online (no >= 2 gate!)
+    tac.roomCode = 'OND1TST';
+    tac.roomJoined = true;
+    showView('home');
+    await new Promise(r => setTimeout(r, 120));
+    const pttRectHome = pttGroup.getBoundingClientRect();
+    const connectedHomeFloatOk = pttGroup.classList.contains('is-visible')
+      && pttGroup.classList.contains('is-global-float')
+      && pttRectHome.width >= 44 && pttRectHome.height >= 44
+      && pttRectHome.left >= 0 && pttRectHome.right <= window.innerWidth + 1;
+
+    showView('saude');
+    await new Promise(r => setTimeout(r, 120));
+    const connectedSaudeFloatOk = pttGroup.classList.contains('is-visible') && pttGroup.classList.contains('is-global-float');
+
+    // Back handler test on modal + view
+    window.openGeoConnectivitySubpage();
+    const modalRect = document.querySelector('#geoConnectivitySubpage > div').getBoundingClientRect();
+    const connBackOk = window.azHandleAndroidBack() === true && document.getElementById('geoConnectivitySubpage').classList.contains('hidden');
+    const tabBackOk = window.azHandleAndroidBack() === true && window.azimuteCurrentViewId === 'home';
+
+    // Disconnect while keeping local pins
+    const prevPinCount = tac.pins.length;
+    const origConfirm = window.confirm;
+    let confCall = 0;
+    window.confirm = () => (++confCall === 1);
+    document.getElementById('azEndSessionBtn').click();
+    window.confirm = origConfirm;
+    const afterLeaveHiddenOk = !pttGroup.classList.contains('is-visible')
+      && getComputedStyle(endBtn).display === 'none'
+      && tac.pins.length === prevPinCount;
+
+    return { espectroRemoved, disconnectedHiddenOk, connectedHomeFloatOk, connectedSaudeFloatOk, modalVisible: modalRect.height > 100, connBackOk, tabBackOk, afterLeaveHiddenOk };
+  })()`);
+  assert.strictEqual(onda1Check.espectroRemoved && onda1Check.disconnectedHiddenOk && onda1Check.connectedHomeFloatOk && onda1Check.connectedSaudeFloatOk && onda1Check.modalVisible && onda1Check.connBackOk && onda1Check.tabBackOk && onda1Check.afterLeaveHiddenOk, true, 'Onda 1 E2E checks failed: ' + JSON.stringify(onda1Check));
+
+  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });
   let simReady = false;
   for (let i = 0; i < 30; i++) {
@@ -1060,16 +1138,18 @@ try {
     return {
       deltaAlt: window.AzSimulator.state.alt - startAlt,
       deltaZ: window.AzSimulator.state.z - startZ,
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
       log: window.AzSimulator.persistCompletion()
     };
   })()`);
   assert(simUsbCheck.deltaAlt > 5 && simUsbCheck.deltaZ > 5, 'USB Mode 2 axes failed to drive simulator: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.overflowX <= 1, 'Simulator overflowed portrait viewport: ' + JSON.stringify(simUsbCheck));
   assert.strictEqual(simUsbCheck.log.mode, 'M3E-SIM');
 
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();

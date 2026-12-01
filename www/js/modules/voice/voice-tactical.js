@@ -1140,6 +1140,7 @@
     syncVoiceCloneUi();
   }
 
+  global._azSyncStealthUi = syncStealthUi;
   global.AzVoiceJarvis = jarvisController;
   global.azSpeakTacticalText = speakReceivedTacticalText;
   global.AzVoiceTactical = {

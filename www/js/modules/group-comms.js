@@ -47,14 +47,15 @@
                     { box: 'rpasFleetSelectorExpandableBody', close: () => window.toggleRpasFleetSelectorBox && window.toggleRpasFleetSelectorBox(false) },
                     { box: 'rpasFlightParamsExpandableBody', close: () => window.toggleRpasFlightParamsBox && window.toggleRpasFlightParamsBox(false) },
                     { box: 'rpasChecklistExpandableBody', close: () => window.toggleRpasChecklistBox && window.toggleRpasChecklistBox(false) },
+                    { box: 'rpasDjiM3eExpandableBody', close: () => window.toggleRpasDjiM3eBox && window.toggleRpasDjiM3eBox(false) },
                     { box: 'rpasPilotMaterialsExpandableBody', close: () => window.toggleRpasPilotMaterialsBox && window.toggleRpasPilotMaterialsBox(false) }
                 ],
                 // 5. Aba Funções / Apoio
                 [
                     { box: 'boxApoioCat-abordagem', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('abordagem', false) },
+                    { box: 'boxApoioCat-registro', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('registro', false) },
                     { box: 'boxApoioCat-gestao', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('gestao', false) },
-                    { box: 'boxApoioCat-transito', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('transito', false) },
-                    { box: 'boxApoioCat-manutencao', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('manutencao', false) }
+                    { box: 'boxApoioCat-viaturas', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('viaturas', false) }
                 ],
                 // 6. Tela Início (Painéis retráteis)
                 [
@@ -554,7 +555,11 @@ carregarUnidades1RPM();
       payload.lat = tac.myPos.lat;
       payload.lng = tac.myPos.lng;
     }
-    broadcastPacket(payload);
+    const sent = broadcastPacket(payload);
+    if (!sent) {
+      showToast("Conecte-se à sala antes de enviar.");
+      return;
+    }
     appendWaChatMessage({ uid: tac.myId, qra: tac.myQra || "VOCÊ", colorId: tac.myColorId, text: txt, lat: payload.lat, lng: payload.lng, ts: Date.now() });
     if (inp && customText === undefined) inp.value = "";
   }
@@ -605,7 +610,11 @@ carregarUnidades1RPM();
     if (!_waPendingPhotoDataUrl) return;
     if (!tac.roomCode) { showToast("Entre na sala antes de enviar foto."); return; }
     const cap = (document.getElementById("azWaMsgInput")?.value || "").trim();
-    broadcastPacket({ kind: "photo_msg", dataUrl: _waPendingPhotoDataUrl, text: cap || "Registro fotográfico", colorId: tac.myColorId });
+    const sent = broadcastPacket({ kind: "photo_msg", dataUrl: _waPendingPhotoDataUrl, text: cap || "Registro fotográfico", colorId: tac.myColorId });
+    if (!sent) {
+      showToast("Conecte-se à sala antes de enviar foto.");
+      return;
+    }
     appendWaChatMessage({ uid: tac.myId, qra: tac.myQra || "VOCÊ", colorId: tac.myColorId, text: cap || "Registro fotográfico", dataUrl: _waPendingPhotoDataUrl, ts: Date.now() });
     _waPendingPhotoDataUrl = null;
     const pvBar = document.getElementById("azWaPhotoPreviewBar");
@@ -886,6 +895,10 @@ carregarUnidades1RPM();
       muteBtn.textContent = tac.audioMuted ? "ÁUDIO MUDO" : "ÁUDIO ATIVO";
       muteBtn.style.color = tac.audioMuted ? "#EF4444" : "#4ADE80";
     }
+    ["azCommsLeaveBtn", "azCommsMuteBtn", "azCommsEnlaceBtn", "azCommsOpenGroupBtn", "azCommsPinnedPollBtn"].forEach(function (cid) {
+      const el = document.getElementById(cid);
+      if (el) el.style.display = online ? "" : "none";
+    });
     if (roster) {
       const mates = Object.values(tac.teammates || {});
       if (mates.length === 0) {
@@ -961,9 +974,20 @@ carregarUnidades1RPM();
     runEnlaceTest();
   });
   onClick("azCommsOpenGroupBtn", function () {
-    document.getElementById("azTeamCommsModal").classList.remove("is-open");
+    const teamModal = document.getElementById("azTeamCommsModal");
+    if (teamModal) teamModal.classList.remove("is-open");
+    const waModal = document.getElementById("azWhatsappGroupModal");
+    if (!waModal) return;
+    const qraInp = document.getElementById("azWaQraInput");
+    const roomInp = document.getElementById("azWaRoomInput");
+    if (qraInp) qraInp.value = tac.myQra || "";
+    if (roomInp) roomInp.value = tac.roomCode || "";
     if (typeof syncWaGroupHeaderAndMembers === "function") syncWaGroupHeaderAndMembers();
-    document.getElementById("azWhatsappGroupModal").classList.add("is-open");
+    waModal.classList.remove("is-halfscreen");
+    const toggleBtn = document.getElementById("azWaToggleFullBtn");
+    if (toggleBtn) toggleBtn.textContent = "MEIA TELA";
+    waModal.style.display = "flex";
+    if (typeof syncSinglePttMode === "function") syncSinglePttMode();
   });
   onClick("azCommsPinnedPollBtn", function () {
     document.getElementById("azTeamCommsModal").classList.remove("is-open");
@@ -986,6 +1010,7 @@ carregarUnidades1RPM();
   if (tac.roomCode && tac.myQra) connectLiveRoom();
   scanAndCaptureExistingMaps();
   updateHud();
+  if (typeof syncSinglePttMode === "function") syncSinglePttMode();
   monitorGps();
   setInterval(function () {
     if (typeof document !== "undefined" && document.hidden) return;

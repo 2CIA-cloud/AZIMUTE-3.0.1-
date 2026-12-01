@@ -225,7 +225,7 @@
     const data = shard && shard.data ? shard.data : {};
     const candidates = []
       .concat((data.hospitals || []).map(function (h) { return { kind: "Hospital", nome: h.nome, lat: h.lat, lon: h.lon }; }))
-      .concat((data.unidades || []).map(function (u) { return { kind: "Unidade", nome: u.nome, lat: u.lat, lon: u.lon }; }));
+      .concat((data.units || data.unidades || []).map(function (u) { return { kind: "Unidade", nome: u.nome, lat: u.lat, lon: u.lon }; }));
     if (!candidates.length) return pts;
 
     const sampleIdx = [0, Math.floor(coords.length / 2), coords.length - 1];
@@ -252,9 +252,10 @@
     const orig = cfg.originCoords
       ? { nome: cfg.origin || "Origem", lat: Number(cfg.originCoords.lat), lon: Number(cfg.originCoords.lon), source: "custom" }
       : await resolvePlace(cfg.origin || "gps");
+    const rawDest = cfg.dest || cfg.destination || "";
     const dest = cfg.destCoords
-      ? { nome: cfg.dest || "Destino", lat: Number(cfg.destCoords.lat), lon: Number(cfg.destCoords.lon), source: "custom" }
-      : await resolvePlace(cfg.dest || "");
+      ? { nome: rawDest || "Destino", lat: Number(cfg.destCoords.lat), lon: Number(cfg.destCoords.lon), source: "custom" }
+      : await resolvePlace(rawDest);
 
     if (!orig || !dest || !Number.isFinite(orig.lat) || !Number.isFinite(dest.lat)) {
       return { ok: false, error: "Informe origem e destino validos (ex.: Belo Horizonte e Juiz de Fora)." };
@@ -271,7 +272,7 @@
     if (typeof fetch === "function" && (typeof navigator === "undefined" || navigator.onLine !== false) && !cfg.forceOffline) {
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, 8000);
+        const timer = setTimeout(function () { ctrl.abort(); }, 4500);
         const url = "https://router.project-osrm.org/route/v1/driving/" +
           orig.lon + "," + orig.lat + ";" + dest.lon + "," + dest.lat +
           "?overview=full&geometries=geojson&alternatives=true&steps=false";

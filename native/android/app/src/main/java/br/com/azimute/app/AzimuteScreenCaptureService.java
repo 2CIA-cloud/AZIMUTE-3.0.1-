@@ -73,7 +73,8 @@ public class AzimuteScreenCaptureService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_STOP;
         if (ACTION_STOP.equals(action)) {
-            teardownCapture(true);
+            frameListener = null;
+            teardownCapture(false, true);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -94,12 +95,12 @@ public class AzimuteScreenCaptureService extends Service {
         minIntervalMs = Math.max(65L, 1000L / Math.max(2, Math.min(15, reqFps)));
 
         if (resultCode != Activity.RESULT_OK || dataIntent == null) {
-            teardownCapture(true);
+            teardownCapture(false, true);
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        teardownCapture(false);
+        teardownCapture(false, false);
         startProjection(resultCode, dataIntent, Math.max(320, Math.min(720, reqMaxW)));
         return START_NOT_STICKY;
     }
@@ -141,7 +142,7 @@ public class AzimuteScreenCaptureService extends Service {
         projectionCallback = new MediaProjection.Callback() {
             @Override
             public void onStop() {
-                teardownCapture(true);
+                teardownCapture(true, true);
                 stopSelf();
             }
         };
@@ -203,7 +204,7 @@ public class AzimuteScreenCaptureService extends Service {
         running = true;
     }
 
-    private void teardownCapture(boolean notifyStop) {
+    private void teardownCapture(boolean notifyStop, boolean stopFgs) {
         running = false;
         if (virtualDisplay != null) {
             try { virtualDisplay.release(); } catch (Exception ignored) {}
@@ -226,19 +227,23 @@ public class AzimuteScreenCaptureService extends Service {
             captureThread = null;
             captureHandler = null;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE);
-        } else {
-            stopForeground(true);
+        if (stopFgs) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE);
+            } else {
+                stopForeground(true);
+            }
         }
-        if (notifyStop && frameListener != null) {
-            try { frameListener.onStopped(); } catch (Exception ignored) {}
+        FrameListener l = frameListener;
+        if (notifyStop && l != null) {
+            try { l.onStopped(); } catch (Exception ignored) {}
         }
+        if (stopFgs) frameListener = null;
     }
 
     @Override
     public void onDestroy() {
-        teardownCapture(false);
+        teardownCapture(false, true);
         super.onDestroy();
     }
 

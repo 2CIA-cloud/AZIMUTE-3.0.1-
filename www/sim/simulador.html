@@ -84,6 +84,29 @@
       width: 8px; height: 8px; border-radius: 50%; background: var(--gold);
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     }
+    @media (max-width: 600px) {
+      .sim-hud-top { padding: 6px 8px; gap: 6px; }
+      .sim-telemetry { gap: 4px; font-size: 10.5px; }
+      .sim-pill, .sim-usb-pill { padding: 3px 6px; }
+      .sim-actions { width: 100%; justify-content: space-between; gap: 5px; }
+      .sim-actions .sim-btn { min-height: 36px; padding: 0 8px; font-size: 10px; flex: 1; justify-content: center; }
+      .sim-controls-bottom {
+        left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom, 10px));
+        flex-wrap: wrap; align-items: stretch; gap: 6px;
+      }
+      .sim-center-readout {
+        order: -1; width: 100%; min-width: 0; padding: 6px 10px;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      }
+      .sim-sticks-box { margin-top: 0; }
+      #simLrfBtn { width: auto; margin-top: 0; min-height: 36px; padding: 0 10px; font-size: 10.5px; }
+      .sim-pad {
+        flex: 1 1 calc(50% - 4px); max-width: calc(50% - 3px);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: 5px; gap: 4px;
+      }
+      .sim-pad button { min-width: 0; min-height: 40px; font-size: 10.5px; }
+    }
     @media (prefers-reduced-motion: reduce) {
       * { transition-duration: 0.01ms !important; }
     }

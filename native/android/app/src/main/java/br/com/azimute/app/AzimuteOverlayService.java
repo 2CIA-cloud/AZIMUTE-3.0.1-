@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -17,6 +18,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.AudioTrack;
+import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -25,12 +31,14 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import java.io.ByteArrayOutputStream;
@@ -39,10 +47,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import javax.crypto.Cipher;
@@ -86,19 +97,33 @@ public class AzimuteOverlayService extends Service {
     private TextView statusBadgeView;
     private TextView collapseBtnView;
     private TextView targetsTextView;
+    private TextView rxSpeakerBadgeView;
+    private TextView pttBtnView;
     private boolean collapsed = false;
 
     private String roomCode = "";
     private String selfUid = "";
+    private String selfQra = "OPERADOR";
     private double myLat = Double.NaN;
     private double myLng = Double.NaN;
     private String lastAlertLine = "Aguardando marcadores da equipe...";
+    private String activeSpeakerQra = "";
     private String linkStatus = "CONECTANDO";
 
     private volatile boolean workerStop = false;
     private Thread mqttThread;
     private SSLSocket activeSocket;
+    private volatile OutputStream activeOut;
+    private final Object mqttOutLock = new Object();
     private SecretKeySpec aesRoomKey;
+    private final SecureRandom secureRandom = new SecureRandom();
+    private volatile AudioTrack rxAudioTrack;
+    private volatile boolean pttRecording = false;
+    private Thread pttRecordThread;
+    private final Runnable clearSpeakerRunnable = () -> {
+        activeSpeakerQra = "";
+        refreshOverlayUi();
+    };
 
     private LocationManager locationManager;
     private LocationListener locationListener;
@@ -119,11 +144,7 @@ public class AzimuteOverlayService extends Service {
 
         ensureChannel();
         Notification notif = buildNotification();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(NOTIF_ID, notif);
-        }
+        startOverlayForeground(notif, false);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             teardown();
@@ -142,6 +163,8 @@ public class AzimuteOverlayService extends Service {
             }
             String nextUid = intent.getStringExtra("uid");
             if (nextUid != null && !nextUid.trim().isEmpty()) selfUid = nextUid.trim();
+            String nextQra = intent.getStringExtra("qra");
+            if (nextQra != null && !nextQra.trim().isEmpty()) selfQra = nextQra.trim().toUpperCase(Locale.US);
             double inLat = intent.getDoubleExtra("lat", Double.NaN);
             double inLng = intent.getDoubleExtra("lng", Double.NaN);
             if (!Double.isNaN(inLat) && !Double.isNaN(inLng)) {
@@ -176,6 +199,40 @@ public class AzimuteOverlayService extends Service {
         return START_STICKY;
     }
 
+    private void startOverlayForeground(Notification notif, boolean requireMic) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            int fgsTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            boolean hasLoc = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            if (hasLoc) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+            if (requireMic && hasMic) fgsTypes |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            startForeground(NOTIF_ID, notif, fgsTypes);
+        } else {
+            startForeground(NOTIF_ID, notif);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        clampOverlayIntoScreen();
+    }
+
+    private void clampOverlayIntoScreen() {
+        if (rootView == null || windowManager == null || layoutParams == null) return;
+        try {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            int w = rootView.getWidth() > 0 ? rootView.getWidth() : layoutParams.width;
+            int h = rootView.getHeight() > 0 ? rootView.getHeight() : dp(160);
+            int maxX = Math.max(0, dm.widthPixels - Math.max(dp(120), w));
+            int maxY = Math.max(0, dm.heightPixels - Math.max(dp(80), h));
+            layoutParams.x = Math.min(Math.max(0, layoutParams.x), maxX);
+            layoutParams.y = Math.min(Math.max(dp(16), layoutParams.y), maxY);
+            windowManager.updateViewLayout(rootView, layoutParams);
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public void onDestroy() {
         teardown();
@@ -184,9 +241,12 @@ public class AzimuteOverlayService extends Service {
 
     private void teardown() {
         running = false;
+        stopNativeOverlayPtt();
+        releaseRxAudioTrack();
         stopMqttWorker();
         stopLocationUpdates();
         removeOverlayView();
+        mainHandler.removeCallbacks(clearSpeakerRunnable);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } else {
@@ -311,13 +371,52 @@ public class AzimuteOverlayService extends Service {
         targetsTextView.setTypeface(Typeface.MONOSPACE);
         targetsTextView.setLineSpacing(dp(2), 1.05f);
 
+        rxSpeakerBadgeView = new TextView(this);
+        rxSpeakerBadgeView.setTextColor(Color.parseColor("#4ADE80"));
+        rxSpeakerBadgeView.setTextSize(9.5f);
+        rxSpeakerBadgeView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        rxSpeakerBadgeView.setPadding(0, dp(3), 0, 0);
+        rxSpeakerBadgeView.setVisibility(View.GONE);
+
+        pttBtnView = new TextView(this);
+        pttBtnView.setText("SEGURAR P/ FALAR (PTT)");
+        pttBtnView.setTextColor(Color.parseColor("#C5A869"));
+        pttBtnView.setTextSize(10.5f);
+        pttBtnView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        pttBtnView.setGravity(Gravity.CENTER);
+        pttBtnView.setMinHeight(dp(44));
+        pttBtnView.setPadding(dp(8), dp(8), dp(8), dp(8));
+        GradientDrawable pttBg = new GradientDrawable();
+        pttBg.setColor(Color.parseColor("#161616"));
+        pttBg.setStroke(dp(1), Color.parseColor("#C5A869"));
+        pttBg.setCornerRadius(dp(6));
+        pttBtnView.setBackground(pttBg);
+        LinearLayout.LayoutParams pttLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pttLp.topMargin = dp(6);
+        pttBtnView.setLayoutParams(pttLp);
+        pttBtnView.setOnTouchListener((v, ev) -> {
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    startNativeOverlayPtt();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    stopNativeOverlayPtt();
+                    return true;
+            }
+            return false;
+        });
+
         TextView openAppBtn = new TextView(this);
-        openAppBtn.setText("ABRIR MAPA AZIMUTE");
+        openAppBtn.setText("ABRIR AZIMUTE");
         openAppBtn.setTextColor(Color.parseColor("#010101"));
-        openAppBtn.setTextSize(9.5f);
+        openAppBtn.setTextSize(10f);
         openAppBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         openAppBtn.setGravity(Gravity.CENTER);
-        openAppBtn.setPadding(dp(6), dp(5), dp(6), dp(5));
+        openAppBtn.setMinHeight(dp(44));
+        openAppBtn.setPadding(dp(6), dp(7), dp(6), dp(7));
         GradientDrawable btnBg = new GradientDrawable();
         btnBg.setColor(Color.parseColor("#C5A869"));
         btnBg.setCornerRadius(dp(6));
@@ -325,7 +424,7 @@ public class AzimuteOverlayService extends Service {
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        btnLp.topMargin = dp(6);
+        btnLp.topMargin = dp(5);
         openAppBtn.setLayoutParams(btnLp);
         openAppBtn.setOnClickListener(v -> {
             Intent openIntent = new Intent(this, MainActivity.class);
@@ -334,6 +433,8 @@ public class AzimuteOverlayService extends Service {
         });
 
         bodyLayout.addView(targetsTextView);
+        bodyLayout.addView(rxSpeakerBadgeView);
+        bodyLayout.addView(pttBtnView);
         bodyLayout.addView(openAppBtn);
 
         rootView.addView(header);
@@ -387,6 +488,32 @@ public class AzimuteOverlayService extends Service {
                 }
                 targetsTextView.setText(sb.toString());
             }
+            if (rxSpeakerBadgeView != null) {
+                if (activeSpeakerQra != null && !activeSpeakerQra.isEmpty()) {
+                    rxSpeakerBadgeView.setText("RX VOZ: " + activeSpeakerQra);
+                    rxSpeakerBadgeView.setVisibility(View.VISIBLE);
+                } else {
+                    rxSpeakerBadgeView.setVisibility(View.GONE);
+                }
+            }
+            if (pttBtnView != null) {
+                GradientDrawable bg = (GradientDrawable) pttBtnView.getBackground();
+                if (pttRecording) {
+                    pttBtnView.setText("NO AR • SOLTE P/ PARAR");
+                    pttBtnView.setTextColor(Color.parseColor("#010101"));
+                    if (bg != null) {
+                        bg.setColor(Color.parseColor("#EF4444"));
+                        bg.setStroke(dp(1), Color.parseColor("#FCA5A5"));
+                    }
+                } else {
+                    pttBtnView.setText("SEGURAR P/ FALAR (PTT)");
+                    pttBtnView.setTextColor(Color.parseColor("#C5A869"));
+                    if (bg != null) {
+                        bg.setColor(Color.parseColor("#161616"));
+                        bg.setStroke(dp(1), Color.parseColor("#C5A869"));
+                    }
+                }
+            }
         });
     }
 
@@ -426,41 +553,54 @@ public class AzimuteOverlayService extends Service {
 
                 sock = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
                 sock.connect(new InetSocketAddress("broker.emqx.io", 8883), 8000);
-                sock.setSoTimeout(35000);
+                sock.setSoTimeout(18000);
                 sock.startHandshake();
                 activeSocket = sock;
 
                 OutputStream out = sock.getOutputStream();
                 InputStream in = sock.getInputStream();
+                activeOut = out;
 
                 String clientId = "az_ovl_" + Long.toHexString(System.currentTimeMillis() & 0xfffffL);
                 sendMqttConnect(out, clientId);
                 readMqttPacket(in); // CONNACK
 
-                String topic = "azimute/pmmg/turno/" + roomTopicHash(roomCode);
-                sendMqttSubscribe(out, topic);
+                String hash = roomTopicHash(roomCode);
+                sendMqttSubscribe(out, "azimute/pmmg/turno/" + hash, 1);
+                sendMqttSubscribe(out, "azimute/pmmg/pcm/" + hash, 2);
 
                 linkStatus = "ONLINE";
                 backoffMs = 2500;
                 refreshOverlayUi();
 
                 long lastPing = System.currentTimeMillis();
+                long lastRx = System.currentTimeMillis();
                 while (!workerStop && !sock.isClosed()) {
                     long now = System.currentTimeMillis();
-                    if (now - lastPing > 22000) {
-                        out.write(new byte[]{(byte) 0xC0, 0x00});
-                        out.flush();
+                    if (now - lastPing >= 18000L) {
+                        synchronized (mqttOutLock) {
+                            out.write(new byte[]{(byte) 0xC0, 0x00});
+                            out.flush();
+                        }
                         lastPing = now;
                     }
-                    MqttFrame frame = readMqttPacket(in);
-                    if ((frame.type & 0xf0) == 0x30) {
-                        handleIncomingMqttPublish(frame.type, frame.payload);
+                    try {
+                        MqttFrame frame = readMqttPacket(in);
+                        lastRx = System.currentTimeMillis();
+                        if ((frame.type & 0xf0) == 0x30) {
+                            handleIncomingMqttPublish(frame.type, frame.payload);
+                        }
+                    } catch (SocketTimeoutException timeoutEx) {
+                        if (System.currentTimeMillis() - lastRx > 45000L) {
+                            throw timeoutEx;
+                        }
                     }
                 }
             } catch (Exception ignored) {
                 linkStatus = "RECON";
                 refreshOverlayUi();
             } finally {
+                activeOut = null;
                 if (sock != null) {
                     try { sock.close(); } catch (Exception ignored) {}
                 }
@@ -494,15 +634,31 @@ public class AzimuteOverlayService extends Service {
         writeVarHeaderPacket(out, 0x10, body);
     }
 
-    private void sendMqttSubscribe(OutputStream out, String topic) throws IOException {
+    private void sendMqttSubscribe(OutputStream out, String topic, int packetId) throws IOException {
         byte[] tb = topic.getBytes(StandardCharsets.UTF_8);
         ByteArrayOutputStream p = new ByteArrayOutputStream();
-        p.write(0x00); p.write(0x01); // Packet ID
+        p.write((packetId >> 8) & 0xff); p.write(packetId & 0xff); // Packet ID
         p.write((tb.length >> 8) & 0xff);
         p.write(tb.length & 0xff);
         p.write(tb);
         p.write(0x00); // QoS 0
-        writeVarHeaderPacket(out, 0x82, p.toByteArray());
+        synchronized (mqttOutLock) {
+            writeVarHeaderPacket(out, 0x82, p.toByteArray());
+        }
+    }
+
+    private void publishBinaryMqtt(String topic, byte[] wirePayload) throws IOException {
+        OutputStream out = activeOut;
+        if (out == null || wirePayload == null) return;
+        byte[] tb = topic.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream body = new ByteArrayOutputStream(2 + tb.length + wirePayload.length);
+        body.write((tb.length >> 8) & 0xff);
+        body.write(tb.length & 0xff);
+        body.write(tb);
+        body.write(wirePayload);
+        synchronized (mqttOutLock) {
+            writeVarHeaderPacket(out, 0x30, body.toByteArray());
+        }
     }
 
     private void writeVarHeaderPacket(OutputStream out, int headerByte, byte[] body) throws IOException {
@@ -548,14 +704,162 @@ public class AzimuteOverlayService extends Service {
         int idx = 2 + tLen;
         if (idx > body.length) return;
         String topic = new String(body, 2, tLen, StandardCharsets.UTF_8);
-        if (topic.contains("/pcm/")) return; // Ignore ephemeral binary audio
         if ((headerFlags & 0x06) > 0) idx += 2;
         if (idx >= body.length) return;
+        if (topic.contains("/pcm/")) {
+            byte[] wirePcm = Arrays.copyOfRange(body, idx, body.length);
+            handleIncomingPcm(wirePcm);
+            return;
+        }
 
         String rawToken = new String(body, idx, body.length - idx, StandardCharsets.UTF_8);
         String jsonStr = decryptToken(rawToken);
         if (jsonStr == null) return;
         parseAndUpdateTacticalState(jsonStr);
+    }
+
+    private void handleIncomingPcm(byte[] wireBytes) {
+        if (wireBytes == null || wireBytes.length <= 34) return;
+        byte[] plain = wireBytes;
+        if (wireBytes.length >= 18 && wireBytes[0] == 'A' && wireBytes[1] == 'Z' && wireBytes[2] == '1') {
+            if (aesRoomKey == null) return;
+            try {
+                Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(Cipher.DECRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, wireBytes, 3, 12));
+                plain = c.doFinal(wireBytes, 15, wireBytes.length - 15);
+            } catch (Exception ignored) {
+                return;
+            }
+        }
+        if (plain == null || plain.length <= 34) return;
+        String senderUid = parseFixedHeaderStr(plain, 0, 16);
+        if (senderUid.isEmpty() || senderUid.equals(selfUid)) return;
+        String senderQra = parseFixedHeaderStr(plain, 16, 16);
+        if (senderQra.isEmpty()) senderQra = "EQUIPE";
+        int pcmLen = (plain.length - 32) & ~1;
+        if (pcmLen <= 0) return;
+        playRxPcmChunk(plain, 32, pcmLen, senderQra);
+    }
+
+    private static String parseFixedHeaderStr(byte[] buf, int offset, int maxLen) {
+        int end = offset;
+        int limit = Math.min(buf.length, offset + maxLen);
+        while (end < limit && buf[end] != 0) end++;
+        return new String(buf, offset, end - offset, StandardCharsets.UTF_8).trim();
+    }
+
+    private byte[] buildEncryptedPcmFrame(byte[] pcmBytes, int pcmLen) {
+        byte[] plain = new byte[32 + pcmLen];
+        byte[] u = (selfUid == null ? "" : selfUid).getBytes(StandardCharsets.UTF_8);
+        byte[] q = (selfQra == null ? "OPERADOR" : selfQra).getBytes(StandardCharsets.UTF_8);
+        System.arraycopy(u, 0, plain, 0, Math.min(16, u.length));
+        System.arraycopy(q, 0, plain, 16, Math.min(16, q.length));
+        System.arraycopy(pcmBytes, 0, plain, 32, pcmLen);
+        if (aesRoomKey == null) return plain;
+        try {
+            byte[] iv = new byte[12];
+            secureRandom.nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, iv));
+            byte[] ct = c.doFinal(plain);
+            byte[] out = new byte[15 + ct.length];
+            out[0] = 'A'; out[1] = 'Z'; out[2] = '1';
+            System.arraycopy(iv, 0, out, 3, 12);
+            System.arraycopy(ct, 0, out, 15, ct.length);
+            return out;
+        } catch (Exception ignored) {
+            return plain;
+        }
+    }
+
+    private synchronized void playRxPcmChunk(byte[] buf, int offset, int len, String qra) {
+        try {
+            if (rxAudioTrack == null) {
+                int minBuf = AudioTrack.getMinBufferSize(16000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                int trackBuf = Math.max(minBuf * 2, 12800);
+                rxAudioTrack = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(16000)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                    .setBufferSizeInBytes(trackBuf)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+                rxAudioTrack.play();
+            }
+            rxAudioTrack.write(buf, offset, len);
+            activeSpeakerQra = qra;
+            mainHandler.removeCallbacks(clearSpeakerRunnable);
+            mainHandler.postDelayed(clearSpeakerRunnable, 750);
+            refreshOverlayUi();
+        } catch (Exception ignored) {}
+    }
+
+    private synchronized void releaseRxAudioTrack() {
+        if (rxAudioTrack != null) {
+            try { rxAudioTrack.stop(); } catch (Exception ignored) {}
+            try { rxAudioTrack.release(); } catch (Exception ignored) {}
+            rxAudioTrack = null;
+        }
+    }
+
+    private void startNativeOverlayPtt() {
+        if (pttRecording) return;
+        if (roomCode == null || roomCode.isEmpty()) {
+            mainHandler.post(() -> Toast.makeText(this, "Conecte-se a uma sala tática antes.", Toast.LENGTH_SHORT).show());
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            mainHandler.post(() -> Toast.makeText(this, "Autorize o microfone no AZIMUTE para transmitir PTT.", Toast.LENGTH_SHORT).show());
+            return;
+        }
+        startOverlayForeground(buildNotification(), true);
+        pttRecording = true;
+        refreshOverlayUi();
+        pttRecordThread = new Thread(() -> {
+            AudioRecord rec = null;
+            try {
+                int minBuf = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                int chunkSize = 6400; // 200ms a 16kHz Int16 mono
+                int bufSize = Math.max(minBuf * 2, chunkSize * 2);
+                rec = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) return;
+                rec.startRecording();
+                byte[] pcm = new byte[chunkSize];
+                String pcmTopic = "azimute/pmmg/pcm/" + roomTopicHash(roomCode);
+                while (pttRecording && running && !workerStop) {
+                    int n = rec.read(pcm, 0, pcm.length);
+                    if (n > 32) {
+                        int aligned = n & ~1;
+                        byte[] wire = buildEncryptedPcmFrame(pcm, aligned);
+                        try { publishBinaryMqtt(pcmTopic, wire); } catch (Exception ignored) {}
+                    }
+                }
+            } catch (SecurityException | IllegalArgumentException ignored) {
+            } finally {
+                if (rec != null) {
+                    try { rec.stop(); } catch (Exception ignored) {}
+                    try { rec.release(); } catch (Exception ignored) {}
+                }
+                pttRecording = false;
+                refreshOverlayUi();
+            }
+        }, "AzimuteOverlayPttTx");
+        pttRecordThread.start();
+    }
+
+    private void stopNativeOverlayPtt() {
+        pttRecording = false;
+        if (pttRecordThread != null) {
+            try { pttRecordThread.interrupt(); } catch (Exception ignored) {}
+            pttRecordThread = null;
+        }
+        refreshOverlayUi();
     }
 
     /* -------------------- Criptografia Idêntica ao AzCrypto JS -------------------- */

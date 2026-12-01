@@ -564,6 +564,28 @@
     return { ok: true, native: false };
   }
 
+  let _lastOverlayStateSig = "";
+  async function setOverlaySessionState(opts) {
+    const cfg = opts || {};
+    const active = Boolean(cfg.active && cfg.roomCode);
+    const sig = active ? `${cfg.roomCode}|${cfg.uid || ""}|${cfg.qra || ""}` : "off";
+    if (sig === _lastOverlayStateSig) return;
+    _lastOverlayStateSig = sig;
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.setOverlaySessionState === "function") {
+      try {
+        await plugin.setOverlaySessionState({
+          active: active,
+          roomCode: String(cfg.roomCode || ""),
+          uid: String(cfg.uid || ""),
+          qra: String(cfg.qra || ""),
+          lat: Number.isFinite(Number(cfg.lat)) ? Number(cfg.lat) : undefined,
+          lng: Number.isFinite(Number(cfg.lng)) ? Number(cfg.lng) : undefined
+        });
+      } catch (_) {}
+    }
+  }
+
   function flushPendingSimLog() {
     if (!rt || !rt.events) return null;
     try {
@@ -679,6 +701,7 @@
       startPilotOverlay: startPilotOverlay,
       updatePilotOverlayPosition: updatePilotOverlayPosition,
       stopPilotOverlay: stopPilotOverlay,
+      setOverlaySessionState: setOverlaySessionState,
       isPilotOverlayActive: function () { return pilotOverlayActive; },
       setImmersiveFullscreen: setImmersiveFullscreen,
       getImmersiveFullscreenPref: getImmersiveFullscreenPref,

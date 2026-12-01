@@ -1881,6 +1881,12 @@
     const ret = document.getElementById("azDroneReticle");
     const sticks = document.getElementById("azDroneSticksLayer");
     const dType = tac.droneType || "tatico";
+    if (tac.droneMode) {
+      ["azDroneHudBar", "azDroneReticle", "azDroneSticksLayer", "azGeoSearchReconBtn", "azDroneCenterFab"].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && el.style.display === "none") el.style.display = "";
+      });
+    }
     if (bar) {
       bar.classList.toggle("is-open", Boolean(tac.droneMode));
       if (!tac.droneMode) {
@@ -2133,11 +2139,22 @@
     if (flyBanner) flyBanner.classList.remove("is-open");
     const pulsePill = document.getElementById("azReconPulsePill");
     if (pulsePill) pulsePill.classList.remove("is-open");
+    const orbitPill = document.getElementById("azOrbitActivePill");
+    if (orbitPill) {
+      orbitPill.classList.remove("is-open");
+      orbitPill.style.display = "none";
+    }
     const bar = document.getElementById("azDroneHudBar");
     if (bar) {
       bar.classList.remove("is-collapsed");
       bar.classList.remove("is-gimbal");
     }
+    if (document.body) document.body.classList.remove("az-drone-landscape-fs");
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+    } catch (_) {}
     syncDroneUi();
     if (restorePitch !== false) {
       const m = getActiveMap();
@@ -5637,13 +5654,26 @@
     if (tac.droneMode && !reconRunning) {
       closeDroneMode(true);
     }
-    ["azDroneHudBar", "azDroneReticle", "azReconConfirmAreaBar", "azReconQMarkCard", "azDroneSticksLayer", "azGeoSearchReconBtn", "azReconAddressSuggestions", "azDroneCenterFab"].forEach(function (id) {
+    ["azDroneHudBar", "azDroneReticle", "azDroneSticksLayer", "azSectorAnalysisPanel", "azAllyFlyoverBanner", "azReconPulsePill"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove("is-open", "is-active", "is-minimized");
+        el.style.display = "";
+      }
+    });
+    ["azReconConfirmAreaBar", "azReconQMarkCard", "azGeoSearchReconBtn", "azReconAddressSuggestions", "azDroneCenterFab", "azOrbitActivePill"].forEach(function (id) {
       const el = document.getElementById(id);
       if (el) {
         el.classList.remove("is-open", "is-active");
         el.style.display = "none";
       }
     });
+    if (document.body) document.body.classList.remove("az-drone-landscape-fs");
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+    } catch (_) {}
     if (reconRunning) {
       const bgBar = document.getElementById("azReconBgProgressBar");
       if (bgBar) bgBar.style.display = "flex";
@@ -5666,5 +5696,4 @@
     window.addEventListener("orientationchange", function () { setTimeout(syncLandscapeFs, 180); });
     window.addEventListener("resize", syncLandscapeFs);
   })();
-  window._azSyncStealthUi = syncStealthUi;
 })();

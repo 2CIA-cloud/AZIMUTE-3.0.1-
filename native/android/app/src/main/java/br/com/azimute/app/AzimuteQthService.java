@@ -100,6 +100,16 @@ public class AzimuteQthService extends Service {
             }
         }
 
+        boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+            == PackageManager.PERMISSION_GRANTED;
+        if (!hasFine && !hasCoarse) {
+            running = false;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
         Notification notif = buildQthNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
@@ -195,7 +205,7 @@ public class AzimuteQthService extends Service {
                 }
             };
             try {
-                registerReceiver(screenOnReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON));
+                ContextCompat.registerReceiver(this, screenOnReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED);
             } catch (Exception ignored) {}
         }
 

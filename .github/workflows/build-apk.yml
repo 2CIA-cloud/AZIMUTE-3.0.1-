@@ -73,6 +73,7 @@ jobs:
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_LOCATION",
             "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+            "android.permission.FOREGROUND_SERVICE_MICROPHONE",
             "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.ACCESS_NOTIFICATION_POLICY",
@@ -89,7 +90,7 @@ jobs:
             xml = xml.replace("<application", queries + "    <application");
           }
           if (!xml.includes("AzimuteQthService")) {
-            const svc = "\n        <service\n            android:name=\".AzimuteQthService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"location\" />\n        <service\n            android:name=\".AzimuteScreenCaptureService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"mediaProjection\" />\n        <service\n            android:name=\".AzimuteOverlayService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"specialUse\">\n            <property\n                android:name=\"android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE\"\n                android:value=\"Lightweight floating tactical HUD overlay over DJI Pilot 2\" />\n        </service>\n";
+            const svc = "\n        <service\n            android:name=\".AzimuteQthService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"location\" />\n        <service\n            android:name=\".AzimuteScreenCaptureService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"mediaProjection\" />\n        <service\n            android:name=\".AzimuteOverlayService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"specialUse|microphone|location\">\n            <property\n                android:name=\"android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE\"\n                android:value=\"Lightweight floating tactical HUD and PTT overlay over other apps\" />\n        </service>\n";
             xml = xml.replace("</application>", svc + "    </application>");
           }
           if (!xml.includes("usesCleartextTraffic")) {

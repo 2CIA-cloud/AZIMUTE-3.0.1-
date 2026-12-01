@@ -28,21 +28,26 @@
 function initAzimuteGeo() {
   const mapEl = document.getElementById("azGeoMap");
   if (!mapEl) return;
-if (window.__azimuteGeoInitialized) {
-  if (window.azGeoMap && typeof window.azGeoMap.resize === "function") {
-    window.azGeoMap.resize();
+  if (window.__azimuteGeoInitialized) {
+    if (window.azGeoMap && typeof window.azGeoMap.resize === "function" && mapEl.clientWidth > 0 && mapEl.clientHeight > 0) {
+      window.azGeoMap.resize();
+    }
+    return;
   }
-  return;
-}
   if (typeof maplibregl === "undefined") {
-  let maplibreScript = document.getElementById("az-maplibre-loader");
-  if (!maplibreScript) {
-    maplibreScript = document.createElement("script");
-    maplibreScript.id = "az-maplibre-loader";
-    maplibreScript.src = "https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
-    maplibreScript.onload = () => initAzimuteGeo();
-    document.head.appendChild(maplibreScript);
-  }
+    let maplibreScript = document.getElementById("az-maplibre-loader");
+    if (!maplibreScript) {
+      maplibreScript = document.createElement("script");
+      maplibreScript.id = "az-maplibre-loader";
+      maplibreScript.src = "./vendor/maplibre-gl.js";
+      maplibreScript.onload = () => initAzimuteGeo();
+      maplibreScript.onerror = () => {
+        try { maplibreScript.remove(); } catch (_) {}
+        const statusEl = document.getElementById("azGeoStreet");
+        if (statusEl) statusEl.textContent = "Motor do mapa indisponivel (verifique cache offline).";
+      };
+      document.head.appendChild(maplibreScript);
+    }
     return;
   }
   if (mapEl.dataset.azReady === "1") return;
@@ -85,7 +90,6 @@ if (window.__azimuteGeoInitialized) {
   const elevToggleBtn = document.getElementById("azGeoElevToggleBtn");
   const clearBtn = document.getElementById("azGeoClearBtn");
   const addPinBtn = document.getElementById("azGeoAddPinBtn");
-  const incursionBtn = document.getElementById("azGeoIncursionBtn");
   const layersToggleBtn = document.getElementById("azGeoLayersToggleBtn");
   const layersBox = document.getElementById("azGeoLayersBox");
   const layerChipsWrap = document.getElementById("azGeoLayerChips");
@@ -127,19 +131,6 @@ if (window.__azimuteGeoInitialized) {
   const calButtonsWrap = document.getElementById("azCalButtons");
   const calAlignFrontBtn = document.getElementById("azCalAlignFrontBtn");
   const calLockToggleBtn = document.getElementById("azCalLockToggleBtn");
-
-  const incTelemetryEl = document.getElementById("azIncTelemetry");
-  const incAltLabelEl = document.getElementById("azIncAltLabel");
-  const incReliefCanvas = document.getElementById("azIncReliefCanvas");
-  const incPinsListEl = document.getElementById("azIncPinsList");
-  const incPinCountEl = document.getElementById("azIncPinCount");
-  const incQuickPinBtn = document.getElementById("azIncQuickPinBtn");
-
-  const terrainModal = document.getElementById("azTerrainModal");
-  const terrainHeaderInfo = document.getElementById("azTerrainHeaderInfo");
-  const terrainCenterAlt = document.getElementById("azTerrainCenterAlt");
-  const canvas3d = document.getElementById("azTerrain3dCanvas");
-  const canvasSide = document.getElementById("azTerrainSideCanvas");
 
   const radarHud = document.getElementById("azRadarHud");
   const radarExpandBtn = document.getElementById("azRadarExpandBtn");
@@ -311,6 +302,10 @@ if (window.__azimuteGeoInitialized) {
       } catch (_) {}
     }
   });
+
+  function getActiveMap() {
+    return map;
+  }
 
   function ensure3dBuildingsLayer(tMap, satOn) {
     const target = tMap || map;
@@ -558,10 +553,6 @@ if (window.__azimuteGeoInitialized) {
   let cachedSectors = { front: null, right: null, rear: null, left: null };
   let cached8Sectors = [null, null, null, null, null, null, null, null];
 
-  let elevationGrid5x5 = null;
-  let espectroAnimRunning = false;
-  let espectroAnimPhase = 0;
-
   function prepareHiDpiCanvas(canvas) {
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
@@ -577,93 +568,6 @@ if (window.__azimuteGeoInitialized) {
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return { ctx, w: cssW, h: cssH };
-  }
-
-  window.azimuteToggleIncursionMode = function (forceOpen) {
-    const expanded = typeof forceOpen === "boolean" ? forceOpen : !document.body.classList.contains("az-map-expanded");
-    document.body.classList.toggle("az-map-expanded", expanded);
-    safeMapResize();
-    recomputeQuadranteSectors(true);
-    startEspectro3dLoop();
-  };
-
-  if (incursionBtn) {
-    incursionBtn.addEventListener("click", () => {
-      try { requestCompassPermissionIfNeeded(); } catch (_) {}
-      window.azimuteToggleIncursionMode(true);
-    });
-  }
-
-  [
-    { id: "azIncEdgeFront", key: "front", label: "Frente" },
-    { id: "azIncEdgeRear", key: "rear", label: "Retaguarda" },
-    { id: "azIncEdgeLeft", key: "left", label: "Esquerda" },
-    { id: "azIncEdgeRight", key: "right", label: "Direita" }
-  ].forEach(({ id, key, label }) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("click", () => {
-      const st = cachedSectors[key];
-      if (!st) return;
-      userTouchPauseUntil = Date.now() + 3500;
-      map.easeTo({ center: [st.lng, st.lat], zoom: 17.5, duration: 320 });
-      new maplibregl.Popup({ offset: 12 })
-        .setLngLat([st.lng, st.lat])
-        .setHTML(buildPopupHtml(`${label}: ${st.name}`, `${Math.round(st.distKm * 1000)} m de distância`, st.lat, st.lng, null, null))
-        .addTo(map);
-    });
-  });
-
-  if (incQuickPinBtn) {
-    incQuickPinBtn.addEventListener("click", () => {
-      if (!lastPos) return;
-      const idx = savedPins.length + 1;
-      savedPins.push({
-        id: "pin_" + Date.now(),
-        title: `Ponto ${idx} (${cachedCurrentStreet.slice(0, 18)})`,
-        note: "Marcado no Modo Incursão",
-        color: "#C5A869",
-        lat: lastPos[0],
-        lng: lastPos[1]
-      });
-      persistPins();
-      renderSavedPins();
-      renderIncursionPinsList();
-      if (navigator.vibrate) navigator.vibrate(35);
-    });
-  }
-
-  function renderIncursionPinsList() {
-    if (!incPinsListEl) return;
-    if (incPinCountEl) incPinCountEl.textContent = String(savedPins.length);
-
-    if (!savedPins.length) {
-      incPinsListEl.innerHTML = `<div style="font-size:11px; color:#9E9A8F; text-align:center; padding:12px 4px;">Nenhum alfinete marcado</div>`;
-      return;
-    }
-
-    const enriched = savedPins.map((p) => {
-      const distM = lastPos ? Math.round(calcDistanceKm(lastPos[0], lastPos[1], p.lat, p.lng) * 1000) : null;
-      return { ...p, distM };
-    });
-
-    enriched.sort((a, b) => (a.distM ?? 999999) - (b.distM ?? 999999));
-
-    incPinsListEl.innerHTML = "";
-    enriched.forEach((p) => {
-      const row = document.createElement("div");
-      row.className = "az-inc-pin-row";
-      const distStr = p.distM === null ? "---" : p.distM < 1000 ? `${p.distM} m` : `${(p.distM / 1000).toFixed(1)} km`;
-      row.innerHTML = `
-        <span class="az-inc-pin-name"><span style="color:${p.color || "#C5A869"};">●</span> ${p.title}</span>
-        <span class="az-inc-pin-dist">${distStr}</span>
-      `;
-      row.addEventListener("click", () => {
-        userTouchPauseUntil = Date.now() + 4000;
-        map.easeTo({ center: [p.lng, p.lat], zoom: 17.5, duration: 320 });
-      });
-      incPinsListEl.appendChild(row);
-    });
   }
 
   function normalizeAngle(deg) {
@@ -1137,21 +1041,17 @@ if (window.__azimuteGeoInitialized) {
       radarMap.setBearing(deg);
     }
 
-    if (incTelemetryEl) {
-      const gpsTxt = typeof lastAccuracy === "number" ? `GPS ±${Math.round(lastAccuracy)}m` : "GPS ATIVO";
-      incTelemetryEl.textContent = `${String(Math.round(refDeg)).padStart(3, "0")}° • ${gpsTxt}`;
-    }
-
-    if (terrainHeaderInfo) {
-      const srcTag = isMovingCourseActive() ? "GPS RUMO" : hasAbsoluteCompass ? "BÚSSOLA" : "MAPA";
-      terrainHeaderInfo.textContent = `ESPECTRO • ALTIMETRIA ${String(Math.round(refDeg)).padStart(3, "0")}° (${srcTag})`;
-    }
-
     recomputeQuadranteSectors(!!forceQuad);
   }
 
   function ensureSatelliteAnd3dLayers(targetMap, isSat) {
     if (!isStyleReady(targetMap)) return;
+    if (window.AzTac && typeof window.AzTac.applySatelliteLayer === "function") {
+      try {
+        window.AzTac.applySatelliteLayer(targetMap, Boolean(isSat));
+      } catch (_) {}
+      return;
+    }
     const style = targetMap.getStyle();
     if (!style || !Array.isArray(style.layers)) return;
 
@@ -1165,10 +1065,10 @@ if (window.__azimuteGeoInitialized) {
           targetMap.addSource("az-sat-src", {
             type: "raster",
             tiles: [
-              "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
             ],
             tileSize: 256,
-            maxzoom: mapQualityMode === "eco" ? 17 : 18
+            maxzoom: mapQualityMode === "eco" ? 17 : 19
           });
         }
         if (!targetMap.getLayer("az-sat-layer")) {
@@ -1754,10 +1654,20 @@ if (window.__azimuteGeoInitialized) {
     if (typeof renderSavedPins === "function") renderSavedPins();
     try {
       const t = getTacState();
-      if (t && t.satMode && typeof applySatelliteLayer === "function") applySatelliteLayer(map, true);
+      if (t && t.satMode) {
+        if (window.AzTac && typeof window.AzTac.applySatelliteLayer === "function") {
+          window.AzTac.applySatelliteLayer(map, true);
+        } else {
+          ensureSatelliteAnd3dLayers(map, true);
+        }
+      }
       if (t && Array.isArray(t.bloodhoundList) && t.bloodhoundList.length > 0 && typeof window.azimuteRefreshK9Routes === "function") {
         window.azimuteRefreshK9Routes();
       }
+      if (window.AzRuntime && window.AzRuntime.events) {
+        window.AzRuntime.events.emit("map:style_load", { map: map, theme: mapTheme });
+      }
+      window.dispatchEvent(new CustomEvent("az:map-style-load", { detail: { map: map, theme: mapTheme } }));
     } catch (_) {}
   }
 
@@ -2148,7 +2058,7 @@ if (window.__azimuteGeoInitialized) {
     const card = document.createElement("div");
     card.id = "azQuadInlineCard";
     card.className = "az-quad-inline-card";
-    card.title = "Toque para abrir ESPECTRO (malha altimetrica 3D das vias)";
+    card.title = "ORBE 360° • Altimetria e vias adjacentes";
     card.innerHTML = `
       <div class="az-quad-inline-head">
         <span class="az-quad-inline-title">ORBE • 360° (130M)</span>
@@ -2172,11 +2082,6 @@ if (window.__azimuteGeoInitialized) {
         </div>
       </div>
     `;
-
-    card.addEventListener("click", (e) => {
-      if (e.target && e.target.closest("#azOrbeRecenterBtn")) return;
-      window.azimuteToggleTerrainModal(true);
-    });
 
     const hudStreetEl = document.getElementById("hudCurrentStreet");
     if (hudStreetEl) {
@@ -2981,8 +2886,7 @@ if (window.__azimuteGeoInitialized) {
   window.azimuteUpdateRadarHudVisibility = function () {
     if (!radarHud) return;
     const drawerOpen = document.getElementById("azGeoDrawerBody")?.classList.contains("is-open");
-    const incOpen = false;
-    const shouldShow = (isNavigationStarted || !!activeRouteDest) && !drawerOpen && !incOpen;
+    const shouldShow = (isNavigationStarted || !!activeRouteDest) && !drawerOpen;
     radarHud.classList.toggle("is-visible", shouldShow);
     if (shouldShow) {
       const rm = ensureRadarMap();
@@ -3358,7 +3262,6 @@ if (window.__azimuteGeoInitialized) {
       if (src) src.setData({ type: "FeatureCollection", features });
     }
 
-    renderIncursionPinsList();
     drawOrbeVectorAndRing();
   }
   renderSavedPins();
@@ -4559,24 +4462,9 @@ if (window.__azimuteGeoInitialized) {
 
   async function enrichStreetsAndGridElevation(centerLat, centerLng, streetsList) {
     const sample = streetsList.slice(0, 8);
-    const cosLat = Math.cos((centerLat * Math.PI) / 180);
-    const stepDegLat = 0.065 / 111.32;
-    const stepDegLng = 0.065 / (111.32 * cosLat);
-
-    const gridCoords = [];
-    for (let r = -2; r <= 2; r++) {
-      for (let c = -2; c <= 2; c++) {
-        gridCoords.push({
-          lat: centerLat - r * stepDegLat,
-          lng: centerLng + c * stepDegLng
-        });
-      }
-    }
-
     const allPts = [
       { lat: centerLat, lng: centerLng },
-      ...sample.map((s) => ({ lat: s.lat, lng: s.lng })),
-      ...gridCoords
+      ...sample.map((s) => ({ lat: s.lat, lng: s.lng }))
     ];
 
     const lats = allPts.map((p) => p.lat.toFixed(5)).join(",");
@@ -4623,18 +4511,6 @@ if (window.__azimuteGeoInitialized) {
       }
     });
 
-    const gridStart = 1 + sample.length;
-    const matrix = [];
-    for (let r = 0; r < 5; r++) {
-      const row = [];
-      for (let c = 0; c < 5; c++) {
-        const val = elevations[gridStart + r * 5 + c];
-        row.push(typeof val === "number" && !Number.isNaN(val) ? val - centerElev : 0);
-      }
-      matrix.push(row);
-    }
-    elevationGrid5x5 = matrix;
-
     recomputeQuadranteSectors(true);
   }
 
@@ -4666,7 +4542,7 @@ if (window.__azimuteGeoInitialized) {
       cachedCurrentStreet = list[0].name;
       cachedNearbyStreets = list.slice(1);
     }
-    setQuadFetchIndicator("idle", "ESPECTRO");
+    setQuadFetchIndicator("idle", "ORBE ATIVO");
     recomputeQuadranteSectors(true);
     if (sourceTag !== "vector" || !lastNetworkStreetsPos) {
       enrichStreetsAndGridElevation(lat, lng, cachedNearbyStreets);
@@ -4735,36 +4611,6 @@ if (window.__azimuteGeoInitialized) {
     } finally {
       fetchingStreets = false;
     }
-  }
-
-  function syncIncursionEdgesUi(sectors) {
-    const pairs = [
-      { st: sectors.front, txtId: "azIncTxtFront", dotId: "azIncDotFront" },
-      { st: sectors.rear, txtId: "azIncTxtRear", dotId: "azIncDotRear" },
-      { st: sectors.left, txtId: "azIncTxtLeft", dotId: "azIncDotLeft" },
-      { st: sectors.right, txtId: "azIncTxtRight", dotId: "azIncDotRight" }
-    ];
-
-    pairs.forEach(({ st, txtId, dotId }) => {
-      const txtEl = document.getElementById(txtId);
-      const dotEl = document.getElementById(dotId);
-      if (!st) {
-        if (txtEl) txtEl.textContent = "Sem via próxima";
-        if (dotEl) dotEl.className = "az-inc-dot";
-        return;
-      }
-      const m = Math.max(5, Math.round(st.distKm * 1000));
-      let elevTag = "";
-      if (typeof st.deltaElev === "number") {
-        const dRound = Math.round(st.deltaElev);
-        if (dRound >= 2) elevTag = ` ▲+${dRound}m`;
-        else if (dRound <= -2) elevTag = ` ▼${dRound}m`;
-      }
-      if (txtEl) txtEl.textContent = `${st.name} • ${m}m${elevTag}`;
-      if (dotEl) {
-        dotEl.className = "az-inc-dot" + (st.deltaElev >= 2 ? " up" : st.deltaElev <= -2 ? " down" : "");
-      }
-    });
   }
 
   function drawOrbeVectorAndRing() {
@@ -5028,247 +4874,7 @@ if (window.__azimuteGeoInitialized) {
 
     updateCornerBannerDetection();
     drawOrbeVectorAndRing();
-    syncIncursionEdgesUi(sectors);
   }
-
-  function renderAnimatedEspectroMesh(targetCanvas, cotaLabelEl, phase) {
-    const prep = prepareHiDpiCanvas(targetCanvas);
-    if (!prep) return;
-    const { ctx, w, h } = prep;
-    ctx.clearRect(0, 0, w, h);
-
-    const cotaBase = typeof lastAltitude === "number" ? Math.round(lastAltitude) : null;
-    if (cotaLabelEl) {
-      cotaLabelEl.textContent = cotaBase !== null ? `Cota: ${cotaBase} m` : "Cota: ---";
-    }
-
-    const cx = w / 2;
-    const cy = h * 0.56;
-    const refDeg = getQuadranteReferenceHeading();
-    const yawRad = ((refDeg + Math.sin(phase) * 14) * Math.PI) / 180;
-    const tilt = 0.52;
-    const scaleX = Math.min(w * 0.16, 44);
-    const scaleY = scaleX * tilt;
-    const elevScale = Math.min(h * 0.018, 3.2);
-
-    const grid = elevationGrid5x5 || [
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0]
-    ];
-
-    function projectNode(r, c) {
-      const gx = c - 2;
-      const gy = r - 2;
-      const z = grid[r][c];
-      const rx = gx * Math.cos(yawRad) - gy * Math.sin(yawRad);
-      const ry = gx * Math.sin(yawRad) + gy * Math.cos(yawRad);
-      return {
-        x: cx + rx * scaleX,
-        y: cy + ry * scaleY - z * elevScale,
-        z
-      };
-    }
-
-    const proj = [];
-    for (let r = 0; r < 5; r++) {
-      const row = [];
-      for (let c = 0; c < 5; c++) {
-        row.push(projectNode(r, c));
-      }
-      proj.push(row);
-    }
-
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 5; c++) {
-        const p = proj[r][c];
-        const avgZ = p.z;
-        const strokeCol =
-          avgZ >= 1.8 ? "rgba(74, 222, 128, 0.78)" : avgZ <= -1.8 ? "rgba(248, 113, 113, 0.78)" : "rgba(197, 168, 105, 0.52)";
-
-        if (c < 4) {
-          const pRight = proj[r][c + 1];
-          ctx.strokeStyle = strokeCol;
-          ctx.lineWidth = r === 2 ? 1.8 : 1.1;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(pRight.x, pRight.y);
-          ctx.stroke();
-        }
-        if (r < 4) {
-          const pDown = proj[r + 1][c];
-          ctx.strokeStyle = strokeCol;
-          ctx.lineWidth = c === 2 ? 1.8 : 1.1;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(pDown.x, pDown.y);
-          ctx.stroke();
-        }
-      }
-    }
-
-    const scanNorm = (Math.sin(phase * 1.4) + 1) / 2;
-    const scanY = h * 0.22 + scanNorm * (h * 0.62);
-    const grad = ctx.createLinearGradient(0, scanY - 12, 0, scanY + 12);
-    grad.addColorStop(0, "rgba(197, 168, 105, 0)");
-    grad.addColorStop(0.5, "rgba(197, 168, 105, 0.22)");
-    grad.addColorStop(1, "rgba(197, 168, 105, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(8, scanY - 12, w - 16, 24);
-
-    const centerPt = proj[2][2];
-    ctx.fillStyle = arrowColor;
-    ctx.beginPath();
-    ctx.arc(centerPt.x, centerPt.y, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#0D0D0D";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    const callouts = [
-      { st: cachedSectors.front, dx: 0, dy: -h * 0.34 },
-      { st: cachedSectors.rear, dx: 0, dy: h * 0.32 },
-      { st: cachedSectors.left, dx: -w * 0.31, dy: -4 },
-      { st: cachedSectors.right, dx: w * 0.31, dy: 4 }
-    ];
-
-    callouts.forEach(({ st, dx, dy }) => {
-      if (!st) return;
-      const dVal = typeof st.deltaElev === "number" ? Math.round(st.deltaElev) : 0;
-      const col = dVal >= 2 ? "#4ADE80" : dVal <= -2 ? "#F87171" : "#C5A869";
-      const tx = cx + dx;
-      const ty = cy + dy;
-
-      ctx.textAlign = "center";
-      ctx.font = "bold 9.5px sans-serif";
-      ctx.fillStyle = "#F2F0EA";
-      ctx.fillText(st.name.slice(0, 18), tx, ty);
-
-      ctx.font = "bold 9px monospace";
-      ctx.fillStyle = col;
-      const sign = dVal > 0 ? "+" : "";
-      ctx.fillText(`${Math.round(st.distKm * 1000)}m (${sign}${dVal}m)`, tx, ty + 11);
-    });
-  }
-
-  function drawTerrainSideProfile() {
-    const prep = prepareHiDpiCanvas(canvasSide);
-    if (!prep) return;
-    const { ctx: sctx, w: sw, h: sh } = prep;
-    sctx.clearRect(0, 0, sw, sh);
-
-    const baseLineY = sh * 0.56;
-    sctx.strokeStyle = "#28271F";
-    sctx.setLineDash([3, 3]);
-    sctx.beginPath();
-    sctx.moveTo(16, baseLineY);
-    sctx.lineTo(sw - 16, baseLineY);
-    sctx.stroke();
-    sctx.setLineDash([]);
-
-    const rearSt = cachedSectors.rear;
-    const frontSt = cachedSectors.front;
-    const rearDelta = rearSt && typeof rearSt.deltaElev === "number" ? rearSt.deltaElev : 0;
-    const frontDelta = frontSt && typeof frontSt.deltaElev === "number" ? frontSt.deltaElev : 0;
-
-    const rearY = Math.max(24, Math.min(sh - 26, baseLineY - rearDelta * 1.6));
-    const frontY = Math.max(24, Math.min(sh - 26, baseLineY - frontDelta * 1.6));
-
-    const pLeft = { x: 54, y: rearY };
-    const pMid = { x: sw / 2, y: baseLineY };
-    const pRight = { x: sw - 54, y: frontY };
-
-    sctx.fillStyle = "rgba(197, 168, 105, 0.14)";
-    sctx.beginPath();
-    sctx.moveTo(pLeft.x, sh - 12);
-    sctx.lineTo(pLeft.x, pLeft.y);
-    sctx.lineTo(pMid.x, pMid.y);
-    sctx.lineTo(pRight.x, pRight.y);
-    sctx.lineTo(pRight.x, sh - 12);
-    sctx.closePath();
-    sctx.fill();
-
-    sctx.strokeStyle = "#C5A869";
-    sctx.lineWidth = 2.5;
-    sctx.beginPath();
-    sctx.moveTo(pLeft.x, pLeft.y);
-    sctx.lineTo(pMid.x, pMid.y);
-    sctx.lineTo(pRight.x, pRight.y);
-    sctx.stroke();
-
-    [
-      { pt: pLeft, st: rearSt, tag: "RETAGUARDA" },
-      { pt: pMid, st: { name: cachedCurrentStreet || "Via atual", deltaElev: 0 }, tag: "VOCÊ" },
-      { pt: pRight, st: frontSt, tag: "FRENTE" }
-    ].forEach((item) => {
-      sctx.fillStyle = item.tag === "VOCÊ" ? arrowColor : "#C5A869";
-      sctx.beginPath();
-      sctx.arc(item.pt.x, item.pt.y, 4.5, 0, Math.PI * 2);
-      sctx.fill();
-
-      sctx.fillStyle = "#9E9A8F";
-      sctx.font = "bold 9px sans-serif";
-      sctx.textAlign = "center";
-      sctx.fillText(item.tag, item.pt.x, 14);
-
-      if (item.st) {
-        sctx.fillStyle = "#F2F0EA";
-        sctx.font = "bold 10px sans-serif";
-        sctx.fillText(item.st.name.slice(0, 20), item.pt.x, sh - 18);
-        if (item.tag !== "VOCÊ" && typeof item.st.deltaElev === "number") {
-          const d = Math.round(item.st.deltaElev);
-          sctx.fillStyle = d >= 2 ? "#4ADE80" : d <= -2 ? "#F87171" : "#9E9A8F";
-          sctx.fillText(`${d >= 0 ? "+" : ""}${d}m`, item.pt.x, sh - 6);
-        }
-      }
-    });
-  }
-
-  function startEspectro3dLoop() {
-    if (espectroAnimRunning) return;
-    espectroAnimRunning = true;
-
-    function frame() {
-      const modalOpen = terrainModal && terrainModal.classList.contains("is-open");
-      const incOpen = false;
-
-      if (!modalOpen && !incOpen) {
-        espectroAnimRunning = false;
-        return;
-      }
-
-      if (!document.hidden) {
-        espectroAnimPhase += 0.035;
-        if (modalOpen) {
-          renderAnimatedEspectroMesh(canvas3d, terrainCenterAlt, espectroAnimPhase);
-        }
-        if (incOpen) {
-          renderAnimatedEspectroMesh(incReliefCanvas, incAltLabelEl, espectroAnimPhase);
-        }
-      }
-
-      requestAnimationFrame(frame);
-    }
-
-    requestAnimationFrame(frame);
-  }
-
-  window.azimuteToggleTerrainModal = function (forceState) {
-    if (!terrainModal) return;
-    try { requestCompassPermissionIfNeeded(); } catch (_) {}
-    const willOpen = typeof forceState === "boolean" ? forceState : !terrainModal.classList.contains("is-open");
-    terrainModal.classList.toggle("is-open", willOpen);
-    if (willOpen) {
-      updateDirectionalIcons(true);
-      if (lastPos) {
-        fetchNearbyStreets(lastPos[0], lastPos[1], false);
-      }
-      drawTerrainSideProfile();
-      startEspectro3dLoop();
-    }
-  };
 
   function handleIncomingGpsCoords(coords, fromMainEngine, opts) {
     if (!coords || typeof coords.latitude !== "number" || typeof coords.longitude !== "number") return;

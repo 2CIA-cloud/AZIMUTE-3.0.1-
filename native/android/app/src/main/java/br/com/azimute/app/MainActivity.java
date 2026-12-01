@@ -11,11 +11,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -26,12 +29,22 @@ public class MainActivity extends BridgeActivity {
     public static final String NATIVE_PREFS = "az_native_ui_prefs";
     public static final String KEY_IMMERSIVE = "immersive_fullscreen";
     public static final String KEY_BLOCK_NOTIFS = "block_external_notifs";
+    public static final String KEY_SAVED_FILTER = "saved_interruption_filter";
 
     private MediaSession pttMediaSession;
+    private OnBackPressedCallback azBackCallback;
     private long lastHwPttDispatchMs = 0L;
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
-    private Integer savedInterruptionFilter = null;
+
+    private volatile boolean overlaySessionActive = false;
+    private volatile String overlayRoomCode = "";
+    private volatile String overlayUid = "";
+    private volatile String overlayQra = "OPERADOR";
+    private volatile double overlayLat = Double.NaN;
+    private volatile double overlayLng = Double.NaN;
+    private volatile boolean overlayAutoStarted = false;
+    private volatile boolean manualPilotOverlayActive = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -40,7 +53,46 @@ public class MainActivity extends BridgeActivity {
         applyNativeWindowUi();
         setupExternalUriWebViewBridge();
         initPttMediaSession();
+        initBackNavigationCallback();
         syncExternalNotificationPolicyFromPrefs();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (overlayAutoStarted && !manualPilotOverlayActive && AzimuteOverlayService.isRunning()) {
+            try {
+                Intent stopSvc = new Intent(this, AzimuteOverlayService.class);
+                stopSvc.setAction(AzimuteOverlayService.ACTION_STOP);
+                startService(stopSvc);
+            } catch (Exception ignored) {}
+            overlayAutoStarted = false;
+        }
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+        if (!isChangingConfigurations()
+            && overlaySessionActive
+            && !overlayRoomCode.isEmpty()
+            && !AzimuteOverlayService.isRunning()
+            && canOverlay) {
+            try {
+                Intent svc = new Intent(this, AzimuteOverlayService.class);
+                svc.setAction(AzimuteOverlayService.ACTION_START);
+                svc.putExtra("roomCode", overlayRoomCode);
+                svc.putExtra("uid", overlayUid);
+                svc.putExtra("qra", overlayQra);
+                if (!Double.isNaN(overlayLat) && !Double.isNaN(overlayLng)) {
+                    svc.putExtra("lat", overlayLat);
+                    svc.putExtra("lng", overlayLng);
+                }
+                ContextCompat.startForegroundService(this, svc);
+                overlayAutoStarted = true;
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
@@ -102,6 +154,59 @@ public class MainActivity extends BridgeActivity {
         applyExternalNotificationPolicy(enabled);
     }
 
+    public void setOverlaySessionState(boolean active, String room, String uid, String qra, double lat, double lng) {
+        this.overlaySessionActive = active && room != null && !room.trim().isEmpty();
+        this.overlayRoomCode = room != null ? room.trim() : "";
+        this.overlayUid = uid != null ? uid.trim() : "";
+        this.overlayQra = (qra != null && !qra.trim().isEmpty()) ? qra.trim() : "OPERADOR";
+        this.overlayLat = lat;
+        this.overlayLng = lng;
+        if (!this.overlaySessionActive && overlayAutoStarted && !manualPilotOverlayActive && AzimuteOverlayService.isRunning()) {
+            try {
+                Intent stopSvc = new Intent(this, AzimuteOverlayService.class);
+                stopSvc.setAction(AzimuteOverlayService.ACTION_STOP);
+                startService(stopSvc);
+            } catch (Exception ignored) {}
+            overlayAutoStarted = false;
+        }
+    }
+
+    public void setManualPilotOverlayActive(boolean active) {
+        this.manualPilotOverlayActive = active;
+        if (!active) this.overlayAutoStarted = false;
+    }
+
+    private void initBackNavigationCallback() {
+        azBackCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView wv = (getBridge() != null) ? getBridge().getWebView() : null;
+                if (wv == null) {
+                    azBackCallback.setEnabled(false);
+                    try {
+                        getOnBackPressedDispatcher().onBackPressed();
+                    } finally {
+                        azBackCallback.setEnabled(true);
+                    }
+                    return;
+                }
+                wv.evaluateJavascript(
+                    "(function(){try{return (typeof window.azHandleAndroidBack==='function'&&window.azHandleAndroidBack())?'1':'0';}catch(_){return '0';}})()",
+                    val -> {
+                        if ("\"1\"".equals(val) || "1".equals(val)) return;
+                        azBackCallback.setEnabled(false);
+                        try {
+                            getOnBackPressedDispatcher().onBackPressed();
+                        } finally {
+                            azBackCallback.setEnabled(true);
+                        }
+                    }
+                );
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, azBackCallback);
+    }
+
     public boolean applyExternalNotificationPolicy(boolean enable) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
         try {
@@ -109,11 +214,12 @@ public class MainActivity extends BridgeActivity {
             if (nm == null || !nm.isNotificationPolicyAccessGranted()) {
                 return false;
             }
+            SharedPreferences sp = getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE);
             if (enable) {
-                if (savedInterruptionFilter == null) {
+                if (sp.getInt(KEY_SAVED_FILTER, -1) == -1) {
                     int current = nm.getCurrentInterruptionFilter();
                     if (current != NotificationManager.INTERRUPTION_FILTER_ALARMS) {
-                        savedInterruptionFilter = current;
+                        sp.edit().putInt(KEY_SAVED_FILTER, current).apply();
                     }
                 }
                 nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS);
@@ -135,14 +241,17 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void restoreInterruptionFilterIfApplied() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || savedInterruptionFilter == null) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        SharedPreferences sp = getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE);
+        int saved = sp.getInt(KEY_SAVED_FILTER, -1);
+        if (saved == -1) return;
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null && nm.isNotificationPolicyAccessGranted()) {
-                nm.setInterruptionFilter(savedInterruptionFilter);
+                nm.setInterruptionFilter(saved);
+                sp.edit().putInt(KEY_SAVED_FILTER, -1).apply();
             }
         } catch (Exception ignored) {}
-        savedInterruptionFilter = null;
     }
 
     public void applyNativeWindowUi() {

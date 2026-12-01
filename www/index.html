@@ -31,8 +31,8 @@
     <!-- Tailwind CSS -->
     <link rel="stylesheet" href="./css/tailwind.min.css" />
     <script>requestAnimationFrame(function(){ window.__azimuteRevealUI && window.__azimuteRevealUI(); });</script>
-    <!-- Lucide Icons -->
-    <script defer src="https://unpkg.com/lucide@latest"></script>
+    <!-- Lucide Icons (Local Offline Vendor) -->
+    <script defer src="./vendor/lucide.min.js"></script>
     <!-- Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet">
     </head>
@@ -522,7 +522,7 @@
         </section>
 
         <!-- MODAL COMPACTO DE CLIMA RÁPIDO (ACIONADO PELO BOTÃO "CLIMA"NO MODO GRID) -->
-        <div id="gridQuickWeatherModal"class="fixed inset-0 z-50 hidden bg-black/80  flex items-center justify-center p-3">
+        <div id="gridQuickWeatherModal" class="fixed inset-0 z-[100070] hidden bg-black/80  flex items-center justify-center p-3">
             <div class="bg-pmmg-card border-2 border-sky-500/70 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl">
                 <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
                     <div class="flex items-center gap-2">
@@ -587,7 +587,7 @@
                 </div>
             </div>
 <div id="az-geo-module" class="az-geo-module relative z-10">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
 
   <button type="button" id="azGeoDrawerToggle" class="az-geo-drawer-btn" aria-expanded="false" onclick="window.azimuteToggleGeoDrawer()">
     <span>MAPA INTERATIVO</span>
@@ -727,7 +727,6 @@
     </div>
 
     <div class="az-geo-actions">
-      <button type="button" id="azGeoIncursionBtn" class="az-geo-btn incursion">Incursão</button>
       <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
       <button type="button" id="azGeoMunToggleBtn" class="az-geo-btn subtle">Municípios</button>
       <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Calibrar Bússola / ORBE" title="Calibrar Bússola / ORBE" style="padding:0 10px;">
@@ -880,7 +879,7 @@
         <button type="button" id="azGeoFollowBtn" class="az-geo-btn active">Ativado</button>
       </div>
       <div class="az-geo-cfg-row">
-        <span class="az-geo-label">ESPECTRO (Altimetria no ORBE):</span>
+        <span class="az-geo-label">Altimetria no ORBE:</span>
         <button type="button" id="azGeoElevToggleBtn" class="az-geo-btn active">Ativado</button>
       </div>
       <div class="az-geo-cfg-row">
@@ -913,32 +912,6 @@
     <div class="az-geo-status-bar">
       <span id="azGeoTarget">Destino: <strong>Nenhum</strong></span>
       <span id="azGeoStatus">Aguardando GPS...</span>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL ESPECTRO (INTERPRETAÇÃO ALTIMÉTRICA 3D ANIMADA) -->
-<div id="azTerrainModal" class="az-terrain-modal" onclick="if(event.target===this) window.azimuteToggleTerrainModal(false)">
-  <div class="az-terrain-sheet" role="dialog" aria-label="ESPECTRO - Relacao Altimetrica das Vias">
-    <div class="az-terrain-top">
-      <span class="az-terrain-title" id="azTerrainHeaderInfo">ESPECTRO • ALTIMETRIA 000°</span>
-      <button type="button" class="az-geo-btn subtle" style="padding:4px 9px;" onclick="window.azimuteToggleTerrainModal(false)">Fechar</button>
-    </div>
-
-    <div class="az-terrain-canvas-wrap">
-      <div class="az-terrain-sublabel">
-        <span>ESPECTRO • MALHA TOPOGRÁFICA 3D (130M)</span>
-        <span id="azTerrainCenterAlt">Cota: ---</span>
-      </div>
-      <canvas id="azTerrain3dCanvas"></canvas>
-    </div>
-
-    <div class="az-terrain-canvas-wrap" style="margin-bottom:0;">
-      <div class="az-terrain-sublabel">
-        <span>PERFIL LONGITUDINAL • DESNÍVEL EM METROS</span>
-        <span>RETAGUARDA ◄ ► FRENTE</span>
-      </div>
-      <canvas id="azTerrainSideCanvas"></canvas>
     </div>
   </div>
 </div>
@@ -1171,152 +1144,6 @@
                             <strong id="hudClosestHospital"></strong>
                             <span id="hudClosestHospitalDist"></span>
                             <a id="hudBtnHospRouteMini" href="#"></a>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- MODAL DE DIAGNÓSTICO DE CONECTIVIDADE -->
-                <div id="geoConnectivitySubpage" class="hidden fixed inset-0 z-50 bg-black/85  flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeGeoConnectivitySubpage()">
-                    <div class="bg-pmmg-dark border-2 border-pmmg-khaki/70 rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 shadow-2xl my-auto app-screen-animate max-h-[92vh] overflow-y-auto">
-                        <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark/95  z-10 pt-1">
-                            <div class="flex items-center gap-2.5">
-                                <div class="p-2 rounded-xl bg-pmmg-card text-pmmg-khaki border border-pmmg-khaki/40">
-                                    <i data-lucide="activity" class="w-5 h-5"></i>
-                                </div>
-                                <h4 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">DIAGNÓSTICO DE CONECTIVIDADE</h4>
-                            </div>
-                            <button type="button" onclick="closeGeoConnectivitySubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold flex items-center gap-1 shrink-0">
-                                <span>Fechar</span>
-                            </button>
-                        </div>
-
-                        <div class="bg-pmmg-card p-4 rounded-xl border border-pmmg-border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-                            <div class="space-y-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Status:</span>
-                                    <span id="connModalStateBadge" class="px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-gray-800 text-gray-300 border border-gray-500/60">
-                                        SEM MEDIÇÃO
-                                    </span>
-                                </div>
-                                <p id="connDiagLastTime" class="text-xs font-mono text-gray-400">Último teste: --</p>
-                            </div>
-
-                            <button type="button" id="btnRunConnectivityTest" onclick="runRealConnectivityDiagnostic()" class="px-4 py-2.5 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all shrink-0 uppercase tracking-wider cursor-pointer">
-                                <i data-lucide="refresh-cw" id="iconRunConnTest" class="w-4 h-4"></i>
-                                <span id="txtRunConnTest">Executar novo teste</span>
-                            </button>
-                        </div>
-
-                        <div id="connTestProgressBox" class="hidden bg-pmmg-black/90 p-3 rounded-xl border border-pmmg-khaki/40 space-y-2">
-                            <div class="flex items-center justify-between text-xs">
-                                <span id="connTestStepText" class="text-pmmg-khaki font-bold font-mono">Medindo...</span>
-                                <span id="connTestPercentText" class="text-white font-mono font-bold">0%</span>
-                            </div>
-                            <div class="w-full h-2 bg-pmmg-card rounded-full overflow-hidden">
-                                <div id="connTestProgressBar" class="h-full bg-pmmg-khaki transition-all duration-200" style="width: 0%"></div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Download</span>
-                                <strong id="connDiagDownload" class="text-lg sm:text-xl font-mono text-white font-extrabold block">-- Mbps</strong>
-                            </div>
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Upload Estimado</span>
-                                <strong id="connDiagUpload" class="text-lg sm:text-xl font-mono text-pmmg-khaki font-extrabold block">-- Mbps</strong>
-                            </div>
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Ping</span>
-                                <strong id="connDiagPing" class="text-lg sm:text-xl font-mono text-emerald-400 font-extrabold block">-- ms</strong>
-                            </div>
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Jitter</span>
-                                <strong id="connDiagJitter" class="text-lg sm:text-xl font-mono text-sky-400 font-extrabold block">-- ms</strong>
-                            </div>
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Perda de Pacotes</span>
-                                <strong id="connDiagPacketLoss" class="text-lg sm:text-xl font-mono text-amber-400 font-extrabold block">-- %</strong>
-                            </div>
-                            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
-                                <span class="text-[10px] text-gray-400 uppercase font-bold block">Tecnologia</span>
-                                <strong id="connDiagTech" class="text-base sm:text-lg font-mono text-pmmg-gold font-extrabold block truncate">--</strong>
-                                <span id="connDiagTechSub" class="hidden"></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- MODAL DE PREVISÃO DO TEMPO (CLIMA LOCAL) -->
-                <div id="geoDetailsCard" class="hidden fixed inset-0 z-50 bg-black/85  flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeGeoWeatherSubpage()">
-                    <div class="bg-pmmg-dark border-2 border-sky-500/70 rounded-2xl max-w-4xl w-full p-4 sm:p-6 space-y-5 shadow-2xl my-auto app-screen-animate max-h-[92vh] overflow-y-auto">
-                        <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark/95  z-10 pt-1">
-                            <div class="flex items-center gap-2.5">
-                                <div class="p-2 rounded-xl bg-sky-950 text-sky-400 border border-sky-500/40">
-                                    <i data-lucide="cloud-sun-rain" class="w-5 h-5"></i>
-                                </div>
-                                <h4 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">CLIMA LOCAL & PREVISÃO</h4>
-                            </div>
-                            <button type="button" onclick="closeGeoWeatherSubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold flex items-center gap-1 shrink-0">
-                                <span>Fechar</span>
-                            </button>
-                        </div>
-
-                        <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-khaki/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block">Coordenadas (Latitude / Longitude)</span>
-                                <strong id="detailExactCoords" class="text-base sm:text-lg font-mono text-white block mt-0.5">-19.916200, -44.080900</strong>
-                            </div>
-                            <button type="button" onclick="copyExactCoordinates()" class="px-3.5 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-lg text-xs flex items-center gap-1.5 shrink-0 self-start sm:self-center shadow">
-                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> <span>Copiar Lat/Long</span>
-                            </button>
-                        </div>
-
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-khaki">Condições Atuais</span>
-                                <span id="detWeatherUpdatedAt" class="text-[10px] font-mono text-gray-400">--</span>
-                            </div>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Temperatura</span>
-                                    <strong id="detTemp" class="text-sm sm:text-base font-mono text-white block mt-1">-- °C</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Condição</span>
-                                    <strong id="detCondition" class="text-xs sm:text-sm text-sky-300 block mt-1">--</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Altitude</span>
-                                    <strong id="detAltitude" class="text-sm sm:text-base font-mono text-pmmg-gold block mt-1">-- m</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Umidade</span>
-                                    <strong id="detHumidity" class="text-sm sm:text-base font-mono text-emerald-400 block mt-1">-- %</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Vento</span>
-                                    <strong id="detWind" class="text-sm sm:text-base font-mono text-white block mt-1">-- km/h</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Rajadas</span>
-                                    <strong id="detWindGusts" class="text-sm sm:text-base font-mono text-orange-400 block mt-1">-- km/h</strong>
-                                </div>
-                                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border col-span-2 sm:col-span-1">
-                                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Chance Chuva</span>
-                                    <strong id="detRainProb" class="text-sm sm:text-base font-mono text-amber-400 block mt-1">-- %</strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="space-y-2 pt-1 border-t border-pmmg-border">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400 block">Próximas Horas</span>
-                            <div id="geoHourlyForecastGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs"></div>
-                        </div>
-
-                        <div class="space-y-2 pt-1 border-t border-pmmg-border">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold block">Próximos Dias</span>
-                            <div id="geoDailyForecastGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
                         </div>
                     </div>
                 </div>
@@ -4770,7 +4597,7 @@
             </div>
 
 <!-- SEÇÃO "VIATURAS" (IDÊNTICA AO CARD DO NOTEBOOKLM DE APH: APENAS O CARD DO ASSISTENTE RESERVADO PARA O LINK DO CADERNO DO NOTEBOOKLM DE MANUTENÇÃO) -->
-            <div id="viaturasManutencaoSubpage" class="hidden fixed inset-0 z-50 bg-black/85  flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeViaturasManutencaoSubpage()">
+            <div id="viaturasManutencaoSubpage" class="hidden fixed inset-0 z-[100070] bg-black/85  flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeViaturasManutencaoSubpage()">
                 <div class="max-w-4xl w-full my-auto app-screen-animate space-y-2">
                     <div class="flex justify-end">
                         <button type="button" onclick="closeViaturasManutencaoSubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold cursor-pointer">
@@ -8458,7 +8285,7 @@
     </div>
   </details>
 
-  <details class="az-dock-accordion" open>
+  <details class="az-dock-accordion">
     <summary><span>RÁDIO PTT (3 MODOS) & VOZ RECEPÇÃO</span><span>▾</span></summary>
     <div style="display:flex;flex-direction:column;gap:6px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -8793,7 +8620,10 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
       <span id="azPinnedPollAuthor" style="font-size:9px;font-weight:900;color:#C5A869;white-space:nowrap;">MSG. FIXADA</span>
     </div>
-    <button type="button" id="azPinnedPollCloseAuthorBtn" class="az-atak-tool-btn is-danger" style="display:none;height:22px !important;padding:0 7px !important;font-size:8.5px !important;">ENCERRAR</button>
+    <div style="display:flex;align-items:center;gap:4px;">
+      <button type="button" id="azPinnedPollCloseAuthorBtn" class="az-atak-tool-btn is-danger" style="display:none;height:22px !important;padding:0 7px !important;font-size:8.5px !important;">ENCERRAR</button>
+      <button type="button" id="azPinnedPollDismissBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 8px !important;font-size:9px !important;" title="Fechar aviso" aria-label="Fechar Mensagem Fixada">FECHAR</button>
+    </div>
   </div>
   <div id="azPinnedPollQuestionText" style="font-size:12px;font-weight:900;color:#FFFFFF;line-height:1.25;">--</div>
   <div id="azPinnedPollVoteGrid" class="az-pinned-vote-grid" style="display:none;">
@@ -9331,7 +9161,7 @@
 <div id="azSectorAnalysisPanel" role="dialog" aria-label="Análise do Setor">
   <div class="az-sector-head">
     <span>ANÁLISE DO SETOR</span>
-    <div style="display:flex;gap:4px;">
+    <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
       <button type="button" class="az-drone-pill-btn is-danger" id="azSectorClearMapBtn" title="Apagar desenhos do Drone e Cão da tela">LIMPAR TELA</button>
       <button type="button" class="az-drone-pill-btn is-sky" id="azSectorPdfBtn" title="Baixar Análise Territorial em PDF">BAIXAR PDF</button>
       <button type="button" class="az-drone-pill-btn" id="azSectorGeoJsonBtn" style="border-color:#C5A869;color:#C5A869;" title="Exportar AZ-RCT-001 em GeoJSON">GEOJSON</button>
@@ -9488,6 +9318,152 @@
     <div id="azCommsAudioRoster" style="display:flex;flex-direction:column;gap:4px;max-height:150px;overflow-y:auto;"></div>
   </div>
   <button type="button" id="azCommsLeaveBtn" class="az-atak-tool-btn is-danger" style="width:100%;height:28px;">SAIR DA SALA DE COMUNICAÇÃO</button>
+</div>
+
+<!-- MODAL DE DIAGNÓSTICO DE CONECTIVIDADE (fora do contexto z-10 de #azimuteLiveGpsHud) -->
+<div id="geoConnectivitySubpage" class="hidden fixed inset-0 z-[100070] bg-black/85  flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeGeoConnectivitySubpage()">
+    <div class="bg-pmmg-dark border-2 border-pmmg-khaki/70 rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-5 shadow-2xl my-auto app-screen-animate max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark/95  z-10 pt-1">
+            <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-xl bg-pmmg-card text-pmmg-khaki border border-pmmg-khaki/40">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <h4 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">DIAGNÓSTICO DE CONECTIVIDADE</h4>
+            </div>
+            <button type="button" onclick="closeGeoConnectivitySubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold flex items-center gap-1 shrink-0">
+                <span>Fechar</span>
+            </button>
+        </div>
+
+        <div class="bg-pmmg-card p-4 rounded-xl border border-pmmg-border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Status:</span>
+                    <span id="connModalStateBadge" class="px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-gray-800 text-gray-300 border border-gray-500/60">
+                        SEM MEDIÇÃO
+                    </span>
+                </div>
+                <p id="connDiagLastTime" class="text-xs font-mono text-gray-400">Último teste: --</p>
+            </div>
+
+            <button type="button" id="btnRunConnectivityTest" onclick="runRealConnectivityDiagnostic()" class="px-4 py-2.5 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all shrink-0 uppercase tracking-wider cursor-pointer">
+                <i data-lucide="refresh-cw" id="iconRunConnTest" class="w-4 h-4"></i>
+                <span id="txtRunConnTest">Executar novo teste</span>
+            </button>
+        </div>
+
+        <div id="connTestProgressBox" class="hidden bg-pmmg-black/90 p-3 rounded-xl border border-pmmg-khaki/40 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+                <span id="connTestStepText" class="text-pmmg-khaki font-bold font-mono">Medindo...</span>
+                <span id="connTestPercentText" class="text-white font-mono font-bold">0%</span>
+            </div>
+            <div class="w-full h-2 bg-pmmg-card rounded-full overflow-hidden">
+                <div id="connTestProgressBar" class="h-full bg-pmmg-khaki transition-all duration-200" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Download</span>
+                <strong id="connDiagDownload" class="text-lg sm:text-xl font-mono text-white font-extrabold block">-- Mbps</strong>
+            </div>
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Upload Estimado</span>
+                <strong id="connDiagUpload" class="text-lg sm:text-xl font-mono text-pmmg-khaki font-extrabold block">-- Mbps</strong>
+            </div>
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Ping</span>
+                <strong id="connDiagPing" class="text-lg sm:text-xl font-mono text-emerald-400 font-extrabold block">-- ms</strong>
+            </div>
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Jitter</span>
+                <strong id="connDiagJitter" class="text-lg sm:text-xl font-mono text-sky-400 font-extrabold block">-- ms</strong>
+            </div>
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Perda de Pacotes</span>
+                <strong id="connDiagPacketLoss" class="text-lg sm:text-xl font-mono text-amber-400 font-extrabold block">-- %</strong>
+            </div>
+            <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-border space-y-1">
+                <span class="text-[10px] text-gray-400 uppercase font-bold block">Tecnologia</span>
+                <strong id="connDiagTech" class="text-base sm:text-lg font-mono text-pmmg-gold font-extrabold block truncate">--</strong>
+                <span id="connDiagTechSub" class="hidden"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE PREVISÃO DO TEMPO (CLIMA LOCAL, fora de #azimuteLiveGpsHud) -->
+<div id="geoDetailsCard" class="hidden fixed inset-0 z-[100070] bg-black/85  flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeGeoWeatherSubpage()">
+    <div class="bg-pmmg-dark border-2 border-sky-500/70 rounded-2xl max-w-4xl w-full p-4 sm:p-6 space-y-5 shadow-2xl my-auto app-screen-animate max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark/95  z-10 pt-1">
+            <div class="flex items-center gap-2.5">
+                <div class="p-2 rounded-xl bg-sky-950 text-sky-400 border border-sky-500/40">
+                    <i data-lucide="cloud-sun-rain" class="w-5 h-5"></i>
+                </div>
+                <h4 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">CLIMA LOCAL & PREVISÃO</h4>
+            </div>
+            <button type="button" onclick="closeGeoWeatherSubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold flex items-center gap-1 shrink-0">
+                <span>Fechar</span>
+            </button>
+        </div>
+
+        <div class="bg-pmmg-card p-3.5 rounded-xl border border-pmmg-khaki/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block">Coordenadas (Latitude / Longitude)</span>
+                <strong id="detailExactCoords" class="text-base sm:text-lg font-mono text-white block mt-0.5">-19.916200, -44.080900</strong>
+            </div>
+            <button type="button" onclick="copyExactCoordinates()" class="px-3.5 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-lg text-xs flex items-center gap-1.5 shrink-0 self-start sm:self-center shadow">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> <span>Copiar Lat/Long</span>
+            </button>
+        </div>
+
+        <div class="space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-khaki">Condições Atuais</span>
+                <span id="detWeatherUpdatedAt" class="text-[10px] font-mono text-gray-400">--</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Temperatura</span>
+                    <strong id="detTemp" class="text-sm sm:text-base font-mono text-white block mt-1">-- °C</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Condição</span>
+                    <strong id="detCondition" class="text-xs sm:text-sm text-sky-300 block mt-1">--</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Altitude</span>
+                    <strong id="detAltitude" class="text-sm sm:text-base font-mono text-pmmg-gold block mt-1">-- m</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Umidade</span>
+                    <strong id="detHumidity" class="text-sm sm:text-base font-mono text-emerald-400 block mt-1">-- %</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Vento</span>
+                    <strong id="detWind" class="text-sm sm:text-base font-mono text-white block mt-1">-- km/h</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Rajadas</span>
+                    <strong id="detWindGusts" class="text-sm sm:text-base font-mono text-orange-400 block mt-1">-- km/h</strong>
+                </div>
+                <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border col-span-2 sm:col-span-1">
+                    <span class="text-[10px] text-gray-400 uppercase font-bold block">Chance Chuva</span>
+                    <strong id="detRainProb" class="text-sm sm:text-base font-mono text-amber-400 block mt-1">-- %</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="space-y-2 pt-1 border-t border-pmmg-border">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400 block">Próximas Horas</span>
+            <div id="geoHourlyForecastGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs"></div>
+        </div>
+
+        <div class="space-y-2 pt-1 border-t border-pmmg-border">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold block">Próximos Dias</span>
+            <div id="geoDailyForecastGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+        </div>
+    </div>
 </div>
 
 <div id="azSidebarToolTipCard" role="tooltip" style="display:none;position:fixed;z-index:100200;background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;max-width:min(300px,calc(100vw - 24px));color:#E0E0E0;font-size:11.5px;line-height:1.4;pointer-events:auto;">

@@ -125,7 +125,9 @@
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const shard = await global.AzIdb.get("shards", "rmbh-unidades-v1");
-        const list = shard && shard.data && Array.isArray(shard.data.unidades) ? shard.data.unidades : [];
+        const list = shard && shard.data && Array.isArray(shard.data.units || shard.data.unidades)
+          ? (shard.data.units || shard.data.unidades)
+          : [];
         if (list.length) {
           let best = list[0];
           let bestD = Infinity;

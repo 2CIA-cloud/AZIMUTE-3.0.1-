@@ -1119,6 +1119,32 @@ const turnMatch = sandbox.AzContracts.resolveStreetFromSegments(-19.92012, -43.9
 assert(turnMatch && turnMatch.street === 'Rua dos Andradas', 'Heading-aware vector resolver must pick Rua dos Andradas over perpendicular Avenida do Contorno after turn');
 assert(turnMatch.cornerRoad === 'Avenida do Contorno', 'Expected cross-street corner to identify Avenida do Contorno');
 
+// 23) Onda 1 regression: NexoCentral shard inspection ("units"), gps view target, { dest }, and AzPmtiles.listLoaded
+const rmbhShard = JSON.parse(fs.readFileSync(path.join(wwwDir, 'data/shards/unidades-rmbh.json'), 'utf8'));
+await sandbox.AzIdb.put('shards', { id: 'rmbh-unidades-v1', data: rmbhShard, validUntil: Date.now() + 86400000 });
+const pkgCheck = await sandbox.AzNexo.verifyOfflinePackages();
+assert.strictEqual(pkgCheck.pmtilesCount >= 0, true);
+assert(pkgCheck.status === 'ok', 'AzNexo verifyOfflinePackages must call AzPmtiles.listLoaded without dropping shard status: ' + JSON.stringify(pkgCheck));
+
+const resolvedCanon = await sandbox.AzNexoCentral.resolveContextPlace('juiz de fora');
+assert.strictEqual(resolvedCanon && resolvedCanon.name, 'Juiz de Fora', 'resolveContextPlace must read found.nome cleanly');
+
+const offlineShardsCtg = await sandbox.AzNexoCentral.inspectOfflineShardCoverage('Contagem');
+assert(offlineShardsCtg.matchedUnits >= 1, 'inspectOfflineShardCoverage must read shard.data.units & hospitals: ' + JSON.stringify(offlineShardsCtg));
+
+let routedView = null;
+sandbox.showView = (v) => { routedView = v; };
+sandbox.AzNexoCentral.plotMissionOnMap({ city: 'Juiz de Fora', lat: -21.7642, lng: -43.3503, pins: [] });
+assert.strictEqual(routedView, 'gps', 'plotMissionOnMap must route to view "gps" instead of non-existent "map"');
+
+let planTripArg = null;
+const origPlanTrip = sandbox.AzDeslocamento.planTrip;
+sandbox.AzDeslocamento.planTrip = async (opts) => { planTripArg = opts; return { ok: true }; };
+sandbox.AzNexoCentral.sendMissionToDeslocamento({ city: 'Teofilo Otoni' });
+await new Promise(r => setTimeout(r, 90));
+assert.strictEqual(planTripArg && planTripArg.dest, 'Teofilo Otoni', 'sendMissionToDeslocamento must pass { dest } to AzDeslocamento.planTrip');
+sandbox.AzDeslocamento.planTrip = origPlanTrip;
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
