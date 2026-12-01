@@ -116,6 +116,7 @@ public class AzimuteScreenCaptureService extends Service {
         int densityDpi = 320;
         WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         if (wm != null) {
+            DisplayMetrics dm = new DisplayMetrics();
             densityDpi = getResources().getDisplayMetrics().densityDpi;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Rect bounds = wm.getCurrentWindowMetrics().getBounds();
