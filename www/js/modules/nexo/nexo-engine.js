@@ -681,12 +681,31 @@
     };
   }
 
+  function isShortAckOrGreeting(rawText) {
+    const clean = String(rawText || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!clean) return false;
+    const words = clean.split(" ");
+    if (words.length > 5) return false;
+    const remainder = (" " + clean + " ")
+      .replace(/\b(bom dia|boa tarde|boa noite|tudo bem|como vai|e ai)\b/g, " ")
+      .replace(/\b(oi|ola|nexo|azimute|copiloto|qap|qrv|qsl|ok|oka|alo|salve|teste|testando|positivo|entendido|copiado|beleza|valeu|obrigado|obrigada|pronto)\b/g, " ")
+      .trim();
+    return remainder.length === 0;
+  }
+
   global.AzNexo = {
     version: "3.0.2",
     runCycle: runCycle,
     calcRouteProgressPercent: calcRouteProgressPercent,
     evaluateSignalShadow: evaluateSignalShadow,
     verifyOfflinePackages: verifyOfflinePackages,
+    isShortAckOrGreeting: isShortAckOrGreeting,
     parseMissionIntent: parseMissionIntent,
     executeMissionSkill: executeMissionSkill,
     loadMissionMemory: loadMissionMemory,

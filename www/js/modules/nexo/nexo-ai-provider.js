@@ -8,6 +8,7 @@
 
   const AI_CFG_KEY = "az_nexo_ai_config_v1";
   const GEMINI_CACHE_MODEL_KEY = "az_nexo_gemini_model_v1";
+  const GEMINI_429_COOLDOWN_MS = 60000;
   const GEMINI_DEFAULT_MODELS = [
     "gemini-flash-lite-latest",
     "gemini-3.5-flash-lite",
@@ -17,6 +18,50 @@
     "gemini-3.5-flash"
   ];
   let cachedGeminiModel = "";
+  let geminiCooldownUntil = Object.create(null);
+
+  function isGeminiModelInCooldown(model, nowMs) {
+    const key = String(model || "").trim();
+    if (!key) return false;
+    const until = geminiCooldownUntil[key] || 0;
+    if (!until) return false;
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    if (now >= until) {
+      delete geminiCooldownUntil[key];
+      return false;
+    }
+    return true;
+  }
+
+  function markGeminiModelCooldown(model, durationMs) {
+    const key = String(model || "").trim();
+    if (!key) return;
+    geminiCooldownUntil[key] = Date.now() + (durationMs || GEMINI_429_COOLDOWN_MS);
+  }
+
+  function resetModelCooldowns() {
+    geminiCooldownUntil = Object.create(null);
+  }
+
+  function getModelCooldownRemainingMs(model, nowMs) {
+    const key = String(model || "").trim();
+    if (!key) return 0;
+    const until = geminiCooldownUntil[key] || 0;
+    const now = typeof nowMs === "number" ? nowMs : Date.now();
+    return until > now ? (until - now) : 0;
+  }
+
+  function requiresExternalWebSearch(prompt, internalRagContext) {
+    const raw = String(prompt || "").trim();
+    if (!raw) return false;
+    const q = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const hasStrongExternal = /\b(placar|jogo|partida|campeonato|rodada|classificacao|brasileirao|libertadores|copa|atletico|cruzeiro|futebol|evento|show|festival|manifestacao|noticias?|manchete|jornal|previsao|clima|chuva|temperatura|transito|engarrafamento|congestionamento|interditad[oa]|interdicao|cotacao|dolar|euro|bitcoin|ibovespa|selic|tempo real|pesquis[ae]\s+na\s+web|busca\s+na\s+web|google)\b/.test(q);
+    if (hasStrongExternal) return true;
+    if (String(internalRagContext || "").trim()) return false;
+    const hasInternalEntity = /\b(m3e|mavic|drone|rpas|codigo q|qap|qrv|qsl|qth|odilon|joao xxiii|riquinho|hospital|batalhao|cia|bpm|estadio|mineirao|azimute|deslocamento|aph|torniquete|radio)\b/.test(q);
+    if (hasInternalEntity) return false;
+    return /\b(hoje|agora|ontem|amanha|atual|atualizado|feriado)\b/.test(q);
+  }
 
   function loadCachedGeminiModel() {
     if (cachedGeminiModel) return cachedGeminiModel;
@@ -86,6 +131,7 @@
     });
     if (patch && typeof patch.geminiKey === "string" && next.geminiKey !== cur.geminiKey) {
       saveCachedGeminiModel("");
+      resetModelCooldowns();
     }
     if (patch && typeof patch.elevenKey === "string" && patch.elevenKey !== cur.elevenKey) {
       if (!patch.elevenVoiceId) next.elevenVoiceId = "";
@@ -529,7 +575,7 @@
 
   async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, opts) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
-    const useSearch = !(opts && opts.disableTools);
+    const useSearch = Boolean(opts && opts.enableTools) && !(opts && opts.disableTools);
     const bodyObj = {
       systemInstruction: { parts: [{ text: sysPrompt }] },
       contents: contents,
@@ -552,12 +598,13 @@
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
         // Some older/test accounts reject google_search tool with HTTP 400; retry seamlessly without tools
         if (useSearch && resp.status === 400 && /tool|search|grounding|unsupported|schema/i.test(String(rawMsg))) {
-          return trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, { disableTools: true });
+          return trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, { enableTools: false, disableTools: true });
         }
         return {
           ok: false,
           status: resp.status,
           retryable: resp.status === 404 || resp.status === 429 || resp.status === 503,
+          isRateLimit: resp.status === 429,
           reason: translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey)
         };
       }
@@ -585,35 +632,52 @@
     }
   }
 
-  async function callGeminiModels(cfg, sysPrompt, contents, genConfig) {
+  async function callGeminiModels(cfg, sysPrompt, contents, genConfig, opts) {
+    const wantsTools = Boolean(opts && opts.enableTools) && !(opts && opts.disableTools);
     const cached = loadCachedGeminiModel();
-    const initialList = (cached
+    const rawList = cached
       ? [cached].concat(GEMINI_DEFAULT_MODELS.filter(function (m) { return m !== cached; }))
-      : GEMINI_DEFAULT_MODELS.slice()).slice(0, 4);
+      : GEMINI_DEFAULT_MODELS.slice();
+    const initialList = [];
+    let skippedByCooldown = 0;
+    for (let k = 0; k < rawList.length; k++) {
+      if (isGeminiModelInCooldown(rawList[k])) {
+        skippedByCooldown++;
+      } else {
+        initialList.push(rawList[k]);
+      }
+    }
+    const candidates = initialList.slice(0, 4);
     const tried = Object.create(null);
-    let lastErr = "network";
-    let canDiscover = true;
-    let consecutiveTransient = 0;
+    let lastErr = skippedByCooldown ? "Limite temporario Gemini em cooldown (60s)." : "network";
+    let canDiscover = candidates.length > 0;
+    let sawRateLimit = skippedByCooldown > 0;
+    let sawNonRateLimitErr = false;
+    let downgradeToolsAfter429 = false;
 
-    for (let i = 0; i < initialList.length; i++) {
-      const model = initialList[i];
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
       tried[model] = true;
-      const res = await trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig);
+      const callOpts = wantsTools && !downgradeToolsAfter429
+        ? { enableTools: true }
+        : { enableTools: false, disableTools: true };
+      const res = await trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, callOpts);
       if (res.ok) return res;
       lastErr = res.reason;
       if (model === cached && res.retryable) saveCachedGeminiModel("");
+      if (res.status === 429 || res.isRateLimit) {
+        markGeminiModelCooldown(model, GEMINI_429_COOLDOWN_MS);
+        sawRateLimit = true;
+        // Se falhou 429 usando grounding, tentar o modelo secundario sem grounding
+        if (wantsTools && !downgradeToolsAfter429) {
+          downgradeToolsAfter429 = true;
+        }
+        continue;
+      }
+      sawNonRateLimitErr = true;
       if (!res.retryable) {
         canDiscover = false;
-        return { ok: false, reason: lastErr };
-      }
-      if (res.status === 429 || res.status === 0) {
-        consecutiveTransient++;
-        if (consecutiveTransient >= 2) {
-          canDiscover = false;
-          return { ok: false, reason: lastErr };
-        }
-      } else {
-        consecutiveTransient = 0;
+        return { ok: false, status: res.status, isRateLimit: false, reason: lastErr };
       }
     }
 
@@ -622,16 +686,30 @@
       let extraTried = 0;
       for (let j = 0; j < extra.length && extraTried < 2; j++) {
         const dynModel = extra[j];
-        if (tried[dynModel]) continue;
+        if (tried[dynModel] || isGeminiModelInCooldown(dynModel)) continue;
         tried[dynModel] = true;
         extraTried++;
-        const dynRes = await trySingleGeminiModel(dynModel, cfg, sysPrompt, contents, genConfig);
+        const dynOpts = wantsTools && !downgradeToolsAfter429
+          ? { enableTools: true }
+          : { enableTools: false, disableTools: true };
+        const dynRes = await trySingleGeminiModel(dynModel, cfg, sysPrompt, contents, genConfig, dynOpts);
         if (dynRes.ok) return dynRes;
         lastErr = dynRes.reason;
-        if (!dynRes.retryable) return { ok: false, reason: lastErr };
+        if (dynRes.status === 429 || dynRes.isRateLimit) {
+          markGeminiModelCooldown(dynModel, GEMINI_429_COOLDOWN_MS);
+          sawRateLimit = true;
+          continue;
+        }
+        sawNonRateLimitErr = true;
+        if (!dynRes.retryable) return { ok: false, status: dynRes.status, isRateLimit: false, reason: lastErr };
       }
     }
-    return { ok: false, reason: lastErr };
+    return {
+      ok: false,
+      status: sawRateLimit && !sawNonRateLimitErr ? 429 : 0,
+      isRateLimit: Boolean(sawRateLimit && !sawNonRateLimitErr),
+      reason: lastErr
+    };
   }
 
   async function callOpenAiCompatible(provider, apiKey, sysPrompt, history, userText, maxTokens) {
@@ -657,7 +735,13 @@
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
-        return { ok: false, reason: translateProviderError(provider, resp.status, rawMsg, apiKey) };
+        const isBillingQuota = /insufficient_quota|exceeded your current quota|billing/i.test(String(rawMsg));
+        return {
+          ok: false,
+          status: resp.status,
+          isRateLimit: resp.status === 429 && !isBillingQuota,
+          reason: translateProviderError(provider, resp.status, rawMsg, apiKey)
+        };
       }
       const rawOut = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "";
       if (!rawOut) return { ok: false, reason: "empty_reply" };
@@ -691,7 +775,13 @@
       });
       contents.push({ role: "user", parts: parts });
 
-      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.35, maxOutputTokens: 560 });
+      const gem = await callGeminiModels(
+        cfg,
+        sysPrompt,
+        contents,
+        { temperature: 0.35, maxOutputTokens: 560 },
+        { enableTools: Boolean(params && params.enableExternalWebSearch) }
+      );
       if (!gem.ok) return gem;
       const parsed = parseActionsFromReply(gem.rawOut);
       return {
@@ -757,30 +847,39 @@
     if (!dossierText && baseUserText && global.AzCatalog && typeof global.AzCatalog.getRagContextForQuery === "function") {
       dossierText = global.AzCatalog.getRagContextForQuery(baseUserText, { qth: params.context }) || "";
     }
-    // If primary candidate is OpenAI or Groq (no native Google Search Grounding) and prompt looks like external/current query, fetch web snippet
-    if (candidates[0] !== "gemini" && baseUserText && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
-      if (/\b(quem|qual|quando|onde|quanto|preco|cota|previsao|tempo|noticias?|hoje|ontem|atual|202\d|lei|decreto|telefone|endereco|horario)\b/i.test(baseUserText)) {
-        try {
-          const webCtx = await global.AzNexoCentral.fetchLiveWebSearch(baseUserText);
-          if (webCtx && webCtx.ok && webCtx.summary) {
-            dossierText = (dossierText ? (dossierText + "\n\n") : "") + "PESQUISA WEB EM TEMPO REAL (" + (webCtx.sourceLabel || "Web") + "): " + webCtx.summary + (webCtx.sourceUrl ? (" | Fonte: " + webCtx.sourceUrl) : "");
-          }
-        } catch (_) {}
-      }
+    const needExternalWeb = requiresExternalWebSearch(baseUserText, dossierText);
+    // If primary candidate is OpenAI or Groq (no native Google Search Grounding) and prompt explicitly requests live external info, fetch web snippet
+    if (candidates[0] !== "gemini" && needExternalWeb && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
+      try {
+        const webCtx = await global.AzNexoCentral.fetchLiveWebSearch(baseUserText);
+        if (webCtx && webCtx.ok && webCtx.summary) {
+          dossierText = (dossierText ? (dossierText + "\n\n") : "") + "PESQUISA WEB EM TEMPO REAL (" + (webCtx.sourceLabel || "Web") + "): " + webCtx.summary + (webCtx.sourceUrl ? (" | Fonte: " + webCtx.sourceUrl) : "");
+        }
+      } catch (_) {}
     }
 
     const sysPrompt = buildSystemPrompt(params.context, dossierText);
     const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
 
+    const reqParams = Object.assign({}, params, { enableExternalWebSearch: needExternalWeb });
     const errors = [];
+    let anyRateLimit = false;
+    let anyNonRateLimit = false;
     for (let i = 0; i < candidates.length; i++) {
       const prov = candidates[i];
-      const res = await askSingleProvider(prov, cfg, params, sysPrompt, history, baseUserText);
+      const res = await askSingleProvider(prov, cfg, reqParams, sysPrompt, history, baseUserText);
       if (res && res.ok) return res;
+      if (res && res.isRateLimit) anyRateLimit = true;
+      else anyNonRateLimit = true;
       errors.push(provLabel(prov) + ": " + ((res && res.reason) || "erro"));
     }
 
-    return { ok: false, reason: errors.join(" | "), errors: errors };
+    return {
+      ok: false,
+      reason: errors.join(" | "),
+      errors: errors,
+      isRateLimit: Boolean(anyRateLimit && !anyNonRateLimit)
+    };
   }
 
   async function testConnections() {
@@ -804,7 +903,8 @@
             cfg,
             "Teste de conectividade.",
             [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
-            { temperature: 0, maxOutputTokens: 12 }
+            { temperature: 0, maxOutputTokens: 12 },
+            { enableTools: false, disableTools: true }
           );
         }).then(function (g) {
           return {
@@ -910,6 +1010,10 @@
     saveConfig,
     getActiveBrainProvider,
     getActiveVoiceProvider,
+    requiresExternalWebSearch,
+    isGeminiModelInCooldown,
+    getModelCooldownRemainingMs,
+    resetModelCooldowns,
     cloneVoiceInElevenLabs,
     synthesizeNeuralSentenceBlobUrl,
     parseActionsFromReply,

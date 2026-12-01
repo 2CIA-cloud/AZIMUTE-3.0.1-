@@ -795,7 +795,7 @@ sandbox.fetch = async (url) => {
   }
   return { ok: false, status: 500 };
 };
-const failoverOai = await sandbox.AzNexoOrchestrator.interpretAndExecute('Bom dia');
+const failoverOai = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual a altura do Pico da Bandeira?');
 assert.strictEqual(failoverOai.intent, 'ai_chat');
 assert(failoverOai.replyText.includes('ChatGPT failover'), 'auto provider must fail over to ChatGPT when Gemini rejects key');
 
@@ -808,7 +808,7 @@ sandbox.fetch = async (url) => {
   }
   return { ok: false, status: 500 };
 };
-const allFailOrch = await sandbox.AzNexoOrchestrator.interpretAndExecute('Bom dia');
+const allFailOrch = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual a altura do Pico da Bandeira?');
 assert.strictEqual(allFailOrch.intent, 'ai_error', 'Failed AI keys must surface explicit ai_error instead of lying local catalog');
 assert(allFailOrch.replyText.includes('Gemini:') && allFailOrch.replyText.includes('Sem credito na API OpenAI'), 'ai_error must explain both failures');
 assert.strictEqual(allFailOrch.actions[0].actionId, 'connect_ai');
@@ -1273,6 +1273,94 @@ sandbox.fetch = async (url) => {
 };
 const liveWebHit = await sandbox.AzNexoCentral.fetchLiveWebSearch('Mavic 3 Enterprise especificacoes');
 assert.strictEqual(liveWebHit.ok && liveWebHit.summary.includes('zoom hibrido 56x'), true);
+
+// 27. Short greeting/ack 0ms local bypass + selective google_search grounding + HTTP 429 60s cooldown + clean MODO LOCAL fallback
+sandbox.AzNexoAi.saveConfig({ provider: 'gemini', geminiKey: 'AQ.Ab8CooldownRoutingTest12', openaiKey: '', groqKey: '' });
+if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
+let ackFetchCalls = 0;
+sandbox.fetch = async () => { ackFetchCalls++; return { ok: true, json: async () => ({}) }; };
+for (const greet of ['oi', 'olá', 'bom dia', 'boa tarde', 'boa noite', 'nexo', 'qap', 'ok', 'Oi Nexo!']) {
+  const gRes = await sandbox.AzNexoOrchestrator.interpretAndExecute(greet);
+  assert.strictEqual(gRes.intent, 'ack_local', 'Greeting must resolve locally as ack_local: ' + greet);
+  assert.strictEqual(gRes.replyText, 'QAP. Pronto. Informe a demanda.', 'Expected crisp QAP greeting reply for: ' + greet);
+}
+assert.strictEqual(ackFetchCalls, 0, 'Short greetings/acks must never call external AI or fetchLiveWebSearch');
+
+// Internal AzCatalog RAG query (M3E / Codigo Q) must NOT send google_search tool
+const geminiPayloads = [];
+sandbox.fetch = async (url, init) => {
+  if (String(url).includes('generativelanguage.googleapis.com') && init && init.body) {
+    geminiPayloads.push({ url: String(url), body: JSON.parse(init.body) });
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'M3E com autonomia de 45 min.' }] } }] }) };
+  }
+  return { ok: false, status: 404 };
+};
+const internalRagRes = await sandbox.AzNexoAi.askAi({ prompt: 'Qual a autonomia do drone M3E e significado de QRV no codigo Q?' });
+assert.strictEqual(internalRagRes.ok, true);
+assert.strictEqual(geminiPayloads.length, 1);
+assert.strictEqual(Boolean(geminiPayloads[0].body.tools), false, 'Internal AzCatalog query must NOT enable google_search tools');
+
+// Explicit external real-time query MUST enable google_search tool
+geminiPayloads.length = 0;
+const extLiveRes = await sandbox.AzNexoAi.askAi({ prompt: 'Qual o placar do jogo do Atletico hoje e previsao de transito?' });
+assert.strictEqual(extLiveRes.ok, true);
+assert.strictEqual(geminiPayloads.length, 1);
+assert(Array.isArray(geminiPayloads[0].body.tools) && geminiPayloads[0].body.tools.some(t => t && t.google_search), 'Explicit external live query must enable google_search tools');
+
+// Primary 429 -> 60s cooldown + secondary fallback without grounding -> subsequent request skips cooled-down model
+if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
+const calledModels429 = [];
+sandbox.fetch = async (url, init) => {
+  const u = String(url);
+  if (u.includes('generativelanguage.googleapis.com') && u.includes(':generateContent')) {
+    const body = JSON.parse((init && init.body) || '{}');
+    const modelMatch = u.match(/\/models\/([^:]+):generateContent/);
+    const mName = modelMatch ? decodeURIComponent(modelMatch[1]) : '';
+    calledModels429.push({ model: mName, hasTools: Boolean(body.tools) });
+    if (mName === 'gemini-flash-lite-latest') {
+      return { ok: false, status: 429, json: async () => ({ error: { message: 'Resource has been exhausted (429)' } }) };
+    }
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Placar 2x1 confirmado no modelo secundario.' }] } }] }) };
+  }
+  return { ok: false, status: 404 };
+};
+const res429Secondary = await sandbox.AzNexoAi.askAi({ prompt: 'Qual o placar do jogo hoje?' });
+assert.strictEqual(res429Secondary.ok, true, 'Primary HTTP 429 must fail over seamlessly to secondary Gemini model');
+assert.strictEqual(calledModels429.length, 2);
+assert.strictEqual(calledModels429[0].model, 'gemini-flash-lite-latest');
+assert.strictEqual(calledModels429[0].hasTools, true);
+assert.strictEqual(calledModels429[1].model, 'gemini-3.5-flash-lite');
+assert.strictEqual(calledModels429[1].hasTools, false, 'Secondary retry after grounding 429 should skip grounding tools');
+assert.strictEqual(sandbox.AzNexoAi.isGeminiModelInCooldown('gemini-flash-lite-latest'), true, 'Primary 429 model must enter 60s cooldown');
+assert(sandbox.AzNexoAi.getModelCooldownRemainingMs('gemini-flash-lite-latest') > 50000);
+
+// Immediate follow-up must skip primary cooled-down model altogether
+calledModels429.length = 0;
+const followUpAfterCooldown = await sandbox.AzNexoAi.askAi({ prompt: 'Qual o transito na Av Contorno hoje?' });
+assert.strictEqual(followUpAfterCooldown.ok, true);
+assert.strictEqual(calledModels429[0].model, 'gemini-3.5-flash-lite', 'Follow-up within 60s must skip cooled-down primary model');
+
+// All models returning HTTP 429 on internal question must cleanly answer via AzCatalog / local engine without error text and show MODO LOCAL badge
+if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
+const mockBadges = {
+  nexoActiveBrainBadge: { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } },
+  azAjustesNexoStatusBadge: { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } }
+};
+sandbox.document = { getElementById: (id) => mockBadges[id] || null };
+sandbox.fetch = async (url) => {
+  if (String(url).includes('generativelanguage.googleapis.com')) {
+    return { ok: false, status: 429, json: async () => ({ error: { message: 'Quota exceeded 429' } }) };
+  }
+  return { ok: false, status: 404 };
+};
+const all429Internal = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual a autonomia do drone M3E?');
+assert(all429Internal && /45 min|Mavic 3 Enterprise/i.test(all429Internal.replyText), 'All-429 fallback must deliver clean M3E local response');
+assert(!/falhou|erro ao consultar|429/i.test(all429Internal.replyText), 'Clean local fallback reply must not be polluted with API error messages');
+assert.strictEqual(all429Internal.providerLabel, 'MODO LOCAL');
+assert(mockBadges.nexoActiveBrainBadge.textContent.startsWith('MODO LOCAL'), 'Top badge must discretely signal MODO LOCAL on 429 fallback');
+delete sandbox.document;
+if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '' });
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

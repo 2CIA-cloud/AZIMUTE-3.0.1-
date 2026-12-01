@@ -14,6 +14,8 @@
   let lastNonNexoView = "home";
   const pendingEntries = [];
   let latestHudEntry = null;
+  let transientLocalFallbackMode = false;
+  let transientFallbackReason = "";
 
   function getGreetingBand(hourOverride) {
     const h = (typeof hourOverride === "number" && Number.isFinite(hourOverride))
@@ -68,6 +70,37 @@
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .trim();
+  }
+
+  function isShortAckOrGreeting(rawText) {
+    if (global.AzNexo && typeof global.AzNexo.isShortAckOrGreeting === "function") {
+      return global.AzNexo.isShortAckOrGreeting(rawText);
+    }
+    const clean = norm(rawText).replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return false;
+    if (clean.split(" ").length > 5) return false;
+    const remainder = (" " + clean + " ")
+      .replace(/\b(bom dia|boa tarde|boa noite|tudo bem|como vai|e ai)\b/g, " ")
+      .replace(/\b(oi|ola|nexo|azimute|copiloto|qap|qrv|qsl|ok|oka|alo|salve|teste|testando|positivo|entendido|copiado|beleza|valeu|obrigado|obrigada|pronto)\b/g, " ")
+      .trim();
+    return remainder.length === 0;
+  }
+
+  function buildShortAckEntry(rawPrompt) {
+    const q = String(rawPrompt || "").trim() || "(Comando)";
+    return {
+      id: "nx_" + Date.now().toString(36),
+      ts: Date.now(),
+      query: q,
+      intent: "ack_local",
+      title: "QAP",
+      providerLabel: "NEXO Local",
+      replyText: "QAP. Pronto. Informe a demanda.",
+      confirmed: ["Escuta operacional local (0ms)."],
+      inferred: [],
+      pending: [],
+      actions: []
+    };
   }
 
   function escapeHtml(txt) {
@@ -351,6 +384,16 @@
       return result;
     }
 
+    if (isShortAckOrGreeting(prompt)) {
+      const ack = buildShortAckEntry(prompt);
+      result.intent = ack.intent;
+      result.title = ack.title;
+      result.providerLabel = ack.providerLabel;
+      result.replyText = ack.replyText;
+      result.confirmed.push(ack.confirmed[0]);
+      return result;
+    }
+
     if (opts && opts.missionDossier) {
       return buildMissionResultEntry(prompt, opts.missionDossier, result.providerLabel);
     }
@@ -559,6 +602,19 @@
       }
     }
 
+    if (global.AzCatalog && typeof global.AzCatalog.getRagContextForQuery === "function") {
+      const ragHit = global.AzCatalog.getRagContextForQuery(prompt, { qth: liveQth, pos: pos });
+      if (ragHit) {
+        const cleanLines = String(ragHit).split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        result.intent = "catalog_rag";
+        result.title = "Base Interna AZIMUTE";
+        result.providerLabel = "MODO LOCAL";
+        result.confirmed = cleanLines.slice(0, 4);
+        result.replyText = cleanLines.slice(0, 3).join(" | ");
+        return result;
+      }
+    }
+
     // Online Open Web Search fallback when no API key is configured
     if (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchLiveWebSearch === "function") {
       try {
@@ -593,6 +649,10 @@
     const liveQth = readLiveQthSummary();
     const online = typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
 
+    if (prompt && isShortAckOrGreeting(prompt)) {
+      return buildShortAckEntry(prompt);
+    }
+
     if (prompt) {
       const followUp = await detectFollowUpNavCommand(prompt);
       if (followUp) return followUp;
@@ -622,6 +682,9 @@
           history: loadConversationLog()
         });
         if (aiRes && aiRes.ok) {
+          transientLocalFallbackMode = false;
+          transientFallbackReason = "";
+          syncBrainStatusBadge();
           return {
             id: "nx_" + Date.now().toString(36),
             ts: Date.now(),
@@ -638,17 +701,66 @@
         }
         if (aiRes && aiRes.reason && aiRes.reason !== "offline" && aiRes.reason !== "no_key") {
           if (missionDossier) {
+            transientLocalFallbackMode = true;
+            transientFallbackReason = aiRes.reason;
+            syncBrainStatusBadge();
             return buildMissionResultEntry(
               prompt,
-              Object.assign({}, missionDossier, {
-                replyText: missionDossier.replyText + "\n\n(Nota: IA externa indisponivel agora: " + aiRes.reason + ".)"
-              }),
-              "NEXO Copiloto",
+              missionDossier,
+              "MODO LOCAL",
               [{ label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
             );
           }
           const localFallback = await runOfflineInterpret(prompt, params);
-          const hasLocalTool = localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral";
+          const hasLocalTool = Boolean(localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral");
+          if (hasLocalTool || (localFallback && localFallback.intent === "web_search") || internalRagContext) {
+            transientLocalFallbackMode = true;
+            transientFallbackReason = aiRes.reason;
+            syncBrainStatusBadge();
+            const fallbackReply = (hasLocalTool || (localFallback && localFallback.intent === "web_search"))
+              ? localFallback.replyText
+              : String(internalRagContext).split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3).join(" | ");
+            return {
+              id: "nx_" + Date.now().toString(36),
+              ts: Date.now(),
+              query: prompt || "(Comando de Voz)",
+              intent: hasLocalTool ? localFallback.intent : ((localFallback && localFallback.intent === "web_search") ? "web_search" : "catalog_rag"),
+              title: (localFallback && hasLocalTool ? localFallback.title : "Base Interna AZIMUTE"),
+              providerLabel: "MODO LOCAL",
+              replyText: fallbackReply,
+              confirmed: (localFallback && Array.isArray(localFallback.confirmed) && localFallback.confirmed.length)
+                ? localFallback.confirmed
+                : String(internalRagContext || "").split(/\n+/).filter(Boolean).slice(0, 4),
+              inferred: [],
+              pending: [],
+              actions: (localFallback && Array.isArray(localFallback.actions)) ? localFallback.actions : []
+            };
+          }
+          if (aiRes.isRateLimit) {
+            transientLocalFallbackMode = true;
+            transientFallbackReason = aiRes.reason;
+            syncBrainStatusBadge();
+            return {
+              id: "nx_" + Date.now().toString(36),
+              ts: Date.now(),
+              query: prompt || "(Comando de Voz)",
+              intent: "local_rate_limit",
+              transientOnly: true,
+              title: "Modo Local (IA em Cooldown)",
+              providerLabel: "MODO LOCAL",
+              replyText: "IA externa atingiu limite de requisicoes (cooldown 60s). Consultas de RPAS M3E, hospitais, unidades, codigo Q e rotas offline seguem ativas.",
+              confirmed: ["Cooldown automatico de 60s ativado apos HTTP 429."],
+              inferred: [],
+              pending: ["Aguarde 60s ou conecte chave secundaria em Ajustes IA/Voz."],
+              actions: [
+                { label: "Tentar Novamente", actionId: "retry_prompt", arg: prompt },
+                { label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
+              ]
+            };
+          }
+          transientLocalFallbackMode = false;
+          transientFallbackReason = "";
+          syncBrainStatusBadge();
           const actions = [
             {
               label: "Conectar Minha IA",
@@ -666,15 +778,14 @@
               run: function () {
                 if (global.AzNexoAi && typeof global.AzNexoAi.saveConfig === "function") {
                   global.AzNexoAi.saveConfig({ provider: "offline" });
+                  transientLocalFallbackMode = false;
+                  transientFallbackReason = "";
                   syncBrainStatusBadge();
                   if (typeof global.showToast === "function") global.showToast("NEXO alternado para Modo Local Offline.");
                 }
               }
             }
           ];
-          if (hasLocalTool && Array.isArray(localFallback.actions)) {
-            localFallback.actions.forEach(function (a) { actions.push(a); });
-          }
           return {
             id: "nx_" + Date.now().toString(36),
             ts: Date.now(),
@@ -683,11 +794,9 @@
             transientOnly: true,
             title: "Erro na IA Conectada",
             providerLabel: "Falha API",
-            replyText: hasLocalTool
-              ? (localFallback.replyText + " (IA externa falhou: " + aiRes.reason + ")")
-              : ("Falha ao consultar IA conectada (" + aiRes.reason + "). Use Tentar Novamente ou ative Modo Offline."),
+            replyText: "Falha ao consultar IA conectada (" + aiRes.reason + "). Use Tentar Novamente ou ative Modo Offline.",
             confirmed: [aiRes.reason],
-            inferred: hasLocalTool ? (localFallback.confirmed || []) : [],
+            inferred: [],
             pending: ["Confira a chave completa em Ajustes IA/Voz e clique Salvar e Testar."],
             actions: actions
           };
@@ -864,18 +973,29 @@
     const doc = global.document;
     if (!doc) return;
     const badge = doc.getElementById("nexoActiveBrainBadge");
-    if (!badge) return;
+    const ajBadge = doc.getElementById("azAjustesNexoStatusBadge");
+    if (!badge && !ajBadge) return;
     const brain = (global.AzNexoAi && typeof global.AzNexoAi.getActiveBrainProvider === "function")
       ? global.AzNexoAi.getActiveBrainProvider() : "offline";
     const voice = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider() : "local";
-    const brainTxt = brain === "gemini" ? "Gemini" : (brain === "openai" ? "ChatGPT" : (brain === "groq" ? "Groq" : "Modo Local"));
+    const brainTxt = transientLocalFallbackMode
+      ? "MODO LOCAL"
+      : (brain === "gemini" ? "Gemini" : (brain === "openai" ? "ChatGPT" : (brain === "groq" ? "Groq" : "Modo Local")));
     const voiceTxt = voice === "elevenlabs"
       ? "Voz Clonada"
       : (voice === "openai_tts" ? "Voz Neural ChatGPT" : (voice === "gemini_tts" ? "Voz Fixa + Gemini Neural" : "Voz Fixa NEXO"));
-    badge.textContent = brainTxt + " • " + voiceTxt;
-    const ajBadge = doc.getElementById("azAjustesNexoStatusBadge");
-    if (ajBadge) ajBadge.textContent = brainTxt + " • " + voiceTxt;
+    const fullText = brainTxt + " • " + voiceTxt;
+    if (badge) {
+      badge.textContent = fullText;
+      badge.setAttribute("data-fallback-mode", transientLocalFallbackMode ? "local" : "normal");
+      if (transientLocalFallbackMode && transientFallbackReason) badge.title = "Fallback local ativo: " + transientFallbackReason;
+      else badge.removeAttribute("title");
+    }
+    if (ajBadge) {
+      ajBadge.textContent = fullText;
+      ajBadge.setAttribute("data-fallback-mode", transientLocalFallbackMode ? "local" : "normal");
+    }
   }
 
   let _returnToNexoFromConfig = false;
@@ -1439,6 +1559,11 @@
           openaiTtsVoice: ttsSel ? ttsSel.value : "onyx"
         });
         syncAiConfigInputs();
+        transientLocalFallbackMode = false;
+        transientFallbackReason = "";
+        if (typeof global.AzNexoAi.resetModelCooldowns === "function") {
+          global.AzNexoAi.resetModelCooldowns();
+        }
         syncBrainStatusBadge();
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.syncVoiceCloneUi === "function") {
           global.AzVoiceTactical.syncVoiceCloneUi();
@@ -1637,6 +1762,7 @@
     clearConversationLog,
     formatReplySpeechText,
     getTimeOfDayGreeting,
+    isShortAckOrGreeting,
     detectFollowUpNavCommand,
     renderHeadlessHudCard,
     closeHeadlessHudCard,

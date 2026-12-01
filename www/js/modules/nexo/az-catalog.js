@@ -292,7 +292,16 @@
       }
     }
 
-    if (env && env.qth && env.qth.street && env.qth.street !== "--") {
+    if (/\b(codigo q|qap|qrv|qsl|qth|qtc|qti|qtr|qso|qrx|qru|qra)\b/.test(q)) {
+      blocks.push([
+        "BASE INTERNA CODIGO Q OPERACIONAL:",
+        "- QAP: Na escuta / atento | QRV: Pronto para operar | QSL: Entendido / confirmado.",
+        "- QTH: Localizacao / endereco | QTC: Mensagem / ocorrencia | QTR: Hora exata.",
+        "- QTI: Destino / a caminho | QRX: Aguardar / silencio no canal | QRA: Indicativo / nome do operador."
+      ].join("\n"));
+    }
+
+    if ((blocks.length > 0 || /\b(qth|onde estou|localizacao|gps|hospital|unidade|area|rede|emergencia)\b/.test(q)) && env && env.qth && env.qth.street && env.qth.street !== "--") {
       blocks.push("TELEMETRIA ATUAL: QTH " + env.qth.street + " | Rede " + (env.qth.area || "--") + " | Hospital " + (env.qth.hospital || "--"));
     }
 
