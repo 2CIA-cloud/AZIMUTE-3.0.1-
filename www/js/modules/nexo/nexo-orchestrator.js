@@ -1293,7 +1293,7 @@
     }
     const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
     if (closeCfgBtn) {
-      closeCfgBtn.textContent = (shouldOpen && _returnToNexoFromConfig) ? "Voltar ao NEXO" : "Fechar";
+      closeCfgBtn.textContent = "Fechar";
     }
     if (shouldOpen) {
       syncAiConfigInputs();
@@ -1976,11 +1976,16 @@
             const brainFail = results.filter(function (r) { return !r.ok && r.id !== "elevenlabs"; });
             const brainOk = results.filter(function (r) { return r.ok && r.id !== "elevenlabs"; });
             if (typeof global.showToast === "function") {
-              if (!diag.online) global.showToast("Chaves salvas offline.");
+              if (!diag.online) global.showToast("Configuracao salva offline.");
               else if (brainOk.length && !brainFail.length) global.showToast("IA conectada e verificada!");
               else if (brainFail.length) global.showToast("Falha no " + brainFail[0].name + " — veja detalhes no painel.");
-              else global.showToast("Configuracao salva.");
+              else global.showToast("Configuracao de voz salva.");
             }
+          }
+          // Salvar e Testar deve sempre reproduzir retorno sonoro real da configuracao ativa (offline ou cloud)
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+            const testVoiceText = "Configuracao salva. Voz tatica do NEXO calibrada e pronta para uso.";
+            global.AzVoiceTactical.speakDynamic(testVoiceText, { bypassMute: true }).catch(function () {});
           }
         } finally {
           saveAiBtn.disabled = false;

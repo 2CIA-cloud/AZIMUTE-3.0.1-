@@ -7,7 +7,15 @@ import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
@@ -19,7 +27,9 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
 import java.util.Locale;
+import java.util.UUID;
 
 @CapacitorPlugin(
     name = "AzimuteNative",
@@ -30,6 +40,274 @@ import java.util.Locale;
     }
 )
 public class AzimuteNativePlugin extends Plugin {
+    private TextToSpeech nativeTts;
+    private volatile boolean nativeTtsReady = false;
+    private final Object ttsLock = new Object();
+    private PluginCall pendingTtsCall;
+    private SpeechRecognizer nativeSpeechRecognizer;
+    private volatile boolean nativeSpeechActive = false;
+
+    @Override
+    protected void handleOnDestroy() {
+        try {
+            if (nativeTts != null) {
+                nativeTts.stop();
+                nativeTts.shutdown();
+                nativeTts = null;
+                nativeTtsReady = false;
+            }
+        } catch (Throwable ignored) {}
+        destroyNativeSpeechOnUi();
+        super.handleOnDestroy();
+    }
+
+    private void destroyNativeSpeechOnUi() {
+        try {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    if (nativeSpeechRecognizer != null) {
+                        nativeSpeechRecognizer.cancel();
+                        nativeSpeechRecognizer.destroy();
+                        nativeSpeechRecognizer = null;
+                    }
+                    nativeSpeechActive = false;
+                } catch (Throwable ignored) {
+                    nativeSpeechRecognizer = null;
+                    nativeSpeechActive = false;
+                }
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void speakTts(PluginCall call) {
+        final String text = call.getString("text", "").trim();
+        final float rate = call.getFloat("rate", 1.0f);
+        final float pitch = call.getFloat("pitch", 0.88f);
+        if (text.isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            Context ctx = getContext().getApplicationContext();
+            Runnable speakTask = () -> {
+                try {
+                    if (nativeTts == null || !nativeTtsReady) {
+                        JSObject ret = new JSObject();
+                        ret.put("ok", false);
+                        ret.put("reason", "tts_not_ready");
+                        call.resolve(ret);
+                        return;
+                    }
+                    nativeTts.setSpeechRate(Math.max(0.6f, Math.min(1.6f, rate)));
+                    nativeTts.setPitch(Math.max(0.6f, Math.min(1.4f, pitch)));
+                    String uttId = "az_tts_" + UUID.randomUUID().toString();
+                    synchronized (ttsLock) {
+                        if (pendingTtsCall != null) {
+                            try {
+                                JSObject prevRet = new JSObject();
+                                prevRet.put("ok", true);
+                                prevRet.put("interrupted", true);
+                                pendingTtsCall.resolve(prevRet);
+                            } catch (Throwable ignored) {}
+                        }
+                        pendingTtsCall = call;
+                    }
+                    Bundle params = new Bundle();
+                    params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+                    int status = nativeTts.speak(text, TextToSpeech.QUEUE_FLUSH, params, uttId);
+                    if (status != TextToSpeech.SUCCESS) {
+                        synchronized (ttsLock) {
+                            if (pendingTtsCall == call) pendingTtsCall = null;
+                        }
+                        JSObject ret = new JSObject();
+                        ret.put("ok", false);
+                        call.resolve(ret);
+                    }
+                } catch (Throwable err) {
+                    JSObject ret = new JSObject();
+                    ret.put("ok", false);
+                    ret.put("error", err.getMessage());
+                    call.resolve(ret);
+                }
+            };
+
+            if (nativeTts != null && nativeTtsReady) {
+                speakTask.run();
+                return;
+            }
+            if (nativeTts == null) {
+                nativeTts = new TextToSpeech(ctx, status -> {
+                    nativeTtsReady = (status == TextToSpeech.SUCCESS);
+                    if (nativeTtsReady && nativeTts != null) {
+                        try {
+                            nativeTts.setLanguage(new Locale("pt", "BR"));
+                            nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                                @Override public void onStart(String utteranceId) {}
+                                @Override public void onDone(String utteranceId) {
+                                    resolvePendingTts(true);
+                                }
+                                @Override public void onError(String utteranceId) {
+                                    resolvePendingTts(false);
+                                }
+                            });
+                        } catch (Throwable ignored) {}
+                    }
+                    speakTask.run();
+                });
+            } else {
+                new Handler(Looper.getMainLooper()).postDelayed(speakTask, 280L);
+            }
+        } catch (Throwable err) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    private void resolvePendingTts(boolean ok) {
+        PluginCall active;
+        synchronized (ttsLock) {
+            active = pendingTtsCall;
+            pendingTtsCall = null;
+        }
+        if (active != null) {
+            try {
+                JSObject ret = new JSObject();
+                ret.put("ok", ok);
+                ret.put("native", true);
+                active.resolve(ret);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    @PluginMethod
+    public void stopTts(PluginCall call) {
+        try {
+            if (nativeTts != null) nativeTts.stop();
+        } catch (Throwable ignored) {}
+        resolvePendingTts(false);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void startNativeSpeech(PluginCall call) {
+        final boolean partialResults = call.getBoolean("partialResults", true);
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "mic_permission_required");
+            call.resolve(ret);
+            return;
+        }
+        try {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                        JSObject ret = new JSObject();
+                        ret.put("ok", false);
+                        ret.put("reason", "speech_unavailable");
+                        call.resolve(ret);
+                        return;
+                    }
+                    if (nativeSpeechRecognizer != null) {
+                        try { nativeSpeechRecognizer.cancel(); nativeSpeechRecognizer.destroy(); } catch (Throwable ignored) {}
+                        nativeSpeechRecognizer = null;
+                    }
+                    nativeSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                    nativeSpeechRecognizer.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(Bundle params) {
+                            JSObject ev = new JSObject();
+                            ev.put("state", "ready");
+                            notifyListeners("nativeSpeechState", ev);
+                        }
+                        @Override public void onBeginningOfSpeech() {}
+                        @Override public void onRmsChanged(float rmsdB) {}
+                        @Override public void onBufferReceived(byte[] buffer) {}
+                        @Override public void onEndOfSpeech() {
+                            nativeSpeechActive = false;
+                            JSObject ev = new JSObject();
+                            ev.put("state", "ended");
+                            notifyListeners("nativeSpeechState", ev);
+                        }
+                        @Override public void onError(int error) {
+                            nativeSpeechActive = false;
+                            JSObject ev = new JSObject();
+                            ev.put("state", "error");
+                            ev.put("code", error);
+                            notifyListeners("nativeSpeechState", ev);
+                        }
+                        @Override public void onResults(Bundle results) {
+                            nativeSpeechActive = false;
+                            emitSpeechBundle(results, true);
+                        }
+                        @Override public void onPartialResults(Bundle partial) {
+                            emitSpeechBundle(partial, false);
+                        }
+                        @Override public void onEvent(int eventType, Bundle params) {}
+                    });
+                    Intent recIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                    recIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partialResults);
+                    recIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                    nativeSpeechActive = true;
+                    nativeSpeechRecognizer.startListening(recIntent);
+                    JSObject ret = new JSObject();
+                    ret.put("ok", true);
+                    ret.put("active", true);
+                    call.resolve(ret);
+                } catch (Throwable err) {
+                    nativeSpeechActive = false;
+                    JSObject ret = new JSObject();
+                    ret.put("ok", false);
+                    ret.put("error", err.getMessage());
+                    call.resolve(ret);
+                }
+            });
+        } catch (Throwable err) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    private void emitSpeechBundle(Bundle b, boolean isFinal) {
+        if (b == null) return;
+        try {
+            ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            String txt = (list != null && !list.isEmpty() && list.get(0) != null) ? list.get(0).trim() : "";
+            JSObject ev = new JSObject();
+            ev.put("transcript", txt);
+            ev.put("isFinal", isFinal);
+            notifyListeners("nativeSpeechResult", ev);
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void stopNativeSpeech(PluginCall call) {
+        try {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    if (nativeSpeechRecognizer != null) {
+                        nativeSpeechRecognizer.stopListening();
+                    }
+                    nativeSpeechActive = false;
+                } catch (Throwable ignored) {
+                    nativeSpeechActive = false;
+                }
+            });
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
 
     @PluginMethod
     public void ensureMicrophonePermission(PluginCall call) {
@@ -37,6 +315,7 @@ public class AzimuteNativePlugin extends Plugin {
             if (getPermissionState("microphone") == PermissionState.GRANTED) {
                 JSObject ret = new JSObject();
                 ret.put("granted", true);
+                ret.put("alreadyGranted", true);
                 call.resolve(ret);
                 return;
             }
@@ -44,6 +323,7 @@ public class AzimuteNativePlugin extends Plugin {
         } catch (Exception err) {
             JSObject ret = new JSObject();
             ret.put("granted", false);
+            ret.put("alreadyGranted", false);
             ret.put("error", err.getMessage() != null ? err.getMessage() : "mic_permission_error");
             call.resolve(ret);
         }
@@ -55,6 +335,7 @@ public class AzimuteNativePlugin extends Plugin {
         boolean ok = getPermissionState("microphone") == PermissionState.GRANTED;
         JSObject ret = new JSObject();
         ret.put("granted", ok);
+        ret.put("alreadyGranted", false);
         call.resolve(ret);
     }
 

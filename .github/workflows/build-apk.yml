@@ -100,10 +100,11 @@ jobs:
           const stPath = "android/app/src/main/res/values/styles.xml";
           if (fs.existsSync(stPath)) {
             let st = fs.readFileSync(stPath, "utf8");
+            st = st.replace(/#0D0D0D|#010101/gi, "#000000");
             if (!st.includes("android:windowBackground")) {
-              st = st.replace(/<\/style>/g, "    <item name=\"android:windowBackground\">#010101</item>\n        <item name=\"android:colorBackground\">#010101</item>\n        <item name=\"android:statusBarColor\">#010101</item>\n        <item name=\"android:navigationBarColor\">#010101</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
-              fs.writeFileSync(stPath, st);
+              st = st.replace(/<\/style>/g, "    <item name=\"android:windowBackground\">#000000</item>\n        <item name=\"android:colorBackground\">#000000</item>\n        <item name=\"android:statusBarColor\">#000000</item>\n        <item name=\"android:navigationBarColor\">#000000</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
             }
+            fs.writeFileSync(stPath, st);
           }
           const stV31Dir = "android/app/src/main/res/values-v31";
           if (!fs.existsSync(stV31Dir)) fs.mkdirSync(stV31Dir, { recursive: true });

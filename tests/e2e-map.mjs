@@ -280,11 +280,10 @@ try {
     })()`);
   }
 
-  // 1) Boot + Initial lightweight DOM budget (< 3500 nodes) + Single geolocation watch check + Geo drawer starts closed by default
+  // 1) Boot + Direct Unified Entry (Zero login modal / zero flash / no chevron float) + Initial lightweight DOM budget (< 3500 nodes) + Single geolocation watch check
   const boot = await evalJs(`(async () => {
     const initialDomElements = document.querySelectorAll('*').length;
-    const lm = document.getElementById('azimuteLoginModal');
-    if (lm) lm.style.display = 'none';
+    const directNoLoginModal = !document.getElementById('azimuteLoginModal') && !document.getElementById('azNavChevronToggleBtn') && !document.getElementById('view-home')?.classList.contains('hidden');
     showView('gps');
     const drawerClosedByDefault = !document.getElementById('azGeoDrawerBody')?.classList.contains('is-open');
     document.getElementById('azGeoDrawerToggle')?.click();
@@ -621,14 +620,11 @@ try {
     await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.94840, street: 'Av. Contorno', number: '300', suburb: 'Prado', city: 'BH' });
     const e2eOffQth = await window.AzIdb.lookupOfflineQth(-19.92500, -43.94920);
 
-    // Login footer + Nomad multi-tenant entry check, Stadium orientation & gates verification, & Limpeza de Dados UI check
-    const loginModalEl = document.getElementById('azimuteLoginModal');
-    const loginFooterText = loginModalEl?.textContent || '';
-    const loginVerticalEl = document.getElementById('loginVerticalSelect');
-    const loginGuestBtnEl = document.getElementById('btnAzimuteNomadGuest');
-    const loginFooterClean = !loginFooterText.includes('Polícia Militar de Minas Gerais')
-      && loginFooterText.includes('ORIENTAÇÃO & CARTOGRAFIA OFFLINE')
-      && Boolean(loginVerticalEl && loginVerticalEl.options.length >= 4 && loginGuestBtnEl);
+    // Direct unified boot check (no login modal gate, no floating chevron, no redundant view Voltar buttons), Stadiums, Limpeza de Dados
+    const directUnifiedBootOk = !document.getElementById('azimuteLoginModal')
+      && localStorage.getItem('azimute_auth') === 'authenticated'
+      && !document.getElementById('azNavChevronToggleBtn')
+      && !document.getElementById('nexoCentralBackBtn');
 
     await Promise.all([
       window.azimuteLoadViewModule?.('estadios'),
@@ -900,9 +896,23 @@ try {
       keyVisToggleOk
     );
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
+    let saveBtnSpokeCount = 0;
+    const origSpeakDynamic = window.AzVoiceTactical?.speakDynamic;
+    if (window.AzVoiceTactical && typeof origSpeakDynamic === 'function') {
+      window.AzVoiceTactical.speakDynamic = async function (txt, opts) {
+        if (opts && opts.bypassMute) saveBtnSpokeCount += 1;
+        return origSpeakDynamic.apply(this, arguments);
+      };
+    }
+    document.getElementById('azAiSaveConfigBtn')?.click();
+    await new Promise(r => setTimeout(r, 80));
+    if (window.AzVoiceTactical && typeof origSpeakDynamic === 'function') {
+      window.AzVoiceTactical.speakDynamic = origSpeakDynamic;
+    }
     const voiceAutoEnabledOk = Boolean(
       document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
-      (document.getElementById('azVoiceCloneStatusTxt')?.textContent || '').includes('voz_tatica_21s.mp3')
+      (document.getElementById('azVoiceCloneStatusTxt')?.textContent || '').includes('voz_tatica_21s.mp3') &&
+      saveBtnSpokeCount >= 1
     );
     await window.AzVoiceTactical?.clearVoiceProfile();
     window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
@@ -1010,7 +1020,7 @@ try {
       pilotOverlayOk: pilotOvlActiveEco && pilotOvlStopped,
       kmlExportOk: kmzExportRes.ok === true && kmzExportRes.byteLength > 200,
       offlineQthInterpOk: e2eOffQth?.numberKind === 'estimated' && Number(e2eOffQth.number) >= 185 && Number(e2eOffQth.number) <= 215,
-      loginFooterClean,
+      directUnifiedBootOk,
       stadiumMapsOk,
       stadiumFullscreenOk,
       ajustesNewControlsOk,
@@ -1063,7 +1073,7 @@ try {
   assert.strictEqual(feat.nexoRoutePct, 50);
   assert.strictEqual(feat.nexoPctBadgeText, 'ROTA 50%');
   assert.strictEqual(feat.lockStreetText, 'Rua da Bahia, nº 1420');
-  assert(feat.lockSuburbText.includes('BAIRRO:'), 'Lock screen QTH missing prominent BAIRRO display: ' + feat.lockSuburbText);
+  assert(feat.lockSuburbText && !feat.lockSuburbText.includes('BAIRRO:') && !feat.lockStreetText.includes('QTH:'), 'Lock screen QTH must not duplicate BAIRRO: or QTH: labels: ' + JSON.stringify({ s: feat.lockStreetText, sub: feat.lockSuburbText }));
   assert.strictEqual(feat.roomAuthOk && feat.nexoFuncoesOk && feat.deslocamentoOk && feat.rpasSimOk && feat.shakeBoxExists && feat.hwPttOk, true, JSON.stringify({
     roomAuthOk: feat.roomAuthOk,
     nexoFuncoesOk: feat.nexoFuncoesOk,
@@ -1073,8 +1083,8 @@ try {
     hwPttOk: feat.hwPttOk
   }));
   assert.strictEqual(feat.droneLiveOptInOk && feat.pilotOverlayOk && feat.kmlExportOk && feat.offlineQthInterpOk, true);
-  assert.strictEqual(feat.loginFooterClean && feat.stadiumMapsOk && feat.stadiumFullscreenOk && feat.ajustesNewControlsOk && feat.navMultiUrlIos && feat.cleanupOk, true, JSON.stringify({
-    loginFooterClean: feat.loginFooterClean,
+  assert.strictEqual(feat.directUnifiedBootOk && feat.stadiumMapsOk && feat.stadiumFullscreenOk && feat.ajustesNewControlsOk && feat.navMultiUrlIos && feat.cleanupOk, true, JSON.stringify({
+    directUnifiedBootOk: feat.directUnifiedBootOk,
     stadiumMapsOk: feat.stadiumMapsOk,
     stadiumFullscreenOk: feat.stadiumFullscreenOk,
     ajustesNewControlsOk: feat.ajustesNewControlsOk,
@@ -1283,12 +1293,13 @@ try {
     const parsedKmz = await window.AzKmlExport.parseKmzBytes(kmz);
 
     showView('gps');
+    const mqttCollapsedInitially = Boolean(document.getElementById('azAdvancedMqttBody')?.classList.contains('hidden'));
     return {
       brokerTlsOk: Number(brokerCfg?.tlsPort) === 8883 && tenantHashDiffers && az0Rejected,
       radioHydratedOk,
       qrPureDecodedOk: qrPureDecoded === qrPayload,
       idbFloorplanOk: legacyLsPruned && loadedFps.length === 1 && parsedKmz.pins.length === 1 && parsedKmz.floorplans.length === 1,
-      tenantUiPresent: Boolean(document.getElementById('azTenantProfileSelect') && document.getElementById('azBrokerWsUrlInput')),
+      tenantUiPresent: Boolean(document.getElementById('azTenantProfileSelect') && document.getElementById('azBrokerWsUrlInput') && mqttCollapsedInitially),
       initialDomCountOk: document.querySelectorAll('*').length
     };
   })()`);
@@ -1538,12 +1549,22 @@ try {
     window.AzTacticalKeyboard?.close?.(true);
     if (nInp) nInp.value = '';
 
+    await window.AzFullscreenManager?.enter?.();
+    await new Promise(r => setTimeout(r, 80));
+    window.showView('regioes');
+    await new Promise(r => setTimeout(r, 80));
+    const mainC = document.getElementById('mainContainer');
+    const mainPadRight = mainC ? parseFloat(getComputedStyle(mainC).paddingRight || '0') : 0;
+    const landFsExitClearOk = mainPadRight >= 60;
+    await window.AzFullscreenManager?.exit?.();
+
     return {
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       secPanelOk: !secPanel || secPanel.classList.contains('hidden') || !secRect || secRect.right <= window.innerWidth + 2,
       nexoHudFitsLandscape,
       landscapeBlueFabOk,
-      landscapeKbOk
+      landscapeKbOk,
+      landFsExitClearOk
     };
   })()`);
   assert(
@@ -1551,12 +1572,13 @@ try {
     landscapeCheck.secPanelOk &&
     landscapeCheck.nexoHudFitsLandscape &&
     landscapeCheck.landscapeBlueFabOk &&
-    landscapeCheck.landscapeKbOk,
+    landscapeCheck.landscapeKbOk &&
+    landscapeCheck.landFsExitClearOk,
     'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
   );
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
-  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors
+  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes + L1/R1 gimbal pitch (0 to -90 deg), fits mobile portrait width, and persists completion without errors
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });
   let simReady = false;
@@ -1568,15 +1590,23 @@ try {
   const simUsbCheck = await evalJs(`(() => {
     const startAlt = window.AzSimulator.state.alt;
     const startZ = window.AzSimulator.state.z;
-    window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 1, roll: 0, pitch: 1 });
+    window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 1, roll: 0, pitch: 1, gimbal: 0 });
+    window.AzSimulator.stepInput(2.5, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: -1 });
+    const nadirPitch = window.AzSimulator.state.gimbalPitchDeg;
+    window.AzSimulator.stepInput(3.0, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 1 });
+    const horizonPitch = window.AzSimulator.state.gimbalPitchDeg;
     return {
       deltaAlt: window.AzSimulator.state.alt - startAlt,
       deltaZ: window.AzSimulator.state.z - startZ,
+      hasGimbalBtns: Boolean(document.getElementById('simGimbalDownBtn') && document.getElementById('simGimbalUpBtn')),
+      nadirPitch,
+      horizonPitch,
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       log: window.AzSimulator.persistCompletion()
     };
   })()`);
   assert(simUsbCheck.deltaAlt > 5 && simUsbCheck.deltaZ > 5, 'USB Mode 2 axes failed to drive simulator: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.hasGimbalBtns && simUsbCheck.nadirPitch === -90 && simUsbCheck.horizonPitch === 0, 'L1/R1 gimbal pitch 0..-90 failed: ' + JSON.stringify(simUsbCheck));
   assert(simUsbCheck.overflowX <= 1, 'Simulator overflowed portrait viewport: ' + JSON.stringify(simUsbCheck));
   assert.strictEqual(simUsbCheck.log.mode, 'M3E-SIM');
 

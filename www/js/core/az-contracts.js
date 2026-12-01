@@ -230,6 +230,8 @@
     };
   }
 
+  // O AZIMUTE inicia sempre com todos os modulos ativos (Mapa, Unidades, APH, NEXO, Drones).
+  // Estes perfis apenas identificam o prefixo de sala MQTT/P2P e subtitulo de vertical quando configurados.
   const TENANT_PROFILES = Object.freeze({
     nomad: { id: "nomad", label: "Nômade / Expedição", topicPrefix: "azimute/nomad", appSubtitle: "ORIENTAÇÃO, ROTAS & APH OFFLINE" },
     patrol: { id: "patrol", label: "Segurança / Patrulha", topicPrefix: "azimute/v3", appSubtitle: "PATRULHA TÁTICA & QTH OFFLINE" },

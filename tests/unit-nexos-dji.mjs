@@ -490,7 +490,15 @@ assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(20, 0, 0, 204
 const mainActJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
 assert(mainActJava.includes('KEYCODE_HEADSETHOOK') && mainActJava.includes('MediaSession') && mainActJava.includes('az:hardware-ptt'));
 const qthSvcJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
-assert(qthSvcJava.includes('RelativeSizeSpan') && qthSvcJava.includes('.setContentTitle(street)') && qthSvcJava.includes('Bairro: ') && qthSvcJava.includes('IMPORTANCE_HIGH'));
+assert(
+  qthSvcJava.includes('RelativeSizeSpan') &&
+  qthSvcJava.includes('.setContentTitle(street)') &&
+  qthSvcJava.includes('.setBigContentTitle(street)') &&
+  qthSvcJava.includes('FOREGROUND_SERVICE_IMMEDIATE') &&
+  !qthSvcJava.includes('Bairro: ') &&
+  !qthSvcJava.includes('"QTH:') &&
+  qthSvcJava.includes('IMPORTANCE_HIGH')
+);
 
 // 13) DESLOCAMENTO additive trip planner (BH -> Juiz de Fora offline + NEXO + NEXO VOZ)
 const prevVoiceTactical = sandbox.AzVoiceTactical;
@@ -1539,6 +1547,43 @@ const pinnedUri2 = sandbox.AzVoiceTactical.getPinnedNativeVoiceUri();
 assert.strictEqual(pinnedUri1, pinnedUri2, 'Session native voice selection must remain locked across speakDynamic and speakTts');
 assert.strictEqual(typeof sandbox.AzNexos.native.speakTts, 'function');
 assert.strictEqual(typeof sandbox.AzNexos.native.stopTts, 'function');
+
+// 22) Regra Principal + Itens 6 & 9: Lockscreen QTH clean hierarchy + Native Android TTS & Speech bridge + Hold-mic alreadyGranted=false guard + Wake-word mid-sentence trigger
+const lockCleanRes = await sandbox.AzNexos.native.updateLockScreenQth({
+  value: { fullAddress: 'QTH: Rua Perimetral, 204', suburb: 'Bairro: PRADO', unit: '125ª Cia / 22º BPM', acc: 'GPS ±11m' }
+});
+assert.strictEqual(lockCleanRes.payload.street, 'Rua Perimetral, 204');
+assert.strictEqual(lockCleanRes.payload.suburb, 'PRADO');
+
+const nativeSpeakCalls = [];
+sandbox.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: {
+    AzimuteNative: {
+      ensureMicrophonePermission: async () => ({ granted: true, alreadyGranted: false }),
+      speakTts: async (p) => { nativeSpeakCalls.push(p); return { ok: true, native: true }; },
+      stopTts: async () => ({ ok: true })
+    }
+  }
+};
+const nativeTtsOut = await sandbox.AzNexos.native.speakTts('Teste de voz nativa salva.', { rate: 1.0, pitch: 0.88 });
+assert.strictEqual(nativeTtsOut.ok && nativeTtsOut.native, true);
+assert.strictEqual(nativeSpeakCalls.length, 1);
+
+let justReqMsg = '';
+const holdAfterPrompt = await sandbox.AzVoiceTactical.startAudioHoldCapture({ onError: (m) => { justReqMsg = m; } });
+assert.strictEqual(holdAfterPrompt, false, 'First-time OS permission prompt must not launch concurrent MediaRecorder mid-gesture');
+assert(/autorizado/i.test(justReqMsg));
+
+// Bypass mute on explicit voice test
+spokenTexts.length = 0;
+sandbox.AzVoiceTactical.setStealth(true);
+const bypassedPlayed = await sandbox.AzVoiceTactical.speakDynamic('Teste de audio apos salvar.', { bypassMute: true });
+assert.strictEqual(bypassedPlayed, true);
+assert.strictEqual(nativeSpeakCalls.length >= 2 || spokenTexts.length >= 1, true, 'Explicit Salvar e Testar / Testar Voz Agora must play audio even if stealth mute was left active');
+sandbox.AzVoiceTactical.setStealth(false);
+delete sandbox.Capacitor;
+
 sandbox.location = { hostname: '127.0.0.1' };
 
 console.log(JSON.stringify({

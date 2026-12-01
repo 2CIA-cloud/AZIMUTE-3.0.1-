@@ -639,12 +639,37 @@
       const capSdk = global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.speakTts === "function"
         ? global.AzNexos.native
         : null;
-      const hasCapPlugin = Boolean(global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.TextToSpeech);
-      if (hasCapPlugin && capSdk) {
+      const isCapNativePlatform = Boolean(global.Capacitor && typeof global.Capacitor.isNativePlatform === "function" && global.Capacitor.isNativePlatform());
+      const hasNativeAndroidTts = Boolean(global.Capacitor && global.Capacitor.Plugins && (
+        global.Capacitor.Plugins.TextToSpeech ||
+        (isCapNativePlatform && global.Capacitor.Plugins.AzimuteNative && typeof global.Capacitor.Plugins.AzimuteNative.speakTts === "function")
+      ));
+      if (hasNativeAndroidTts && capSdk) {
         emitProg("start", fullShow);
         const maxWait = setTimeout(function () { emitProg("done", fullShow); resolve(); }, Math.max(14000, text.length * 140));
         Promise.resolve(capSdk.speakTts(text, { rate: Number(cfg && cfg.rate) || 1.02, pitch: Number(cfg && cfg.pitch) || 0.84 }))
-          .then(function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); }, function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); });
+          .then(function (natRes) {
+            clearTimeout(maxWait);
+            if (natRes && natRes.ok) {
+              emitProg("done", fullShow);
+              resolve();
+              return;
+            }
+            if (typeof window !== "undefined" && "speechSynthesis" in window) {
+              try {
+                const uFb = new SpeechSynthesisUtterance(text);
+                uFb.lang = "pt-BR";
+                uFb.rate = Number(cfg && cfg.rate) || 1.02;
+                uFb.pitch = Number(cfg && cfg.pitch) || 0.84;
+                uFb.onend = function () { emitProg("done", fullShow); resolve(); };
+                uFb.onerror = function () { emitProg("done", fullShow); resolve(); };
+                window.speechSynthesis.speak(uFb);
+                return;
+              } catch (_) {}
+            }
+            emitProg("done", fullShow);
+            resolve();
+          }, function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); });
         return;
       }
 
@@ -853,7 +878,8 @@
   async function speakDynamic(rawText, opts) {
     const options = opts || {};
     const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
-    if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) {
+    const bypassMute = Boolean(options.bypassMute);
+    if (!rawText || (!bypassMute && isMutedNow()) || jarvisController.isRadioPriorityActive()) {
       if (onProgress && rawText) {
         try { onProgress({ phase: "done", revealedText: String(rawText), fullText: String(rawText), blockIdx: 0, blockCount: 1 }); } catch (_) {}
       }
@@ -870,7 +896,7 @@
     jarvisController._isSpeaking = true;
 
     const blockLimits = await computeDynamicSpeechBlockLimit();
-    if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+    if (mySeq !== activeSpeechSeq || (!bypassMute && isMutedNow()) || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
       if (onProgress) try { onProgress({ phase: "done", revealedText: displayText, fullText: displayText, blockIdx: 0, blockCount: 1 }); } catch (_) {}
       return false;
     }
@@ -897,7 +923,7 @@
 
     const activeUrls = [];
     const canKeepSpeaking = function () {
-      return mySeq === activeSpeechSeq && !isMutedNow() && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking;
+      return mySeq === activeSpeechSeq && (bypassMute || !isMutedNow()) && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking;
     };
     canKeepSpeaking.onChunkPlay = function (txtSoFar, idx) {
       emitProgress("block", txtSoFar, idx);
@@ -1070,20 +1096,96 @@
       if (isNative && plug && typeof plug.ensureMicrophonePermission === "function") {
         const res = await plug.ensureMicrophonePermission();
         if (res && res.granted === false) {
-          return { granted: false, reason: "Autorize o acesso ao microfone nas configuracoes do Android." };
+          return { granted: false, justRequested: false, reason: "Autorize o acesso ao microfone nas configuracoes do Android." };
         }
+        return {
+          granted: true,
+          justRequested: Boolean(res && res.alreadyGranted === false),
+          reason: ""
+        };
       }
-      return { granted: true, reason: "" };
+      return { granted: true, justRequested: false, reason: "" };
     } catch (_) {
-      return { granted: true, reason: "" };
+      return { granted: true, justRequested: false, reason: "" };
     }
   }
 
   let activeRecognizer = null;
+  let activeNativeSpeechCleanup = null;
+  function cleanupNativeSpeechBridge() {
+    if (typeof activeNativeSpeechCleanup === "function") {
+      try { activeNativeSpeechCleanup(); } catch (_) {}
+      activeNativeSpeechCleanup = null;
+    }
+  }
+
   function startListening(cbs) {
     const callbacks = cbs || {};
+    try { stopWakeWordWatcher(); } catch (_) {}
     const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+    const cap = global.Capacitor;
+    const isNativeCap = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+    const nativePlug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+
     if (!SR) {
+      if (isNativeCap && nativePlug && typeof nativePlug.startNativeSpeech === "function") {
+        ensureMicrophoneAccess().then(function (perm) {
+          if (!perm.granted) {
+            if (typeof callbacks.onError === "function") callbacks.onError(perm.reason || "Autorize o microfone.");
+            return;
+          }
+          cleanupNativeSpeechBridge();
+          let gotFinal = false;
+          let latestTxt = "";
+          const listeners = [];
+          const done = function (fn) {
+            cleanupNativeSpeechBridge();
+            try { if (typeof fn === "function") fn(); } finally {
+              if (isWakeWordEnabled() && !jarvisController._isSpeaking) setTimeout(syncWakeWordWatcher, 450);
+            }
+          };
+          if (typeof nativePlug.addListener === "function") {
+            listeners.push(nativePlug.addListener("nativeSpeechResult", function (ev) {
+              const t = ev && ev.transcript ? String(ev.transcript).trim() : "";
+              if (t) latestTxt = t;
+              if (ev && ev.isFinal) {
+                gotFinal = true;
+                done(function () {
+                  if (latestTxt && typeof callbacks.onResult === "function") callbacks.onResult(latestTxt);
+                  else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
+                });
+              }
+            }));
+            listeners.push(nativePlug.addListener("nativeSpeechState", function (ev) {
+              if (!gotFinal && ev && (ev.state === "error" || ev.state === "ended")) {
+                gotFinal = true;
+                done(function () {
+                  if (latestTxt && typeof callbacks.onResult === "function") callbacks.onResult(latestTxt);
+                  else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
+                });
+              }
+            }));
+          }
+          activeNativeSpeechCleanup = function () {
+            listeners.forEach(function (l) { try { if (l && typeof l.remove === "function") l.remove(); } catch (_) {} });
+            try { if (typeof nativePlug.stopNativeSpeech === "function") nativePlug.stopNativeSpeech(); } catch (_) {}
+          };
+          nativePlug.startNativeSpeech({ partialResults: true }).then(function (res) {
+            if (!res || !res.ok) {
+              done(function () {
+                if (typeof callbacks.onError === "function") callbacks.onError("Reconhecimento de voz nativo indisponivel neste aparelho.");
+              });
+            }
+          }).catch(function () {
+            done(function () {
+              if (typeof callbacks.onError === "function") callbacks.onError("Microfone indisponivel no momento.");
+            });
+          });
+        }).catch(function () {
+          if (typeof callbacks.onError === "function") callbacks.onError("Microfone indisponivel.");
+        });
+        return true;
+      }
       if (typeof callbacks.onError === "function") callbacks.onError("Reconhecimento de fala nao suportado neste navegador.");
       return false;
     }
@@ -1118,7 +1220,12 @@
             if (typeof callbacks.onNoMatch === "function") callbacks.onNoMatch();
             else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
           }
-        } catch (_) {}
+        } catch (_) {
+        } finally {
+          if (isWakeWordEnabled() && !jarvisController._isSpeaking) {
+            setTimeout(syncWakeWordWatcher, 450);
+          }
+        }
       };
       rec.start();
       return true;
@@ -1133,89 +1240,131 @@
   let holdMediaStream = null;
   let holdChunks = [];
   let holdTranscript = "";
+  let holdCaptureStarting = false;
+  let nativeHoldSpeechRemove = null;
 
   async function startAudioHoldCapture(cbs) {
     const callbacks = cbs || {};
+    if (holdCaptureStarting) return false;
+    holdCaptureStarting = true;
     holdTranscript = "";
     holdChunks = [];
 
-    const perm = await ensureMicrophoneAccess();
-    if (!perm.granted) {
-      if (typeof callbacks.onError === "function") callbacks.onError(perm.reason || "Permita acesso ao microfone.");
-      return false;
-    }
-
-    const cap = global.Capacitor;
-    const isNativeAndroid = Boolean(
-      (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()) ||
-      (global.navigator && /Android/i.test(global.navigator.userAgent || ""))
-    );
-
-    let sttStarted = false;
     try {
-      const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
-      if (SR) {
-        if (activeRecognizer) { try { activeRecognizer.abort(); } catch (_) {} activeRecognizer = null; }
-        const rec = new SR();
-        activeRecognizer = rec;
-        rec.lang = "pt-BR";
-        rec.interimResults = true;
-        rec.continuous = true;
-        rec.onresult = function (ev) {
-          try {
-            let txt = "";
-            for (let i = 0; i < ev.results.length; i++) {
-              txt += (ev.results[i][0] ? ev.results[i][0].transcript + " " : "");
-            }
-            holdTranscript = txt.trim();
-            if (typeof callbacks.onInterim === "function" && holdTranscript) callbacks.onInterim(holdTranscript);
-          } catch (_) {}
-        };
-        rec.onerror = function () {
-          try {
-            if (activeRecognizer === rec) activeRecognizer = null;
-          } catch (_) {}
-        };
-        rec.onend = function () {
-          if (activeRecognizer === rec) activeRecognizer = null;
-        };
-        rec.start();
-        sttStarted = true;
+      stopWakeWordWatcher();
+      cleanupNativeSpeechBridge();
+      if (typeof nativeHoldSpeechRemove === "function") {
+        try { nativeHoldSpeechRemove(); } catch (_) {}
+        nativeHoldSpeechRemove = null;
       }
-    } catch (_) {
-      activeRecognizer = null;
-    }
 
-    // No Android / WebView nativo, evita disputa simultanea de hardware entre SpeechRecognition e getUserMedia
-    let recorderStarted = false;
-    if (!isNativeAndroid || !sttStarted) {
+      const perm = await ensureMicrophoneAccess();
+      if (!perm.granted) {
+        if (typeof callbacks.onError === "function") callbacks.onError(perm.reason || "Permita acesso ao microfone.");
+        return false;
+      }
+      if (perm.justRequested) {
+        if (typeof callbacks.onError === "function") callbacks.onError("Microfone autorizado. Segure o botao novamente para falar.");
+        return false;
+      }
+
+      const cap = global.Capacitor;
+      const isNativeCap = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+      const isNativeAndroid = Boolean(
+        isNativeCap ||
+        (global.navigator && /Android/i.test(global.navigator.userAgent || ""))
+      );
+      const nativePlug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+
+      let sttStarted = false;
       try {
-        if (global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" && typeof global.MediaRecorder === "function") {
-          holdMediaStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
-          const mime = (global.MediaRecorder.isTypeSupported && global.MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
-          holdMediaRecorder = mime ? new global.MediaRecorder(holdMediaStream, { mimeType: mime }) : new global.MediaRecorder(holdMediaStream);
-          holdMediaRecorder.ondataavailable = function (ev) {
-            if (ev && ev.data && ev.data.size > 0) holdChunks.push(ev.data);
+        const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+        if (SR) {
+          if (activeRecognizer) { try { activeRecognizer.abort(); } catch (_) {} activeRecognizer = null; }
+          const rec = new SR();
+          activeRecognizer = rec;
+          rec.lang = "pt-BR";
+          rec.interimResults = true;
+          rec.continuous = true;
+          rec.onresult = function (ev) {
+            try {
+              let txt = "";
+              for (let i = 0; i < ev.results.length; i++) {
+                txt += (ev.results[i][0] ? ev.results[i][0].transcript + " " : "");
+              }
+              holdTranscript = txt.trim();
+              if (typeof callbacks.onInterim === "function" && holdTranscript) callbacks.onInterim(holdTranscript);
+            } catch (_) {}
           };
-          holdMediaRecorder.start();
-          recorderStarted = true;
+          rec.onerror = function () {
+            try {
+              if (activeRecognizer === rec) activeRecognizer = null;
+            } catch (_) {}
+          };
+          rec.onend = function () {
+            if (activeRecognizer === rec) activeRecognizer = null;
+          };
+          rec.start();
+          sttStarted = true;
+        } else if (isNativeCap && nativePlug && typeof nativePlug.startNativeSpeech === "function") {
+          const listeners = [];
+          if (typeof nativePlug.addListener === "function") {
+            listeners.push(nativePlug.addListener("nativeSpeechResult", function (ev) {
+              if (ev && ev.transcript) {
+                holdTranscript = String(ev.transcript).trim();
+                if (typeof callbacks.onInterim === "function" && holdTranscript) callbacks.onInterim(holdTranscript);
+              }
+            }));
+          }
+          nativeHoldSpeechRemove = function () {
+            listeners.forEach(function (l) { try { if (l && typeof l.remove === "function") l.remove(); } catch (_) {} });
+          };
+          const natStart = await nativePlug.startNativeSpeech({ partialResults: true });
+          sttStarted = Boolean(natStart && natStart.ok);
         }
       } catch (_) {
-        try {
-          if (holdMediaStream && typeof holdMediaStream.getTracks === "function") {
-            holdMediaStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
-          }
-        } catch (_) {}
-        holdMediaStream = null;
-        holdMediaRecorder = null;
+        activeRecognizer = null;
       }
-    }
 
-    if (!recorderStarted && !sttStarted && typeof callbacks.onError === "function") {
-      callbacks.onError("Permita acesso ao microfone para falar com o NEXO.");
+      // No Android / WebView nativo, evita disputa simultanea de hardware entre SpeechRecognition e getUserMedia
+      let recorderStarted = false;
+      if (!isNativeAndroid || !sttStarted) {
+        try {
+          if (global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" && typeof global.MediaRecorder === "function") {
+            holdMediaStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
+            const mime = (global.MediaRecorder.isTypeSupported && global.MediaRecorder.isTypeSupported("audio/webm")) ? "audio/webm" : "";
+            holdMediaRecorder = mime ? new global.MediaRecorder(holdMediaStream, { mimeType: mime }) : new global.MediaRecorder(holdMediaStream);
+            holdMediaRecorder.ondataavailable = function (ev) {
+              if (ev && ev.data && ev.data.size > 0) holdChunks.push(ev.data);
+            };
+            holdMediaRecorder.onerror = function () {
+              holdMediaRecorder = null;
+            };
+            holdMediaRecorder.start();
+            recorderStarted = true;
+          }
+        } catch (_) {
+          try {
+            if (holdMediaStream && typeof holdMediaStream.getTracks === "function") {
+              holdMediaStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+            }
+          } catch (_) {}
+          holdMediaStream = null;
+          holdMediaRecorder = null;
+        }
+      }
+
+      if (!recorderStarted && !sttStarted) {
+        if (typeof callbacks.onError === "function") callbacks.onError("Permita acesso ao microfone para falar com o NEXO.");
+        return false;
+      }
+      return true;
+    } catch (_) {
+      if (typeof callbacks.onError === "function") callbacks.onError("Microfone indisponivel no momento.");
       return false;
+    } finally {
+      holdCaptureStarting = false;
     }
-    return true;
   }
 
   function stopAudioHoldCapture() {
@@ -1225,17 +1374,29 @@
           try { activeRecognizer.stop(); } catch (_) {}
           activeRecognizer = null;
         }
+        const capStop = global.Capacitor;
+        const nativePlugStop = capStop && capStop.Plugins && capStop.Plugins.AzimuteNative;
+        if (nativePlugStop && typeof nativePlugStop.stopNativeSpeech === "function") {
+          try { nativePlugStop.stopNativeSpeech(); } catch (_) {}
+        }
       } catch (_) {}
       let resolved = false;
       const finalize = function (blob, mime) {
         if (resolved) return;
         resolved = true;
+        if (typeof nativeHoldSpeechRemove === "function") {
+          try { nativeHoldSpeechRemove(); } catch (_) {}
+          nativeHoldSpeechRemove = null;
+        }
         if (holdMediaStream && typeof holdMediaStream.getTracks === "function") {
           try { holdMediaStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} }); } catch (_) {}
         }
         holdMediaStream = null;
         holdMediaRecorder = null;
         resolve({ audioBlob: blob || null, audioMime: mime || "audio/webm", transcript: holdTranscript.trim() });
+        if (isWakeWordEnabled() && !jarvisController._isSpeaking) {
+          setTimeout(syncWakeWordWatcher, 450);
+        }
       };
 
       try {
@@ -1641,6 +1802,7 @@
   function syncStealthUi() {
     const tac = getTacRef();
     tac.stealthSilent = stealthSilent;
+    if (typeof document === "undefined") return;
     const btn = document.getElementById("azHudStealthBtn");
     const waves = document.getElementById("azStealthSoundWaves");
     const muteX = document.getElementById("azStealthMuteX");
@@ -1722,7 +1884,7 @@
       if (testBtn && !testBtn._azVoiceBound) {
         testBtn._azVoiceBound = true;
         testBtn.addEventListener("click", function () {
-          speakDynamic("NEXO Voice calibrado. Pronto para instrucoes em rota.");
+          speakDynamic("NEXO Voice calibrado. Pronto para instrucoes em rota.", { bypassMute: true });
         });
       }
     });
@@ -1798,14 +1960,31 @@
     try { return global.localStorage && global.localStorage.getItem(WAKE_WORD_KEY) === "1"; } catch (_) { return false; }
   }
 
+  let wakeNativeCleanup = null;
+  let wakeSyncPending = false;
   function stopWakeWordWatcher() {
     if (wakeRecognizer) {
-      try { wakeRecognizer.onend = null; wakeRecognizer.abort(); } catch (_) {}
+      try { wakeRecognizer.onend = null; wakeRecognizer.onerror = null; wakeRecognizer.abort(); } catch (_) {}
       wakeRecognizer = null;
+    }
+    if (typeof wakeNativeCleanup === "function") {
+      try { wakeNativeCleanup(); } catch (_) {}
+      wakeNativeCleanup = null;
     }
   }
 
-  function syncWakeWordWatcher() {
+  function matchWakeWordCommand(rawTranscript) {
+    const tr = String(rawTranscript || "").trim();
+    if (!tr) return null;
+    const m = tr.match(/(?:^|\b)(?:ok\s+|ei\s+|oi\s+)?(ne[\s-]?xo|nexo|neso|necho|nexu|nexos|az[\s-]?mu|azimute)\b[,:\s]*(.*)$/i);
+    if (!m) return null;
+    return {
+      wakeWord: m[1] || "NEXO",
+      command: String(m[2] || "").trim()
+    };
+  }
+
+  async function syncWakeWordWatcher() {
     if (typeof global.document === "undefined") return;
     const chk = global.document.getElementById("azChkNexoWakeWord");
     if (chk) chk.checked = isWakeWordEnabled();
@@ -1817,47 +1996,108 @@
       stopWakeWordWatcher();
       return;
     }
-    const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
-    if (!SR || wakeRecognizer || activeRecognizer) return;
+    if (wakeRecognizer || wakeNativeCleanup || activeRecognizer || holdMediaRecorder || wakeSyncPending) return;
+    wakeSyncPending = true;
     try {
-      const rec = new SR();
-      wakeRecognizer = rec;
-      rec.lang = "pt-BR";
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.onresult = function (ev) {
-        if (!ev || !ev.results) return;
-        for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
-          const res = ev.results[i];
-          const tr = res && res[0] ? String(res[0].transcript || "").trim() : "";
-          const m = tr.match(/^(?:ok\s+)?(ne[\s-]?xo|nexo|neso|necho|az[\s-]?mu)\b[,:\s]*(.*)$/i);
-          if (!m) continue;
-          const restCmd = String(m[2] || "").trim();
-          if (!res.isFinal && !restCmd) continue;
-          const now = Date.now();
-          if (now - lastWakeTriggerAt < 2200) continue;
-          lastWakeTriggerAt = now;
-          stopWakeWordWatcher();
-          if (typeof global.dispatchEvent === "function") {
-            global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
-              detail: { wakeWord: m[1] || "NEXO", command: restCmd }
-            }));
-          }
-          break;
+      const perm = await ensureMicrophoneAccess();
+      if (!perm.granted || !isWakeWordEnabled() || jarvisController._isSpeaking) return;
+
+      const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          const rec = new SR();
+          wakeRecognizer = rec;
+          rec.lang = "pt-BR";
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.onresult = function (ev) {
+            if (!ev || !ev.results) return;
+            for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
+              const res = ev.results[i];
+              const tr = res && res[0] ? String(res[0].transcript || "").trim() : "";
+              const hit = matchWakeWordCommand(tr);
+              if (!hit) continue;
+              if (!res.isFinal && !hit.command) continue;
+              const now = Date.now();
+              if (now - lastWakeTriggerAt < 2200) continue;
+              lastWakeTriggerAt = now;
+              stopWakeWordWatcher();
+              if (typeof global.dispatchEvent === "function") {
+                global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
+                  detail: { wakeWord: hit.wakeWord, command: hit.command }
+                }));
+              }
+              break;
+            }
+          };
+          rec.onerror = function (ev) {
+            const errCode = ev && ev.error ? String(ev.error) : "";
+            if (wakeRecognizer === rec) wakeRecognizer = null;
+            if (errCode === "not-allowed" || errCode === "service-not-allowed") return;
+            if (isWakeWordEnabled() && !jarvisController._isSpeaking && !jarvisController.isRadioPriorityActive()) {
+              setTimeout(syncWakeWordWatcher, 900);
+            }
+          };
+          rec.onend = function () {
+            if (wakeRecognizer === rec) wakeRecognizer = null;
+            if (isWakeWordEnabled() && !jarvisController._isSpeaking && !jarvisController.isRadioPriorityActive()) {
+              setTimeout(syncWakeWordWatcher, 600);
+            }
+          };
+          rec.start();
+        } catch (_) {
+          wakeRecognizer = null;
         }
-      };
-      rec.onerror = function () {
-        if (wakeRecognizer === rec) wakeRecognizer = null;
-      };
-      rec.onend = function () {
-        if (wakeRecognizer === rec) wakeRecognizer = null;
-        if (isWakeWordEnabled() && !jarvisController._isSpeaking && !jarvisController.isRadioPriorityActive()) {
-          setTimeout(syncWakeWordWatcher, 800);
+        return;
+      }
+
+      // Fallback Capacitor Android nativo quando WebView nao expoe window.SpeechRecognition
+      const cap = global.Capacitor;
+      const isNativeCap = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+      const nativePlug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (isNativeCap && nativePlug && typeof nativePlug.startNativeSpeech === "function") {
+        let cleaned = false;
+        const listeners = [];
+        const clearNativeWake = function () {
+          if (cleaned) return;
+          cleaned = true;
+          listeners.forEach(function (l) { try { if (l && typeof l.remove === "function") l.remove(); } catch (_) {} });
+          if (wakeNativeCleanup === clearNativeWake) wakeNativeCleanup = null;
+          try { if (typeof nativePlug.stopNativeSpeech === "function") nativePlug.stopNativeSpeech(); } catch (_) {}
+        };
+        wakeNativeCleanup = clearNativeWake;
+        if (typeof nativePlug.addListener === "function") {
+          listeners.push(nativePlug.addListener("nativeSpeechResult", function (ev) {
+            const tr = ev && ev.transcript ? String(ev.transcript).trim() : "";
+            const hit = matchWakeWordCommand(tr);
+            if (hit && (ev.isFinal || hit.command)) {
+              const now = Date.now();
+              if (now - lastWakeTriggerAt < 2200) return;
+              lastWakeTriggerAt = now;
+              clearNativeWake();
+              if (typeof global.dispatchEvent === "function") {
+                global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
+                  detail: { wakeWord: hit.wakeWord, command: hit.command }
+                }));
+              }
+            }
+          }));
+          listeners.push(nativePlug.addListener("nativeSpeechState", function (ev) {
+            if (ev && (ev.state === "ended" || ev.state === "error")) {
+              clearNativeWake();
+              if (isWakeWordEnabled() && !jarvisController._isSpeaking && !jarvisController.isRadioPriorityActive()) {
+                setTimeout(syncWakeWordWatcher, ev.state === "error" ? 1300 : 750);
+              }
+            }
+          }));
         }
-      };
-      rec.start();
-    } catch (_) {
-      wakeRecognizer = null;
+        const natRes = await nativePlug.startNativeSpeech({ partialResults: true });
+        if (!natRes || !natRes.ok) {
+          clearNativeWake();
+        }
+      }
+    } finally {
+      wakeSyncPending = false;
     }
   }
 
@@ -1866,7 +2106,16 @@
     try {
       if (global.localStorage) global.localStorage.setItem(WAKE_WORD_KEY, on ? "1" : "0");
     } catch (_) {}
-    syncWakeWordWatcher();
+    if (on) {
+      ensureMicrophoneAccess().then(function (perm) {
+        if (!perm.granted && typeof global.showToast === "function") {
+          global.showToast(perm.reason || "Autorize o microfone para despertar por voz.");
+        }
+        syncWakeWordWatcher();
+      }).catch(function () { syncWakeWordWatcher(); });
+    } else {
+      syncWakeWordWatcher();
+    }
     return on;
   }
 

@@ -81,16 +81,16 @@ public class AzimuteQthService extends Service {
         ensureChannel();
 
         if (intent != null) {
-            String street = intent.getStringExtra("street");
-            String suburb = intent.getStringExtra("suburb");
+            String street = sanitizeStreetText(intent.getStringExtra("street"));
+            String suburb = sanitizeSuburbText(intent.getStringExtra("suburb"));
             String unit = intent.getStringExtra("unit");
             String acc = intent.getStringExtra("acc");
-            if (street != null && !street.trim().isEmpty()) {
-                lastStreet = street.trim();
+            if (!street.isEmpty()) {
+                lastStreet = street;
                 lastJsUpdateMs = System.currentTimeMillis();
             }
-            if (suburb != null && !suburb.trim().isEmpty()) {
-                lastSuburb = suburb.trim().toUpperCase(Locale.ROOT);
+            if (!suburb.isEmpty()) {
+                lastSuburb = suburb;
             }
             if (unit != null && !unit.trim().isEmpty()) {
                 lastUnit = unit.trim();
@@ -129,13 +129,51 @@ public class AzimuteQthService extends Service {
         super.onDestroy();
     }
 
+    private static String sanitizeStreetText(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().replaceFirst("^(?i)QTH\\s*:\\s*", "");
+        s = s.replaceFirst("^(?i)BAIRRO\\s*:\\s*[^•\\n-]+(?:[•-]+\\s*)?", "");
+        return s.trim();
+    }
+
+    private static String sanitizeSuburbText(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim()
+            .replaceFirst("^(?i)BAIRRO\\s*:\\s*", "")
+            .replaceFirst("^(?i)BAIRRO\\s+", "");
+        int bulletIdx = s.indexOf("•");
+        if (bulletIdx >= 0) s = s.substring(0, bulletIdx);
+        s = s.trim();
+        if (s.isEmpty()) return "";
+        String[] parts = s.toLowerCase(new Locale("pt", "BR")).split("\\s+");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            String p = parts[i];
+            if (p.isEmpty()) continue;
+            if (out.length() > 0) out.append(" ");
+            if (i > 0 && ("da".equals(p) || "de".equals(p) || "do".equals(p) || "das".equals(p) || "dos".equals(p) || "e".equals(p))) {
+                out.append(p);
+            } else {
+                out.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+            }
+        }
+        return out.toString();
+    }
+
     private Notification buildQthNotification() {
-        String suburbUpper = (lastSuburb != null && !lastSuburb.trim().isEmpty())
-            ? lastSuburb.trim().toUpperCase(Locale.ROOT)
-            : "PATRULHAMENTO TATICO";
-        String street = (lastStreet != null && !lastStreet.trim().isEmpty())
-            ? lastStreet.trim()
-            : "Sincronizando endereço via GPS...";
+        String suburbDisplay = sanitizeSuburbText(lastSuburb);
+        if (suburbDisplay.isEmpty()) {
+            suburbDisplay = "Patrulhamento";
+        }
+        String rawStreet = sanitizeStreetText(lastStreet);
+        if (rawStreet.isEmpty()) {
+            rawStreet = "Sincronizando endereço via GPS...";
+        }
+
+        // Título principal em negrito com a via/número (sem prefixos QTH: / BAIRRO: nem repetição no corpo)
+        SpannableStringBuilder street = new SpannableStringBuilder(rawStreet);
+        street.setSpan(new StyleSpan(Typeface.BOLD), 0, rawStreet.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        street.setSpan(new RelativeSizeSpan(1.12f), 0, rawStreet.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
         StringBuilder metaTail = new StringBuilder();
         if (lastUnit != null && !lastUnit.trim().isEmpty()) {
@@ -145,19 +183,13 @@ public class AzimuteQthService extends Service {
             if (metaTail.length() > 0) metaTail.append(" • ");
             metaTail.append(lastAcc.trim());
         }
-        String collapsedLine = "Bairro: " + suburbUpper + (metaTail.length() > 0 ? (" • " + metaTail) : "");
+        String metaLine = metaTail.toString();
+        String collapsedLine = metaLine.isEmpty() ? suburbDisplay : (suburbDisplay + " • " + metaLine);
 
         SpannableStringBuilder bigBody = new SpannableStringBuilder();
-        String bigStreetLine = street + "\n";
-        bigBody.append(bigStreetLine);
-        bigBody.setSpan(new StyleSpan(Typeface.BOLD), 0, bigStreetLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        bigBody.setSpan(new RelativeSizeSpan(1.22f), 0, bigStreetLine.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        String bigSubLine = "Bairro: " + suburbUpper;
-        int subStart = bigBody.length();
-        bigBody.append(bigSubLine);
-        bigBody.setSpan(new StyleSpan(Typeface.BOLD), subStart, bigBody.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (metaTail.length() > 0) {
-            bigBody.append("\n").append(metaTail.toString());
+        bigBody.append(suburbDisplay);
+        if (!metaLine.isEmpty()) {
+            bigBody.append("\n").append(metaLine);
         }
 
         Intent openIntent = new Intent(this, MainActivity.class);
@@ -175,13 +207,15 @@ public class AzimuteQthService extends Service {
             .setStyle(new NotificationCompat.BigTextStyle()
                 .setBigContentTitle(street)
                 .bigText(bigBody))
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
+            .setSortKey("000_azimute_qth")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
-            .setShowWhen(true)
+            .setShowWhen(false)
             .setContentIntent(pendingIntent)
             .build();
     }
@@ -306,12 +340,15 @@ public class AzimuteQthService extends Service {
                         suburb = a.getLocality();
                     }
                     if (road != null && !road.trim().isEmpty()) {
-                        lastStreet = (num != null && !num.trim().isEmpty())
-                            ? (road.trim() + ", " + num.trim())
-                            : road.trim();
+                        lastStreet = sanitizeStreetText(
+                            (num != null && !num.trim().isEmpty())
+                                ? (road.trim() + ", " + num.trim())
+                                : road.trim()
+                        );
                     }
-                    if (suburb != null && !suburb.trim().isEmpty()) {
-                        lastSuburb = suburb.trim().toUpperCase(Locale.ROOT);
+                    String cleanSub = sanitizeSuburbText(suburb);
+                    if (!cleanSub.isEmpty()) {
+                        lastSuburb = cleanSub;
                     }
                 }
             } catch (Exception ignored) {

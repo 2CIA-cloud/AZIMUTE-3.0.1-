@@ -116,6 +116,16 @@ window.AzTac = window.AzTac || {};
             }
         };
 
+        /**
+         * Perfis de Vertical / Namespace Multi-Tenant do AZIMUTE.
+         * Em campo todos os modulos (Mapa, Unidades, APH M.A.R.C.H., NEXO offline e Drones)
+         * ficam sempre ativos no ambiente unificado sem barreira de login na entrada.
+         * O perfil apenas parametriza o prefixo de sala MQTT/P2P e metadados de subtitulo:
+         * - nomad  : prefixo `azimute/nomad` (orientacao geral, expedicao offline e rotas)
+         * - patrol : prefixo `azimute/v3`    (patrulhamento tatico, QTH e rede operacional)
+         * - aph    : prefixo `azimute/aph`   (atendimento pre-hospitalar M.A.R.C.H. / RCP / rotas hospitalares)
+         * - rpas   : prefixo `azimute/rpas`  (operacao aerea RPAS/drones, FOV e telemetria)
+         */
         window.AZIMUTE_TENANT_PROFILES = (window.AzContracts && window.AzContracts.TENANT_PROFILES) || {
             nomad: { id: 'nomad', label: 'Nômade / Expedição', topicPrefix: 'azimute/nomad', appSubtitle: 'ORIENTAÇÃO, ROTAS & APH OFFLINE' },
             patrol: { id: 'patrol', label: 'Segurança / Patrulha', topicPrefix: 'azimute/v3', appSubtitle: 'PATRULHA TÁTICA & QTH OFFLINE' },
@@ -145,13 +155,6 @@ window.AzTac = window.AzTac || {};
             return profile;
         };
 
-        function azHashLocalPin(userId, pin) {
-            if (window.AzCrypto && typeof window.AzCrypto.hashPinSync === 'function') {
-                return window.AzCrypto.hashPinSync(userId, pin);
-            }
-            return '';
-        }
-
         function unlockAzimuteSessionModal(modal, errDiv, toastMsg) {
             if (errDiv) errDiv.classList.add('hidden');
             if (modal) {
@@ -162,104 +165,35 @@ window.AzTac = window.AzTac || {};
             if (toastMsg && typeof showToast === 'function') showToast(toastMsg);
         }
 
+        // Entrada direta unificada sem selecao inicial de perfil nem PIN local
         window.handleAzimuteLogin = function(modeArg) {
-            const uEl = document.getElementById('loginUser');
-            const pEl = document.getElementById('loginPass');
-            const vEl = document.getElementById('loginVerticalSelect');
-            const remEl = document.getElementById('loginRememberMe');
-            const errDiv = document.getElementById('loginErrorMsg');
-            const modal = document.getElementById('azimuteLoginModal');
-
-            const isQuickNomad = modeArg === 'nomad_guest';
-            const u = ((uEl ? uEl.value : '').trim() || 'OPERADOR').toUpperCase();
-            const p = (pEl ? pEl.value : '').trim();
-            const vertical = vEl ? vEl.value : (window.azGetTenantProfile().id || 'nomad');
-            const remember = remEl ? remEl.checked : true;
-
-            try { localStorage.removeItem('azimute_saved_pass'); } catch (e) {}
-
-            let existingPinHash = '';
-            let existingUser = '';
-            try {
-                existingPinHash = localStorage.getItem('azimute_pin_hash_v3') || '';
-                existingUser = (localStorage.getItem('azimute_saved_user') || '').toUpperCase();
-            } catch (e) {}
-
-            if (!isQuickNomad && existingPinHash && existingUser === u) {
-                const candidateHash = azHashLocalPin(u, p);
-                if (!p || !candidateHash || candidateHash !== existingPinHash) {
-                    if (errDiv) {
-                        errDiv.textContent = 'PIN local incorreto para o perfil ' + u + '. Confira seu PIN ou entre em Modo Nômade.';
-                        errDiv.classList.remove('hidden');
-                        setTimeout(() => errDiv.classList.add('hidden'), 4200);
-                    }
-                    return;
-                }
-            }
-
-            const prof = window.azSetTenantProfile(isQuickNomad ? 'nomad' : vertical);
-            try {
-                sessionStorage.setItem('azimute_session_auth', 'authenticated');
-                if (remember || isQuickNomad) {
-                    localStorage.setItem('azimute_auth', 'authenticated');
-                    localStorage.setItem('azimute_saved_user', u);
-                    if (p && !isQuickNomad) {
-                        const pinHash = azHashLocalPin(u, p);
-                        if (pinHash) localStorage.setItem('azimute_pin_hash_v3', pinHash);
-                    } else if (isQuickNomad) {
-                        localStorage.removeItem('azimute_pin_hash_v3');
-                    }
-                    localStorage.setItem('azimute_remember', 'true');
-                    document.cookie = "azimute_auth=authenticated; max-age=31536000; path=/; SameSite=Lax";
-                } else {
-                    localStorage.removeItem('azimute_auth');
-                    localStorage.removeItem('azimute_saved_user');
-                    localStorage.removeItem('azimute_pin_hash_v3');
-                    localStorage.setItem('azimute_remember', 'false');
-                    document.cookie = "azimute_auth=; max-age=0; path=/; SameSite=Lax";
-                }
-            } catch (e) {}
-            unlockAzimuteSessionModal(modal, errDiv, 'Sessão local ativa (' + prof.label + ').');
-        };
-
-        (function() {
-            const uEl = document.getElementById('loginUser');
-            const pEl = document.getElementById('loginPass');
-            const vEl = document.getElementById('loginVerticalSelect');
-            const remEl = document.getElementById('loginRememberMe');
+            const prof = window.azSetTenantProfile(modeArg === 'nomad_guest' ? 'nomad' : (modeArg || window.azGetTenantProfile().id || 'nomad'));
             try {
                 localStorage.removeItem('azimute_saved_pass');
-                const savedUser = localStorage.getItem('azimute_saved_user');
-                const savedRem = localStorage.getItem('azimute_remember');
+                sessionStorage.setItem('azimute_session_auth', 'authenticated');
+                localStorage.setItem('azimute_auth', 'authenticated');
+                localStorage.setItem('azimute_remember', 'true');
+                document.cookie = "azimute_auth=authenticated; max-age=31536000; path=/; SameSite=Lax";
+            } catch (e) {}
+            unlockAzimuteSessionModal(document.getElementById('azimuteLoginModal'), document.getElementById('loginErrorMsg'), '');
+            return prof;
+        };
+
+        (function initDirectUnifiedEntry() {
+            try {
+                localStorage.removeItem('azimute_saved_pass');
+                sessionStorage.setItem('azimute_session_auth', 'authenticated');
+                localStorage.setItem('azimute_auth', 'authenticated');
+                localStorage.setItem('azimute_remember', 'true');
                 const savedVertical = localStorage.getItem('azimute_tenant_profile') || 'nomad';
-                if (savedUser && uEl) uEl.value = savedUser;
-                if (vEl) vEl.value = savedVertical;
-                if (pEl) pEl.value = '';
-                if (savedRem === 'false' && remEl) remEl.checked = false;
-
-                const hasCookieAuth = document.cookie.split(';').some(c => c.trim().startsWith('azimute_auth=authenticated'));
-                const isRemembered = localStorage.getItem('azimute_auth') === 'authenticated' || hasCookieAuth;
-                const isSessionAuth = sessionStorage.getItem('azimute_session_auth') === 'authenticated';
-
-                if (isRemembered || isSessionAuth) {
-                    const modal = document.getElementById('azimuteLoginModal');
-                    if (modal) {
-                        modal.classList.remove('flex');
-                        modal.classList.add('hidden');
-                        modal.style.setProperty('display', 'none', 'important');
-                    }
+                window.azSetTenantProfile(savedVertical);
+                const modal = document.getElementById('azimuteLoginModal');
+                if (modal) {
+                    modal.classList.remove('flex');
+                    modal.classList.add('hidden');
+                    modal.style.setProperty('display', 'none', 'important');
                 }
             } catch (e) {}
-            [uEl, pEl].forEach(el => {
-                if (el) {
-                    el.addEventListener('keydown', function(ev) {
-                        if (ev.key === 'Enter') {
-                            ev.preventDefault();
-                            window.handleAzimuteLogin();
-                        }
-                    });
-                }
-            });
         })();
 
         function saveLastValidQthToCache(qthObj) {

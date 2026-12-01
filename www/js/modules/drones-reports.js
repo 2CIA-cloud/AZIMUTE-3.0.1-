@@ -1076,13 +1076,15 @@
             if (!lockScreenNotifyEnabled || Notification.permission !== 'granted') return;
             const streetEl = document.getElementById('hudCurrentStreet');
             const subEl = document.getElementById('hudCurrentSuburb');
-            const street = (streetEl && streetEl.textContent) || 'Sincronizando QTH...';
+            const streetRaw = (streetEl && streetEl.textContent) || 'Sincronizando QTH...';
+            const street = String(streetRaw).replace(/^QTH:\s*/i, '').trim() || 'Sincronizando QTH...';
             const subRaw = (subEl && subEl.textContent) || (typeof azimuteCurrentSuburb !== 'undefined' ? azimuteCurrentSuburb : '') || '';
-            const subClean = String(subRaw).replace(/^Bairro:\s*/i, '').split('•')[0].trim().toUpperCase();
-            const radio = (document.getElementById('hudRadioChannel') && document.getElementById('hudRadioChannel').textContent) || '';
-            const hosp = (document.getElementById('hudClosestHospital') && document.getElementById('hudClosestHospital').textContent) || '';
-            const titleText = subClean ? ('BAIRRO ' + subClean + ' • ' + street) : ('QTH: ' + street);
-            const bodyText = (subClean ? (street + '\n') : '') + radio + ' | Socorro: ' + hosp;
+            const subClean = String(subRaw).replace(/^Bairro:\s*/i, '').split('•')[0].trim();
+            const unitTxt = (document.getElementById('hudLocationCiaBpmBadge') && document.getElementById('hudLocationCiaBpmBadge').textContent) || '';
+            const accTxt = (document.getElementById('hudGpsAccuracy') && document.getElementById('hudGpsAccuracy').textContent) || '';
+            const metaLine = [unitTxt.trim(), accTxt.replace(/^Precisão:\s*/i, '').trim()].filter(Boolean).join(' • ');
+            const titleText = street;
+            const bodyText = [subClean, metaLine].filter(Boolean).join('\n');
             if (navigator.serviceWorker && navigator.serviceWorker.ready) {
                 navigator.serviceWorker.ready.then(reg => {
                     reg.showNotification(titleText, {

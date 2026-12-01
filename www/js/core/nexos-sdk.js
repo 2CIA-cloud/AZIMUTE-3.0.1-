@@ -181,10 +181,12 @@
     const accEl = typeof document !== "undefined" ? document.getElementById("hudGpsAccuracy") : null;
     const domSubEl = typeof document !== "undefined" ? document.getElementById("hudCurrentSuburb") : null;
     const domSubClean = domSubEl && domSubEl.textContent ? domSubEl.textContent.replace(/^Bairro:\s*/i, "").split("•")[0].trim() : "";
+    const rawStreet = String(v.fullAddress || v.street || lastLockQth.street || "Sincronizando QTH...").replace(/^QTH:\s*/i, "").trim();
+    const rawSuburb = String(v.suburb || domSubClean || v.city || lastLockQth.suburb || "").replace(/^Bairro:\s*/i, "").split("•")[0].trim();
     const accText = v.acc || (accEl && accEl.textContent ? accEl.textContent.replace(/^Precisão:\s*/i, "").trim() : "");
     return {
-      street: String(v.fullAddress || v.street || lastLockQth.street || "Sincronizando QTH..."),
-      suburb: String(v.suburb || domSubClean || v.city || lastLockQth.suburb || ""),
+      street: rawStreet || "Sincronizando QTH...",
+      suburb: rawSuburb,
       unit: String(v.unit || (unitEl ? unitEl.textContent : "") || ""),
       acc: String(accText || ""),
       confidence: String((raw && raw.confidence) || v.numberKind || "fallback"),
@@ -199,10 +201,10 @@
     const metaEl = document.getElementById("azLockQthMetaVal");
     const statusEl = document.getElementById("azLockQthServiceBadge");
     if (suburbEl) {
-      const subUp = qth.suburb ? String(qth.suburb).trim().toUpperCase() : "";
-      suburbEl.textContent = subUp ? ("BAIRRO: " + subUp) : "BAIRRO: EM SINCRONIZACAO";
+      const subClean = qth.suburb ? String(qth.suburb).replace(/^Bairro:\s*/i, "").trim() : "";
+      suburbEl.textContent = subClean || "Em sincronizacao";
     }
-    if (streetEl) streetEl.textContent = qth.street;
+    if (streetEl) streetEl.textContent = String(qth.street || "").replace(/^QTH:\s*/i, "").trim();
     if (metaEl) metaEl.textContent = [qth.unit, qth.acc].filter(Boolean).join(" • ") || "Aguardando coordenadas GPS";
     if (statusEl) {
       statusEl.textContent = lockQthEnabled ? "TELA BLOQUEADA ATIVA" : "MODO VISOR LOCAL";
@@ -702,10 +704,23 @@
   async function speakNativeTts(text, opts) {
     const clean = String(text || "").replace(/!+/g, ".").replace(/\.{2,}/g, ".").trim();
     if (!clean) return { ok: false, native: false };
-    const tts = getCapacitorPlugin("TextToSpeech");
     const cfg = opts || {};
     const rate = Number(cfg.rate) || 1.02;
     const pitch = Number(cfg.pitch) || 0.84;
+
+    const azNative = getCapacitorPlugin("AzimuteNative");
+    if (azNative && typeof azNative.speakTts === "function") {
+      try {
+        emit("nexos:voice_state", { active: true, engine: "android_native_tts" });
+        const res = await azNative.speakTts({ text: clean, rate: rate, pitch: pitch });
+        emit("nexos:voice_state", { active: false, engine: "android_native_tts" });
+        if (res && res.ok) return { ok: true, native: true };
+      } catch (_) {
+        emit("nexos:voice_state", { active: false, engine: "android_native_tts" });
+      }
+    }
+
+    const tts = getCapacitorPlugin("TextToSpeech");
     if (tts && typeof tts.speak === "function") {
       try {
         emit("nexos:voice_state", { active: true, engine: "capacitor_tts" });
@@ -720,6 +735,10 @@
   }
 
   async function stopNativeTts() {
+    const azNative = getCapacitorPlugin("AzimuteNative");
+    if (azNative && typeof azNative.stopTts === "function") {
+      try { await azNative.stopTts(); } catch (_) {}
+    }
     const tts = getCapacitorPlugin("TextToSpeech");
     if (tts && typeof tts.stop === "function") {
       try { await tts.stop(); } catch (_) {}

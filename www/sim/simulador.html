@@ -122,6 +122,7 @@
       <span class="sim-pill" id="simAltVal">ALT 45 m</span>
       <span class="sim-pill" id="simHdgVal">HDG 000°</span>
       <span class="sim-pill" id="simSpdVal">VEL 0.0 m/s</span>
+      <span class="sim-pill" id="simGimbalVal" style="color:var(--gold);">GIMBAL -16°</span>
       <span class="sim-pill" id="simScoreVal" style="color:var(--ok);">ALVOS 0</span>
     </div>
     <div class="sim-actions">
@@ -149,6 +150,10 @@
         <span style="font-size:9px;font-family:monospace;color:var(--muted);">MODO 2 USB</span>
         <div class="sim-stick-dial"><div id="simStickRDot" class="sim-stick-dot"></div></div>
       </div>
+      <div style="display:flex;gap:6px;width:100%;justify-content:center;flex-wrap:wrap;">
+        <button type="button" id="simGimbalDownBtn" data-cmd="gimbalDown" class="sim-btn" title="Inclinar camera gimbal para baixo ate -90° (L1 / Q)" style="min-height:44px;flex:1;min-width:68px;">L1 ▼</button>
+        <button type="button" id="simGimbalUpBtn" data-cmd="gimbalUp" class="sim-btn" title="Erguer camera gimbal ate 0° horizonte (R1 / E)" style="min-height:44px;flex:1;min-width:68px;">R1 ▲</button>
+      </div>
       <button type="button" id="simLrfBtn" class="sim-btn">TRAVAR LRF</button>
     </div>
 
@@ -175,6 +180,7 @@
         alt: 45,
         maxAlt: 45,
         headingDeg: 0,
+        gimbalPitchDeg: -16,
         speed: 0,
         targetsLocked: 0,
         target: { x: 140, z: 220, alt: 0 },
@@ -213,7 +219,7 @@
       }
 
       function pollGamepadMode2() {
-        const out = { connected: false, name: "", yaw: 0, throttle: 0, roll: 0, pitch: 0 };
+        const out = { connected: false, name: "", yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0 };
         if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return out;
         const pads = navigator.getGamepads() || [];
         let gp = null;
@@ -247,12 +253,18 @@
         out.pitch = applyDeadzone(-(rawRightY) * (invertPitchAxis ? -1 : 1), 0.08);
 
         const btns = gp.buttons || [];
+        // L1 (button 4) inclina gimbal para baixo (-90 deg nadir) | R1 (button 5) ergue para cima (0 deg horizonte)
+        const bL1 = Boolean(btns[4] && btns[4].pressed);
+        const bR1 = Boolean(btns[5] && btns[5].pressed);
+        out.gimbal = (bR1 ? 1 : 0) - (bL1 ? 1 : 0);
+
         const b0 = Boolean(btns[0] && btns[0].pressed);
         const bReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
         if (b0 && !prevBtnLock) lockActiveTarget();
         if (bReset && !prevBtnReset) {
           state.alt = 45;
           state.headingDeg = 0;
+          state.gimbalPitchDeg = -16;
         }
         prevBtnLock = b0;
         prevBtnReset = bReset;
@@ -292,11 +304,13 @@
       function stepInput(dt, overridePad) {
         const moveSpd = 38;
         const yawSpd = 68;
+        const gimbalSpd = 48;
         const pad = overridePad || pollGamepadMode2();
-        let fwdAxis = pad.pitch;
-        let rollAxis = pad.roll;
-        let yawAxis = pad.yaw;
-        let altAxis = pad.throttle;
+        let fwdAxis = pad.pitch || 0;
+        let rollAxis = pad.roll || 0;
+        let yawAxis = pad.yaw || 0;
+        let altAxis = pad.throttle || 0;
+        let gimbalAxis = pad.gimbal || 0;
 
         if (held.has("fwd") || held.has("KeyW")) fwdAxis += 1;
         if (held.has("back") || held.has("KeyS")) fwdAxis -= 1;
@@ -306,11 +320,14 @@
         if (held.has("yawR") || held.has("ArrowRight")) yawAxis += 1;
         if (held.has("up") || held.has("ArrowUp")) altAxis += 1;
         if (held.has("down") || held.has("ArrowDown")) altAxis -= 1;
+        if (held.has("gimbalDown") || held.has("KeyQ") || held.has("BracketLeft") || held.has("PageDown")) gimbalAxis -= 1;
+        if (held.has("gimbalUp") || held.has("KeyE") || held.has("BracketRight") || held.has("PageUp")) gimbalAxis += 1;
 
         fwdAxis = Math.max(-1, Math.min(1, fwdAxis));
         rollAxis = Math.max(-1, Math.min(1, rollAxis));
         yawAxis = Math.max(-1, Math.min(1, yawAxis));
         altAxis = Math.max(-1, Math.min(1, altAxis));
+        gimbalAxis = Math.max(-1, Math.min(1, gimbalAxis));
 
         updateStickVisual("simStickLDot", yawAxis, -altAxis);
         updateStickVisual("simStickRDot", rollAxis, -fwdAxis);
@@ -320,6 +337,9 @@
         }
         if (altAxis !== 0) {
           state.alt = Math.max(8, Math.min(200, state.alt + altAxis * 26 * dt));
+        }
+        if (gimbalAxis !== 0) {
+          state.gimbalPitchDeg = Math.max(-90, Math.min(0, state.gimbalPitchDeg + gimbalAxis * gimbalSpd * dt));
         }
 
         const rad = state.headingDeg * Math.PI / 180;
@@ -339,11 +359,10 @@
         const rad = state.headingDeg * Math.PI / 180;
         const rx = dx * Math.cos(rad) - dz * Math.sin(rad);
         const rz = dx * Math.sin(rad) + dz * Math.cos(rad);
-        if (rz < 8) return null;
-        const pitchDown = 0.28;
+        const pitchDown = Math.max(0, Math.min(Math.PI / 2, (-state.gimbalPitchDeg * Math.PI) / 180));
         const ry = dy * Math.cos(pitchDown) - rz * Math.sin(pitchDown);
         const tz = dy * Math.sin(pitchDown) + rz * Math.cos(pitchDown);
-        if (tz < 8) return null;
+        if (tz < 6) return null;
         const fov = Math.min(w, h) * 0.85;
         return {
           sx: w * 0.5 + (rx / tz) * fov,
@@ -360,18 +379,23 @@
 
         const w = window.innerWidth;
         const h = window.innerHeight;
+        const fov = Math.min(w, h) * 0.85;
+        const pitchDown = Math.max(0, Math.min(Math.PI / 2, (-state.gimbalPitchDeg * Math.PI) / 180));
+        const horizonY = Math.abs(Math.cos(pitchDown)) > 0.04 ? (h * 0.42 - Math.tan(pitchDown) * fov) : -999;
         ctx.fillStyle = "#010101";
         ctx.fillRect(0, 0, w, h);
 
-        // Horizonte tatil
-        ctx.strokeStyle = "#332E24";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.42);
-        ctx.lineTo(w, h * 0.42);
-        ctx.stroke();
+        // Linha do horizonte real conforme inclinacao do gimbal (0° no centro, sobe ate sumir no nadir -90°)
+        if (horizonY >= -20 && horizonY <= h + 20) {
+          ctx.strokeStyle = "#332E24";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, horizonY);
+          ctx.lineTo(w, horizonY);
+          ctx.stroke();
+        }
 
-        // Grade 3D do terreno em wireframe leve
+        // Grade 3D do terreno em wireframe leve (cobre tambem o nadir diretamente sob a aeronave em -90°)
         const cell = 40;
         const baseX = Math.floor(state.x / cell) * cell;
         const baseZ = Math.floor(state.z / cell) * cell;
@@ -379,7 +403,7 @@
         for (let gx = -8; gx <= 8; gx++) {
           ctx.beginPath();
           let started = false;
-          for (let gz = 1; gz <= 14; gz++) {
+          for (let gz = -6; gz <= 14; gz++) {
             const p = projectPoint(baseX + gx * cell, 0, baseZ + gz * cell, w, h);
             if (p) {
               if (!started) { ctx.moveTo(p.sx, p.sy); started = true; }
@@ -388,7 +412,7 @@
           }
           ctx.stroke();
         }
-        for (let gz = 1; gz <= 14; gz++) {
+        for (let gz = -6; gz <= 14; gz++) {
           ctx.beginPath();
           let started = false;
           for (let gx = -8; gx <= 8; gx++) {
@@ -425,6 +449,7 @@
         document.getElementById("simAltVal").textContent = "ALT " + Math.round(state.alt) + " m";
         document.getElementById("simHdgVal").textContent = "HDG " + String(Math.round(state.headingDeg)).padStart(3, "0") + "°";
         document.getElementById("simSpdVal").textContent = "VEL " + state.speed.toFixed(1) + " m/s";
+        document.getElementById("simGimbalVal").textContent = "GIMBAL " + Math.round(state.gimbalPitchDeg) + "°";
         document.getElementById("simLrfReadout").textContent = Math.round(targetDist) + " m";
 
         requestAnimationFrame(frame);
@@ -492,6 +517,10 @@
         stepInput: stepInput,
         pollGamepadMode2: pollGamepadMode2,
         lockActiveTarget: lockActiveTarget,
+        setGimbalPitch: function (deg) {
+          state.gimbalPitchDeg = Math.max(-90, Math.min(0, Number(deg) || 0));
+          return state.gimbalPitchDeg;
+        },
         state: state
       };
     })();

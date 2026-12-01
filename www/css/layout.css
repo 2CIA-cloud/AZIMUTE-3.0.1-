@@ -291,6 +291,16 @@
             padding-left: max(0.6rem, env(safe-area-inset-left, 0px)) !important;
             padding-right: max(0.6rem, env(safe-area-inset-right, 0px)) !important;
         }
+        /* Em Tela Cheia nas abas sem cabecalho superior, reserva recuo lateral para #azGlobalFsExitBtn nunca invadir bordas/textos no canto direito */
+        body.is-fullscreen:not(.has-home-header):not(.az-map-expanded) .app-main-container {
+            padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)) !important;
+            padding-right: calc(64px + env(safe-area-inset-right, 0px)) !important;
+        }
+        @media (orientation: landscape) and (max-height: 540px) {
+            body.is-fullscreen:not(.has-home-header):not(.az-map-expanded) .app-main-container {
+                padding-right: calc(68px + env(safe-area-inset-right, 0px)) !important;
+            }
+        }
         body.is-fullscreen #mainTopHeader > div {
             padding-top: 0.3rem !important;
             padding-bottom: 0.3rem !important;

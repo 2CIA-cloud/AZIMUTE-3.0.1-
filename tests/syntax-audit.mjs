@@ -118,8 +118,26 @@ if (!nativePlugJava.includes('ensureMicrophonePermission')) {
   throw new Error('Missing ensureMicrophonePermission in AzimuteNativePlugin.java');
 }
 const nativeQthJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java'), 'utf8');
-if (!nativeQthJava.includes('azimute_qth_live_v3') || !nativeQthJava.includes('IMPORTANCE_HIGH') || !nativeQthJava.includes('.setContentTitle(street)')) {
-  throw new Error('Missing expanded street-first QTH lockscreen hierarchy in AzimuteQthService.java');
+if (
+  !nativeQthJava.includes('azimute_qth_live_v3') ||
+  !nativeQthJava.includes('IMPORTANCE_HIGH') ||
+  !nativeQthJava.includes('.setContentTitle(street)') ||
+  !nativeQthJava.includes('.setBigContentTitle(street)') ||
+  nativeQthJava.includes('Bairro: ') ||
+  nativeQthJava.includes('"QTH:')
+) {
+  throw new Error('Invalid lockscreen QTH hierarchy/dedupe in AzimuteQthService.java');
+}
+if (!nativePlugJava.includes('speakTts') || !nativePlugJava.includes('startNativeSpeech')) {
+  throw new Error('Missing native Android TextToSpeech or SpeechRecognizer bridge in AzimuteNativePlugin.java');
+}
+const splashStylesV31 = fs.readFileSync(path.join(root, 'native/android/app/src/main/res/values-v31/styles.xml'), 'utf8');
+if (splashStylesV31.includes('IconBackground') || splashStylesV31.includes('#0D0D0D')) {
+  throw new Error('Android 12 splash styles must not draw gray IconBackground square');
+}
+const splashPngBuf = fs.readFileSync(path.join(root, 'native/android/app/src/main/res/drawable/splash.png'));
+if (splashPngBuf.length < 64 || splashPngBuf.readUInt32BE(0) !== 0x89504e47 || splashPngBuf[25] !== 6) {
+  throw new Error('splash.png must be valid RGBA PNG with transparent alpha channel (colorType=6)');
 }
 
 // Verify isolated simulator HTML inline script syntax
@@ -150,11 +168,12 @@ if (!apkWf.includes('native/android/app/src/main/res/')) {
   throw new Error('Missing custom res copy step in build-apk.yml');
 }
 
-// Verify login footer neutrality, Service Worker message handlers, valid SVG XML header, and Limpeza de Dados UI
-const loginStart = indexHtml.indexOf('id="azimuteLoginModal"');
-const loginModalSlice = indexHtml.slice(loginStart, loginStart + 6000);
-if (loginModalSlice.includes('Polícia Militar de Minas Gerais')) {
-  throw new Error('Unwanted PMMG footer text still present in #azimuteLoginModal');
+// Verify direct unified startup (no login modal gate, no floating chevron toggle, no redundant Voltar-to-home/units buttons)
+if (indexHtml.includes('id="azimuteLoginModal"') || indexHtml.includes('id="azNavChevronToggleBtn"') || indexHtml.includes('id="nexoCentralBackBtn"')) {
+  throw new Error('Login gate, floating chevron toggle, or redundant nexoCentralBackBtn still present in www/index.html');
+}
+if (allUiHtml.includes('Voltar ao Início') || allUiHtml.includes('Voltar às Unidades')) {
+  throw new Error('Redundant view-level Voltar buttons still present in UI HTML');
 }
 
 // Verify complete removal of legacy ESPECTRO / Incursao while preserving drone RF spec text

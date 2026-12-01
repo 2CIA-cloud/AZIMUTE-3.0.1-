@@ -37,83 +37,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
     </head>
 <body class="bg-pmmg-black text-gray-200 font-mono min-h-screen pb-16 antialiased selection:bg-pmmg-khaki selection:text-pmmg-black mode-app">
-    <!-- TELA DE AUTENTICAÇÃO (LOGIN AZIMUTE) -->
-    <div id="azimuteLoginModal" class="fixed inset-0 z-[9999] bg-[#010101] flex items-center justify-center p-4">
-        <div class="bg-[#0D0D0D] border-2 border-[#C5A869] rounded-2xl max-w-md w-full p-6 sm:p-8 space-y-5 shadow-2xl relative overflow-hidden font-mono">
-            
-            <div class="text-center space-y-2">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-[#161616] border border-[#C5A869] flex items-center justify-center text-[#C5A869]">
-                    <i data-lucide="shield-check" class="w-8 h-8"></i>
-                </div>
-                <h2 class="text-3xl font-mono tracking-widest text-[#C5A869] uppercase leading-none">AZIMUTE</h2>
-                <p class="text-[11px] font-mono text-gray-400 uppercase tracking-wider">Perfil Operacional &amp; Acesso Local</p>
-            </div>
-
-            <div class="space-y-4">
-                <div class="space-y-1.5">
-                    <label for="loginVerticalSelect" class="text-[11px] font-bold uppercase tracking-wider text-[#C5A869]">Perfil / Vertical:</label>
-                    <select id="loginVerticalSelect" class="w-full min-h-[45px] px-3 py-2.5 bg-[#161616] text-xs text-white rounded-xl border border-[#2e2b24] focus:outline-none focus:border-[#C5A869] font-mono cursor-pointer">
-                        <option value="nomad">Nômade / Expedição Offline</option>
-                        <option value="patrol">Segurança / Patrulha</option>
-                        <option value="aph">APH / Resgate</option>
-                        <option value="rpas">UAS / Drones RPAS</option>
-                    </select>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label for="loginUser" class="text-[11px] font-bold uppercase tracking-wider text-[#C5A869]">Indicativo / Usuário:</label>
-                    <div class="relative">
-                        <i data-lucide="user" class="absolute left-3.5 top-3.5 w-4 h-4 text-gray-400 pointer-events-none"></i>
-                        <input type="text" id="loginUser" placeholder="Seu indicativo ou nome (ex: ALPHA-01)" class="w-full min-h-[45px] pl-10 pr-3 py-2.5 bg-[#161616] text-sm text-white rounded-xl border border-[#2e2b24] focus:outline-none focus:border-[#C5A869] font-mono uppercase" autocomplete="username">
-                    </div>
-                </div>
-
-                <div class="space-y-1.5">
-                    <label for="loginPass" class="text-[11px] font-bold uppercase tracking-wider text-[#C5A869]">PIN Local (Opcional • Cifrado SHA-256):</label>
-                    <div class="relative">
-                        <i data-lucide="lock" class="absolute left-3.5 top-3.5 w-4 h-4 text-gray-400 pointer-events-none"></i>
-                        <input type="password" id="loginPass" placeholder="Opcional ou seu PIN definido" class="w-full min-h-[45px] pl-10 pr-12 py-2.5 bg-[#161616] text-sm text-white rounded-xl border border-[#2e2b24] focus:outline-none focus:border-[#C5A869] font-mono" autocomplete="current-password">
-                        <button type="button" id="btnTogglePassEye" onclick="window.toggleAzimutePasswordEye()" class="min-w-[45px] min-h-[45px] absolute right-0 top-0 text-gray-400 hover:text-[#C5A869] flex items-center justify-center transition-colors cursor-pointer" title="Mostrar / Ocultar PIN">
-                            <svg id="svgEyeOpen" width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4">
-                                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
-                                <circle cx="12" cy="12" r="3"/>
-                            </svg>
-                            <svg id="svgEyeClosed" width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 hidden">
-                                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
-                                <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
-                                <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
-                                <path d="m2 2 20 20"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-between pt-0.5">
-                    <label for="loginRememberMe" class="min-h-[45px] flex items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" id="loginRememberMe" checked class="w-5 h-5 rounded border-[#2e2b24] bg-[#161616] text-[#C5A869] focus:ring-[#C5A869] accent-[#C5A869] cursor-pointer">
-                        <span class="text-xs text-gray-300 font-medium">Manter sessão local neste aparelho</span>
-                    </label>
-                </div>
-
-                <div id="loginErrorMsg" class="hidden text-xs text-red-400 font-bold bg-[#161616] p-2.5 rounded-lg border border-red-500/60 text-center">
-                    PIN incorreto. Tente novamente ou use o acesso rápido em Modo Nômade.
-                </div>
-
-                <button type="button" id="btnAzimuteLogin" onclick="window.handleAzimuteLogin()" class="w-full min-h-[48px] py-3 bg-[#161616] hover:bg-[#1f1e1b] text-[#C5A869] border border-[#C5A869] font-extrabold text-sm rounded-xl shadow-lg uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]">
-                    <i data-lucide="key-round" class="w-4 h-4"></i>ACESSAR SISTEMA AZIMUTE
-                </button>
-                <button type="button" id="btnAzimuteNomadGuest" onclick="window.handleAzimuteLogin('nomad_guest')" class="w-full min-h-[45px] py-2.5 bg-[#0D0D0D] hover:bg-[#161616] text-gray-300 hover:text-white border border-[#2e2b24] font-bold text-xs rounded-xl uppercase tracking-wider transition-all cursor-pointer">
-                    Entrar Direto (Modo Nômade Offline)
-                </button>
-            </div>
-
-            <div class="pt-2 border-t border-[#2e2b24] text-center">
-                <p class="text-[10px] font-mono text-gray-500 tracking-wider uppercase">AZIMUTE • ORIENTAÇÃO &amp; CARTOGRAFIA OFFLINE</p>
-            </div>
-        </div>
-    </div>
-
-
+    <!-- ENTRADA DIRETA NO AMBIENTE OPERACIONAL UNIFICADO (SEM TELA DE LOGIN / ESCOLHA DE PERFIL) -->
 
     <!-- TOAST DE NOTIFICAÇÃO -->
     <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 z-50 hidden bg-pmmg-khaki text-pmmg-black font-bold px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2 border border-pmmg-gold">
@@ -421,9 +345,6 @@
         <section id="view-gps" class="hidden relative overflow-x-clip rounded-2xl space-y-4 p-1">
             <div class="relative z-10 flex items-center justify-between gap-2 border-b border-pmmg-border pb-2.5 px-3 pt-1">
                 <h2 class="text-xl sm:text-2xl font-mono font-bold text-pmmg-khaki uppercase leading-none">MAPA</h2>
-                <button type="button" onclick="showView('home')" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-border border border-[#C5A869] text-xs text-pmmg-khaki font-bold flex items-center gap-1.5 cursor-pointer">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i>Voltar ao Início
-                </button>
             </div>
             <!-- CAIXA EXTERNA REDE DE RÁDIO (ABERTA NO MODO APP, TRANSPORTADA PARA O HUD AO EXPANDIR) -->
             <div id="azExternalRadioWrap" class="relative z-10 px-3 pt-1">
@@ -1808,7 +1729,6 @@
                 <!-- Cabeçalho limpo estilo ChatGPT / Gemini -->
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2.5">
                     <div class="flex items-center gap-2 min-w-0">
-                        <button type="button" id="nexoCentralBackBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border text-gray-300 text-[11px] font-bold cursor-pointer">Voltar</button>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <h2 class="text-base sm:text-lg font-mono font-bold text-white uppercase tracking-wide leading-none m-0">NEXO</h2>
@@ -2322,8 +2242,6 @@
   <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ADE80;"></span>
   <span id="azActiveSpeakerText">OPERADOR TRANSMITINDO</span>
 </div>
-
-<button type="button" id="azNavChevronToggleBtn" title="Mostrar/Ocultar teclas inferiores">▲</button>
 
 <!-- Menu Lateral Estilo ATAK -->
 <aside id="azAtakRightDock">

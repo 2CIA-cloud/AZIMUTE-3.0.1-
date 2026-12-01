@@ -509,47 +509,52 @@
                             <input type="checkbox" id="chkEnableRpasAutoFleetRec" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
                         </label>
 
-                        <div class="bg-[#0D0D0D] p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
-                            <div>
-                                <strong class="text-white text-xs sm:text-sm font-bold block">Perfil Multi-Tenant &amp; Broker MQTT Privado (TLS)</strong>
-                                <span class="text-[11px] text-gray-400 block mt-0.5">
-                                    Defina vertical de operacao, namespace SHA-256 e servidor MQTT autenticado (opcional para rede dedicada).
-                                </span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div class="bg-[#0D0D0D] rounded-xl border border-pmmg-border overflow-hidden">
+                            <button type="button" id="azToggleAdvancedMqttBtn" onclick="var b=document.getElementById('azAdvancedMqttBody');var ch=document.getElementById('azAdvancedMqttChevron');if(b){var closed=b.classList.toggle('hidden');this.setAttribute('aria-expanded',closed?'false':'true');if(ch)ch.style.transform=closed?'rotate(0deg)':'rotate(180deg)';}" aria-expanded="false" class="w-full min-h-[44px] p-3.5 flex items-center justify-between gap-2 text-left bg-[#0D0D0D] hover:bg-[#161616] transition-all cursor-pointer">
                                 <div>
-                                    <label for="azTenantProfileSelect" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Perfil / Vertical</label>
-                                    <select id="azTenantProfileSelect" onchange="window.azSetTenantProfile && window.azSetTenantProfile(this.value)" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white cursor-pointer">
-                                        <option value="nomad">Nomade / Expedicao</option>
-                                        <option value="patrol">Seguranca / Patrulha</option>
-                                        <option value="aph">APH / Resgate</option>
-                                        <option value="rpas">UAS / Drones RPAS</option>
-                                    </select>
+                                    <strong class="text-white text-xs sm:text-sm font-bold block">Rede Privada &amp; Canal de Grupo (Opcional)</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">
+                                        Opcional: define prefixo de canal entre equipes no modo grupo (todos os recursos do app ficam ativos por padrao).
+                                    </span>
                                 </div>
-                                <div>
-                                    <label for="azBrokerTenantPrefixInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Namespace do Canal</label>
-                                    <input type="text" id="azBrokerTenantPrefixInput" placeholder="azimute/v3" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                <i data-lucide="chevron-down" id="azAdvancedMqttChevron" class="w-4 h-4 text-pmmg-khaki shrink-0 transition-transform duration-200"></i>
+                            </button>
+                            <div id="azAdvancedMqttBody" class="hidden p-3.5 pt-2 border-t border-pmmg-border space-y-2.5">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label for="azTenantProfileSelect" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Prefixo Operacional do Grupo</label>
+                                        <select id="azTenantProfileSelect" onchange="window.azSetTenantProfile && window.azSetTenantProfile(this.value)" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white cursor-pointer">
+                                            <option value="nomad">Nomade / Expedicao</option>
+                                            <option value="patrol">Seguranca / Patrulha</option>
+                                            <option value="aph">APH / Resgate</option>
+                                            <option value="rpas">UAS / Drones RPAS</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="azBrokerTenantPrefixInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Namespace do Canal</label>
+                                        <input type="text" id="azBrokerTenantPrefixInput" placeholder="azimute/v3" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                    </div>
+                                    <div>
+                                        <label for="azBrokerWsUrlInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">URL WebSocket TLS (WSS)</label>
+                                        <input type="text" id="azBrokerWsUrlInput" placeholder="wss://broker.emqx.io:8084/mqtt" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                    </div>
+                                    <div>
+                                        <label for="azBrokerTlsPortInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Porta TLS Nativo (APK)</label>
+                                        <input type="number" id="azBrokerTlsPortInput" value="8883" min="1" max="65535" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                    </div>
+                                    <div>
+                                        <label for="azBrokerUserInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Usuario MQTT (Opcional)</label>
+                                        <input type="text" id="azBrokerUserInput" placeholder="Usuario / Tenant ID" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
+                                    </div>
+                                    <div>
+                                        <label for="azBrokerPassInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Senha / Token MQTT</label>
+                                        <input type="password" id="azBrokerPassInput" placeholder="Token TLS / Senha ACL" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
+                                    </div>
                                 </div>
-                                <div>
-                                    <label for="azBrokerWsUrlInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">URL WebSocket TLS (WSS)</label>
-                                    <input type="text" id="azBrokerWsUrlInput" placeholder="wss://broker.emqx.io:8084/mqtt" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    <span id="azBrokerStatusHint" class="text-[10px] font-mono text-gray-400">Cifra de sala ativa</span>
+                                    <button type="button" id="azSaveBrokerCfgBtn" onclick="window.azSaveBrokerConfigFromUi && window.azSaveBrokerConfigFromUi(true)" class="min-h-[45px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer">Aplicar Canal MQTT</button>
                                 </div>
-                                <div>
-                                    <label for="azBrokerTlsPortInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Porta TLS Nativo (APK)</label>
-                                    <input type="number" id="azBrokerTlsPortInput" value="8883" min="1" max="65535" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white">
-                                </div>
-                                <div>
-                                    <label for="azBrokerUserInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Usuario MQTT (Opcional)</label>
-                                    <input type="text" id="azBrokerUserInput" placeholder="Usuario / Tenant ID" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
-                                </div>
-                                <div>
-                                    <label for="azBrokerPassInput" class="text-[10px] font-mono uppercase text-pmmg-khaki font-bold block mb-1">Senha / Token MQTT</label>
-                                    <input type="password" id="azBrokerPassInput" placeholder="Token TLS / Senha ACL" class="w-full min-h-[45px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2e2b24] text-xs font-mono text-white" autocomplete="off">
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                <span id="azBrokerStatusHint" class="text-[10px] font-mono text-gray-400">AES-GCM-256 + HKDF ativo</span>
-                                <button type="button" id="azSaveBrokerCfgBtn" onclick="window.azSaveBrokerConfigFromUi && window.azSaveBrokerConfigFromUi(true)" class="min-h-[45px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer">Aplicar Canal MQTT</button>
                             </div>
                         </div>
                     </div>

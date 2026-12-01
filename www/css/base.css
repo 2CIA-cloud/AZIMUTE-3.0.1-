@@ -298,7 +298,7 @@ html.az-fouc-ready body { opacity: 1; transition: opacity 0.12s ease-out; }
     contain-intrinsic-size: auto 180px;
 }
 
-#azimuteLoginModal { background-color: #0D0D0D; }
+#azimuteLoginModal { display: none !important; }
 
 /* Orbe compacto estilo Meta AI (clique abre / segurar grava audio) */
 #azNexoOrbBtn {

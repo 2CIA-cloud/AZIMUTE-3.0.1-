@@ -9316,9 +9316,8 @@
     showToast("Configuração salva.");
   });
 
-  onClick("azNavChevronToggleBtn", function () {
-    document.body.classList.toggle("az-nav-hidden");
-  });
+  // Navegacao principal sempre visivel pela barra inferior fixa (sem alternador flutuante sobre os cards)
+  try { document.body.classList.remove("az-nav-hidden"); } catch (_) {}
 
   onClick("azEndSessionBtn", function () {
     if (!window.confirm("Deseja realmente sair?")) return;

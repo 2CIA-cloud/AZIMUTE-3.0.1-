@@ -263,8 +263,9 @@ function initAzimuteGeo() {
     refreshExpiredTiles: false,
     collectResourceTiming: false,
     cancelPendingTileRequestsWhileZooming: isMobileGpu,
-    maxTileCacheSize: isMobileGpu ? 220 : 450,
+    maxTileCacheSize: isNativeApk ? 180 : (isMobileGpu ? 220 : 450),
     maxTileCacheZoomLevels: isMobileGpu ? 4 : 6,
+    preserveDrawingBuffer: false,
     trackResize: true,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
     dragRotate: true,
@@ -393,16 +394,22 @@ function initAzimuteGeo() {
 
   function safeMapResize() {
     if (!mapEl || mapEl.clientWidth <= 0 || mapEl.clientHeight <= 0) return;
+    if (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps") return;
     try { map.resize(); } catch (_) {}
   }
 
+  let _resizeRafId = 0;
   function instantResizeMap() {
-    requestAnimationFrame(safeMapResize);
+    if (_resizeRafId) return;
+    _resizeRafId = requestAnimationFrame(() => {
+      _resizeRafId = 0;
+      safeMapResize();
+    });
   }
 
   if (typeof ResizeObserver !== "undefined") {
     const ro = new ResizeObserver(() => {
-      safeMapResize();
+      instantResizeMap();
     });
     if (stageEl) ro.observe(stageEl);
     ro.observe(mapEl);
@@ -954,13 +961,22 @@ function initAzimuteGeo() {
     }
   })();
 
+  function isRadarHudVisible() {
+    return Boolean(radarHud && radarHud.offsetParent !== null && !document.hidden);
+  }
+
   let _lastRenderedMarkerLat = null;
   let _lastRenderedMarkerLng = null;
   function startFluidMarkerLoop() {
+    if (document.hidden || (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps")) return;
     if (animLoopRunning) return;
     animLoopRunning = true;
 
     function tick(now) {
+      if (document.hidden || (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps")) {
+        animLoopRunning = false;
+        return;
+      }
       let needsAnotherFrame = false;
       if (gpsMarker && animCurrentPos && animTargetPos) {
         const elapsed = now - animPosStartTime;
@@ -1064,7 +1080,7 @@ function initAzimuteGeo() {
     if (radarArrowSvg) {
       radarArrowSvg.setAttribute("fill", arrowColor);
     }
-    if (radarMap && radarMap.isStyleLoaded()) {
+    if (radarMap && isRadarHudVisible() && radarMap.isStyleLoaded()) {
       radarMap.setBearing(deg);
     }
 
@@ -5034,7 +5050,7 @@ function initAzimuteGeo() {
     const isCruiseMotion = !suppressCourse && ((typeof lastSpeed === "number" && lastSpeed >= 1.2) || isMovingCourseActive());
     setFluidMarkerTarget(latitude, longitude, isCruiseMotion);
 
-    if (radarMap && (isNavigationStarted || activeRouteDest)) {
+    if (radarMap && isRadarHudVisible() && (isNavigationStarted || activeRouteDest)) {
       radarMap.easeTo({ center: [longitude, latitude], duration: animPosDuration, easing: (t) => t });
     }
 

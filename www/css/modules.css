@@ -3074,40 +3074,6 @@
   }
   #azActiveSpeakerBanner.is-on { display: inline-flex !important; }
 
-  #azNavChevronToggleBtn {
-    position: fixed !important;
-    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 8px !important;
-    z-index: 100046 !important;
-    width: 44px !important;
-    height: 44px !important;
-    border-radius: 6px !important;
-    background: #161616 !important;
-    border: 1px solid #C5A869 !important;
-    color: #C5A869 !important;
-    font-size: 11px !important;
-    font-weight: 900 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    cursor: pointer;
-  }
-  body.az-map-fullscreen #azNavChevronToggleBtn {
-    display: none !important;
-    visibility: hidden !important;
-    pointer-events: none !important;
-  }
-  body.az-nav-hidden nav,
-  body.az-nav-hidden .az-bottom-nav,
-  body.az-nav-hidden [class*="BottomNav"],
-  body.az-nav-hidden [class*="bottom-nav"],
-  body.az-nav-hidden #azBottomNav {
-    display: none !important;
-  }
-  body.az-nav-hidden #azNavChevronToggleBtn {
-    bottom: 10px !important;
-  }
-
   #azTacHudToast {
     position: fixed !important;
     top: 48px !important;
