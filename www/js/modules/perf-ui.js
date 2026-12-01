@@ -38,6 +38,9 @@
       map.on("moveend", onEnd);
     }
     ((window.AzTac && window.AzTac.tac && window.AzTac.tac.maps) || []).forEach(wireMapDragPerf);
-    setInterval(function () { ((window.AzTac && window.AzTac.tac && window.AzTac.tac.maps) || []).forEach(wireMapDragPerf); }, 3500);
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.hidden) return;
+      ((window.AzTac && window.AzTac.tac && window.AzTac.tac.maps) || []).forEach(wireMapDragPerf);
+    }, 6000);
   })();
 })();

@@ -208,6 +208,28 @@
     };
   }
 
+  function pointToSegmentClosest(pLat, pLng, aLat, aLng, bLat, bLng) {
+    const cosLat = Math.cos((pLat * Math.PI) / 180);
+    const ax = (aLng - pLng) * cosLat;
+    const ay = aLat - pLat;
+    const bx = (bLng - pLng) * cosLat;
+    const by = bLat - pLat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    let t = 0;
+    if (lenSq > 0) {
+      t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq));
+    }
+    const cLat = aLat + t * (bLat - aLat);
+    const cLng = aLng + t * (bLng - aLng);
+    return {
+      distKm: haversineMeters(pLat, pLng, cLat, cLng) / 1000,
+      lat: cLat,
+      lng: cLng
+    };
+  }
+
   const contractsApi = {
     version: "3.0.2",
     TOPICS: TOPICS,
@@ -215,6 +237,8 @@
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
+    haversineMeters: haversineMeters,
+    pointToSegmentClosest: pointToSegmentClosest,
     pickHouseNumberFromOverpass: pickHouseNumberFromOverpass,
     resolveStreetFromSegments: resolveStreetFromSegments
   };

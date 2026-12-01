@@ -116,69 +116,6 @@
             if (typeof showToast === 'function') showToast('Checklist Pré-Voo limpo!');
         };
 
-        // ================= SEÇÃO "VIATURAS" NA ABA APOIO (APENAS ASSISTENTE NOTEBOOKLM DE MANUTENÇÃO) =================
-        window.openViaturasManutencaoSubpage = function() {
-            const modal = document.getElementById('viaturasManutencaoSubpage');
-            if (!modal) return;
-            modal.classList.remove('hidden');
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-        };
-
-        window.closeViaturasManutencaoSubpage = function() {
-            const modal = document.getElementById('viaturasManutencaoSubpage');
-            if (modal) modal.classList.add('hidden');
-        };
-
-        window.toggleConfigNotebookLmManutencaoUrl = function() {
-            const box = document.getElementById('notebookLmManutencaoUrlConfigBox');
-            const inp = document.getElementById('inputNotebookLmManutencaoUrl');
-            if (!box) return;
-            box.classList.toggle('hidden');
-            if (!box.classList.contains('hidden') && inp) {
-                try {
-                    inp.value = localStorage.getItem('azimute_notebooklm_manutencao_url') || 'https://notebooklm.google.com/';
-                } catch (e) {}
-            }
-        };
-
-        window.saveNotebookLmManutencaoUrl = function() {
-            const inp = document.getElementById('inputNotebookLmManutencaoUrl');
-            const btn = document.getElementById('btnOpenNotebookLmManutencao');
-            const box = document.getElementById('notebookLmManutencaoUrlConfigBox');
-            if (!inp || !btn) return;
-            const url = (inp.value || '').trim() || 'https://notebooklm.google.com/';
-            btn.href = url;
-            try { localStorage.setItem('azimute_notebooklm_manutencao_url', url); } catch (e) {}
-            if (box) box.classList.add('hidden');
-            if (typeof showToast === 'function') showToast('Link do Assistente de Manutenção NotebookLM salvo!');
-        };
-
-        (function initChecklistAndViaturasStorage() {
-            document.addEventListener('DOMContentLoaded', () => {
-                // Restaura estado do Checklist Pré-Voo se salvo
-                try {
-                    const savedChk = localStorage.getItem('azimute_rpas_preflight_checklist');
-                    if (savedChk) {
-                        const parsed = JSON.parse(savedChk);
-                        AZIMUTE_RPAS_CHECKLIST_IDS.forEach(id => {
-                            const el = document.getElementById(id);
-                            if (el && parsed[id]) el.checked = true;
-                        });
-                        window.updateRpasPreflightChecklist();
-                    }
-                } catch (e) {}
-
-                // Restaura link do NotebookLM de Manutenção se salvo
-                try {
-                    const savedManutUrl = localStorage.getItem('azimute_notebooklm_manutencao_url');
-                    if (savedManutUrl) {
-                        const btn = document.getElementById('btnOpenNotebookLmManutencao');
-                        if (btn) btn.href = savedManutUrl;
-                    }
-                } catch (e) {}
-            });
-        })();
-
         // ================= AVALIAÇÃO TÉCNICA DE VOO RPAS (AERONAVE ÚNICA FIXA DA UNIDADE) =================
         const AZIMUTE_FIXED_RPAS_LIMITS = {
             name: 'DJI Mavic 3 Enterprise (M3E / M3T)',
@@ -652,18 +589,18 @@
             const tsBadge = document.getElementById('rpasEvalTimestampBadge');
 
             if (box) {
-                box.className = 'bg-amber-950/30 border-2 border-amber-500/70 border-l-8 border-l-amber-400 rounded-2xl p-4 sm:p-5 space-y-3 transition-all';
+                box.className = 'bg-[#161616] border-2 border-[#C5A869] border-l-8 border-l-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 transition-all';
             }
             if (iconBadge) {
-                iconBadge.className = 'p-2.5 rounded-xl bg-amber-950 text-amber-300 border border-amber-500/50';
+                iconBadge.className = 'p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]';
                 iconBadge.innerHTML = '<i data-lucide="alert-circle"class="w-6 h-6"></i>';
             }
             if (titleEl) {
                 titleEl.textContent = 'AVALIAÇÃO INDETERMINADA';
-                titleEl.className = 'text-xl sm:text-2xl font-military uppercase tracking-wider text-amber-300 leading-none mt-0.5';
+                titleEl.className = 'text-xl sm:text-2xl font-military uppercase tracking-wider text-[#C5A869] leading-none mt-0.5';
             }
             if (reasonsBox) {
-                reasonsBox.innerHTML = `<p class="font-semibold text-amber-200"> ${reasonMsg || 'Faltam dados confirmados de GPS ou de meteorologia local para emitir avaliação técnica.'}</p>`;
+                reasonsBox.innerHTML = `<p class="font-semibold text-gray-200"> ${reasonMsg || 'Faltam dados confirmados de GPS ou de meteorologia local para emitir avaliação técnica.'}</p>`;
             }
             if (tsBadge) {
                 tsBadge.textContent = 'Dados incompletos (GPS / Clima)';
@@ -706,8 +643,8 @@
             if (gpsBadge) {
                 gpsBadge.textContent = snapshot.isLiveGps ? 'GPS SATÉLITE' : 'GPS CACHE';
                 gpsBadge.className = snapshot.isLiveGps
-                    ? 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-emerald-950 text-emerald-400 border border-emerald-500/40'
-                    : 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-amber-950 text-amber-300 border border-amber-500/40';
+                    ? 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/50'
+                    : 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]';
             }
             if (coordsEl) coordsEl.textContent = `${snapshot.lat.toFixed(5)}, ${snapshot.lon.toFixed(5)}`;
             if (altEl) altEl.textContent = `Altitude local: ${snapshot.elevation !== null ? Math.round(snapshot.elevation) + 'm' : '-- m'}`;
@@ -818,19 +755,19 @@
                 }
             } else if (airspaceCautionReasons.length > 0) {
                 if (box) {
-                    box.className = 'bg-amber-950/35 border-2 border-amber-400 border-l-8 border-l-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 transition-all shadow-[0_0_25px_rgba(245,158,11,0.25)]';
+                    box.className = 'bg-[#161616] border-2 border-[#C5A869] border-l-8 border-l-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 transition-all';
                 }
                 if (iconBadge) {
-                    iconBadge.className = 'p-2.5 rounded-xl bg-amber-500 text-pmmg-black border border-[#C5A869] shadow';
+                    iconBadge.className = 'p-2.5 rounded-xl bg-[#C5A869] text-[#010101] border border-[#C5A869] shadow';
                     iconBadge.innerHTML = '<i data-lucide="alert-triangle" class="w-6 h-6"></i>';
                 }
                 if (titleEl) {
                     titleEl.textContent = 'VOE COM CUIDADO';
-                    titleEl.className = 'text-xl sm:text-2xl font-military uppercase tracking-wider text-amber-300 leading-none mt-0.5';
+                    titleEl.className = 'text-xl sm:text-2xl font-military uppercase tracking-wider text-[#C5A869] leading-none mt-0.5';
                 }
                 if (reasonsBox) {
                     reasonsBox.innerHTML = `
-                        <div class="text-amber-300 font-extrabold uppercase text-[11px] mb-1">
+                        <div class="text-[#C5A869] font-extrabold uppercase text-[11px] mb-1">
                             Aeronave: ${rpaLabel} • Clima Favorável, mas Área de Atenção de Tráfego Aéreo / Heliponto Detectada:
                         </div>
                         <ul class="list-disc pl-5 space-y-1 text-xs text-gray-100 mb-2">
@@ -1181,7 +1118,7 @@
                     { via: "Av. General David Sarnoff / Praça da Cemig (39º BPM)", risco: "ALTO", alternativa: "Usar vias superiores do Eldorado." }
                 ];
 
-                list.innerHTML = `<strong class="text-amber-300 block mt-1">Vias Críticas para Evitar em Chuva Forte:</strong>` +
+                list.innerHTML = `<strong class="text-[#C5A869] block mt-1">Vias Críticas para Evitar em Chuva Forte:</strong>` +
                     zonas.map(z => `<div class="bg-pmmg-dark p-2 rounded border border-red-500/30 text-[11px]">
                         <strong class="text-red-400">${z.via} (${z.risco}):</strong> <span class="text-gray-300">${z.alternativa}</span>
                     </div>`).join('');

@@ -16,6 +16,7 @@
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve) {
       if (typeof indexedDB === "undefined") {
+        dbPromise = null;
         resolve(null);
         return;
       }
@@ -29,9 +30,21 @@
             }
           });
         };
-        req.onsuccess = function () { resolve(req.result); };
-        req.onerror = function () { resolve(null); };
+        req.onsuccess = function () {
+          const db = req.result;
+          if (db) {
+            db.onversionchange = function () {
+              try { db.close(); } catch (_) {}
+              dbPromise = null;
+            };
+            db.onclose = function () { dbPromise = null; };
+          }
+          resolve(db);
+        };
+        req.onerror = function () { dbPromise = null; resolve(null); };
+        req.onblocked = function () { dbPromise = null; resolve(null); };
       } catch (_) {
+        dbPromise = null;
         resolve(null);
       }
     });
@@ -40,6 +53,10 @@
 
   function fbKey(store, id) {
     return FALLBACK_PREFIX + store + ":" + id;
+  }
+
+  function isQuotaError(err) {
+    return Boolean(err && (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014 || /quota/i.test(String(err.message || err))));
   }
 
   async function put(store, record) {
@@ -52,15 +69,26 @@
           const tx = db.transaction(store, "readwrite");
           tx.objectStore(store).put(item);
           tx.oncomplete = function () { resolve(); };
-          tx.onerror = function () { reject(tx.error); };
+          tx.onerror = function () { reject(tx.error || new Error("idb_tx_error")); };
+          tx.onabort = function () { reject(tx.error || new Error("idb_tx_abort")); };
         });
         return true;
-      } catch (_) {}
+      } catch (err) {
+        if (isQuotaError(err)) return false;
+      }
     }
     const k = fbKey(store, item.id);
-    memoryFallback.set(k, item);
-    try { global.localStorage.setItem(k, JSON.stringify(item)); } catch (_) {}
-    return true;
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(k, JSON.stringify(item));
+      }
+      memoryFallback.set(k, item);
+      return true;
+    } catch (err2) {
+      if (isQuotaError(err2)) return false;
+      memoryFallback.set(k, item);
+      return true;
+    }
   }
 
   async function get(store, id) {
@@ -99,11 +127,23 @@
         });
       } catch (_) {}
     }
-    const items = [];
+    const seen = new Map();
+    const prefix = FALLBACK_PREFIX + store + ":";
+    try {
+      if (global.localStorage && typeof global.localStorage.length === "number") {
+        for (let i = 0; i < global.localStorage.length; i++) {
+          const k = global.localStorage.key(i);
+          if (k && k.startsWith(prefix)) {
+            const raw = global.localStorage.getItem(k);
+            if (raw) seen.set(k, JSON.parse(raw));
+          }
+        }
+      }
+    } catch (_) {}
     memoryFallback.forEach(function (val, k) {
-      if (k.startsWith(FALLBACK_PREFIX + store + ":")) items.push(val);
+      if (k.startsWith(prefix) && !seen.has(k)) seen.set(k, val);
     });
-    return items;
+    return Array.from(seen.values());
   }
 
   async function hydrateCoreShards() {

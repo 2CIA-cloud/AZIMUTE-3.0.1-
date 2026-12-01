@@ -152,23 +152,41 @@ if (!appJs.includes('version="1.0" encoding="UTF-8"')) {
 if (!indexHtml.includes('id="boxAjustesSec-limpeza_dados"')) {
   throw new Error('Missing Limpeza de Dados section (#boxAjustesSec-limpeza_dados) in view-configuracoes');
 }
-
-// Verify zero picture emojis in new v3 UI modules, native Java services, Estadios view, & Limpeza de Dados
-const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2B1B}\u{2B1C}]/u;
-const uiCleanPaths = [
-  'www/js/modules/drone-live-rx.js',
-  'www/js/modules/tac/tac-qr-sync.js',
-  'www/js/modules/tac/tac-kml-export.js',
-  'www/js/modules/nexo/nexo-engine.js',
-  'www/js/ui/mission-modes.js',
-  ...nativeJavaFiles
-];
-for (const rel of uiCleanPaths) {
-  const txt = fs.readFileSync(path.join(root, rel), 'utf8');
-  if (emojiRe.test(txt)) throw new Error('Emoji detected in tactical UI module: ' + rel);
+for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz', 'boxAjustesSec-mapas_offline', 'boxAjustesSec-inicio_exibicao', 'boxAjustesSec-sistema_drones']) {
+  if (!indexHtml.includes(`id="${blockId}"`)) {
+    throw new Error('Missing consolidated Ajustes block #' + blockId + ' in view-configuracoes');
+  }
 }
-const estadiosSlice = indexHtml.slice(indexHtml.indexOf('id="view-estadios"'), indexHtml.indexOf('id="estadio-content-independencia"') + 32000);
-if (emojiRe.test(estadiosSlice)) throw new Error('Emoji detected in #view-estadios');
+
+// Check duplicate HTML IDs & malformed adjacent attributes
+const htmlIdCounts = new Map();
+for (const m of indexHtml.matchAll(/\bid\s*=\s*"([^"]+)"/g)) {
+  htmlIdCounts.set(m[1], (htmlIdCounts.get(m[1]) || 0) + 1);
+}
+const dupIds = [...htmlIdCounts.entries()].filter(([, c]) => c > 1);
+if (dupIds.length > 0) {
+  throw new Error('Duplicate HTML IDs in www/index.html: ' + JSON.stringify(dupIds));
+}
+if (/<[a-zA-Z0-9-]+[^<>]*?["'][a-z][a-zA-Z0-9:-]*=/.test(indexHtml)) {
+  throw new Error('Malformed adjacent HTML attribute without space in www/index.html');
+}
+
+// Check MAP_CACHE_MAX = 6000 parity across sw.js, app.js, territory-units.js, and index.html
+const territoryJs = fs.readFileSync(path.join(wwwDir, 'js/modules/territory-units.js'), 'utf8');
+if (!swJs.includes('const MAP_CACHE_MAX = 6000;') || !appJs.includes('max: 6000') || !territoryJs.includes('max: 6000') || !territoryJs.includes('0 / 6000') || !indexHtml.includes('6.000 blocos')) {
+  throw new Error('MAP_CACHE_MAX = 6000 parity mismatch across sw.js / app.js / territory-units.js / index.html');
+}
+
+// Verify zero picture emojis across entire repository HTML/CSS/JS/Java
+const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{2712}\u{2714}\u{2716}-\u{27BF}\u{2B1B}\u{2B1C}]/u;
+for (const jsFile of files) {
+  const txt = fs.readFileSync(jsFile, 'utf8');
+  if (emojiRe.test(txt)) throw new Error('Emoji detected in JS/MJS: ' + path.relative(root, jsFile));
+}
+for (const rel of ['www/index.html', 'www/css/base.css', 'www/css/layout.css', 'www/css/modules.css', 'www/css/tokens.css', 'www/js/modules/aph/aph-view.html', 'www/sim/simulador.html', ...nativeJavaFiles]) {
+  const txt = fs.readFileSync(path.join(root, rel), 'utf8');
+  if (emojiRe.test(txt)) throw new Error('Emoji detected in UI/native file: ' + rel);
+}
 
 console.log(JSON.stringify({
   syntaxCheckedFiles: files.map(f => path.relative(root, f).replace(/\\/g, '/')),

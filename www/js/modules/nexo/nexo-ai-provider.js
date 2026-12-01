@@ -101,6 +101,19 @@
     return typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
   }
 
+  async function fetchWithTimeout(url, opts, timeoutMs) {
+    if (typeof global.fetch !== "function") throw new Error("fetch_unavailable");
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const ms = Number.isFinite(Number(timeoutMs)) ? Math.max(500, Number(timeoutMs)) : 14000;
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, ms) : null;
+    try {
+      const fetchOpts = Object.assign({}, opts || {}, ctrl ? { signal: ctrl.signal } : {});
+      return await global.fetch(url, fetchOpts);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function getActiveBrainProvider(cfgInput) {
     const cfg = cfgInput || loadConfig();
     if (cfg.provider === "offline") return "offline";
@@ -207,11 +220,11 @@
     fd.append("files", blob, sampleName || "voz_base.mp3");
 
     try {
-      const resp = await global.fetch("https://api.elevenlabs.io/v1/voices/add", {
+      const resp = await fetchWithTimeout("https://api.elevenlabs.io/v1/voices/add", {
         method: "POST",
         headers: { "xi-api-key": cfg.elevenKey },
         body: fd
-      });
+      }, 15000);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok || !data.voice_id) {
         const rawErr = (data && data.detail && (data.detail.message || data.detail)) || ("HTTP " + resp.status);
@@ -369,6 +382,10 @@
         actions.push({ label: appLabel, actionId: id, arg: arg });
       } else if (id === "prepare_mission_offline") {
         actions.push({ label: "Preparar Missao Offline", actionId: id, arg: arg });
+      } else if (id === "nexo_web") {
+        actions.push({ label: "Abrir NEXO WEB", actionId: "nexo_web", arg: arg });
+      } else if (id === "radio_conv") {
+        actions.push({ label: "Conversor de Radio", toolId: "radio", actionId: "radio_conv", arg: arg });
       }
     }
     clean = clean.replace(tagRe, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -400,7 +417,7 @@
       parts.push(String(missionDossier));
     }
     parts.push("Modulos do AZIMUTE:\n" + catalogStr);
-    parts.push("Tags de acao opcionais no fim da resposta: [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes], [AZ_ACTION:deslocamento:NomeDaCidade].");
+    parts.push("Tags de acao opcionais no fim da resposta (apenas as aplicaveis): [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes], [AZ_ACTION:deslocamento:NomeDaCidade], [AZ_ACTION:nav_google_maps], [AZ_ACTION:nav_waze], [AZ_ACTION:nav_mapa], [AZ_ACTION:nav_azimute], [AZ_ACTION:prepare_mission_offline], [AZ_ACTION:nexo_web], [AZ_ACTION:radio_conv].");
     return parts.join("\n");
   }
 
@@ -411,11 +428,11 @@
     fd.append("model", model);
     fd.append("language", "pt");
     try {
-      const resp = await global.fetch(endpoint, {
+      const resp = await fetchWithTimeout(endpoint, {
         method: "POST",
         headers: { "Authorization": "Bearer " + key },
         body: fd
-      });
+      }, 15000);
       if (!resp || !resp.ok) return "";
       const j = await resp.json().catch(function () { return {}; });
       return String(j.text || "").trim();
@@ -475,10 +492,10 @@
   async function discoverGeminiModels(geminiKey) {
     if (!geminiKey || typeof global.fetch !== "function") return [];
     try {
-      const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80", {
+      const resp = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80", {
         method: "GET",
         headers: { "x-goog-api-key": geminiKey }
-      });
+      }, 7000);
       if (!resp || !resp.ok) return [];
       const data = await resp.json().catch(function () { return {}; });
       const list = Array.isArray(data.models) ? data.models : [];
@@ -498,7 +515,7 @@
   async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     try {
-      const resp = await global.fetch(url, {
+      const resp = await fetchWithTimeout(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -509,7 +526,7 @@
           contents: contents,
           generationConfig: genConfig || { temperature: 0.4, maxOutputTokens: 480 }
         })
-      });
+      }, 14000);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
@@ -531,18 +548,19 @@
         providerLabel: formatGeminiLabel(model)
       };
     } catch (e) {
-      return { ok: false, status: 0, retryable: true, reason: (e && e.message) || "network" };
+      return { ok: false, status: 0, retryable: true, reason: (e && e.name === "AbortError") ? "timeout_14s" : ((e && e.message) || "network") };
     }
   }
 
   async function callGeminiModels(cfg, sysPrompt, contents, genConfig) {
     const cached = loadCachedGeminiModel();
-    const initialList = cached
+    const initialList = (cached
       ? [cached].concat(GEMINI_DEFAULT_MODELS.filter(function (m) { return m !== cached; }))
-      : GEMINI_DEFAULT_MODELS.slice();
+      : GEMINI_DEFAULT_MODELS.slice()).slice(0, 4);
     const tried = Object.create(null);
     let lastErr = "network";
     let canDiscover = true;
+    let consecutiveTransient = 0;
 
     for (let i = 0; i < initialList.length; i++) {
       const model = initialList[i];
@@ -555,12 +573,21 @@
         canDiscover = false;
         return { ok: false, reason: lastErr };
       }
+      if (res.status === 429 || res.status === 0) {
+        consecutiveTransient++;
+        if (consecutiveTransient >= 2) {
+          canDiscover = false;
+          return { ok: false, reason: lastErr };
+        }
+      } else {
+        consecutiveTransient = 0;
+      }
     }
 
     if (canDiscover) {
       const extra = await discoverGeminiModels(cfg.geminiKey);
       let extraTried = 0;
-      for (let j = 0; j < extra.length && extraTried < 4; j++) {
+      for (let j = 0; j < extra.length && extraTried < 2; j++) {
         const dynModel = extra[j];
         if (tried[dynModel]) continue;
         tried[dynModel] = true;
@@ -586,14 +613,14 @@
       });
       msgs.push({ role: "user", content: userText });
 
-      const resp = await global.fetch(base + "/chat/completions", {
+      const resp = await fetchWithTimeout(base + "/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + apiKey
         },
         body: JSON.stringify({ model: chatModel, messages: msgs, temperature: 0.4, max_tokens: maxTokens || 560 })
-      });
+      }, 15000);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
@@ -711,81 +738,109 @@
     const out = { online: isOnline(), results: [], voiceResult: null };
     if (!out.online || typeof global.fetch !== "function") return out;
 
+    const tasks = [];
     if (cfg.geminiKey) {
-      const g = await callGeminiModels(
-        cfg,
-        "Teste de conectividade.",
-        [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
-        { temperature: 0, maxOutputTokens: 12 }
+      tasks.push(
+        callGeminiModels(
+          cfg,
+          "Teste de conectividade.",
+          [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
+          { temperature: 0, maxOutputTokens: 12 }
+        ).then(function (g) {
+          return {
+            order: 1,
+            result: {
+              id: "gemini",
+              name: "Google Gemini",
+              ok: Boolean(g && g.ok),
+              message: g && g.ok ? ("Conectado (" + g.providerLabel + ")") : ((g && g.reason) || "Erro")
+            }
+          };
+        })
       );
-      out.results.push({
-        id: "gemini",
-        name: "Google Gemini",
-        ok: Boolean(g.ok),
-        message: g.ok ? ("Conectado (" + g.providerLabel + ")") : g.reason
-      });
     }
 
     if (cfg.openaiKey) {
-      const o = await callOpenAiCompatible("openai", cfg.openaiKey, "Teste.", [], "Responda OK.", 8);
-      out.results.push({
-        id: "openai",
-        name: "OpenAI / ChatGPT",
-        ok: Boolean(o.ok),
-        message: o.ok ? "Conectado (ChatGPT + Voz Neural)" : o.reason
-      });
+      tasks.push(
+        callOpenAiCompatible("openai", cfg.openaiKey, "Teste.", [], "Responda OK.", 8).then(function (o) {
+          return {
+            order: 2,
+            result: {
+              id: "openai",
+              name: "OpenAI / ChatGPT",
+              ok: Boolean(o && o.ok),
+              message: o && o.ok ? "Conectado (ChatGPT + Voz Neural)" : ((o && o.reason) || "Erro")
+            }
+          };
+        })
+      );
     }
 
     if (cfg.groqKey) {
-      const q = await callOpenAiCompatible("groq", cfg.groqKey, "Teste.", [], "Responda OK.", 8);
-      out.results.push({
-        id: "groq",
-        name: "Groq",
-        ok: Boolean(q.ok),
-        message: q.ok ? "Conectado (Groq Llama 3.3)" : q.reason
-      });
+      tasks.push(
+        callOpenAiCompatible("groq", cfg.groqKey, "Teste.", [], "Responda OK.", 8).then(function (q) {
+          return {
+            order: 3,
+            result: {
+              id: "groq",
+              name: "Groq",
+              ok: Boolean(q && q.ok),
+              message: q && q.ok ? "Conectado (Groq Llama 3.3)" : ((q && q.reason) || "Erro")
+            }
+          };
+        })
+      );
     }
 
     if (cfg.elevenKey) {
-      let clonedMsg = "";
-      let clonedOk = false;
-      if (!cfg.elevenVoiceId && global.AzVoiceTactical && typeof global.AzVoiceTactical.getSavedVoiceSample === "function") {
-        try {
-          const sampleRec = await global.AzVoiceTactical.getSavedVoiceSample();
-          if (sampleRec && sampleRec.dataUrl && !sampleRec.cleared) {
-            const cRes = await cloneVoiceInElevenLabs(sampleRec.dataUrl, sampleRec.name || "voz_21s.mp3");
-            if (cRes && cRes.ok) {
-              clonedOk = true;
-              clonedMsg = "Voz clonada ativa (" + (sampleRec.name || "perfil") + ")";
-            } else {
-              clonedMsg = (cRes && cRes.error) || "Falha na clonagem";
+      tasks.push((async function () {
+        let clonedMsg = "";
+        let clonedOk = false;
+        if (!cfg.elevenVoiceId && global.AzVoiceTactical && typeof global.AzVoiceTactical.getSavedVoiceSample === "function") {
+          try {
+            const sampleRec = await global.AzVoiceTactical.getSavedVoiceSample();
+            if (sampleRec && sampleRec.dataUrl && !sampleRec.cleared) {
+              const cRes = await cloneVoiceInElevenLabs(sampleRec.dataUrl, sampleRec.name || "voz_21s.mp3");
+              if (cRes && cRes.ok) {
+                clonedOk = true;
+                clonedMsg = "Voz clonada ativa (" + (sampleRec.name || "perfil") + ")";
+              } else {
+                clonedMsg = (cRes && cRes.error) || "Falha na clonagem";
+              }
             }
-          }
-        } catch (_) {}
-      }
-      if (!clonedMsg) {
-        try {
-          const uResp = await global.fetch("https://api.elevenlabs.io/v1/user", {
-            method: "GET",
-            headers: { "xi-api-key": cfg.elevenKey }
-          });
-          if (uResp && uResp.ok) {
-            const curAfter = loadConfig();
-            clonedOk = true;
-            clonedMsg = curAfter.elevenVoiceId
-              ? ("Voz clonada ativa (" + (curAfter.elevenVoiceName || "Perfil") + ")")
-              : "Chave valida — clique em Escolher Arquivo de Voz (MP3 ~21s) para clonar.";
-          } else {
-            clonedMsg = "Chave ElevenLabs recusada (HTTP " + (uResp ? uResp.status : "?") + ")";
-            saveConfig({ elevenError: clonedMsg });
-          }
-        } catch (e) {
-          clonedMsg = (e && e.message) || "Erro de rede ElevenLabs";
+          } catch (_) {}
         }
-      }
-      out.voiceResult = { id: "elevenlabs", name: "ElevenLabs", ok: clonedOk, message: clonedMsg };
-      out.results.push(out.voiceResult);
+        if (!clonedMsg) {
+          try {
+            const uResp = await fetchWithTimeout("https://api.elevenlabs.io/v1/user", {
+              method: "GET",
+              headers: { "xi-api-key": cfg.elevenKey }
+            }, 7000);
+            if (uResp && uResp.ok) {
+              const curAfter = loadConfig();
+              clonedOk = true;
+              clonedMsg = curAfter.elevenVoiceId
+                ? ("Voz clonada ativa (" + (curAfter.elevenVoiceName || "Perfil") + ")")
+                : "Chave valida — clique em Escolher Arquivo de Voz (MP3 ~21s) para clonar.";
+            } else {
+              clonedMsg = "Chave ElevenLabs recusada (HTTP " + (uResp ? uResp.status : "?") + ")";
+              saveConfig({ elevenError: clonedMsg });
+            }
+          } catch (e) {
+            clonedMsg = (e && e.message) || "Erro de rede ElevenLabs";
+          }
+        }
+        const vr = { id: "elevenlabs", name: "ElevenLabs", ok: clonedOk, message: clonedMsg };
+        return { order: 4, isVoice: true, result: vr };
+      })());
     }
+
+    const done = await Promise.all(tasks);
+    done.sort(function (a, b) { return a.order - b.order; });
+    done.forEach(function (item) {
+      if (item.isVoice) out.voiceResult = item.result;
+      out.results.push(item.result);
+    });
 
     return out;
   }

@@ -17,6 +17,9 @@
   };
 
   function haversineMeters(lat1, lng1, lat2, lng2) {
+    if (contracts && typeof contracts.haversineMeters === "function") {
+      return contracts.haversineMeters(lat1, lng1, lat2, lng2);
+    }
     const R = 6371000;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLng = (lng2 - lng1) * Math.PI / 180;
@@ -374,7 +377,7 @@
 
     return {
       isMission: true,
-      dest: dest || "Juiz de Fora, MG",
+      dest: dest || "",
       dayOffset: dayOffset,
       whenLabel: whenLabel,
       durationDays: durationDays,
@@ -382,11 +385,131 @@
     };
   }
 
-  async function prepareMissionOffline(missionTarget) {
+  function latLonToTile(lat, lon, z) {
+    const n = Math.pow(2, z);
+    const x = Math.floor(((lon + 180) / 360) * n);
+    const latRad = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+    const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+    return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+  }
+
+  function buildMissionCorridorTileUrls(mission, maxTiles) {
+    const cap = Math.max(40, Math.min(600, Number(maxTiles) || 360));
+    const destLat = Number(mission && mission.lat);
+    const destLon = Number(mission && mission.lon);
+    if (!Number.isFinite(destLat) || !Number.isFinite(destLon)) return [];
+
+    const urls = [
+      "https://tiles.openfreemap.org/styles/liberty",
+      "https://tiles.openfreemap.org/styles/dark"
+    ];
+    const seen = new Set(urls);
+    const addUrl = function (u) {
+      if (urls.length >= cap || seen.has(u)) return;
+      seen.add(u);
+      urls.push(u);
+    };
+
+    const addBox = function (cLat, cLon, z, radiusKm, tpl) {
+      const cosLat = Math.max(0.25, Math.cos((cLat * Math.PI) / 180));
+      const dLat = radiusKm / 111.32;
+      const dLon = radiusKm / (111.32 * cosLat);
+      const tl = latLonToTile(cLat + dLat, cLon - dLon, z);
+      const br = latLonToTile(cLat - dLat, cLon + dLon, z);
+      for (let x = tl.x; x <= br.x; x++) {
+        for (let y = tl.y; y <= br.y; y++) {
+          addUrl(tpl.replace("{z}", z).replace("{x}", x).replace("{y}", y));
+          if (urls.length >= cap) return;
+        }
+      }
+    };
+
+    // Waypoints ao longo da rota (ou segmento origem -> destino) para z10..z13
+    const pts = [];
+    if (Array.isArray(mission.routeCoords) && mission.routeCoords.length >= 2) {
+      const step = Math.max(1, Math.floor(mission.routeCoords.length / 8));
+      for (let i = 0; i < mission.routeCoords.length; i += step) {
+        const c = mission.routeCoords[i];
+        if (Array.isArray(c) && Number.isFinite(Number(c[1])) && Number.isFinite(Number(c[0]))) {
+          pts.push([Number(c[1]), Number(c[0])]);
+        }
+      }
+    } else if (Number.isFinite(Number(mission.origLat)) && Number.isFinite(Number(mission.origLon))) {
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4;
+        pts.push([
+          Number(mission.origLat) + (destLat - Number(mission.origLat)) * t,
+          Number(mission.origLon) + (destLon - Number(mission.origLon)) * t
+        ]);
+      }
+    }
+    pts.forEach(function (pt) {
+      [11, 12].forEach(function (z) {
+        addBox(pt[0], pt[1], z, 3.5, "https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf");
+      });
+    });
+
+    // Cobertura detalhada no destino (vetor z11..z14 + satelite z13..z15)
+    [11, 12, 13, 14].forEach(function (z) {
+      addBox(destLat, destLon, z, z <= 12 ? 6.0 : 3.5, "https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf");
+    });
+    [13, 14, 15].forEach(function (z) {
+      addBox(destLat, destLon, z, z === 15 ? 1.5 : 2.8, "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}");
+    });
+    return urls;
+  }
+
+  function postPrecacheChunkToSw(urls) {
+    const swCtrl = global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.controller;
+    if (!swCtrl) return Promise.resolve({ ok: false, stored: 0 });
+    return new Promise(function (resolve) {
+      let settled = false;
+      const done = function (res) {
+        if (settled) return;
+        settled = true;
+        resolve(res || { ok: true, stored: 0 });
+      };
+      const timer = setTimeout(function () { done({ ok: true, stored: 0, timedOut: true }); }, 4000);
+      try {
+        if (typeof global.MessageChannel === "function") {
+          const ch = new global.MessageChannel();
+          ch.port1.onmessage = function (ev) {
+            clearTimeout(timer);
+            done(ev && ev.data);
+          };
+          swCtrl.postMessage({ type: "PRECACHE_MAP_URLS", urls: urls }, [ch.port2]);
+        } else {
+          swCtrl.postMessage({ type: "PRECACHE_MAP_URLS", urls: urls });
+          clearTimeout(timer);
+          done({ ok: true, stored: urls.length });
+        }
+      } catch (_) {
+        clearTimeout(timer);
+        done({ ok: false, stored: 0 });
+      }
+    });
+  }
+
+  async function prepareMissionOffline(missionTarget, onProgress) {
     const m = missionTarget && typeof missionTarget === "object" ? missionTarget : loadMissionMemory();
     if (!m || !Number.isFinite(Number(m.lat)) || !Number.isFinite(Number(m.lon))) {
       return { ok: false, error: "Sem destino de missao ativo para salvar offline." };
     }
+    const urls = buildMissionCorridorTileUrls(m, 360);
+    const estMb = +((urls.length * 22) / 1024).toFixed(1);
+    let storedCount = 0;
+    const chunkSize = 24;
+    if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.controller && (typeof global.navigator.onLine !== "boolean" || global.navigator.onLine)) {
+      for (let i = 0; i < urls.length; i += chunkSize) {
+        const chunk = urls.slice(i, i + chunkSize);
+        const res = await postPrecacheChunkToSw(chunk);
+        if (res && Number.isFinite(Number(res.stored))) storedCount += Number(res.stored);
+        if (typeof onProgress === "function") {
+          onProgress({ done: Math.min(urls.length, i + chunk.length), total: urls.length, stored: storedCount, estMb: estMb });
+        }
+      }
+    }
+
     const pkg = {
       id: "mission_offline_" + normMissionText(m.label || m.destName || "dest").replace(/[^a-z0-9]+/g, "_"),
       type: "mission_pack",
@@ -398,35 +521,37 @@
       unit: m.unit || "",
       hospital: m.hospital || "",
       axis: m.axis || "",
+      tilesQueued: urls.length,
+      tilesStored: storedCount,
+      estMb: estMb,
       savedAt: Date.now()
     };
+    let persisted = false;
     if (global.AzIdb && typeof global.AzIdb.put === "function") {
-      try { await global.AzIdb.put("packages", pkg); } catch (_) {}
+      try { persisted = await global.AzIdb.put("packages", pkg); } catch (_) {}
     }
-    if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.controller) {
-      try {
-        global.navigator.serviceWorker.controller.postMessage({ type: "PRECACHE_MAP_URLS", urls: [] });
-      } catch (_) {}
-    }
-    return { ok: true, pkg: pkg };
+    return { ok: true, pkg: pkg, persisted: persisted, tilesQueued: urls.length, tilesStored: storedCount, estMb: estMb };
   }
 
   async function executeMissionSkill(rawPrompt, opts) {
     const cfg = opts || {};
     const parsed = parseMissionIntent(rawPrompt) || {
       isMission: true,
-      dest: String(rawPrompt || "").trim() || "Juiz de Fora, MG",
+      dest: String(rawPrompt || "").trim(),
       dayOffset: 0,
       whenLabel: "hoje",
       durationDays: 1,
       missionType: "deslocamento operacional"
     };
+    if (!parsed.dest) return null;
     const online = typeof cfg.online === "boolean"
       ? cfg.online
       : (typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false);
 
     let origLabel = "Belo Horizonte";
-    if (latestGps && Number.isFinite(latestGps.lat) && Number.isFinite(latestGps.lng)) {
+    const gpsFresh = latestGps && Number.isFinite(latestGps.lat) && Number.isFinite(latestGps.lng) &&
+      (!contracts || typeof contracts.isDatumValid !== "function" || contracts.isDatumValid({ updatedAt: latestGps.ts, validUntil: (latestGps.ts || Date.now()) + 120000 }));
+    if (gpsFresh) {
       origLabel = "gps";
     }
 
@@ -512,6 +637,9 @@
       label: destName,
       destName: destName,
       origin: origName,
+      origLat: tripPlan && tripPlan.origin ? Number(tripPlan.origin.lat) : null,
+      origLon: tripPlan && tripPlan.origin ? Number(tripPlan.origin.lon) : null,
+      routeCoords: r0 && Array.isArray(r0.geometry) ? r0.geometry.slice(0, 64) : [],
       lat: Number(destObj.lat),
       lon: Number(destObj.lon),
       durationDays: parsed.durationDays,
@@ -566,6 +694,7 @@
     executeMissionSkill: executeMissionSkill,
     loadMissionMemory: loadMissionMemory,
     prepareMissionOffline: prepareMissionOffline,
+    buildMissionCorridorTileUrls: buildMissionCorridorTileUrls,
     getLatestBriefing: function () { return latestBriefing; }
   };
 })(typeof window !== "undefined" ? window : globalThis);

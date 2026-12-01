@@ -73,7 +73,16 @@ function initAzimuteGeo() {
     extra: { label: "Ponto", color: "#F2F0EA" }
   };
 
-  let mapTheme = localStorage.getItem("az_geo_map_theme") || "light";
+  function safeGetLs(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  let mapTheme = safeGetLs("az_geo_map_theme", "light") || "light";
 
   const searchInput = document.getElementById("azGeoSearchInput");
   const searchBtn = document.getElementById("azGeoSearchBtn");
@@ -459,8 +468,8 @@ function initAzimuteGeo() {
   let userTouchPauseUntil = 0;
   let lastMapBearingApplied = 0;
 
-  let calOffsetPortrait = parseInt(localStorage.getItem("az_cal_offset_portrait") || "0", 10) || 0;
-  let calOffsetLandscape = parseInt(localStorage.getItem("az_cal_offset_landscape") || "0", 10) || 0;
+  let calOffsetPortrait = parseInt(safeGetLs("az_cal_offset_portrait", "0") || "0", 10) || 0;
+  let calOffsetLandscape = parseInt(safeGetLs("az_cal_offset_landscape", "0") || "0", 10) || 0;
   let isHeadingManuallyLocked = false;
   let handlingFreezeUntil = 0;
   let calToastTimer = null;
@@ -493,7 +502,7 @@ function initAzimuteGeo() {
   let destMarker = null;
   let pinMarkers = [];
   let followGps = true;
-  let preferHeadingUp = localStorage.getItem("az_geo_heading_up") !== "0";
+  let preferHeadingUp = safeGetLs("az_geo_heading_up", "1") !== "0";
   let headingUpMode = preferHeadingUp;
   let hasCompassReading = false;
   let pendingCenterRotateUntil = 0;
@@ -510,12 +519,12 @@ function initAzimuteGeo() {
     deplans: []
   };
   let activeLayers = {
-    unidades: localStorage.getItem("az_layer_unidades") !== "0",
-    hospitais: localStorage.getItem("az_layer_hospitais") !== "0",
-    bscs: localStorage.getItem("az_layer_bscs") !== "0",
-    deplans: localStorage.getItem("az_layer_deplans") !== "0",
-    relevo: localStorage.getItem("az_layer_relevo") === "1",
-    housenumber: localStorage.getItem("az_layer_housenumber") !== "0"
+    unidades: safeGetLs("az_layer_unidades", "1") !== "0",
+    hospitais: safeGetLs("az_layer_hospitais", "1") !== "0",
+    bscs: safeGetLs("az_layer_bscs", "1") !== "0",
+    deplans: safeGetLs("az_layer_deplans", "1") !== "0",
+    relevo: safeGetLs("az_layer_relevo", "0") === "1",
+    housenumber: safeGetLs("az_layer_housenumber", "1") !== "0"
   };
 
   const gpsKalmanFilter = (window.AzGpsFilter && typeof window.AzGpsFilter.createStationaryKalmanFilter === "function")
@@ -530,8 +539,8 @@ function initAzimuteGeo() {
   let isNavigationStarted = false;
   let lastRerouteTimestamp = 0;
 
-  let arrowColor = localStorage.getItem("az_geo_arrow_color") || "#C5A869";
-  let showElevation = localStorage.getItem("az_geo_elev_enabled") !== "0";
+  let arrowColor = safeGetLs("az_geo_arrow_color", "#C5A869") || "#C5A869";
+  let showElevation = safeGetLs("az_geo_elev_enabled", "1") !== "0";
 
   let savedPins = [];
   try {
@@ -810,21 +819,25 @@ function initAzimuteGeo() {
     updateCalibratorReadout();
   }
 
+  let _screenOriDebounce = null;
   function handleScreenOrientationChange() {
-    compassSamples = [];
-    handlingFreezeUntil = Date.now() + 1800;
-    updateCalibratorReadout();
-    instantResizeMap();
-    setTimeout(() => {
+    if (_screenOriDebounce) return;
+    _screenOriDebounce = setTimeout(() => {
+      _screenOriDebounce = null;
+      compassSamples = [];
+      handlingFreezeUntil = Date.now() + 280;
+      updateCalibratorReadout();
       instantResizeMap();
-      if (Date.now() >= handlingFreezeUntil) {
+      setTimeout(() => {
+        instantResizeMap();
         refreshStabilizedHeading(true);
-      }
-    }, 1850);
+      }, 300);
+    }, 90);
   }
-  window.addEventListener("orientationchange", handleScreenOrientationChange);
   if (window.screen && window.screen.orientation && typeof window.screen.orientation.addEventListener === "function") {
     window.screen.orientation.addEventListener("change", handleScreenOrientationChange);
+  } else {
+    window.addEventListener("orientationchange", handleScreenOrientationChange);
   }
 
   function buildArrowSvg(color, deg, size) {
@@ -918,11 +931,12 @@ function initAzimuteGeo() {
   };
   (function syncInitialGroupColor() {
     const tacMap = { azul: "#3B82F6", verde: "#22C55E", laranja: "#F97316", ciano: "#06B6D4", roxo: "#C084FC", amarelo: "#EAB308", safira: "#6366F1", branco: "#F8FAFC" };
-    const explicitArrow = localStorage.getItem("az_geo_arrow_color");
-    const cid = localStorage.getItem("az_tac_my_color") || (!explicitArrow ? "azul" : null);
+    const explicitArrow = safeGetLs("az_geo_arrow_color", "");
+    const myColor = safeGetLs("az_tac_my_color", "");
+    const cid = myColor || (!explicitArrow ? "azul" : null);
     if (!explicitArrow && cid && tacMap[cid]) {
       window.azimuteApplyMyArrowColor(tacMap[cid]);
-    } else if (cid && localStorage.getItem("az_tac_my_color") && tacMap[cid]) {
+    } else if (cid && myColor && tacMap[cid]) {
       window.azimuteApplyMyArrowColor(tacMap[cid]);
     }
   })();
@@ -1946,17 +1960,7 @@ function initAzimuteGeo() {
 
   async function loadRepositoryGeoDatasets() {
     const sources = [
-      { file: "dados.json", cat: "unidades" },
-      { file: "unidades_1bpm.json", cat: "unidades" },
-      { file: "batalhao_22.json", cat: "unidades" },
-      { file: "hospitais.json", cat: "hospitais" },
-      { file: "hospitais_1bpm.json", cat: "hospitais" },
-      { file: "saude.json", cat: "hospitais" },
-      { file: "bsc.json", cat: "bscs" },
-      { file: "bsc_1bpm.json", cat: "bscs" },
-      { file: "deplan.json", cat: "deplans" },
-      { file: "deplan_1bpm.json", cat: "deplans" },
-      { file: "apoio.json", cat: "deplans" }
+      { file: "./data/shards/unidades-rmbh.json", cat: "unidades" }
     ];
 
     await Promise.all(
@@ -2111,15 +2115,22 @@ function initAzimuteGeo() {
   let orbePingAnimId = null;
 
   function triggerOrbeSonarAnimation() {
+    if (document.hidden) return;
     orbePingWaveRadius = 8;
     if (orbePingAnimId) cancelAnimationFrame(orbePingAnimId);
     function step() {
+      if (document.hidden) {
+        orbePingWaveRadius = 0;
+        orbePingAnimId = null;
+        return;
+      }
       orbePingWaveRadius += 3.2;
       drawOrbeVectorAndRing();
       if (orbePingWaveRadius < 110) {
         orbePingAnimId = requestAnimationFrame(step);
       } else {
         orbePingWaveRadius = 0;
+        orbePingAnimId = null;
         drawOrbeVectorAndRing();
       }
     }
@@ -2385,6 +2396,9 @@ function initAzimuteGeo() {
   }
 
   function calcDistanceKm(lat1, lng1, lat2, lng2) {
+    if (window.AzContracts && typeof window.AzContracts.haversineMeters === "function") {
+      return window.AzContracts.haversineMeters(lat1, lng1, lat2, lng2) / 1000;
+    }
     const R = 6371;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
     const dLng = ((lng2 - lng1) * Math.PI) / 180;
@@ -2398,6 +2412,9 @@ function initAzimuteGeo() {
   }
 
   function pointToSegmentClosest(pLat, pLng, aLat, aLng, bLat, bLng) {
+    if (window.AzContracts && typeof window.AzContracts.pointToSegmentClosest === "function") {
+      return window.AzContracts.pointToSegmentClosest(pLat, pLng, aLat, aLng, bLat, bLng);
+    }
     const cosLat = Math.cos((pLat * Math.PI) / 180);
     const ax = (aLng - pLng) * cosLat;
     const ay = aLat - pLat;
@@ -3708,12 +3725,15 @@ function initAzimuteGeo() {
       const sumEl = document.getElementById("azGsResultsSummary");
       if (sumEl) sumEl.textContent = "Varrendo vias e acessos no setor terrestre...";
       const streets = new Set();
+      const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6500) : null;
       try {
         const q = `[out:json][timeout:6];way(around:${gsRadiusM},${gsCenter.lat},${gsCenter.lng})["highway"]["name"];out tags;`;
         const res = await fetch("https://overpass-api.de/api/interpreter", {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-          body: "data=" + encodeURIComponent(q)
+          body: "data=" + encodeURIComponent(q),
+          signal: ctrl ? ctrl.signal : undefined
         });
         if (res.ok) {
           const data = await res.json();
@@ -3721,7 +3741,9 @@ function initAzimuteGeo() {
             if (el.tags && el.tags.name) streets.add(el.tags.name);
           });
         }
-      } catch (_) {}
+      } catch (_) {} finally {
+        if (timer) clearTimeout(timer);
+      }
       const list = Array.from(streets).slice(0, 12);
       if (sumEl) {
         sumEl.innerHTML = list.length
@@ -3864,11 +3886,14 @@ function initAzimuteGeo() {
     window.azClearGeoSearchGeometry();
     let g = opt.geojson || null;
     if (!g || g.type === "Point") {
+      let timer = null;
       try {
         _geoSearchGeomAbort = new AbortController();
+        const abortRef = _geoSearchGeomAbort;
+        timer = setTimeout(function () { try { abortRef.abort(); } catch (_) {} }, 7500);
         const qStr = [opt.title, opt.subtitle, "Minas Gerais, Brasil"].filter(Boolean).join(", ");
         const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=5&countrycodes=br&q=${encodeURIComponent(qStr)}`;
-        const res = await fetch(url, { signal: _geoSearchGeomAbort.signal });
+        const res = await fetch(url, { signal: abortRef.signal });
         if (res.ok) {
           const arr = await res.json();
           const hit = Array.isArray(arr) ? arr.find((it) => it && it.geojson && it.geojson.type !== "Point") : null;
@@ -3882,7 +3907,7 @@ function initAzimuteGeo() {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
               body: "data=" + encodeURIComponent(ovQ),
-              signal: _geoSearchGeomAbort.signal
+              signal: abortRef.signal
             });
             if (ovRes.ok) {
               const ovJson = await ovRes.json();
@@ -3894,7 +3919,9 @@ function initAzimuteGeo() {
             }
           }
         }
-      } catch (_) {}
+      } catch (_) {} finally {
+        if (timer) clearTimeout(timer);
+      }
     }
     if (!g || g.type === "Point" || !map) return;
     const drawGeom = function () {
@@ -4913,7 +4940,11 @@ function initAzimuteGeo() {
     let gpsMoved = true;
     let suppressCourse = false;
 
-    if (gpsKalmanFilter) {
+    if (coords.filtered && typeof coords.moved === "boolean") {
+      if (coords.rejectedSpike && !forceFix) return;
+      gpsMoved = forceFix ? true : Boolean(coords.moved);
+      suppressCourse = Boolean(coords.suppressCourse);
+    } else if (gpsKalmanFilter) {
       const filt = gpsKalmanFilter.processFix({
         lat: coords.latitude,
         lon: coords.longitude,

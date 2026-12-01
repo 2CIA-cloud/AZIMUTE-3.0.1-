@@ -13,16 +13,13 @@
             }
 
             const ACCORDION_GROUPS = [
-                // 1. Aba Ajustes
+                // 1. Aba Ajustes (5 blocos consolidados Onda 2)
                 [
-                    { box: 'boxAjustesSec-drones', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('drones', false) },
-                    { box: 'boxAjustesSec-acesso_rapido', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('acesso_rapido', false) },
-                    { box: 'boxAjustesSec-rodape_topo', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('rodape_topo', false) },
-                    { box: 'boxAjustesSec-modo_exibicao', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('modo_exibicao', false) },
-                    { box: 'boxAjustesSec-mapcache', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('mapcache', false) },
-                    { box: 'boxAjustesSec-acordeao_global', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('acordeao_global', false) },
-                    { box: 'boxAjustesSec-limpeza_dados', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('limpeza_dados', false) },
-                    { box: 'boxAjustesSec-gesto_sacudir', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('gesto_sacudir', false) }
+                    { box: 'boxAjustesSec-nav_emergencia', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('nav_emergencia', false) },
+                    { box: 'boxAjustesSec-nexo_voz', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('nexo_voz', false) },
+                    { box: 'boxAjustesSec-mapas_offline', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('mapas_offline', false) },
+                    { box: 'boxAjustesSec-inicio_exibicao', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('inicio_exibicao', false) },
+                    { box: 'boxAjustesSec-sistema_drones', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('sistema_drones', false) }
                 ],
                 // 2. Aba Geolocalização
                 [
@@ -128,14 +125,16 @@ window.carregarBaseQTH = async function () {
   try {
     const cacheLocal = localStorage.getItem('azimute_base_qth_v1');
     if (cacheLocal) {
-      BASE_QTH_BH = JSON.parse(cacheLocal);
+      const parsed = JSON.parse(cacheLocal);
+      if (Array.isArray(parsed)) BASE_QTH_BH = parsed;
     }
-    const resp = await fetch('./base_qth_bh.json');
-    if (resp.ok) {
-      BASE_QTH_BH = await resp.json();
-      try {
-        localStorage.setItem('azimute_base_qth_v1', JSON.stringify(BASE_QTH_BH));
-      } catch (e) {}
+    if (!BASE_QTH_BH.length && window.AzIdb && typeof window.AzIdb.get === 'function') {
+      const shard = await window.AzIdb.get('shards', 'rmbh-unidades-v1');
+      if (shard && shard.data && Array.isArray(shard.data.units)) {
+        BASE_QTH_BH = shard.data.units.filter(u => Number.isFinite(u.lat) && Number.isFinite(u.lon)).map(u => ({
+          c: 'MARCO', n: u.nome || u.sigla || 'Unidade', b: u.cidade || u.bairro || '', lat: u.lat, lng: u.lon
+        }));
+      }
     }
   } catch (err) {
     console.warn('Falha ao carregar base QTH:', err);
@@ -191,16 +190,18 @@ window.carregarUnidades1RPM = async function () {
   try {
     const cache = localStorage.getItem('azimute_unidades_1rpm_v1');
     if (cache) UNIDADES_1RPM = JSON.parse(cache);
-
-    const resp = await fetch('./unidades_1rpm.json');
-    if (resp.ok) {
-      UNIDADES_1RPM = await resp.json();
-      try {
-        localStorage.setItem('azimute_unidades_1rpm_v1', JSON.stringify(UNIDADES_1RPM));
-      } catch (e) {}
+    if ((!UNIDADES_1RPM || !Object.keys(UNIDADES_1RPM).length) && typeof fetch === 'function') {
+      const resp = await fetch('./data/shards/unidades-rmbh.json');
+      if (resp && resp.ok) {
+        const shard = await resp.json();
+        const units = shard && Array.isArray(shard.units) ? shard.units : [];
+        if (units.length) {
+          UNIDADES_1RPM = { rmbh: { unidade: 'RMBH', companhias: units.map(u => ({ cia: u.sigla || u.nome, nome: u.nome, sede: u.endereco || '', bairros: [u.bairro, u.cidade].filter(Boolean), corredores: [], telefones: u.telefone || '' })) } };
+        }
+      }
     }
   } catch (err) {
-    console.warn('Falha ao carregar unidades_1rpm.json:', err);
+    console.warn('Falha ao carregar unidades RMBH:', err);
   }
 };
 
@@ -313,7 +314,8 @@ carregarUnidades1RPM();
       const taken = usedColors.has(c.id) && c.id !== tac.myColorId;
       const selected = c.id === tac.myColorId;
       const title = taken ? c.name + " (Em uso por aliado)" : c.name;
-      return `<button type="button" data-op-color="${c.id}" ${taken ? "disabled" : ""} title="${title}" style="width:${sizePx}px;height:${sizePx}px;border-radius:50%;background:${c.hex};border:${selected ? "2.5px solid #FFFFFF" : "1.5px solid rgba(255,255,255,0.42)"};box-shadow:${selected ? "0 0 0 2px #C5A869" : "none"};opacity:${taken ? "0.22" : "1"};cursor:${taken ? "not-allowed" : "pointer"};"></button>`;
+      const dotSize = Number(sizePx) || 22;
+      return `<button type="button" data-op-color="${c.id}" ${taken ? "disabled" : ""} title="${title}" style="width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;cursor:${taken ? "not-allowed" : "pointer"};"><span style="width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${c.hex};border:${selected ? "2.5px solid #FFFFFF" : "1.5px solid rgba(255,255,255,0.42)"};box-shadow:${selected ? "0 0 0 2px #C5A869" : "none"};opacity:${taken ? "0.22" : "1"};pointer-events:none;display:block;"></span></button>`;
     }).join("");
 
     wrap.querySelectorAll("[data-op-color]").forEach(function (btn) {

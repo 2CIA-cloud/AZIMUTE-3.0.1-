@@ -34,8 +34,16 @@ window.AzTac = window.AzTac || {};
                   return copy;
                 });
               }
+              var prevHref = mLink.getAttribute("href");
+              if (prevHref && prevHref.indexOf("blob:") === 0) {
+                try { URL.revokeObjectURL(prevHref); } catch (_) {}
+              }
               var blob = new Blob([JSON.stringify(m)], { type: "application/manifest+json" });
-              mLink.setAttribute("href", URL.createObjectURL(blob));
+              var nextBlobUrl = URL.createObjectURL(blob);
+              mLink.setAttribute("href", nextBlobUrl);
+              window.addEventListener("pagehide", function () {
+                try { URL.revokeObjectURL(nextBlobUrl); } catch (_) {}
+              }, { once: true });
             }).catch(function () {});
           }
         } catch (_) {}
@@ -74,8 +82,9 @@ window.AzTac = window.AzTac || {};
                         }
                     },
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        military: ['Teko', 'sans-serif']
+                        sans: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                        military: ['JetBrains Mono', 'ui-monospace', 'monospace']
                     }
                 }
             }

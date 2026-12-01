@@ -575,6 +575,22 @@
     } catch (_) {}
   }
 
+  function syncRadioPriorityState() {
+    const now = Date.now();
+    const active = Boolean(
+      tac.isRecordingPtt ||
+      tac.rxPlaying ||
+      (tac._pcmRxUntilMs && now < tac._pcmRxUntilMs) ||
+      (tac.rtcRemoteTxUntilMs && now < tac.rtcRemoteTxUntilMs)
+    );
+    if (window.AzVoiceJarvis && typeof window.AzVoiceJarvis.setRadioActive === "function") {
+      window.AzVoiceJarvis.setRadioActive(active);
+    }
+    if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncRadioMuteState === "function") {
+      window.AzVoiceTactical.syncRadioMuteState(active);
+    }
+  }
+
   function setSpeakerBanner(qra, show) {
     const b = document.getElementById("azActiveSpeakerBanner");
     const t = document.getElementById("azActiveSpeakerText");
@@ -602,9 +618,7 @@
     if (fb) { fb.classList.toggle("is-tx", tac.isRecordingPtt); fb.textContent = tac.isRecordingPtt ? "TX ATIVO" : "PTT"; }
     if (db) { db.classList.toggle("is-tx", tac.isRecordingPtt); db.textContent = tac.isRecordingPtt ? "NO AR • CLIQUE P/ ENCERRAR" : "TRANSMITIR PTT (OU FONE P2)"; }
     if (wb) { wb.classList.toggle("is-tx", tac.isRecordingPtt); wb.textContent = tac.isRecordingPtt ? "TX ATIVO" : "PTT"; }
-    if (window.AzVoiceJarvis && typeof window.AzVoiceJarvis.setRadioActive === "function") {
-      window.AzVoiceJarvis.setRadioActive(Boolean(tac.isRecordingPtt));
-    }
+    syncRadioPriorityState();
   }
 
   // --- MOTOR 1: BLOCOS WEBM (ATUAL) ---
@@ -628,6 +642,7 @@
   async function drainWebmQueue() {
     if (tac.rxPlaying || tac.rxAudioQueue.length === 0) return;
     tac.rxPlaying = true;
+    syncRadioPriorityState();
     const item = tac.rxAudioQueue.shift();
     setSpeakerBanner(item.qra, true);
     let objUrl = null;
@@ -649,7 +664,10 @@
     if (objUrl) try { URL.revokeObjectURL(objUrl); } catch (_) {}
     tac.rxPlaying = false;
     if (tac.rxAudioQueue.length > 0) drainWebmQueue();
-    else setSpeakerBanner("", false);
+    else {
+      setSpeakerBanner("", false);
+      syncRadioPriorityState();
+    }
   }
 
   function recordSingleWebmSegment() {
@@ -782,9 +800,16 @@
     src.start(tac.pcmNextPlayTime);
     tac.pcmNextPlayTime += audioBuf.duration;
 
+    const holdMs = Math.max(550, Math.round((tac.pcmNextPlayTime - ctx.currentTime) * 1000) + 300);
+    tac._pcmRxUntilMs = Date.now() + holdMs;
+    syncRadioPriorityState();
     setSpeakerBanner(senderQra, true);
     clearTimeout(tac._pcmBannerTimer);
-    tac._pcmBannerTimer = setTimeout(function () { setSpeakerBanner("", false); }, 550);
+    tac._pcmBannerTimer = setTimeout(function () {
+      tac._pcmRxUntilMs = 0;
+      setSpeakerBanner("", false);
+      syncRadioPriorityState();
+    }, holdMs);
   }
 
   window.azReplayLastPtt = function () {
@@ -907,6 +932,8 @@
       remoteAudio.srcObject = ev.streams[0];
       remoteAudio.autoplay = true;
       remoteAudio.play().catch(function () {});
+      tac.rtcRemoteTxUntilMs = Date.now() + 8000;
+      syncRadioPriorityState();
       setSpeakerBanner(remoteQra || "ALIADO P2P", true);
     };
 
@@ -2941,11 +2968,11 @@
             <span style="font-size:10px;font-weight:900;color:#C5A869;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(fp.label || "PLANTA").replace(/</g, "&lt;")}</span>
             <span style="font-size:8.5px;font-weight:900;color:${stCol};">${stTxt} • ${pct}%</span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
-            <button type="button" class="az-atak-tool-btn" data-fp-act="focus" data-fp-id="${fp.id}" style="height:25px;font-size:8.5px;">FOCAR</button>
-            <button type="button" class="az-atak-tool-btn is-active" data-fp-act="adjust" data-fp-id="${fp.id}" style="height:25px;font-size:8.5px;">AJUSTAR</button>
-            <button type="button" class="az-atak-tool-btn" data-fp-act="toggle_vis" data-fp-id="${fp.id}" style="height:25px;font-size:8.5px;">${visTxt}</button>
-            <button type="button" class="az-atak-tool-btn is-danger" data-fp-act="delete" data-fp-id="${fp.id}" style="height:25px;font-size:8.5px;">EXCLUIR</button>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+            <button type="button" class="az-atak-tool-btn" data-fp-act="focus" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">FOCAR</button>
+            <button type="button" class="az-atak-tool-btn is-active" data-fp-act="adjust" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">AJUSTAR</button>
+            <button type="button" class="az-atak-tool-btn" data-fp-act="toggle_vis" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">${visTxt}</button>
+            <button type="button" class="az-atak-tool-btn is-danger" data-fp-act="delete" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">EXCLUIR</button>
           </div>
         </div>`;
     }).join("");
@@ -4822,7 +4849,7 @@
         <div style="font-size:8.5px;color:#9E9A8F;font-weight:800;">COR DO MARCADOR:</div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">${swatches}</div>
         ${camHtml}
-        <button type="button" id="azFtOpenPinModalBtn" class="az-atak-tool-btn" style="width:100%;height:26px;font-size:8.5px;">TROCAR ÍCONE / RÓTULO</button>`;
+        <button type="button" id="azFtOpenPinModalBtn" class="az-atak-tool-btn" style="width:100%;min-height:44px;font-size:9.5px;">TROCAR ÍCONE / RÓTULO</button>`;
 
       body.querySelectorAll("[data-ft-pin-col]").forEach(function (sw) {
         sw.addEventListener("click", function () {
@@ -6529,6 +6556,7 @@
   }
 
   function pruneStaleTeammates() {
+    if (document.hidden) return;
     const now = Date.now();
     let changed = false;
     Object.keys(tac.teammates).forEach(function (uid) {
@@ -6966,6 +6994,8 @@
       } catch (_) {}
     } else if (pkt.kind === "rtc_tx_state") {
       if (tac.audioBlockedUids && tac.audioBlockedUids.has(pkt.uid)) return;
+      tac.rtcRemoteTxUntilMs = pkt.speaking ? (Date.now() + 12000) : 0;
+      syncRadioPriorityState();
       setSpeakerBanner(pkt.qra, Boolean(pkt.speaking));
     } else if (pkt.kind === "audio_kick" && pkt.targetUid === tac.myId) {
       if (pkt.kicked) {
@@ -7332,14 +7362,16 @@
   }
 
   function onNewPosition(pos) {
+    if (!pos || !pos.coords || pos.coords.rejectedSpike) return;
     const now = Date.now();
     const lat = pos.coords.latitude, lng = pos.coords.longitude;
-    let speedKmh = typeof pos.coords.speed === "number" && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : 0;
-    if (!speedKmh && tac.prevPos) {
+    const stationaryOrSuppressed = Boolean(pos.coords.stationaryLocked || pos.coords.suppressCourse);
+    let speedKmh = !stationaryOrSuppressed && typeof pos.coords.speed === "number" && pos.coords.speed >= 0 ? pos.coords.speed * 3.6 : 0;
+    if (!stationaryOrSuppressed && !speedKmh && tac.prevPos) {
       const dt = (now - tac.prevPos.ts) / 1000;
       if (dt >= 2 && dt <= 15) speedKmh = (calcDistAndBearing(tac.prevPos.lat, tac.prevPos.lng, lat, lng).dist / dt) * 3.6;
     }
-    if (speedKmh >= 7.0 && speedKmh <= 26.0 && now - tac.lastRunAlert > 25000) {
+    if (!stationaryOrSuppressed && speedKmh >= 7.0 && speedKmh <= 26.0 && now - tac.lastRunAlert > 25000) {
       tac.lastRunAlert = now;
       broadcastPacket({ kind: "run" });
     }
@@ -7349,6 +7381,12 @@
       seq: pos.coords.seq,
       lat: lat,
       lng: lng,
+      rawLat: pos.coords.rawLat,
+      rawLng: pos.coords.rawLng,
+      filtered: Boolean(pos.coords.filtered),
+      moved: pos.coords.moved !== false,
+      stationaryLocked: Boolean(pos.coords.stationaryLocked),
+      suppressCourse: Boolean(pos.coords.suppressCourse),
       accuracy: pos.coords.accuracy,
       altitude: pos.coords.altitude,
       speed: pos.coords.speed,
@@ -7799,7 +7837,7 @@
         : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
     }
     const visVal = clean ? "none" : "visible";
-    ["az-tac-freehand-line", "az-tac-circle-fill", "az-tac-circle-line", "az-tac-crumbs-line", "az-tac-ruler-line"].forEach(function (lid) {
+    ["az-tac-draw-line", "az-tac-circle-fill", "az-tac-circle-line", "az-tac-crumbs-line", "az-tac-ruler-line"].forEach(function (lid) {
       tac.maps.forEach(function (m) {
         try { if (m.getLayer(lid)) m.setLayoutProperty(lid, "visibility", visVal); } catch (_) {}
       });
@@ -9508,5 +9546,8 @@
   });
 
 
-  setInterval(readLocalBattery, 15000);
+  setInterval(function () {
+    if (document.hidden) return;
+    readLocalBattery();
+  }, 15000);
 })();

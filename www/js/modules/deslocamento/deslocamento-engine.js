@@ -84,6 +84,9 @@
   }
 
   function haversineMeters(lat1, lon1, lat2, lon2) {
+    if (contracts && typeof contracts.haversineMeters === "function") {
+      return contracts.haversineMeters(lat1, lon1, lat2, lon2);
+    }
     const r = 6371000;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -148,12 +151,11 @@
     }
 
     if (typeof fetch === "function" && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 6000);
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, 6000);
         const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + encodeURIComponent(raw);
         const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(timer);
         if (res.ok) {
           const rows = await res.json();
           if (Array.isArray(rows) && rows.length && rows[0].lat && rows[0].lon) {
@@ -165,7 +167,9 @@
             };
           }
         }
-      } catch (_) {}
+      } catch (_) {} finally {
+        clearTimeout(timer);
+      }
     }
 
     return null;
@@ -249,13 +253,15 @@
 
   async function planTrip(opts) {
     const cfg = opts && typeof opts === "object" ? opts : {};
-    const orig = cfg.originCoords
-      ? { nome: cfg.origin || "Origem", lat: Number(cfg.originCoords.lat), lon: Number(cfg.originCoords.lon), source: "custom" }
-      : await resolvePlace(cfg.origin || "gps");
     const rawDest = cfg.dest || cfg.destination || "";
-    const dest = cfg.destCoords
-      ? { nome: rawDest || "Destino", lat: Number(cfg.destCoords.lat), lon: Number(cfg.destCoords.lon), source: "custom" }
-      : await resolvePlace(rawDest);
+    const [orig, dest] = await Promise.all([
+      cfg.originCoords
+        ? Promise.resolve({ nome: cfg.origin || "Origem", lat: Number(cfg.originCoords.lat), lon: Number(cfg.originCoords.lon), source: "custom" })
+        : resolvePlace(cfg.origin || "gps"),
+      cfg.destCoords
+        ? Promise.resolve({ nome: rawDest || "Destino", lat: Number(cfg.destCoords.lat), lon: Number(cfg.destCoords.lon), source: "custom" })
+        : resolvePlace(rawDest)
+    ]);
 
     if (!orig || !dest || !Number.isFinite(orig.lat) || !Number.isFinite(dest.lat)) {
       return { ok: false, error: "Informe origem e destino validos (ex.: Belo Horizonte e Juiz de Fora)." };
@@ -270,14 +276,13 @@
     let confidence = "estimated";
 
     if (typeof fetch === "function" && (typeof navigator === "undefined" || navigator.onLine !== false) && !cfg.forceOffline) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, 4500);
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(function () { ctrl.abort(); }, 4500);
         const url = "https://router.project-osrm.org/route/v1/driving/" +
           orig.lon + "," + orig.lat + ";" + dest.lon + "," + dest.lat +
           "?overview=full&geometries=geojson&alternatives=true&steps=false";
         const res = await fetch(url, { signal: ctrl.signal });
-        clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
           if (data && Array.isArray(data.routes) && data.routes.length) {
@@ -300,7 +305,9 @@
             });
           }
         }
-      } catch (_) {}
+      } catch (_) {} finally {
+        clearTimeout(timer);
+      }
     }
 
     if (!routes.length) {

@@ -350,8 +350,28 @@
             }
         };
 
+        let azimuteRcpAudioMuted = false;
+        window.azToggleRcpAudioMute = function() {
+            azimuteRcpAudioMuted = !azimuteRcpAudioMuted;
+            const btn = document.getElementById('btnToggleRcpAudioMute');
+            if (btn) {
+                btn.textContent = azimuteRcpAudioMuted ? 'SOM APH: MUDO' : 'SOM APH: ATIVO';
+                btn.classList.toggle('border-red-500/60', azimuteRcpAudioMuted);
+                btn.classList.toggle('text-red-300', azimuteRcpAudioMuted);
+                btn.classList.toggle('border-pmmg-gold/60', !azimuteRcpAudioMuted);
+                btn.classList.toggle('text-pmmg-khaki', !azimuteRcpAudioMuted);
+            }
+            if (typeof showToast === 'function') {
+                showToast(azimuteRcpAudioMuted ? 'Bipes do metrônomo APH silenciados (pulso visual ativo).' : 'Bipes do metrônomo APH ativados.');
+            }
+        };
+        window.azIsRcpAudioMuted = function() {
+            return Boolean(azimuteRcpAudioMuted);
+        };
+
         // Emite o bipe sonoro de cada compressão via Web Audio API (100% offline)
         function playRcpCompressionBeep(type, isCycleEndBeat) {
+            if (azimuteRcpAudioMuted) return;
             try {
                 const ctx = getAzimuteAudioContext();
                 if (!ctx) return;
@@ -380,6 +400,7 @@
 
         // Emite som diferenciado (alarme triplo ascendente) ao fechar cada ciclo de 2 minutos
         function playRcpTwoMinuteCycleAlarm() {
+            if (azimuteRcpAudioMuted) return;
             try {
                 const ctx = getAzimuteAudioContext();
                 if (!ctx) return;
@@ -427,25 +448,25 @@
                 }
             } else {
                 if (orb) {
-                    orb.className = 'w-12 h-12 rounded-2xl bg-sky-400 text-pmmg-black border-2 border-white flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#38bdf8]';
+                    orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-khaki text-pmmg-black border-2 border-white flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#C5A869]';
                 }
                 if (flashBox) {
-                    flashBox.className = 'bg-sky-950/90 p-3 rounded-xl border-2 border-sky-300 flex flex-col justify-between transition-all duration-75 shadow-[0_0_15px_rgba(56,189,248,0.45)]';
+                    flashBox.className = 'bg-pmmg-khakiBadge p-3 rounded-xl border-2 border-pmmg-gold flex flex-col justify-between transition-all duration-75 shadow-[0_0_15px_rgba(197,168,105,0.45)]';
                 }
                 if (card) {
-                    card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-sky-300 flex flex-col justify-between space-y-4 transition-all duration-75 relative overflow-hidden shadow-[0_0_25px_rgba(56,189,248,0.3)]';
+                    card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-pmmg-gold flex flex-col justify-between space-y-4 transition-all duration-75 relative overflow-hidden shadow-[0_0_25px_rgba(197,168,105,0.3)]';
                 }
             }
 
             setTimeout(() => {
                 if (type === 'adult') {
-                    if (orb) orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-rose-500/50 flex flex-col items-center justify-center transition-all duration-75 shadow-inner';
+                    if (orb) orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-red-500/60 flex flex-col items-center justify-center transition-all duration-75 shadow-inner';
                     if (flashBox) flashBox.className = 'bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex flex-col justify-between transition-all duration-75';
-                    if (card) card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-rose-500/50 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden';
+                    if (card) card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-red-500/60 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden';
                 } else {
-                    if (orb) orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-sky-500/50 flex flex-col items-center justify-center transition-all duration-75 shadow-inner';
+                    if (orb) orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-pmmg-gold/60 flex flex-col items-center justify-center transition-all duration-75 shadow-inner';
                     if (flashBox) flashBox.className = 'bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex flex-col justify-between transition-all duration-75';
-                    if (card) card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-sky-500/50 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden';
+                    if (card) card.className = 'bg-pmmg-dark p-4 rounded-2xl border-2 border-pmmg-gold/60 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden';
                 }
             }, 135);
         }
@@ -471,6 +492,11 @@
         };
 
         function executeRcpBeatTick(type) {
+            const saudeSec = document.getElementById('view-saude');
+            if (saudeSec && saudeSec.classList.contains('hidden')) {
+                if (typeof window.stopAllRcpMetronomes === 'function') window.stopAllRcpMetronomes();
+                return;
+            }
             const st = azimuteRcpMetronomes[type];
             if (!st || !st.running) return;
             st.beatInCycle = (st.beatInCycle % st.targetRatio) + 1;
@@ -555,7 +581,7 @@
                     stateLbl.className = 'text-[10px] font-mono font-extrabold uppercase text-emerald-400 animate-pulse';
                 }
                 if (btn) {
-                    btn.className = 'col-span-2 py-3 px-4 bg-amber-500 hover:bg-amber-400 active:scale-95 text-pmmg-black font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
+                    btn.className = 'min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-khaki hover:bg-pmmg-gold active:scale-95 text-pmmg-black font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
                 }
                 if (txt) {
                     txt.textContent = (type === 'adult') ? 'PARAR METRÔNOMO ADULTO' : 'PARAR METRÔNOMO PEDIÁTRICO';
@@ -566,9 +592,7 @@
                     stateLbl.className = 'text-[10px] font-mono font-bold uppercase text-gray-400';
                 }
                 if (btn) {
-                    btn.className = (type === 'adult')
-                        ? 'col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer'
-                        : 'col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
+                    btn.className = 'min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
                 }
                 if (txt) {
                     txt.textContent = (type === 'adult') ? 'INICIAR METRÔNOMO ADULTO' : 'INICIAR METRÔNOMO PEDIÁTRICO';
@@ -586,7 +610,7 @@
             const readout = document.getElementById('rcpBpmReadout-' + type);
             if (slider) slider.value = clamped;
             if (readout) {
-                const colorClass = (type === 'adult') ? 'text-rose-400' : 'text-sky-400';
+                const colorClass = (type === 'adult') ? 'text-red-400' : 'text-pmmg-khaki';
                 readout.innerHTML = `${clamped} <span class="text-xs font-normal ${colorClass}">BPM</span>`;
             }
 
@@ -637,11 +661,11 @@
 
             if (b15 && b30) {
                 if (st.targetRatio === 15) {
-                    b15.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/60 border border-sky-400';
-                    b30.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
+                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
+                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
                 } else {
-                    b30.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/60 border border-sky-400';
-                    b15.className = 'px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
+                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
+                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
                 }
             }
             if (beatCounter) beatCounter.textContent = '0/' + st.targetRatio;

@@ -149,6 +149,7 @@
     const geo = getCapacitorPlugin("Geolocation");
     if (!geo || typeof geo.watchPosition !== "function" || !rt || !rt.gps) return false;
     try {
+      if (typeof rt.gps.setNativeWatchActive === "function") rt.gps.setNativeWatchActive(true);
       geo.watchPosition({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }, function (pos, err) {
         if (err || !pos || !pos.coords) return;
         rt.gps.pushExternalFix(pos.coords, "capacitor-native");
@@ -229,12 +230,17 @@
     return { ok: true, localOnly: true, payload: lastLockQth };
   }
 
-  async function startQthService(raw) {
+  async function startQthService(raw, opts) {
     lockQthEnabled = true;
     try { global.localStorage.setItem(LOCK_QTH_KEY, "1"); } catch (_) {}
     if (raw) lastLockQth = normalizeLockQthPayload(raw);
     syncLockDialogDom(lastLockQth);
-    await keepAwake(true);
+    if (opts && opts.keepScreenOn) {
+      await keepAwake(true);
+    } else {
+      // QTH na Tela Bloqueada precisa permitir que o aparelho bloqueie a tela normalmente
+      await keepAwake(false);
+    }
     const plugin = getCapacitorPlugin("AzimuteNative");
     if (plugin && typeof plugin.startQthService === "function") {
       try {

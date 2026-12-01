@@ -204,6 +204,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
         document.addEventListener('DOMContentLoaded', () => {
             updateOfflineProximityData(azimuteLastGeoLat || -19.9162, azimuteLastGeoLon || -44.0809, 15);
             setInterval(() => {
+                if (document.hidden) return;
                 updateOfflineProximityData(azimuteLastGeoLat || -19.9162, azimuteLastGeoLon || -44.0809, 15);
             }, 30000);
             startAzimuteLiveGps();

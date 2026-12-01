@@ -193,7 +193,11 @@
       if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(qth).catch(function () {});
       }
-      if (typeof global.speechSynthesis !== "undefined" && typeof global.SpeechSynthesisUtterance === "function") {
+      if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+        global.AzVoiceTactical.speakDynamic("QTH atual: " + qth);
+      } else if (global.AzVoiceJarvis && typeof global.AzVoiceJarvis.speak === "function") {
+        global.AzVoiceJarvis.speak("QTH atual: " + qth);
+      } else if (typeof global.speechSynthesis !== "undefined" && typeof global.SpeechSynthesisUtterance === "function") {
         try {
           const u = new global.SpeechSynthesisUtterance("QTH atual: " + qth);
           u.lang = "pt-BR";

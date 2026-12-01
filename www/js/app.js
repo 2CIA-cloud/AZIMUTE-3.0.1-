@@ -434,16 +434,16 @@
                     : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(item.endereco) + '&travelmode=driving';
 
                 return `
-                    <div class="bg-pmmg-dark p-2.5 rounded-xl border border-pmmg-border border-l-4 border-l-sky-400 flex items-center justify-between gap-2">
+                    <div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] border-l-4 border-l-[#C5A869] flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[10px] font-bold uppercase text-sky-400">Ponto Salvo</span>
-                                <span class="text-[10px] font-mono font-extrabold bg-pmmg-card text-pmmg-gold px-1.5 py-0.5 rounded border border-pmmg-gold/40 shrink-0">${distBadge}</span>
+                                <span class="text-[10px] font-bold uppercase text-[#C5A869]">Ponto Salvo</span>
+                                <span class="text-[10px] font-mono font-extrabold bg-[#161616] text-[#C5A869] px-1.5 py-0.5 rounded border border-[#C5A869]/40 shrink-0">${distBadge}</span>
                             </div>
-                            <strong class="text-xs sm:text-sm font-extrabold text-white block truncate mt-0.5">${escapeHtmlSafe(item.nome)}</strong>
-                            <span class="text-[10px] text-gray-400 block truncate">${escapeHtmlSafe(item.endereco)}</span>
+                            <strong class="text-xs sm:text-sm font-extrabold text-white block break-words leading-snug mt-0.5">${escapeHtmlSafe(item.nome)}</strong>
+                            <span class="text-[10px] text-gray-400 block break-words leading-snug">${escapeHtmlSafe(item.endereco)}</span>
                         </div>
-                        <a href="${routeHref}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 bg-pmmg-dark hover:bg-pmmg-border text-sky-300 border border-sky-500/50 font-extrabold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Traçar rota para ${escapeHtmlSafe(item.nome)}">
+                        <a href="${routeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] min-w-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-border text-[#C5A869] border border-[#C5A869] font-extrabold rounded-lg text-[11px] flex items-center justify-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Traçar rota para ${escapeHtmlSafe(item.nome)}">
                             <i data-lucide="navigation" class="w-3.5 h-3.5"></i> <span>Rota</span>
                         </a>
                     </div>
@@ -1052,10 +1052,10 @@
                                     <div class="bg-pmmg-card p-2.5 rounded-xl border border-pmmg-border flex flex-col justify-between space-y-1 text-center">
                                         <span class="text-[10px] font-mono font-extrabold text-pmmg-khaki">${i === startIdx ? 'Agora (' + hourLabel + ')' : hourLabel}</span>
                                         <strong class="text-sm font-mono text-white font-extrabold">${hTemp}</strong>
-                                        <span class="text-[10px] text-sky-300 truncate"title="${hCond}">${hCond}</span>
+                                        <span class="text-[10px] text-[#C5A869] break-words leading-snug" title="${hCond}">${hCond}</span>
                                         <div class="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-pmmg-border/60">
-                                            <span class="text-amber-400"title="Chance de chuva"> ${hRain}</span>
-                                            <span class="text-gray-300"title="Vento"> ${hWind}</span>
+                                            <span class="text-[#C5A869]" title="Chance de chuva"> ${hRain}</span>
+                                            <span class="text-gray-300" title="Vento"> ${hWind}</span>
                                         </div>
                                     </div>
                                 `;
@@ -1087,16 +1087,16 @@
                                     <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <span class="text-xs font-extrabold text-white block">${dayName} <span class="text-[10px] font-mono text-pmmg-khaki font-normal">(${shortDate})</span></span>
-                                            <span class="text-[11px] text-sky-300 font-semibold block truncate mt-0.5">${dCond}</span>
+                                            <span class="text-[11px] text-[#C5A869] font-semibold block break-words leading-snug mt-0.5">${dCond}</span>
                                         </div>
                                         <div class="text-right shrink-0 space-y-0.5 font-mono">
                                             <div class="text-xs font-extrabold">
-                                                <span class="text-sky-300">${tMin}</span>
+                                                <span class="text-gray-300">${tMin}</span>
                                                 <span class="text-gray-500 mx-0.5">/</span>
                                                 <span class="text-pmmg-gold">${tMax}</span>
                                             </div>
                                             <div class="text-[10px] text-gray-300 flex items-center justify-end gap-2">
-                                                <span class="text-amber-400"> ${rMax}</span>
+                                                <span class="text-[#C5A869]"> ${rMax}</span>
                                                 <span> ${wMax}</span>
                                             </div>
                                         </div>
@@ -1342,64 +1342,64 @@
             const modalBadge = document.getElementById('connModalStateBadge');
 
             if (stateKey === 'good') {
-                if (summaryCard) summaryCard.className = 'bg-pmmg-card/90 backdrop-blur-sm border border-emerald-500/55 rounded-2xl overflow-hidden shadow-xl transition-all';
-                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-500/50 transition-colors shrink-0';
+                if (summaryCard) summaryCard.className = 'bg-[#161616] border border-[#C5A869] rounded-2xl overflow-hidden shadow-xl transition-all';
+                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/50 transition-colors shrink-0';
                 if (summaryBadge) {
                     summaryBadge.textContent = 'Bom';
-                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-emerald-950 text-emerald-400 border border-emerald-500/60 transition-all';
+                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/60 transition-all';
                 }
                 if (summaryStatusTxt) {
                     summaryStatusTxt.textContent = 'Bom';
-                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-emerald-400 font-extrabold block mt-0.5 truncate';
+                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-[#4ADE80] font-extrabold block mt-0.5';
                 }
                 if (modalBadge) {
                     modalBadge.textContent = 'BOM';
-                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/60';
+                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/60';
                 }
             } else if (stateKey === 'moderate') {
-                if (summaryCard) summaryCard.className = 'bg-pmmg-card/90 backdrop-blur-sm border border-amber-500/55 rounded-2xl overflow-hidden shadow-xl transition-all';
-                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-amber-950 text-amber-300 border border-amber-500/50 transition-colors shrink-0';
+                if (summaryCard) summaryCard.className = 'bg-[#161616] border border-[#C5A869] rounded-2xl overflow-hidden shadow-xl transition-all';
+                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] transition-colors shrink-0';
                 if (summaryBadge) {
                     summaryBadge.textContent = 'Moderado';
-                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-amber-950 text-amber-300 border border-amber-500/60 transition-all';
+                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] transition-all';
                 }
                 if (summaryStatusTxt) {
                     summaryStatusTxt.textContent = 'Moderado';
-                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-amber-300 font-extrabold block mt-0.5 truncate';
+                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-[#C5A869] font-extrabold block mt-0.5';
                 }
                 if (modalBadge) {
                     modalBadge.textContent = 'MODERADO';
-                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-amber-950 text-amber-300 border border-amber-500/60';
+                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]';
                 }
             } else if (stateKey === 'bad') {
-                if (summaryCard) summaryCard.className = 'bg-pmmg-card/90 backdrop-blur-sm border border-red-500/55 rounded-2xl overflow-hidden shadow-xl transition-all';
-                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-red-950 text-red-400 border border-red-500/50 transition-colors shrink-0';
+                if (summaryCard) summaryCard.className = 'bg-[#161616] border border-red-500/70 rounded-2xl overflow-hidden shadow-xl transition-all';
+                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-[#1C0C0C] text-red-400 border border-red-500/50 transition-colors shrink-0';
                 if (summaryBadge) {
                     summaryBadge.textContent = 'Ruim';
-                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-red-950 text-red-400 border border-red-500/60 transition-all';
+                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-[#1C0C0C] text-red-400 border border-red-500/60 transition-all';
                 }
                 if (summaryStatusTxt) {
                     summaryStatusTxt.textContent = 'Ruim';
-                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-red-400 font-extrabold block mt-0.5 truncate';
+                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-red-400 font-extrabold block mt-0.5';
                 }
                 if (modalBadge) {
                     modalBadge.textContent = 'RUIM';
-                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-red-950 text-red-400 border border-red-500/60';
+                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-[#1C0C0C] text-red-400 border border-red-500/60';
                 }
             } else {
-                if (summaryCard) summaryCard.className = 'bg-pmmg-card/90 backdrop-blur-sm border border-gray-500/50 rounded-2xl overflow-hidden shadow-xl transition-all';
-                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-gray-800 text-gray-300 border border-gray-500/40 transition-colors shrink-0';
+                if (summaryCard) summaryCard.className = 'bg-[#161616] border border-[#2E2B24] rounded-2xl overflow-hidden shadow-xl transition-all';
+                if (summaryIcon) summaryIcon.className = 'p-2 rounded-lg bg-[#0D0D0D] text-gray-300 border border-[#2E2B24] transition-colors shrink-0';
                 if (summaryBadge) {
                     summaryBadge.textContent = 'Sem medição';
-                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-gray-800 text-gray-300 border border-gray-500/50 transition-all';
+                    summaryBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold bg-[#0D0D0D] text-gray-300 border border-[#2E2B24] transition-all';
                 }
                 if (summaryStatusTxt) {
                     summaryStatusTxt.textContent = 'Sem medição';
-                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-gray-300 font-extrabold block mt-0.5 truncate';
+                    summaryStatusTxt.className = 'text-xs sm:text-sm font-mono text-gray-300 font-extrabold block mt-0.5';
                 }
                 if (modalBadge) {
                     modalBadge.textContent = 'SEM MEDIÇÃO';
-                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-gray-800 text-gray-300 border border-gray-500/60';
+                    modalBadge.className = 'px-2.5 py-0.5 rounded text-xs font-mono font-extrabold uppercase bg-[#0D0D0D] text-gray-300 border border-[#2E2B24]';
                 }
             }
         }
@@ -1841,34 +1841,61 @@
             return `<i data-lucide="${item.icon}" class="w-4 h-4 text-pmmg-gold shrink-0"></i>`;
         }
 
+        const AZIMUTE_AJUSTES_LEGACY_MAP = {
+            gesto_sacudir: 'nav_emergencia',
+            drones: 'sistema_drones',
+            modo_exibicao: 'inicio_exibicao',
+            acesso_rapido: 'inicio_exibicao',
+            rodape_topo: 'inicio_exibicao',
+            acordeao_global: 'inicio_exibicao',
+            mapcache: 'mapas_offline',
+            limpeza_dados: 'mapas_offline'
+        };
+
         window.toggleAjustesSectionBox = function(secKey, forceOpen = null) {
-            const boxEl = document.getElementById(`boxAjustesSec-${secKey}`);
-            const lblEl = document.getElementById(`lblAjustesSec-${secKey}`);
-            const icoEl = document.getElementById(`icoAjustesSec-${secKey}`);
+            const resolvedKey = AZIMUTE_AJUSTES_LEGACY_MAP[secKey] || secKey;
+            const boxEl = document.getElementById(`boxAjustesSec-${resolvedKey}`) || document.getElementById(`boxAjustesSec-${secKey}`);
+            const lblEl = document.getElementById(`lblAjustesSec-${resolvedKey}`);
+            const icoEl = document.getElementById(`icoAjustesSec-${resolvedKey}`);
             if (!boxEl) return;
             const willOpen = forceOpen !== null ? forceOpen : boxEl.classList.contains('hidden');
             if (willOpen) {
                 boxEl.classList.remove('hidden');
                 if (lblEl) lblEl.textContent = 'Fechar';
                 if (icoEl) icoEl.style.transform = 'rotate(180deg)';
-                if (secKey === 'acesso_rapido' && typeof renderQuickAccessCustomizerList === 'function') {
-                    renderQuickAccessCustomizerList();
-                } else if (secKey === 'rodape_topo' && typeof window.renderFooterButtonsCustomizerList === 'function') {
-                    window.renderFooterButtonsCustomizerList();
-                } else if (secKey === 'mapcache' && typeof window.azRefreshMapCacheStats === 'function') {
-                    window.azRefreshMapCacheStats();
-                } else if (secKey === 'limpeza_dados' && typeof window.azRefreshDataCleanupStats === 'function') {
-                    window.azRefreshDataCleanupStats();
+                if (resolvedKey === 'nav_emergencia' && window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') {
+                    window.AzShakeAction.syncUi();
+                } else if (resolvedKey === 'nexo_voz') {
+                    const aiPanel = document.getElementById('nexoAiConfigPanel');
+                    if (aiPanel) aiPanel.classList.toggle('hidden', false);
+                    if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.syncAiConfigInputs === 'function') {
+                        window.AzNexoOrchestrator.syncAiConfigInputs();
+                    }
+                    if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncVoiceCloneUi === 'function') {
+                        window.AzVoiceTactical.syncVoiceCloneUi();
+                    }
+                } else if (resolvedKey === 'inicio_exibicao') {
+                    if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                    if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
+                    if (typeof window.renderHomeBlocksOrderCustomizerList === 'function') window.renderHomeBlocksOrderCustomizerList();
+                } else if (resolvedKey === 'mapas_offline') {
+                    if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
+                    if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
+                    if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') window.AzPmtiles.updateStatusBadge();
                 }
             } else {
                 boxEl.classList.add('hidden');
                 if (lblEl) lblEl.textContent = 'Abrir';
                 if (icoEl) icoEl.style.transform = 'rotate(0deg)';
+                if (resolvedKey === 'nexo_voz') {
+                    const aiPanel = document.getElementById('nexoAiConfigPanel');
+                    if (aiPanel) aiPanel.classList.toggle('hidden', true);
+                }
             }
         };
 
         window.closeAllAjustesSectionBoxes = function() {
-            ['drones', 'acesso_rapido', 'rodape_topo', 'modo_exibicao', 'mapcache', 'acordeao_global', 'limpeza_dados', 'gesto_sacudir'].forEach(secKey => {
+            ['nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].forEach(secKey => {
                 window.toggleAjustesSectionBox(secKey, false);
             });
         };
@@ -1953,18 +1980,18 @@
                     : (blockCheck ? ' (Máx. 7)' : '');
 
                 return `
-                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-pmmg-black/90 border-pmmg-gold/50' : 'bg-pmmg-black/40 border-pmmg-border opacity-70'} transition-all">
-                        <label class="flex items-center gap-2.5 ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'} select-none min-w-0 flex-1">
-                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="toggleFooterButtonEnabled('${item.id}')" class="w-4 h-4 rounded border-pmmg-border bg-pmmg-black text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} shrink-0">
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-[#0D0D0D] border-pmmg-gold' : 'bg-[#0D0D0D] border-pmmg-border opacity-70'} transition-all">
+                        <label class="flex items-center gap-2.5 min-h-[44px] ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'} select-none min-w-0 flex-1">
+                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="toggleFooterButtonEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} shrink-0">
                             <span class="text-[10px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
                             ${getFooterCatIconHtml(item)}
-                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} truncate">${item.label}<span class="text-[10px] font-mono text-pmmg-khaki">${lockHint}</span></span>
+                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}<span class="text-[10px] font-mono text-pmmg-khaki">${lockHint}</span></span>
                         </label>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="moveFooterButtonItem(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="px-2 py-1 rounded bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-[10px] font-extrabold ${isFirst ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para esquerda">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="moveFooterButtonItem(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg bg-[#161616] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-xs font-extrabold flex items-center justify-center ${isFirst ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para esquerda">
                                 ↑
                             </button>
-                            <button type="button" onclick="moveFooterButtonItem(${idx}, 1)" ${isLast ? 'disabled' : ''} class="px-2 py-1 rounded bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-[10px] font-extrabold ${isLast ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para direita">
+                            <button type="button" onclick="moveFooterButtonItem(${idx}, 1)" ${isLast ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg bg-[#161616] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-xs font-extrabold flex items-center justify-center ${isLast ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para direita">
                                 ↓
                             </button>
                         </div>
@@ -2103,6 +2130,16 @@
                 const orderArr = Array.isArray(s.homeBlocksOrder) ? s.homeBlocksOrder : ['search_box', 'quick_access', 'nearest_support'];
                 orderLbl.textContent = orderArr.map((k, i) => `${i + 1}º ${shortNames[k] || k}`).join(' • ');
             }
+            try {
+                if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.syncBrainStatusBadge === 'function') {
+                    window.AzNexoOrchestrator.syncBrainStatusBadge();
+                }
+                if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') {
+                    window.AzPmtiles.updateStatusBadge();
+                }
+                const autoLbl = document.getElementById('azAjustesAutoSaveHint');
+                if (autoLbl) autoLbl.textContent = 'Ajustes aplicados e salvos automaticamente';
+            } catch (_) {}
         };
 
         window.applyAzimuteUiSettings = function() {
@@ -2318,23 +2355,23 @@
                 const isFirst = idx === 0;
                 const isLast = idx === orderArr.length - 1;
                 return `
-                    <div class="bg-pmmg-black/85 p-3 rounded-xl border ${info.visible ? 'border-[#C5A869]/50' : 'border-pmmg-border opacity-70'} flex items-center justify-between gap-2.5">
-                        <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer select-none">
-                            <input type="checkbox" ${info.visible ? 'checked' : ''} onchange="toggleHomeBlockVisibilityByKey('${key}')" class="w-4 h-4 rounded border-pmmg-border bg-pmmg-dark text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
+                    <div class="bg-[#0D0D0D] p-3 rounded-xl border ${info.visible ? 'border-[#C5A869]' : 'border-pmmg-border opacity-70'} flex items-center justify-between gap-2.5">
+                        <label class="flex items-center gap-2.5 min-h-[44px] min-w-0 flex-1 cursor-pointer select-none">
+                            <input type="checkbox" ${info.visible ? 'checked' : ''} onchange="toggleHomeBlockVisibilityByKey('${key}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-[#161616] text-pmmg-gold border border-[#C5A869]/40">${idx + 1}º</span>
-                                    <strong class="text-xs font-extrabold text-white truncate">${info.label}</strong>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-[#161616] text-pmmg-gold border border-[#C5A869]">${idx + 1}º</span>
+                                    <strong class="text-xs font-extrabold text-white break-words">${info.label}</strong>
                                 </div>
-                                <span class="text-[10.5px] text-gray-400 block truncate mt-0.5">${info.desc}</span>
+                                <span class="text-[10.5px] text-gray-400 block break-words mt-0.5">${info.desc}</span>
                             </div>
                         </label>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="moveHomeBlockOrder(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="p-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover disabled:opacity-30 text-pmmg-khaki border border-pmmg-border cursor-pointer" title="Subir posição">
-                                <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="moveHomeBlockOrder(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] p-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover disabled:opacity-30 text-pmmg-khaki border border-pmmg-border flex items-center justify-center cursor-pointer" title="Subir posição">
+                                <i data-lucide="arrow-up" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" onclick="moveHomeBlockOrder(${idx}, 1)" ${isLast ? 'disabled' : ''} class="p-1.5 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover disabled:opacity-30 text-pmmg-khaki border border-pmmg-border cursor-pointer" title="Descer posição">
-                                <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                            <button type="button" onclick="moveHomeBlockOrder(${idx}, 1)" ${isLast ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] p-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover disabled:opacity-30 text-pmmg-khaki border border-pmmg-border flex items-center justify-center cursor-pointer" title="Descer posição">
+                                <i data-lucide="arrow-down" class="w-4 h-4"></i>
                             </button>
                         </div>
                     </div>
@@ -2476,7 +2513,7 @@
                     try {
                         const c = await caches.open('azimute-map-tiles-v1');
                         const ks = await c.keys();
-                        tileStats = { count: ks.length, max: 3500, mb: ((ks.length * 20480) / (1024 * 1024)).toFixed(1) };
+                        tileStats = { count: ks.length, max: 6000, mb: ((ks.length * 20480) / (1024 * 1024)).toFixed(1) };
                     } catch (_) {}
                 }
             }
@@ -2626,6 +2663,7 @@
 
         // DATA E HORA EM TEMPO REAL DISCRETA QUANDO EM MODO TELA CHEIA
         function updateAzimuteFullscreenClock() {
+            if (document.hidden) return;
             const now = new Date();
             const d = String(now.getDate()).padStart(2, '0');
             const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -2769,7 +2807,7 @@
             },
             {
                 id: 'imei',
-                label: 'Consultar IMEI',
+                label: 'IMEI',
                 defaultEnabled: true,
                 type: 'link',
                 href: 'https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624',
@@ -2984,10 +3022,10 @@
 
             if (gridEl) {
                 gridEl.className = `grid grid-cols-${colCount} gap-2 sm:gap-3`;
-                const btnCls = 'aspect-square sm:aspect-auto sm:py-3.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center p-2 text-center transition-all active:scale-95 cursor-pointer group shadow';
+                const btnCls = 'min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow';
                 gridEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, false);
-                    const labelHtml = `<span class="text-[9.5px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">${item.label}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${btnCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -2997,10 +3035,10 @@
 
             if (gridModeEl) {
                 gridModeEl.className = `grid grid-cols-${colCount} gap-1.5`;
-                const compactCls = 'py-2 px-1 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
+                const compactCls = 'min-h-[48px] py-2 px-1 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
                 gridModeEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, true);
-                    const labelHtml = `<span class="text-[9px] font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight truncate w-full mt-1">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[9px] font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full mt-1">${item.label}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${compactCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -3026,18 +3064,18 @@
                 const isFirst = idx === 0;
                 const isLast = idx === cfg.length - 1;
                 return `
-                    <div class="flex items-center justify-between gap-2 p-2 rounded-xl border ${entry.enabled ? 'bg-pmmg-black/90 border-pmmg-gold/50' : 'bg-pmmg-black/40 border-pmmg-border opacity-70'} transition-all">
-                        <label class="flex items-center gap-2.5 cursor-pointer select-none min-w-0 flex-1">
-                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} onchange="toggleQuickAccessItemEnabled('${item.id}')" class="w-4 h-4 rounded border-pmmg-border bg-pmmg-black text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-[#0D0D0D] border-pmmg-gold' : 'bg-[#0D0D0D] border-pmmg-border opacity-70'} transition-all">
+                        <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none min-w-0 flex-1">
+                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} onchange="toggleQuickAccessItemEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
                             <span class="text-[10px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
                             ${getQuickAccessIconHtml(item, true)}
-                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} truncate">${item.label}</span>
+                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}</span>
                         </label>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="moveQuickAccessItem(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="px-2 py-1 rounded bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-[10px] font-extrabold ${isFirst ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para cima / esquerda">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="moveQuickAccessItem(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg bg-[#161616] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-xs font-extrabold flex items-center justify-center ${isFirst ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para cima / esquerda">
                                 ↑
                             </button>
-                            <button type="button" onclick="moveQuickAccessItem(${idx}, 1)" ${isLast ? 'disabled' : ''} class="px-2 py-1 rounded bg-pmmg-card hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-[10px] font-extrabold ${isLast ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para baixo / direita">
+                            <button type="button" onclick="moveQuickAccessItem(${idx}, 1)" ${isLast ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg bg-[#161616] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-xs font-extrabold flex items-center justify-center ${isLast ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para baixo / direita">
                                 ↓
                             </button>
                         </div>
@@ -3182,10 +3220,20 @@
                 }
             });
 
-            // Fecha subpáginas/modais flutuantes ao trocar de aba principal
-            ['geoDetailsCard', 'geoConnectivitySubpage', 'offlineAphProtocolModal', 'viaturasManutencaoSubpage', 'gridQuickWeatherModal'].forEach(mId => {
+            // Fecha subpáginas/modais flutuantes e dialogs ao trocar de aba principal
+            ['geoDetailsCard', 'geoConnectivitySubpage', 'offlineAphProtocolModal', 'viaturasManutencaoSubpage', 'gridQuickWeatherModal', 'networkBattalionModal', 'prioritySosModal', 'qcodeModal'].forEach(mId => {
                 const mEl = document.getElementById(mId);
                 if (mEl) mEl.classList.add('hidden');
+            });
+            ['azTeamCommsModal', 'azMapSearchOverlay', 'azPinEditorModal', 'azMateInspectModal', 'azRadioConvModal', 'azPhotoViewerModal', 'azWheelConfigModal'].forEach(mId => {
+                const mEl = document.getElementById(mId);
+                if (mEl) mEl.classList.remove('is-open');
+            });
+            const waMod = document.getElementById('azWhatsappGroupModal');
+            if (waMod && waMod.style.display === 'flex') waMod.style.display = 'none';
+            ['azNexoModal', 'azDeslocamentoModal', 'azQrSyncDialog', 'azLockQthDialog', 'azDroneBroadcastDialog', 'azStadiumFullscreenModal'].forEach(dId => {
+                const dEl = document.getElementById(dId);
+                if (dEl && dEl.open && typeof dEl.close === 'function') dEl.close();
             });
 
             // Garante que o HUD de GPS apareça exclusivamente na aba 'gps'
@@ -3265,6 +3313,13 @@
                         if (bx) bx.classList.remove('is-open');
                     });
                     const gm = window.azGeoMap;
+                    if (gm) {
+                        try {
+                            if (gm.dragPan && typeof gm.dragPan.isEnabled === 'function' && !gm.dragPan.isEnabled()) gm.dragPan.enable();
+                            if (gm.scrollZoom && typeof gm.scrollZoom.isEnabled === 'function' && !gm.scrollZoom.isEnabled()) gm.scrollZoom.enable();
+                            if (gm.touchZoomRotate && typeof gm.touchZoomRotate.isEnabled === 'function' && !gm.touchZoomRotate.isEnabled()) gm.touchZoomRotate.enable();
+                        } catch (_) {}
+                    }
                     const tPos = window.azimuteTacState && window.azimuteTacState.myPos;
                     const latC = (tPos && typeof tPos.lat === 'number') ? tPos.lat : (typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : null);
                     const lngC = (tPos && typeof tPos.lng === 'number') ? tPos.lng : (typeof azimuteLastGeoLon === 'number' ? azimuteLastGeoLon : null);
@@ -3410,13 +3465,13 @@
             }
             if (subEsp) {
                 subEsp.className = (viewId === 'especializadas')
-                    ? 'w-full px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
-                    : 'w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
+                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
+                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
             }
             if (subEst) {
                 subEst.className = (viewId === 'estadios')
-                    ? 'w-full px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
-                    : 'w-full px-2.5 py-2 rounded-lg bg-pmmg-dark/90 border border-pmmg-border/80 hover:border-pmmg-khaki/50 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
+                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
+                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
             }
 
             const sbActiveUnit = document.getElementById('pcSidebarActiveUnit');
@@ -3465,7 +3520,7 @@
                 if (closeWa) closeWa.click(); else waModal.style.display = 'none';
                 return true;
             }
-            const dialogIds = ['azNexoModal', 'azQrSyncDialog', 'azLockQthDialog'];
+            const dialogIds = ['azNexoModal', 'azDeslocamentoModal', 'azQrSyncDialog', 'azLockQthDialog', 'azDroneBroadcastDialog', 'azStadiumFullscreenModal'];
             for (let i = 0; i < dialogIds.length; i++) {
                 const dlg = document.getElementById(dialogIds[i]);
                 if (dlg && dlg.open && typeof dlg.close === 'function') {
@@ -3478,7 +3533,10 @@
                 { id: 'geoDetailsCard', fn: 'closeGeoWeatherSubpage' },
                 { id: 'offlineAphProtocolModal', fn: 'closeOfflineAphProtocol' },
                 { id: 'viaturasManutencaoSubpage', fn: 'closeViaturasManutencaoSubpage' },
-                { id: 'gridQuickWeatherModal', fn: 'closeGridQuickWeatherModal' }
+                { id: 'gridQuickWeatherModal', fn: 'closeGridQuickWeatherModal' },
+                { id: 'networkBattalionModal', fn: 'closeCurrentNetworkBattalionModal' },
+                { id: 'prioritySosModal', fn: 'closePrioritySosModal' },
+                { id: 'qcodeModal', fn: 'toggleQCodeModal' }
             ];
             for (let i = 0; i < hiddenModals.length; i++) {
                 const m = document.getElementById(hiddenModals[i].id);
@@ -3512,6 +3570,15 @@
                 window._azPopNavigating = true;
                 try { showView(ev.state.azView); } finally { window._azPopNavigating = false; }
             }
+        });
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('dialog.az-native-dialog').forEach(function(dlg) {
+                if (dlg._azBackdropBound) return;
+                dlg._azBackdropBound = true;
+                dlg.addEventListener('click', function(ev) {
+                    if (ev.target === dlg && typeof dlg.close === 'function') dlg.close();
+                });
+            });
         });
 
         // FUNÇÕES DE CONTROLE DO MENU LATERAL RETRÁTIL (MODO PC) E ACORDEÃO DE SUBPASTAS
@@ -3820,7 +3887,7 @@
             index.push({
                 title: 'Aeronaves Remotamente Pilotadas (RPAS / Drones)',
                 category: 'Aba Principal • Aeronaves Remotamente Pilotadas',
-                badgeColor: 'bg-sky-950 text-sky-400 border-sky-500/40',
+                badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
                 keywords: 'drone drones rpas arp mavic manual materiais para pilotos sarpas voo',
                 snippet: 'Manuais Técnicos de Aeronaves (DJI Mavic 3 Enterprise), Materiais para Pilotos (EAD) e SARPAS.',
                 execute: () =>showView('rpas')
@@ -3849,7 +3916,7 @@
                 index.push({
                     title: title,
                     category: isRpas ? `Drones / RPAS • ${badge}` : `Atalhos & Sistemas • ${badge}`,
-                    badgeColor: isRpas ? 'bg-sky-950 text-sky-400 border-sky-500/40' : 'bg-pmmg-khakiBadge text-pmmg-khaki border-pmmg-khaki/40',
+                    badgeColor: 'bg-pmmg-khakiBadge text-pmmg-khaki border-pmmg-khaki/40',
                     keywords: `${title} ${desc} ${badge} ${isRpas ? 'drone rpas aeronave piloto manual' : 'atalho sistema link'}`,
                     snippet: desc,
                     externalUrl: href,
@@ -4230,7 +4297,7 @@
                 `;
             } else {
                 let headerHtml = `
-                    <div class="px-3 py-2 bg-pmmg-black/90 flex items-center justify-between text-[11px] sticky top-0 z-10 border-b border-pmmg-border">
+                    <div class="px-3 py-2 bg-[#0D0D0D] flex items-center justify-between text-[11px] sticky top-0 z-10 border-b border-pmmg-border">
                         <span class="text-pmmg-khaki font-bold flex items-center gap-1.5">
                             <i data-lucide="sparkles"class="w-3.5 h-3.5 text-pmmg-gold"></i>
                             ${currentSearchResults.length} resultado(s) encontrado(s)
@@ -4242,11 +4309,11 @@
                 const itemsHtml = currentSearchResults.map((entry, idx) => {
                     const { item, matchedPlace } = entry;
                     return `
-                        <div onclick="triggerSearchResult(${idx})"class="p-3 hover:bg-pmmg-cardHover cursor-pointer transition-colors flex items-start justify-between gap-3 group">
+                        <div onclick="triggerSearchResult(${idx})"class="p-3 min-h-[44px] hover:bg-pmmg-cardHover cursor-pointer transition-colors flex items-start justify-between gap-3 group">
                             <div class="space-y-1 min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span class="text-[9.5px] font-bold px-2 py-0.5 rounded border uppercase ${item.badgeColor}">${item.category}</span>
-                                    ${matchedPlace ? `<span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-bold flex items-center gap-1"><i data-lucide="map-pin"class="w-3 h-3"></i> ${matchedPlace}</span>` : ''}
+                                    ${matchedPlace ? `<span class="text-[10px] bg-[#161616] text-[#C5A869] border border-[#C5A869] px-2 py-0.5 rounded font-bold flex items-center gap-1"><i data-lucide="map-pin"class="w-3 h-3"></i> ${matchedPlace}</span>` : ''}
                                 </div>
                                 <h4 class="text-xs sm:text-sm font-bold text-white group-hover:text-pmmg-khaki transition-colors truncate">${item.title}</h4>
                                 ${item.snippet ? `<p class="text-[11px] text-gray-400 line-clamp-2 leading-snug">${item.snippet}</p>` : ''}

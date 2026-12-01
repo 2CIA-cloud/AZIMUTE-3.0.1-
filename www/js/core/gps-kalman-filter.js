@@ -29,6 +29,7 @@
     const maxAcceptableAccM = Number.isFinite(Number(cfg.maxAcceptableAccM)) ? Number(cfg.maxAcceptableAccM) : 180.0;
 
     let anchor = null;
+    let provisionalAnchor = false;
     let kalmanLat = null;
     let kalmanLon = null;
     let velLat = 0;
@@ -39,6 +40,7 @@
 
     function reset() {
       anchor = null;
+      provisionalAnchor = false;
       kalmanLat = null;
       kalmanLon = null;
       velLat = 0;
@@ -60,9 +62,10 @@
 
       if (!anchor) {
         anchor = { lat: fix.lat, lon: fix.lon };
+        provisionalAnchor = rawAcc > highAccGateM;
         kalmanLat = fix.lat;
         kalmanLon = fix.lon;
-        varianceM2 = rawAcc * rawAcc;
+        varianceM2 = Math.max(16, rawAcc * rawAcc);
         lastTs = now;
         lastAcc = rawAcc;
         return {
@@ -72,6 +75,7 @@
           stationaryLocked: false,
           suppressCourse: false,
           rejectedSpike: false,
+          provisionalAnchor: provisionalAnchor,
           distanceFromAnchorM: 0,
           accuracy: rawAcc
         };
@@ -94,7 +98,7 @@
       const dtSec = Math.max(0.25, Math.min(30, (now - lastTs) / 1000));
       const estSpeedMps = speedMps !== null ? speedMps : (distM / dtSec);
 
-      const accuracySignificantlyImproved = rawAcc <= 28 && lastAcc > rawAcc * 1.45;
+      const accuracySignificantlyImproved = (provisionalAnchor && rawAcc <= highAccGateM) || (rawAcc <= 28 && lastAcc > rawAcc * 1.45);
       const lowSpeed = speedMps !== null ? (speedMps < minSpeedMps) : (estSpeedMps < minSpeedMps);
       const noisyHighAcc = rawAcc > highAccGateM && distM < Math.max(minMoveM, rawAcc * 0.55);
       const withinDeadband = distM < minMoveM;
@@ -115,14 +119,15 @@
         };
       }
 
-      // Movimento confirmado ou jump/force: Kalman 2D com predicao de velocidade em deslocamento
+      // Movimento confirmado ou jump: Kalman 2D com convergencia rapida (teleporte > 600m ou force reseta estado)
       const prevOutLat = kalmanLat;
       const prevOutLon = kalmanLon;
       const effSpeedMps = speedMps !== null ? speedMps : estSpeedMps;
       let outLat = fix.lat;
       let outLon = fix.lon;
-      if (!force && distM < 85) {
-        if (dtSec <= 6 && effSpeedMps >= 1.2 && (velLat !== 0 || velLon !== 0)) {
+      if (!force && distM < 600) {
+        const cosPred = Math.max(0.2, Math.cos((kalmanLat * Math.PI) / 180));
+        if (dtSec <= 6 && distM < 85 && effSpeedMps >= 1.2 && (velLat !== 0 || velLon !== 0)) {
           kalmanLat = kalmanLat + velLat * dtSec;
           kalmanLon = kalmanLon + velLon * dtSec;
         }
@@ -133,7 +138,9 @@
         varianceM2 = varianceM2 + qPerSec * dtSec;
         const measVar = Math.max(6, Math.min(2500, rawAcc * rawAcc));
         let gain = varianceM2 / (varianceM2 + measVar);
-        if (effSpeedMps >= 6.0 && rawAcc <= 28) {
+        if (distM >= 85) {
+          gain = Math.max(gain, 0.94);
+        } else if (effSpeedMps >= 6.0 && rawAcc <= 28) {
           gain = Math.max(gain, 0.85);
         } else if (effSpeedMps >= 2.2 && rawAcc <= 35) {
           gain = Math.max(gain, 0.72);
@@ -143,11 +150,24 @@
         varianceM2 = (1 - gain) * varianceM2;
         outLat = kalmanLat;
         outLon = kalmanLon;
-        if (dtSec >= 0.25 && dtSec <= 8) {
+        if (distM >= 85) {
+          // Jump / re-fix resets momentum instead of injecting synthetic supersonic velocity
+          velLat = 0;
+          velLon = 0;
+        } else if (dtSec >= 0.25 && dtSec <= 8) {
           const instVelLat = (outLat - prevOutLat) / dtSec;
           const instVelLon = (outLon - prevOutLon) / dtSec;
-          velLat = velLat * 0.35 + instVelLat * 0.65;
-          velLon = velLon * 0.35 + instVelLon * 0.65;
+          let nextVelLat = velLat * 0.35 + instVelLat * 0.65;
+          let nextVelLon = velLon * 0.35 + instVelLon * 0.65;
+          const speedCapMps = Math.min(45, Math.max(2.0, effSpeedMps * 1.25));
+          const vMagMps = Math.hypot(nextVelLat * DEG_LAT_METERS, nextVelLon * DEG_LAT_METERS * cosPred);
+          if (vMagMps > speedCapMps && vMagMps > 0.01) {
+            const scale = speedCapMps / vMagMps;
+            nextVelLat *= scale;
+            nextVelLon *= scale;
+          }
+          velLat = nextVelLat;
+          velLon = nextVelLon;
         }
       } else {
         kalmanLat = fix.lat;
@@ -160,6 +180,7 @@
       const cosLat = Math.max(0.2, Math.cos((outLat * Math.PI) / 180));
       const kalmanMovedM = Math.hypot((outLat - anchor.lat) * DEG_LAT_METERS, (outLon - anchor.lon) * DEG_LAT_METERS * cosLat);
       anchor = { lat: outLat, lon: outLon };
+      if (rawAcc <= highAccGateM) provisionalAnchor = false;
       lastTs = now;
       lastAcc = rawAcc;
 
@@ -170,6 +191,7 @@
         stationaryLocked: false,
         suppressCourse: !force && kalmanMovedM < minMoveM && (speedMps === null || speedMps < minSpeedMps),
         rejectedSpike: false,
+        provisionalAnchor: provisionalAnchor,
         distanceFromAnchorM: kalmanMovedM,
         accuracy: rawAcc
       };

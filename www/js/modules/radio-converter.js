@@ -44,6 +44,20 @@
       return { type: "DCS", val: dcs, detail: `DCS ${dcs} — Menus 10 R-DCS e 12 T-DCS` };
     }
 
+    window.AzRadioLookup = {
+      CHANNELS: CHANNELS,
+      CTCSS: CTCSS,
+      DCS: DCS,
+      describeCode: describeCode,
+      convert: function (ch, code) {
+        const cNum = Math.max(1, Math.min(26, parseInt(ch, 10) || 1));
+        const freq = CHANNELS[cNum] || "462.5625";
+        const sub = describeCode(code || 0);
+        return { channel: cNum, freqMhz: freq, code: parseInt(code, 10) || 0, subtone: sub };
+      }
+    };
+
+    if (typeof document === "undefined") return;
     const chSel = document.getElementById("azRadioChanSelect");
     const cdSel = document.getElementById("azRadioCodeSelect");
     const fqSel = document.getElementById("azRadioFreqSelect");

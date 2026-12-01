@@ -80,14 +80,26 @@
   }
 
   function readLivePosition() {
+    const contracts = global.AzContracts;
+    const isFresh = function (tsVal) {
+      if (!tsVal) return true;
+      if (contracts && typeof contracts.isDatumValid === "function") {
+        return contracts.isDatumValid({ updatedAt: tsVal, validUntil: tsVal + 180000 });
+      }
+      return (Date.now() - tsVal) <= 180000;
+    };
+    const rtFix = global.AzRuntime && global.AzRuntime.gps ? global.AzRuntime.gps.getLastFix() : null;
+    if (rtFix && Number.isFinite(Number(rtFix.lat)) && Number.isFinite(Number(rtFix.lng))) {
+      return { lat: Number(rtFix.lat), lon: Number(rtFix.lng), hasLive: true, stale: !isFresh(rtFix.ts) };
+    }
     const cur = global.azimuteCurrentGps;
     if (cur && Number.isFinite(Number(cur.lat)) && Number.isFinite(Number(cur.lng))) {
-      return { lat: Number(cur.lat), lon: Number(cur.lng), hasLive: true };
+      return { lat: Number(cur.lat), lon: Number(cur.lng), hasLive: true, stale: !isFresh(cur.ts) };
     }
     if (typeof global.azimuteLastGeoLat === "number" && typeof global.azimuteLastGeoLon === "number") {
-      return { lat: global.azimuteLastGeoLat, lon: global.azimuteLastGeoLon, hasLive: false };
+      return { lat: global.azimuteLastGeoLat, lon: global.azimuteLastGeoLon, hasLive: false, stale: true };
     }
-    return { lat: -19.9191, lon: -43.9386, hasLive: false };
+    return { lat: -19.9191, lon: -43.9386, hasLive: false, stale: true };
   }
 
   function readLiveQthSummary() {
@@ -110,7 +122,7 @@
       const raw = global.localStorage && global.localStorage.getItem(HIST_CHAT_KEY);
       if (!raw) return [];
       const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
+      return Array.isArray(arr) ? arr.filter(function (item) { return item && item.intent !== "ai_error"; }) : [];
     } catch (_) {
       return [];
     }
@@ -323,10 +335,106 @@
         } catch (_) {}
       }
       result.intent = "deslocamento";
-      const destCity = extractDestinationCity(prompt) || "Juiz de Fora, MG";
+      const destCity = extractDestinationCity(prompt);
+      if (!destCity) {
+        result.title = "Definir Destino";
+        result.replyText = "Senhor, informe o nome da cidade ou endereco de destino para que eu calcule a rota, paradas e apoio regional.";
+        result.actions.push({ label: "Abrir Planejador", toolId: "deslocamento" });
+        return result;
+      }
       result.title = "Deslocamento -> " + destCity;
       result.replyText = "Permita-me estruturar o deslocamento para " + destCity + ", senhor. Deseja abrir o planejador tatico agora?";
       result.actions.push({ label: "Abrir Deslocamento (" + destCity + ")", toolId: "deslocamento", arg: destCity });
+      return result;
+    }
+
+    // Skill offline: Conversor de Radio Motorola <-> Baofeng UV-5R
+    if (/\b(radio|baofeng|motorola|canal\s*\d+|subtom|ctcss|dcs|frequencia)\b/.test(q)) {
+      const mCh = q.match(/canal\s*(\d{1,2})|\bch\s*(\d{1,2})/i);
+      const mSub = q.match(/(?:subtom|codigo|code|sub)\s*(\d{1,3})/i);
+      const chNum = mCh ? parseInt(mCh[1] || mCh[2], 10) : null;
+      const subNum = mSub ? parseInt(mSub[1], 10) : 0;
+      const lookup = global.AzRadioLookup || {
+        CHANNELS: {
+          1: "462.5625", 2: "462.5875", 3: "462.6125", 4: "462.6375", 5: "462.6625",
+          6: "462.6875", 7: "462.7125", 8: "467.5625", 9: "467.5875", 10: "467.6125",
+          11: "467.6375", 12: "467.6625", 13: "467.6875", 14: "467.7125", 15: "462.5500",
+          16: "462.5750", 17: "462.6000", 18: "462.6250", 19: "462.6500", 20: "462.6750",
+          21: "462.7000", 22: "462.7250", 23: "467.5500", 24: "467.5750", 25: "467.6000",
+          26: "467.6250"
+        }
+      };
+      if (chNum && chNum >= 1 && chNum <= 26 && lookup.CHANNELS && lookup.CHANNELS[chNum]) {
+        const freq = lookup.CHANNELS[chNum];
+        const subInfo = typeof lookup.describeCode === "function" ? lookup.describeCode(subNum) : { val: subNum ? String(subNum) : "OFF", detail: "Menus 10-13" };
+        result.intent = "radio_converter";
+        result.title = "Radio • Canal " + chNum + " -> " + freq + " MHz";
+        result.confirmed.push("Baofeng UV-5R: " + freq + " MHz | Subtom: " + subInfo.detail);
+        result.replyText = "Senhor, para falar com Motorola no canal " + chNum + (subNum ? (" subtom " + subNum) : "") + ", ajuste o Baofeng na frequencia " + freq + " MHz (" + subInfo.val + ").";
+      } else {
+        result.intent = "radio_converter";
+        result.title = "Conversor de Radio (Motorola <-> Baofeng)";
+        result.replyText = "Senhor, o conversor Motorola para Baofeng UV-5R opera 100% offline. Informe o numero do canal (1 a 26) ou abra o conversor completo abaixo.";
+      }
+      result.actions.push({ label: "Abrir Conversor Radio", toolId: "radio" });
+      return result;
+    }
+
+    // Skill offline: Controle de Sala PTT / Equipe
+    if (/\b(sala\s*(?:de)?\s*equipe|canal\s*(?:de)?\s*voz|ptt|radio\s*ptt|equipe\s*conectada|entrar\s*na\s*sala|sair\s*da\s*sala)\b/.test(q)) {
+      const tac = (global.AzTac && global.AzTac.tac) || global.azTacState || {};
+      const connected = Boolean(tac.roomCode);
+      const peers = tac.teammates ? Object.keys(tac.teammates).length : 0;
+      result.intent = "ptt_room";
+      result.title = connected ? ("Sala Ativa • " + tac.roomCode) : "Radio / Sala de Equipe";
+      result.confirmed.push(connected ? ("Conectado na sala " + tac.roomCode + " (" + (peers + 1) + " membro(s))") : "Nenhuma sala conectada no momento.");
+      result.replyText = connected
+        ? ("Senhor, a comunicacao tatica esta ativa na sala " + tac.roomCode + " com " + (peers + 1) + " integrante(s). O botao PTT segue visivel para transmissao imediata.")
+        : "Senhor, o radio de equipe esta desconectado. Deseja abrir o painel de Salas & Equipe para conectar ou criar um turno?";
+      result.actions.push({ label: "Abrir Sala / Radio PTT", actionId: "open_team_comms" });
+      return result;
+    }
+
+    // Skill offline: Jurisdicao / Batalhao / Unidade PMMG local
+    if (/\b(batalhao|bpm|cia|companhia|jurisdicao|atende|unidade|comand|quartel)\b/.test(q)) {
+      result.intent = "unidades";
+      result.title = "Consulta de Unidade / Jurisdicao";
+      let unitSummary = "";
+      if (global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function") {
+        const cleanCity = extractDestinationCity(prompt) || prompt;
+        const prof = global.AzDeslocamento.findCityProfile(cleanCity);
+        if (prof && prof.unit) {
+          unitSummary = prof.nome + ": " + prof.unit + (prof.hospital ? (" | Ref. Saude: " + prof.hospital) : "");
+        }
+      }
+      if (!unitSummary && liveQth && liveQth.area && liveQth.area !== "--") {
+        unitSummary = "Area atual do QTH (" + liveQth.street + "): " + liveQth.area;
+      }
+      if (unitSummary) {
+        result.confirmed.push(unitSummary);
+        result.replyText = "Senhor, nos registros locais: " + unitSummary + ". Deseja abrir a arvore completa de Unidades?";
+      } else {
+        result.replyText = "Senhor, nao localizei essa unidade na consulta rapida. Deseja abrir o modulo de Unidades RMBH e Especializadas?";
+      }
+      result.actions.push({ label: "Abrir Unidades PMMG", toolId: "regioes" });
+      return result;
+    }
+
+    // Skill offline: Diagnostico do Sistema e Pacotes Offline
+    if (/\b(diagnostico|status\s*sistema|pacotes\s*offline|saude\s*sistema|cache\s*offline)\b/.test(q)) {
+      const alerts = await computeSystemHealthAlerts();
+      let pkgMsg = "Pacotes offline verificados.";
+      if (global.AzNexo && typeof global.AzNexo.verifyOfflinePackages === "function") {
+        try {
+          const pkg = await global.AzNexo.verifyOfflinePackages();
+          pkgMsg = "Shards: " + (pkg.shardsCount || 0) + " | PMTiles: " + (pkg.pmtilesCount || 0);
+        } catch (_) {}
+      }
+      result.intent = "system_diag";
+      result.title = "Diagnostico AZIMUTE";
+      result.confirmed = alerts.map(function (a) { return a.text; }).concat([pkgMsg]);
+      result.replyText = "Senhor, diagnostico concluido: " + result.confirmed.join(" | ") + ".";
+      result.actions.push({ label: "Abrir Ajustes / Cache", toolId: "configuracoes" });
       return result;
     }
 
@@ -456,11 +564,29 @@
           }
           const localFallback = await runOfflineInterpret(prompt, params);
           const hasLocalTool = localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral";
-          const actions = [{
-            label: "Conectar Minha IA",
-            actionId: "connect_ai",
-            run: function () { toggleAiConfigPanel(true); }
-          }];
+          const actions = [
+            {
+              label: "Conectar Minha IA",
+              actionId: "connect_ai",
+              run: function () { toggleAiConfigPanel(true); }
+            },
+            {
+              label: "Tentar Novamente",
+              actionId: "retry_prompt",
+              arg: prompt
+            },
+            {
+              label: "Usar Modo Offline",
+              actionId: "switch_offline_mode",
+              run: function () {
+                if (global.AzNexoAi && typeof global.AzNexoAi.saveConfig === "function") {
+                  global.AzNexoAi.saveConfig({ provider: "offline" });
+                  syncBrainStatusBadge();
+                  if (typeof global.showToast === "function") global.showToast("NEXO alternado para Modo Local Offline.");
+                }
+              }
+            }
+          ];
           if (hasLocalTool && Array.isArray(localFallback.actions)) {
             localFallback.actions.forEach(function (a) { actions.push(a); });
           }
@@ -469,18 +595,38 @@
             ts: Date.now(),
             query: prompt || "(Comando de Voz)",
             intent: "ai_error",
+            transientOnly: true,
             title: "Erro na IA Conectada",
             providerLabel: "Falha API",
             replyText: hasLocalTool
               ? (localFallback.replyText + " (IA externa falhou: " + aiRes.reason + ")")
-              : ("Senhor, houve falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Conectar Minha IA e clique em Salvar e Testar para ver o diagnostico."),
+              : ("Senhor, houve falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Tentar Novamente ou ative o Modo Offline."),
             confirmed: [aiRes.reason],
             inferred: hasLocalTool ? (localFallback.confirmed || []) : [],
-            pending: ["Confira se a chave completa foi colada em Conectar Minha IA e clique Salvar e Testar."],
+            pending: ["Confira se a chave completa foi colada em Ajustes/Voz e clique Salvar e Testar."],
             actions: actions
           };
         }
       }
+    }
+
+    if (!prompt && params.audioBlob) {
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: "(Comando de Voz)",
+        intent: "offline_voice_hint",
+        transientOnly: true,
+        title: "Voz sem transcricao offline",
+        providerLabel: "NEXO Local",
+        replyText: "Senhor, o modo offline ou navegador atual nao transcreveu sua fala localmente. Digite seu comando abaixo ou conecte Gemini/Groq em Ajustes.",
+        confirmed: [],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
+        ]
+      };
     }
 
     return runOfflineInterpret(prompt, Object.assign({}, params, { missionDossier: missionDossier }));
@@ -512,14 +658,35 @@
     if (aid === "prepare_mission_offline") {
       const payload = parseMissionActionPayload(act.arg);
       if (global.AzNexo && typeof global.AzNexo.prepareMissionOffline === "function") {
+        if (typeof global.showToast === "function") global.showToast("Baixando base e corredor offline...");
         global.AzNexo.prepareMissionOffline(payload).then(function (pr) {
           if (typeof global.showToast === "function") {
             global.showToast(pr && pr.ok
-              ? ("Base offline da missao gravada para " + ((payload && payload.destName) || "o destino") + ", senhor.")
+              ? ("Base offline gravada (" + (pr.tilesQueued || 0) + " blocos / ~" + (pr.estMb || 0) + " MB) para " + ((payload && payload.destName) || "o destino") + ", senhor.")
               : "Nao foi possivel gravar a base offline agora.");
           }
         });
       }
+      return;
+    }
+    if (aid === "retry_prompt" && act.arg) {
+      submitUserPrompt(act.arg);
+      return;
+    }
+    if (aid === "open_team_comms") {
+      const mod = global.document && global.document.getElementById("azTeamCommsModal");
+      if (mod) {
+        mod.classList.add("is-open");
+        mod.style.display = "flex";
+      }
+      return;
+    }
+    if (aid === "nexo_web") {
+      if (typeof global.azOpenNexoModal === "function") global.azOpenNexoModal("central");
+      return;
+    }
+    if (aid === "radio_conv") {
+      if (global.AzCatalog) global.AzCatalog.openToolById("radio");
       return;
     }
     if (act.actionId === "connect_ai" || /conectar.*ia/i.test(String(act.label || ""))) {
@@ -599,18 +766,33 @@
       ? "Voz Clonada"
       : (voice === "openai_tts" ? "Voz Neural ChatGPT" : (voice === "gemini_tts" ? "Voz Fixa + Gemini Neural" : "Voz Fixa NEXO"));
     badge.textContent = brainTxt + " • " + voiceTxt;
+    const ajBadge = doc.getElementById("azAjustesNexoStatusBadge");
+    if (ajBadge) ajBadge.textContent = brainTxt + " • " + voiceTxt;
   }
+
+  let _returnToNexoFromConfig = false;
 
   function toggleAiConfigPanel(forceOpen) {
     const doc = global.document;
     if (!doc) return;
     const panel = doc.getElementById("nexoAiConfigPanel");
     if (!panel) return;
+    const hasAjustesBlock = Boolean(doc.getElementById("boxAjustesSec-nexo_voz"));
     const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
+    const nexoViewEl = doc.getElementById("view-nexo");
+    if (shouldOpen && hasAjustesBlock) {
+      _returnToNexoFromConfig = Boolean(nexoViewEl && !nexoViewEl.classList.contains("hidden"));
+      if (typeof global.showView === "function") global.showView("configuracoes");
+      if (typeof global.toggleAjustesSectionBox === "function") global.toggleAjustesSectionBox("nexo_voz", true);
+    }
     panel.classList.toggle("hidden", !shouldOpen);
     const toggleBtn = doc.getElementById("nexoToggleConfigBtn");
     if (toggleBtn && typeof toggleBtn.setAttribute === "function") {
       toggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+    }
+    const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
+    if (closeCfgBtn) {
+      closeCfgBtn.textContent = (shouldOpen && _returnToNexoFromConfig) ? "Voltar ao NEXO" : "Fechar";
     }
     if (shouldOpen) {
       syncAiConfigInputs();
@@ -620,6 +802,12 @@
       const focusEl = doc.getElementById("azAiGeminiKeyInp") || doc.getElementById("azAiProviderSelect");
       if (focusEl && typeof focusEl.focus === "function") {
         try { focusEl.focus({ preventScroll: true }); } catch (_) {}
+      }
+    } else if (hasAjustesBlock) {
+      if (typeof global.toggleAjustesSectionBox === "function") global.toggleAjustesSectionBox("nexo_voz", false);
+      if (_returnToNexoFromConfig && typeof global.showView === "function") {
+        _returnToNexoFromConfig = false;
+        global.showView("nexo");
       }
     }
   }
@@ -673,7 +861,7 @@
     label.textContent = entry.providerLabel || entry.title || "NEXO";
     const speakBtn = doc.createElement("button");
     speakBtn.type = "button";
-    speakBtn.className = "px-2.5 py-1 rounded-lg bg-pmmg-black border border-pmmg-gold/45 text-pmmg-khaki text-[10px] font-mono font-bold uppercase cursor-pointer";
+    speakBtn.className = "px-3 py-2 min-h-[44px] min-w-[44px] rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer";
     speakBtn.textContent = "Ouvir";
     speakBtn.addEventListener("click", function () {
       const spoken = formatReplySpeechText(entry);
@@ -710,7 +898,7 @@
       entry.actions.forEach(function (act) {
         const b = doc.createElement("button");
         b.type = "button";
-        b.className = "px-3 py-1.5 min-h-[34px] rounded-xl bg-pmmg-black border border-pmmg-gold/55 text-pmmg-khaki text-[11px] font-bold cursor-pointer";
+        b.className = "px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[11px] font-mono font-bold cursor-pointer";
         b.textContent = act.label;
         b.addEventListener("click", function () { executeActionObj(act); });
         actWrap.appendChild(b);
@@ -746,8 +934,18 @@
     const cleanTxt = String(text || "").trim();
     if (!cleanTxt && !params.audioBlob) return null;
     const res = await interpretAndExecute(cleanTxt, params);
-    saveConversationEntry(res);
-    renderConversationUi();
+    const isTransient = Boolean(res && (res.intent === "ai_error" || res.transientOnly));
+    if (!isTransient) {
+      saveConversationEntry(res);
+      renderConversationUi();
+    } else {
+      await renderConversationUi();
+      const feed = global.document && global.document.getElementById("nexoCentralChatFeed");
+      if (feed) {
+        renderResponseCard(res, feed);
+        feed.scrollTop = feed.scrollHeight;
+      }
+    }
 
     try {
       const vt = global.AzVoiceTactical;
@@ -755,7 +953,7 @@
       const autoEnabled = vcfg
         ? vcfg.autoReplyNexo !== false
         : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
-      const autoVoice = Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver));
+      const autoVoice = !isTransient && (Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver)));
       if (autoVoice && vt) {
         const sp = formatReplySpeechText(res);
         if (typeof vt.speakDynamic === "function") vt.speakDynamic(sp);
@@ -799,6 +997,9 @@
       clearTimeout(holdTimer);
       holdTimer = setTimeout(async function () {
         isHoldingAudio = true;
+        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
+          try { global.AzVoiceTactical.stopSpeech(false); } catch (_) {}
+        }
         if (typeof onVisualState === "function") onVisualState("listening");
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startAudioHoldCapture === "function") {
           const ok = await global.AzVoiceTactical.startAudioHoldCapture({
@@ -1046,6 +1247,8 @@
     setCopilotEnabled,
     syncCopilotWidgetUi,
     toggleAiConfigPanel,
+    syncAiConfigInputs,
+    syncBrainStatusBadge,
     clearConversationLog,
     formatReplySpeechText,
     getTimeOfDayGreeting,

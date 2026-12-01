@@ -82,7 +82,8 @@
 }
 
 .az-mode-pill-btn {
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 6px 12px;
   border-radius: 9px;
   border: 1px solid var(--az-border-subtle);
@@ -263,8 +264,9 @@ dialog.az-native-dialog::backdrop {
 }
 
 .az-dialog-close {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 46px;
+  min-height: 46px;
+  flex-shrink: 0;
   border-radius: 10px;
   border: 1px solid var(--az-border-subtle);
   background: var(--az-surface-card);
@@ -279,7 +281,8 @@ dialog.az-native-dialog::backdrop {
   :scope button[id*="Confirm"],
   :scope button[id*="Save"],
   :scope button[id*="Delete"] {
-    min-height: 40px;
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 
@@ -449,9 +452,9 @@ dialog.az-native-dialog::backdrop {
 }
 
 .az-drone-pip-btn {
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0 9px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
   border-radius: 8px;
   border: 1px solid #332E24;
   background: #161616;

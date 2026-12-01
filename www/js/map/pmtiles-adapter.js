@@ -144,6 +144,23 @@
         const ab = await new Response(stream).arrayBuffer();
         return new Uint8Array(ab);
       }
+      throw new Error("Navegador sem suporte para gzip PMTiles.");
+    }
+    if (compression === COMP_BROTLI) {
+      if (typeof global.azCustomBrotli === "function") return global.azCustomBrotli(bytes);
+      if (typeof DecompressionStream !== "undefined") {
+        try {
+          const ds = new DecompressionStream("br");
+          const stream = new Blob([bytes]).stream().pipeThrough(ds);
+          const ab = await new Response(stream).arrayBuffer();
+          return new Uint8Array(ab);
+        } catch (_) {}
+      }
+      throw new Error("PMTiles comprimido em Brotli nao suportado offline neste aparelho.");
+    }
+    if (compression === COMP_ZSTD) {
+      if (typeof global.azCustomZstd === "function") return global.azCustomZstd(bytes);
+      throw new Error("PMTiles comprimido em Zstd nao suportado offline neste aparelho.");
     }
     return bytes;
   }
@@ -158,9 +175,24 @@
     if (typeof source === "string") {
       return async function readHttpRange(offset, length) {
         const end = offset + length - 1;
-        const res = await fetch(source, { headers: { Range: `bytes=${offset}-${end}` } });
-        if (!res.ok) throw new Error("HTTP Range falhou: " + res.status);
-        return new Uint8Array(await res.arrayBuffer());
+        const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+        const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 8000) : null;
+        try {
+          const res = await fetch(source, {
+            headers: { Range: `bytes=${offset}-${end}` },
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          if (!res.ok) throw new Error("HTTP Range falhou: " + res.status);
+          if (res.status !== 206) {
+            const cLen = Number(res.headers && res.headers.get && res.headers.get("content-length"));
+            if (!Number.isFinite(cLen) || cLen > Math.max(262144, length * 3)) {
+              throw new Error("Servidor ignorou HTTP 206 Range (status " + res.status + ").");
+            }
+          }
+          return new Uint8Array(await res.arrayBuffer());
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
       };
     }
     if (source && typeof source.readRange === "function") {
@@ -405,9 +437,52 @@
 
   function updateStatusBadge() {
     const el = document.getElementById("azPmtilesStatusBadge");
-    if (!el) return;
-    const list = Array.from(localRegistry.values());
-    el.textContent = list.length ? `Offline PMTiles: ${list[0].name} (Z${list[0].header.minZoom}-${list[0].header.maxZoom})` : "Nenhum .pmtiles offline";
+    const listBox = document.getElementById("azPmtilesListBox");
+    const list = Array.from(localRegistry.entries());
+    if (el) {
+      el.textContent = list.length
+        ? (list.length === 1
+            ? `Offline PMTiles: ${list[0][1].name} (Z${list[0][1].header.minZoom}-${list[0][1].header.maxZoom})`
+            : `Offline PMTiles: ${list.length} arquivos regionais carregados`)
+        : "Nenhum .pmtiles offline";
+    }
+    if (listBox) {
+      if (!list.length) {
+        listBox.innerHTML = '<div class="text-[11px] font-mono text-gray-400">Nenhum pacote regional (.pmtiles) importado.</div>';
+      } else {
+        listBox.innerHTML = list.map(function (pair) {
+          const id = pair[0];
+          const arch = pair[1];
+          const typ = arch.header.tileType === 1 ? "Vetor MVT" : "Raster";
+          return '<div class="flex items-center justify-between gap-2 bg-pmmg-card border border-pmmg-border rounded-xl px-3 py-2 text-[11px] font-mono">'
+            + '<div class="min-w-0 truncate"><strong class="text-pmmg-khaki">' + String(arch.name).replace(/</g, "&lt;") + '</strong>'
+            + '<span class="block text-[10px] text-gray-400">' + typ + ' • Z' + arch.header.minZoom + '-Z' + arch.header.maxZoom + '</span></div>'
+            + '<button type="button" data-remove-pmtiles="' + String(id).replace(/"/g, "") + '" class="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-pmmg-black border border-red-500/45 text-red-400 text-[10px] font-bold uppercase shrink-0">Remover</button>'
+            + '</div>';
+        }).join("");
+        listBox.querySelectorAll("[data-remove-pmtiles]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            removeArchive(btn.getAttribute("data-remove-pmtiles"));
+          });
+        });
+      }
+    }
+  }
+
+  async function removeArchive(id) {
+    if (!id) return false;
+    localRegistry.delete(id);
+    try {
+      const db = await openIdb();
+      await new Promise(function (resolve) {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    } catch (_) {}
+    updateStatusBadge();
+    return true;
   }
 
   function bindUi() {
@@ -465,15 +540,18 @@
   }
 
   global.AzPmtiles = {
-    version: "3.0.1",
+    version: "3.0.2",
     zxyToTileId: zxyToTileId,
     parseHeader: parseHeader,
     parseDirectory: parseDirectory,
     findTileEntry: findTileEntry,
     openArchive: openArchive,
     importLocalFile: importLocalFile,
+    removeArchive: removeArchive,
+    clearSavedArchives: clearSavedArchives,
     registerMapLibreProtocol: registerMapLibreProtocol,
     applyArchiveToMap: applyArchiveToMap,
+    updateStatusBadge: updateStatusBadge,
     listLoaded: function () { return Array.from(localRegistry.keys()); }
   };
 

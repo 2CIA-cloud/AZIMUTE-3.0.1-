@@ -98,6 +98,21 @@
   let lastFix = null;
   let gpsRunning = false;
   let gpsFixSeq = 0;
+  let nativeWatchActive = false;
+  let lastNativeFixAtMs = 0;
+  let runtimeKalmanFilter = null;
+
+  function getRuntimeKalman() {
+    if (runtimeKalmanFilter) return runtimeKalmanFilter;
+    if (global.AzGpsFilter && typeof global.AzGpsFilter.createStationaryKalmanFilter === "function") {
+      runtimeKalmanFilter = global.AzGpsFilter.createStationaryKalmanFilter({
+        minMoveM: 5.0,
+        minSpeedKmh: 1.2,
+        highAccGateM: 20.0
+      });
+    }
+    return runtimeKalmanFilter;
+  }
 
   function normalizeFix(coords, sourceTag) {
     if (!coords) return null;
@@ -110,6 +125,8 @@
     const heading = typeof coords.heading === "number" && !Number.isNaN(coords.heading) ? coords.heading : null;
     return {
       seq: ++gpsFixSeq,
+      rawLat: lat,
+      rawLng: lng,
       latitude: lat,
       longitude: lng,
       lat: lat,
@@ -119,18 +136,71 @@
       speed: speed,
       heading: heading,
       source: sourceTag || "browser",
+      filtered: false,
+      moved: true,
+      stationaryLocked: false,
+      suppressCourse: false,
+      rejectedSpike: false,
       ts: (typeof coords.timestamp === "number" && Number.isFinite(coords.timestamp) && coords.timestamp > 0) ? coords.timestamp : Date.now()
     };
   }
 
   function handleFix(coords, sourceTag) {
-    const fix = normalizeFix(coords, sourceTag);
+    const src = sourceTag || "browser";
+    if (src === "capacitor-native") {
+      nativeWatchActive = true;
+      lastNativeFixAtMs = Date.now();
+      if (gpsWatchId !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+        try { navigator.geolocation.clearWatch(gpsWatchId); } catch (_) {}
+        gpsWatchId = null;
+      }
+    } else if (src === "watchPosition" && nativeWatchActive && (Date.now() - lastNativeFixAtMs < 15000)) {
+      return lastFix;
+    }
+
+    const fix = normalizeFix(coords, src);
     if (!fix) return null;
+
+    const kf = getRuntimeKalman();
+    if (kf) {
+      const filt = kf.processFix({
+        lat: fix.rawLat,
+        lon: fix.rawLng,
+        accuracy: fix.accuracy,
+        speed: fix.speed,
+        heading: fix.heading,
+        altitude: fix.altitude,
+        ts: fix.ts,
+        force: Boolean(coords && coords.force)
+      });
+      if (filt) {
+        fix.filtered = true;
+        fix.latitude = filt.lat;
+        fix.longitude = filt.lon;
+        fix.lat = filt.lat;
+        fix.lng = filt.lon;
+        fix.moved = Boolean(filt.moved);
+        fix.stationaryLocked = Boolean(filt.stationaryLocked);
+        fix.suppressCourse = Boolean(filt.suppressCourse);
+        fix.rejectedSpike = Boolean(filt.rejectedSpike);
+        if (filt.rejectedSpike && lastFix) {
+          return lastFix;
+        }
+      }
+    }
+
     lastFix = fix;
     global.azimuteCurrentGps = {
       seq: fix.seq,
       lat: fix.lat,
       lng: fix.lng,
+      rawLat: fix.rawLat,
+      rawLng: fix.rawLng,
+      filtered: fix.filtered,
+      moved: fix.moved,
+      stationaryLocked: fix.stationaryLocked,
+      suppressCourse: fix.suppressCourse,
+      rejectedSpike: fix.rejectedSpike,
       accuracy: fix.accuracy,
       altitude: fix.altitude,
       speed: fix.speed,
@@ -140,6 +210,14 @@
     };
     emit("gps:fix", fix);
     return fix;
+  }
+
+  function setNativeWatchActive(active) {
+    nativeWatchActive = Boolean(active);
+    if (nativeWatchActive && gpsWatchId !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      try { navigator.geolocation.clearWatch(gpsWatchId); } catch (_) {}
+      gpsWatchId = null;
+    }
   }
 
   function scheduleGpsRetry() {
@@ -152,6 +230,9 @@
 
   function startGps(forceRestart) {
     gpsRunning = true;
+    if (nativeWatchActive && (Date.now() - lastNativeFixAtMs < 15000)) {
+      return true;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       emit("gps:unavailable", { reason: "Geolocation API unsupported" });
       return false;
@@ -302,7 +383,7 @@
   }
   if (typeof global.addEventListener === "function") {
     global.addEventListener("online", function () {
-      if (gpsRunning) startGps(true);
+      if (gpsRunning) requestImmediateFix();
     });
   }
 
@@ -347,6 +428,8 @@
       stop: stopGps,
       requestImmediateFix: requestImmediateFix,
       pushExternalFix: function (coords, src) { return handleFix(coords, src || "external"); },
+      setNativeWatchActive: setNativeWatchActive,
+      resetFilter: function () { if (runtimeKalmanFilter && typeof runtimeKalmanFilter.reset === "function") runtimeKalmanFilter.reset(); },
       getLastFix: function () { return lastFix ? Object.assign({}, lastFix) : null; },
       subscribe: function (fn) {
         if (lastFix) {

@@ -1,6 +1,6 @@
             <div class="flex items-center justify-between gap-2 px-1">
                 <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH / Saúde</span>
-                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="px-4 py-2 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-white border-2 border-red-500 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
+                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-white border-2 border-red-500 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
                     <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500 shrink-0">
                         <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                     </svg>
@@ -10,7 +10,7 @@
 
             <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->
             <div id="saudeEmergencyPhonesBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <a href="tel:192" class="bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-red-500/80 flex items-center justify-between gap-3 shadow-md transition-all group">
+                <a href="tel:192" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-red-500/80 flex items-center justify-between gap-3 shadow-md transition-all group">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="p-2 rounded-lg bg-[#0D0D0D] text-red-400 border border-red-500/40 shrink-0">
                             <i data-lucide="phone-call" class="w-4 h-4"></i>
@@ -24,16 +24,16 @@
                     </span>
                 </a>
 
-                <a href="tel:193" class="bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-amber-500/80 flex items-center justify-between gap-3 shadow-md transition-all group">
+                <a href="tel:193" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-pmmg-gold flex items-center justify-between gap-3 shadow-md transition-all group">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-amber-400 border border-amber-500/40 shrink-0">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-pmmg-khaki border border-pmmg-gold/50 shrink-0">
                             <i data-lucide="phone-call" class="w-4 h-4"></i>
                         </div>
                         <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white group-hover:text-pmmg-khaki truncate">
                             LIGAR BOMBEIROS — 193
                         </span>
                     </div>
-                    <span class="text-[11px] font-mono font-extrabold text-amber-400 bg-[#0D0D0D] px-2.5 py-1 rounded border border-amber-500/40 shrink-0">
+                    <span class="text-[11px] font-mono font-extrabold text-pmmg-khaki bg-[#0D0D0D] px-2.5 py-1 rounded border border-pmmg-gold/50 shrink-0">
                         193
                     </span>
                 </a>
@@ -100,14 +100,17 @@
                                 </p>
                             </div>
 
-                            <div class="flex items-center gap-2.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-pmmg-border">
-                                <a id="saudeIndicatedPhoneBtn" href="tel:03132399200" class="px-3.5 py-2.5 bg-[#161616] hover:bg-pmmg-border text-gray-200 border border-pmmg-border rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all" title="Ligar para o Hospital Indicado">
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-pmmg-border">
+                                <a id="saudeIndicatedPhoneBtn" href="tel:03132399200" class="min-h-[44px] px-3.5 py-2.5 bg-[#161616] hover:bg-pmmg-border text-gray-200 border border-pmmg-border rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all" title="Ligar para o Hospital Indicado">
                                     <i data-lucide="phone" class="w-4 h-4 text-pmmg-khaki"></i>
                                     <span id="saudeIndicatedPhoneText">(31) 3239-9200</span>
                                 </a>
-                                <a id="saudeIndicatedRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-pmmg-khaki border-2 border-[#C5A869] font-extrabold rounded-xl text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all">
+                                <a id="saudeIndicatedRouteBtn" href="#" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-pmmg-khaki border-2 border-[#C5A869] font-extrabold rounded-xl text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all">
                                     <i data-lucide="navigation" class="w-4 h-4 text-pmmg-gold"></i>
-                                    <span>ROTA</span>
+                                    <span>ROTA INTERNA</span>
+                                </a>
+                                <a id="saudeIndicatedExtRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-3 py-2.5 bg-[#0D0D0D] hover:bg-pmmg-border text-gray-300 border border-pmmg-border rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all" title="Abrir rota externa">
+                                    <span>Maps Ext.</span>
                                 </a>
                             </div>
                         </div>
@@ -273,58 +276,58 @@
                         </button>
 
                         <!-- 2. Vias Aéreas -->
-                        <button type="button" onclick="openOfflineAphProtocol('vias_aereas')" class="bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-sky-500/50 border-l-4 border-l-sky-400 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
+                        <button type="button" onclick="openOfflineAphProtocol('vias_aereas')" class="min-h-[44px] bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-pmmg-gold/50 border-l-4 border-l-pmmg-gold text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-sky-950 text-sky-400 border border-sky-500/40 group-hover:bg-sky-500 group-hover:text-pmmg-black transition-colors shrink-0">
+                                <div class="p-2.5 rounded-xl bg-pmmg-black text-pmmg-khaki border border-pmmg-gold/40 group-hover:bg-pmmg-khaki group-hover:text-pmmg-black transition-colors shrink-0">
                                     <i data-lucide="wind" class="w-5 h-5"></i>
                                 </div>
                                 <strong class="text-sm sm:text-base font-extrabold text-white block truncate">2. Vias Aéreas</strong>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-sky-400 shrink-0"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki shrink-0"></i>
                         </button>
 
                         <!-- 3. Queimaduras -->
-                        <button type="button" onclick="openOfflineAphProtocol('queimaduras')" class="bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-orange-500/50 border-l-4 border-l-orange-500 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
+                        <button type="button" onclick="openOfflineAphProtocol('queimaduras')" class="min-h-[44px] bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-pmmg-gold/50 border-l-4 border-l-pmmg-gold text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-orange-950 text-orange-400 border border-orange-500/40 group-hover:bg-orange-500 group-hover:text-pmmg-black transition-colors shrink-0">
+                                <div class="p-2.5 rounded-xl bg-pmmg-black text-pmmg-khaki border border-pmmg-gold/40 group-hover:bg-pmmg-khaki group-hover:text-pmmg-black transition-colors shrink-0">
                                     <i data-lucide="flame" class="w-5 h-5"></i>
                                 </div>
                                 <strong class="text-sm sm:text-base font-extrabold text-white block truncate">3. Queimaduras</strong>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-orange-400 shrink-0"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki shrink-0"></i>
                         </button>
 
                         <!-- 4. RCP -->
-                        <button type="button" onclick="openOfflineAphProtocol('rcp')" class="bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-rose-500/50 border-l-4 border-l-rose-500 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
+                        <button type="button" onclick="openOfflineAphProtocol('rcp')" class="min-h-[44px] bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-red-500/50 border-l-4 border-l-red-500 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-rose-950 text-rose-400 border border-rose-500/40 group-hover:bg-rose-600 group-hover:text-white transition-colors shrink-0">
+                                <div class="p-2.5 rounded-xl bg-red-950 text-red-400 border border-red-500/40 group-hover:bg-red-600 group-hover:text-white transition-colors shrink-0">
                                     <i data-lucide="heart-pulse" class="w-5 h-5"></i>
                                 </div>
                                 <strong class="text-sm sm:text-base font-extrabold text-white block truncate">4. RCP</strong>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-rose-400 shrink-0"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-red-400 shrink-0"></i>
                         </button>
 
                         <!-- 5. Desengasgamento (OVACE) -->
-                        <button type="button" onclick="openOfflineAphProtocol('ovace')" class="bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-amber-500/50 border-l-4 border-l-amber-400 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
+                        <button type="button" onclick="openOfflineAphProtocol('ovace')" class="min-h-[44px] bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-pmmg-gold/50 border-l-4 border-l-pmmg-gold text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-amber-950 text-amber-300 border border-amber-500/40 group-hover:bg-amber-400 group-hover:text-pmmg-black transition-colors shrink-0">
+                                <div class="p-2.5 rounded-xl bg-pmmg-black text-pmmg-khaki border border-pmmg-gold/40 group-hover:bg-pmmg-khaki group-hover:text-pmmg-black transition-colors shrink-0">
                                     <i data-lucide="life-buoy" class="w-5 h-5"></i>
                                 </div>
                                 <strong class="text-sm sm:text-base font-extrabold text-white block truncate">5. Desengasgamento (OVACE)</strong>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-amber-300 shrink-0"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki shrink-0"></i>
                         </button>
 
                         <!-- 6. Gestantes / Parto de Emergência -->
-                        <button type="button" onclick="openOfflineAphProtocol('parto')" class="bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-emerald-500/50 border-l-4 border-l-emerald-400 text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
+                        <button type="button" onclick="openOfflineAphProtocol('parto')" class="min-h-[44px] bg-pmmg-dark hover:bg-pmmg-cardHover active:scale-[0.99] p-4 rounded-xl border border-pmmg-gold/50 border-l-4 border-l-pmmg-gold text-left flex items-center justify-between gap-3 shadow-md transition-all group cursor-pointer">
                             <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-emerald-950 text-emerald-400 border border-emerald-500/40 group-hover:bg-emerald-500 group-hover:text-pmmg-black transition-colors shrink-0">
+                                <div class="p-2.5 rounded-xl bg-pmmg-black text-pmmg-khaki border border-pmmg-gold/40 group-hover:bg-pmmg-khaki group-hover:text-pmmg-black transition-colors shrink-0">
                                     <i data-lucide="baby" class="w-5 h-5"></i>
                                 </div>
                                 <strong class="text-sm sm:text-base font-extrabold text-white block truncate">6. Gestantes / Parto de Emergência</strong>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-emerald-400 shrink-0"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki shrink-0"></i>
                         </button>
                     </div>
                 </div>
@@ -349,19 +352,23 @@
 
                 <!-- Conteúdo interno do Metrônomo de RCP (Oculto por padrão até o militar clicar para utilizar) -->
                 <div id="rcpMetronomeExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-4">
+                    <div class="flex items-center justify-between gap-2 bg-pmmg-black border border-pmmg-border rounded-xl px-3 py-2">
+                        <span class="text-[11px] font-mono text-gray-300">Áudio de compressões e ciclo 2 min:</span>
+                        <button type="button" id="btnToggleRcpAudioMute" onclick="azToggleRcpAudioMute && azToggleRcpAudioMute()" class="min-h-[44px] px-3 py-2 rounded-lg bg-pmmg-dark border border-pmmg-gold/60 text-pmmg-khaki font-mono text-[11px] font-extrabold uppercase cursor-pointer">SOM APH: ATIVO</button>
+                    </div>
                     <!-- Grade Dupla: Metrônomo 1 (RCP Adulto) e Metrônomo 2 (RCP Pediátrico / Neonatal) -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
 
                         <!-- ================= METRÔNOMO 1: RCP ADULTO ================= -->
-                        <div id="rcpMetroCard-adult" class="bg-pmmg-dark p-4 rounded-2xl border-2 border-rose-500/50 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden">
+                        <div id="rcpMetroCard-adult" class="bg-pmmg-dark p-4 rounded-2xl border-2 border-red-500/60 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden">
                             <!-- Topo do Card Adulto -->
                             <div class="flex items-start justify-between gap-2 border-b border-pmmg-border pb-3">
                                 <div>
                                     <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider bg-rose-600 text-white px-2.5 py-0.5 rounded shadow">
+                                        <span class="text-[10px] font-extrabold uppercase tracking-wider bg-red-700 text-white px-2.5 py-0.5 rounded shadow">
                                             Metrônomo 1 • RCP Adulto
                                         </span>
-                                        <span class="text-[10px] font-mono font-extrabold text-rose-300 bg-rose-950/90 px-2 py-0.5 rounded border border-rose-500/40">
+                                        <span class="text-[10px] font-mono font-extrabold text-red-300 bg-pmmg-black px-2 py-0.5 rounded border border-red-500/50">
                                             30:2
                                         </span>
                                     </div>
@@ -372,8 +379,8 @@
 
                                 <!-- Indicador Luminoso de Pulso Sincronizado -->
                                 <div class="flex flex-col items-center shrink-0">
-                                    <div id="rcpPulseOrb-adult" class="w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-rose-500/50 flex flex-col items-center justify-center transition-all duration-75 shadow-inner">
-                                        <i data-lucide="heart-pulse" class="w-5 h-5 text-rose-400"></i>
+                                    <div id="rcpPulseOrb-adult" class="w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-red-500/60 flex flex-col items-center justify-center transition-all duration-75 shadow-inner">
+                                        <i data-lucide="heart-pulse" class="w-5 h-5 text-red-400"></i>
                                         <span id="rcpBeatCounter-adult" class="text-[10px] font-mono font-extrabold text-gray-300 leading-none mt-0.5">0/30</span>
                                     </div>
                                     <span class="text-[9px] font-mono uppercase text-gray-400 mt-1">Pulso Visual</span>
@@ -385,7 +392,7 @@
                                 <div id="rcpVisualFlashBox-adult" class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex flex-col justify-between transition-all duration-75">
                                     <span class="text-[10px] font-bold uppercase text-gray-400 block">Cadência / Batida</span>
                                     <div class="flex items-baseline justify-between mt-1">
-                                        <strong id="rcpBpmReadout-adult" class="text-2xl font-mono font-extrabold text-white">110 <span class="text-xs font-normal text-rose-400">BPM</span></strong>
+                                        <strong id="rcpBpmReadout-adult" class="text-2xl font-mono font-extrabold text-white">110 <span class="text-xs font-normal text-red-400">BPM</span></strong>
                                         <span id="rcpStateLabel-adult" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
                                     </div>
                                 </div>
@@ -395,49 +402,49 @@
                                         <span class="text-[10px] font-bold uppercase text-pmmg-gold block">Ciclo 2 Minutos</span>
                                         <span id="rcpCycleCount-adult" class="text-[10px] font-mono font-extrabold text-pmmg-khaki">Ciclo #1</span>
                                     </div>
-                                    <div class="flex items-baseline justify-between mt-1">
+                                    <div class="flex items-center justify-between gap-2 mt-1">
                                         <strong id="rcpTimerDisplay-adult" class="text-2xl font-mono font-extrabold text-pmmg-gold">02:00</strong>
-                                        <button type="button" onclick="triggerRcpReevaluationAlert('adult')" class="text-[9px] font-mono text-gray-400 hover:text-white underline" title="Testar som e alerta visual de 2 minutos">
-                                            Testar Alerta
+                                        <button type="button" onclick="triggerRcpReevaluationAlert('adult')" class="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-pmmg-dark border border-pmmg-border text-[10px] font-mono text-gray-300 hover:text-white" title="Testar som e alerta visual de 2 minutos">
+                                            Testar
                                         </button>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Alerta Visual de Fechamento de Ciclo de 2 Minutos -->
-                            <div id="rcpCycleAlertBanner-adult" class="hidden bg-amber-950/95 border-2 border-amber-400 rounded-xl p-3 text-center space-y-1.5 animate-pulse shadow-[0_0_20px_rgba(251,191,36,0.45)]">
-                                <div class="text-xs sm:text-sm font-extrabold text-amber-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
+                            <div id="rcpCycleAlertBanner-adult" class="hidden bg-pmmg-black border-2 border-red-500 rounded-xl p-3 text-center space-y-2 shadow-[0_0_20px_rgba(239,68,68,0.45)]">
+                                <div class="text-xs sm:text-sm font-extrabold text-red-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
                                     <span>CICLO DE 2 MINUTOS CONCLUÍDO</span>
                                 </div>
-                                <button type="button" onclick="acknowledgeRcpAlert('adult')" class="px-3 py-1 bg-amber-400 hover:bg-amber-300 text-pmmg-black font-extrabold rounded-lg text-[11px] uppercase">
+                                <button type="button" onclick="acknowledgeRcpAlert('adult')" class="min-h-[44px] px-4 py-2 bg-pmmg-khaki text-pmmg-black font-extrabold rounded-lg text-xs uppercase">
                                     Confirmar / Continuar
                                 </button>
                             </div>
 
                             <!-- Controle de Ajuste de BPM (100 a 120 BPM, Padrão 110 BPM) -->
-                            <div class="bg-pmmg-card/80 p-3 rounded-xl border border-pmmg-border space-y-2">
-                                <div class="flex items-center justify-between text-xs">
+                            <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <span class="font-bold text-gray-300 uppercase text-[10px]">Frequência (100 a 120 BPM):</span>
-                                    <div class="flex items-center gap-1">
-                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 100)" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">100</button>
-                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 110)" class="px-2 py-0.5 rounded bg-rose-950 text-[10px] font-mono font-extrabold text-rose-300 border border-rose-500/40">110 (Padrão)</button>
-                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 120)" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">120</button>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 100)" class="min-h-[44px] min-w-[44px] px-2.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">100</button>
+                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 110)" class="min-h-[44px] px-3 rounded bg-pmmg-dark text-[10px] font-mono font-extrabold text-pmmg-khaki border border-pmmg-gold/60">110 (Padrão)</button>
+                                        <button type="button" onclick="setRcpMetronomeBpm('adult', 120)" class="min-h-[44px] min-w-[44px] px-2.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">120</button>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2.5">
-                                    <button type="button" onclick="stepRcpMetronomeBpm('adult', -2)" class="w-8 h-8 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">-2</button>
-                                    <input type="range" id="rcpBpmSlider-adult" min="100" max="120" step="1" value="110" oninput="setRcpMetronomeBpm('adult', this.value)" class="w-full accent-rose-500 cursor-pointer h-2 bg-pmmg-black rounded-lg">
-                                    <button type="button" onclick="stepRcpMetronomeBpm('adult', 2)" class="w-8 h-8 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">+2</button>
+                                    <button type="button" onclick="stepRcpMetronomeBpm('adult', -2)" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">-2</button>
+                                    <input type="range" id="rcpBpmSlider-adult" min="100" max="120" step="1" value="110" oninput="setRcpMetronomeBpm('adult', this.value)" class="w-full accent-[#C5A869] cursor-pointer min-h-[44px] bg-pmmg-black rounded-lg">
+                                    <button type="button" onclick="stepRcpMetronomeBpm('adult', 2)" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">+2</button>
                                 </div>
                             </div>
 
                             <!-- Botões Iniciar / Parar e Reiniciar -->
                             <div class="grid grid-cols-3 gap-2.5 pt-1">
-                                <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
+                                <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
                                     <i data-lucide="play" id="iconToggleMetro-adult" class="w-4 h-4"></i>
                                     <span id="txtToggleMetro-adult">INICIAR METRÔNOMO ADULTO</span>
                                 </button>
-                                <button type="button" onclick="resetRcpMetronome('adult')" class="py-3 px-3 bg-pmmg-card hover:bg-pmmg-border active:scale-95 text-gray-200 border border-pmmg-border font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer" title="Zerar cronômetro de 2 minutos e contador">
+                                <button type="button" onclick="resetRcpMetronome('adult')" class="min-h-[44px] py-3 px-3 bg-pmmg-card hover:bg-pmmg-border active:scale-95 text-gray-200 border border-pmmg-border font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer" title="Zerar cronômetro de 2 minutos e contador">
                                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                                     <span>Zerar</span>
                                 </button>
@@ -445,7 +452,7 @@
                         </div>
 
                         <!-- ================= METRÔNOMO 2: RCP PEDIÁTRICO / NEONATAL ================= -->
-                        <div id="rcpMetroCard-pediatric" class="bg-pmmg-dark p-4 rounded-2xl border-2 border-sky-500/50 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden">
+                        <div id="rcpMetroCard-pediatric" class="bg-pmmg-dark p-4 rounded-2xl border-2 border-pmmg-gold/60 flex flex-col justify-between space-y-4 transition-all duration-100 relative overflow-hidden">
                             <!-- Topo do Card Pediátrico / Neonatal -->
                             <div class="flex items-start justify-between gap-2 border-b border-pmmg-border pb-3">
                                 <div>
@@ -453,19 +460,19 @@
                                         <span class="text-[10px] font-extrabold uppercase tracking-wider bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/60 px-2.5 py-0.5 rounded shadow">
                                             Metrônomo 2 • RCP Pediátrico / Neonatal
                                         </span>
-                                        <span id="rcpPedRatioBadge" class="text-[10px] font-mono font-extrabold text-sky-300 bg-sky-950/90 px-2 py-0.5 rounded border border-sky-500/40">
+                                        <span id="rcpPedRatioBadge" class="text-[10px] font-mono font-extrabold text-pmmg-khaki bg-pmmg-black px-2 py-0.5 rounded border border-pmmg-gold/50">
                                             15:2 ou 30:2
                                         </span>
                                     </div>
                                     <h4 class="text-lg sm:text-xl font-extrabold text-white mt-1.5 leading-tight">
                                         Compressões — Pediátrico / Neonatal
                                     </h4>
-                                    <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                    <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                                         <span class="text-[10px] text-gray-400 font-bold uppercase">Ciclo:</span>
-                                        <button type="button" id="btnPedRatio15" onclick="setPediatricCycleRatio(15)" class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/60 border border-sky-400">
+                                        <button type="button" id="btnPedRatio15" onclick="setPediatricCycleRatio(15)" class="min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold">
                                             15:2
                                         </button>
-                                        <button type="button" id="btnPedRatio30" onclick="setPediatricCycleRatio(30)" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white">
+                                        <button type="button" id="btnPedRatio30" onclick="setPediatricCycleRatio(30)" class="min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white">
                                             30:2
                                         </button>
                                     </div>
@@ -473,8 +480,8 @@
 
                                 <!-- Indicador Luminoso de Pulso Sincronizado -->
                                 <div class="flex flex-col items-center shrink-0">
-                                    <div id="rcpPulseOrb-pediatric" class="w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-sky-500/50 flex flex-col items-center justify-center transition-all duration-75 shadow-inner">
-                                        <i data-lucide="baby" class="w-5 h-5 text-sky-400"></i>
+                                    <div id="rcpPulseOrb-pediatric" class="w-12 h-12 rounded-2xl bg-pmmg-card border-2 border-pmmg-gold/60 flex flex-col items-center justify-center transition-all duration-75 shadow-inner">
+                                        <i data-lucide="baby" class="w-5 h-5 text-pmmg-khaki"></i>
                                         <span id="rcpBeatCounter-pediatric" class="text-[10px] font-mono font-extrabold text-gray-300 leading-none mt-0.5">0/15</span>
                                     </div>
                                     <span class="text-[9px] font-mono uppercase text-gray-400 mt-1">Pulso Visual</span>
@@ -486,7 +493,7 @@
                                 <div id="rcpVisualFlashBox-pediatric" class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex flex-col justify-between transition-all duration-75">
                                     <span class="text-[10px] font-bold uppercase text-gray-400 block">Cadência / Batida</span>
                                     <div class="flex items-baseline justify-between mt-1">
-                                        <strong id="rcpBpmReadout-pediatric" class="text-2xl font-mono font-extrabold text-white">110 <span class="text-xs font-normal text-sky-400">BPM</span></strong>
+                                        <strong id="rcpBpmReadout-pediatric" class="text-2xl font-mono font-extrabold text-white">110 <span class="text-xs font-normal text-pmmg-khaki">BPM</span></strong>
                                         <span id="rcpStateLabel-pediatric" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
                                     </div>
                                 </div>
@@ -496,49 +503,49 @@
                                         <span class="text-[10px] font-bold uppercase text-pmmg-gold block">Ciclo 2 Minutos</span>
                                         <span id="rcpCycleCount-pediatric" class="text-[10px] font-mono font-extrabold text-pmmg-khaki">Ciclo #1</span>
                                     </div>
-                                    <div class="flex items-baseline justify-between mt-1">
+                                    <div class="flex items-center justify-between gap-2 mt-1">
                                         <strong id="rcpTimerDisplay-pediatric" class="text-2xl font-mono font-extrabold text-pmmg-gold">02:00</strong>
-                                        <button type="button" onclick="triggerRcpReevaluationAlert('pediatric')" class="text-[9px] font-mono text-gray-400 hover:text-white underline" title="Testar som e alerta visual de 2 minutos">
-                                            Testar Alerta
+                                        <button type="button" onclick="triggerRcpReevaluationAlert('pediatric')" class="min-h-[44px] min-w-[44px] px-2.5 rounded-lg bg-pmmg-dark border border-pmmg-border text-[10px] font-mono text-gray-300 hover:text-white" title="Testar som e alerta visual de 2 minutos">
+                                            Testar
                                         </button>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Alerta Visual de Fechamento de Ciclo de 2 Minutos -->
-                            <div id="rcpCycleAlertBanner-pediatric" class="hidden bg-amber-950/95 border-2 border-amber-400 rounded-xl p-3 text-center space-y-1.5 animate-pulse shadow-[0_0_20px_rgba(251,191,36,0.45)]">
-                                <div class="text-xs sm:text-sm font-extrabold text-amber-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
+                            <div id="rcpCycleAlertBanner-pediatric" class="hidden bg-pmmg-black border-2 border-red-500 rounded-xl p-3 text-center space-y-2 shadow-[0_0_20px_rgba(239,68,68,0.45)]">
+                                <div class="text-xs sm:text-sm font-extrabold text-red-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
                                     <span>CICLO DE 2 MINUTOS CONCLUÍDO</span>
                                 </div>
-                                <button type="button" onclick="acknowledgeRcpAlert('pediatric')" class="px-3 py-1 bg-amber-400 hover:bg-amber-300 text-pmmg-black font-extrabold rounded-lg text-[11px] uppercase">
+                                <button type="button" onclick="acknowledgeRcpAlert('pediatric')" class="min-h-[44px] px-4 py-2 bg-pmmg-khaki text-pmmg-black font-extrabold rounded-lg text-xs uppercase">
                                     Confirmar / Continuar
                                 </button>
                             </div>
 
                             <!-- Controle de Ajuste de BPM (100 a 120 BPM, Padrão 110 BPM) -->
-                            <div class="bg-pmmg-card/80 p-3 rounded-xl border border-pmmg-border space-y-2">
-                                <div class="flex items-center justify-between text-xs">
+                            <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                                     <span class="font-bold text-gray-300 uppercase text-[10px]">Frequência (100 a 120 BPM):</span>
-                                    <div class="flex items-center gap-1">
-                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 100)" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">100</button>
-                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 110)" class="px-2 py-0.5 rounded bg-sky-950 text-[10px] font-mono font-extrabold text-sky-300 border border-sky-500/40">110 (Padrão)</button>
-                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 120)" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">120</button>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 100)" class="min-h-[44px] min-w-[44px] px-2.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">100</button>
+                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 110)" class="min-h-[44px] px-3 rounded bg-pmmg-dark text-[10px] font-mono font-extrabold text-pmmg-khaki border border-pmmg-gold/60">110 (Padrão)</button>
+                                        <button type="button" onclick="setRcpMetronomeBpm('pediatric', 120)" class="min-h-[44px] min-w-[44px] px-2.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-[10px] font-mono font-bold text-gray-300 border border-pmmg-border">120</button>
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-2.5">
-                                    <button type="button" onclick="stepRcpMetronomeBpm('pediatric', -2)" class="w-8 h-8 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">-2</button>
-                                    <input type="range" id="rcpBpmSlider-pediatric" min="100" max="120" step="1" value="110" oninput="setRcpMetronomeBpm('pediatric', this.value)" class="w-full accent-sky-400 cursor-pointer h-2 bg-pmmg-black rounded-lg">
-                                    <button type="button" onclick="stepRcpMetronomeBpm('pediatric', 2)" class="w-8 h-8 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">+2</button>
+                                    <button type="button" onclick="stepRcpMetronomeBpm('pediatric', -2)" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">-2</button>
+                                    <input type="range" id="rcpBpmSlider-pediatric" min="100" max="120" step="1" value="110" oninput="setRcpMetronomeBpm('pediatric', this.value)" class="w-full accent-[#C5A869] cursor-pointer min-h-[44px] bg-pmmg-black rounded-lg">
+                                    <button type="button" onclick="stepRcpMetronomeBpm('pediatric', 2)" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-white font-mono font-extrabold border border-pmmg-border flex items-center justify-center shrink-0">+2</button>
                                 </div>
                             </div>
 
                             <!-- Botões Iniciar / Parar e Reiniciar -->
                             <div class="grid grid-cols-3 gap-2.5 pt-1">
-                                <button type="button" id="btnToggleMetro-pediatric" onclick="toggleRcpMetronome('pediatric')" class="col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
+                                <button type="button" id="btnToggleMetro-pediatric" onclick="toggleRcpMetronome('pediatric')" class="min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
                                     <i data-lucide="play" id="iconToggleMetro-pediatric" class="w-4 h-4"></i>
                                     <span id="txtToggleMetro-pediatric">INICIAR METRÔNOMO PEDIÁTRICO</span>
                                 </button>
-                                <button type="button" onclick="resetRcpMetronome('pediatric')" class="py-3 px-3 bg-pmmg-card hover:bg-pmmg-border active:scale-95 text-gray-200 border border-pmmg-border font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer" title="Zerar cronômetro de 2 minutos e contador">
+                                <button type="button" onclick="resetRcpMetronome('pediatric')" class="min-h-[44px] py-3 px-3 bg-pmmg-card hover:bg-pmmg-border active:scale-95 text-gray-200 border border-pmmg-border font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer" title="Zerar cronômetro de 2 minutos e contador">
                                     <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
                                     <span>Zerar</span>
                                 </button>
@@ -584,11 +591,11 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <a id="btnOpenNotebookLmAph" href="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-gold border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all">
+                            <a id="btnOpenNotebookLmAph" href="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-4 py-2.5 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-gold border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all">
                                 <i data-lucide="external-link" class="w-4 h-4"></i>
                                 <span>Acessar Assistente IA</span>
                             </a>
-                            <button type="button" onclick="toggleConfigNotebookLmUrl()" class="p-2.5 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border rounded-xl text-xs font-bold transition-colors cursor-pointer" title="Configurar / Colar Link do Caderno NotebookLM de APH">
+                            <button type="button" onclick="toggleConfigNotebookLmUrl()" class="min-h-[44px] min-w-[44px] p-2.5 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-center" title="Configurar / Colar Link do Caderno NotebookLM de APH">
                                 <i data-lucide="settings" class="w-4 h-4"></i>
                             </button>
                         </div>
@@ -600,8 +607,8 @@
                             Link do Caderno NotebookLM de APH (Salvo no Aparelho):
                         </label>
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="url" id="inputNotebookLmAphUrl" value="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" placeholder="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" class="flex-1 px-3 py-2 bg-pmmg-dark text-xs text-white rounded-lg border border-pmmg-border focus:outline-none focus:border-pmmg-gold font-mono">
-                            <button type="button" onclick="saveNotebookLmAphUrl()" class="px-4 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-lg text-xs uppercase shrink-0 cursor-pointer">
+                            <input type="url" id="inputNotebookLmAphUrl" value="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" placeholder="https://notebook.google.com/notebook/1a62ae4d-eed3-405b-bfb7-f3cdf3fd961e" class="min-h-[44px] flex-1 px-3 py-2 bg-pmmg-dark text-xs text-white rounded-lg border border-pmmg-border focus:outline-none focus:border-pmmg-gold font-mono">
+                            <button type="button" onclick="saveNotebookLmAphUrl()" class="min-h-[44px] px-4 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-lg text-xs uppercase shrink-0 cursor-pointer">
                                 Salvar Link
                             </button>
                         </div>
@@ -610,35 +617,35 @@
             </div>
 
             <!-- MODAL 100% OFFLINE DE INSTRUÇÕES OBJETIVAS DOS 6 PROTOCOLOS DE APH -->
-            <div id="offlineAphProtocolModal"class="hidden fixed inset-0 z-[100070] bg-black/85  flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto"onclick="if(event.target === this) closeOfflineAphProtocol()">
+            <div id="offlineAphProtocolModal" class="hidden fixed inset-0 z-[100070] bg-black flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeOfflineAphProtocol()">
                 <div class="bg-pmmg-dark border-2 border-red-500/80 rounded-2xl max-w-3xl w-full p-4 sm:p-6 space-y-4 shadow-2xl my-auto app-screen-animate max-h-[92vh] overflow-y-auto">
                     <!-- Cabeçalho do Protocolo -->
-                    <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark/95  z-10 pt-1">
+                    <div class="flex items-center justify-between border-b border-pmmg-border pb-3 gap-2 sticky top-0 bg-pmmg-dark z-10 pt-1">
                         <div class="flex items-center gap-2.5">
-                            <span id="aphModalBadge"class="px-2.5 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase bg-red-950 text-red-300 border border-red-500/50">
+                            <span id="aphModalBadge" class="px-2.5 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase bg-red-950 text-red-300 border border-red-500/50">
                                 PROTOCOLO APH OFFLINE
                             </span>
-                            <h4 id="aphModalTitle"class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">
+                            <h4 id="aphModalTitle" class="text-xl sm:text-2xl font-military text-white uppercase tracking-wider leading-none">
                                 Título do Protocolo
                             </h4>
                         </div>
-                        <button type="button"onclick="closeOfflineAphProtocol()"class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold shrink-0">
-                            Fechar 
+                        <button type="button" onclick="closeOfflineAphProtocol()" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold shrink-0">
+                            Fechar
                         </button>
                     </div>
 
                     <!-- Barra de Troca Rápida entre os 6 Protocolos dentro do Modal -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
-                        <button type="button"onclick="openOfflineAphProtocol('hemorragia')"id="aph-pill-hemorragia"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">1. Hemorragia</button>
-                        <button type="button"onclick="openOfflineAphProtocol('vias_aereas')"id="aph-pill-vias_aereas"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">2. Vias Aéreas</button>
-                        <button type="button"onclick="openOfflineAphProtocol('queimaduras')"id="aph-pill-queimaduras"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">3. Queimaduras</button>
-                        <button type="button"onclick="openOfflineAphProtocol('rcp')"id="aph-pill-rcp"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">4. RCP</button>
-                        <button type="button"onclick="openOfflineAphProtocol('ovace')"id="aph-pill-ovace"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">5. OVACE (Engasgo)</button>
-                        <button type="button"onclick="openOfflineAphProtocol('parto')"id="aph-pill-parto"class="px-2.5 py-1 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">6. Gestantes / Parto</button>
+                    <div class="flex items-center gap-2 overflow-x-auto pb-1 text-[11px]">
+                        <button type="button" onclick="openOfflineAphProtocol('hemorragia')" id="aph-pill-hemorragia" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">1. Hemorragia</button>
+                        <button type="button" onclick="openOfflineAphProtocol('vias_aereas')" id="aph-pill-vias_aereas" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">2. Vias Aéreas</button>
+                        <button type="button" onclick="openOfflineAphProtocol('queimaduras')" id="aph-pill-queimaduras" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">3. Queimaduras</button>
+                        <button type="button" onclick="openOfflineAphProtocol('rcp')" id="aph-pill-rcp" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">4. RCP</button>
+                        <button type="button" onclick="openOfflineAphProtocol('ovace')" id="aph-pill-ovace" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">5. OVACE (Engasgo)</button>
+                        <button type="button" onclick="openOfflineAphProtocol('parto')" id="aph-pill-parto" class="min-h-[44px] px-3 py-2 rounded-lg font-bold border border-pmmg-border bg-pmmg-card text-gray-300 shrink-0">6. Gestantes / Parto</button>
                     </div>
 
                     <!-- Corpo Dinâmico de Instruções Objetivas 100% Offline -->
-                    <div id="aphModalBody"class="space-y-3 text-xs sm:text-sm text-gray-200"></div>
+                    <div id="aphModalBody" class="space-y-3 text-xs sm:text-sm text-gray-200"></div>
 
                     <!-- Rodapé Limpo do Modal -->
                     <div class="pt-3 border-t border-pmmg-border flex items-center justify-between gap-2 text-[10px] text-gray-400 font-mono">

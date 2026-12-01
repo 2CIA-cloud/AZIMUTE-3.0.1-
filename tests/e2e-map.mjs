@@ -37,10 +37,12 @@ const mime = {
   '.webmanifest': 'application/manifest+json'
 };
 
+const http404s = [];
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   const filePath = path.join(wwwRoot, urlPath === '/' ? 'index.html' : urlPath);
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    if (urlPath !== '/favicon.ico') http404s.push(urlPath);
     res.writeHead(404);
     res.end('Not found');
     return;
@@ -487,7 +489,7 @@ try {
     const cryptoDec = await window.AzCrypto.decryptJson(cryptoCipher, 'PMMG01');
     const cryptoOk = cryptoCipher.startsWith('az1:') && cryptoDec?.num === 412;
     const voiceOk = window.AzVoiceTactical?.version === '3.1.0' && window.AzVoiceJarvis?.toNatoPhonetic('Ponto B') === 'Ponto Bravo';
-    const pmtilesOk = window.AzPmtiles?.version === '3.0.1' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
+    const pmtilesOk = window.AzPmtiles?.version === '3.0.2' && window.AzPmtiles?.zxyToTileId(1, 1, 1) === 3;
     window.azSetMapQualityMode('eco');
     const qualityEco = window.azGetMapQualityMode() === 'eco';
     const pixelRatioEco = m.getPixelRatio();
@@ -715,7 +717,10 @@ try {
     const rpasSimOk = rpasSimCard && simFrameSrc.includes('simulador.html?embed=1');
     window.toggleRpasSim3dBox?.(false);
 
-    const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-gesto_sacudir')) && (document.getElementById('azShakeModeSelect')?.value === 'hospital');
+    const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-nav_emergencia'))
+      && ['nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].every(k => Boolean(document.getElementById('boxAjustesSec-' + k)))
+      && document.querySelectorAll('#azTestTtsVoiceBtn').length === 1
+      && (document.getElementById('azShakeModeSelect')?.value === 'hospital');
     window.AzTac.tac.roomCode = 'SALA-PTT';
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
@@ -1118,9 +1123,52 @@ try {
       && getComputedStyle(endBtn).display === 'none'
       && tac.pins.length === prevPinCount;
 
-    return { espectroRemoved, disconnectedHiddenOk, connectedHomeFloatOk, connectedSaudeFloatOk, modalVisible: modalRect.height > 100, connBackOk, tabBackOk, afterLeaveHiddenOk };
+    // Onda 2 E2E checks: APH mute & internal route button, Ajustes 5 blocks persistence, zero clipping/non-mono/transparent inputs
+    showView('saude');
+    if (typeof window.azimuteLoadAphModule === 'function') {
+      await window.azimuteLoadAphModule();
+    }
+    await new Promise(r => setTimeout(r, 150));
+    const rcpMuteBtn = document.getElementById('btnToggleRcpAudioMute');
+    const muteBefore = typeof window.azIsRcpAudioMuted === 'function' ? window.azIsRcpAudioMuted() : false;
+    rcpMuteBtn?.click();
+    const muteAfter = typeof window.azIsRcpAudioMuted === 'function' ? window.azIsRcpAudioMuted() : false;
+    if (muteAfter !== muteBefore) rcpMuteBtn?.click();
+    const aphRouteBtn = document.getElementById('saudeIndicatedRouteBtn');
+    const aphChecksOk = Boolean(rcpMuteBtn && muteAfter !== muteBefore && aphRouteBtn);
+
+    showView('configuracoes');
+    window.toggleAjustesSectionBox('nexo_voz', true);
+    await new Promise(r => setTimeout(r, 60));
+    const ajNexoOpen = !document.getElementById('boxAjustesSec-nexo_voz')?.classList.contains('hidden');
+    window.toggleAjustesSectionBox('mapas_offline', true);
+    await new Promise(r => setTimeout(r, 60));
+    const ajAccClosedPrev = document.getElementById('boxAjustesSec-nexo_voz')?.classList.contains('hidden') === true;
+    const ajPmtilesUiOk = Boolean(document.getElementById('azPmtilesListBox'));
+    window.toggleAjustesSectionBox('mapas_offline', false);
+
+    showView('home');
+    await new Promise(r => setTimeout(r, 100));
+    const homeClipped = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || el.children.length > 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 16 && el.scrollWidth > el.clientWidth + 3 && (cs.overflowX === 'hidden' || cs.textOverflow === 'ellipsis');
+    }).length;
+    const nonMonoHome = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
+      if (el.children.length > 0 || !String(el.innerText || '').trim()) return false;
+      return !/JetBrains Mono|monospace/i.test(getComputedStyle(el).fontFamily);
+    }).length;
+
+    return {
+      espectroRemoved, disconnectedHiddenOk, connectedHomeFloatOk, connectedSaudeFloatOk,
+      modalVisible: modalRect.height > 100, connBackOk, tabBackOk, afterLeaveHiddenOk,
+      aphChecksOk, ajNexoOpen, ajAccClosedPrev, ajPmtilesUiOk, homeClipped, nonMonoHome
+    };
   })()`);
   assert.strictEqual(onda1Check.espectroRemoved && onda1Check.disconnectedHiddenOk && onda1Check.connectedHomeFloatOk && onda1Check.connectedSaudeFloatOk && onda1Check.modalVisible && onda1Check.connBackOk && onda1Check.tabBackOk && onda1Check.afterLeaveHiddenOk, true, 'Onda 1 E2E checks failed: ' + JSON.stringify(onda1Check));
+  assert.strictEqual(onda1Check.aphChecksOk && onda1Check.ajNexoOpen && onda1Check.ajPmtilesUiOk && onda1Check.homeClipped === 0 && onda1Check.nonMonoHome === 0, true, 'Onda 2 E2E checks failed: ' + JSON.stringify(onda1Check));
+  assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify isolated 3D simulator page loads, supports USB Mode 2 axes, fits mobile portrait width, and persists completion without errors
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

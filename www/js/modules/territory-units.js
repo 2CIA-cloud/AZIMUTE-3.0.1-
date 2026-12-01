@@ -267,19 +267,19 @@
             const gTxt = document.getElementById('gridGpsText');
             if (ind) {
                 ind.textContent = 'GPS';
-                ind.className = 'px-2.5 py-1 rounded font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-emerald-950/90 text-emerald-400 border-emerald-500/60 shrink-0 transition-all cursor-pointer';
+                ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/60 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
             }
             if (gBadge && gDot && gTxt) {
                 if (level === 'green') {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/60 flex items-center gap-1';
-                    gDot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shadow-[0_0_6px_#34d399]';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/60 flex items-center gap-1';
+                    gDot.className = 'w-2 h-2 rounded-full bg-[#4ADE80] inline-block';
                     gTxt.textContent = 'GPS BOM';
                 } else if (level === 'yellow') {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-amber-950 text-amber-300 border border-amber-500/60 flex items-center gap-1';
-                    gDot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] flex items-center gap-1';
+                    gDot.className = 'w-2 h-2 rounded-full bg-[#C5A869] inline-block';
                     gTxt.textContent = 'GPS MOD';
                 } else {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-red-950 text-red-400 border border-red-500/70 animate-pulse flex items-center gap-1';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#1C0C0C] text-red-400 border border-red-500/70 animate-pulse flex items-center gap-1';
                     gDot.className = 'w-2 h-2 rounded-full bg-red-400 inline-block';
                     gTxt.textContent = 'SEM SINAL';
                 }
@@ -682,7 +682,7 @@
             if (hpTypeLbl) {
                 hpTypeLbl.textContent = isClosestBsc ? 'Base / BSC Mais Próxima' : 'Unidade Policial Mais Próxima';
                 hpTypeLbl.className = isClosestBsc
-                    ? 'text-[10px] font-extrabold uppercase text-amber-300'
+                    ? 'text-[10px] font-extrabold uppercase text-[#C5A869]'
                     : 'text-[10px] font-bold uppercase text-pmmg-khaki';
             }
             if (hpName) hpName.textContent = closestPolice.nome;
@@ -1317,10 +1317,10 @@
 <meta name="viewport"content="width=device-width, initial-scale=1.0">
 <title>AZIMUTE Offline - ${bpmName} (${shortRede})</title>
 <style>
-  body { background:#0F0F0F; color:#e5e7eb; font-family:sans-serif; padding:20px; max-width:800px; margin:0 auto; }
-  h1 { color:#C2B280; border-bottom:1px solid #3d3a33; padding-bottom:8px; }
+  body { background:#0D0D0D; color:#F2F0EA; font-family:ui-monospace, Menlo, monospace; padding:20px; max-width:800px; margin:0 auto; }
+  h1 { color:#C5A869; border-bottom:1px solid #332E24; padding-bottom:8px; }
   div { margin-bottom:10px; }
-  strong { color:#D4AF37; }
+  strong { color:#C5A869; }
 </style>
 </head>
 <body>
@@ -1499,7 +1499,7 @@
                 const lh = r.headers && r.headers.get ? Number(r.headers.get('content-length')) : 0;
                 bytes += (Number.isFinite(lh) && lh > 0) ? lh : 20480;
             }
-            return { count: keys.length, max: 3500, mb: (bytes / (1024 * 1024)).toFixed(1) };
+            return { count: keys.length, max: 6000, mb: (bytes / (1024 * 1024)).toFixed(1) };
         }
 
         window.azRefreshMapCacheStats = function() {
@@ -1523,7 +1523,7 @@
                     if (st) {
                         renderStats(st);
                     } else {
-                        if (cEl) cEl.textContent = '0 / 3500';
+                        if (cEl) cEl.textContent = '0 / 6000';
                         if (sEl) sEl.textContent = '0.0 MB';
                         if (tEl) tEl.textContent = 'Cache de blocos vazio ou aguardando ativação offline.';
                     }
@@ -1913,18 +1913,12 @@
             } catch (e) {}
 
             const files = [
-                './dados.json',
-                './unidades_1rpm.json',
-                './unidades_1bpm.json',
-                './batalhao_22.json',
-                './hospitais_1bpm.json',
-                './bsc_1bpm.json',
-                './deplan_1bpm.json'
+                './data/shards/unidades-rmbh.json'
             ];
 
             await Promise.all(files.map(async (fileUrl) => {
                 try {
-                    const res = await fetch(fileUrl + '?v=' + Date.now());
+                    const res = await fetch(fileUrl);
                     if (!res.ok) return;
                     const json = await res.json();
                     if (!json || typeof json !== 'object') return;
@@ -1932,6 +1926,7 @@
                     const candidates = [];
                     if (Array.isArray(json.rpm1)) candidates.push(...json.rpm1);
                     if (Array.isArray(json.rpm2)) candidates.push(...json.rpm2);
+                    if (Array.isArray(json.units)) candidates.push(...json.units);
                     if (Array.isArray(json.unidades)) candidates.push(...json.unidades);
                     if (json.unidade || json.nome || json.batalhao) candidates.push(json);
                     if (!Array.isArray(json)) {

@@ -227,8 +227,10 @@
     if (!ep || typeof global.fetch !== "function" || Date.now() < (endpointBackoffMap[ep] || 0)) {
       return null;
     }
+    const isDefaultCloud = ep === DEFAULT_VOICE_CLOUD_ENDPOINT;
+    const reqTimeoutMs = isDefaultCloud ? 5500 : (/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(ep) ? 28000 : 12000);
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, reqTimeoutMs) : null;
     try {
       const headers = { "Content-Type": "application/json" };
       if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
@@ -247,18 +249,18 @@
           sampleDataUrl: customSampleUrl
         })
       });
-      if (timer) clearTimeout(timer);
       if (!resp || !resp.ok) {
-        endpointBackoffMap[ep] = Date.now() + 300000;
+        endpointBackoffMap[ep] = Date.now() + (isDefaultCloud ? 600000 : 300000);
         return null;
       }
       const blob = await resp.blob();
       if (!blob || blob.size < 256) return null;
       return { url: URL.createObjectURL(blob), blob: blob, engine: "clone_endpoint" };
     } catch (_) {
-      if (timer) clearTimeout(timer);
-      endpointBackoffMap[ep] = Date.now() + 300000;
+      endpointBackoffMap[ep] = Date.now() + (isDefaultCloud ? 600000 : 300000);
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -270,18 +272,25 @@
     const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "local";
-    const cachePrefix = forcedEngine || (isLocalHost ? "clone|" : "") + aiVoiceEng;
-    const cacheId = "az_tts_cache_" + simpleTextHash(cachePrefix + "|" + (cfg.sampleName || "default") + "|" + blockText);
+    const resolvedEngHint = forcedEngine || ((aiVoiceEng === "elevenlabs" || aiVoiceEng === "openai_tts") ? aiVoiceEng : ((isLocalHost ? "clone|" : "") + aiVoiceEng));
+    const cacheId = "az_tts_cache_" + simpleTextHash(resolvedEngHint + "|" + (cfg.sampleName || "default") + "|" + blockText);
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const hit = await global.AzIdb.get("packages", cacheId);
         if (hit && hit.dataUrl && hit.dataUrl.startsWith("data:audio")) {
-          return { url: hit.dataUrl, engine: forcedEngine || "cache" };
+          return { url: hit.dataUrl, engine: resolvedEngHint || "cache" };
         }
       } catch (_) {}
     }
 
     if (!isDeviceOnline() && !isLocalHost) return null;
+
+    const writeCache = function (resObj) {
+      if (!resObj || !resObj.blob) return;
+      cacheAudioBlobToIdb(cacheId, resObj.blob);
+      const exactKey = "az_tts_cache_" + simpleTextHash((resObj.engine || resolvedEngHint) + "|" + (cfg.sampleName || "default") + "|" + blockText);
+      if (exactKey !== cacheId) cacheAudioBlobToIdb(exactKey, resObj.blob);
+    };
 
     const tryNeuralAi = async function () {
       if (!isDeviceOnline() || !global.AzNexoAi || typeof global.AzNexoAi.synthesizeNeuralSentenceBlobUrl !== "function") {
@@ -290,8 +299,9 @@
       try {
         const neural = await global.AzNexoAi.synthesizeNeuralSentenceBlobUrl(blockText, cfg);
         if (neural && neural.url) {
-          cacheAudioBlobToIdb(cacheId, neural.blob);
-          return { url: neural.url, engine: neural.engine || "neural_ai" };
+          const out = { url: neural.url, blob: neural.blob, engine: neural.engine || "neural_ai" };
+          writeCache(out);
+          return out;
         }
       } catch (_) {}
       return null;
@@ -300,9 +310,9 @@
     const tryCloneEndpoints = async function () {
       const sampleRec = await getSavedVoiceSample();
       const endpoints = [];
-      if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
-        endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
-      } else if (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth()) {
+      const hasHealthyLocal = (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
+        (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth());
+      if (hasHealthyLocal) {
         endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
       }
       if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
@@ -311,7 +321,7 @@
       for (let ei = 0; ei < endpoints.length; ei++) {
         const epRes = await postVoiceCloneEndpoint(endpoints[ei], blockText, cfg, sampleRec);
         if (epRes && epRes.url) {
-          cacheAudioBlobToIdb(cacheId, epRes.blob);
+          writeCache(epRes);
           return epRes;
         }
       }
@@ -323,7 +333,8 @@
       return tryNeuralAi();
     }
 
-    if (hasElevenCloned) {
+    const prefersNeuralFirst = hasElevenCloned || ((aiVoiceEng === "openai_tts" || aiVoiceEng === "gemini_tts") && !isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT);
+    if (prefersNeuralFirst) {
       const elRes = await tryNeuralAi();
       if (elRes) return elRes;
     }
@@ -331,7 +342,7 @@
     const epRes = await tryCloneEndpoints();
     if (epRes) return epRes;
 
-    if (!hasElevenCloned) {
+    if (!prefersNeuralFirst) {
       const fbRes = await tryNeuralAi();
       if (fbRes) return fbRes;
     }
@@ -363,8 +374,10 @@
 
   function speakLocalFallbackPromise(text, cfg) {
     return new Promise(function (resolve) {
-      if (speakNativeCapacitorTts(text)) {
-        setTimeout(resolve, Math.min(5000, Math.max(900, text.length * 65)));
+      const capPromise = speakNativeCapacitorTts(text, cfg);
+      if (capPromise) {
+        const maxWait = setTimeout(resolve, Math.max(14000, text.length * 140));
+        Promise.resolve(capPromise).then(function () { clearTimeout(maxWait); resolve(); }, function () { clearTimeout(maxWait); resolve(); });
         return;
       }
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -464,18 +477,30 @@
   let activeSpeechSeq = 0;
 
   async function speakDynamic(rawText, opts) {
-    if (!rawText || isMutedNow()) return false;
+    if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) return false;
     const cfg = loadCloneConfig();
     const spokenInput = String(rawText).trim().replace(/\boperador\b/gi, "senhor");
     const text = jarvisController.toNatoPhonetic(spokenInput);
-    const blockLimit = await computeDynamicSpeechBlockLimit();
-    const blocks = buildSpeechBlocks(text, blockLimit);
-    if (!blocks.length) return false;
 
     jarvisController.stop(true);
     const mySeq = ++activeSpeechSeq;
     jarvisController._pauseSecondarySounds();
     jarvisController._isSpeaking = true;
+
+    const blockLimit = await computeDynamicSpeechBlockLimit();
+    if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+      return false;
+    }
+    const blocks = buildSpeechBlocks(text, blockLimit);
+    if (!blocks.length) {
+      if (mySeq === activeSpeechSeq) jarvisController._isSpeaking = false;
+      return false;
+    }
+
+    const activeUrls = [];
+    const canKeepSpeaking = function () {
+      return mySeq === activeSpeechSeq && !isMutedNow() && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking;
+    };
 
     try {
       const matchedClip = matchOfflineSpriteKey(rawText, opts && opts.clipKey);
@@ -483,47 +508,55 @@
         const playedLocalClip = await playOfflineSpriteClipPromise(matchedClip);
         if (playedLocalClip) return true;
       }
+      if (!canKeepSpeaking()) return false;
 
       if (cfg.enabled && cfg.endpointUrl) {
         const firstRes = await fetchNeuralBlockWithEngine(blocks[0], cfg, null);
-        if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+        if (!canKeepSpeaking()) {
+          if (firstRes && firstRes.url && firstRes.url.startsWith("blob:")) try { URL.revokeObjectURL(firstRes.url); } catch (_) {}
           return false;
         }
         if (firstRes && firstRes.url) {
+          activeUrls.push(firstRes.url);
           const lockedEngine = firstRes.engine || "clone_endpoint";
-          const urls = [firstRes.url];
-          let allBlocksReady = true;
+          // Pipeline real: toca bloco 0 imediatamente enquanto pre-bufferiza 1..N sequencialmente em paralelo
+          const prebufferChain = [];
+          let chainTail = Promise.resolve();
           for (let i = 1; i < blocks.length; i++) {
-            if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
-              allBlocksReady = false;
-              break;
-            }
-            const nextRes = await fetchNeuralBlockWithEngine(blocks[i], cfg, lockedEngine);
-            if (!nextRes || !nextRes.url) {
-              allBlocksReady = false;
-              break;
-            }
-            urls.push(nextRes.url);
+            const blkText = blocks[i];
+            chainTail = chainTail.then(async function () {
+              if (!canKeepSpeaking()) return null;
+              const nxt = await fetchNeuralBlockWithEngine(blkText, cfg, lockedEngine);
+              if (nxt && nxt.url) activeUrls.push(nxt.url);
+              return nxt;
+            });
+            prebufferChain.push(chainTail);
           }
 
-          if (allBlocksReady) {
-            for (let uIdx = 0; uIdx < urls.length; uIdx++) {
-              if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) break;
-              await playAudioUrl(urls[uIdx]);
+          await playAudioUrl(firstRes.url);
+          for (let i = 1; i < blocks.length; i++) {
+            if (!canKeepSpeaking()) break;
+            const nxt = await prebufferChain[i - 1];
+            if (!canKeepSpeaking()) break;
+            if (nxt && nxt.url) {
+              await playAudioUrl(nxt.url);
+            } else {
+              await speakLocalFallbackPromise(blocks.slice(i).join(" "), cfg);
+              break;
             }
-            return true;
           }
-          urls.forEach(function (u) {
-            if (typeof u === "string" && u.startsWith("blob:")) try { URL.revokeObjectURL(u); } catch (_) {}
-          });
+          return true;
         }
-        if (mySeq === activeSpeechSeq && !isMutedNow() && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking) {
+        if (canKeepSpeaking()) {
           await speakLocalFallbackPromise(text, cfg);
         }
       } else {
         await speakLocalFallbackPromise(text, cfg);
       }
     } finally {
+      activeUrls.forEach(function (u) {
+        if (typeof u === "string" && u.startsWith("blob:")) try { URL.revokeObjectURL(u); } catch (_) {}
+      });
       if (mySeq === activeSpeechSeq) {
         jarvisController._isSpeaking = false;
         jarvisController._activeAudio = null;
@@ -542,18 +575,30 @@
       return false;
     }
     try {
+      if (jarvisController && typeof jarvisController.stop === "function") jarvisController.stop(true);
       if (activeRecognizer) { try { activeRecognizer.abort(); } catch (_) {} }
       const rec = new SR();
       activeRecognizer = rec;
       rec.lang = "pt-BR";
       rec.interimResults = false;
       rec.maxAlternatives = 1;
+      let gotResult = false;
+      let gotError = false;
       rec.onresult = function (ev) {
+        gotResult = true;
         const transcript = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
         if (typeof callbacks.onResult === "function") callbacks.onResult(transcript);
       };
       rec.onerror = function (ev) {
+        gotError = true;
         if (typeof callbacks.onError === "function") callbacks.onError("Erro no microfone: " + ((ev && ev.error) || "desconhecido"));
+      };
+      rec.onend = function () {
+        if (activeRecognizer === rec) activeRecognizer = null;
+        if (!gotResult && !gotError) {
+          if (typeof callbacks.onNoMatch === "function") callbacks.onNoMatch();
+          else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
+        }
       };
       rec.start();
       return true;
@@ -734,14 +779,15 @@
     return true;
   }
 
-  function speakNativeCapacitorTts(text) {
+  function speakNativeCapacitorTts(text, cfg) {
     const capTts = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.TextToSpeech;
-    if (!capTts || typeof capTts.speak !== "function") return false;
+    if (!capTts || typeof capTts.speak !== "function") return null;
     try {
-      capTts.speak({ text: text, lang: "pt-BR", rate: 1.0, pitch: 0.95 }).catch(function () {});
-      return true;
+      const rate = Number(cfg && cfg.rate) || 1.0;
+      const pitch = Number(cfg && cfg.pitch) || 0.95;
+      return capTts.speak({ text: text, lang: "pt-BR", rate: rate, pitch: pitch }).catch(function () {});
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
@@ -763,22 +809,40 @@
   }
 
   function speakReceivedTacticalText(text) {
-    if (!text || isMutedNow()) return;
+    if (!text || isMutedNow() || jarvisController.isRadioPriorityActive()) return;
     const clean = String(text).trim();
     if (!clean) return;
-    if (speakNativeCapacitorTts(clean)) return;
-    if (!("speechSynthesis" in window)) return;
+    const mySeq = ++activeSpeechSeq;
+    jarvisController.stop(true);
+    jarvisController._pauseSecondarySounds();
+    jarvisController._isSpeaking = true;
+    const done = function () {
+      if (mySeq === activeSpeechSeq) {
+        jarvisController._isSpeaking = false;
+        jarvisController._resumeSecondarySoundsIfAllowed();
+      }
+    };
+    const capP = speakNativeCapacitorTts(clean, { rate: 1.08, pitch: 0.95 });
+    if (capP) {
+      const guard = setTimeout(done, Math.max(8000, clean.length * 120));
+      Promise.resolve(capP).then(function () { clearTimeout(guard); done(); }, function () { clearTimeout(guard); done(); });
+      return;
+    }
+    if (!("speechSynthesis" in window)) { done(); return; }
     try {
-      window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(clean);
       let uri = "";
       try { uri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
       const v = ttsVoices.find(function (item) { return item.voiceURI === uri; });
       if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
       u.rate = 1.1;
+      u.onend = done;
+      u.onerror = done;
       try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
       window.speechSynthesis.speak(u);
-    } catch (_) {}
+    } catch (_) {
+      done();
+    }
   }
 
   const jarvisController = {
@@ -867,6 +931,7 @@
     },
 
     stop: function (keepSecondaryPaused) {
+      activeSpeechSeq++;
       try {
         if (this._spriteStopTimer) { clearTimeout(this._spriteStopTimer); this._spriteStopTimer = null; }
         if (this._activeSource) {
@@ -879,6 +944,10 @@
           this._activeAudio.pause();
           this._activeAudio.currentTime = 0;
           this._activeAudio = null;
+        }
+        const capTts = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.TextToSpeech;
+        if (capTts && typeof capTts.stop === "function") {
+          try { capTts.stop().catch(function () {}); } catch (_) {}
         }
         if (global.speechSynthesis) {
           try { global.speechSynthesis.cancel(); } catch (_) {}
@@ -935,7 +1004,12 @@
 
         const fallbackSynth = function () {
           if (noSynth || !text || self.isRadioPriorityActive()) { finishSpeech(); return; }
-          if (speakNativeCapacitorTts(text)) { setTimeout(finishSpeech, 1200); return; }
+          const capP = speakNativeCapacitorTts(text);
+          if (capP) {
+            const capTimer = setTimeout(finishSpeech, Math.max(12000, text.length * 140));
+            Promise.resolve(capP).then(function () { clearTimeout(capTimer); finishSpeech(); }, function () { clearTimeout(capTimer); finishSpeech(); });
+            return;
+          }
           try {
             if (!("speechSynthesis" in window)) { finishSpeech(); return; }
             const u = new SpeechSynthesisUtterance(text);
@@ -1079,15 +1153,17 @@
       });
     }
 
-    const testBtn = document.getElementById("azTestTtsVoiceBtn");
-    if (testBtn && !testBtn._azVoiceBound) {
-      testBtn._azVoiceBound = true;
-      testBtn.addEventListener("click", function () {
-        const hr = new Date().getHours();
-        const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
-        speakDynamic(sal + " Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
-      });
-    }
+    ["azTestTtsVoiceBtn", "azDockTestTtsBtn"].forEach(function (bid) {
+      const testBtn = document.getElementById(bid);
+      if (testBtn && !testBtn._azVoiceBound) {
+        testBtn._azVoiceBound = true;
+        testBtn.addEventListener("click", function () {
+          const hr = new Date().getHours();
+          const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
+          speakDynamic(sal + " Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
+        });
+      }
+    });
 
     const chkEn = document.getElementById("azVoiceCloneEnabledChk");
     const chkAuto = document.getElementById("azVoiceAutoNexoChk");
@@ -1158,7 +1234,9 @@
     getSavedVoiceSample: getSavedVoiceSample,
     clearVoiceProfile: clearVoiceProfile,
     stop: jarvisController.stop.bind(jarvisController),
+    stopSpeech: jarvisController.stop.bind(jarvisController),
     setRadioActive: jarvisController.setRadioActive.bind(jarvisController),
+    syncRadioMuteState: jarvisController.setRadioActive.bind(jarvisController),
     isMuted: isMutedNow,
     setStealth: function (flag) {
       stealthSilent = Boolean(flag);

@@ -12,11 +12,13 @@
     --az-text-muted: #B5B1A6;
     --az-border-subtle: #2E2B24;
     --az-theme-accent: #C5A869;
+    --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
 
 html {
     background-color: #010101;
     color: #E5E7EB;
+    font-family: var(--az-font-mono);
     min-height: 100%;
     width: 100%;
     margin: 0;
@@ -28,6 +30,7 @@ html {
 body {
     background-color: #010101;
     color: #E5E7EB;
+    font-family: var(--az-font-mono);
     min-height: 100dvh;
     width: 100%;
     margin: 0;
@@ -37,6 +40,11 @@ body {
     touch-action: pan-y;
     -webkit-overflow-scrolling: touch;
     -webkit-text-size-adjust: 100%;
+}
+
+html, body, .font-sans, .font-military, button, input, select, textarea,
+h1, h2, h3, h4, h5, p, span, strong, div, a, label, td, th, li, summary {
+    font-family: var(--az-font-mono) !important;
 }
 
 * {
@@ -114,13 +122,14 @@ svg.lucide { flex-shrink: 0; }
 .text-gray-400 { color: #9CA3AF; }
 .text-red-500 { color: #EF4444; }
 .text-red-400 { color: #F87171; }
-.text-emerald-400 { color: #34D399; }
+.text-emerald-400 { color: #4ADE80; }
 .bg-pmmg-black { background-color: #0D0D0D; }
 .bg-pmmg-dark, .bg-pmmg-card { background-color: #161616; }
 .bg-pmmg-khaki { background-color: #C5A869; }
 .bg-pmmg-khakiBadge { background-color: #26231C; }
-.bg-pmmg-black\/90, .bg-pmmg-black\/95 { background-color: rgba(13, 13, 13, 0.94); }
-.bg-pmmg-dark\/90, .bg-pmmg-dark\/95, .bg-pmmg-card\/90, .bg-pmmg-card\/95 { background-color: rgba(22, 22, 22, 0.95); }
+.bg-pmmg-black\/90, .bg-pmmg-black\/95, .bg-pmmg-black\/85, .bg-pmmg-black\/80, .bg-pmmg-black\/60, .bg-pmmg-black\/40 { background-color: #0D0D0D; }
+.bg-pmmg-dark\/90, .bg-pmmg-dark\/95, .bg-pmmg-card\/90, .bg-pmmg-card\/95, .bg-pmmg-card\/60 { background-color: #161616; }
+.bg-black\/80, .bg-black\/85, .bg-black\/90, .bg-black\/95 { background-color: #010101; }
 .border { border-width: 1px; border-style: solid; }
 .border-2 { border-width: 2px; border-style: solid; }
 .border-t { border-top-width: 1px; border-top-style: solid; }
@@ -133,9 +142,19 @@ svg.lucide { flex-shrink: 0; }
 .border-pmmg-gold\/60, .border-pmmg-khaki\/60, .border-pmmg-gold\/70, .border-pmmg-khaki\/70, .border-pmmg-khaki\/80 { border-color: rgba(197, 168, 105, 0.65); }
 .border-pmmg-border\/60, .border-pmmg-border\/70, .border-pmmg-border\/80 { border-color: rgba(46, 43, 36, 0.75); }
 
-/* Classes utilitarias ausentes do bundle estatico tailwind.min.css (evita bordas brancas e fundos transparentes) */
+/* Classes utilitarias ausentes do bundle estatico tailwind.min.css (evita bordas brancas, alvos <44px e fundos transparentes) */
+.w-11 { width: 2.8125rem; }
+.h-11 { height: 2.8125rem; }
+.min-w-\[44px\] { min-width: 45px; }
+.min-h-\[44px\] { min-height: 45px; }
+.min-h-\[40px\] { min-height: 45px; }
+.min-h-\[48px\] { min-height: 48px; }
+.min-h-\[68px\] { min-height: 68px; }
+.z-\[9999\] { z-index: 9999; }
+.z-\[100060\] { z-index: 100060; }
+.z-\[100070\] { z-index: 100070; }
 .bg-\[\#010101\] { background-color: #010101; }
-.bg-\[\#0A0B0E\] { background-color: #0A0B0E; }
+.bg-\[\#0A0B0E\] { background-color: #010101; }
 .bg-\[\#0D0D0D\] { background-color: #0D0D0D; }
 .bg-\[\#121212\] { background-color: #121212; }
 .bg-\[\#161616\] { background-color: #161616; }
@@ -179,6 +198,87 @@ section:not(#view-estadios) .is-sky {
     border-color: #C5A869 !important;
     color: #C5A869 !important;
 }
+
+/* Padronizacao global de areas de toque ergonômicas (>= 44x44px) em todas as abas e modais */
+#mainTopHeader button,
+#mainTopHeader a,
+#operationalStatusBar button,
+#mobileBottomNav button,
+#globalSearch,
+#view-home button,
+#view-home a,
+#view-home input,
+#view-gps button,
+#view-gps a,
+#view-gps input,
+#view-nexo button,
+#view-nexo a,
+#view-nexo input,
+#view-regioes button,
+#view-regioes a,
+#view-regioes input,
+#view-rpm1 button,
+#view-rpm1 a,
+#view-rpm1 input,
+#view-rpm2 button,
+#view-rpm2 a,
+#view-rpm2 input,
+#view-rpm3 button,
+#view-rpm3 a,
+#view-rpm3 input,
+#view-especializadas button,
+#view-especializadas a,
+#view-especializadas input,
+#view-18bpm button,
+#view-18bpm a,
+#view-18bpm input,
+#view-rpas button,
+#view-rpas a,
+#view-rpas input,
+#view-rpas select,
+#view-atalhos button,
+#view-atalhos a,
+#view-atalhos input,
+#view-saude button,
+#view-saude a,
+#view-saude input,
+#view-estadios button,
+#view-estadios a,
+#view-configuracoes button,
+#view-configuracoes a,
+#view-configuracoes select,
+#view-configuracoes input:not([type="checkbox"]):not([type="radio"]):not(.sr-only),
+#gridQuickWeatherModal button,
+#geoConnectivitySubpage button,
+#geoDetailsCard button,
+#networkBattalionModal button,
+#prioritySosModal button,
+#prioritySosModal a,
+#qcodeModal button,
+#azTeamCommsModal button,
+#azTeamCommsModal input:not([type="checkbox"]),
+#azTeamCommsModal select,
+#azWheelConfigModal button,
+#azMateInspectModal button,
+#azNexoModal button,
+#azNexoModal input,
+#azNexoModal select {
+    min-height: 45px;
+    min-width: 45px;
+}
+
+/* Inputs e selects solidos sem transparencia indesejada */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+    background-color: #161616 !important;
+    opacity: 1 !important;
+}
+
+/* Textos de alerta e diagnostico solidos sem sky/indigo/teal fora de estadios */
+section:not(#view-estadios) [class*="border-sky-"] { border-color: #C5A869 !important; }
+section:not(#view-estadios) [class*="text-sky-"] { color: #C5A869 !important; }
+section:not(#view-estadios) [class*="bg-sky-"] { background-color: #161616 !important; }
 
 /* FOUC guard */
 html.az-fouc-pending body { opacity: 0; }

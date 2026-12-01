@@ -74,7 +74,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -1144,6 +1144,42 @@ sandbox.AzNexoCentral.sendMissionToDeslocamento({ city: 'Teofilo Otoni' });
 await new Promise(r => setTimeout(r, 90));
 assert.strictEqual(planTripArg && planTripArg.dest, 'Teofilo Otoni', 'sendMissionToDeslocamento must pass { dest } to AzDeslocamento.planTrip');
 sandbox.AzDeslocamento.planTrip = origPlanTrip;
+
+// 24) Onda 2 validations: AzContracts.haversineMeters, unified Kalman via AzRuntime.gps, Radio mutex, IDB Quota guard, Mission offline tile builder, AzRadioLookup & offline radio skill
+const distBhLib = sandbox.AzContracts.haversineMeters(-19.9191, -43.9386, -19.9320, -43.9380);
+assert(distBhLib > 1300 && distBhLib < 1600, 'AzContracts.haversineMeters BH Praça7->Liberdade mismatch: ' + distBhLib);
+
+sandbox.AzRuntime.gps.resetFilter();
+const firstUni = sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9200, longitude: -43.9300, accuracy: 8, speed: 0 });
+const stillUni = sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.92001, longitude: -43.93001, accuracy: 8, speed: 0.2 });
+assert.strictEqual(firstUni.filtered, true, 'AzRuntime.gps.pushExternalFix must apply unified Kalman filtering');
+assert.strictEqual(stillUni.stationaryLocked, true, 'Unified Kalman must lock sub-threshold stationary jitter');
+
+sandbox.AzVoiceTactical.syncRadioMuteState(true);
+assert.strictEqual(sandbox.AzVoiceJarvis.isRadioPriorityActive(), true, 'Radio mutex must activate when PTT active');
+const spokenBeforeMutex = spokenTexts.length;
+sandbox.AzVoiceTactical.speakTts('Teste abafado pelo PTT');
+assert.strictEqual(spokenTexts.length, spokenBeforeMutex, 'Incoming TTS must yield when radio TX/RX mutex active');
+sandbox.AzVoiceTactical.syncRadioMuteState(false);
+assert.strictEqual(sandbox.AzVoiceJarvis.isRadioPriorityActive(), false, 'Radio mutex must clear when PTT released');
+
+const swPrecacheMsgs = [];
+sandbox.navigator.serviceWorker = {
+  controller: { postMessage: m => swPrecacheMsgs.push(m) }
+};
+const offlinePrep = await sandbox.AzNexo.prepareMissionOffline({
+  city: 'Ouro Preto',
+  lat: -20.3856,
+  lon: -43.5036
+});
+assert.strictEqual(offlinePrep.ok, true);
+assert(offlinePrep.tilesQueued > 0 && swPrecacheMsgs.some(m => m.type === 'PRECACHE_MAP_URLS' && Array.isArray(m.urls) && m.urls.length > 0), 'prepareMissionOffline must generate and queue corridor/target XYZ tile URLs');
+
+const radioRes = sandbox.AzRadioLookup.convert(5, 12);
+assert(radioRes && radioRes.freqMhz === '462.6625' && radioRes.subtone && radioRes.subtone.val === '100.0 Hz', 'AzRadioLookup conversion check failed: ' + JSON.stringify(radioRes));
+const radioOrch = await sandbox.AzNexoOrchestrator.interpretAndExecute('converter canal 5 motorola para baofeng com subtom 12');
+assert.strictEqual(radioOrch.intent, 'radio_converter');
+assert(radioOrch.replyText.includes('462.6625'), 'Offline NEXO radio skill must return frequency 462.6625 MHz');
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
