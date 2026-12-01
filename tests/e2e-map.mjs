@@ -747,7 +747,8 @@ try {
     const hasWhiteBorderOnHome = whiteBorderEls.length > 0;
     const homeUiUxOk = document.getElementById('homeNexoEntryCard') === null && document.getElementById('homeQuickRadio')?.classList.contains('hidden') === true && !hasWhiteBorderOnHome;
 
-    // Compact Meta-AI orb visible on Home, tap opens NEXO
+    // Compact Meta-AI orb visible on Home, tap opens NEXO with time-of-day greeting for senhor
+    window.AzNexoOrchestrator?.clearConversationLog?.();
     const orbBtn = document.getElementById('azNexoOrbBtn');
     const copilotOrbVisibleHome = Boolean(orbBtn && document.getElementById('azNexoCopilotWidget')?.style.display === 'flex');
     if (orbBtn) {
@@ -755,12 +756,45 @@ try {
       orbBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
     }
     const nexoTabVisibleOk = !document.getElementById('view-nexo')?.classList.contains('hidden');
+    let nexoIntroGreetingOk = false;
+    let nexoIntroSample = '';
+    for (let i = 0; i < 30; i++) {
+      const introTxt = document.getElementById('nexoCentralChatFeed')?.textContent || '';
+      nexoIntroSample = introTxt.slice(0, 160);
+      if (/(Bom dia|Boa tarde|Boa noite),\\s*senhor\\./i.test(introTxt) && !/\\boperador\\b/i.test(introTxt)) {
+        nexoIntroGreetingOk = true;
+        break;
+      }
+      await new Promise(r => setTimeout(r, 40));
+    }
     const voiceFixedDefaultsOk = Boolean(
       document.getElementById('azVoiceCloneEnabledChk')?.checked === true &&
       document.getElementById('azVoiceAutoNexoChk')?.checked === true
     );
     window.AzVoiceTactical?.setCloneConfig({ autoReplyNexo: false });
     const nPromptInp = document.getElementById('nexoCentralPromptInput');
+    if (nPromptInp) nPromptInp.value = 'Vou viajar para Teofilo Otoni amanha e ficar 15 dias em servico de recobrimento';
+    document.getElementById('nexoCentralSendBtn')?.click();
+    let nexoMissionSkillE2eOk = false;
+    let nexoMissionSample = '';
+    for (let i = 0; i < 120; i++) {
+      await new Promise(r => setTimeout(r, 60));
+      const feedTxt = document.getElementById('nexoCentralChatFeed')?.textContent || '';
+      const btnLabels = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).map(b => (b.textContent || '').trim());
+      nexoMissionSample = JSON.stringify({ txt: feedTxt.slice(-220), btns: btnLabels });
+      if (
+        feedTxt.includes('Teofilo Otoni') &&
+        feedTxt.includes('19o BPM') &&
+        btnLabels.includes('Google Maps') &&
+        btnLabels.includes('Waze') &&
+        btnLabels.includes('Mapa') &&
+        btnLabels.includes('AZIMUTE') &&
+        btnLabels.includes('Preparar Missao Offline')
+      ) {
+        nexoMissionSkillE2eOk = true;
+        break;
+      }
+    }
     if (nPromptInp) nPromptInp.value = 'Onde fica o mapa dos estadios?';
     document.getElementById('nexoCentralSendBtn')?.click();
     let nexoOrchestratorReplyOk = false;
@@ -907,6 +941,10 @@ try {
       homeQuickAccessOk,
       homeUiUxOk,
       nexoTabVisibleOk,
+      nexoIntroGreetingOk,
+      nexoIntroSample,
+      nexoMissionSkillE2eOk,
+      nexoMissionSample,
       nexoOrchestratorReplyOk,
       copilotToggleOk: copilotOrbVisibleHome && copilotHiddenAfterOff,
       nexoVoiceUiOk,
@@ -949,7 +987,7 @@ try {
     cleanupOk: feat.cleanupOk
   }));
   assert.strictEqual(
-    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk && feat.mapFontGuardOk,
+    feat.unidadesEstadiosOk && feat.footerNexoSlotOk && feat.estadiosHighlightsUnidadesOk && feat.homeQuickAccessOk && feat.homeUiUxOk && feat.nexoTabVisibleOk && feat.nexoIntroGreetingOk && feat.nexoMissionSkillE2eOk && feat.nexoOrchestratorReplyOk && feat.copilotToggleOk && feat.nexoVoiceUiOk && feat.mapFontGuardOk,
     true,
     JSON.stringify({
       unidadesEstadiosOk: feat.unidadesEstadiosOk,
@@ -958,6 +996,10 @@ try {
       homeQuickAccessOk: feat.homeQuickAccessOk,
       homeUiUxOk: feat.homeUiUxOk,
       nexoTabVisibleOk: feat.nexoTabVisibleOk,
+      nexoIntroGreetingOk: feat.nexoIntroGreetingOk,
+      nexoIntroSample: feat.nexoIntroSample,
+      nexoMissionSkillE2eOk: feat.nexoMissionSkillE2eOk,
+      nexoMissionSample: feat.nexoMissionSample,
       nexoOrchestratorReplyOk: feat.nexoOrchestratorReplyOk,
       copilotToggleOk: feat.copilotToggleOk,
       nexoVoiceUiOk: feat.nexoVoiceUiOk,

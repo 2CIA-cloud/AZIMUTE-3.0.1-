@@ -12,33 +12,54 @@
   const HISTORY_KEY = "az_deslocamento_history_v1";
 
   const LOCAL_CITIES_MG = [
-    { nome: "Belo Horizonte", aliases: ["bh", "belo horizonte", "centro bh"], lat: -19.9191, lon: -43.9386 },
-    { nome: "Contagem", aliases: ["contagem", "18 bpm"], lat: -19.9162, lon: -44.0809 },
-    { nome: "Betim", aliases: ["betim"], lat: -19.9678, lon: -44.1984 },
-    { nome: "Juiz de Fora", aliases: ["juiz de fora", "jf"], lat: -21.7642, lon: -43.3503 },
-    { nome: "Sete Lagoas", aliases: ["sete lagoas"], lat: -19.4658, lon: -44.2469 },
-    { nome: "Ouro Preto", aliases: ["ouro preto"], lat: -20.3856, lon: -43.5036 },
-    { nome: "Mariana", aliases: ["mariana"], lat: -20.3778, lon: -43.4161 },
-    { nome: "Nova Lima", aliases: ["nova lima"], lat: -19.9856, lon: -43.8469 },
-    { nome: "Sabara", aliases: ["sabara"], lat: -19.8861, lon: -43.8069 },
-    { nome: "Santa Luzia", aliases: ["santa luzia"], lat: -19.7697, lon: -43.8514 },
-    { nome: "Vespasiano", aliases: ["vespasiano"], lat: -19.6919, lon: -43.9233 },
-    { nome: "Lagoa Santa", aliases: ["lagoa santa"], lat: -19.6275, lon: -43.8897 },
-    { nome: "Divinopolis", aliases: ["divinopolis"], lat: -20.1386, lon: -44.8839 },
-    { nome: "Montes Claros", aliases: ["montes claros", "moc"], lat: -16.7286, lon: -43.8578 },
-    { nome: "Uberlandia", aliases: ["uberlandia"], lat: -18.9186, lon: -48.2772 },
-    { nome: "Governador Valadares", aliases: ["governador valadares", "gv"], lat: -18.8511, lon: -41.9494 },
-    { nome: "Ipatinga", aliases: ["ipatinga", "vale do aco"], lat: -19.4683, lon: -42.5367 },
-    { nome: "Pouso Alegre", aliases: ["pouso alegre"], lat: -22.2300, lon: -45.9364 },
-    { nome: "Barbacena", aliases: ["barbacena"], lat: -21.2258, lon: -43.7736 },
-    { nome: "Congonhas", aliases: ["congonhas"], lat: -20.4997, lon: -43.8578 }
+    { nome: "Belo Horizonte", aliases: ["bh", "belo horizonte", "centro bh"], lat: -19.9191, lon: -43.9386, unit: "1a/2a/3a RPM (Capital)", hospital: "HPS Joao XXIII / Odilon Behrens", axis: "Anel Rodoviario / BR-040 / BR-381 / BR-262" },
+    { nome: "Contagem", aliases: ["contagem", "18 bpm"], lat: -19.9162, lon: -44.0809, unit: "18o BPM / 2a RPM", hospital: "Hospital Municipal de Contagem", axis: "Via Expressa / BR-040 / BR-381" },
+    { nome: "Betim", aliases: ["betim", "33 bpm"], lat: -19.9678, lon: -44.1984, unit: "33o BPM / 2a RPM", hospital: "Hospital Regional de Betim", axis: "BR-381 / BR-262" },
+    { nome: "Teofilo Otoni", aliases: ["teofilo otoni", "teofilo", "vale do mucuri", "19 bpm", "15 rpm"], lat: -17.8575, lon: -41.5053, unit: "19o BPM / 15a RPM (Vale do Mucuri)", hospital: "Hospital Santa Rosalia / UPA 24h Teofilo Otoni", axis: "BR-381 + BR-116 (Rio-Bahia) / MG-418" },
+    { nome: "Governador Valadares", aliases: ["governador valadares", "gv", "6 bpm", "8 rpm"], lat: -18.8511, lon: -41.9494, unit: "6o BPM / 8a RPM (Vale do Rio Doce)", hospital: "Hospital Municipal de Governador Valadares", axis: "BR-381 + BR-116 / BR-259" },
+    { nome: "Ipatinga", aliases: ["ipatinga", "vale do aco", "14 bpm", "12 rpm"], lat: -19.4683, lon: -42.5367, unit: "14o BPM / 12a RPM (Vale do Aco)", hospital: "Hospital Marcio Cunha / UPA Ipatinga", axis: "BR-381 / MG-425" },
+    { nome: "Coronel Fabriciano", aliases: ["coronel fabriciano", "fabriciano"], lat: -19.5186, lon: -42.6289, unit: "58o BPM / 12a RPM", hospital: "Hospital Jose Maria Morais", axis: "BR-381" },
+    { nome: "Timoteo", aliases: ["timoteo"], lat: -19.5825, lon: -42.6439, unit: "85a Cia PM / 12a RPM", hospital: "Hospital Vital Brazil", axis: "BR-381" },
+    { nome: "Caratinga", aliases: ["caratinga", "62 bpm"], lat: -19.7897, lon: -42.1392, unit: "62o BPM / 12a RPM", hospital: "CASU / Hospital Nossa Senhora Auxiliadora", axis: "BR-262 + BR-116" },
+    { nome: "Joao Monlevade", aliases: ["joao monlevade", "monlevade"], lat: -19.8103, lon: -43.1736, unit: "17a Cia Ind / 12a RPM", hospital: "Hospital Margarida", axis: "BR-381 / BR-262" },
+    { nome: "Manhuacu", aliases: ["manhuacu", "11 bpm"], lat: -20.2581, lon: -42.0339, unit: "11o BPM / 12a RPM", hospital: "Hospital Cesar Leite", axis: "BR-262 / BR-116" },
+    { nome: "Juiz de Fora", aliases: ["juiz de fora", "jf", "4 rpm"], lat: -21.7642, lon: -43.3503, unit: "2o / 27o BPM / 4a RPM", hospital: "HPS Dr. Mozart Teixeira / Santa Casa JF", axis: "BR-040" },
+    { nome: "Muriae", aliases: ["muriae", "47 bpm"], lat: -21.1306, lon: -42.3664, unit: "47o BPM / 4a RPM", hospital: "Hospital Sao Paulo Muriae", axis: "BR-116 / BR-356" },
+    { nome: "Uba", aliases: ["uba", "21 bpm"], lat: -21.1200, lon: -42.9428, unit: "21o BPM / 4a RPM", hospital: "Hospital Santa Isabel", axis: "BR-040 / MG-265" },
+    { nome: "Barbacena", aliases: ["barbacena", "9 bpm", "13 rpm"], lat: -21.2258, lon: -43.7736, unit: "9o BPM / 13a RPM", hospital: "Hospital Regional de Barbacena", axis: "BR-040 / BR-265" },
+    { nome: "Congonhas", aliases: ["congonhas"], lat: -20.4997, lon: -43.8578, unit: "9a Cia Ind / 13a RPM", hospital: "Hospital Bom Jesus", axis: "BR-040" },
+    { nome: "Sete Lagoas", aliases: ["sete lagoas", "25 bpm", "19 rpm"], lat: -19.4658, lon: -44.2469, unit: "25o BPM / 19a RPM", hospital: "Hospital Municipal Monsenhor Flavio", axis: "BR-040 / MG-238" },
+    { nome: "Curvelo", aliases: ["curvelo", "42 bpm", "14 rpm"], lat: -18.7561, lon: -44.4308, unit: "42o BPM / 14a RPM", hospital: "Hospital Imaculada Conceicao", axis: "BR-040 / BR-135" },
+    { nome: "Diamantina", aliases: ["diamantina", "3 bpm"], lat: -18.2494, lon: -43.6003, unit: "3o BPM / 14a RPM", hospital: "Santa Casa de Diamantina", axis: "BR-367 / BR-135" },
+    { nome: "Montes Claros", aliases: ["montes claros", "moc", "10 bpm", "11 rpm"], lat: -16.7286, lon: -43.8578, unit: "10o / 50o BPM / 11a RPM", hospital: "Santa Casa / Hospital Universitario Montes Claros", axis: "BR-135 / BR-251 / BR-365" },
+    { nome: "Aracuai", aliases: ["aracuai"], lat: -16.8489, lon: -42.0692, unit: "70o BPM / 15a RPM (Vale do Jequitinhonha)", hospital: "Hospital Sao Vicente de Paula", axis: "BR-367 / MG-308" },
+    { nome: "Almenara", aliases: ["almenara", "44 bpm"], lat: -16.1794, lon: -40.6944, unit: "44o BPM / 15a RPM", hospital: "Hospital Deraldo Guimaraes", axis: "BR-367 / BR-116" },
+    { nome: "Itaobim", aliases: ["itaobim"], lat: -16.5625, lon: -41.5036, unit: "15a RPM (Eixo Rio-Bahia)", hospital: "Hospital Vale do Jequitinhonha", axis: "BR-116 / BR-367" },
+    { nome: "Uberlandia", aliases: ["uberlandia", "17 bpm", "9 rpm"], lat: -18.9186, lon: -48.2772, unit: "17o / 32o BPM / 9a RPM", hospital: "HC-UFU / UAI Martins", axis: "BR-262 + BR-050 / BR-365" },
+    { nome: "Patos de Minas", aliases: ["patos de minas", "15 bpm", "10 rpm"], lat: -18.5789, lon: -46.5181, unit: "15o BPM / 10a RPM", hospital: "Hospital Regional Antonio Dias", axis: "BR-262 + BR-354 / BR-365" },
+    { nome: "Unai", aliases: ["unai", "28 bpm", "16 rpm"], lat: -16.3575, lon: -46.9061, unit: "28o BPM / 16a RPM", hospital: "Hospital Municipal Dr. Joaquim Brochado", axis: "BR-040 + BR-251" },
+    { nome: "Divinopolis", aliases: ["divinopolis", "23 bpm", "7 rpm"], lat: -20.1386, lon: -44.8839, unit: "23o BPM / 7a RPM", hospital: "Complexo de Saude Sao Joao de Deus", axis: "MG-050 / BR-262" },
+    { nome: "Para de Minas", aliases: ["para de minas"], lat: -19.8603, lon: -44.6083, unit: "19a Cia Ind / 7a RPM", hospital: "Hospital Nossa Senhora da Conceicao", axis: "BR-262 / BR-352" },
+    { nome: "Passos", aliases: ["passos", "12 bpm"], lat: -20.7189, lon: -46.6097, unit: "12o BPM / 18a RPM", hospital: "Santa Casa de Passos", axis: "MG-050" },
+    { nome: "Pouso Alegre", aliases: ["pouso alegre", "20 bpm", "17 rpm"], lat: -22.2300, lon: -45.9364, unit: "20o BPM / 17a RPM", hospital: "Hospital das Clinicas Samuel Libanio", axis: "BR-381 (Fernao Dias)" },
+    { nome: "Varginha", aliases: ["varginha", "24 bpm", "6 rpm"], lat: -21.5514, lon: -45.4303, unit: "24o BPM / 6a RPM", hospital: "Hospital Bom Pastor", axis: "BR-381 / BR-491" },
+    { nome: "Pocos de Caldas", aliases: ["pocos de caldas", "29 bpm", "18 rpm"], lat: -21.7878, lon: -46.5614, unit: "29o BPM / 18a RPM", hospital: "Santa Casa de Pocos de Caldas", axis: "BR-381 + MG-179 / BR-267" },
+    { nome: "Lavras", aliases: ["lavras", "8 bpm"], lat: -21.2453, lon: -44.9997, unit: "8o BPM / 6a RPM", hospital: "UPA Lavras / Santa Casa", axis: "BR-381 / BR-265" },
+    { nome: "Ouro Preto", aliases: ["ouro preto", "52 bpm"], lat: -20.3856, lon: -43.5036, unit: "52o BPM / 3a RPM", hospital: "Santa Casa de Ouro Preto", axis: "BR-040 + BR-356" },
+    { nome: "Mariana", aliases: ["mariana"], lat: -20.3778, lon: -43.4161, unit: "52o BPM / 3a RPM", hospital: "Hospital Monsenhor Horta", axis: "MG-262 / BR-356" },
+    { nome: "Nova Lima", aliases: ["nova lima", "1 cia"], lat: -19.9856, lon: -43.8469, unit: "1a Cia Ind / 3a RPM", hospital: "Hospital Nossa Senhora de Lourdes", axis: "MG-030 / BR-040" },
+    { nome: "Sabara", aliases: ["sabara", "61 bpm"], lat: -19.8861, lon: -43.8069, unit: "61o BPM / 3a RPM", hospital: "Santa Casa de Sabara", axis: "MG-262 / BR-381" },
+    { nome: "Santa Luzia", aliases: ["santa luzia", "35 bpm"], lat: -19.7697, lon: -43.8514, unit: "35o BPM / 3a RPM", hospital: "Hospital Sao Joao de Deus", axis: "MG-020 / Av. Brasilia" },
+    { nome: "Vespasiano", aliases: ["vespasiano", "36 bpm"], lat: -19.6919, lon: -43.9233, unit: "36o BPM / 3a RPM", hospital: "UPA Vespasiano", axis: "MG-010 / MG-424" },
+    { nome: "Lagoa Santa", aliases: ["lagoa santa"], lat: -19.6275, lon: -43.8897, unit: "36o BPM / 3a RPM", hospital: "Santa Casa Lagoa Santa", axis: "MG-010" }
   ];
 
   const HIGHWAYS_TOLL_HINTS = [
     { axis: "BR-040 (Sul / Juiz de Fora / Rio)", minLat: -22.2, maxLat: -20.0, minLon: -44.2, maxLon: -43.0, note: "Eixo BR-040 com pracas de pedagio (Itabirito/Conselheiro Lafaiete/Barbacena/Juiz de Fora)." },
-    { axis: "BR-040 (Norte / Sete Lagoas / Brasilia)", minLat: -19.8, maxLat: -16.5, minLon: -45.5, maxLon: -43.8, note: "Eixo BR-040 Norte com controle rodoviario e pracas de pedagio." },
-    { axis: "BR-381 (Fernao Dias / Sul)", minLat: -22.9, maxLat: -20.0, minLon: -46.8, maxLon: -44.0, note: "Eixo BR-381 Fernao Dias com pracas de pedagio ao longo do percurso." },
-    { axis: "BR-262 / BR-381 (Leste)", minLat: -20.2, maxLat: -18.8, minLon: -43.8, maxLon: -41.5, note: "Corredor Leste com trechos de serra e fiscalizacao rodoviaria." }
+    { axis: "BR-040 (Norte / Sete Lagoas / Curvelo / Moc)", minLat: -19.8, maxLat: -16.5, minLon: -45.5, maxLon: -43.5, note: "Eixo BR-040 / BR-135 Norte com controle rodoviario e pracas de pedagio." },
+    { axis: "BR-381 (Fernao Dias / Sul)", minLat: -22.9, maxLat: -20.0, minLon: -46.8, maxLon: -44.0, note: "Eixo BR-381 Fernao Dias com pracas de pedagio e postos PRF ao longo do percurso." },
+    { axis: "BR-381 + BR-116 (Leste / Vale do Aco / Valadares / Teofilo Otoni)", minLat: -20.2, maxLat: -16.2, minLon: -43.9, maxLon: -40.5, note: "Corredor BR-381 + BR-116 (Rio-Bahia): trechos de pista simples/serra entre Monlevade, Ipatinga, Valadares e Teofilo Otoni — atencao redobrada a ultrapassagens e neblina." },
+    { axis: "BR-262 / MG-050 (Centro-Oeste / Triangulo)", minLat: -20.8, maxLat: -18.4, minLon: -48.6, maxLon: -44.1, note: "Corredor BR-262 / MG-050 com fluxo pesado de carga." }
   ];
 
   const rt = global.AzRuntime || null;
@@ -114,7 +135,15 @@
     for (let i = 0; i < LOCAL_CITIES_MG.length; i++) {
       const c = LOCAL_CITIES_MG[i];
       if (normStr(c.nome) === n || c.aliases.some(function (a) { return n.includes(a); })) {
-        return { nome: c.nome, lat: c.lat, lon: c.lon, source: "offline-catalog" };
+        return {
+          nome: c.nome,
+          lat: c.lat,
+          lon: c.lon,
+          unit: c.unit || "",
+          hospital: c.hospital || "",
+          axis: c.axis || "",
+          source: "offline-catalog"
+        };
       }
     }
 
@@ -637,9 +666,22 @@
 
   global.azOpenDeslocamentoModal = openModal;
   global.azCloseDeslocamentoModal = closeModal;
+  function findCityProfile(query) {
+    const n = normStr(query);
+    if (!n) return null;
+    for (let i = 0; i < LOCAL_CITIES_MG.length; i++) {
+      const c = LOCAL_CITIES_MG[i];
+      if (normStr(c.nome) === n || n.includes(normStr(c.nome)) || c.aliases.some(function (a) { return n.includes(a); })) {
+        return Object.assign({}, c);
+      }
+    }
+    return null;
+  }
+
   global.AzDeslocamento = {
     version: "1.0.0",
     resolvePlace: resolvePlace,
+    findCityProfile: findCityProfile,
     planTrip: planTrip,
     selectRouteIndex: selectRouteIndex,
     startActiveTrip: startActiveTrip,

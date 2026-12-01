@@ -3039,6 +3039,16 @@ if (window.__azimuteGeoInitialized) {
     return null;
   }
 
+  window.azimuteRouteToMission = async function (destLat, destLng, destName, autoStartNav) {
+    if (!currentTravelMode && typeof window.azimuteSetTravelMode === "function") {
+      window.azimuteSetTravelMode("carro");
+    }
+    if (typeof window.showView === "function") {
+      try { window.showView("gps"); } catch (_) {}
+    }
+    return window.azimuteGeoRouteTo(destLat, destLng, destName, Boolean(autoStartNav));
+  };
+
   window.azimuteGeoRouteTo = async function (destLat, destLng, destName, autoStartNav) {
     if (!currentTravelMode) {
       currentDestination = { title: destName || "Destino", subtitle: "", lat: destLat, lng: destLng };

@@ -319,28 +319,44 @@
         actions.push({ label: "QTH Tela Bloqueada", toolId: "lock_qth" });
       } else if (id === "configuracoes" || id === "ajustes") {
         actions.push({ label: "Abrir Ajustes", toolId: "configuracoes" });
+      } else if (id === "nav_google_maps" || id === "nav_waze" || id === "nav_mapa" || id === "nav_azimute") {
+        const appLabel = id === "nav_google_maps" ? "Google Maps" : (id === "nav_waze" ? "Waze" : (id === "nav_mapa" ? "Mapa" : "AZIMUTE"));
+        actions.push({ label: appLabel, actionId: id, arg: arg });
+      } else if (id === "prepare_mission_offline") {
+        actions.push({ label: "Preparar Missao Offline", actionId: id, arg: arg });
       }
     }
     clean = clean.replace(tagRe, "").replace(/\n{3,}/g, "\n\n").trim();
     return { cleanText: clean, actions: actions };
   }
 
-  function buildSystemPrompt(context) {
+  function buildSystemPrompt(context, missionDossier) {
     const ctx = context || {};
+    const hr = new Date().getHours();
+    const greeting = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
     const catalogStr = (global.AzCatalog && typeof global.AzCatalog.getCatalog === "function")
       ? global.AzCatalog.getCatalog().map(function (t) { return "- " + t.id + ": " + t.name + " (" + t.location + ")"; }).join("\n")
       : "";
-    return [
-      "Voce e o NEXO, assistente operacional inteligente integrado dentro do aplicativo AZIMUTE.",
-      "Responda de forma fluida, natural, direta e clara em portugues brasileiro (estilo Siri/ChatGPT/Gemini, sem jargao excessivo nem textoes).",
-      "Contexto atual do operador:",
-      "- QTH atual: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),
-      "- Hospital indicado: " + (ctx.hospital || "--"),
-      "- Status de conexao: " + (isOnline() ? "Online" : "Offline"),
-      "Modulos disponiveis no AZIMUTE:",
-      catalogStr,
-      "Se o usuario pedir para abrir alguma tela ou acao do app, inclua no final da resposta a tag correspondente entre: [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes] ou [AZ_ACTION:deslocamento:NomeDaCidade]."
-    ].join("\n");
+    const parts = [
+      "Voce e o NEXO, copiloto operacional autonomo e resolutivo do aplicativo AZIMUTE (postura e elegancia estilo JARVIS).",
+      "REGRAS DE CONDUTA E ESTILO:",
+      "- Trate o usuario sempre por 'senhor' (nunca use 'operador'). Saudacao atual: " + greeting,
+      "- Seja proativo e resolutivo: NUNCA encaminhe o usuario passivamente dizendo 'abra a tela tal'. Use os dados ja coletados abaixo para entregar o briefing operacional pronto.",
+      "- Adote formulacoes naturais quando fizer sentido: 'Permita-me...', 'Sugiro que...', 'Deseja que eu...', 'O que acha de...', 'Poderiamos...'.",
+      "- Escreva texto limpo em portugues brasileiro, bem pontuado para leitura em voz natural, SEM emojis, SEM asteriscos markdown excesivos.",
+      "- Quando houver dados de rota, clima, unidades/batalhoes, hospitais ou web abaixo, apresente-os objetivamente e pergunte se deseja gerar a rota direto no Google Maps, Waze, Mapa interno ou AZIMUTE (e se deseja preparar a base offline para a missao).",
+      "Contexto atual:",
+      "- Localizacao atual: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),
+      "- Hospital de referencia local: " + (ctx.hospital || "--"),
+      "- Status de conexao: " + (isOnline() ? "Online" : "Offline")
+    ];
+    if (missionDossier) {
+      parts.push("DOSSIE OPERACIONAL PRE-EXECUTADO PELAS FERRAMENTAS DO AZIMUTE (use estes dados reais, nao invente numeros):");
+      parts.push(String(missionDossier));
+    }
+    parts.push("Modulos do AZIMUTE:\n" + catalogStr);
+    parts.push("Tags de acao opcionais no fim da resposta: [AZ_ACTION:gps], [AZ_ACTION:estadios], [AZ_ACTION:rota_hospital], [AZ_ACTION:saude], [AZ_ACTION:rpas], [AZ_ACTION:regioes], [AZ_ACTION:lock_qth], [AZ_ACTION:configuracoes], [AZ_ACTION:deslocamento:NomeDaCidade].");
+    return parts.join("\n");
   }
 
   async function transcribeAudioViaWhisper(audioBlob, endpoint, key, model) {
@@ -531,7 +547,7 @@
           "Content-Type": "application/json",
           "Authorization": "Bearer " + apiKey
         },
-        body: JSON.stringify({ model: chatModel, messages: msgs, temperature: 0.4, max_tokens: maxTokens || 480 })
+        body: JSON.stringify({ model: chatModel, messages: msgs, temperature: 0.4, max_tokens: maxTokens || 560 })
       });
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
@@ -566,11 +582,11 @@
         }
       }
       parts.push({
-        text: baseUserText || "Ouça o audio do operador e responda diretamente em portugues ao pedido dele."
+        text: baseUserText || "Ouca o audio do senhor e responda diretamente em portugues ao pedido dele."
       });
       contents.push({ role: "user", parts: parts });
 
-      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.4, maxOutputTokens: 480 });
+      const gem = await callGeminiModels(cfg, sysPrompt, contents, { temperature: 0.4, maxOutputTokens: 560 });
       if (!gem.ok) return gem;
       const parsed = parseActionsFromReply(gem.rawOut);
       return {
@@ -599,7 +615,7 @@
       }
       if (!userText) return { ok: false, reason: "empty_audio" };
 
-      const oa = await callOpenAiCompatible(provider, apiKey, sysPrompt, history, userText, 480);
+      const oa = await callOpenAiCompatible(provider, apiKey, sysPrompt, history, userText, 560);
       if (!oa.ok) return oa;
       const parsedOa = parseActionsFromReply(oa.rawOut);
       return {
@@ -630,7 +646,7 @@
     if (!candidates.length) return { ok: false, reason: "no_key" };
     if (!isOnline() || typeof global.fetch !== "function") return { ok: false, reason: "offline" };
 
-    const sysPrompt = buildSystemPrompt(params.context);
+    const sysPrompt = buildSystemPrompt(params.context, params.missionDossier);
     const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
     const baseUserText = String(params.prompt || "").trim();
 

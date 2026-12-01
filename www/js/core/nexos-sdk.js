@@ -415,6 +415,79 @@
 
   global.azBuildExternalNavUrl = buildExternalNavigationUrl;
 
+  function buildTargetNavUrl(targetApp, lat, lon, label) {
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return "";
+    const coords = latN.toFixed(6) + "," + lonN.toFixed(6);
+    const appKey = String(targetApp || "google_maps").toLowerCase().trim();
+    if (appKey === "waze") {
+      return "https://waze.com/ul?ll=" + coords + "&navigate=yes";
+    }
+    if (appKey === "apple_maps") {
+      return "maps://?daddr=" + coords + "&dirflg=d";
+    }
+    if (appKey === "google_maps") {
+      if (isIosDevice()) {
+        // Universal HTTPS abre Google Maps se instalado no iOS ou oferece fallback limpo no Safari sem erro de scheme invalido
+        return "https://www.google.com/maps/dir/?api=1&destination=" + coords + "&travelmode=driving";
+      }
+      return buildExternalNavigationUrl(latN, lonN, label);
+    }
+    return buildExternalNavigationUrl(latN, lonN, label);
+  }
+
+  async function openNavigationTarget(targetApp, dest) {
+    const cfg = dest && typeof dest === "object" ? dest : {};
+    const latN = Number(cfg.lat);
+    const lonN = Number(cfg.lon);
+    const label = String(cfg.label || cfg.nome || cfg.destName || "Destino Missao").trim();
+    const appKey = String(targetApp || "google_maps").toLowerCase().trim();
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return { ok: false, error: "Coordenadas invalidas" };
+
+    if (appKey === "mapa") {
+      if (typeof global.showView === "function") try { global.showView("gps"); } catch (_) {}
+      if (typeof global.azimuteRouteToMission === "function") {
+        await global.azimuteRouteToMission(latN, lonN, label, false);
+        return { ok: true, target: "mapa" };
+      }
+      if (typeof global.azimuteGeoRouteTo === "function") {
+        await global.azimuteGeoRouteTo(latN, lonN, label, false);
+        return { ok: true, target: "mapa" };
+      }
+      return { ok: false, error: "Mapa indisponivel" };
+    }
+
+    if (appKey === "azimute") {
+      if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function") {
+        await global.AzDeslocamento.planTrip({ origin: cfg.origin || "gps", dest: label, destCoords: { lat: latN, lon: lonN } });
+        if (typeof global.AzDeslocamento.startActiveTrip === "function") {
+          await global.AzDeslocamento.startActiveTrip(0);
+        }
+      } else if (typeof global.azimuteRouteToMission === "function") {
+        await global.azimuteRouteToMission(latN, lonN, label, true);
+      }
+      return { ok: true, target: "azimute" };
+    }
+
+    if (appKey === "google_maps" && isAndroidDevice() && isCapacitorNative()) {
+      return openExternalNavigation(latN, lonN, label);
+    }
+
+    const navUrl = buildTargetNavUrl(appKey, latN, lonN, label);
+    if (!navUrl) return { ok: false };
+    try {
+      if (navUrl.startsWith("maps://") || navUrl.startsWith("geo:") || navUrl.startsWith("google.navigation:")) {
+        if (typeof global.location !== "undefined") global.location.href = navUrl;
+      } else if (typeof global.open === "function") {
+        global.open(navUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch (_) {}
+    return { ok: true, target: appKey, url: navUrl };
+  }
+
+  global.azOpenNavigationTarget = openNavigationTarget;
+
   /* -------------------- Overlay Nativo sobre DJI Pilot 2 -------------------- */
   let pilotOverlayActive = false;
   let lastOverlayPosSentMs = 0;
@@ -613,7 +686,9 @@
       getBlockExternalNotificationsPref: getBlockExternalNotificationsPref,
       getSystemUiStatus: getSystemUiStatus,
       buildExternalNavigationUrl: buildExternalNavigationUrl,
-      openExternalNavigation: openExternalNavigation
+      openExternalNavigation: openExternalNavigation,
+      buildTargetNavUrl: buildTargetNavUrl,
+      openNavigationTarget: openNavigationTarget
     },
     drone: droneBus,
     on: on,

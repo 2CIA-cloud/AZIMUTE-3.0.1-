@@ -39,7 +39,7 @@ ENGINE_DIR = BASE_DIR / "engine"
 MODELS_DIR = BASE_DIR / "models"
 PROMPT_CACHE_WAV = BASE_DIR / "voz_base_prompt.wav"
 CPU_THREADS = int(os.environ.get("NEXO_TTS_THREADS", str(min(4, max(1, (os.cpu_count() or 4))))))
-MAX_NEW_FRAMES = int(os.environ.get("NEXO_TTS_MAX_FRAMES", "240"))
+MAX_NEW_FRAMES = int(os.environ.get("NEXO_TTS_MAX_FRAMES", "420"))
 
 CANDIDATE_SAMPLES = [
     BASE_DIR / "voz_base.mp3",
@@ -79,12 +79,13 @@ def _find_default_sample() -> Path | None:
     return None
 
 
-def _convert_to_prompt_wav(src_path: Path, dst_wav: Path, duration_sec: float = 13.05) -> Path:
+def _convert_to_prompt_wav(src_path: Path, dst_wav: Path, duration_sec: float = 8.2) -> Path:
     ffmpeg = _get_ffmpeg()
     subprocess.run(
         [
             ffmpeg, "-y", "-i", str(src_path),
-            "-ss", "0", "-t", str(duration_sec),
+            "-af", "silenceremove=start_periods=1:start_silence=0.05:start_threshold=-38dB:stop_periods=-1:stop_duration=0.14:stop_threshold=-38dB,highpass=f=60,lowpass=f=11500,loudnorm=I=-16:TP=-1.5:LRA=8",
+            "-t", str(duration_sec),
             "-ar", "48000", "-ac", "2", str(dst_wav),
         ],
         check=True,
@@ -138,13 +139,12 @@ PROMPT_CODE_CACHE: dict[str, list[list[int]]] = {}
 SYNTH_LOCK = threading.Lock()
 
 if DEFAULT_SAMPLE_PATH is not None:
-    if not PROMPT_CACHE_WAV.exists():
-        _convert_to_prompt_wav(DEFAULT_SAMPLE_PATH, PROMPT_CACHE_WAV, duration_sec=13.05)
+    _convert_to_prompt_wav(DEFAULT_SAMPLE_PATH, PROMPT_CACHE_WAV, duration_sec=8.2)
     t_enc = time.perf_counter()
     DEFAULT_PROMPT_CODES = TTS_RUNTIME.encode_reference_audio(PROMPT_CACHE_WAV)
     print(
         f"[NEXO VOICE] Voz fixa '{DEFAULT_SAMPLE_PATH.name}' pre-codificada "
-        f"({len(DEFAULT_PROMPT_CODES)} frames) em {time.perf_counter() - t_enc:.2f}s!"
+        f"({len(DEFAULT_PROMPT_CODES)} frames limpos) em {time.perf_counter() - t_enc:.2f}s!"
     )
 else:
     print("[NEXO VOICE] Aviso: nenhuma amostra voz_base.mp3 encontrada; usando voz embutida ate envio de amostra.")
@@ -158,6 +158,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_pna_header(request, call_next):
+    resp = await call_next(request)
+    resp.headers["Access-Control-Allow-Private-Network"] = "true"
+    return resp
 
 
 class TtsRequest(BaseModel):
@@ -199,7 +206,7 @@ def _resolve_custom_prompt_codes(sample_data_url: str | None) -> list[list[int]]
             src_name = src_tmp.name
         wav_name = src_name + ".prompt.wav"
         try:
-            _convert_to_prompt_wav(Path(src_name), Path(wav_name), duration_sec=13.05)
+            _convert_to_prompt_wav(Path(src_name), Path(wav_name), duration_sec=8.2)
             codes = TTS_RUNTIME.encode_reference_audio(Path(wav_name))
             PROMPT_CODE_CACHE[key] = codes
             return codes
@@ -219,6 +226,47 @@ def _prepare_spoken_portuguese(text: str) -> str:
     s = re.sub(r"\bAZIMUTE\b", "Azimute", s, flags=re.IGNORECASE)
     s = re.sub(r"\bQTH\b", "localização atual", s, flags=re.IGNORECASE)
     s = re.sub(r"\bAPH\b", "socorro médico", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bBR-(\d+)\b", r"rodovia B R \1", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bMG-(\d+)\b", r"rodovia MG \1", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bRPM\b", "região", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bBPM\b", "batalhão", s, flags=re.IGNORECASE)
+    s = re.sub(r"(\d+)\s*km\b", r"\1 quilômetros", s, flags=re.IGNORECASE)
+    # Restaura acentos comuns quando strings ASCII chegam do motor tatico
+    accent_map = [
+        (r"\bmissao\b", "missão"),
+        (r"\bregiao\b", "região"),
+        (r"\bprevisao\b", "previsão"),
+        (r"\boperacao\b", "operação"),
+        (r"\bpermanencia\b", "permanência"),
+        (r"\breferencia\b", "referência"),
+        (r"\bamanha\b", "amanhã"),
+        (r"\bnao\b", "não"),
+        (r"\bSao\b", "São"),
+        (r"\bTeofilo\b", "Teófilo"),
+        (r"\bMuriae\b", "Muriaé"),
+        (r"\bAracuai\b", "Araçuaí"),
+        (r"\bUberlandia\b", "Uberlândia"),
+        (r"\bPocos\b", "Poços"),
+        (r"\bJoao\b", "João"),
+        (r"\bSabara\b", "Sabará"),
+        (r"\bMariana\b", "Mariana"),
+        (r"\bTimoteo\b", "Timóteo"),
+        (r"\bManhuacu\b", "Manhuaçu"),
+        (r"\bUnai\b", "Unaí"),
+        (r"\bDivinopolis\b", "Divinópolis"),
+        (r"\bUba\b", "Ubá"),
+        (r"\bRosalia\b", "Rosália"),
+        (r"\bMarcio\b", "Márcio"),
+        (r"\bAntonio\b", "Antônio"),
+        (r"\brodoviario\b", "rodoviário"),
+        (r"\bmeteorologica\b", "meteorológica"),
+        (r"\btatico\b", "tático"),
+        (r"\bestadios\b", "estádios"),
+        (r"\binformacoes\b", "informações"),
+        (r"\batalhos\b", "atalhos"),
+    ]
+    for pat, rep in accent_map:
+        s = re.sub(pat, rep, s, flags=re.IGNORECASE)
     if s[-1].isalnum():
         s += "."
     return s
@@ -234,9 +282,15 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
         if codes is None:
             codes = TTS_RUNTIME.resolve_prompt_audio_codes(voice=None, prompt_audio_path=None)
 
+        TTS_RUNTIME.rng = np.random.default_rng(42)
         gen_def = TTS_RUNTIME.manifest.get("generation_defaults", {})
-        gen_def["audio_temperature"] = 0.55
-        gen_def["text_temperature"] = 0.7
+        gen_def["sample_mode"] = "fixed"
+        gen_def["do_sample"] = True
+        gen_def["audio_temperature"] = 0.35
+        gen_def["text_temperature"] = 0.50
+        gen_def["audio_top_k"] = 12
+        gen_def["audio_top_p"] = 0.85
+        gen_def["audio_repetition_penalty"] = 1.15
 
         prepared = TTS_RUNTIME.prepare_synthesis_text(
             text=clean_text,
@@ -248,7 +302,7 @@ def _synthesize_wav_bytes(text: str, sample_data_url: str | None = None) -> byte
         chunks = TTS_RUNTIME.split_voice_clone_text(prepared_text, max_tokens=75)
         waveforms: list[np.ndarray] = []
         for idx, chunk_text in enumerate(chunks):
-            est_frames = min(MAX_NEW_FRAMES, max(45, int(len(chunk_text.split()) * 14 + 28)))
+            est_frames = min(MAX_NEW_FRAMES, max(95, int(len(chunk_text.split()) * 22 + 65)))
             gen_def["max_new_frames"] = est_frames
             chunk_res = TTS_RUNTIME.synthesize_single_chunk(
                 text=chunk_text,

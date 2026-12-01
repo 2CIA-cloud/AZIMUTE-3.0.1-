@@ -753,7 +753,7 @@ sandbox.fetch = async (url, init) => {
     return { ok: false, status: 503, json: async () => ({ error: { message: 'High demand 503' } }) };
   }
   if (String(url).includes('gemini-3.5-flash-lite') && hdrs['x-goog-api-key'] === 'AQ.Ab8TestAuthKey99') {
-    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bom dia operador, Gemini 3.5 Lite pronto.' }] } }] }) };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Bom dia, senhor. Gemini 3.5 Lite pronto.' }] } }] }) };
   }
   return { ok: false, status: 404, json: async () => ({ error: { message: 'Model not found' } }) };
 };
@@ -832,7 +832,55 @@ sandbox.fetch = async () => ({ ok: false, status: 503 });
 sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
 spokenTexts.length = 0;
 await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Rota livre.');
-assert.strictEqual(spokenTexts.length, 2, 'speakDynamic personalized mode must split into sentences and fall back silently per sentence');
+assert.strictEqual(spokenTexts.length, 1, 'speakDynamic offline neural fallback must speak entire response in one native engine without mixing');
+
+// Regression: never mix neural TTS + robotic speechSynthesis mid-speech when block 2 fails during pre-buffer
+const longTwoBlockSpeech = [
+  'Boa tarde, senhor. Permita-me apresentar o levantamento completo para a sua missao operacional em Teofilo Otoni com previsao meteorologica favoravel na rodovia.',
+  'Sugiro que revise os pontos de apoio cadastrados no trajeto e me informe se deseja gerar a rota pelo Google Maps, pelo Waze ou diretamente pelo roteamento tatico do AZIMUTE.'
+].join(' ');
+let neuralAudioPlayCount = 0;
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.play = () => {
+    neuralAudioPlayCount += 1;
+    setTimeout(() => { if (this.onended) this.onended(); }, 0);
+    return Promise.resolve();
+  };
+  this.pause = () => {};
+};
+let blockCallIdx = 0;
+sandbox.fetch = async (url) => {
+  if (String(url).includes('/tts')) {
+    blockCallIdx += 1;
+    if (blockCallIdx === 1) {
+      return { ok: true, blob: async () => new Blob([new Uint8Array(600).fill(7)], { type: 'audio/wav' }) };
+    }
+    return { ok: false, status: 504 };
+  }
+  return { ok: false, status: 404 };
+};
+spokenTexts.length = 0;
+neuralAudioPlayCount = 0;
+await sandbox.AzVoiceTactical.speakDynamic(longTwoBlockSpeech);
+assert.strictEqual(neuralAudioPlayCount, 0, 'Partial block failure during pre-buffer must never start neural playback and then mix into speechSynthesis');
+assert.strictEqual(spokenTexts.length, 1, 'Partial block failure must fall back cleanly to 1 unified native speech');
+
+// When all blocks succeed via neural voice clone, only neural Audio plays (zero speechSynthesis mixing)
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://example-space.hf.space/tts' });
+sandbox.fetch = async (url) => {
+  if (String(url).includes('/tts')) {
+    return { ok: true, blob: async () => new Blob([new Uint8Array(600).fill(9)], { type: 'audio/wav' }) };
+  }
+  return { ok: false, status: 404 };
+};
+spokenTexts.length = 0;
+neuralAudioPlayCount = 0;
+await sandbox.AzVoiceTactical.speakDynamic(longTwoBlockSpeech + ' Missao pronta.');
+assert.strictEqual(neuralAudioPlayCount, 2, 'Multi-block response with healthy neural endpoint must pre-buffer and play every block on the same neural engine');
+assert.strictEqual(spokenTexts.length, 0, 'Healthy multi-block neural playback must never touch native speechSynthesis');
+delete sandbox.Audio;
 // Verify instant offline sprite playback when AUDIO JARVIS 21 FALAS.mp3 is available via IndexedDB
 let spritePlayedOffset = null;
 sandbox.AudioContext = function () {
@@ -908,6 +956,65 @@ assert.strictEqual(hitLocal7860, true, 'On localhost/127.0.0.1, fixed voice clon
 delete sandbox.Audio;
 delete sandbox.location;
 sandbox.AzNexoAi.saveConfig({ geminiKey: '', openaiKey: '', groqKey: '', elevenKey: '', elevenVoiceId: '' });
+
+// 21) Proactive JARVIS NEXO Mission Skill, Greeting by time of day, Direct Multi-App Routing & Follow-ups
+assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(8), 'Bom dia, senhor.');
+assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(14), 'Boa tarde, senhor.');
+assert.strictEqual(sandbox.AzNexoOrchestrator.getTimeOfDayGreeting(21), 'Boa noite, senhor.');
+const emptyIntroCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('');
+assert(/\bsenhor\b/i.test(emptyIntroCard.replyText) && !/\boperador\b/i.test(emptyIntroCard.replyText), 'NEXO greeting must address senhor and never operador');
+
+sandbox.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes('api.open-meteo.com')) {
+    return {
+      ok: true,
+      json: async () => ({
+        current: { temperature_2m: 26, wind_speed_10m: 12, weather_code: 1 },
+        daily: { time: ['2026-12-01', '2026-12-02', '2026-12-03'], temperature_2m_min: [18, 17, 19], temperature_2m_max: [29, 30, 31], precipitation_probability_max: [10, 20, 15], weather_code: [1, 2, 0] }
+      })
+    };
+  }
+  if (u.includes('pt.wikipedia.org')) {
+    return {
+      ok: true,
+      json: async () => ({
+        title: 'Teofilo Otoni',
+        extract: 'Teofilo Otoni e um municipio brasileiro no interior de Minas Gerais, polo do Vale do Mucuri.',
+        content_urls: { desktop: { page: 'https://pt.wikipedia.org/wiki/Te%C3%B3filo_Otoni' } }
+      })
+    };
+  }
+  return { ok: false, status: 404 };
+};
+
+const jarvisMissionCard = await sandbox.AzNexoOrchestrator.interpretAndExecute('Vou viajar para Teofilo Otoni amanha e ficar 15 dias em servico de recobrimento');
+assert.strictEqual(jarvisMissionCard.intent, 'deslocamento');
+assert(jarvisMissionCard.replyText.includes('Teofilo Otoni') || jarvisMissionCard.replyText.includes('Teófilo Otoni'));
+assert(/\bPermita-me\b/.test(jarvisMissionCard.replyText) && /\bSugiro que\b/.test(jarvisMissionCard.replyText) && /\bDeseja que eu\b/.test(jarvisMissionCard.replyText), 'NEXO reply must adopt proactive JARVIS phrasing');
+assert(!/\boperador\b/i.test(jarvisMissionCard.replyText), 'NEXO mission briefing must never address user as operador');
+assert(jarvisMissionCard.confirmed.some(c => /19o BPM/i.test(c)) && jarvisMissionCard.confirmed.some(c => /Santa Rosalia/i.test(c)), 'NEXO active skill must include local battalion and hospital');
+assert(jarvisMissionCard.confirmed.some(c => /Clima/i.test(c) && /29|30|18/.test(c)), 'NEXO active skill must attach Open-Meteo 15d weather outlook');
+assert(jarvisMissionCard.confirmed.some(c => /Panorama regional/i.test(c) && /Vale do Mucuri/i.test(c)), 'NEXO active skill must attach regional web context');
+const missionActIds = jarvisMissionCard.actions.map(a => a.actionId);
+['nav_google_maps', 'nav_waze', 'nav_mapa', 'nav_azimute', 'prepare_mission_offline'].forEach(aid => {
+  assert(missionActIds.includes(aid), 'Mission response must provide direct button: ' + aid);
+});
+
+const openedNavUrls = [];
+sandbox.open = (u) => { openedNavUrls.push(u); return {}; };
+const prevUa = sandbox.navigator.userAgent;
+sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)';
+const iosNavUrl = sandbox.AzNexos.native.buildTargetNavUrl('google_maps', -17.8575, -41.5053, 'Teofilo Otoni');
+sandbox.navigator.userAgent = prevUa;
+assert(typeof iosNavUrl === 'string' && iosNavUrl.startsWith('https://www.google.com/maps/dir/'), 'iOS Google Maps link must use safe HTTPS universal link without crashing when app missing');
+const followWaze = await sandbox.AzNexoOrchestrator.interpretAndExecute('manda no waze');
+assert.strictEqual(followWaze.intent, 'deslocamento');
+assert(followWaze.title.includes('Waze') && followWaze.replyText.includes('Waze'));
+assert(openedNavUrls.some(u => u.includes('waze.com/ul') && u.includes('-17.8575')), 'Follow-up "manda no waze" must execute Waze navigation directly');
+const followOffline = await sandbox.AzNexoOrchestrator.interpretAndExecute('prepara offline da missao');
+assert(followOffline.replyText.includes('offline') && followOffline.confirmed.some(c => /gravado/i.test(c)), 'Follow-up offline prep must persist mission pack');
+delete sandbox.open;
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

@@ -203,18 +203,23 @@
     return { name: q, lat: null, lon: null, source: "texto_usuario" };
   }
 
-  async function fetchWeatherBaseline(lat, lon) {
+  async function fetchWeatherBaseline(lat, lon, opts) {
     if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) {
       return { ok: false, offline: true, label: "Sem coordenadas para telemetria climatica" };
     }
     if (typeof global.fetch !== "function") {
       return { ok: false, offline: true, label: "Ambiente sem fetch externo (modo offline)" };
     }
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(lat)
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const days = Math.min(16, Math.max(0, Number(cfg.forecastDays) || 0));
+    let url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(lat)
       + "&longitude=" + encodeURIComponent(lon)
       + "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=America%2FSao_Paulo";
+    if (days > 0) {
+      url += "&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&forecast_days=" + days;
+    }
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 1600) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), days > 0 ? 2800 : 1600) : null;
     try {
       const resp = await global.fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
       if (timer) clearTimeout(timer);
@@ -222,7 +227,7 @@
       const data = await resp.json();
       const c = data && data.current ? data.current : null;
       if (!c) throw new Error("empty_weather");
-      return {
+      const out = {
         ok: true,
         offline: false,
         tempC: c.temperature_2m,
@@ -230,11 +235,56 @@
         windKmh: c.wind_speed_10m,
         code: c.weather_code,
         source: "Open-Meteo",
-        label: c.temperature_2m + " C | Umid. " + c.relative_humidity_2m + "% | Vento " + c.wind_speed_10m + " km/h"
+        label: c.temperature_2m + " C | Umid. " + c.relative_humidity_2m + "% | Vento " + c.wind_speed_10m + " km/h",
+        dailySummary: "",
+        tomorrowText: ""
       };
+      if (days > 0 && data.daily && Array.isArray(data.daily.temperature_2m_max) && data.daily.temperature_2m_max.length) {
+        const d = data.daily;
+        const mins = (d.temperature_2m_min || []).filter(Number.isFinite);
+        const maxs = (d.temperature_2m_max || []).filter(Number.isFinite);
+        const rains = (d.precipitation_sum || []).map(function (v) { return Number(v) || 0; });
+        const rainDays = rains.filter(function (v) { return v >= 2.0; }).length;
+        const maxWind = Math.max.apply(null, (d.wind_speed_10m_max || [0]).map(function (v) { return Number(v) || 0; }));
+        if (d.temperature_2m_max.length > 1) {
+          out.tomorrowText = "Amanha: " + Math.round(d.temperature_2m_min[1]) + " a " + Math.round(d.temperature_2m_max[1]) + " C" +
+            (d.precipitation_probability_max ? (", chance chuva " + d.precipitation_probability_max[1] + "%") : "");
+        }
+        if (mins.length && maxs.length) {
+          out.dailySummary = "Janela " + d.temperature_2m_max.length + "d: " +
+            Math.round(Math.min.apply(null, mins)) + " a " + Math.round(Math.max.apply(null, maxs)) + " C | " +
+            "Chuva relevante em " + rainDays + " dia(s) | Rajadas ate " + Math.round(maxWind) + " km/h";
+        }
+      }
+      return out;
     } catch (_) {
       if (timer) clearTimeout(timer);
-      return { ok: false, offline: true, label: "Clima externo indisponivel (modo offline)" };
+      return { ok: false, offline: true, label: "Clima externo indisponivel (modo offline)", dailySummary: "", tomorrowText: "" };
+    }
+  }
+
+  async function fetchRegionalWebSummary(placeName) {
+    const clean = String(placeName || "").split(",")[0].trim();
+    if (!clean || typeof global.fetch !== "function" || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      return { ok: false, summary: "", sourceUrl: "" };
+    }
+    const slug = encodeURIComponent(clean.replace(/\s+/g, "_"));
+    const url = "https://pt.wikipedia.org/api/rest_v1/page/summary/" + slug;
+    const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 2200) : null;
+    try {
+      const resp = await global.fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (!resp || !resp.ok) return { ok: false, summary: "", sourceUrl: "" };
+      const j = await resp.json();
+      const extract = String(j && j.extract ? j.extract : "").replace(/\s+/g, " ").trim();
+      const pageUrl = (j && j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page) || "";
+      if (!extract) return { ok: false, summary: "", sourceUrl: "" };
+      const shortExtract = extract.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ");
+      return { ok: true, summary: shortExtract, sourceUrl: pageUrl, sourceLabel: "Wikipedia PT" };
+    } catch (_) {
+      if (timer) clearTimeout(timer);
+      return { ok: false, summary: "", sourceUrl: "" };
     }
   }
 
@@ -863,10 +913,10 @@
     const listEl = doc && doc.getElementById("azNexoWebHistoryList");
     if (!listEl) return;
     const ownerLabelEl = doc.getElementById("azNexoWebOwnerBadge");
-    if (ownerLabelEl) ownerLabelEl.textContent = "OPERADOR: " + getCurrentOperatorLabel().toUpperCase();
+    if (ownerLabelEl) ownerLabelEl.textContent = "SENHOR / QRA: " + getCurrentOperatorLabel().toUpperCase();
     const items = listMissions();
     if (!items.length) {
-      listEl.innerHTML = '<div style="font-size:11px;color:#B0ACA1;padding:10px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhuma pesquisa salva para este operador ainda.</div>';
+      listEl.innerHTML = '<div style="font-size:11px;color:#B0ACA1;padding:10px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhuma pesquisa salva para este perfil ainda.</div>';
       return;
     }
     listEl.innerHTML = items.map((m) => (
@@ -1119,6 +1169,7 @@
     setAiPrefs,
     resolveContextPlace,
     fetchWeatherBaseline,
+    fetchRegionalWebSummary,
     buildResearchPrompt,
     parseAiReport,
     compareDualResponses,

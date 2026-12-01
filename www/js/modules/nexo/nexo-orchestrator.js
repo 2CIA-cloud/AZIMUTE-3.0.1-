@@ -11,6 +11,57 @@
   const HIST_CHAT_KEY = "az_nexo_chat_log_v1";
   const MAX_LOG = 20;
   let lastNonNexoView = "home";
+  let lastGreetedBand = "";
+
+  function getGreetingBand(hourOverride) {
+    const h = (typeof hourOverride === "number" && Number.isFinite(hourOverride))
+      ? hourOverride
+      : new Date().getHours();
+    if (h >= 5 && h < 12) return "bom_dia";
+    if (h >= 12 && h < 18) return "boa_tarde";
+    return "boa_noite";
+  }
+
+  function getTimeOfDayGreeting(hourOverride) {
+    const band = getGreetingBand(hourOverride);
+    if (band === "bom_dia") return "Bom dia, senhor.";
+    if (band === "boa_tarde") return "Boa tarde, senhor.";
+    return "Boa noite, senhor.";
+  }
+
+  function parseMissionActionPayload(arg) {
+    if (arg && typeof arg === "object") return arg;
+    if (typeof arg === "string" && arg.trim().charAt(0) === "{") {
+      try { return JSON.parse(arg); } catch (_) {}
+    }
+    if (global.AzNexo && typeof global.AzNexo.loadMissionMemory === "function") {
+      const mem = global.AzNexo.loadMissionMemory();
+      if (mem) return mem;
+    }
+    if (typeof arg === "string" && arg.trim()) {
+      if (global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function") {
+        const prof = global.AzDeslocamento.findCityProfile(arg);
+        if (prof) return { destName: prof.nome, label: prof.nome, lat: prof.lat, lon: prof.lon };
+      }
+      return { destName: arg.trim(), label: arg.trim() };
+    }
+    return null;
+  }
+
+  function mergeActions(primaryList, extraList) {
+    const merged = [];
+    const seen = Object.create(null);
+    const pushItem = function (act) {
+      if (!act || !act.label) return;
+      const key = (act.actionId || act.toolId || act.label).toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      merged.push(act);
+    };
+    if (Array.isArray(primaryList)) primaryList.forEach(pushItem);
+    if (Array.isArray(extraList)) extraList.forEach(pushItem);
+    return merged;
+  }
 
   function norm(txt) {
     return String(txt || "")
@@ -106,6 +157,106 @@
     return alerts;
   }
 
+  function buildMissionResultEntry(prompt, dossier, providerLabel, extraActions) {
+    return {
+      id: "nx_" + Date.now().toString(36),
+      ts: Date.now(),
+      query: prompt,
+      intent: "deslocamento",
+      title: "Missao -> " + (dossier.navPayload && dossier.navPayload.destName ? dossier.navPayload.destName : "Destino"),
+      providerLabel: providerLabel || "NEXO Copiloto",
+      replyText: dossier.replyText,
+      confirmed: dossier.confirmed || [],
+      inferred: [],
+      pending: [],
+      actions: mergeActions(dossier.actions, extraActions)
+    };
+  }
+
+  async function detectFollowUpNavCommand(rawPrompt) {
+    const q = norm(rawPrompt);
+    if (!q || !global.AzNexo || typeof global.AzNexo.loadMissionMemory !== "function") return null;
+    const mem = global.AzNexo.loadMissionMemory();
+    if (!mem || !mem.destName || !Number.isFinite(Number(mem.lat)) || !Number.isFinite(Number(mem.lon))) return null;
+
+    // Never intercept a new trip declaration as a follow-up for the old trip
+    if (/viaj|viagem|missao\s+(?:para|em)|recobrimento|operacao\s+em|ficar\s+\d+\s+dias/.test(q)) return null;
+
+    let target = "";
+    let label = "";
+    if (/\bwaze\b/.test(q)) {
+      target = "waze";
+      label = "Waze";
+    } else if (/\bgoogle\s*maps\b|\bno\s+maps\b|\bpelo\s+maps\b|\bvia\s+maps\b|\babr[ea]\s+(?:o\s+)?maps\b/.test(q)) {
+      target = "google_maps";
+      label = "Google Maps";
+    } else if (/\bapple\s*maps\b|\bmapas\s+do\s+iphone\b/.test(q)) {
+      target = "apple_maps";
+      label = "Apple Maps";
+    } else if (/\b(?:no|pelo|via|abr[ea]\s+(?:no|o)?)\s*mapa\s*(?:interno|do\s+azimute|tatico)?\b|\bmapa\s+interno\b/.test(q)) {
+      target = "mapa";
+      label = "Mapa";
+    } else if (/\b(?:no|pelo|via|usar|usando|iniciar|abr[ea]\s+(?:no|o)?)\s*(?:o\s+)?azimute\b|\babr[ea]\s+deslocamento\b/.test(q)) {
+      target = "azimute";
+      label = "AZIMUTE";
+    } else if (/\b(?:prepara|baix[ae]|gera|salva|monta)\b.*\b(?:offline|cache|base|pacote)\b|\bmissoes?\s+offline\b/.test(q)) {
+      target = "offline";
+    }
+    if (!target) return null;
+
+    const memArg = JSON.stringify(mem);
+    const baseActions = [
+      { label: "Google Maps", actionId: "nav_google_maps", arg: memArg },
+      { label: "Waze", actionId: "nav_waze", arg: memArg },
+      { label: "Mapa", actionId: "nav_mapa", arg: memArg },
+      { label: "AZIMUTE", actionId: "nav_azimute", arg: memArg },
+      { label: "Preparar Missao Offline", actionId: "prepare_mission_offline", arg: memArg }
+    ];
+
+    if (target === "offline") {
+      let prepOk = false;
+      if (typeof global.AzNexo.prepareMissionOffline === "function") {
+        const pr = await global.AzNexo.prepareMissionOffline(mem);
+        prepOk = Boolean(pr && pr.ok);
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: rawPrompt,
+        intent: "deslocamento",
+        title: "Pacote Offline -> " + mem.destName,
+        providerLabel: "NEXO Missao",
+        replyText: prepOk
+          ? ("Pacote offline de " + mem.destName + " gravado com seguranca para os " + (mem.durationDays || 1) + " dias de missao, senhor. Unidade de referencia (" + (mem.unit || "regional") + "), apoio hospitalar e dados da regiao estao acessiveis offline. Deseja que eu trace a rota agora em qual navegador?")
+          : ("Nao foi possivel gravar o pacote offline completo para " + mem.destName + ", senhor, mas os parametros da missao seguem ativos."),
+        confirmed: ["Pacote offline " + (prepOk ? "gravado" : "pendente") + ": " + mem.destName + " (" + (mem.durationDays || 1) + " dia(s))"],
+        inferred: [],
+        pending: [],
+        actions: baseActions
+      };
+    }
+
+    let openedRes = null;
+    if (typeof global.azOpenNavigationTarget === "function") {
+      openedRes = await global.azOpenNavigationTarget(target, mem);
+    } else if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openNavigationTarget === "function") {
+      openedRes = await global.AzNexos.native.openNavigationTarget(target, mem);
+    }
+    return {
+      id: "nx_" + Date.now().toString(36),
+      ts: Date.now(),
+      query: rawPrompt,
+      intent: "deslocamento",
+      title: "Rota " + label + " -> " + mem.destName,
+      providerLabel: "NEXO Rota Direta",
+      replyText: "Permita-me executar agora, senhor. A rota para " + mem.destName + " foi acionada diretamente no " + label + ". Caso queira alternar o aplicativo ou preparar o pacote offline para toda a permanencia, os atalhos permanecem logo abaixo.",
+      confirmed: ["Rota acionada (" + label + "): " + mem.destName + (openedRes && openedRes.target ? " [" + openedRes.target + "]" : "")],
+      inferred: [],
+      pending: [],
+      actions: baseActions
+    };
+  }
+
   async function runOfflineInterpret(rawInput, opts) {
     const prompt = String(rawInput || "").trim();
     const q = norm(prompt);
@@ -119,7 +270,7 @@
       query: prompt,
       intent: "geral",
       title: "NEXO",
-      providerLabel: (opts && opts.providerLabel) || "AZIMUTE Local",
+      providerLabel: (opts && opts.providerLabel) || "NEXO Copiloto",
       replyText: "",
       confirmed: [],
       inferred: [],
@@ -128,12 +279,24 @@
     };
 
     if (!q) {
-      result.title = "Pronto para ajudar";
+      const greeting = getTimeOfDayGreeting();
+      result.title = greeting.replace(/\.$/, "");
       result.confirmed.push("QTH atual: " + liveQth.street + " • Hospital: " + liveQth.hospital);
-      result.replyText = "Estou no seu QTH atual (" + liveQth.street + "). Fale segurando o botao ou digite o que precisa — ou clique em Conectar IA para usar Gemini/ChatGPT com sua voz.";
+      result.replyText = greeting + " Estou conectado ao seu QTH atual (" + liveQth.street + ") e pronto para apoiar a missao. Informe um deslocamento, solicite apoio hospitalar ou acione qualquer modulo — executo o levantamento completo e gero a rota diretamente.";
       result.actions.push({ label: "Abrir Mapa", toolId: "gps" });
       result.actions.push({ label: "Planejar Deslocamento", toolId: "deslocamento" });
       return result;
+    }
+
+    if (opts && opts.missionDossier) {
+      return buildMissionResultEntry(prompt, opts.missionDossier, result.providerLabel);
+    }
+
+    if (global.AzNexo && typeof global.AzNexo.parseMissionIntent === "function" && global.AzNexo.parseMissionIntent(prompt)) {
+      try {
+        const dossier = await global.AzNexo.executeMissionSkill(prompt, { online: online });
+        if (dossier) return buildMissionResultEntry(prompt, dossier, result.providerLabel);
+      } catch (_) {}
     }
 
     if (/\b(onde\s+(fica|esta|acho|abro|encontro)|como\s+(uso|usa|funciona|abre|faco)|qual\s+caminho|me\s+mostra\s+onde)\b/.test(q) && global.AzCatalog && typeof global.AzCatalog.findTools === "function") {
@@ -144,7 +307,7 @@
         result.title = top.name;
         result.confirmed.push("Onde encontrar: " + top.location);
         result.inferred.push(top.howToUse);
-        result.replyText = top.name + " fica em " + top.location + ". " + top.howToUse;
+        result.replyText = "Senhor, " + top.name + " fica em " + top.location + ". " + top.howToUse + " Deseja que eu abra o modulo agora?";
         catHits.slice(0, 3).forEach(function (tool) {
           result.actions.push({ label: "Abrir " + tool.name.split("(")[0].trim(), toolId: tool.id });
         });
@@ -153,21 +316,16 @@
     }
 
     if (/viaj|viagem|desloc|ir para|ir pra|rota para|estrada|pedagi|combustiv/.test(q)) {
+      if (global.AzNexo && typeof global.AzNexo.executeMissionSkill === "function") {
+        try {
+          const fallbackDossier = await global.AzNexo.executeMissionSkill(prompt, { online: online });
+          if (fallbackDossier) return buildMissionResultEntry(prompt, fallbackDossier, result.providerLabel);
+        } catch (_) {}
+      }
       result.intent = "deslocamento";
       const destCity = extractDestinationCity(prompt) || "Juiz de Fora, MG";
       result.title = "Deslocamento -> " + destCity;
-      let routeNote = "";
-      if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function") {
-        try {
-          const trip = await global.AzDeslocamento.planTrip({ origin: "Belo Horizonte", dest: destCity, forceOffline: !online });
-          if (trip && trip.ok && trip.plan && trip.plan.value && trip.plan.value.routes && trip.plan.value.routes.length) {
-            const r0 = trip.plan.value.routes[0];
-            routeNote = "Trajeto estimado (" + r0.label + "): ~" + r0.distanceKm + " km • ~" + r0.durationMin + " min.";
-            result.confirmed.push(routeNote);
-          }
-        } catch (_) {}
-      }
-      result.replyText = (routeNote || ("Planejamento pronto para " + destCity + ".")) + " Toque abaixo para abrir o comparador completo de rotas e paradas.";
+      result.replyText = "Permita-me estruturar o deslocamento para " + destCity + ", senhor. Deseja abrir o planejador tatico agora?";
       result.actions.push({ label: "Abrir Deslocamento (" + destCity + ")", toolId: "deslocamento", arg: destCity });
       return result;
     }
@@ -180,12 +338,12 @@
         try {
           const ev = global.evaluateAzimuteHospitalRanking(pos.lat, pos.lon);
           if (ev && ev.indicated) {
-            hospTxt = "Mais proximo agora: " + ev.indicated.nome + " (~" + ev.indicated.roadKmStr + " km • ~" + ev.indicated.mins + " min).";
+            hospTxt = ev.indicated.nome + " (~" + ev.indicated.roadKmStr + " km • ~" + ev.indicated.mins + " min)";
           }
         } catch (_) {}
       }
-      result.confirmed.push(hospTxt);
-      result.replyText = hospTxt + " Voce pode abrir a rota nativa agora ou consultar os protocolos APH offline.";
+      result.confirmed.push("Hospital indicado: " + hospTxt);
+      result.replyText = "Senhor, a unidade hospitalar mais indicada a partir do QTH atual e " + hospTxt + ". Deseja que eu trace a rota imediata ou abra os protocolos APH?";
       result.actions.push({
         label: "Rota Hospital Agora",
         actionId: "rota_hospital",
@@ -199,8 +357,8 @@
     if (/estadi|mineir|arena|mrv|independ|jogo|portao|torcid|evento/.test(q)) {
       result.intent = "estadios";
       result.title = "Estadios e Arenas";
-      result.confirmed.push("Unidades -> Estadios: Mineirao, Arena MRV e Independencia com croqui em tela cheia offline.");
-      result.replyText = "Os mapas dos estadios ficam dentro de Unidades -> Estadios (ou no Acesso Rapido). Toque no croqui para abrir em tela cheia com zoom.";
+      result.confirmed.push("Croquis offline carregados: Mineirao, Arena MRV e Independencia.");
+      result.replyText = "Senhor, os mapas e croquis offline dos estadios estao carregados no sistema. Permita-me abrir o modulo de Estadios agora, caso deseje inspecionar os portoes.";
       result.actions.push({ label: "Abrir Estadios", toolId: "estadios" });
       return result;
     }
@@ -208,8 +366,8 @@
     if (/drone|rpas|voo|vento|rajada|simulador|recon|m3e|m3t|foto/.test(q)) {
       result.intent = "recon_drone";
       result.title = "Drones / RPAS";
-      result.confirmed.push("Avaliacao meteorologica, receptor DJI M3E/M3T e Simulador 3D USB disponiveis.");
-      result.replyText = "Abra Drones / RPAS para checar rajadas de vento na altitude ou treinar no Simulador 3D.";
+      result.confirmed.push("Janela meteorologica, receptor DJI M3E/M3T e Simulador 3D USB disponiveis.");
+      result.replyText = "Senhor, a telemetria meteorologica para RPAS, o receptor DJI e o Simulador 3D estao prontos. Deseja que eu abra o painel de Drones e RPAS agora?";
       result.actions.push({ label: "Abrir Drones / RPAS", toolId: "rpas" });
       return result;
     }
@@ -221,7 +379,7 @@
         result.intent = "catalog_help";
         result.title = top.name;
         result.confirmed.push("Onde encontrar: " + top.location);
-        result.replyText = top.name + ": " + top.purpose + " Fica em " + top.location + ".";
+        result.replyText = "Senhor, " + top.name + " (" + top.purpose + ") esta acessivel em " + top.location + ". Deseja abrir agora?";
         hits.slice(0, 2).forEach(function (tool) {
           result.actions.push({ label: "Abrir " + tool.name.split("(")[0].trim(), toolId: tool.id });
         });
@@ -230,8 +388,8 @@
     }
 
     result.intent = "pesquisa_externa";
-    result.title = "Conversar com IA Conectada";
-    result.replyText = "Estou operando apenas com o catalogo local do AZIMUTE. Conecte sua chave do Google Gemini (gratis no AI Studio) ou ChatGPT em 'Conectar IA / Voz' para conversar livremente sobre qualquer assunto!";
+    result.title = "Conectar IA Externa";
+    result.replyText = "Senhor, estou operando com os dados locais do AZIMUTE neste momento. Conecte sua chave do Google Gemini, ChatGPT ou Groq em Conectar IA para respostas externas completas, ou informe um deslocamento para eu executar o levantamento operacional.";
     result.actions.push({
       label: "Conectar Minha IA",
       actionId: "connect_ai",
@@ -245,6 +403,19 @@
     const prompt = String(rawInput || "").trim();
     const pos = readLivePosition();
     const liveQth = readLiveQthSummary();
+    const online = typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
+
+    if (prompt) {
+      const followUp = await detectFollowUpNavCommand(prompt);
+      if (followUp) return followUp;
+    }
+
+    let missionDossier = null;
+    if (prompt && global.AzNexo && typeof global.AzNexo.parseMissionIntent === "function" && global.AzNexo.parseMissionIntent(prompt)) {
+      try {
+        missionDossier = await global.AzNexo.executeMissionSkill(prompt, { online: online });
+      } catch (_) {}
+    }
 
     if ((prompt || params.audioBlob) && global.AzNexoAi && typeof global.AzNexoAi.askAi === "function") {
       const brain = global.AzNexoAi.getActiveBrainProvider();
@@ -253,6 +424,7 @@
           prompt: prompt,
           audioBlob: params.audioBlob,
           audioMime: params.audioMime,
+          missionDossier: missionDossier ? missionDossier.promptContext : "",
           context: { street: liveQth.street, area: liveQth.area, hospital: liveQth.hospital, lat: pos.lat, lon: pos.lon },
           history: loadConversationLog()
         });
@@ -261,17 +433,27 @@
             id: "nx_" + Date.now().toString(36),
             ts: Date.now(),
             query: prompt || aiRes.transcript || "(Comando de Voz)",
-            intent: "ai_chat",
-            title: aiRes.providerLabel || "NEXO IA",
+            intent: missionDossier ? "deslocamento" : "ai_chat",
+            title: missionDossier ? ("Missao -> " + missionDossier.navPayload.destName) : (aiRes.providerLabel || "NEXO IA"),
             providerLabel: aiRes.providerLabel || "IA Conectada",
             replyText: aiRes.text,
-            confirmed: [aiRes.text],
+            confirmed: missionDossier ? missionDossier.confirmed : [aiRes.text],
             inferred: [],
             pending: [],
-            actions: aiRes.actions || []
+            actions: mergeActions(missionDossier ? missionDossier.actions : [], aiRes.actions || [])
           };
         }
         if (aiRes && aiRes.reason && aiRes.reason !== "offline" && aiRes.reason !== "no_key") {
+          if (missionDossier) {
+            return buildMissionResultEntry(
+              prompt,
+              Object.assign({}, missionDossier, {
+                replyText: missionDossier.replyText + "\n\n(Nota: IA externa indisponivel agora: " + aiRes.reason + ".)"
+              }),
+              "NEXO Copiloto",
+              [{ label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
+            );
+          }
           const localFallback = await runOfflineInterpret(prompt, params);
           const hasLocalTool = localFallback && localFallback.intent !== "pesquisa_externa" && localFallback.intent !== "geral";
           const actions = [{
@@ -291,7 +473,7 @@
             providerLabel: "Falha API",
             replyText: hasLocalTool
               ? (localFallback.replyText + " (IA externa falhou: " + aiRes.reason + ")")
-              : ("Falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Conectar Minha IA e clique em Salvar e Testar para ver o diagnostico."),
+              : ("Senhor, houve falha ao chamar a IA conectada (" + aiRes.reason + "). Toque em Conectar Minha IA e clique em Salvar e Testar para ver o diagnostico."),
             confirmed: [aiRes.reason],
             inferred: hasLocalTool ? (localFallback.confirmed || []) : [],
             pending: ["Confira se a chave completa foi colada em Conectar Minha IA e clique Salvar e Testar."],
@@ -301,7 +483,7 @@
       }
     }
 
-    return runOfflineInterpret(prompt, params);
+    return runOfflineInterpret(prompt, Object.assign({}, params, { missionDossier: missionDossier }));
   }
 
   function formatReplySpeechText(res) {
@@ -316,6 +498,30 @@
   function executeActionObj(act) {
     if (!act) return;
     if (typeof act.run === "function") { act.run(); return; }
+    const aid = String(act.actionId || "").toLowerCase();
+    const navMatch = aid.match(/^nav_(google_maps|waze|apple_maps|mapa|azimute)$/);
+    if (navMatch) {
+      const payload = parseMissionActionPayload(act.arg);
+      if (typeof global.azOpenNavigationTarget === "function") {
+        global.azOpenNavigationTarget(navMatch[1], payload);
+      } else if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openNavigationTarget === "function") {
+        global.AzNexos.native.openNavigationTarget(navMatch[1], payload);
+      }
+      return;
+    }
+    if (aid === "prepare_mission_offline") {
+      const payload = parseMissionActionPayload(act.arg);
+      if (global.AzNexo && typeof global.AzNexo.prepareMissionOffline === "function") {
+        global.AzNexo.prepareMissionOffline(payload).then(function (pr) {
+          if (typeof global.showToast === "function") {
+            global.showToast(pr && pr.ok
+              ? ("Base offline da missao gravada para " + ((payload && payload.destName) || "o destino") + ", senhor.")
+              : "Nao foi possivel gravar a base offline agora.");
+          }
+        });
+      }
+      return;
+    }
     if (act.actionId === "connect_ai" || /conectar.*ia/i.test(String(act.label || ""))) {
       if (typeof global.showView === "function" && global.document) {
         const vn = global.document.getElementById("view-nexo");
@@ -486,6 +692,18 @@
     body.textContent = formatReplySpeechText(entry);
     card.appendChild(body);
 
+    if (entry.intent === "deslocamento" && Array.isArray(entry.confirmed) && entry.confirmed.length) {
+      const dossierBox = doc.createElement("div");
+      dossierBox.className = "rounded-xl bg-pmmg-black border border-pmmg-border px-2.5 py-2 space-y-1 text-[11px] font-mono text-gray-300";
+      entry.confirmed.slice(0, 5).forEach(function (lineTxt) {
+        const row = doc.createElement("div");
+        row.className = "leading-snug";
+        row.textContent = "> " + String(lineTxt || "");
+        dossierBox.appendChild(row);
+      });
+      card.appendChild(dossierBox);
+    }
+
     if (Array.isArray(entry.actions) && entry.actions.length) {
       const actWrap = doc.createElement("div");
       actWrap.className = "flex flex-wrap gap-1.5 pt-1";
@@ -531,11 +749,16 @@
     renderConversationUi();
 
     try {
-      const autoVoice = (global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "1") || Boolean(params.forceSpeak);
-      if (autoVoice && global.AzVoiceTactical) {
+      const vt = global.AzVoiceTactical;
+      const vcfg = vt && typeof vt.getCloneConfig === "function" ? vt.getCloneConfig() : null;
+      const autoEnabled = vcfg
+        ? vcfg.autoReplyNexo !== false
+        : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
+      const autoVoice = Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver));
+      if (autoVoice && vt) {
         const sp = formatReplySpeechText(res);
-        if (typeof global.AzVoiceTactical.speakDynamic === "function") global.AzVoiceTactical.speakDynamic(sp);
-        else if (typeof global.AzVoiceTactical.speakTts === "function") global.AzVoiceTactical.speakTts(sp);
+        if (typeof vt.speakDynamic === "function") vt.speakDynamic(sp);
+        else if (typeof vt.speakTts === "function") vt.speakTts(sp);
       }
     } catch (_) {}
     return res;
@@ -769,10 +992,30 @@
     renderConversationUi();
   }
 
+  function maybeSpeakOpeningGreeting() {
+    const band = getGreetingBand();
+    if (lastGreetedBand === band) return;
+    lastGreetedBand = band;
+    try {
+      if (global.navigator && global.navigator.webdriver) return;
+      const vt = global.AzVoiceTactical;
+      if (!vt) return;
+      const vcfg = typeof vt.getCloneConfig === "function" ? vt.getCloneConfig() : null;
+      const autoOn = vcfg
+        ? vcfg.autoReplyNexo !== false
+        : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
+      if (!autoOn) return;
+      const greetingText = getTimeOfDayGreeting() + " Sistemas operacionais ativos. Em que posso ser util?";
+      if (typeof vt.speakDynamic === "function") vt.speakDynamic(greetingText);
+      else if (typeof vt.speakTts === "function") vt.speakTts(greetingText);
+    } catch (_) {}
+  }
+
   global.azRefreshNexoCentralView = function () {
     bindNexoCentralView();
     renderConversationUi();
     syncCopilotWidgetUi();
+    maybeSpeakOpeningGreeting();
   };
 
   global.azAskNexoFromHome = function (promptText) {
@@ -803,7 +1046,9 @@
     syncCopilotWidgetUi,
     toggleAiConfigPanel,
     clearConversationLog,
-    formatReplySpeechText
+    formatReplySpeechText,
+    getTimeOfDayGreeting,
+    detectFollowUpNavCommand
   };
 
   global.AzNexoOrchestrator = api;

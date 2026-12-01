@@ -162,7 +162,7 @@
       return null;
     }
     const ctrl = typeof global.AbortController === "function" ? new global.AbortController() : null;
-    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 30000) : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 60000) : null;
     try {
       const headers = { "Content-Type": "application/json" };
       if (cfg.token) headers["Authorization"] = "Bearer " + cfg.token;
@@ -188,7 +188,7 @@
       }
       const blob = await resp.blob();
       if (!blob || blob.size < 256) return null;
-      return { url: URL.createObjectURL(blob), blob: blob };
+      return { url: URL.createObjectURL(blob), blob: blob, engine: "clone_endpoint" };
     } catch (_) {
       if (timer) clearTimeout(timer);
       endpointBackoffMap[ep] = Date.now() + 300000;
@@ -196,7 +196,7 @@
     }
   }
 
-  async function fetchClonedSentenceBlobUrl(sentence, cfg) {
+  async function fetchNeuralBlockWithEngine(blockText, cfg, forcedEngine) {
     const host = (global.location && global.location.hostname) || "";
     const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
     const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
@@ -204,12 +204,13 @@
     const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "local";
-    const cacheId = "az_tts_cache_" + simpleTextHash((isLocalHost ? "clone|" : "") + aiVoiceEng + "|" + (cfg.sampleName || "default") + "|" + sentence);
+    const cachePrefix = forcedEngine || (isLocalHost ? "clone|" : "") + aiVoiceEng;
+    const cacheId = "az_tts_cache_" + simpleTextHash(cachePrefix + "|" + (cfg.sampleName || "default") + "|" + blockText);
     if (global.AzIdb && typeof global.AzIdb.get === "function") {
       try {
         const hit = await global.AzIdb.get("packages", cacheId);
         if (hit && hit.dataUrl && hit.dataUrl.startsWith("data:audio")) {
-          return hit.dataUrl;
+          return { url: hit.dataUrl, engine: forcedEngine || "cache" };
         }
       } catch (_) {}
     }
@@ -221,41 +222,57 @@
         return null;
       }
       try {
-        const neural = await global.AzNexoAi.synthesizeNeuralSentenceBlobUrl(sentence, cfg);
+        const neural = await global.AzNexoAi.synthesizeNeuralSentenceBlobUrl(blockText, cfg);
         if (neural && neural.url) {
           cacheAudioBlobToIdb(cacheId, neural.blob);
-          return neural.url;
+          return { url: neural.url, engine: neural.engine || "neural_ai" };
         }
       } catch (_) {}
       return null;
     };
 
-    if (hasElevenCloned) {
-      const elUrl = await tryNeuralAi();
-      if (elUrl) return elUrl;
+    const tryCloneEndpoints = async function () {
+      const sampleRec = await getSavedVoiceSample();
+      const endpoints = [];
+      if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
+        endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
+      }
+      if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
+        endpoints.push(cfg.endpointUrl);
+      }
+      for (let ei = 0; ei < endpoints.length; ei++) {
+        const epRes = await postVoiceCloneEndpoint(endpoints[ei], blockText, cfg, sampleRec);
+        if (epRes && epRes.url) {
+          cacheAudioBlobToIdb(cacheId, epRes.blob);
+          return epRes;
+        }
+      }
+      return null;
+    };
+
+    if (forcedEngine === "clone_endpoint") return tryCloneEndpoints();
+    if (forcedEngine === "elevenlabs" || forcedEngine === "openai_tts" || forcedEngine === "gemini_tts" || forcedEngine === "neural_ai") {
+      return tryNeuralAi();
     }
 
-    const sampleRec = await getSavedVoiceSample();
-    const endpoints = [];
-    if (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) {
-      endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
+    if (hasElevenCloned) {
+      const elRes = await tryNeuralAi();
+      if (elRes) return elRes;
     }
-    if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
-      endpoints.push(cfg.endpointUrl);
-    }
-    for (let ei = 0; ei < endpoints.length; ei++) {
-      const epRes = await postVoiceCloneEndpoint(endpoints[ei], sentence, cfg, sampleRec);
-      if (epRes && epRes.url) {
-        cacheAudioBlobToIdb(cacheId, epRes.blob);
-        return epRes.url;
-      }
-    }
+
+    const epRes = await tryCloneEndpoints();
+    if (epRes) return epRes;
 
     if (!hasElevenCloned) {
-      const fbUrl = await tryNeuralAi();
-      if (fbUrl) return fbUrl;
+      const fbRes = await tryNeuralAi();
+      if (fbRes) return fbRes;
     }
     return null;
+  }
+
+  async function fetchClonedSentenceBlobUrl(sentence, cfg) {
+    const res = await fetchNeuralBlockWithEngine(sentence, cfg, null);
+    return res ? res.url : null;
   }
 
   function playAudioUrl(url) {
@@ -355,14 +372,39 @@
     });
   }
 
+  function buildSpeechBlocks(text, maxBlockChars) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const limit = maxBlockChars || 240;
+    if (clean.length <= limit) return [clean];
+    const sents = splitIntoSentences(clean);
+    const blocks = [];
+    let cur = "";
+    for (let i = 0; i < sents.length; i++) {
+      const cand = cur ? (cur + " " + sents[i]) : sents[i];
+      if (cand.length > limit && cur) {
+        blocks.push(cur);
+        cur = sents[i];
+      } else {
+        cur = cand;
+      }
+    }
+    if (cur) blocks.push(cur);
+    return blocks;
+  }
+
+  let activeSpeechSeq = 0;
+
   async function speakDynamic(rawText, opts) {
     if (!rawText || isMutedNow()) return false;
     const cfg = loadCloneConfig();
-    const text = jarvisController.toNatoPhonetic(String(rawText).trim());
-    const sentences = splitIntoSentences(text);
-    if (!sentences.length) return false;
+    const spokenInput = String(rawText).trim().replace(/\boperador\b/gi, "senhor");
+    const text = jarvisController.toNatoPhonetic(spokenInput);
+    const blocks = buildSpeechBlocks(text, 240);
+    if (!blocks.length) return false;
 
     jarvisController.stop(true);
+    const mySeq = ++activeSpeechSeq;
     jarvisController._pauseSecondarySounds();
     jarvisController._isSpeaking = true;
 
@@ -374,27 +416,50 @@
       }
 
       if (cfg.enabled && cfg.endpointUrl) {
-        let nextPromise = fetchClonedSentenceBlobUrl(sentences[0], cfg);
-        for (let i = 0; i < sentences.length; i++) {
-          if (isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) break;
-          const curUrl = await nextPromise;
-          if (i + 1 < sentences.length) {
-            nextPromise = fetchClonedSentenceBlobUrl(sentences[i + 1], cfg);
+        const firstRes = await fetchNeuralBlockWithEngine(blocks[0], cfg, null);
+        if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+          return false;
+        }
+        if (firstRes && firstRes.url) {
+          const lockedEngine = firstRes.engine || "clone_endpoint";
+          const urls = [firstRes.url];
+          let allBlocksReady = true;
+          for (let i = 1; i < blocks.length; i++) {
+            if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+              allBlocksReady = false;
+              break;
+            }
+            const nextRes = await fetchNeuralBlockWithEngine(blocks[i], cfg, lockedEngine);
+            if (!nextRes || !nextRes.url) {
+              allBlocksReady = false;
+              break;
+            }
+            urls.push(nextRes.url);
           }
-          if (curUrl) {
-            const played = await playAudioUrl(curUrl);
-            if (!played) await speakLocalFallbackPromise(sentences[i], cfg);
-          } else {
-            await speakLocalFallbackPromise(sentences[i], cfg);
+
+          if (allBlocksReady) {
+            for (let uIdx = 0; uIdx < urls.length; uIdx++) {
+              if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) break;
+              await playAudioUrl(urls[uIdx]);
+            }
+            return true;
           }
+          urls.forEach(function (u) {
+            if (typeof u === "string" && u.startsWith("blob:")) try { URL.revokeObjectURL(u); } catch (_) {}
+          });
+        }
+        if (mySeq === activeSpeechSeq && !isMutedNow() && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking) {
+          await speakLocalFallbackPromise(text, cfg);
         }
       } else {
         await speakLocalFallbackPromise(text, cfg);
       }
     } finally {
-      jarvisController._isSpeaking = false;
-      jarvisController._activeAudio = null;
-      jarvisController._resumeSecondarySoundsIfAllowed();
+      if (mySeq === activeSpeechSeq) {
+        jarvisController._isSpeaking = false;
+        jarvisController._activeAudio = null;
+        jarvisController._resumeSecondarySoundsIfAllowed();
+      }
     }
     return true;
   }
@@ -949,7 +1014,9 @@
     if (testBtn && !testBtn._azVoiceBound) {
       testBtn._azVoiceBound = true;
       testBtn.addEventListener("click", function () {
-        speakDynamic("Atencao operador. Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
+        const hr = new Date().getHours();
+        const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
+        speakDynamic(sal + " Sistema NEXO Voice calibrado e pronto para orientacao em rota.");
       });
     }
 

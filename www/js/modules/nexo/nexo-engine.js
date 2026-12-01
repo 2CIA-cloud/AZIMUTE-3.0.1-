@@ -307,12 +307,233 @@
     });
   }
 
+  const MISSION_MEMORY_KEY = "az_nexo_last_mission_v1";
+
+  function normMissionText(s) {
+    return String(s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
+  function loadMissionMemory() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(MISSION_MEMORY_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveMissionMemory(m) {
+    try {
+      if (global.localStorage && m) global.localStorage.setItem(MISSION_MEMORY_KEY, JSON.stringify(m));
+    } catch (_) {}
+  }
+
+  function parseMissionIntent(rawPrompt) {
+    const prompt = String(rawPrompt || "").trim();
+    const q = normMissionText(prompt);
+    if (!q) return null;
+    const isTripOrMission = /viaj|viagem|desloc|ir para|ir pra|rota para|missao\s+(?:para|em)|recobrimento|operacao\s+em|estrada|pedagi|combustiv/.test(q);
+    if (!isTripOrMission) return null;
+
+    let dest = "";
+    const cityMatch = global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function"
+      ? global.AzDeslocamento.findCityProfile(prompt)
+      : null;
+    if (cityMatch && cityMatch.nome) {
+      dest = cityMatch.nome;
+    } else {
+      const mDest = prompt.match(/(?:para|pra|ir\s+a|ate|até|destino|missao\s+em|operacao\s+em|cidade)\s+([A-Za-zÀ-ÿ0-9\s,.-]{3,65})/i);
+      if (mDest && mDest[1]) {
+        dest = mDest[1]
+          .replace(/\s+(?:amanha|amanhã|hoje|depois\s+de\s+amanha|essa\s+semana|semana\s+que\s+vem|por\s+\d+|durante\s+\d+|e\s+ficar|ficando|para\s+servico|para\s+serviço|em\s+servico|em\s+serviço|em\s+missao|em\s+missão|em\s+recobrimento|de\s+recobrimento|a\s+servico|a\s+serviço).*$/i, "")
+          .replace(/[?!.]+$/, "")
+          .trim();
+      }
+    }
+
+    const durMatch = q.match(/(\d{1,3})\s*dias?\b/);
+    const durationDays = durMatch ? Math.max(1, Math.min(90, parseInt(durMatch[1], 10))) : 1;
+    let dayOffset = 0;
+    let whenLabel = "hoje";
+    if (/depois\s+de\s+amanha/.test(q)) { dayOffset = 2; whenLabel = "depois de amanha"; }
+    else if (/\bamanha\b/.test(q)) { dayOffset = 1; whenLabel = "amanha"; }
+    else if (/\bsemana\s+que\s+vem\b/.test(q)) { dayOffset = 7; whenLabel = "proxima semana"; }
+
+    let missionType = "deslocamento operacional";
+    if (/recobrimento/.test(q)) missionType = "servico de recobrimento";
+    else if (/evento|jogo|estadio/.test(q)) missionType = "apoio a evento";
+    else if (/reconhec|drone|rpas/.test(q)) missionType = "reconhecimento";
+
+    return {
+      isMission: true,
+      dest: dest || "Juiz de Fora, MG",
+      dayOffset: dayOffset,
+      whenLabel: whenLabel,
+      durationDays: durationDays,
+      missionType: missionType
+    };
+  }
+
+  async function prepareMissionOffline(missionTarget) {
+    const m = missionTarget && typeof missionTarget === "object" ? missionTarget : loadMissionMemory();
+    if (!m || !Number.isFinite(Number(m.lat)) || !Number.isFinite(Number(m.lon))) {
+      return { ok: false, error: "Sem destino de missao ativo para salvar offline." };
+    }
+    const pkg = {
+      id: "mission_offline_" + normMissionText(m.label || m.destName || "dest").replace(/[^a-z0-9]+/g, "_"),
+      type: "mission_pack",
+      destName: m.label || m.destName,
+      lat: Number(m.lat),
+      lon: Number(m.lon),
+      durationDays: m.durationDays || 1,
+      weather: m.weather || null,
+      unit: m.unit || "",
+      hospital: m.hospital || "",
+      axis: m.axis || "",
+      savedAt: Date.now()
+    };
+    if (global.AzIdb && typeof global.AzIdb.put === "function") {
+      try { await global.AzIdb.put("packages", pkg); } catch (_) {}
+    }
+    if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.controller) {
+      try {
+        global.navigator.serviceWorker.controller.postMessage({ type: "PRECACHE_MAP_URLS", urls: [] });
+      } catch (_) {}
+    }
+    return { ok: true, pkg: pkg };
+  }
+
+  async function executeMissionSkill(rawPrompt, opts) {
+    const cfg = opts || {};
+    const parsed = parseMissionIntent(rawPrompt) || {
+      isMission: true,
+      dest: String(rawPrompt || "").trim() || "Juiz de Fora, MG",
+      dayOffset: 0,
+      whenLabel: "hoje",
+      durationDays: 1,
+      missionType: "deslocamento operacional"
+    };
+    const online = typeof cfg.online === "boolean"
+      ? cfg.online
+      : (typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false);
+
+    let origLabel = "Belo Horizonte";
+    if (latestGps && Number.isFinite(latestGps.lat) && Number.isFinite(latestGps.lng)) {
+      origLabel = "gps";
+    }
+
+    let tripPlan = null;
+    if (global.AzDeslocamento && typeof global.AzDeslocamento.planTrip === "function") {
+      try {
+        const res = await global.AzDeslocamento.planTrip({ origin: origLabel, dest: parsed.dest, forceOffline: !online });
+        if (res && res.ok && res.plan && res.plan.value) tripPlan = res.plan.value;
+      } catch (_) {}
+    }
+
+    const destObj = (tripPlan && tripPlan.destination) || (global.AzDeslocamento && global.AzDeslocamento.findCityProfile ? global.AzDeslocamento.findCityProfile(parsed.dest) : null) || { nome: parsed.dest, lat: null, lon: null };
+    const destName = destObj.nome || parsed.dest;
+    const cityProfile = (global.AzDeslocamento && typeof global.AzDeslocamento.findCityProfile === "function")
+      ? global.AzDeslocamento.findCityProfile(destName)
+      : null;
+
+    const forecastDays = Math.min(16, Math.max(3, parsed.durationDays + parsed.dayOffset));
+    const [weatherRes, webRes] = await Promise.all([
+      (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchWeatherBaseline === "function" && Number.isFinite(Number(destObj.lat)))
+        ? global.AzNexoCentral.fetchWeatherBaseline(destObj.lat, destObj.lon, { forecastDays: forecastDays })
+        : Promise.resolve({ ok: false, label: "Clima indisponivel offline", dailySummary: "", tomorrowText: "" }),
+      (online && global.AzNexoCentral && typeof global.AzNexoCentral.fetchRegionalWebSummary === "function")
+        ? global.AzNexoCentral.fetchRegionalWebSummary(destName)
+        : Promise.resolve({ ok: false, summary: "", sourceUrl: "" })
+    ]);
+
+    const r0 = tripPlan && Array.isArray(tripPlan.routes) && tripPlan.routes[0] ? tripPlan.routes[0] : null;
+    const origName = (tripPlan && tripPlan.origin && tripPlan.origin.nome) || "Belo Horizonte";
+    const axisTxt = (cityProfile && cityProfile.axis) || (tripPlan && tripPlan.tollHints && tripPlan.tollHints[0]) || "Corredor rodoviario principal";
+    const unitTxt = (cityProfile && cityProfile.unit) || "Consultar BPM regional ao chegar";
+    const hospTxt = (cityProfile && cityProfile.hospital) || (tripPlan && tripPlan.supportPoints && tripPlan.supportPoints[0] ? tripPlan.supportPoints[0].nome : "Pronto-socorro / UPA municipal");
+    const stopsTxt = (tripPlan && Array.isArray(tripPlan.stops) && tripPlan.stops.length)
+      ? tripPlan.stops.map(function (s) { return s.km + " km (" + s.etaText + ")"; }).join(", ")
+      : "Percurso direto";
+
+    const hr = new Date().getHours();
+    const sal = hr < 12 ? "Bom dia, senhor." : (hr < 18 ? "Boa tarde, senhor." : "Boa noite, senhor.");
+    const confirmed = [];
+    if (r0) {
+      confirmed.push("Trajeto (" + origName + " -> " + destName + "): ~" + r0.distanceKm + " km • ~" + r0.durationText + " • ~" + r0.fuelLitersEst + " L.");
+    } else {
+      confirmed.push("Missao mapeada para " + destName + " (" + parsed.whenLabel + ", " + parsed.durationDays + " dia(s)).");
+    }
+    confirmed.push("Eixo e apoio: " + axisTxt + " | Paradas: " + stopsTxt + ".");
+    confirmed.push("Unidade/Saude destino: " + unitTxt + " | " + hospTxt + ".");
+    if (weatherRes && weatherRes.ok) {
+      confirmed.push("Clima (" + destName + "): " + (weatherRes.tomorrowText || weatherRes.label) + (weatherRes.dailySummary ? " • " + weatherRes.dailySummary : "") + ".");
+    }
+    if (webRes && webRes.ok && webRes.summary) {
+      confirmed.push("Panorama regional (" + (webRes.sourceLabel || "Web") + "): " + webRes.summary);
+    }
+
+    const navPayload = {
+      label: destName,
+      destName: destName,
+      origin: origName,
+      lat: Number(destObj.lat),
+      lon: Number(destObj.lon),
+      durationDays: parsed.durationDays,
+      unit: unitTxt,
+      hospital: hospTxt,
+      axis: axisTxt,
+      weather: weatherRes && weatherRes.ok ? (weatherRes.dailySummary || weatherRes.label) : ""
+    };
+    saveMissionMemory(navPayload);
+    const navArg = JSON.stringify(navPayload);
+
+    const actions = [];
+    if (Number.isFinite(navPayload.lat) && Number.isFinite(navPayload.lon)) {
+      actions.push({ label: "Google Maps", actionId: "nav_google_maps", arg: navArg });
+      actions.push({ label: "Waze", actionId: "nav_waze", arg: navArg });
+      actions.push({ label: "Mapa", actionId: "nav_mapa", arg: navArg });
+      actions.push({ label: "AZIMUTE", actionId: "nav_azimute", arg: navArg });
+      actions.push({ label: "Preparar Missao Offline", actionId: "prepare_mission_offline", arg: navArg });
+    } else {
+      actions.push({ label: "Planejar Deslocamento", toolId: "deslocamento", arg: destName });
+    }
+
+    const routePhrase = r0 ? ("Sao cerca de " + r0.distanceKm + " km com tempo estimado de " + r0.durationText + " pelo eixo " + axisTxt + ".") : ("Ja mapeei o destino " + destName + ".");
+    const weatherPhrase = (weatherRes && weatherRes.ok)
+      ? (" Para o periodo de " + parsed.durationDays + " dia(s), " + (weatherRes.tomorrowText || weatherRes.label) + (weatherRes.dailySummary ? " (" + weatherRes.dailySummary + ")" : "") + ".")
+      : "";
+    const webPhrase = (webRes && webRes.ok && webRes.summary) ? (" Contexto local: " + webRes.summary) : "";
+
+    const replyText = [
+      sal + " Permita-me apresentar o levantamento para sua missao em " + destName + (parsed.durationDays > 1 ? (" (" + parsed.whenLabel + ", " + parsed.durationDays + " dias)") : "") + ".",
+      routePhrase + " Unidade de referencia: " + unitTxt + ", com apoio hospitalar em " + hospTxt + "." + weatherPhrase + webPhrase,
+      "Sugiro que o senhor revise as paradas recomendadas (" + stopsTxt + "). Deseja que eu gere a rota agora no Google Maps, no Waze, no Mapa interno ou no AZIMUTE? Poderiamos tambem preparar o pacote offline da regiao para toda a permanencia."
+    ].join("\n\n");
+
+    return {
+      parsed: parsed,
+      navPayload: navPayload,
+      confirmed: confirmed,
+      actions: actions,
+      replyText: replyText,
+      promptContext: confirmed.join("\n")
+    };
+  }
+
   global.AzNexo = {
     version: "3.0.2",
     runCycle: runCycle,
     calcRouteProgressPercent: calcRouteProgressPercent,
     evaluateSignalShadow: evaluateSignalShadow,
     verifyOfflinePackages: verifyOfflinePackages,
+    parseMissionIntent: parseMissionIntent,
+    executeMissionSkill: executeMissionSkill,
+    loadMissionMemory: loadMissionMemory,
+    prepareMissionOffline: prepareMissionOffline,
     getLatestBriefing: function () { return latestBriefing; }
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);
