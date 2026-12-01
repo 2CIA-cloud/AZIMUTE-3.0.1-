@@ -54,6 +54,10 @@
   function requiresExternalWebSearch(prompt, internalRagContext) {
     const raw = String(prompt || "").trim();
     if (!raw) return false;
+    if (global.AzCatalog) {
+      if (typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(raw)) return false;
+      if (typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(raw)) return false;
+    }
     const q = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const hasStrongExternal = /\b(placar|jogo|partida|campeonato|rodada|classificacao|brasileirao|libertadores|copa|atletico|cruzeiro|futebol|evento|show|festival|manifestacao|noticias?|manchete|jornal|previsao|clima|chuva|temperatura|transito|engarrafamento|congestionamento|interditad[oa]|interdicao|cotacao|dolar|euro|bitcoin|ibovespa|selic|tempo real|pesquis[ae]\s+na\s+web|busca\s+na\s+web|google)\b/.test(q);
     if (hasStrongExternal) return true;
@@ -487,8 +491,9 @@
     }
   }
 
-  function buildSystemPrompt(context, missionDossier) {
+  function buildSystemPrompt(context, missionDossier, opts) {
     const ctx = context || {};
+    const hideTel = Boolean(opts && opts.hideTelemetry);
     const catalogStr = (global.AzCatalog && typeof global.AzCatalog.getCatalog === "function")
       ? global.AzCatalog.getCatalog().map(function (t) { return "- " + t.id + ": " + t.name + " (" + t.location + ")"; }).join("\n")
       : "";
@@ -498,12 +503,13 @@
       "REGRAS OBRIGATORIAS DE CONDUTA:",
       "- Execucao direta desde a primeira palavra: PROIBIDO usar saudacoes ('Bom dia', 'Boa tarde', 'Boa noite'), PROIBIDO chamar de 'senhor' ou 'operador', e PROIBIDO usar frases protelatorias como 'Permita-me...', 'Sugiro que...', 'Deseja que eu...', 'Como posso ajudar?' ou pedir permissao.",
       "- Nunca encaminhe o usuario para abrir abas passivamente se puder entregar a resposta ou acionar o modulo via [AZ_ACTION:...].",
-      "- Texto limpo em portugues brasileiro (2 a 4 frases diretas, exceto se detalhamento for pedido), bem pontuado para leitura rapida em voz natural, SEM emojis, SEM asteriscos/markdown excessivos.",
+      "- Texto limpo em portugues brasileiro (2 a 4 frases diretas, exceto se detalhamento for pedido), sem repetir frases, bem pontuado para leitura rapida em voz natural, SEM emojis, SEM asteriscos/markdown excessivos.",
+      "- REGRA CRITICA APH (M.A.R.C.H.): Responda consultas de APH/M.A.R.C.H./primeiros socorros EXCLUSIVAMENTE com os dados validados do modulo APH carregado no AZIMUTE; PROIBIDO inventar manobras, dosagens de medicamentos ou atribuir gestao de protocolo a hospital do GPS (como Odilon Behrens). Se o dado nao existir na base carregada, responda exatamente: 'Dado não consta no protocolo APH carregado no AZIMUTE.'",
       "- REGRA DO DRONE / RPAS: A aeronave oficial do AZIMUTE e exclusivamente o DJI Mavic 3 Enterprise (M3E, Prefixo PP-373745025, S/N 1581F5FHD233T00DH581). NUNCA diga 'Matrice 3E'.",
       "- Para fatos atuais, precos, clima, eventos ou noticias, use os resultados da busca na web (Google Search Grounding / Dossie) com datas reais; se algo nao constar em fontes verificadas, diga exatamente o que falta em vez de inventar.",
       "Contexto atual do operador:",
-      "- QTH / Localizacao: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--"),
-      "- Hospital de referencia local: " + (ctx.hospital || "--"),
+      hideTel ? "- Telemetria dinamica omitida para consulta fechada de protocolo/escopo." : ("- QTH / Localizacao: " + (ctx.street || "--") + " | Rede: " + (ctx.area || "--")),
+      hideTel ? "- Nao tratar hospitais locais de GPS como funcao fixa do sistema ou protocolo." : ("- Hospital de referencia local: " + (ctx.hospital || "--")),
       "- Status de conexao: " + (isOnline() ? "Online (com busca web)" : "Offline")
     ];
     if (missionDossier) {
@@ -891,7 +897,12 @@
       } catch (_) {}
     }
 
-    const sysPrompt = buildSystemPrompt(params.context, dossierText);
+    const hideTelemetry = Boolean(
+      global.AzCatalog &&
+      ((typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(baseUserText)) ||
+       (typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(baseUserText)))
+    );
+    const sysPrompt = buildSystemPrompt(params.context, dossierText, { hideTelemetry: hideTelemetry });
     const history = Array.isArray(params.history) ? params.history.slice(-6) : [];
 
     const reqParams = Object.assign({}, params, { enableExternalWebSearch: needExternalWeb });

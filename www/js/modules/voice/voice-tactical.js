@@ -100,15 +100,19 @@
     try {
       const cfg = loadCloneConfig();
       if (!cfg || !cfg.enabled) return Promise.resolve(false);
+      const hasCustom = Boolean(cfg.endpointUrl && cfg.endpointUrl !== DEFAULT_VOICE_CLOUD_ENDPOINT);
+      if (!isDesktopBrowser() && !cfg.useRemoteCloneServer && !hasCustom) {
+        return Promise.resolve(false);
+      }
       if (force) {
         if (cfg.endpointUrl) delete endpointHealthCache[cfg.endpointUrl];
         localHealthCache = { checkedAt: 0, healthy: false };
       }
       const jobs = [];
-      if (isDesktopBrowser()) {
+      if (isDesktopBrowser() && (cfg.useRemoteCloneServer || hasCustom || /^(localhost|127\.0\.0\.1)$/i.test((global.location && global.location.hostname) || ""))) {
         jobs.push(probeLocalVoiceHealth().catch(function () { return false; }));
       }
-      if (cfg.endpointUrl && (!global.navigator || global.navigator.onLine !== false)) {
+      if ((cfg.useRemoteCloneServer || hasCustom) && cfg.endpointUrl && (!global.navigator || global.navigator.onLine !== false)) {
         jobs.push(probeEndpointHealth(cfg.endpointUrl, 2200).catch(function () { return false; }));
       }
       return jobs.length ? Promise.all(jobs).then(function (arr) { return arr.some(Boolean); }) : Promise.resolve(false);
@@ -133,11 +137,12 @@
   function loadCloneConfig() {
     const def = {
       enabled: true,
+      useRemoteCloneServer: false,
       endpointUrl: DEFAULT_VOICE_CLOUD_ENDPOINT,
       token: "",
       sampleName: "AUDIO JARVIS 21 FALAS.mp3",
       pitch: 0.84,
-      rate: 1.0,
+      rate: 1.02,
       autoReplyNexo: true
     };
     try {
@@ -157,6 +162,78 @@
     return def;
   }
 
+  let lockedSessionVoice = null;
+  let pinnedNativeVoiceUri = "";
+
+  function isExplicitRemoteCloneConfigured(cfg) {
+    if (!cfg || !cfg.enabled) return false;
+    const host = (global.location && global.location.hostname) || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const hasCustomEndpoint = Boolean(cfg.endpointUrl && cfg.endpointUrl !== DEFAULT_VOICE_CLOUD_ENDPOINT);
+    const hasWarmLocal = Boolean(localHealthCache && localHealthCache.healthy);
+    return Boolean(cfg.useRemoteCloneServer === true || hasCustomEndpoint || isLocalHost || hasWarmLocal);
+  }
+
+  function resolveSessionVoiceEngine(cfg) {
+    const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
+    const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+      ? global.AzNexoAi.getActiveVoiceProvider()
+      : "local";
+    const host = (global.location && global.location.hostname) || "";
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const hasWarmLocal = Boolean(localHealthCache && localHealthCache.healthy);
+    const explicitClone = isExplicitRemoteCloneConfigured(cfg);
+    const sig = [
+      aiVoiceEng,
+      aiCfg.elevenVoiceId || "",
+      aiCfg.openaiTtsVoice || "",
+      cfg && cfg.enabled ? "1" : "0",
+      cfg && cfg.useRemoteCloneServer ? "1" : "0",
+      hasWarmLocal ? "1" : "0",
+      (cfg && cfg.endpointUrl) || "",
+      host
+    ].join("|");
+    if (lockedSessionVoice && lockedSessionVoice.signature === sig) {
+      return lockedSessionVoice.engine;
+    }
+    let chosen = "native_fixed";
+    if (cfg && cfg.enabled && aiVoiceEng === "elevenlabs") chosen = "elevenlabs";
+    else if (cfg && cfg.enabled && (isLocalHost || hasWarmLocal)) chosen = "clone_endpoint";
+    else if (cfg && cfg.enabled && aiVoiceEng === "openai_tts") chosen = "openai_tts";
+    else if (cfg && cfg.enabled && aiVoiceEng === "gemini_tts") chosen = "gemini_tts";
+    else if (explicitClone) chosen = "clone_endpoint";
+    lockedSessionVoice = { signature: sig, engine: chosen };
+    return chosen;
+  }
+
+  function selectPinnedNativePtVoice() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+    if (!ttsVoices.length) {
+      try { ttsVoices = window.speechSynthesis.getVoices() || []; } catch (_) { ttsVoices = []; }
+    }
+    if (!ttsVoices.length) return null;
+    let savedUri = "";
+    try { savedUri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
+    if (savedUri) {
+      const explicit = ttsVoices.find(function (v) { return v.voiceURI === savedUri; });
+      if (explicit) {
+        pinnedNativeVoiceUri = explicit.voiceURI;
+        return explicit;
+      }
+    }
+    if (pinnedNativeVoiceUri) {
+      const cached = ttsVoices.find(function (v) { return v.voiceURI === pinnedNativeVoiceUri; });
+      if (cached) return cached;
+    }
+    const pick = ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /antonio|daniel|felipe|ricardo|fabio/i.test(v.name) && !/online|natural/i.test(v.name); })
+      || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /antonio|daniel|felipe|ricardo|google/i.test(v.name); })
+      || ttsVoices.find(function (v) { return /pt-br/i.test(v.lang); })
+      || ttsVoices.find(function (v) { return /pt/i.test(v.lang); })
+      || null;
+    if (pick && pick.voiceURI) pinnedNativeVoiceUri = pick.voiceURI;
+    return pick;
+  }
+
   function saveCloneConfig(next) {
     const patch = Object.assign({}, next || {});
     if (typeof patch.endpoint === "string") {
@@ -166,6 +243,8 @@
     const merged = Object.assign(loadCloneConfig(), patch);
     if (!merged.endpointUrl) merged.endpointUrl = DEFAULT_VOICE_CLOUD_ENDPOINT;
     Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
+    Object.keys(endpointHealthCache).forEach(function (k) { delete endpointHealthCache[k]; });
+    lockedSessionVoice = null;
     localHealthCache = { checkedAt: 0, healthy: false };
     try {
       if (global.localStorage) {
@@ -350,8 +429,9 @@
       let textBuf = "";
       let playChain = Promise.resolve();
       let playedCount = 0;
+      let revealedSoFar = "";
 
-      const enqueueB64Wav = function (wavB64) {
+      const enqueueB64Wav = function (wavB64, chunkTxt, isLastChunk) {
         if (!wavB64 || !canKeepSpeaking()) return;
         const bin = typeof global.atob === "function" ? global.atob(wavB64) : "";
         if (!bin) return;
@@ -364,7 +444,14 @@
         playChain = playChain.then(function () {
           if (!canKeepSpeaking()) return false;
           playedCount += 1;
-          return playAudioUrl(url, preloadedAud);
+          if (chunkTxt) {
+            revealedSoFar = revealedSoFar ? (revealedSoFar + " " + chunkTxt) : chunkTxt;
+          }
+          return playAudioUrl(url, preloadedAud, function () {
+            if (canKeepSpeaking && canKeepSpeaking.onChunkPlay) {
+              canKeepSpeaking.onChunkPlay(isLastChunk ? fullText : (revealedSoFar || fullText), playedCount - 1);
+            }
+          });
         });
       };
 
@@ -383,14 +470,16 @@
           if (!rawLine) continue;
           try {
             const parsed = JSON.parse(rawLine);
-            if (parsed && parsed.wav_b64) enqueueB64Wav(parsed.wav_b64);
+            if (parsed && parsed.wav_b64) {
+              enqueueB64Wav(parsed.wav_b64, parsed.text || "", parsed.total && parsed.idx + 1 >= parsed.total);
+            }
           } catch (_) {}
         }
       }
       if (textBuf.trim()) {
         try {
           const lastParsed = JSON.parse(textBuf.trim());
-          if (lastParsed && lastParsed.wav_b64) enqueueB64Wav(lastParsed.wav_b64);
+          if (lastParsed && lastParsed.wav_b64) enqueueB64Wav(lastParsed.wav_b64, lastParsed.text || "", true);
         } catch (_) {}
       }
       await playChain;
@@ -446,6 +535,7 @@
     };
 
     const tryCloneEndpoints = async function () {
+      if (!isExplicitRemoteCloneConfigured(cfg)) return null;
       const sampleRec = await getSavedVoiceSample();
       const endpoints = [];
       const hasHealthyLocal = (isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
@@ -453,7 +543,7 @@
       if (hasHealthyLocal) {
         endpoints.push(LOCAL_VOICE_CLONE_ENDPOINT);
       }
-      if (cfg.endpointUrl && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
+      if (cfg.endpointUrl && (cfg.useRemoteCloneServer === true || cfg.endpointUrl !== DEFAULT_VOICE_CLOUD_ENDPOINT) && (isDeviceOnline() || /^http:\/\/(localhost|127\.0\.0\.1)/i.test(cfg.endpointUrl))) {
         endpoints.push(cfg.endpointUrl);
       }
       for (let ei = 0; ei < endpoints.length; ei++) {
@@ -471,7 +561,8 @@
       return tryNeuralAi();
     }
 
-    const prefersNeuralFirst = hasElevenCloned || ((aiVoiceEng === "openai_tts" || aiVoiceEng === "gemini_tts") && !isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT);
+    const hasLocalPriority = isLocalHost || Boolean(localHealthCache && localHealthCache.healthy);
+    const prefersNeuralFirst = hasElevenCloned || (!hasLocalPriority && (aiVoiceEng === "openai_tts" || aiVoiceEng === "gemini_tts") && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT);
     if (prefersNeuralFirst) {
       const elRes = await tryNeuralAi();
       if (elRes) return elRes;
@@ -506,7 +597,7 @@
     }
   }
 
-  function playAudioUrl(url, preloadedAud) {
+  function playAudioUrl(url, preloadedAud, onPlayStart) {
     return new Promise(function (resolve) {
       try {
         const aud = preloadedAud || new Audio(url);
@@ -517,6 +608,9 @@
           resolve(true);
         };
         aud.onerror = function () { resolve(false); };
+        if (typeof onPlayStart === "function") {
+          try { onPlayStart(); } catch (_) {}
+        }
         const p = aud.play();
         if (p && typeof p.catch === "function") p.catch(function () { resolve(false); });
       } catch (_) {
@@ -525,34 +619,98 @@
     });
   }
 
-  function speakLocalFallbackPromise(text, cfg) {
+  function speakLocalFallbackPromise(text, cfg, onProgress, displayFullText) {
     return new Promise(function (resolve) {
+      const fullShow = String(displayFullText || text || "");
+      const emitProg = function (phase, revealed) {
+        if (typeof onProgress === "function") {
+          try {
+            onProgress({
+              phase: phase,
+              revealedText: revealed,
+              fullText: fullShow,
+              blockIdx: 0,
+              blockCount: 1
+            });
+          } catch (_) {}
+        }
+      };
+
+      const capSdk = global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.speakTts === "function"
+        ? global.AzNexos.native
+        : null;
+      const hasCapPlugin = Boolean(global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.TextToSpeech);
+      if (hasCapPlugin && capSdk) {
+        emitProg("start", fullShow);
+        const maxWait = setTimeout(function () { emitProg("done", fullShow); resolve(); }, Math.max(14000, text.length * 140));
+        Promise.resolve(capSdk.speakTts(text, { rate: Number(cfg && cfg.rate) || 1.02, pitch: Number(cfg && cfg.pitch) || 0.84 }))
+          .then(function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); }, function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); });
+        return;
+      }
+
       const capPromise = speakNativeCapacitorTts(text, cfg);
       if (capPromise) {
-        const maxWait = setTimeout(resolve, Math.max(14000, text.length * 140));
-        Promise.resolve(capPromise).then(function () { clearTimeout(maxWait); resolve(); }, function () { clearTimeout(maxWait); resolve(); });
+        emitProg("start", fullShow);
+        const maxWait = setTimeout(function () { emitProg("done", fullShow); resolve(); }, Math.max(14000, text.length * 140));
+        Promise.resolve(capPromise).then(function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); }, function () { clearTimeout(maxWait); emitProg("done", fullShow); resolve(); });
         return;
       }
       if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        emitProg("done", fullShow);
         resolve();
         return;
       }
+      let settled = false;
+      let progTimer = null;
+      let stallGuard = null;
+      const finish = function () {
+        if (settled) return;
+        settled = true;
+        if (progTimer) { clearInterval(progTimer); progTimer = null; }
+        if (stallGuard) { clearTimeout(stallGuard); stallGuard = null; }
+        emitProg("done", fullShow);
+        resolve();
+      };
       try {
         const u = new SpeechSynthesisUtterance(text);
-        let uri = "";
-        try { uri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
-        const v = ttsVoices.find(function (item) { return item.voiceURI === uri; })
-          || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /daniel|felipe|google/i.test(v.name); })
-          || ttsVoices.find(function (v) { return /pt/i.test(v.lang); });
+        const v = selectPinnedNativePtVoice();
         if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-        u.rate = Number(cfg && cfg.rate) || 1.0;
+        const speechRate = Number(cfg && cfg.rate) || 1.02;
+        u.rate = speechRate;
         u.pitch = Number(cfg && cfg.pitch) || 0.84;
-        u.onend = resolve;
-        u.onerror = resolve;
+        let sawBoundary = false;
+        let startedAt = 0;
+        u.onstart = function () {
+          startedAt = Date.now();
+          const firstEnd = fullShow.search(/[.!?\s]{2,}|\s+\S+/);
+          emitProg("start", firstEnd > 0 ? fullShow.slice(0, Math.min(fullShow.length, 32)) : fullShow);
+          if (!progTimer && fullShow.length > 32) {
+            progTimer = setInterval(function () {
+              if (settled || sawBoundary) return;
+              const elapsedSec = (Date.now() - startedAt) / 1000;
+              const estChars = Math.min(fullShow.length, Math.max(24, Math.round(elapsedSec * 14 * speechRate)));
+              const spaceBoundary = fullShow.indexOf(" ", estChars);
+              const cut = spaceBoundary > 0 ? spaceBoundary : estChars;
+              emitProg("boundary", fullShow.slice(0, cut));
+              if (cut >= fullShow.length) { clearInterval(progTimer); progTimer = null; }
+            }, 120);
+          }
+        };
+        u.onboundary = function (ev) {
+          if (!ev || typeof ev.charIndex !== "number") return;
+          sawBoundary = true;
+          const idx = Math.max(0, Math.min(text.length, ev.charIndex + (ev.charLength || 1)));
+          const ratio = text.length > 0 ? (idx / text.length) : 1;
+          const cutFull = Math.min(fullShow.length, Math.max(12, Math.round(ratio * fullShow.length)));
+          emitProg("boundary", fullShow.slice(0, cutFull));
+        };
+        u.onend = finish;
+        u.onerror = finish;
+        stallGuard = setTimeout(finish, Math.max(12000, text.length * 145));
         try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
         window.speechSynthesis.speak(u);
       } catch (_) {
-        resolve();
+        finish();
       }
     });
   }
@@ -659,6 +817,23 @@
 
   let activeSpeechSeq = 0;
 
+  function dedupeSpokenSentences(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return "";
+    const parts = raw.match(/[^.!?\n]+[.!?]?/g) || [raw];
+    const kept = [];
+    const seen = Object.create(null);
+    for (let i = 0; i < parts.length; i++) {
+      const p = String(parts[i] || "").replace(/\s+/g, " ").trim();
+      if (!p) continue;
+      const fp = p.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (fp && seen[fp]) continue;
+      if (fp) seen[fp] = true;
+      kept.push(p);
+    }
+    return kept.join(" ").replace(/\s{2,}/g, " ").trim();
+  }
+
   function normalizeDryTacticalCadence(rawText) {
     let s = String(rawText || "")
       .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
@@ -672,13 +847,21 @@
       .replace(/\.\s*\./g, ".")
       .replace(/\s{2,}/g, " ")
       .trim();
-    return s;
+    return dedupeSpokenSentences(s);
   }
 
   async function speakDynamic(rawText, opts) {
-    if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) return false;
+    const options = opts || {};
+    const onProgress = typeof options.onProgress === "function" ? options.onProgress : null;
+    if (!rawText || isMutedNow() || jarvisController.isRadioPriorityActive()) {
+      if (onProgress && rawText) {
+        try { onProgress({ phase: "done", revealedText: String(rawText), fullText: String(rawText), blockIdx: 0, blockCount: 1 }); } catch (_) {}
+      }
+      return false;
+    }
     const cfg = loadCloneConfig();
-    const spokenInput = normalizeDryTacticalCadence(rawText);
+    const displayText = dedupeSpokenSentences(String(rawText || "").trim());
+    const spokenInput = normalizeDryTacticalCadence(displayText);
     const text = jarvisController.toNatoPhonetic(spokenInput);
 
     jarvisController.stop(true);
@@ -686,52 +869,93 @@
     jarvisController._pauseSecondarySounds();
     jarvisController._isSpeaking = true;
 
-    warmUpVoiceEndpoint(false);
     const blockLimits = await computeDynamicSpeechBlockLimit();
     if (mySeq !== activeSpeechSeq || isMutedNow() || jarvisController.isRadioPriorityActive() || !jarvisController._isSpeaking) {
+      if (onProgress) try { onProgress({ phase: "done", revealedText: displayText, fullText: displayText, blockIdx: 0, blockCount: 1 }); } catch (_) {}
       return false;
     }
     const blocks = buildSpeechBlocks(text, blockLimits);
+    const displayBlocks = buildSpeechBlocks(displayText, blockLimits);
     if (!blocks.length) {
       if (mySeq === activeSpeechSeq) jarvisController._isSpeaking = false;
+      if (onProgress) try { onProgress({ phase: "done", revealedText: displayText, fullText: displayText, blockIdx: 0, blockCount: 1 }); } catch (_) {}
       return false;
     }
+
+    const emitProgress = function (phase, revealed, bIdx) {
+      if (!onProgress) return;
+      try {
+        onProgress({
+          phase: phase,
+          revealedText: revealed,
+          fullText: displayText,
+          blockIdx: bIdx || 0,
+          blockCount: blocks.length
+        });
+      } catch (_) {}
+    };
 
     const activeUrls = [];
     const canKeepSpeaking = function () {
       return mySeq === activeSpeechSeq && !isMutedNow() && !jarvisController.isRadioPriorityActive() && jarvisController._isSpeaking;
     };
+    canKeepSpeaking.onChunkPlay = function (txtSoFar, idx) {
+      emitProgress("block", txtSoFar, idx);
+    };
 
     try {
-      const matchedClip = matchOfflineSpriteKey(rawText, opts && opts.clipKey);
+      // Sprite MP3 estatico so pode tocar quando explicitamente solicitado (ex: alertas de drone via clipKey), nunca sequestrando voz conversacional
+      const matchedClip = options.clipKey ? matchOfflineSpriteKey(rawText, options.clipKey) : null;
       if (matchedClip) {
+        emitProgress("start", displayText, 0);
         const playedLocalClip = await playOfflineSpriteClipPromise(matchedClip);
-        if (playedLocalClip) return true;
+        if (playedLocalClip) {
+          emitProgress("done", displayText, 0);
+          return true;
+        }
       }
       if (!canKeepSpeaking()) return false;
 
-      if (cfg.enabled && cfg.endpointUrl) {
+      const hostNow = (global.location && global.location.hostname) || "";
+      const isLocalHostNow = /^(localhost|127\.0\.0\.1)$/i.test(hostNow);
+      const activeAiVoicePre = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
+        ? global.AzNexoAi.getActiveVoiceProvider()
+        : "local";
+      if (cfg.enabled && !isLocalHostNow && isDesktopBrowser() && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT &&
+        activeAiVoicePre !== "elevenlabs") {
+        await probeLocalVoiceHealth();
+        if (!canKeepSpeaking()) return false;
+      }
+
+      const sessionEngine = resolveSessionVoiceEngine(cfg);
+      if (cfg.enabled && sessionEngine !== "native_fixed") {
+        warmUpVoiceEndpoint(false);
         const host = (global.location && global.location.hostname) || "";
         const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
         const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
           ? global.AzNexoAi.getActiveVoiceProvider()
           : "local";
-        const prefersLocalCloneStream = blocks.length > 1 && ((isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
+        const prefersLocalCloneStream = sessionEngine === "clone_endpoint" && blocks.length > 1 && ((isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT) ||
           (!isLocalHost && cfg.endpointUrl === DEFAULT_VOICE_CLOUD_ENDPOINT && await probeLocalVoiceHealth()))
           && aiVoiceEng !== "elevenlabs";
         const warmedCloudHealth = cfg.endpointUrl && endpointHealthCache[cfg.endpointUrl];
-        const prefersWarmCloudStream = !prefersLocalCloneStream && blocks.length > 1 &&
+        const prefersWarmCloudStream = sessionEngine === "clone_endpoint" && !prefersLocalCloneStream && blocks.length > 1 &&
           warmedCloudHealth && warmedCloudHealth.ok === true &&
           aiVoiceEng !== "elevenlabs" && aiVoiceEng !== "gemini_tts" && aiVoiceEng !== "openai_tts";
 
         if (prefersLocalCloneStream || prefersWarmCloudStream) {
+          emitProgress("pending", "", 0);
           const sampleRec = await getSavedVoiceSample();
           const streamTarget = prefersLocalCloneStream ? LOCAL_VOICE_CLONE_ENDPOINT : cfg.endpointUrl;
           const streamedOk = await tryStreamLocalCloneSpeech(streamTarget, text, cfg, sampleRec, canKeepSpeaking, activeUrls);
-          if (streamedOk) return true;
+          if (streamedOk) {
+            emitProgress("done", displayText, blocks.length - 1);
+            return true;
+          }
         }
         if (!canKeepSpeaking()) return false;
 
+        emitProgress("pending", "", 0);
         const firstRes = await fetchNeuralBlockWithEngine(blocks[0], cfg, null);
         if (!canKeepSpeaking()) {
           if (firstRes && firstRes.url && firstRes.url.startsWith("blob:")) try { URL.revokeObjectURL(firstRes.url); } catch (_) {}
@@ -741,9 +965,13 @@
           activeUrls.push(firstRes.url);
           const lockedEngine = firstRes.engine || "clone_endpoint";
           const firstAud = preloadAudioElement(firstRes.url);
+          const revealUpTo = function (idx) {
+            const slice = displayBlocks.slice(0, Math.min(displayBlocks.length, idx + 1)).join(" ");
+            emitProgress("block", slice || displayText, idx);
+          };
 
           if (blocks.length > 1) {
-            // Fila ordenada de lookahead sem stampede (evita pausa entre frases nos pontos finais)
+            // Fila ordenada de lookahead sem stampede + recuperacao limpa em falhas transientes por bloco
             const concurrency = lockedEngine === "clone_endpoint" ? 1 : 2;
             const slotPromises = new Array(blocks.length - 1);
             const slotResolvers = new Array(blocks.length - 1);
@@ -751,6 +979,19 @@
               slotPromises[i] = new Promise(function (resolve) { slotResolvers[i] = resolve; });
             }
             let nextBlockIdx = 1;
+            const fetchBlockWithRetry = async function (blkTxt) {
+              let nxt = await fetchNeuralBlockWithEngine(blkTxt, cfg, lockedEngine);
+              if (!nxt && canKeepSpeaking()) {
+                await new Promise(function (r) { setTimeout(r, 60); });
+                if (canKeepSpeaking()) {
+                  nxt = await fetchNeuralBlockWithEngine(blkTxt, cfg, lockedEngine);
+                }
+              }
+              if (!nxt && lockedEngine === "clone_endpoint" && canKeepSpeaking()) {
+                nxt = await fetchNeuralBlockWithEngine(blkTxt, cfg, null);
+              }
+              return nxt;
+            };
             const worker = async function () {
               while (nextBlockIdx < blocks.length) {
                 if (!canKeepSpeaking()) {
@@ -766,10 +1007,7 @@
                 const slot = myIdx - 1;
                 let nxt = null;
                 try {
-                  nxt = await fetchNeuralBlockWithEngine(blocks[myIdx], cfg, lockedEngine);
-                  if (!nxt && lockedEngine === "clone_endpoint" && canKeepSpeaking()) {
-                    nxt = await fetchNeuralBlockWithEngine(blocks[myIdx], cfg, null);
-                  }
+                  nxt = await fetchBlockWithRetry(blocks[myIdx]);
                   if (nxt && nxt.url) {
                     activeUrls.push(nxt.url);
                     nxt.aud = preloadAudioElement(nxt.url);
@@ -785,29 +1023,32 @@
               worker().catch(function () {});
             }
 
-            await playAudioUrl(firstRes.url, firstAud);
+            await playAudioUrl(firstRes.url, firstAud, function () { revealUpTo(0); });
             for (let i = 1; i < blocks.length; i++) {
               if (!canKeepSpeaking()) break;
               const nxt = await slotPromises[i - 1];
               if (!canKeepSpeaking()) break;
               if (nxt && nxt.url) {
-                await playAudioUrl(nxt.url, nxt.aud || null);
+                await playAudioUrl(nxt.url, nxt.aud || null, function () { revealUpTo(i); });
               }
               // Regra estrita: nunca misturar timbre neural ja iniciado com voz robotica do sistema no meio da resposta
             }
+            emitProgress("done", displayText, blocks.length - 1);
             return true;
           }
 
-          await playAudioUrl(firstRes.url, firstAud);
+          await playAudioUrl(firstRes.url, firstAud, function () { emitProgress("block", displayText, 0); });
+          emitProgress("done", displayText, 0);
           return true;
         }
         if (canKeepSpeaking()) {
-          await speakLocalFallbackPromise(text, cfg);
+          await speakLocalFallbackPromise(text, cfg, onProgress, displayText);
         }
       } else {
-        await speakLocalFallbackPromise(text, cfg);
+        await speakLocalFallbackPromise(text, cfg, onProgress, displayText);
       }
     } finally {
+      emitProgress("done", displayText, Math.max(0, blocks.length - 1));
       activeUrls.forEach(function (u) {
         if (typeof u === "string" && u.startsWith("blob:")) try { URL.revokeObjectURL(u); } catch (_) {}
       });
@@ -1077,7 +1318,7 @@
         jarvisController._resumeSecondarySoundsIfAllowed();
       }
     };
-    const capP = speakNativeCapacitorTts(clean, { rate: 1.04, pitch: 0.84 });
+    const capP = speakNativeCapacitorTts(clean, { rate: 1.02, pitch: 0.84 });
     if (capP) {
       const guard = setTimeout(done, Math.max(8000, clean.length * 120));
       Promise.resolve(capP).then(function () { clearTimeout(guard); done(); }, function () { clearTimeout(guard); done(); });
@@ -1086,11 +1327,9 @@
     if (!("speechSynthesis" in window)) { done(); return; }
     try {
       const u = new SpeechSynthesisUtterance(clean);
-      let uri = "";
-      try { uri = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
-      const v = ttsVoices.find(function (item) { return item.voiceURI === uri; });
+      const v = selectPinnedNativePtVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-      u.rate = 1.04;
+      u.rate = 1.02;
       u.pitch = 0.84;
       u.onend = done;
       u.onerror = done;
@@ -1269,13 +1508,10 @@
           try {
             if (!("speechSynthesis" in window)) { finishSpeech(); return; }
             const u = new SpeechSynthesisUtterance(text);
-            u.lang = "pt-BR";
-            u.rate = 0.98;
-            u.pitch = 0.85;
-            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-            const ptVoice = voices.find(function (v) { return /pt/i.test(v.lang) && /daniel|felipe|google/i.test(v.name); })
-              || voices.find(function (v) { return /pt/i.test(v.lang); });
-            if (ptVoice) u.voice = ptVoice;
+            const ptVoice = selectPinnedNativePtVoice();
+            if (ptVoice) { u.voice = ptVoice; u.lang = ptVoice.lang; } else { u.lang = "pt-BR"; }
+            u.rate = 1.02;
+            u.pitch = 0.84;
             u.onend = finishSpeech;
             u.onerror = finishSpeech;
             try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); } catch (_) {}
@@ -1565,6 +1801,8 @@
   function resetEndpointBackoffs() {
     Object.keys(endpointBackoffMap).forEach(function (k) { delete endpointBackoffMap[k]; });
     Object.keys(endpointHealthCache).forEach(function (k) { delete endpointHealthCache[k]; });
+    lockedSessionVoice = null;
+    pinnedNativeVoiceUri = "";
     localHealthCache = { checkedAt: 0, healthy: false };
   }
 
@@ -1578,6 +1816,9 @@
     speakDynamic: speakDynamic,
     warmUpVoiceEndpoint: warmUpVoiceEndpoint,
     normalizeDryTacticalCadence: normalizeDryTacticalCadence,
+    dedupeSpokenSentences: dedupeSpokenSentences,
+    resolveSessionVoiceEngine: function () { return resolveSessionVoiceEngine(loadCloneConfig()); },
+    getPinnedNativeVoiceUri: function () { const v = selectPinnedNativePtVoice(); return v ? v.voiceURI : pinnedNativeVoiceUri; },
     computeDynamicSpeechBlockLimit: computeDynamicSpeechBlockLimit,
     buildSpeechBlocks: buildSpeechBlocks,
     startListening: startListening,

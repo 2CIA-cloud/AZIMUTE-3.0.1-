@@ -1442,6 +1442,80 @@ assert(orderedCalls.length >= 2 && multiAudioCount === orderedCalls.length, 'Ord
 assert.strictEqual(spokenTexts.length, 0, 'Ordered neural lookahead must not mix native speechSynthesis');
 delete sandbox.Audio;
 
+// 21) Trava APH (M.A.R.C.H.) fechada na base local + Escopo em 0ms + Deduplicacao + Consistencia de Voz e leitura pos-ponto final
+let aiCallsDuringStrictGate = 0;
+sandbox.fetch = async () => { aiCallsDuringStrictGate += 1; return { ok: false, status: 500 }; };
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: 'AQ.Ab8StrictAphKey', openaiKey: '', groqKey: '' });
+sandbox.document = {
+  getElementById: (id) => {
+    if (id === 'statusBarQth') return { textContent: 'Av. Bernardo Monteiro, 100' };
+    if (id === 'statusBarRedeText') return { textContent: '1 BPM' };
+    if (id === 'homeClosestHospitalCardName') return { textContent: 'Hospital Municipal Odilon Behrens' };
+    return null;
+  }
+};
+const aphTorniqueteRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Como aplicar torniquete no protocolo MARCH do APH?');
+assert.strictEqual(aphTorniqueteRes.intent, 'aph_protocol');
+assert(aphTorniqueteRes.replyText.includes('5 a 7 cm'), 'APH local card data must answer torniquete placement');
+assert(!/odilon/i.test(aphTorniqueteRes.replyText), 'APH clinical response must never inject GPS hospital Odilon Behrens');
+
+const aphDoseRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Qual dose de adrenalina aplicar no APH?');
+assert.strictEqual(aphDoseRes.intent, 'aph_protocol');
+assert.strictEqual(aphDoseRes.replyText, 'Dado não consta no protocolo APH carregado no AZIMUTE.', 'Out-of-scope APH dosage must fail closed without inventing values');
+
+const aphRag = sandbox.AzCatalog.getRagContextForQuery('Qual o protocolo APH MARCH?', {
+  qth: { street: 'Av. Bernardo Monteiro, 100', area: '1 BPM', hospital: 'Hospital Municipal Odilon Behrens' }
+});
+assert(!/odilon/i.test(aphRag), 'APH RAG context must omit GPS hospital telemetry');
+
+const scopeRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('O que voce faz?');
+assert.strictEqual(scopeRes.intent, 'system_scope');
+assert.strictEqual(scopeRes.providerLabel, 'NEXO Local');
+assert(!/odilon/i.test(scopeRes.replyText), 'System scope reply must not confuse dynamic GPS hospital as fixed feature');
+assert.strictEqual(aiCallsDuringStrictGate, 0, 'Closed APH gate and 0ms local scope must not invoke external AI HTTP calls');
+
+const dedupedSample = sandbox.AzNexoOrchestrator.dedupeReplyText('QTH liberado agora. Rota ativa pela BR-381. QTH liberado agora.');
+assert.strictEqual(dedupedSample, 'QTH liberado agora. Rota ativa pela BR-381.', 'dedupeReplyText must drop repeated sentences');
+
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '' });
+delete sandbox.document;
+
+// Consistencia de voz unica por sessao + servidor remoto opcional explicito + leitura apos "."
+sandbox.location = { hostname: 'azimute.app' };
+sandbox.AzVoiceTactical.resetEndpointBackoffs();
+sandbox.AzVoiceTactical.setCloneConfig({
+  enabled: true,
+  endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts',
+  useRemoteCloneServer: false
+});
+assert.strictEqual(sandbox.AzVoiceTactical.resolveSessionVoiceEngine(), 'native_fixed', 'Default cloud clone URL must remain opt-in so native calibrated voice starts without 6-10s hang');
+
+let remoteCloneHitsWhenOptOut = 0;
+sandbox.fetch = async (url) => {
+  if (String(url).includes('hf.space')) remoteCloneHitsWhenOptOut += 1;
+  return { ok: false, status: 500 };
+};
+const syncProgressPhases = [];
+let finalRevealedSync = '';
+spokenTexts.length = 0;
+await sandbox.AzVoiceTactical.speakDynamic('Atencao patrulha. Setor norte liberado.', {
+  onProgress: (ev) => {
+    syncProgressPhases.push(ev.phase);
+    if (ev.revealedText) finalRevealedSync = ev.revealedText;
+  }
+});
+assert.strictEqual(remoteCloneHitsWhenOptOut, 0, 'Default session must not block calling hf.space when useRemoteCloneServer is false');
+assert(spokenTexts.length >= 1 && /Atencao patrulha\./.test(spokenTexts[0]) && /Setor norte liberado\./.test(spokenTexts[0]), 'Voice output must preserve sentence reading across periods');
+assert(syncProgressPhases.includes('done') && finalRevealedSync.includes('Setor norte liberado.'), 'Progressive text-audio sync callback must conclude with complete text');
+
+const pinnedUri1 = sandbox.AzVoiceTactical.getPinnedNativeVoiceUri();
+sandbox.AzVoiceTactical.speakTts('Confirmado apoio em rota. QSL.');
+const pinnedUri2 = sandbox.AzVoiceTactical.getPinnedNativeVoiceUri();
+assert.strictEqual(pinnedUri1, pinnedUri2, 'Session native voice selection must remain locked across speakDynamic and speakTts');
+assert.strictEqual(typeof sandbox.AzNexos.native.speakTts, 'function');
+assert.strictEqual(typeof sandbox.AzNexos.native.stopTts, 'function');
+sandbox.location = { hostname: '127.0.0.1' };
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',

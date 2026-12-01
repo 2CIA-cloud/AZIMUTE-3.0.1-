@@ -79,15 +79,15 @@
     },
     {
       id: "saude",
-      name: "APH / Saude e Hospitais",
-      location: "Rodape principal -> APH (ou Cruz Vermelha no topo / Sacudir 3x)",
-      purpose: "Traçar rota rapida para o hospital mais proximo ou preferencial e consultar protocolos APH offline.",
-      howToUse: "Toque na Cruz Vermelha no topo para rota externa imediata ou abra APH para ranking e protocolos.",
-      inputs: "Coordenadas GPS ou preferencia de hospital nos Ajustes.",
-      outputs: "Horario estimado de saida/chegada e abertura direta no Google Maps (Android) ou Apple Maps (iOS).",
-      permissions: "Localizacao (GPS).",
+      name: "APH Tatico Offline (M.A.R.C.H.)",
+      location: "Rodape principal -> APH",
+      purpose: "Consultar protocolos locais offline M.A.R.C.H., torniquete, vias aereas, queimaduras, RCP/choque, OVACE, parto e acionar ranking/rota hospitalar em modulo separado.",
+      howToUse: "Abra APH no rodape para protocolos offline ou acione Cruz Vermelha no topo para rota hospitalar.",
+      inputs: "Protocolo clinico M.A.R.C.H. ou coordenadas GPS para rota hospitalar.",
+      outputs: "Passos validados offline M.A.R.C.H., metronomo RCP 100-120 bpm e atalho externo de rota hospitalar.",
+      permissions: "Localizacao (GPS) apenas para rotas.",
       offlineReady: true,
-      keywords: ["aph", "saude", "hospital", "socorro", "cruz vermelha", "emergencia", "upa", "joao xxiii", "odilon", "rcp", "protocolo"],
+      keywords: ["aph", "march", "xabcde", "torniquete", "hemorragia", "queimadura", "ovace", "engasgo", "parto", "rcp", "protocolo", "vias aereas", "choque"],
       open: function () { if (typeof global.showView === "function") global.showView("saude"); }
     },
     {
@@ -248,9 +248,98 @@
     }
   }
 
+  const STRICT_APH_MISSING_MSG = "Dado não consta no protocolo APH carregado no AZIMUTE.";
+
+  const APH_VALIDATED_KB = Object.freeze({
+    hemorragia: {
+      title: "1. M.A.R.C.H. & Hemorragia Exsanguinante",
+      keywords: /\b(m\.?a\.?r\.?c\.?h\.?|march|xabcde|hemorrag|sangramento|torniquete|juncional|juncionais|empacotamento|wound\s*packing|arterial|amputac)/,
+      summary: "Protocolo M.A.R.C.H. (AZIMUTE APH): M Hemorragia Macica (<60s); A Vias Aereas; R Respiracao/Trauma Toracico (selo valvulado); C Circulacao/Choque; H Hipotermia/Trauma Craniano. Torniquete: aplicar 5 a 7 cm acima da lesao evitando articulacoes e nunca afrouxar em campo (usar 2o torniquete acima se sangramento persistir). Areas juncionais: empacotamento profundo com gaze hemostatica/esteril e pressao direta continua por 3 a 5 minutos."
+    },
+    vias_aereas: {
+      title: "2. Vias Aereas & Trauma Toracico",
+      keywords: /\b(via\s*aerea|vias\s*aereas|chin\s*lift|jaw\s*thrust|canula\s*nasofaringea|cnf|base\s*de\s*cranio|pneumotorax|selo\s*de\s*torax|toracico|soprante|descompressao)/,
+      summary: "Vias Aereas & Trauma Toracico (AZIMUTE APH A/R): inspecionar cavidade oral; sem suspeita cervical usar Chin Lift; com suspeita cervical usar Jaw Thrust. Canula Nasofaringea medida do nariz ao lobulo da orelha (contraindicada em suspeita de fratura de base de cranio). Ferimento toracico soprante: Selo de Torax Valvulado (ou 3 pontas como contingencia) na expiracao; pneumotorax hipertensivo exige descompressao por equipe habilitada e evacuacao imediata."
+    },
+    queimaduras: {
+      title: "3. Queimaduras & Controle de Hipotermia",
+      keywords: /\b(queimadur|lesao\s*termica|escaldad|scq|bolha|fuligem|inalatoria)/,
+      summary: "Queimaduras (AZIMUTE APH): interromper fonte (em quimica, escovar po seco antes de irrigar) e retirar objetos nao aderidos. Resfriar com agua corrente ambiente por ate 10 min apenas em queimaduras pequenas (<10% SCQ); proibido gelo, pasta de dente, manteiga ou pomadas. Cobrir com plastico esteril PVC ou gaze seca sem romper bolhas, vigiar via aerea inalatoria e prevenir hipotermia com manta termica."
+    },
+    rcp: {
+      title: "4. RCP & Manejo do Choque / Hipotermia",
+      keywords: /\b(rcp|reanimac|pcr|parada\s*card|compressao\s*toracica|compressoes|dea|desfibril|choque\s*hipovolem|triade\s*letal|hipotermia)/,
+      summary: "RCP & Choque (AZIMUTE APH C/H): garantir cena segura, checar responsividade/respiracao/pulso carotideo em ate 10s e acionar DEA. Compressoes no centro do torax a 100-120/min, profundidade de 5 a 6 cm (adulto), retorno total e relacao 30:2 (ou continuas ate DEA). Choque hipovolemico e triade letal: conter sangramento externo, decubito dorsal, isolar do solo frio e aplicar manta termica."
+    },
+    ovace: {
+      title: "5. Desengasgamento (OVACE)",
+      keywords: /\b(ovace|engasg|desengasg|heimlich|interescapular|lactente|obstrucao\s*de\s*via)/,
+      summary: "OVACE / Desengasgamento (AZIMUTE APH): com tosse eficaz, incentivar tosse sem bater nas costas. Obstrucao grave (>1 ano): alternar 5 golpes interescapulares firmes e 5 compressoes abdominais (Heimlich); gestantes/obesos usar compressoes toracicas no esterno. Lactente (<1 ano): 5 tapas interescapulares + 5 compressoes toracicas com dois dedos (proibido compressao abdominal em lactentes)."
+    },
+    parto: {
+      title: "6. Gestantes / Parto de Emergencia",
+      keywords: /\b(parto|gestante|gravida|obstetric|coroamento|circular\s*de\s*cordao|placenta|recem.?nascido)/,
+      summary: "Gestante & Parto de Emergencia (AZIMUTE APH): em gestante >=20 semanas inclinar tronco 15 a 30 graus a esquerda. Parto iminente (<2 min / coroamento): nao retardar, amparar cabeca suavemente e verificar circular de cordao. Secar e aquecer recem-nascido junto ao torax materno com manta termica; nao puxar cordao nem placenta."
+    }
+  });
+
+  function isAphOutOfLoadedScope(qNorm) {
+    return /\b(dose|dosagem|doses|mg|mcg|ml\/kg|miligrama|medicamento|farmaco|droga|remedio|adrenalina|epinefrina|morfina|fentanil|ketamina|cetamina|tranexamico|txa|atropina|amiodarona|lidocaina|dipirona|ibuprofeno|antibiotico|analgesico|insulina|soro\s*fisiologico|ringer|intubacao\s*orotraqueal|sequencia\s*rapida|iot|cricotireoidostomia|drenagem\s*fechada|sutura|glicemia|capilar|pressao\s*arterial\s*alvo|anafilaxia|avc|infarto|iam|convulsao)\b/.test(qNorm);
+  }
+
+  function isAphProtocolQuery(query) {
+    const q = norm(query);
+    if (!q) return false;
+    const isExplicitHospitalNav = /\b(hospital|upa|pronto\s*socorro|joao\s*xxiii|odilon|hpm|cruz\s*vermelha)\b/.test(q) &&
+      !/\b(aph|m\.?a\.?r\.?c\.?h\.?|march|xabcde|torniquete|hemorrag|via\s*aerea|pneumotorax|rcp|ovace|engasg|queimadura|parto|dose|dosagem|medicamento|adrenalina|morfina|protocolo\s*(?:de\s*)?(?:aph|saude|trauma|atendimento))\b/.test(q);
+    if (isExplicitHospitalNav) return false;
+    return /\b(aph|m\.?a\.?r\.?c\.?h\.?|march|xabcde|torniquete|hemorrag|sangramento|via\s*aerea|vias\s*aereas|pneumotorax|rcp|reanimac|pcr|dea|ovace|engasg|heimlich|queimadura|parto|gestante|choque\s*hipovolem|triade\s*letal|primeiro.?socorro.?|canula\s*nasofaringea|selo\s*de\s*torax|protocolo\s*(?:de\s*)?aph)\b/.test(q) || isAphOutOfLoadedScope(q);
+  }
+
+  function getStrictAphResponse(query) {
+    const q = norm(query);
+    if (!q || isAphOutOfLoadedScope(q)) {
+      return { matched: false, strictFallback: true, text: STRICT_APH_MISSING_MSG };
+    }
+    const hits = [];
+    Object.keys(APH_VALIDATED_KB).forEach(function (k) {
+      if (APH_VALIDATED_KB[k].keywords.test(q)) hits.push(APH_VALIDATED_KB[k]);
+    });
+    if (hits.length) {
+      return {
+        matched: true,
+        strictFallback: false,
+        title: hits[0].title,
+        text: hits.slice(0, 2).map(function (h) { return h.summary; }).join(" ")
+      };
+    }
+    if (/\b(?:quais|quai|listar|resumo|todos|existem|tem)\b.*\b(?:aph|protocolo)\b|^\s*(?:aph|protocolo\s*aph)\s*\??$/.test(q)) {
+      return {
+        matched: true,
+        strictFallback: false,
+        title: "Protocolos APH Offline AZIMUTE",
+        text: "Protocolos APH validados e carregados offline no AZIMUTE: 1) M.A.R.C.H. e Hemorragia/Torniquete; 2) Vias Aereas e Trauma Toracico; 3) Queimaduras e Hipotermia; 4) RCP e Choque; 5) OVACE (Desengasgamento); 6) Gestantes e Parto de Emergencia."
+      };
+    }
+    return { matched: false, strictFallback: true, text: STRICT_APH_MISSING_MSG };
+  }
+
+  function isScopeOrIdentityQuery(query) {
+    const q = norm(query);
+    if (!q || isAphProtocolQuery(q)) return false;
+    return /\b(?:o\s+que\s+(?:voce|vc|o\s+nexo|nexo|o\s+azimute|ele)\s+faz|quais\s+(?:as\s+|suas\s+)?(?:funcoes|funcionalidades|capacidades|modulos|recursos)|para\s+que\s+(?:voce|nexo|azimute)\s+serve|quem\s+(?:e|eh)\s+(?:voce|o\s+nexo)|como\s+(?:voce|o\s+nexo|o\s+azimute)\s+funciona)\b|^\s*(?:ajuda|help|menu|capacidades|funcoes)\s*[?!.]*$/.test(q);
+  }
+
+  function getSystemCapabilitiesSummary() {
+    return "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e Tela.";
+  }
+
   function getRagContextForQuery(query, env) {
     const q = norm(query);
     if (!q) return "";
+    if (isScopeOrIdentityQuery(query)) {
+      return "ESCOPO REAL FECHADO DO SISTEMA (NAO CITAR TELEMETRIA DE HOSPITAL/QTH COMO FUNCAO FIXA):\n- " + getSystemCapabilitiesSummary();
+    }
     const blocks = [];
 
     if (/\b(drone|rpas|mavic|matrice|m3e|m3t|aeronave|voo|vento|chuva|autonomia|bateria|alcance|zoom|simulador|lrf|pp-?373745025)\b/.test(q)) {
@@ -267,11 +356,18 @@
       ].join("\n"));
     }
 
-    if (/\b(hospital|aph|trauma|march|xabcde|rcp|torniquete|hemorrag|joao|odilon|hpm|socorro|ferid)\b/.test(q)) {
+    const aphQuery = isAphProtocolQuery(query);
+    if (aphQuery) {
+      const strictAph = getStrictAphResponse(query);
       blocks.push([
-        "BASE INTERNA APH / HOSPITAIS AZIMUTE:",
-        "- Hospitais de referencia em trauma grave na RMBH: Joao XXIII, Odilon Behrens, Eduardo de Menezes, Julia Kubitschek (HPM NAO e referencia de trauma grave).",
-        "- Protocolos 100% offline na aba APH: XABCDE / MARCH, controle de hemorragia/torniquete, via aerea, choque e metronomo RCP 100-120 bpm."
+        "DOSSIE APH ESTRITAMENTE FECHADO NA BASE LOCAL AZIMUTE (PROIBIDO INVENTAR DOSAGENS, MEDICAMENTOS OU CITAR HOSPITAIS DO GPS):",
+        "- " + strictAph.text,
+        "- Regra absoluta: se algum dado nao constar neste protocolo carregado, responder literalmente '" + STRICT_APH_MISSING_MSG + "'."
+      ].join("\n"));
+    } else if (/\b(hospital|upa|pronto\s*socorro|joao|odilon|hpm|cruz\s*vermelha)\b/.test(q)) {
+      blocks.push([
+        "BASE INTERNA HOSPITAIS RMBH AZIMUTE:",
+        "- Hospitais de referencia em trauma grave na RMBH: Joao XXIII, Odilon Behrens, Eduardo de Menezes, Julia Kubitschek (HPM NAO e referencia de trauma grave)."
       ].join("\n"));
     }
 
@@ -301,7 +397,7 @@
       ].join("\n"));
     }
 
-    if ((blocks.length > 0 || /\b(qth|onde estou|localizacao|gps|hospital|unidade|area|rede|emergencia)\b/.test(q)) && env && env.qth && env.qth.street && env.qth.street !== "--") {
+    if (!aphQuery && (blocks.length > 0 || /\b(qth|onde estou|localizacao|gps|hospital|unidade|area|rede|emergencia)\b/.test(q)) && env && env.qth && env.qth.street && env.qth.street !== "--") {
       blocks.push("TELEMETRIA ATUAL: QTH " + env.qth.street + " | Rede " + (env.qth.area || "--") + " | Hospital " + (env.qth.hospital || "--"));
     }
 
@@ -313,6 +409,11 @@
     registerTool,
     findTools,
     openToolById,
+    isAphProtocolQuery,
+    getStrictAphResponse,
+    isScopeOrIdentityQuery,
+    getSystemCapabilitiesSummary,
+    STRICT_APH_MISSING_MSG,
     getRagContextForQuery
   };
 

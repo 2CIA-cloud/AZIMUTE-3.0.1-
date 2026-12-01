@@ -699,9 +699,20 @@
     return remainder.length === 0;
   }
 
+  function buildLocalScopeCapabilities() {
+    const summary = (global.AzCatalog && typeof global.AzCatalog.getSystemCapabilitiesSummary === "function")
+      ? global.AzCatalog.getSystemCapabilitiesSummary()
+      : "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes.";
+    return {
+      title: "Capacidades NEXO / AZIMUTE",
+      summary: summary
+    };
+  }
+
   global.AzNexo = {
     version: "3.0.2",
     runCycle: runCycle,
+    buildLocalScopeCapabilities: buildLocalScopeCapabilities,
     calcRouteProgressPercent: calcRouteProgressPercent,
     evaluateSignalShadow: evaluateSignalShadow,
     verifyOfflinePackages: verifyOfflinePackages,

@@ -86,6 +86,80 @@
     return remainder.length === 0;
   }
 
+  function dedupeReplyText(rawText) {
+    const raw = String(rawText || "").trim();
+    if (!raw) return "";
+    const paragraphs = raw.split(/\n{2,}/);
+    const seen = Object.create(null);
+    const outParagraphs = [];
+    for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+      const para = String(paragraphs[pIdx] || "").trim();
+      if (!para) continue;
+      const sentences = para.match(/[^.!?\n]+[.!?]?/g) || [para];
+      const keptSentences = [];
+      for (let sIdx = 0; sIdx < sentences.length; sIdx++) {
+        const sent = String(sentences[sIdx] || "").replace(/\s+/g, " ").trim();
+        if (!sent) continue;
+        const fp = norm(sent).replace(/[^a-z0-9]+/g, " ").trim();
+        if (fp && seen[fp]) continue;
+        if (fp) seen[fp] = true;
+        keptSentences.push(sent);
+      }
+      if (keptSentences.length) outParagraphs.push(keptSentences.join(" "));
+    }
+    return outParagraphs.join("\n\n").trim() || raw;
+  }
+
+  function buildScopeCapabilitiesEntry(rawPrompt) {
+    const q = String(rawPrompt || "").trim() || "(Escopo)";
+    const scopeInfo = (global.AzNexo && typeof global.AzNexo.buildLocalScopeCapabilities === "function")
+      ? global.AzNexo.buildLocalScopeCapabilities()
+      : {
+          title: "Escopo NEXO / AZIMUTE",
+          summary: (global.AzCatalog && typeof global.AzCatalog.getSystemCapabilitiesSummary === "function")
+            ? global.AzCatalog.getSystemCapabilitiesSummary()
+            : "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e Tela."
+        };
+    const reply = dedupeReplyText(scopeInfo.summary);
+    return {
+      id: "nx_" + Date.now().toString(36),
+      ts: Date.now(),
+      query: q,
+      intent: "system_scope",
+      title: scopeInfo.title || "Escopo NEXO / AZIMUTE",
+      providerLabel: "NEXO Local",
+      replyText: reply,
+      confirmed: ["Resposta local em 0ms sobre capacidades reais do AZIMUTE (sem telemetria GPS)."],
+      inferred: [],
+      pending: [],
+      actions: [
+        { label: "Abrir Mapa", toolId: "gps" },
+        { label: "Abrir APH / Protocolos", toolId: "saude" }
+      ]
+    };
+  }
+
+  function buildStrictAphEntry(rawPrompt) {
+    const q = String(rawPrompt || "").trim() || "(APH)";
+    const strict = (global.AzCatalog && typeof global.AzCatalog.getStrictAphResponse === "function")
+      ? global.AzCatalog.getStrictAphResponse(q)
+      : { matched: false, strictFallback: true, text: "Dado não consta no protocolo APH carregado no AZIMUTE." };
+    const cleanReply = dedupeReplyText(strict.text);
+    return {
+      id: "nx_" + Date.now().toString(36),
+      ts: Date.now(),
+      query: q,
+      intent: "aph_protocol",
+      title: strict.matched ? (strict.title || "APH Tatico Offline (M.A.R.C.H.)") : "APH Restrito a Base Local",
+      providerLabel: "APH Offline",
+      replyText: cleanReply,
+      confirmed: [cleanReply],
+      inferred: [],
+      pending: [],
+      actions: [{ label: "Abrir APH / Protocolos", toolId: "saude" }]
+    };
+  }
+
   function buildShortAckEntry(rawPrompt) {
     const q = String(rawPrompt || "").trim() || "(Comando)";
     return {
@@ -163,6 +237,7 @@
   function saveConversationEntry(entry) {
     const list = loadConversationLog();
     const serializable = Object.assign({}, entry);
+    delete serializable._streamingText;
     if (Array.isArray(serializable.actions)) {
       serializable.actions = serializable.actions.map(function (a) {
         if (!a) return { label: "", actionId: "", toolId: "", arg: "" };
@@ -394,6 +469,14 @@
       return result;
     }
 
+    if (global.AzCatalog && typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(prompt)) {
+      return buildScopeCapabilitiesEntry(prompt);
+    }
+
+    if (global.AzCatalog && typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(prompt)) {
+      return buildStrictAphEntry(prompt);
+    }
+
     if (opts && opts.missionDossier) {
       return buildMissionResultEntry(prompt, opts.missionDossier, result.providerLabel);
     }
@@ -545,7 +628,7 @@
       return result;
     }
 
-    if (/hospital|emerg|socorro|aph|ferid|upa|joao|odilon|cruz/.test(q)) {
+    if (/hospital|emerg|socorro|ferid|upa|joao|odilon|cruz/.test(q)) {
       result.intent = "hospital";
       result.title = "Apoio Hospitalar";
       let hospTxt = "Hospital indicado: " + liveQth.hospital;
@@ -653,6 +736,14 @@
       return buildShortAckEntry(prompt);
     }
 
+    if (prompt && global.AzCatalog && typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(prompt)) {
+      return buildScopeCapabilitiesEntry(prompt);
+    }
+
+    if (prompt && global.AzCatalog && typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(prompt)) {
+      return buildStrictAphEntry(prompt);
+    }
+
     if (prompt) {
       const followUp = await detectFollowUpNavCommand(prompt);
       if (followUp) return followUp;
@@ -692,7 +783,7 @@
             intent: missionDossier ? "deslocamento" : "ai_chat",
             title: missionDossier ? ("Missao -> " + missionDossier.navPayload.destName) : (aiRes.providerLabel || "NEXO IA"),
             providerLabel: aiRes.providerLabel || "IA Conectada",
-            replyText: aiRes.text,
+            replyText: dedupeReplyText(aiRes.text),
             confirmed: missionDossier ? missionDossier.confirmed : (Array.isArray(aiRes.sources) && aiRes.sources.length ? aiRes.sources : [aiRes.text]),
             inferred: [],
             pending: [],
@@ -828,11 +919,11 @@
 
   function formatReplySpeechText(res) {
     if (!res) return "";
-    if (res.replyText) return res.replyText;
+    if (res.replyText) return dedupeReplyText(res.replyText);
     const parts = [res.title];
     if (res.confirmed && res.confirmed.length) parts.push(res.confirmed[0]);
     if (res.inferred && res.inferred.length) parts.push(res.inferred[0]);
-    return parts.join(". ");
+    return dedupeReplyText(parts.join(". "));
   }
 
   function executeActionObj(act) {
@@ -1129,7 +1220,10 @@
 
     const body = doc.createElement("p");
     body.className = "text-xs sm:text-[13px] text-gray-100 leading-relaxed whitespace-pre-line m-0";
-    body.textContent = formatReplySpeechText(entry);
+    if (entry.id) body.setAttribute("data-nx-entry-id", String(entry.id));
+    body.textContent = typeof entry._streamingText === "string"
+      ? (entry._streamingText || "Sintetizando audio...")
+      : formatReplySpeechText(entry);
     card.appendChild(body);
 
     if (entry.intent === "deslocamento" && Array.isArray(entry.confirmed) && entry.confirmed.length) {
@@ -1304,7 +1398,10 @@
 
     const rEl = doc.createElement("div");
     rEl.style.cssText = "font-size:12px;line-height:1.45;color:#F2F0EA;max-height:145px;overflow-y:auto;white-space:pre-line;word-break:break-word;";
-    rEl.textContent = entry.pendingReply ? "Processando resposta..." : formatReplySpeechText(entry);
+    if (entry.id) rEl.setAttribute("data-nx-hud-entry-id", String(entry.id));
+    rEl.textContent = entry.pendingReply
+      ? "Processando resposta..."
+      : (typeof entry._streamingText === "string" ? (entry._streamingText || "Sintetizando audio...") : formatReplySpeechText(entry));
     hud.appendChild(rEl);
 
     if (!entry.pendingReply && Array.isArray(entry.actions) && entry.actions.length) {
@@ -1344,6 +1441,26 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
+  function updateLiveEntryText(entryId, text) {
+    const doc = global.document;
+    if (!doc || !entryId) return;
+    const targetTxt = String(text || "");
+    const feedNodes = doc.querySelectorAll("[data-nx-entry-id]");
+    for (let i = 0; i < feedNodes.length; i++) {
+      if (feedNodes[i].getAttribute("data-nx-entry-id") === String(entryId)) {
+        feedNodes[i].textContent = targetTxt;
+      }
+    }
+    const hudNodes = doc.querySelectorAll("[data-nx-hud-entry-id]");
+    for (let j = 0; j < hudNodes.length; j++) {
+      if (hudNodes[j].getAttribute("data-nx-hud-entry-id") === String(entryId)) {
+        hudNodes[j].textContent = targetTxt;
+      }
+    }
+    const feed = doc.getElementById("nexoCentralChatFeed");
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }
+
   async function submitUserPrompt(text, opts) {
     const params = opts || {};
     const cleanTxt = String(text || "").trim();
@@ -1379,9 +1496,28 @@
       if (pIdx !== -1) pendingEntries.splice(pIdx, 1);
     }
 
+    if (res && res.replyText) {
+      res.replyText = dedupeReplyText(res.replyText);
+    }
     enrichContextualSaveActions(res);
 
     const isTransient = Boolean(res && (res.intent === "ai_error" || res.transientOnly));
+    let autoVoice = false;
+    let sp = "";
+    try {
+      const vt = global.AzVoiceTactical;
+      const vcfg = vt && typeof vt.getCloneConfig === "function" ? vt.getCloneConfig() : null;
+      const autoEnabled = vcfg
+        ? vcfg.autoReplyNexo !== false
+        : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
+      const vtMuted = vt && typeof vt.isMuted === "function" ? vt.isMuted() : false;
+      autoVoice = !isTransient && !vtMuted && Boolean(vt) && (Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver)));
+      sp = formatReplySpeechText(res);
+      if (autoVoice && sp && typeof vt.speakDynamic === "function") {
+        res._streamingText = "Sintetizando audio...";
+      }
+    } catch (_) {}
+
     if (!isTransient) {
       saveConversationEntry(res);
       await renderConversationUi();
@@ -1400,17 +1536,59 @@
 
     try {
       const vt = global.AzVoiceTactical;
-      const vcfg = vt && typeof vt.getCloneConfig === "function" ? vt.getCloneConfig() : null;
-      const autoEnabled = vcfg
-        ? vcfg.autoReplyNexo !== false
-        : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
-      const autoVoice = !isTransient && (Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver)));
-      if (autoVoice && vt) {
-        const sp = formatReplySpeechText(res);
-        if (typeof vt.speakDynamic === "function") vt.speakDynamic(sp);
-        else if (typeof vt.speakTts === "function") vt.speakTts(sp);
+      if (autoVoice && vt && sp) {
+        if (typeof vt.speakDynamic === "function") {
+          let revealedOnce = false;
+          const safetyUnlock = setTimeout(function () {
+            if (!revealedOnce && res) {
+              delete res._streamingText;
+              updateLiveEntryText(res.id, sp);
+            }
+          }, 9500);
+          vt.speakDynamic(sp, {
+            onProgress: function (prog) {
+              if (!prog || !res) return;
+              if (prog.phase === "pending") {
+                if (!revealedOnce) {
+                  res._streamingText = "Sintetizando audio...";
+                  updateLiveEntryText(res.id, res._streamingText);
+                }
+                return;
+              }
+              if (prog.phase === "start" || prog.phase === "block" || prog.phase === "boundary") {
+                const txtNow = prog.revealedText || sp;
+                if (txtNow) {
+                  revealedOnce = true;
+                  res._streamingText = txtNow;
+                  updateLiveEntryText(res.id, txtNow);
+                }
+                return;
+              }
+              if (prog.phase === "done") {
+                revealedOnce = true;
+                clearTimeout(safetyUnlock);
+                delete res._streamingText;
+                updateLiveEntryText(res.id, sp);
+              }
+            }
+          }).catch(function () {
+            clearTimeout(safetyUnlock);
+            if (res) delete res._streamingText;
+            updateLiveEntryText(res && res.id, sp);
+          });
+        } else {
+          delete res._streamingText;
+          updateLiveEntryText(res && res.id, sp);
+          if (typeof vt.speakTts === "function") vt.speakTts(sp);
+        }
+      } else if (res && res._streamingText !== undefined) {
+        delete res._streamingText;
+        updateLiveEntryText(res.id, sp);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (res) delete res._streamingText;
+      updateLiveEntryText(res && res.id, sp);
+    }
     return res;
   }
 
@@ -1781,6 +1959,7 @@
     syncBrainStatusBadge,
     clearConversationLog,
     formatReplySpeechText,
+    dedupeReplyText,
     getTimeOfDayGreeting,
     isShortAckOrGreeting,
     detectFollowUpNavCommand,

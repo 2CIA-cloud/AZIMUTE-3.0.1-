@@ -699,6 +699,35 @@
     }
   };
 
+  async function speakNativeTts(text, opts) {
+    const clean = String(text || "").replace(/!+/g, ".").replace(/\.{2,}/g, ".").trim();
+    if (!clean) return { ok: false, native: false };
+    const tts = getCapacitorPlugin("TextToSpeech");
+    const cfg = opts || {};
+    const rate = Number(cfg.rate) || 1.02;
+    const pitch = Number(cfg.pitch) || 0.84;
+    if (tts && typeof tts.speak === "function") {
+      try {
+        emit("nexos:voice_state", { active: true, engine: "capacitor_tts" });
+        await tts.speak({ text: clean, lang: cfg.lang || "pt-BR", rate: rate, pitch: pitch, category: "playback" });
+        emit("nexos:voice_state", { active: false, engine: "capacitor_tts" });
+        return { ok: true, native: true };
+      } catch (_) {
+        emit("nexos:voice_state", { active: false, engine: "capacitor_tts" });
+      }
+    }
+    return { ok: false, native: false };
+  }
+
+  async function stopNativeTts() {
+    const tts = getCapacitorPlugin("TextToSpeech");
+    if (tts && typeof tts.stop === "function") {
+      try { await tts.stop(); } catch (_) {}
+    }
+    emit("nexos:voice_state", { active: false, engine: "capacitor_tts" });
+    return { ok: true };
+  }
+
   const nexosApi = {
     version: "3.0.0",
     session: {
@@ -716,6 +745,8 @@
       getPlugin: getCapacitorPlugin,
       vibrate: vibrate,
       keepAwake: keepAwake,
+      speakTts: speakNativeTts,
+      stopTts: stopNativeTts,
       attachNativeGps: attachNativeCapacitorGpsPlugin,
       startQthService: startQthService,
       stopQthService: stopQthService,

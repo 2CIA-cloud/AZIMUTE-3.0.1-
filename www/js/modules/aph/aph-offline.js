@@ -241,6 +241,12 @@
             }
         };
 
+        window.AzAphProtocols = Object.freeze({
+            version: '3.0.2',
+            keys: Object.freeze(['hemorragia', 'vias_aereas', 'queimaduras', 'rcp', 'ovace', 'parto']),
+            items: Object.freeze(Object.assign({}, AZIMUTE_APH_OFFLINE_PROTOCOLS))
+        });
+
         window.openOfflineAphProtocol = function(protocolKey) {
             const modal = document.getElementById('offlineAphProtocolModal');
             const badgeEl = document.getElementById('aphModalBadge');

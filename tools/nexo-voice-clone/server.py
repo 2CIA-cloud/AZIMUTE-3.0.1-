@@ -232,6 +232,23 @@ def _resolve_custom_prompt_codes(sample_data_url: str | None) -> list[list[int]]
         return DEFAULT_PROMPT_CODES
 
 
+def _dedupe_spoken_sentences(text: str) -> str:
+    raw_parts = re.split(r"(?<=[.!?])\s+|\n+", str(text or "").strip())
+    kept: list[str] = []
+    seen: set[str] = set()
+    for part in raw_parts:
+        clean = " ".join(part.split()).strip()
+        if not clean:
+            continue
+        fp = re.sub(r"[^a-z0-9à-ÿ]+", " ", clean.lower()).strip()
+        if fp and fp in seen:
+            continue
+        if fp:
+            seen.add(fp)
+        kept.append(clean)
+    return " ".join(kept)
+
+
 def _prepare_spoken_portuguese(text: str) -> str:
     s = " ".join(str(text or "").strip().split())
     if not s:
@@ -248,6 +265,7 @@ def _prepare_spoken_portuguese(text: str) -> str:
     # Cadencia seca e neutra: remover pontuacao efusiva e pausas alongadas
     s = s.replace("...", ".").replace("!", ".")
     s = re.sub(r"\.{2,}", ".", s)
+    s = _dedupe_spoken_sentences(s)
     accent_map = [
         (r"\bmissao\b", "missão"),
         (r"\bregiao\b", "região"),
@@ -399,6 +417,7 @@ def _iter_tts_ndjson_stream(text: str, sample_data_url: str | None = None):
             line = json.dumps({
                 "idx": idx,
                 "total": len(chunks),
+                "text": chunk_text,
                 "wav_b64": base64.b64encode(wav_bytes).decode("ascii"),
             }) + "\n"
             yield line.encode("utf-8")
