@@ -208,7 +208,10 @@ window.AzTac = window.AzTac || {};
                 if (!raw) return null;
                 const saved = JSON.parse(raw);
                 if (saved && saved.street) {
-                    azimuteLastStreet = saved.street;
+                    const streetFormatted = (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function')
+                        ? window.AzContracts.formatStreetWithNumber(saved.street, saved.number || '', saved.corner || '')
+                        : String(saved.street || '').trim();
+                    azimuteLastStreet = streetFormatted;
                     azimuteLastGeoLat = saved.lat || -19.9162;
                     azimuteLastGeoLon = saved.lon || -44.0809;
 
@@ -224,19 +227,19 @@ window.AzTac = window.AzTac || {};
                     const cachedParts = String(cleanCachedSuburb || '').split('•').map(p => p.trim()).filter(Boolean);
                     azimuteCurrentSuburb = saved.suburbRaw || (cachedParts[0] || '');
                     azimuteCurrentCity = saved.cityRaw || (cachedParts[1] && !/^CEP:/i.test(cachedParts[1]) ? cachedParts[1] : '');
-                    if (stEl) stEl.textContent = saved.street;
+                    if (stEl) stEl.textContent = streetFormatted;
                     if (subEl) subEl.textContent = cleanCachedSuburb;
                     const hQth = document.getElementById('homeQuickQth');
                     const hSub = document.getElementById('homeQuickSuburb');
                     const sbQth = document.getElementById('statusBarQth');
-                    if (hQth) hQth.textContent = saved.street;
+                    if (hQth) hQth.textContent = streetFormatted;
                     if (hSub) hSub.textContent = saved.suburb || '';
-                    if (sbQth) sbQth.textContent = formatFullStatusBarQth(saved.street, saved.suburb);
+                    if (sbQth) sbQth.textContent = formatFullStatusBarQth(streetFormatted, cleanCachedSuburb || saved.suburb);
                     const gQth = document.getElementById('gridCenterQth');
                     const gSub = document.getElementById('gridCenterSuburb');
                     const gCoords = document.getElementById('gridCenterCoords');
                     const gMapBtn = document.getElementById('gridBtnExactMap');
-                    if (gQth) gQth.textContent = saved.street;
+                    if (gQth) gQth.textContent = streetFormatted;
                     if (gSub) gSub.textContent = saved.suburb || '';
                     if (gCoords && saved.lat && saved.lon) gCoords.textContent = saved.lat.toFixed(5) + ', ' + saved.lon.toFixed(5);
                     if (gMapBtn && saved.lat && saved.lon) gMapBtn.href = 'https://www.google.com/maps/search/?api=1&query=' + saved.lat + ',' + saved.lon;

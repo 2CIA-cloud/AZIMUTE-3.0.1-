@@ -739,6 +739,47 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void reverseGeocodeNative(PluginCall call) {
+        Double latObj = call.getDouble("lat");
+        Double lonObj = call.getDouble("lon");
+        if (latObj == null || lonObj == null) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            call.resolve(err);
+            return;
+        }
+        final double lat = latObj.doubleValue();
+        final double lon = lonObj.doubleValue();
+        mlOcrExec.execute(() -> {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            try {
+                if (android.location.Geocoder.isPresent()) {
+                    android.location.Geocoder geocoder = new android.location.Geocoder(getContext(), new Locale("pt", "BR"));
+                    List<android.location.Address> list = geocoder.getFromLocation(lat, lon, 1);
+                    if (list != null && !list.isEmpty()) {
+                        android.location.Address a = list.get(0);
+                        String road = a.getThoroughfare() != null ? a.getThoroughfare().trim() : "";
+                        String num = a.getSubThoroughfare() != null ? a.getSubThoroughfare().trim() : "";
+                        String sub = a.getSubLocality() != null ? a.getSubLocality().trim() : "";
+                        String city = a.getLocality() != null ? a.getLocality().trim() : (a.getSubAdminArea() != null ? a.getSubAdminArea().trim() : "");
+                        if (!road.isEmpty()) {
+                            ret.put("ok", true);
+                            ret.put("road", road);
+                            ret.put("number", num);
+                            ret.put("numberKind", num.isEmpty() ? "none" : "exact");
+                            ret.put("suburb", sub);
+                            ret.put("city", city);
+                            ret.put("source", "android-geocoder");
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
     public void openExternalNavigation(PluginCall call) {
         Double latObj = call.getDouble("lat");
         Double lonObj = call.getDouble("lon");

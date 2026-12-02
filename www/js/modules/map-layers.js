@@ -7514,7 +7514,13 @@
       unitEl.textContent = nextUnit;
     }
     const qthStreet = (typeof azimuteLastStreet === "string" && azimuteLastStreet && !/Sincronizando/i.test(azimuteLastStreet))
-      ? (azimuteLastStreet + (typeof azimuteCurrentSuburb === "string" && azimuteCurrentSuburb ? " • " + azimuteCurrentSuburb : ""))
+      ? ((window.AzContracts && typeof window.AzContracts.formatUnifiedQthDisplay === "function")
+          ? window.AzContracts.formatUnifiedQthDisplay({
+              street: azimuteLastStreet,
+              suburb: typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : "",
+              city: typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : ""
+            })
+          : (azimuteLastStreet + (typeof azimuteCurrentSuburb === "string" && azimuteCurrentSuburb ? " • " + azimuteCurrentSuburb : "")))
       : (tac.resolvedAddress || "");
     if (streetEl && qthStreet && _hudDomCache.lastStreetText !== qthStreet) {
       _hudDomCache.lastStreetText = qthStreet;
@@ -7539,7 +7545,15 @@
       ? window.azResolveInstantLocalStreet(lat, lng, hdg)
       : null;
     if (vecHit && vecHit.street && vecHit.distM <= 24) {
-      tac.resolvedAddress = vecHit.street + (typeof azimuteCurrentSuburb === "string" && azimuteCurrentSuburb ? ` • ${azimuteCurrentSuburb}` : "");
+      const vecFull = (window.AzContracts && typeof window.AzContracts.formatUnifiedQthDisplay === "function")
+        ? window.AzContracts.formatUnifiedQthDisplay({
+            street: vecHit.street,
+            number: vecHit.houseNumber || "",
+            suburb: typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : "",
+            city: typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : ""
+          })
+        : (vecHit.street + (vecHit.houseNumber ? ", " + vecHit.houseNumber : ""));
+      tac.resolvedAddress = vecFull;
       updateHud();
     }
     const k = `${lat.toFixed(5)},${lng.toFixed(5)}`;
@@ -7549,11 +7563,24 @@
     try {
       const ctrl = typeof AbortController === "function" ? new AbortController() : null;
       const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 2500) : null;
-      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&accept-language=pt-BR`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=pt-BR`, ctrl ? { signal: ctrl.signal } : undefined);
       if (timer) clearTimeout(timer);
       const d = await res.json();
       if (d && d.address && d.address.road) {
-        tac.resolvedAddress = d.address.road + (d.address.suburb ? ` • ${d.address.suburb}` : "");
+        let num = d.address.house_number ? String(d.address.house_number).trim() : "";
+        if (!num && vecHit && vecHit.houseNumber) num = String(vecHit.houseNumber).trim();
+        if (!num && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === "function") {
+          const off = await window.AzIdb.lookupOfflineQth(lat, lng).catch(function () { return null; });
+          if (off && off.number) num = String(off.number).trim();
+        }
+        tac.resolvedAddress = (window.AzContracts && typeof window.AzContracts.formatUnifiedQthDisplay === "function")
+          ? window.AzContracts.formatUnifiedQthDisplay({
+              street: d.address.road,
+              number: num,
+              suburb: d.address.suburb || d.address.neighbourhood || (typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : ""),
+              city: d.address.city || d.address.town || (typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : "")
+            })
+          : (d.address.road + (num ? ", " + num : "") + (d.address.suburb ? ` • ${d.address.suburb}` : ""));
         updateHud();
       }
     } catch (_) {}

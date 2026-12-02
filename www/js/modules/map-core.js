@@ -4474,6 +4474,7 @@ function initAzimuteGeo() {
 
   let _cachedTransportStyle = null;
   let _cachedTransportLayerIds = [];
+  let _cachedHousenumberLayerIds = [];
   function getTransportLayerIdsForStyle() {
     try {
       const st = map && typeof map.getStyle === "function" ? map.getStyle() : null;
@@ -4483,9 +4484,51 @@ function initAzimuteGeo() {
       _cachedTransportLayerIds = st.layers
         .filter((l) => l && l.id && String(l["source-layer"] || "").toLowerCase().includes("transport"))
         .map((l) => l.id);
+      _cachedHousenumberLayerIds = st.layers
+        .filter((l) => l && l.id && (l.id === "az-housenumber-layer" || String(l["source-layer"] || "").toLowerCase().includes("housenumber")))
+        .map((l) => l.id);
       return _cachedTransportLayerIds;
     } catch (_) {
       return [];
+    }
+  }
+
+  function resolveHouseNumberFromMapLibre(lat, lon) {
+    if (!map || !map.isStyleLoaded()) return null;
+    try {
+      getTransportLayerIdsForStyle();
+      if (!_cachedHousenumberLayerIds.length) return null;
+      const pt = map.project([lon, lat]);
+      const bbox = [[pt.x - 65, pt.y - 65], [pt.x + 65, pt.y + 65]];
+      const features = map.queryRenderedFeatures(bbox, { layers: _cachedHousenumberLayerIds });
+      if (!features || !features.length) return null;
+      let best = null;
+      const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+      for (let i = 0; i < features.length; i++) {
+        const f = features[i];
+        const props = f && f.properties;
+        const rawNum = props && (props.housenumber || props.numero || props.num);
+        const num = rawNum !== undefined && rawNum !== null ? String(rawNum).trim() : "";
+        if (!num || /^(?:s\/?n|0|undefined|null)$/i.test(num)) continue;
+        let fLng = null, fLat = null;
+        if (f.geometry && f.geometry.type === "Point" && Array.isArray(f.geometry.coordinates)) {
+          fLng = Number(f.geometry.coordinates[0]);
+          fLat = Number(f.geometry.coordinates[1]);
+        } else if (f.geometry && Array.isArray(f.geometry.coordinates) && Array.isArray(f.geometry.coordinates[0]) && Array.isArray(f.geometry.coordinates[0][0])) {
+          fLng = Number(f.geometry.coordinates[0][0][0]);
+          fLat = Number(f.geometry.coordinates[0][0][1]);
+        }
+        if (!Number.isFinite(fLat) || !Number.isFinite(fLng)) continue;
+        const dLat = (fLat - lat) * 111320;
+        const dLng = (fLng - lon) * 111320 * cosLat;
+        const distM = Math.hypot(dLat, dLng);
+        if (distM <= 75 && (!best || distM < best.distM)) {
+          best = { number: num, distM: Math.round(distM), kind: distM <= 26 ? "exact" : "estimated", source: "maplibre-housenumber" };
+        }
+      }
+      return best;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -4742,15 +4785,28 @@ function initAzimuteGeo() {
     }
   }
 
+  window.azResolveLocalHouseNumber = resolveHouseNumberFromMapLibre;
+
   window.azResolveInstantLocalStreet = function (lat, lon, headingDeg) {
     if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return null;
-    const mapData = extractStreetsFromMapLibre(Number(lat), Number(lon));
+    const latN = Number(lat);
+    const lonN = Number(lon);
+    const mapData = extractStreetsFromMapLibre(latN, lonN);
     const segments = (mapData && Array.isArray(mapData.segments) && mapData.segments.length)
       ? mapData.segments
       : cachedVectorSegments;
     if (!segments || !segments.length) return null;
     if (window.AzContracts && typeof window.AzContracts.resolveStreetFromSegments === "function") {
-      return window.AzContracts.resolveStreetFromSegments(Number(lat), Number(lon), headingDeg, segments);
+      const hit = window.AzContracts.resolveStreetFromSegments(latN, lonN, headingDeg, segments);
+      if (hit) {
+        const hn = resolveHouseNumberFromMapLibre(latN, lonN);
+        if (hn && hn.number) {
+          hit.houseNumber = hn.number;
+          hit.numberKind = hn.kind;
+          hit.numberSource = hn.source;
+        }
+      }
+      return hit;
     }
     return null;
   };

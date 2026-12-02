@@ -339,16 +339,34 @@ public class AzimuteQthService extends Service {
                     if (suburb == null || suburb.trim().isEmpty()) {
                         suburb = a.getLocality();
                     }
+                    String resolvedRoadOnly = "";
+                    String resolvedNum = "";
                     if (road != null && !road.trim().isEmpty()) {
+                        resolvedRoadOnly = sanitizeStreetText(road.trim());
+                        resolvedNum = (num != null) ? num.trim() : "";
                         lastStreet = sanitizeStreetText(
-                            (num != null && !num.trim().isEmpty())
-                                ? (road.trim() + ", " + num.trim())
+                            !resolvedNum.isEmpty()
+                                ? (road.trim() + ", " + resolvedNum)
                                 : road.trim()
                         );
                     }
                     String cleanSub = sanitizeSuburbText(suburb);
                     if (!cleanSub.isEmpty()) {
                         lastSuburb = cleanSub;
+                    }
+                    String cleanCity = a.getLocality() != null ? a.getLocality().trim() : (a.getSubAdminArea() != null ? a.getSubAdminArea().trim() : "");
+                    if (!resolvedRoadOnly.isEmpty()) {
+                        try {
+                            Intent qthBr = new Intent("br.com.azimute.app.NATIVE_QTH_RESOLVED");
+                            qthBr.setPackage(getPackageName());
+                            qthBr.putExtra("road", resolvedRoadOnly);
+                            qthBr.putExtra("number", resolvedNum);
+                            qthBr.putExtra("suburb", cleanSub);
+                            qthBr.putExtra("city", cleanCity);
+                            qthBr.putExtra("lat", lat);
+                            qthBr.putExtra("lon", lon);
+                            sendBroadcast(qthBr);
+                        } catch (Exception ignored) {}
                     }
                 }
             } catch (Exception ignored) {

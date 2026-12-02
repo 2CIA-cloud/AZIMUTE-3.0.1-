@@ -37,6 +37,7 @@ public class MainActivity extends BridgeActivity {
     private MediaSession pttMediaSession;
     private OnBackPressedCallback azBackCallback;
     private BroadcastReceiver watchAlertReceiver;
+    private BroadcastReceiver nativeQthReceiver;
     private long lastHwPttDispatchMs = 0L;
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
@@ -140,6 +141,12 @@ public class MainActivity extends BridgeActivity {
                 unregisterReceiver(watchAlertReceiver);
             } catch (Exception ignored) {}
             watchAlertReceiver = null;
+        }
+        if (nativeQthReceiver != null) {
+            try {
+                unregisterReceiver(nativeQthReceiver);
+            } catch (Exception ignored) {}
+            nativeQthReceiver = null;
         }
         getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -548,6 +555,39 @@ public class MainActivity extends BridgeActivity {
             };
             IntentFilter filter = new IntentFilter("br.com.azimute.app.WATCH_ALERT");
             ContextCompat.registerReceiver(this, watchAlertReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        } catch (Exception ignored) {}
+        try {
+            nativeQthReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null) return;
+                    final String road = intent.getStringExtra("road");
+                    final String number = intent.getStringExtra("number");
+                    final String suburb = intent.getStringExtra("suburb");
+                    final String city = intent.getStringExtra("city");
+                    final double lat = intent.getDoubleExtra("lat", Double.NaN);
+                    final double lon = intent.getDoubleExtra("lon", Double.NaN);
+                    if (road == null || road.trim().isEmpty()) return;
+                    final String jsRoad = org.json.JSONObject.quote(road.trim());
+                    final String jsNum = org.json.JSONObject.quote(number != null ? number.trim() : "");
+                    final String jsSub = org.json.JSONObject.quote(suburb != null ? suburb.trim() : "");
+                    final String jsCity = org.json.JSONObject.quote(city != null ? city.trim() : "");
+                    runOnUiThread(() -> {
+                        try {
+                            if (getBridge() == null) return;
+                            WebView wv = getBridge().getWebView();
+                            if (wv == null) return;
+                            String js = "window.dispatchEvent(new CustomEvent('az:native-qth',{detail:{road:" + jsRoad
+                                + ",number:" + jsNum + ",suburb:" + jsSub + ",city:" + jsCity
+                                + ",lat:" + (Double.isNaN(lat) ? "null" : lat)
+                                + ",lon:" + (Double.isNaN(lon) ? "null" : lon) + "}}));";
+                            wv.evaluateJavascript(js, null);
+                        } catch (Exception ignored) {}
+                    });
+                }
+            };
+            IntentFilter qthFilter = new IntentFilter("br.com.azimute.app.NATIVE_QTH_RESOLVED");
+            ContextCompat.registerReceiver(this, nativeQthReceiver, qthFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Exception ignored) {}
     }
 

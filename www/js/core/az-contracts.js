@@ -56,17 +56,71 @@
     return (nowMs || Date.now()) <= Number(datum.validUntil);
   }
 
+  function sanitizeQthPart(raw) {
+    if (raw === null || raw === undefined) return "";
+    const s = String(raw).trim();
+    if (!s || /^(?:undefined|null|nan|n\/a|--)$/i.test(s)) return "";
+    return s;
+  }
+
+  function sanitizeHouseNumber(raw) {
+    const clean = sanitizeQthPart(raw)
+      .replace(/^(?:alt\.?\s*)?n[°º.]?\s*~?\s*/i, "")
+      .replace(/^[,;\s]+|[,;\s]+$/g, "")
+      .trim();
+    if (!clean || /^(?:s\/?n|undefined|null|nan)$/i.test(clean)) return "";
+    return clean;
+  }
+
+  function formatStreetWithNumber(streetRaw, numberRaw, cornerRaw) {
+    let street = sanitizeQthPart(streetRaw).replace(/^QTH:\s*/i, "").replace(/,\s*$/g, "").trim();
+    if (!street) return "Via não identificada";
+    const corner = sanitizeQthPart(cornerRaw);
+    street = street.replace(/,\s*(?:alt\.?\s*)?n[°º.]?\s*~?\s*([^,(•]+)$/i, ", $1").trim();
+    const num = sanitizeHouseNumber(numberRaw);
+    const hasTrailingNum = /,\s*[0-9A-Za-z-]{1,10}(?:\s*\(esq\.|$)/.test(street);
+    let out = (num && !hasTrailingNum) ? (street + ", " + num) : street;
+    if (corner && !out.toLowerCase().includes(corner.toLowerCase())) {
+      out += " (esq. " + corner + ")";
+    }
+    return out;
+  }
+
+  function formatUnifiedQthDisplay(parts) {
+    const p = parts && typeof parts === "object" ? parts : {};
+    const head = formatStreetWithNumber(p.street || p.road, p.number || p.resolvedNumber, p.corner);
+    const subParts = [];
+    const subRaw = sanitizeQthPart(p.suburb);
+    const cityRaw = sanitizeQthPart(p.city || p.neighborhood);
+    if (subRaw) {
+      subRaw.replace(/\s*•\s*CEP:.*$/i, "").split("•").forEach(function (tok) {
+        const clean = sanitizeQthPart(tok);
+        if (clean) subParts.push(clean);
+      });
+    }
+    if (cityRaw && !subParts.some(function (x) { return x.toLowerCase() === cityRaw.toLowerCase(); })) {
+      subParts.push(cityRaw);
+    }
+    const tail = subParts.join(" - ");
+    if (!tail || head.toLowerCase().includes(tail.toLowerCase())) return head;
+    return head + " • " + tail;
+  }
+
   function formatQthText(parts) {
     if (!parts || typeof parts !== "object") return "QTH indisponível";
-    const street = String(parts.street || "").trim();
-    const number = String(parts.number || "").trim();
-    const numberKind = parts.numberKind === "exact" ? "exact" : (parts.numberKind === "estimated" ? "estimated" : "none");
-    const neighborhood = String(parts.neighborhood || "").trim();
+    if (parts.style === "compact") {
+      return formatUnifiedQthDisplay(parts);
+    }
+    const street = sanitizeQthPart(parts.street);
+    const number = sanitizeHouseNumber(parts.number);
+    const numberKind = parts.numberKind === "estimated" ? "estimated" : "none";
+    const resolvedKind = parts.numberKind === "exact" ? "exact" : numberKind;
+    const neighborhood = sanitizeQthPart(parts.neighborhood);
 
     let head = street || "Via não identificada";
-    const corner = String(parts.corner || "").trim();
+    const corner = sanitizeQthPart(parts.corner);
     if (number) {
-      head += numberKind === "estimated" ? `, alt. nº ~${number}` : `, nº ${number}`;
+      head += resolvedKind === "estimated" ? `, alt. nº ~${number}` : `, nº ${number}`;
     }
     if (corner) {
       head += ` (esq. ${corner})`;
@@ -275,6 +329,9 @@
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
+    formatStreetWithNumber: formatStreetWithNumber,
+    formatUnifiedQthDisplay: formatUnifiedQthDisplay,
+    sanitizeHouseNumber: sanitizeHouseNumber,
     normalizeSearchText: normalizeSearchText,
     haversineMeters: haversineMeters,
     calcBearingDeg: calcBearingDeg,

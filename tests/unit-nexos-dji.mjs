@@ -152,6 +152,21 @@ const qthExact = sandbox.AzContracts.formatQthText({
 });
 assert.strictEqual(qthExact, 'Rua da Bahia, nº 1420 (esq. Av. Álvares Cabral) — Lourdes');
 
+assert.strictEqual(sandbox.AzContracts.formatStreetWithNumber('Rua Perimetral', '204'), 'Rua Perimetral, 204');
+assert.strictEqual(sandbox.AzContracts.formatStreetWithNumber('Rua Perimetral,', undefined), 'Rua Perimetral');
+assert.strictEqual(
+  sandbox.AzContracts.formatUnifiedQthDisplay({ street: 'Rua Perimetral', number: '204', suburb: 'Prado', city: 'Belo Horizonte' }),
+  'Rua Perimetral, 204 • Prado - Belo Horizonte'
+);
+assert.strictEqual(
+  sandbox.AzContracts.formatUnifiedQthDisplay({ street: 'Rua Perimetral,', number: undefined, suburb: 'Prado', city: 'Belo Horizonte' }),
+  'Rua Perimetral • Prado - Belo Horizonte'
+);
+assert.strictEqual(
+  sandbox.AzContracts.formatUnifiedQthDisplay({ street: 'Rua Perimetral', number: 'null', suburb: 'undefined', city: 'Belo Horizonte' }),
+  'Rua Perimetral • Belo Horizonte'
+);
+
 const pickedNum = sandbox.AzContracts.pickHouseNumberFromOverpass([
   { type: 'node', lat: -19.91915, lon: -43.93860, tags: { 'addr:housenumber': '412', 'addr:street': 'Rua da Bahia' } },
   { type: 'node', lat: -19.91950, lon: -43.93920, tags: { 'addr:housenumber': '99', 'addr:street': 'Rua Lateral' } }
@@ -462,6 +477,13 @@ const offInterpolated = await sandbox.AzIdb.lookupOfflineQth(-19.92100, -43.9412
 assert.strictEqual(offInterpolated.numberKind, 'estimated');
 assert.strictEqual(offInterpolated.source, 'idb-numeral-interpolated');
 assert(Number(offInterpolated.number) >= 480 && Number(offInterpolated.number) <= 520, 'Expected ~500, got ' + offInterpolated.number);
+const unifiedFromIdb = sandbox.AzContracts.formatUnifiedQthDisplay({
+  street: offInterpolated.street,
+  number: offInterpolated.number,
+  suburb: offInterpolated.suburb,
+  city: offInterpolated.city
+});
+assert.strictEqual(unifiedFromIdb, `Av. Amazonas, ${offInterpolated.number} • Centro - BH`);
 
 const statsBeforeClear = await sandbox.AzIdb.getStats();
 assert(statsBeforeClear.total >= 1 && statsBeforeClear.addressSamples >= 2, 'Expected populated AzIdb stats before clear');
@@ -1947,5 +1969,6 @@ console.log(JSON.stringify({
   rg10DigitUnit: rgByType.rg,
   operatorAccountSync: 'PASS',
   safetyEmergencyWebSms: 'PASS',
+  qthNumberUnification: 'PASS',
   status: 'PASS'
 }, null, 2));

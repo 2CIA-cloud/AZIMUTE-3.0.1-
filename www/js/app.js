@@ -2064,7 +2064,7 @@
             }
             const v = briefing && briefing.value ? briefing.value : null;
             if (alertEl) alertEl.textContent = (v && v.priorityAlert) || 'OPERACIONAL NORMAL';
-            if (qthEl) qthEl.textContent = (v && v.street) || (document.getElementById('hudCurrentStreet') && document.getElementById('hudCurrentStreet').textContent) || 'Aguardando GPS...';
+            if (qthEl) qthEl.textContent = (v && (v.fullAddress || v.street)) || (document.getElementById('hudCurrentStreet') && document.getElementById('hudCurrentStreet').textContent) || 'Aguardando GPS...';
             if (routeEl) routeEl.textContent = (v && v.route && v.route.active) ? (v.route.percent + '% (' + v.route.remainingM + ' m restantes)') : 'Nenhuma rota ativa';
             if (signalEl) signalEl.textContent = v && v.signal ? (v.signal.label + ' • Fila Outbox: ' + (v.signal.outboxQueued || 0)) : 'ENLACE LOCAL';
             if (hospEl) hospEl.textContent = (v && v.nearestHospital) ? (v.nearestHospital.nome + ' (~' + v.nearestHospital.distanceM + ' m)') : ((document.getElementById('hudClosestHospital') && document.getElementById('hudClosestHospital').textContent) || '--');

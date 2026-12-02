@@ -1900,6 +1900,72 @@ try {
     if (mateRec?.markers) mateRec.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
     if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_sos_e2e'];
     await window.AzOperatorAccount?.logoutAccountKeepCache?.();
+
+    const prevQthCache = localStorage.getItem('azimute_last_valid_qth_v1');
+    let lastNexoQth = null;
+    const unsubQthEvt = window.AzRuntime?.events?.on?.(window.AzContracts.TOPICS.NEXO_QTH_UPDATED, d => {
+      lastNexoQth = d;
+    });
+    window.azApplyResolvedQthUi?.({
+      road: 'Rua Perimetral',
+      resolvedNumber: '204',
+      numberKind: 'estimated',
+      suburb: 'Prado',
+      city: 'Belo Horizonte',
+      qthSource: 'idb-numeral-interpolated',
+      lat: -19.921,
+      lon: -43.962,
+      acc: 8
+    });
+    const qthHomeWithNum = document.getElementById('statusBarQth')?.textContent?.trim() || '';
+    const qthQuickWithNum = document.getElementById('homeQuickQth')?.textContent?.trim() || '';
+    const qthHudStreetWithNum = document.getElementById('hudCurrentStreet')?.textContent?.trim() || '';
+    const qthHudBannerWithNum = document.getElementById('azHudStreetLine')?.textContent?.trim() || '';
+    const qthLockStreetWithNum = window.AzNexos?.native?.getLastLockQth?.()?.street || '';
+    const qthLockFullWithNum = lastNexoQth?.value?.fullAddress || '';
+    const qthWithNumOk = qthHomeWithNum === 'Rua Perimetral, 204 • Prado - Belo Horizonte'
+      && qthQuickWithNum === 'Rua Perimetral, 204'
+      && qthHudBannerWithNum === qthHomeWithNum
+      && qthHudStreetWithNum === 'Rua Perimetral, 204'
+      && qthLockStreetWithNum === 'Rua Perimetral, 204'
+      && qthLockFullWithNum === 'Rua Perimetral, 204';
+
+    window.azApplyResolvedQthUi?.({
+      road: 'Rua Perimetral,',
+      resolvedNumber: undefined,
+      numberKind: 'none',
+      suburb: 'Prado',
+      city: 'Belo Horizonte',
+      qthSource: 'nominatim-reverse',
+      lat: -19.921,
+      lon: -43.962,
+      acc: 8
+    });
+    const qthHomeNoNum = document.getElementById('statusBarQth')?.textContent?.trim() || '';
+    const qthLockStreetNoNum = window.AzNexos?.native?.getLastLockQth?.()?.street || '';
+    const qthNoNumOk = qthHomeNoNum === 'Rua Perimetral • Prado - Belo Horizonte'
+      && !qthHomeNoNum.includes('undefined')
+      && !qthHomeNoNum.includes(', •')
+      && lastNexoQth?.value?.street === 'Rua Perimetral'
+      && qthLockStreetNoNum === 'Rua Perimetral';
+
+    window.dispatchEvent(new CustomEvent('az:native-qth', {
+      detail: { road: 'Rua Perimetral', number: '310', suburb: 'Prado', city: 'Belo Horizonte', lat: -19.921, lon: -43.962 }
+    }));
+    await new Promise(r => setTimeout(r, 40));
+    const qthHomeNative = document.getElementById('statusBarQth')?.textContent?.trim() || '';
+    const qthLockStreetNative = window.AzNexos?.native?.getLastLockQth?.()?.street || '';
+    const qthNativeBridgeOk = qthHomeNative === 'Rua Perimetral, 310 • Prado - Belo Horizonte'
+      && lastNexoQth?.value?.fullAddress === 'Rua Perimetral, 310'
+      && qthLockStreetNative === 'Rua Perimetral, 310';
+    const qthDiag = {
+      qthHomeWithNum, qthQuickWithNum, qthHudStreetWithNum, qthHudBannerWithNum, qthLockStreetWithNum, qthLockFullWithNum,
+      qthHomeNoNum, qthLockStreetNoNum, qthHomeNative, qthLockStreetNative
+    };
+    if (typeof unsubQthEvt === 'function') unsubQthEvt();
+    if (prevQthCache === null) localStorage.removeItem('azimute_last_valid_qth_v1');
+    else localStorage.setItem('azimute_last_valid_qth_v1', prevQthCache);
+
     const safetyProtocolDiag = {
       acctReg: Boolean(acctReg?.ok),
       dockBadgeBolsoOk,
@@ -1918,7 +1984,11 @@ try {
       compBat: compPanelTxt.includes('37%'),
       compQth: compPanelTxt.includes('Av Brasil, 500'),
       compMed: compPanelTxt.includes('Dipirona'),
-      redMarkerOk
+      redMarkerOk,
+      qthWithNumOk,
+      qthNoNumOk,
+      qthNativeBridgeOk,
+      qthDiag
     };
     const safetyProtocolE2eOk = Object.values(safetyProtocolDiag).every(Boolean);
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
