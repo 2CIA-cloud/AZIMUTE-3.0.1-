@@ -2420,7 +2420,7 @@ try {
     };
     const nexoVoiceEngineE2eOk = Object.values(nexoVoiceEngineDiag).every(Boolean);
 
-    const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
+    const allViewIds = ['home','gps','atalhos','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
       window.showView(vid);
@@ -2435,6 +2435,53 @@ try {
       if (ovX > 1 || transpCnt > 0) viewSweepAnomalies.push({ vid, ovX, transpCnt });
     }
     const allViewsSweepOk = viewSweepAnomalies.length === 0;
+
+    // Auditoria de Campo E2E: MARCH unico, icones a esquerda, Mineirao/34 BPM, IMEI Luhn e NEXO Alexa
+    window.showView('saude');
+    if (window.azimuteLoadAphModule) await window.azimuteLoadAphModule();
+    await new Promise(r => setTimeout(r, 40));
+    const aphIconsOk = Boolean(
+      document.getElementById('aphProntuarioModuleBox') &&
+      document.querySelector('#azAphOpenMedAccountBtn svg, #azAphOpenMedAccountBtn [data-lucide]') &&
+      document.querySelector('#azAphOpenGuarnicaoBtn svg, #azAphOpenGuarnicaoBtn [data-lucide]')
+    );
+    const marchUnifiedOk = Boolean(
+      window.AzContracts?.MARCH_PROTOCOL_STEPS?.length === 5 &&
+      window.AzAphAssist?.MARCH_STEPS === window.AzContracts?.MARCH_PROTOCOL_STEPS
+    );
+    window.showView('atalhos');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
+    await new Promise(r => setTimeout(r, 40));
+    const atalhosCardsOk = Boolean(
+      document.getElementById('atalhosSafetyModuleCard') &&
+      document.getElementById('atalhosAccountModuleCard') &&
+      document.querySelector('#azOpenAccountProfileBtn svg, #azOpenAccountProfileBtn [data-lucide]') &&
+      (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect().height || 0) >= 44
+    );
+    window.toggleApoioCategoryBox?.('abordagem');
+    const luhnCheckUi = window.AzPhotoNumbers?.syncQuickImeiUi?.('490154203237518');
+    const imeiUiOk = Boolean(luhnCheckUi?.validLuhn && (document.getElementById('azQuickImeiLuhnBadge')?.textContent || '').includes('LUHN OK'));
+    window.toggleApoioCategoryBox?.('abordagem');
+
+    window.showView('estadios');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('estadios');
+    await new Promise(r => setTimeout(r, 40));
+    const estadiosBtnOk = Boolean(document.getElementById('btnMinOpenInteractiveMap'));
+    const focusMin = window.azFocusStadiumOnInteractiveMap?.('mineirao');
+    await new Promise(r => setTimeout(r, 120));
+    const dsAfterMin = window.azimuteGetGeoDatasets?.() || {};
+    const pmp34Ok = Array.isArray(dsAfterMin.unidades) && dsAfterMin.unidades.some(u => /34/.test(u.name) && Math.abs(u.lat - (-19.9032)) < 0.005);
+    const estadiosLayerOk = Array.isArray(dsAfterMin.estadios) && dsAfterMin.estadios.some(e => /Mineir/i.test(e.name));
+    const mineiraoMapOk = Boolean(estadiosBtnOk && focusMin && Math.abs(focusMin.lat - (-19.8658)) < 0.001 && pmp34Ok && estadiosLayerOk);
+
+    const bareTrqE2e = await window.AzNexoOrchestrator?.interpretAndExecute?.('torniquete');
+    window.AzAphAssist?.stopTourniquetTimer?.();
+    window.AzAphAssist?.resetTourniquetTimer?.();
+    const trqQstE2e = await window.AzNexoOrchestrator?.interpretAndExecute?.('Como aplicar torniquete no protocolo MARCH do APH?');
+    const nexoBareVoiceOk = Boolean(bareTrqE2e?.intent === 'aph_tourniquet' && trqQstE2e?.intent === 'aph_protocol' && trqQstE2e?.replyText?.includes('5 a 7 cm'));
+    const auditoriaCampoDiag = { aphIconsOk, marchUnifiedOk, atalhosCardsOk, imeiUiOk, mineiraoMapOk, pmp34Ok, estadiosLayerOk, nexoBareVoiceOk };
+    const auditoriaCampoE2eOk = Object.values(auditoriaCampoDiag).every(Boolean);
+
     window.showView('gps');
     await new Promise(r => setTimeout(r, 80));
 
@@ -2464,6 +2511,8 @@ try {
       safetyProtocolDiag,
       nexoVoiceEngineE2eOk,
       nexoVoiceEngineDiag,
+      auditoriaCampoE2eOk,
+      auditoriaCampoDiag,
       allViewsSweepOk,
       viewSweepAnomalies
     };
@@ -2486,6 +2535,7 @@ try {
     portraitCheck.voiceControllerE2eOk &&
     portraitCheck.safetyProtocolE2eOk &&
     portraitCheck.nexoVoiceEngineE2eOk &&
+    portraitCheck.auditoriaCampoE2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );

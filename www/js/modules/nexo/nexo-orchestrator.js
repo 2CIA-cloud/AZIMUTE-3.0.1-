@@ -644,13 +644,15 @@
     return { ok: true, dir: dir, containerId: (el && el.id) || "document", beforeTop: beforeTop, afterTop: afterTop };
   }
 
-  const MARCH_GUIDE_FALLBACK = [
-    { code: "M", title: "M — Hemorragia Macica (< 60s)", speech: "Etapa M, hemorragia macica. Aplique torniquete 5 a 7 centimetros acima da lesao e acione o cronometro; em juncionais comprima 3 a 5 minutos com gaze." },
-    { code: "A", title: "A — Vias Aereas", speech: "Etapa A, vias aereas. Inspecione e desobstrua a boca. Sem trauma cervical faca Chin Lift; com suspeita cervical faca Jaw Thrust." },
-    { code: "R", title: "R — Respiracao e Torax", speech: "Etapa R, respiracao. Cheque frente e costas do torax; em ferimento soprante aplique selo de torax valvulado na expiracao." },
-    { code: "C", title: "C — Circulacao e Choque", speech: "Etapa C, circulacao e choque. Revise torniquetes e pulso radial; em parada cardiorrespiratoria ligue o metronomo de RCP a 110 batimentos por minuto." },
-    { code: "H", title: "H — Hipotermia", speech: "Etapa H, hipotermia. Isole a vitima do solo frio, troque roupas molhadas e envolva com manta termica." }
-  ];
+  function getCanonicalMarchSteps() {
+    if (global.AzContracts && Array.isArray(global.AzContracts.MARCH_PROTOCOL_STEPS)) {
+      return global.AzContracts.MARCH_PROTOCOL_STEPS;
+    }
+    if (global.AzAphAssist && Array.isArray(global.AzAphAssist.MARCH_STEPS)) {
+      return global.AzAphAssist.MARCH_STEPS;
+    }
+    return [];
+  }
   let nexoMarchStepIdx = 0;
 
   async function tryHandleOfflineVoiceControl(rawPrompt, pos, liveQth) {
@@ -904,21 +906,37 @@
       };
     }
 
-    // 4) Cronometro de Torniquete e Metronomo RCP no APH
-    if (/\btorniquete\b/.test(q) && /\b(iniciar|ligar|comecar|ativar|cronometro|pausar|parar|zerar|resetar)\b/.test(q)) {
+    // 4) Cronometro de Torniquete e Metronomo RCP no APH (suporta comandos diretos e naturais)
+    const isTourniquetQuestion = /\b(como|qual|quais|porque|por\s+que|quando|onde|o\s+que|explique?|protocolo|cm|centimetro)\b/.test(q);
+    const isTourniquetCmd = /\btorniquete\b/.test(q) && !isTourniquetQuestion && (
+      /^\s*(?:torniquete|aplicar\s+torniquete)(?:\s+(?:no|na)?\s*(?:braco|perna|msd|mse|mid|mie|direit[oa]|esquerd[oa])+)?\s*$/.test(q) ||
+      /\b(iniciar|aplicar|aplicado|ligar|comecar|ativar|cronometro|pausar|parar|encerrar|finalizar|zerar|resetar|tempo|status)\b/.test(q)
+    );
+    if (isTourniquetCmd) {
       if (typeof global.azimuteLoadAphModule === "function") {
         try { await global.azimuteLoadAphModule(); } catch (_) {}
       }
+      let detectedRegion = null;
+      if (/\bbraco\b.*\besquerd/.test(q) || /\bmse\b/.test(q)) detectedRegion = "MSE";
+      else if (/\bbraco\b.*\bdireit/.test(q) || /\bmsd\b/.test(q)) detectedRegion = "MSD";
+      else if (/\bperna\b.*\besquerd/.test(q) || /\bmie\b/.test(q)) detectedRegion = "MIE";
+      else if (/\bperna\b.*\bdireit/.test(q) || /\bmid\b/.test(q)) detectedRegion = "MID";
+
       let trqTxt = "Cronometro de torniquete acionado no modulo APH.";
       if (global.AzAphAssist) {
-        if (/\b(zerar|resetar)\b/.test(q) && typeof global.AzAphAssist.resetTourniquetTimer === "function") {
+        if (/\b(tempo|status)\b/.test(q) && typeof global.AzAphAssist.getTourniquetState === "function") {
+          const stNow = global.AzAphAssist.getTourniquetState();
+          trqTxt = stNow.running
+            ? ("Torniquete ativo em " + (stNow.region || "MSD") + " ha " + (stNow.formatted || "00:00") + ".")
+            : ("Torniquete parado (" + (stNow.formatted || "00:00") + "). Diga Torniquete Aplicado para iniciar.");
+        } else if (/\b(zerar|resetar)\b/.test(q) && typeof global.AzAphAssist.resetTourniquetTimer === "function") {
           global.AzAphAssist.resetTourniquetTimer();
           trqTxt = "Cronometro de torniquete zerado.";
-        } else if (/\b(pausar|parar)\b/.test(q) && typeof global.AzAphAssist.stopTourniquetTimer === "function") {
+        } else if (/\b(pausar|parar|encerrar|finalizar)\b/.test(q) && typeof global.AzAphAssist.stopTourniquetTimer === "function") {
           const stP = global.AzAphAssist.stopTourniquetTimer();
-          trqTxt = "Cronometro de torniquete pausado em " + stP.formatted + ".";
+          trqTxt = "Torniquete " + (/\b(encerrar|finalizar)\b/.test(q) ? "encerrado" : "pausado") + " em " + stP.formatted + " (" + stP.region + ").";
         } else if (typeof global.AzAphAssist.startTourniquetTimer === "function") {
-          const stS = global.AzAphAssist.startTourniquetTimer();
+          const stS = global.AzAphAssist.startTourniquetTimer(detectedRegion ? { region: detectedRegion } : undefined);
           trqTxt = "Cronometro de torniquete iniciado em " + stS.region + ". Tempo ativo: " + stS.formatted + ".";
         }
       }
@@ -970,23 +988,26 @@
       };
     }
 
-    // 5) Guiar passos rapidos M.A.R.C.H. offline (M -> A -> R -> C -> H)
+    // 5) Guiar passos rapidos M.A.R.C.H. offline (M -> A -> R -> C -> H — Fonte Unica AzContracts)
     const marchStepMatch = q.match(/\b(?:etapa|letra|passo)\s+([march])\b/);
-    const isMarchGuideCmd = Boolean(marchStepMatch) || /\b(guiar\s*m\.?a\.?r\.?c\.?h\.?|guiar\s*march|proximo\s*passo\s*(?:m\.?a\.?r\.?c\.?h|march|aph)|sugest(?:ao|oes)\s*(?:de\s*)?(?:aph|m\.?a\.?r\.?c\.?h)|passo\s*a\s*passo\s*(?:aph|m\.?a\.?r\.?c\.?h)|conduta\s*m\.?a\.?r\.?c\.?h)\b/.test(q);
+    const isBareMarchCmd = /^(?:m\.?a\.?r\.?c\.?h\.?|march|proximo\s*(?:passo|march|m\.?a\.?r\.?c\.?h\.?))$/i.test(q);
+    const isMarchGuideCmd = isBareMarchCmd || Boolean(marchStepMatch) || /\b(guiar\s*m\.?a\.?r\.?c\.?h\.?|guiar\s*march|proximo\s*passo\s*(?:m\.?a\.?r\.?c\.?h|march|aph)|sugest(?:ao|oes)\s*(?:de\s*)?(?:aph|m\.?a\.?r\.?c\.?h)|passo\s*a\s*passo\s*(?:aph|m\.?a\.?r\.?c\.?h)|conduta\s*m\.?a\.?r\.?c\.?h)\b/.test(q);
     if (isMarchGuideCmd) {
+      const marchSteps = getCanonicalMarchSteps();
       if (marchStepMatch) {
-        const idxHit = MARCH_GUIDE_FALLBACK.findIndex(function (s) { return s.code === marchStepMatch[1].toUpperCase(); });
+        const idxHit = marchSteps.findIndex(function (s) { return s.code === marchStepMatch[1].toUpperCase(); });
         if (idxHit >= 0) nexoMarchStepIdx = idxHit;
       } else if (/\bproximo\b/.test(q)) {
-        nexoMarchStepIdx = (nexoMarchStepIdx + 1) % MARCH_GUIDE_FALLBACK.length;
+        nexoMarchStepIdx = (nexoMarchStepIdx + 1) % marchSteps.length;
       } else {
         nexoMarchStepIdx = 0;
       }
-      let picked = MARCH_GUIDE_FALLBACK[nexoMarchStepIdx];
+      let picked = marchSteps[nexoMarchStepIdx] || marchSteps[0];
       if (global.AzAphAssist && typeof global.AzAphAssist.selectMarchStep === "function") {
         const uiStep = global.AzAphAssist.selectMarchStep(picked.code, { speak: false });
-        if (uiStep) picked = { code: uiStep.code, title: uiStep.title, speech: uiStep.speechText };
+        if (uiStep) picked = uiStep;
       }
+      const replySpeech = picked.speechText || picked.speech || picked.body || picked.title;
       return {
         id: "nx_" + Date.now().toString(36),
         ts: Date.now(),
@@ -994,8 +1015,8 @@
         intent: "aph_march_guide",
         title: "Guia M.A.R.C.H. (" + picked.code + ")",
         providerLabel: "APH M.A.R.C.H. OFFLINE",
-        replyText: picked.speech,
-        confirmed: [picked.title, picked.speech],
+        replyText: replySpeech,
+        confirmed: [picked.title, replySpeech],
         inferred: [],
         pending: [],
         actions: [
@@ -1127,6 +1148,43 @@
         inferred: [],
         pending: [],
         actions: []
+      };
+    }
+
+    const imeiMatch = q.match(/\b(?:consultar|validar|checar)\s+imei\s*(\d{14,17})?\b/);
+    if (imeiMatch) {
+      const rawDigits = String(imeiMatch[1] || "").replace(/\D/g, "");
+      if (!rawDigits) {
+        if (typeof global.showView === "function") global.showView("atalhos");
+        return {
+          id: "nx_" + Date.now().toString(36),
+          ts: Date.now(),
+          query: prompt,
+          intent: "imei_lookup",
+          title: "Consulta IMEI (Luhn + Portal)",
+          providerLabel: "ABORDAGEM OFFLINE",
+          replyText: "Informe os 15 digitos ou use o Scanner e a aba Abordagem para validar o IMEI (Luhn), copiar e abrir o portal oficial com CAPTCHA humano.",
+          confirmed: ["Validacao Luhn offline ativa antes de abrir portal externo."],
+          inferred: [],
+          pending: [],
+          actions: [{ label: "Abrir Abordagem / IMEI", toolId: "atalhos" }]
+        };
+      }
+      const luhnRes = (global.AzPhotoNumbers && typeof global.AzPhotoNumbers.lookupImeiWithLuhnAndCopy === "function")
+        ? await global.AzPhotoNumbers.lookupImeiWithLuhnAndCopy(rawDigits, null, { openPortal: true })
+        : { ok: false, validLuhn: false, imei: rawDigits, message: "Modulo IMEI indisponivel." };
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "imei_lookup",
+        title: luhnRes.ok ? ("IMEI Valido (Luhn OK): " + luhnRes.imei) : ("IMEI Invalido: " + rawDigits),
+        providerLabel: "LUHN + PORTAL ANATEL",
+        replyText: luhnRes.message || (luhnRes.ok ? "IMEI validado e copiado." : "IMEI invalido."),
+        confirmed: [luhnRes.message || luhnRes.imei],
+        inferred: [],
+        pending: [],
+        actions: luhnRes.ok ? [] : [{ label: "Abrir Scanner IMEI", actionId: "open_scanner" }]
       };
     }
 
@@ -2359,6 +2417,9 @@
     if (cleanTxt && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function") {
       const sHandled = global.AzSafety.handleVoiceTranscriptIfSafety(cleanTxt, { source: params.source || "nexo_prompt" });
       if (sHandled && sHandled.handled) {
+        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.completeVoiceTurn === "function") {
+          global.AzVoiceTactical.completeVoiceTurn({ openFollowUp: false });
+        }
         return { ok: true, intent: "safety_" + sHandled.kind, silent: true, transientOnly: true };
       }
     }
@@ -2476,19 +2537,27 @@
             clearTimeout(safetyUnlock);
             if (res) delete res._streamingText;
             updateLiveEntryText(res && res.id, sp);
+            if (typeof vt.completeVoiceTurn === "function") vt.completeVoiceTurn();
           });
         } else {
           delete res._streamingText;
           updateLiveEntryText(res && res.id, sp);
           if (typeof vt.speakTts === "function") vt.speakTts(sp);
+          if (typeof vt.completeVoiceTurn === "function") vt.completeVoiceTurn();
         }
-      } else if (res && res._streamingText !== undefined) {
-        delete res._streamingText;
-        updateLiveEntryText(res.id, sp);
+      } else {
+        if (res && res._streamingText !== undefined) {
+          delete res._streamingText;
+          updateLiveEntryText(res.id, sp);
+        }
+        if (vt && typeof vt.completeVoiceTurn === "function") vt.completeVoiceTurn();
       }
     } catch (_) {
       if (res) delete res._streamingText;
       updateLiveEntryText(res && res.id, sp);
+      if (global.AzVoiceTactical && typeof global.AzVoiceTactical.completeVoiceTurn === "function") {
+        global.AzVoiceTactical.completeVoiceTurn();
+      }
     }
     return res;
   }
@@ -2880,9 +2949,21 @@
         });
         global.AzVoiceTactical.startListening({
           onResult: function (spokenTxt) {
-            if (spokenTxt) submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
+            if (spokenTxt) {
+              submitUserPrompt(spokenTxt, { forceSpeak: true, headlessHud: useHeadless });
+            } else {
+              closeHeadlessHudCard();
+              if (global.AzVoiceTactical && typeof global.AzVoiceTactical.completeVoiceTurn === "function") {
+                global.AzVoiceTactical.completeVoiceTurn();
+              }
+            }
           },
-          onError: function () { closeHeadlessHudCard(); }
+          onError: function () {
+            closeHeadlessHudCard();
+            if (global.AzVoiceTactical && typeof global.AzVoiceTactical.completeVoiceTurn === "function") {
+              global.AzVoiceTactical.completeVoiceTurn();
+            }
+          }
         });
       }
     });

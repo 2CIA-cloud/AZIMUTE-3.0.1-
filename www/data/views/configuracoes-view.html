@@ -149,6 +149,12 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                                 <button type="button" id="azShakeTestBtn" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer">Testar Gesto 3x Agora</button>
                                 <button type="button" onclick="if (window.AzShakeAction) window.AzShakeAction.requestPermission();" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Permitir Sensor</button>
+                                <button type="button" id="azShakeToggleBgSvcBtn" onclick="if (window.AzNexos && window.AzNexos.native && window.AzNexos.native.startQthService) { window.AzNexos.native.startQthService(); window.showToast && window.showToast('Servico em 2o plano acionado.'); } else if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative) { window.Capacitor.Plugins.AzimuteNative.startQthService(); } else if (window.showToast) { window.showToast('Servico em 2o plano disponivel no APK Android instalado.'); }" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-white border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Servico 2o Plano</button>
+                            </div>
+
+                            <div id="azShakeRuntimeBoundaryBox" class="bg-[#0D0D0D] border border-[#C5A869]/35 rounded-xl p-3 text-[11px] text-gray-300 leading-relaxed space-y-1 font-mono">
+                                <div class="text-[#C5A869] font-extrabold uppercase">Funcionamento fora do app / tela bloqueada</div>
+                                <p>No navegador/PWA comum, o sistema pausa o acelerometro (<span class="text-white font-bold">DeviceMotionEvent</span>) quando a tela bloqueia ou o app sai de foco. Para detectar 3 golpes com filtro anti-caminhada/corrida fora do app e abrir a rota automaticamente, utilize o APK Android com o <span class="text-white font-bold">Servico QTH em Segundo Plano (Foreground Service)</span> ativo.</p>
                             </div>
 
                             <!-- PROTOCOLO DE EMERGENCIA (PRIORIDADE / SOCORRO) -->

@@ -104,18 +104,16 @@
 
         const AZIMUTE_APH_OFFLINE_PROTOCOLS = {
             hemorragia: {
-                badge: 'APH TÁTICO • PROTOCOLO M.A.R.C.H.',
+                badge: 'APH OFFLINE • PROTOCOLO M.A.R.C.H.',
                 title: '1. M.A.R.C.H. & Hemorragia Exsanguinante',
-                source: 'Referência: TCCC / MARC1 / Diretrizes APH Tático Offline',
+                source: 'Referência: Fonte Única AzContracts M.A.R.C.H. / TCCC',
                 html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
                     <div class="bg-red-950/50 border border-red-500/40 rounded-xl p-3">
-                        <strong class="text-red-300 block mb-1 uppercase">Sequência M.A.R.C.H. (Prioridade de Vida)</strong>
+                        <strong class="text-red-300 block mb-1 uppercase">Sequência M.A.R.C.H. (Fonte Única AZIMUTE)</strong>
                         <ul class="list-disc pl-4 space-y-1">
-                            <li><strong>M</strong> — Hemorragia Maciça (controle imediato em &lt; 60s).</li>
-                            <li><strong>A</strong> — Vias Aéreas (desobstrução e patência).</li>
-                            <li><strong>R</strong> — Respiração / Trauma Torácico (selo valvulado).</li>
-                            <li><strong>C</strong> — Circulação / Choque (acesso, reposição e controle de sangramento).</li>
-                            <li><strong>H</strong> — Hipotermia / Trauma Craniano (aquecimento ativo/passivo).</li>
+                            ${(window.AzContracts && Array.isArray(window.AzContracts.MARCH_PROTOCOL_STEPS) ? window.AzContracts.MARCH_PROTOCOL_STEPS : []).map(function (st) {
+                                return '<li><strong>' + st.code + '</strong> — ' + st.shortBullet + '</li>';
+                            }).join('')}
                         </ul>
                     </div>
                     <div class="bg-pmmg-card border border-pmmg-border rounded-xl p-3 space-y-1.5">
@@ -687,48 +685,9 @@ window.azStopAllAphMetronomes = function() {
     const CASE_STORE_ID = 'az_aph_case_records_v1';
     const MAX_CASE_RECORDS = 24;
 
-    const MARCH_STEPS = [
-        {
-            code: 'M',
-            label: 'M • Macico',
-            title: 'M — Hemorragia Macica (< 60s)',
-            protocolKey: 'hemorragia',
-            body: 'Controlar sangramento pulsatil em extremidades com torniquete 5 a 7 cm acima da lesao (ou alto e apertado sob fogo). Em areas juncionais (pescoco, axila, virilha), realizar empacotamento profundo com gaze e pressao direta por 3 a 5 min.',
-            speechText: 'Etapa M, hemorragia macica. Aplique torniquete 5 a 7 centimetros acima da lesao e acione o cronometro. Em virilha ou axila, comprima por 3 a 5 minutos com gaze.'
-        },
-        {
-            code: 'A',
-            label: 'A • Aereas',
-            title: 'A — Vias Aereas (Desobstrucao)',
-            protocolKey: 'vias_aereas',
-            body: 'Inspecionar cavidade oral e remover objetos ou fluidos. Sem suspeita cervical: Chin Lift. Com suspeita cervical: Jaw Thrust (anteriorizacao mandibular). Avaliar Canula Nasofaringea apenas sem suspeita de fratura de base de cranio.',
-            speechText: 'Etapa A, vias aereas. Desobstrua a boca. Sem trauma cervical use inclinacao do queixo. Com suspeita cervical faca tracao mandibular.'
-        },
-        {
-            code: 'R',
-            label: 'R • Torax',
-            title: 'R — Respiracao e Trauma Toracico',
-            protocolKey: 'vias_aereas',
-            body: 'Avaliar expansao e simetria do torax, frente, laterais e dorso. Em ferimento toracico soprante, limpar e aplicar Selo de Torax Valvulado na expiracao. Vigiar sinais de pneumotorax hipertensivo para evacuacao imediata.',
-            speechText: 'Etapa R, respiracao. Cheque frente e dorso do torax. Em ferimento soprante, aplique selo de torax valvulado na expiracao.'
-        },
-        {
-            code: 'C',
-            label: 'C • Choque',
-            title: 'C — Circulacao, Choque e Revisao',
-            protocolKey: 'rcp',
-            body: 'Revisar todos torniquetes e bandagens. Avaliar pulso radial, enchimento capilar (< 2s) e nivel de consciencia. Se ausencia de pulso/respiracao, iniciar RCP imediatamente a 100 a 120 compressões por minuto (relacao 30 por 2).',
-            speechText: 'Etapa C, circulacao e choque. Revise torniquetes, cheque pulso radial e perfusao. Em parada cardiorrespiratoria, ligue o metronomo de RCP a 110 batimentos por minuto.'
-        },
-        {
-            code: 'H',
-            label: 'H • Termia',
-            title: 'H — Hipotermia e Trauma Craniano',
-            protocolKey: 'queimaduras',
-            body: 'Combater a triade letal (hipotermia, acidose e coagulopatia): isolar vitima do solo frio, remover roupas molhadas, envolver com manta termica aluminizada e manter aquecimento passivo ate o hospital de referencia.',
-            speechText: 'Etapa H, hipotermia. Isole a vitima do solo frio, retire roupas molhadas e envolva imediatamente com manta termica.'
-        }
-    ];
+    const MARCH_STEPS = (window.AzContracts && Array.isArray(window.AzContracts.MARCH_PROTOCOL_STEPS))
+        ? window.AzContracts.MARCH_PROTOCOL_STEPS
+        : [];
 
     let activeStepIdx = 0;
     let tourniquetIntervalId = null;

@@ -2285,6 +2285,90 @@ const unitCancelEmerg = await sandbox.AzNexoOrchestrator.interpretAndExecute('ca
 assert.strictEqual(unitCancelEmerg.intent, 'safety_emergency');
 sandbox.AzTac = prevTacForVoiceUnit;
 
+// 14) Auditoria M.A.R.C.H. Fonte Unica, Alexa Voz Continua, Shake Anti-Corrida/Native, Mineirao/34o BPM, IMEI Luhn & UI Consolidada
+assert(Array.isArray(sandbox.AzContracts.MARCH_PROTOCOL_STEPS) && sandbox.AzContracts.MARCH_PROTOCOL_STEPS.length === 5, 'AzContracts.MARCH_PROTOCOL_STEPS must be canonical 5-step source');
+assert.deepStrictEqual(Array.from(sandbox.AzContracts.MARCH_PROTOCOL_STEPS.map(s => s.code)), ['M', 'A', 'R', 'C', 'H']);
+assert(sandbox.AzContracts.getMarchProtocolSummary().includes('5 a 7 cm'), 'Canonical MARCH summary must preserve tourniquet placement rule');
+const aphOfflineSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-offline.js'), 'utf8');
+const nexoOrchSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/nexo/nexo-orchestrator.js'), 'utf8');
+assert(aphOfflineSrc.includes('AzContracts.MARCH_PROTOCOL_STEPS'), 'aph-offline must consume AzContracts.MARCH_PROTOCOL_STEPS');
+assert(!nexoOrchSrc.includes('MARCH_GUIDE_FALLBACK'), 'nexo-orchestrator must not duplicate MARCH_GUIDE_FALLBACK');
+const bareAphRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('aph');
+assert.strictEqual(bareAphRes.intent, 'ui_nav', 'Bare voice command APH must navigate to APH');
+const bareTrqRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('torniquete');
+assert.strictEqual(bareTrqRes.intent, 'aph_tourniquet', 'Bare voice command torniquete must trigger tourniquet action');
+const trqQuestionRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('Como aplicar torniquete no protocolo MARCH do APH?');
+assert.strictEqual(trqQuestionRes.intent, 'aph_protocol', 'Clinical MARCH tourniquet question must stay in aph_protocol');
+assert(trqQuestionRes.replyText.includes('5 a 7 cm'));
+
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('aph').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('liga lanterna').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('torniquete').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('pegadas').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('rolar para baixo').direct, true);
+sandbox.AzVoiceTactical.setVoiceState('processing', 'PROCESSANDO');
+sandbox.AzVoiceTactical.completeVoiceTurn();
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'idle', 'completeVoiceTurn must recover processing state for 300ms mic re-arm');
+
+sandbox.AzShakeAction.resetDetector();
+sandbox.AzShakeAction.setConfig({ enabled: true, mode: 'hospital', sensitivity: 'firm' });
+for (let step = 0; step < 6; step++) {
+  assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(6.5, 0, 0, 50000 + step * 160, true), false);
+}
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18.5, 0, 0, 51100, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18.5, 0, 0, 51320, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(18.5, 0, 0, 51540, true), false, 'Walking/running cadence must raise threshold against false 3x triggers');
+sandbox.AzShakeAction.resetDetector();
+sandbox.AzShakeAction.setConfig({ enabled: true, mode: 'emergency_protocol', sensitivity: 'firm' });
+let emergTriggeredByShake = false;
+sandbox.AzSafety = Object.assign(sandbox.AzSafety || {}, { triggerEmergency: async () => { emergTriggeredByShake = true; return { ok: true }; } });
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(21, 0, 0, 60000, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(21, 0, 0, 60220, true), false);
+assert.strictEqual(sandbox.AzShakeAction.processAccelerationSample(21, 0, 0, 60440, true), true);
+assert.strictEqual(emergTriggeredByShake, true, 'emergency_protocol shake mode must execute without ReferenceError');
+
+const nativePluginJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+assert(
+  qthSvcJava.includes('SensorEventListener') &&
+  qthSvcJava.includes('TYPE_LINEAR_ACCELERATION') &&
+  qthSvcJava.includes('ACTION_NATIVE_SHAKE_3X') &&
+  mainActJava.includes('az:native-shake-3x') &&
+  mainActJava.includes('setShowWhenLocked') &&
+  nativePluginJava.includes('setBackgroundShakeConfig') &&
+  nativePluginJava.includes('bringAppToFront')
+);
+
+const shardRmbh = JSON.parse(fs.readFileSync(path.join(wwwDir, 'data/shards/unidades-rmbh.json'), 'utf8'));
+const u34Shard = shardRmbh.units.find(u => u.id === '34bpm');
+assert(u34Shard && Math.abs(u34Shard.lat - (-19.9032)) < 0.002 && Math.abs(u34Shard.lon - (-43.9636)) < 0.002, '34o BPM must point to Caicara HQ, not Mineirao');
+assert(shardRmbh.units.some(u => u.id === 'mineirao-sede') && shardRmbh.hospitals.some(h => h.id === 'upa-pampulha'), 'Pampulha / Mineirao & UPA Pampulha must be in RMBH shard');
+
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/photo-numbers-extractor.js'), 'utf8'), sandbox, { filename: 'www/js/modules/ui/photo-numbers-extractor.js' });
+const imeiOkRes = await sandbox.AzPhotoNumbers.lookupImeiWithLuhnAndCopy('490154203237518', null, { openPortal: false });
+assert.strictEqual(imeiOkRes.ok, true);
+assert.strictEqual(imeiOkRes.validLuhn, true);
+const imeiBadRes = await sandbox.AzPhotoNumbers.lookupImeiWithLuhnAndCopy('490154203237519', null, { openPortal: false });
+assert.strictEqual(imeiBadRes.ok, false);
+assert.strictEqual(imeiBadRes.validLuhn, false);
+const prevExtOpen = sandbox.azOpenExternalUrl;
+const openedExternalUrls = [];
+sandbox.azOpenExternalUrl = (u) => { openedExternalUrls.push(u); };
+const nexoImeiRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('consultar imei 490154203237518');
+sandbox.azOpenExternalUrl = prevExtOpen;
+assert.strictEqual(nexoImeiRes.intent, 'imei_lookup');
+assert(nexoImeiRes.title.includes('Luhn OK'));
+assert.strictEqual(openedExternalUrls.length, 1);
+assert(openedExternalUrls[0].includes('consultaaparelhoimpedido.com.br'));
+
+const atalhosHtml = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.html'), 'utf8');
+const aphHtml = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-view.html'), 'utf8');
+const estadiosHtml = fs.readFileSync(path.join(wwwDir, 'data/views/estadios-view.html'), 'utf8');
+assert(atalhosHtml.includes('atalhosSafetyModuleCard') && atalhosHtml.includes('atalhosAccountModuleCard') && atalhosHtml.includes('azQuickImeiInput'));
+assert(aphHtml.includes('aphProntuarioModuleBox') && aphHtml.includes('data-lucide="user-check"') && aphHtml.includes('data-lucide="activity"'));
+assert(estadiosHtml.includes('btnMinOpenInteractiveMap'));
+const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+assert(!emojiRe.test(atalhosHtml) && !emojiRe.test(aphHtml), 'UI view modules must contain zero emojis');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2312,5 +2396,6 @@ console.log(JSON.stringify({
   movementCourseUnit: 'PASS',
   nexoVoiceControllerUnit: 'PASS',
   nexoVoiceEngineAndOfflineAiUnit: 'PASS',
+  auditoriaCampoAndImeiUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

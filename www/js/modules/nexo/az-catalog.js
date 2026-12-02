@@ -280,7 +280,9 @@
     hemorragia: {
       title: "1. M.A.R.C.H. & Hemorragia Exsanguinante",
       keywords: /\b(m\.?a\.?r\.?c\.?h\.?|march|xabcde|hemorrag|sangramento|torniquete|juncional|juncionais|empacotamento|wound\s*packing|arterial|amputac)/,
-      summary: "Protocolo M.A.R.C.H. (AZIMUTE APH): M Hemorragia Macica (<60s); A Vias Aereas; R Respiracao/Trauma Toracico (selo valvulado); C Circulacao/Choque; H Hipotermia/Trauma Craniano. Torniquete: aplicar 5 a 7 cm acima da lesao evitando articulacoes e nunca afrouxar em campo (usar 2o torniquete acima se sangramento persistir). Areas juncionais: empacotamento profundo com gaze hemostatica/esteril e pressao direta continua por 3 a 5 minutos."
+      summary: (global.AzContracts && typeof global.AzContracts.getMarchProtocolSummary === "function")
+        ? global.AzContracts.getMarchProtocolSummary()
+        : "Protocolo M.A.R.C.H. (AZIMUTE APH): Torniquete 5 a 7 cm acima da lesao e juncionais 3 a 5 minutos."
     },
     vias_aereas: {
       title: "2. Vias Aereas & Trauma Toracico",

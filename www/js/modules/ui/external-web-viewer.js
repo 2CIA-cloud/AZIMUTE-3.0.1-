@@ -372,6 +372,7 @@
   }
 
   function ensureRedirectDom() {
+    if (!doc || typeof doc.createElement !== "function") return null;
     let modal = doc.getElementById("azRedirectNoticeModal");
     if (!modal) {
       modal = doc.createElement("div");
@@ -516,6 +517,12 @@
     activeSiteKey = siteKey;
 
     const modal = ensureRedirectDom();
+    if (!modal) {
+      if (typeof global.open === "function") {
+        try { global.open(targetUrl, "_blank", "noopener,noreferrer"); } catch (_) {}
+      }
+      return;
+    }
     const siteEl = doc.getElementById("azRedirectSiteLabel");
     const urlEl = doc.getElementById("azRedirectUrlPreview");
     const chk = doc.getElementById("azRedirectAlwaysChk");

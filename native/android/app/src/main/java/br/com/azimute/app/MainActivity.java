@@ -38,6 +38,7 @@ public class MainActivity extends BridgeActivity {
     private OnBackPressedCallback azBackCallback;
     private BroadcastReceiver watchAlertReceiver;
     private BroadcastReceiver nativeQthReceiver;
+    private BroadcastReceiver shake3xReceiver;
     private long lastHwPttDispatchMs = 0L;
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
@@ -147,6 +148,12 @@ public class MainActivity extends BridgeActivity {
                 unregisterReceiver(nativeQthReceiver);
             } catch (Exception ignored) {}
             nativeQthReceiver = null;
+        }
+        if (shake3xReceiver != null) {
+            try {
+                unregisterReceiver(shake3xReceiver);
+            } catch (Exception ignored) {}
+            shake3xReceiver = null;
         }
         getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -589,10 +596,41 @@ public class MainActivity extends BridgeActivity {
             IntentFilter qthFilter = new IntentFilter("br.com.azimute.app.NATIVE_QTH_RESOLVED");
             ContextCompat.registerReceiver(this, nativeQthReceiver, qthFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Exception ignored) {}
+        try {
+            shake3xReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    dispatchTripleShakeToJs();
+                }
+            };
+            IntentFilter shakeFilter = new IntentFilter(AzimuteQthService.ACTION_NATIVE_SHAKE_3X);
+            ContextCompat.registerReceiver(this, shake3xReceiver, shakeFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        } catch (Exception ignored) {}
+    }
+
+    private void dispatchTripleShakeToJs() {
+        runOnUiThread(() -> {
+            try {
+                if (getBridge() == null) return;
+                WebView webView = getBridge().getWebView();
+                if (webView == null) return;
+                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('az:native-shake-3x',{detail:{source:'android-service'}}));", null);
+            } catch (Exception ignored) {}
+        });
     }
 
     private void handleWatchIntentExtras(Intent intent) {
         if (intent == null) return;
+        if (intent.getBooleanExtra("az_shake_3x", false)) {
+            try { intent.removeExtra("az_shake_3x"); } catch (Exception ignored) {}
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                try {
+                    setShowWhenLocked(true);
+                    setTurnScreenOn(true);
+                } catch (Exception ignored) {}
+            }
+            dispatchTripleShakeToJs();
+        }
         String action = intent.getAction();
         boolean isWatchAction = "br.com.azimute.app.WATCH_ALERT".equals(action) || intent.hasExtra("az_watch_kind");
         if (!isWatchAction) return;

@@ -1122,6 +1122,8 @@
   let lastPermissionError = "";
   let armedRestartTimer = null;
   let pausedRecognitionByTts = false;
+  let followUpWindowUntilMs = 0;
+  let processingWatchdogTimer = null;
 
   function syncVoiceHudStatusDom() {
     if (typeof global.document === "undefined") return;
@@ -1205,8 +1207,43 @@
     }, ms);
   }
 
+  function clearProcessingWatchdog() {
+    if (processingWatchdogTimer) {
+      clearTimeout(processingWatchdogTimer);
+      processingWatchdogTimer = null;
+    }
+  }
+
+  function armProcessingWatchdog(timeoutMs) {
+    clearProcessingWatchdog();
+    const wait = Number.isFinite(Number(timeoutMs)) ? Math.max(2500, Number(timeoutMs)) : 12000;
+    processingWatchdogTimer = setTimeout(function () {
+      processingWatchdogTimer = null;
+      if (voiceState === "processing" && !jarvisController._isSpeaking) {
+        completeVoiceTurn({ openFollowUp: false });
+      }
+    }, wait);
+  }
+
+  function completeVoiceTurn(opts) {
+    const o = opts || {};
+    clearProcessingWatchdog();
+    if (o.openFollowUp !== false) {
+      followUpWindowUntilMs = Date.now() + (Number(o.followUpWindowMs) || 9000);
+    }
+    if (jarvisController._isSpeaking || voiceState === "speaking") return;
+    const guard = isVoiceCaptureBlocked();
+    if (voiceState === "processing") {
+      setVoiceState("idle", guard.blocked ? guard.reason : (lastPermissionError || "OFFLINE PRONTO"));
+    }
+    if (isWakeWordEnabled() && !guard.blocked && !isMutedNow()) {
+      scheduleArmedRestart(AUTO_RESTART_DELAY_MS);
+    }
+  }
+
   function pauseRecognitionForTts() {
     clearArmedRestart();
+    clearProcessingWatchdog();
     const hadMic = Boolean(activeRecognizer || wakeRecognizer || activeNativeSpeechCleanup || wakeNativeCleanup || voiceState === "starting" || voiceState === "listening");
     pausedRecognitionByTts = hadMic || isWakeWordEnabled();
     stopAllRecognitionNow(true);
@@ -1214,11 +1251,13 @@
   }
 
   function resumeRecognitionAfterTts() {
+    clearProcessingWatchdog();
     if (jarvisController._isSpeaking) return;
     const guard = isVoiceCaptureBlocked();
     setVoiceState("idle", guard.blocked ? guard.reason : (lastPermissionError || "OFFLINE PRONTO"));
-    if ((pausedRecognitionByTts || isWakeWordEnabled()) && !guard.blocked) {
+    if ((pausedRecognitionByTts || isWakeWordEnabled()) && !guard.blocked && !isMutedNow()) {
       pausedRecognitionByTts = false;
+      followUpWindowUntilMs = Date.now() + 9000;
       scheduleArmedRestart(AUTO_RESTART_DELAY_MS);
     } else {
       pausedRecognitionByTts = false;
@@ -2252,15 +2291,55 @@
     }
   }
 
-  function matchWakeWordCommand(rawTranscript) {
+  function normalizeDirectSpeech(raw) {
+    let s = String(raw || "").toLowerCase().trim();
+    try { s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); } catch (_) {}
+    return s.replace(/[.,!?;:]+$/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  function isDirectAlexaCommand(rawTranscript) {
+    const q = normalizeDirectSpeech(rawTranscript);
+    if (!q || q.length < 3 || q.length > 72) return false;
+    return /^(?:abrir\s+(?:a\s+|o\s+|as?\s+|os?\s+)?|ir\s+para\s+(?:a\s+|o\s+|as?\s+|os?\s+)?|entrar\s+(?:no|na|em)\s+|mostrar\s+(?:a\s+|o\s+|as?\s+|os?\s+)?)?(?:(?:aba\s+)?(?:aph|saude|hospitais))$/.test(q) ||
+      /^(?:abrir|ir\s+para|mostrar)\s+(?:a\s+|o\s+|as?\s+|os?\s+)?(?:(?:aba\s+)?(?:mapa|gps|inicio|home|ferramentas|funcoes|atalhos|unidades|batalhoes|nexo|scanner|drones|rpas|estadios|arenas|ajustes|configuracoes|camera(?:\s*(?:no|do)?\s*aph)?|1a\s*rpm|2a\s*rpm|3a\s*rpm|especializadas|18\s*(?:o\s*)?bpm))$/.test(q) ||
+      /^(?:(?:iniciar|aplicar|ligar|comecar|ativar|tempo|status|encerrar|finalizar|pausar|parar|zerar|resetar)\s+(?:o\s+)?)?torniquete(?:\s+(?:aplicado|iniciado|encerrado|(?:no\s+|na\s+)?(?:braco|perna|msd|mse|mid|mie)\s*(?:direit[oa]|esquerd[oa])?))?$/.test(q) ||
+      /^(?:torniquete\s+(?:aplicado|iniciado|encerrado))$/.test(q) ||
+      /^(?:m\.?a\.?r\.?c\.?h\.?|march|guiar\s*m\.?a\.?r\.?c\.?h\.?|guiar\s*march|proximo\s*(?:passo|march)|(?:etapa|letra|passo)\s+[march])$/.test(q) ||
+      /^(?:(?:ligar?|acender?|ativar?|desligar?|apagar?|alternar)\s+(?:a\s+|o\s+)?)?(?:lanterna|flash)$/.test(q) ||
+      /^(?:(?:ligar?|ativar?|mostrar|desligar?|ocultar|limpar|fechar|parar)\s+(?:as?\s+|o\s+)?)?(?:pegadas|rastro(?:\s+gps)?)$/.test(q) ||
+      /^(?:(?:iniciar|ligar?|ativar?|parar|pausar)\s+(?:o\s+)?)?metronomo(?:\s+(?:de\s+)?rcp)?$/.test(q) ||
+      /^(?:rolar\s*(?:para\s*)?(?:baixo|abaixo|cima|acima)|rola\s*(?:pra\s*|para\s*)?(?:baixo|cima)|descer(?:\s+(?:a\s+)?(?:tela|pagina))?|subir(?:\s+(?:a\s+)?(?:tela|pagina))?|(?:ir\s+(?:para\s+o\s+)?)?topo(?:\s+da\s+pagina)?|voltar|retornar)$/.test(q) ||
+      /^(?:confirmar\s*(?:o\s*)?endereco|endereco\s*(?:em\s*tela\s*)?gigante|conferir\s*(?:o\s*)?qth|ligar\s*(?:para\s*o\s*|pro\s*)?samu|chamar\s*(?:o\s*)?samu|samu\s*192|qual\s*(?:o\s*)?(?:meu\s*)?qth)$/.test(q) ||
+      /^consultar\s+imei\s+\d{14,17}$/.test(q);
+  }
+
+  function matchWakeWordCommand(rawTranscript, opts) {
     const tr = String(rawTranscript || "").trim();
     if (!tr) return null;
     const m = tr.match(/(?:^|\b)(?:ok\s+|ei\s+|oi\s+)?(ne[\s-]?xo|nexo|neso|necho|nexu|nexos|az[\s-]?mu|azimute)\b[,:\s]*(.*)$/i);
-    if (!m) return null;
-    return {
-      wakeWord: m[1] || "NEXO",
-      command: String(m[2] || "").trim()
-    };
+    if (m) {
+      return {
+        wakeWord: m[1] || "NEXO",
+        command: String(m[2] || "").trim(),
+        direct: false
+      };
+    }
+    if (isDirectAlexaCommand(tr)) {
+      return {
+        wakeWord: "DIRETO",
+        command: tr,
+        direct: true
+      };
+    }
+    if (opts && opts.allowFollowUp && Date.now() < followUpWindowUntilMs && tr.length >= 2) {
+      return {
+        wakeWord: "FOLLOWUP",
+        command: tr,
+        direct: true,
+        followUp: true
+      };
+    }
+    return null;
   }
 
   async function syncWakeWordWatcher() {
@@ -2322,17 +2401,18 @@
                 if (sHandled.kind === "emergency") stopWakeWordWatcher();
                 break;
               }
-              const hit = matchWakeWordCommand(tr);
-              if (!hit) continue;
-              if (!res.isFinal && !hit.command) continue;
+              const hit = matchWakeWordCommand(tr, { allowFollowUp: Boolean(res.isFinal) });
+              if (!hit || jarvisController._isSpeaking) continue;
+              if (!res.isFinal && (!hit.command || hit.followUp)) continue;
               const now = Date.now();
               if (now - lastWakeTriggerAt < 2200) continue;
               lastWakeTriggerAt = now;
               stopWakeWordWatcher();
               setVoiceState("processing");
+              armProcessingWatchdog();
               if (typeof global.dispatchEvent === "function") {
                 global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
-                  detail: { wakeWord: hit.wakeWord, command: hit.command }
+                  detail: { wakeWord: hit.wakeWord, command: hit.command, direct: Boolean(hit.direct) }
                 }));
               }
               break;
@@ -2390,16 +2470,17 @@
               if (sHandled.kind === "emergency") clearNativeWake();
               return;
             }
-            const hit = matchWakeWordCommand(tr);
-            if (hit && (ev.isFinal || hit.command)) {
+            const hit = matchWakeWordCommand(tr, { allowFollowUp: Boolean(ev.isFinal) });
+            if (hit && !jarvisController._isSpeaking && (ev.isFinal || (hit.command && !hit.followUp))) {
               const now = Date.now();
               if (now - lastWakeTriggerAt < 2200) return;
               lastWakeTriggerAt = now;
               clearNativeWake();
               setVoiceState("processing");
+              armProcessingWatchdog();
               if (typeof global.dispatchEvent === "function") {
                 global.dispatchEvent(new global.CustomEvent("az:nexo-wake-word", {
-                  detail: { wakeWord: hit.wakeWord, command: hit.command }
+                  detail: { wakeWord: hit.wakeWord, command: hit.command, direct: Boolean(hit.direct) }
                 }));
               }
             }
@@ -2486,6 +2567,9 @@
     getAutoRestartDelayMs: function () { return AUTO_RESTART_DELAY_MS; },
     pauseRecognitionForTts: pauseRecognitionForTts,
     resumeRecognitionAfterTts: resumeRecognitionAfterTts,
+    completeVoiceTurn: completeVoiceTurn,
+    matchWakeWordCommand: matchWakeWordCommand,
+    isDirectAlexaCommand: isDirectAlexaCommand,
     isVoiceCaptureBlocked: isVoiceCaptureBlocked,
     refreshWakeWordState: syncWakeWordWatcher,
     stopListening: function () {

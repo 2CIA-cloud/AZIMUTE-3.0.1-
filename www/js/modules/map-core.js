@@ -70,6 +70,7 @@ function initAzimuteGeo() {
     hospitais: { label: "Hospital", color: "#EF4444" },
     bscs: { label: "BSC", color: "#38BDF8" },
     deplans: { label: "Deplan", color: "#4ADE80" },
+    estadios: { label: "Estadio / Arena", color: "#F59E0B" },
     extra: { label: "Ponto", color: "#F2F0EA" }
   };
 
@@ -607,13 +608,15 @@ function initAzimuteGeo() {
     unidades: [],
     hospitais: [],
     bscs: [],
-    deplans: []
+    deplans: [],
+    estadios: []
   };
   let activeLayers = {
     unidades: safeGetLs("az_layer_unidades", "1") !== "0",
     hospitais: safeGetLs("az_layer_hospitais", "1") !== "0",
     bscs: safeGetLs("az_layer_bscs", "1") !== "0",
     deplans: safeGetLs("az_layer_deplans", "1") !== "0",
+    estadios: safeGetLs("az_layer_estadios", "1") !== "0",
     relevo: safeGetLs("az_layer_relevo", "0") === "1",
     housenumber: safeGetLs("az_layer_housenumber", "1") !== "0"
   };
@@ -1923,6 +1926,18 @@ function initAzimuteGeo() {
       return "deplans";
     }
     if (
+      blob.includes("estadio") ||
+      blob.includes("mineirao") ||
+      blob.includes("mineirão") ||
+      blob.includes("mineirinho") ||
+      blob.includes("arena mrv") ||
+      blob.includes("independencia") ||
+      blob.includes("independência") ||
+      blob.includes("esplanada")
+    ) {
+      return "estadios";
+    }
+    if (
       blob.includes("bpm") ||
       blob.includes("cia") ||
       blob.includes("batalhao") ||
@@ -1940,7 +1955,7 @@ function initAzimuteGeo() {
   }
 
   function extractClassifiedRecords(raw, defaultCat) {
-    const buckets = { unidades: [], hospitais: [], bscs: [], deplans: [] };
+    const buckets = { unidades: [], hospitais: [], bscs: [], deplans: [], estadios: [] };
     const seen = new Set();
 
     function walk(node, hintCat) {
@@ -2018,7 +2033,7 @@ function initAzimuteGeo() {
     }
 
     const merged = [];
-    ["unidades", "hospitais", "bscs", "deplans"].forEach((cat) => {
+    ["unidades", "hospitais", "bscs", "deplans", "estadios"].forEach((cat) => {
       if (!activeLayers[cat]) return;
       const meta = LAYER_META[cat];
       datasetPoints[cat].forEach((p) => {
@@ -2069,7 +2084,7 @@ function initAzimuteGeo() {
   }
 
   function mergeBucketsIntoDatasets(buckets) {
-    ["unidades", "hospitais", "bscs", "deplans"].forEach((cat) => {
+    ["unidades", "hospitais", "bscs", "deplans", "estadios"].forEach((cat) => {
       if (buckets[cat] && buckets[cat].length) {
         datasetPoints[cat] = dedupeLayerPoints([...datasetPoints[cat], ...buckets[cat]]);
       }
@@ -2124,6 +2139,33 @@ function initAzimuteGeo() {
   }
   window.azimuteGetGeoDatasets = () => datasetPoints;
   window.azimuteRefreshGeoDatasets = loadRepositoryGeoDatasets;
+  window.azFocusStadiumOnInteractiveMap = function (stadiumId) {
+    const presets = {
+      mineirao: { lat: -19.8658, lng: -43.9711, zoom: 16.2, label: "Estadio Mineirao / Pampulha" },
+      arena_mrv: { lat: -19.9301, lng: -44.0176, zoom: 16.0, label: "Arena MRV / Camargos" },
+      independencia: { lat: -19.9085, lng: -43.9178, zoom: 16.2, label: "Arena Independencia / Horto" }
+    };
+    const key = String(stadiumId || "mineirao").toLowerCase().replace(/[^a-z_]/g, "");
+    const target = presets[key] || presets.mineirao;
+    if (typeof window.showView === "function") {
+      try { window.showView("gps"); } catch (_) {}
+    }
+    firstGpsFix = false;
+    isNavigationStarted = false;
+    setFollowState(false);
+    setHeadingUpState(false);
+    hideSearchResults();
+    clearCityHighlight();
+    activeLayers.estadios = true;
+    activeLayers.unidades = true;
+    activeLayers.hospitais = true;
+    refreshAllMapMarkersLayer();
+    map.resize();
+    map.flyTo({ center: [target.lng, target.lat], zoom: target.zoom, pitch: 28 });
+    scheduleForwardTilePrefetch();
+    if (statusEl) statusEl.textContent = "Visualizando " + target.label;
+    return target;
+  };
   loadRepositoryGeoDatasets();
 
   const plusFiltersBtn = document.getElementById("azGeoPlusFiltersBtn");

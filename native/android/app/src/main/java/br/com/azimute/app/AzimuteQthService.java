@@ -10,9 +10,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.graphics.Typeface;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
@@ -21,28 +26,37 @@ import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class AzimuteQthService extends Service {
+public class AzimuteQthService extends Service implements SensorEventListener {
     public static final String CHANNEL_ID = "azimute_qth_live_v3";
     public static final int NOTIF_ID = 30101;
     public static final String ACTION_START = "br.com.azimute.app.ACTION_START_QTH";
     public static final String ACTION_UPDATE = "br.com.azimute.app.ACTION_UPDATE_QTH";
     public static final String ACTION_STOP = "br.com.azimute.app.ACTION_STOP_QTH";
+    public static final String ACTION_RELOAD_SHAKE = "br.com.azimute.app.ACTION_RELOAD_SHAKE";
+    public static final String ACTION_NATIVE_SHAKE_3X = "br.com.azimute.app.NATIVE_SHAKE_3X";
+    public static final String KEY_BG_SHAKE_ENABLED = "bg_shake_enabled";
+    public static final String KEY_BG_SHAKE_SENSITIVITY = "bg_shake_sensitivity";
 
     private static volatile boolean running = false;
 
     private String lastStreet = "Sincronizando endereço via GPS...";
-    private String lastSuburb = "PATRULHAMENTO TATICO";
+    private String lastSuburb = "PATRULHAMENTO";
     private String lastUnit = "";
     private String lastAcc = "";
     private double lastResolvedLat = Double.NaN;
@@ -53,6 +67,17 @@ public class AzimuteQthService extends Service {
     private LocationListener nativeLocListener;
     private BroadcastReceiver screenOnReceiver;
     private ExecutorService geoExecutor;
+
+    private SensorManager sensorManager;
+    private Sensor shakeSensor;
+    private boolean shakeSensorRegistered = false;
+    private volatile boolean bgShakeEnabled = true;
+    private volatile boolean bgShakeFirm = true;
+    private final ArrayList<Long> shakePeakTimestamps = new ArrayList<>();
+    private float shakeLastMag = -1f;
+    private long shakeLastPeakMs = 0L;
+    private long shakeLastTriggerMs = 0L;
+    private int shakeJitterSamples = 0;
 
     public static boolean isRunning() {
         return running;
@@ -100,6 +125,11 @@ public class AzimuteQthService extends Service {
             }
         }
 
+        if (ACTION_RELOAD_SHAKE.equals(action) && running) {
+            reloadBackgroundShakeConfig();
+            return START_STICKY;
+        }
+
         boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
             == PackageManager.PERMISSION_GRANTED;
         boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -119,7 +149,139 @@ public class AzimuteQthService extends Service {
         running = true;
 
         ensureNativeLocationAndScreenListener();
+        reloadBackgroundShakeConfig();
         return START_STICKY;
+    }
+
+    private void reloadBackgroundShakeConfig() {
+        try {
+            SharedPreferences sp = getSharedPreferences(MainActivity.NATIVE_PREFS, Context.MODE_PRIVATE);
+            bgShakeEnabled = sp.getBoolean(KEY_BG_SHAKE_ENABLED, true);
+            String sens = sp.getString(KEY_BG_SHAKE_SENSITIVITY, "firm");
+            bgShakeFirm = !"normal".equalsIgnoreCase(sens);
+        } catch (Exception ignored) {
+            bgShakeEnabled = true;
+            bgShakeFirm = true;
+        }
+        if (bgShakeEnabled) {
+            registerShakeSensor();
+        } else {
+            unregisterShakeSensor();
+        }
+    }
+
+    private void registerShakeSensor() {
+        if (shakeSensorRegistered) return;
+        try {
+            if (sensorManager == null) {
+                sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            }
+            if (sensorManager == null) return;
+            shakeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION);
+            if (shakeSensor == null) {
+                shakeSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+            }
+            if (shakeSensor != null) {
+                sensorManager.registerListener(this, shakeSensor, SensorManager.SENSOR_DELAY_GAME);
+                shakeSensorRegistered = true;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void unregisterShakeSensor() {
+        if (sensorManager != null && shakeSensorRegistered) {
+            try {
+                sensorManager.unregisterListener(this);
+            } catch (Exception ignored) {}
+        }
+        shakeSensorRegistered = false;
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (!running || !bgShakeEnabled || event == null || event.values == null || event.values.length < 3) return;
+        long now = System.currentTimeMillis();
+        if (now - shakeLastTriggerMs < 4000L) return;
+
+        float x = event.values[0];
+        float y = event.values[1];
+        float z = event.values[2];
+        float mag = (float) Math.sqrt(x * x + y * y + z * z);
+        float prev = shakeLastMag < 0f ? mag : shakeLastMag;
+        shakeLastMag = mag;
+
+        boolean usesLinear = event.sensor != null && event.sensor.getType() == Sensor.TYPE_LINEAR_ACCELERATION;
+        float deltaFromGravity = usesLinear ? mag : Math.abs(mag - 9.81f);
+        float jerkDelta = Math.abs(mag - prev);
+        float effectiveImpulse = Math.max(deltaFromGravity, jerkDelta);
+        float threshold = bgShakeFirm ? 17.2f : 13.5f;
+
+        if (effectiveImpulse >= 3.2f && effectiveImpulse < threshold) {
+            shakeJitterSamples = Math.min(24, shakeJitterSamples + 1);
+            return;
+        }
+        if (effectiveImpulse < 3.2f) {
+            shakeJitterSamples = Math.max(0, shakeJitterSamples - 1);
+            return;
+        }
+
+        float adaptiveThreshold = shakeJitterSamples >= 4
+            ? (threshold + (bgShakeFirm ? 5.5f : 3.5f))
+            : threshold;
+        if (effectiveImpulse < adaptiveThreshold) return;
+        if (now - shakeLastPeakMs < 140L) return;
+
+        shakeJitterSamples = 0;
+        shakeLastPeakMs = now;
+        shakePeakTimestamps.add(now);
+        Iterator<Long> it = shakePeakTimestamps.iterator();
+        while (it.hasNext()) {
+            if (now - it.next() > 1500L) it.remove();
+        }
+
+        if (shakePeakTimestamps.size() >= 3) {
+            shakePeakTimestamps.clear();
+            shakeLastTriggerMs = now;
+            onTripleShakeDetectedInBackground();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void onTripleShakeDetectedInBackground() {
+        try {
+            Vibrator vib = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) vib = vm.getDefaultVibrator();
+            } else {
+                vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vib != null && vib.hasVibrator()) {
+                long[] pat = new long[] { 0L, 70L, 50L, 120L };
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vib.vibrate(VibrationEffect.createWaveform(pat, -1));
+                } else {
+                    vib.vibrate(pat, -1);
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        try {
+            Intent br = new Intent(ACTION_NATIVE_SHAKE_3X);
+            br.setPackage(getPackageName());
+            sendBroadcast(br);
+        } catch (Exception ignored) {}
+
+        try {
+            Intent launch = new Intent(this, MainActivity.class);
+            launch.setAction("br.com.azimute.app.ACTION_NATIVE_SHAKE_3X");
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            launch.putExtra("az_shake_3x", true);
+            startActivity(launch);
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -377,6 +539,7 @@ public class AzimuteQthService extends Service {
     }
 
     private void stopNativeLocationAndReceivers() {
+        unregisterShakeSensor();
         try {
             if (locationManager != null && nativeLocListener != null) {
                 locationManager.removeUpdates(nativeLocListener);

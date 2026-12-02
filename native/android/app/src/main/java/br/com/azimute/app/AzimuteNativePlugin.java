@@ -1527,6 +1527,45 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setBackgroundShakeConfig(PluginCall call) {
+        boolean enabled = call.getBoolean("enabled", true);
+        String sensitivity = call.getString("sensitivity", "firm");
+        String mode = call.getString("mode", "hospital");
+        getContext().getSharedPreferences(MainActivity.NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(AzimuteQthService.KEY_BG_SHAKE_ENABLED, enabled)
+            .putString(AzimuteQthService.KEY_BG_SHAKE_SENSITIVITY, sensitivity != null ? sensitivity : "firm")
+            .putString("bg_shake_mode", mode != null ? mode : "hospital")
+            .apply();
+        if (AzimuteQthService.isRunning()) {
+            try {
+                Intent reload = new Intent(getContext(), AzimuteQthService.class);
+                reload.setAction(AzimuteQthService.ACTION_RELOAD_SHAKE);
+                getContext().startService(reload);
+            } catch (Exception ignored) {}
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("enabled", enabled);
+        ret.put("sensitivity", sensitivity);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void bringAppToFront(PluginCall call) {
+        boolean ok = false;
+        try {
+            Intent launch = new Intent(getContext(), MainActivity.class);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            getContext().startActivity(launch);
+            ok = true;
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void setTorch(PluginCall call) {
         boolean on = call.getBoolean("on", false);
         boolean ok = false;

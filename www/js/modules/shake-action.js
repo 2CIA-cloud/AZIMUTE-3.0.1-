@@ -45,6 +45,20 @@
     return config.sensitivity === "normal" ? 13.5 : 17.2;
   }
 
+  function syncNativeBackgroundShakeConfig() {
+    try {
+      const cap = global.Capacitor;
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (plug && typeof plug.setBackgroundShakeConfig === "function") {
+        plug.setBackgroundShakeConfig({
+          enabled: Boolean(config.enabled && config.mode !== "off"),
+          mode: config.mode,
+          sensitivity: config.sensitivity
+        });
+      }
+    } catch (_) {}
+  }
+
   function saveConfig(nextCfg) {
     const mode = VALID_MODES.indexOf(nextCfg && nextCfg.mode) !== -1 ? nextCfg.mode : config.mode;
     const enabled = nextCfg && typeof nextCfg.enabled === "boolean"
@@ -59,6 +73,7 @@
     } catch (_) {}
     syncUi();
     ensureMotionListener();
+    syncNativeBackgroundShakeConfig();
     return Object.assign({}, config);
   }
 
@@ -224,7 +239,7 @@
       notifyOperator("Gesto 3x: Pin de apoio urgente marcado no QTH", true);
       return { ok: true, executed: true, mode: "emergency_pin", coords: coords, source: sourceTag || "motion" };
     }
-    if (mode === "emergency_protocol") {
+    if (config.mode === "emergency_protocol") {
       if (global.AzSafety && typeof global.AzSafety.triggerEmergency === "function") {
         global.AzSafety.triggerEmergency({ source: "shake", keyword: "PRIORIDADE" }).catch(() => {});
       }
@@ -250,18 +265,19 @@
     const effectiveImpulse = Math.max(deltaFromGravity, jerkDelta);
     const threshold = getPeakThreshold();
 
-    // Filtro anti-trepidacao de viatura/bolso: se ha ruido continuo moderado antes do pico, exige pulso ainda mais nitido
-    if (effectiveImpulse >= 5.5 && effectiveImpulse < threshold) {
-      continuousJitterSamples += 1;
+    // Filtro anti-caminhada, corrida e trepidacao de viatura:
+    // Passos repetitivos (3.2..threshold m/s2) acumulam jitter e elevam o limiar exigido para o golpe intencional.
+    if (effectiveImpulse >= 3.2 && effectiveImpulse < threshold) {
+      continuousJitterSamples = Math.min(24, continuousJitterSamples + 1);
       return false;
     }
-    if (effectiveImpulse < 5.5) {
+    if (effectiveImpulse < 3.2) {
       continuousJitterSamples = Math.max(0, continuousJitterSamples - 1);
       return false;
     }
 
-    const adaptiveThreshold = (config.sensitivity === "firm" && continuousJitterSamples >= 8)
-      ? (threshold + 3.5)
+    const adaptiveThreshold = continuousJitterSamples >= 4
+      ? (threshold + (config.sensitivity === "firm" ? 5.5 : 3.5))
       : threshold;
     if (effectiveImpulse < adaptiveThreshold) return false;
     if (ts - lastPeakMs < MIN_PEAK_GAP_MS) return false;
@@ -276,6 +292,13 @@
     if (peakTimestamps.length >= 3) {
       peakTimestamps = [];
       lastTriggerMs = ts;
+      try {
+        const cap = global.Capacitor;
+        const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+        if (plug && typeof plug.bringAppToFront === "function") {
+          plug.bringAppToFront();
+        }
+      } catch (_) {}
       executeConfiguredAction("devicemotion");
       return true;
     }
@@ -415,15 +438,28 @@
     }
   };
 
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("az:native-shake-3x", function () {
+      const now = Date.now();
+      if (!config.enabled || config.mode === "off") return;
+      if (now - lastTriggerMs < COOLDOWN_MS) return;
+      lastTriggerMs = now;
+      peakTimestamps = [];
+      executeConfiguredAction("android_background_service");
+    });
+  }
+
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () {
         bindSettingsUi();
         ensureMotionListener();
+        syncNativeBackgroundShakeConfig();
       });
     } else {
       bindSettingsUi();
       ensureMotionListener();
+      syncNativeBackgroundShakeConfig();
     }
   }
 })(window);

@@ -2757,6 +2757,112 @@
     return copied;
   }
 
+  const IMEI_OFFICIAL_PORTAL_URL = "https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624";
+  const IMEI_INST_URL_KEY = "az_inst_imei_url_v1";
+
+  function getInstitutionalImeiUrl() {
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(IMEI_INST_URL_KEY) : "";
+      const val = String(raw || "").trim();
+      return /^https?:\/\//i.test(val) ? val : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function setInstitutionalImeiUrl(rawUrl) {
+    const clean = String(rawUrl || "").trim();
+    const safe = /^https?:\/\//i.test(clean) ? clean : "";
+    try {
+      if (global.localStorage) {
+        if (safe) global.localStorage.setItem(IMEI_INST_URL_KEY, safe);
+        else global.localStorage.removeItem(IMEI_INST_URL_KEY);
+      }
+    } catch (_) {}
+    return safe;
+  }
+
+  async function lookupImeiWithLuhnAndCopy(rawImei, btnEl, opts) {
+    const o = opts || {};
+    const digits = String(rawImei || "").replace(/\D/g, "");
+    const validLen = digits.length === 15;
+    const validLuhn = validLen && isValidLuhnImei(digits);
+    if (!validLuhn) {
+      const errMsg = "IMEI invalido no digito verificador Luhn (" + digits.length + " digitos). Confira os 15 digitos antes de consultar.";
+      if (typeof global.showToast === "function") global.showToast(errMsg, 4200);
+      return {
+        ok: false,
+        validLuhn: false,
+        imei: digits,
+        copied: false,
+        message: errMsg
+      };
+    }
+
+    const copied = await copyNumberToClipboard(digits, btnEl);
+    const instUrl = o.useInstitutional ? getInstitutionalImeiUrl() : "";
+    const targetUrl = instUrl || IMEI_OFFICIAL_PORTAL_URL;
+    if (o.openPortal !== false) {
+      if (typeof global.azOpenExternalUrl === "function") {
+        try { global.azOpenExternalUrl(targetUrl); } catch (_) {}
+      } else if (typeof global.open === "function") {
+        try { global.open(targetUrl, "_blank", "noopener,noreferrer"); } catch (_) {}
+      }
+    }
+    const captchaNote = instUrl
+      ? "IMEI validado (Luhn) e copiado. Portal institucional aberto para consulta direta."
+      : "IMEI validado (Luhn) e copiado. O portal Anatel exige CAPTCHA humano anti-robo (sem bypass automatico): cole e conclua a verificacao.";
+    if (typeof global.showToast === "function") {
+      global.showToast(captchaNote, 4800);
+    }
+    return {
+      ok: true,
+      validLuhn: true,
+      imei: digits,
+      copied: copied,
+      url: targetUrl,
+      institutional: Boolean(instUrl),
+      message: captchaNote
+    };
+  }
+
+  function syncQuickImeiUi(rawVal) {
+    if (!doc) return { digits: "", validLuhn: false };
+    const inp = doc.getElementById("azQuickImeiInput");
+    const badge = doc.getElementById("azQuickImeiLuhnBadge");
+    const instInp = doc.getElementById("azInstImeiUrlInput");
+    if (instInp && !instInp._azImeiBound) {
+      instInp._azImeiBound = true;
+      instInp.value = getInstitutionalImeiUrl();
+      instInp.addEventListener("change", function () {
+        setInstitutionalImeiUrl(instInp.value);
+      });
+    }
+    const src = rawVal !== undefined ? rawVal : (inp ? inp.value : "");
+    const digits = String(src || "").replace(/\D/g, "");
+    const validLuhn = digits.length === 15 && isValidLuhnImei(digits);
+    if (badge) {
+      if (!digits.length) {
+        badge.textContent = "AGUARDANDO 15 DIGITOS";
+        badge.style.color = "#9A968B";
+        badge.style.borderColor = "#3A362C";
+      } else if (digits.length < 15) {
+        badge.textContent = digits.length + "/15 DIGITOS";
+        badge.style.color = "#FBBF24";
+        badge.style.borderColor = "#C5A869";
+      } else if (validLuhn) {
+        badge.textContent = "LUHN OK • PRONTO";
+        badge.style.color = "#4ADE80";
+        badge.style.borderColor = "#4ADE80";
+      } else {
+        badge.textContent = "LUHN INVALIDO";
+        badge.style.color = "#FCA5A5";
+        badge.style.borderColor = "#EF4444";
+      }
+    }
+    return { digits: digits, validLuhn: validLuhn };
+  }
+
   /* ==================== UI DO MODAL & CÂMERA AO VIVO ==================== */
   function updateCertaintyUi(certPct, hints, targetPrefix) {
     if (!doc) return;
@@ -2902,7 +3008,25 @@
       });
 
       topRow.appendChild(left);
-      topRow.appendChild(copyBtn);
+      if (card.type === "imei") {
+        const actionsWrap = doc.createElement("div");
+        actionsWrap.style.cssText = "display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;";
+        actionsWrap.appendChild(copyBtn);
+
+        const portalBtn = doc.createElement("button");
+        portalBtn.type = "button";
+        portalBtn.className = "az-photo-imei-portal-btn";
+        portalBtn.style.cssText = "min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;flex-shrink:0;";
+        portalBtn.textContent = "COPIAR + PORTAL";
+        portalBtn.addEventListener("click", function () {
+          const val = card.meta && card.meta.digits ? card.meta.digits : card.value;
+          lookupImeiWithLuhnAndCopy(val, portalBtn);
+        });
+        actionsWrap.appendChild(portalBtn);
+        topRow.appendChild(actionsWrap);
+      } else {
+        topRow.appendChild(copyBtn);
+      }
       row.appendChild(topRow);
 
       // Subpainel de sugestoes de reconstrucao para VIN
@@ -3510,7 +3634,12 @@
     loadOcrHistory: loadOcrHistory,
     refreshHistoryUi: renderHistoryList,
     deleteHistoryRecord: deleteHistoryRecord,
-    copyNumberToClipboard: copyNumberToClipboard
+    copyNumberToClipboard: copyNumberToClipboard,
+    lookupImeiWithLuhnAndCopy: lookupImeiWithLuhnAndCopy,
+    syncQuickImeiUi: syncQuickImeiUi,
+    getInstitutionalImeiUrl: getInstitutionalImeiUrl,
+    setInstitutionalImeiUrl: setInstitutionalImeiUrl,
+    IMEI_OFFICIAL_PORTAL_URL: IMEI_OFFICIAL_PORTAL_URL
   };
 
   if (global) {

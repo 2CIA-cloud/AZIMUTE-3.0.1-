@@ -680,12 +680,68 @@
     };
   }
 
+  const MARCH_PROTOCOL_STEPS = Object.freeze([
+    Object.freeze({
+      code: "M",
+      title: "M — Hemorragia Macica",
+      shortBullet: "Hemorragia Exsanguinante (Massive Hemorrhage): torniquete imediato (5 a 7 cm acima da lesao) ou empacotamento juncional com pressao direta (3 a 5 min).",
+      body: "Avalie sangramento pulsativo, jato ou poca em expansao. Extremidade: aplique torniquete 5 a 7 cm acima da lesao (evite articulacao) e aperte ate cessar pulso distal; registre horario. Juncional (pescoco, axila, virilha): empacotamento profundo com gaze e pressao direta por 3 a 5 minutos.",
+      speechText: "Letra M, hemorragia macica. Verifique sangramento arterial. Em extremidades aplique torniquete cinco a sete centimetros acima da lesao e trave a haste registrando o horario. Em areas juncionais faca empacotamento e pressao direta por tres a cinco minutos."
+    }),
+    Object.freeze({
+      code: "A",
+      title: "A — Vias Aereas",
+      shortBullet: "Via Aerea (Airway): desobstruir cavidade oral, manobra Chin Lift ou Jaw Thrust e canula nasofaringea se necessario.",
+      body: "Inspecione e desobstrua cavidade oral. Sem suspeita cervical use Chin Lift; com suspeita cervical use Jaw Thrust. Se inconsciente sem reflexo de vomito (sem suspeita de fratura de base de cranio), considere canula nasofaringea medida do nariz ao lobulo da orelha.",
+      speechText: "Letra A, vias aereas. Inspecione e desobstrua a boca. Mantenha estabilizacao cervical com Jaw Thrust se houver suspeita de trauma de coluna. Avalie canula nasofaringea se nao houver sinal de base de cranio."
+    }),
+    Object.freeze({
+      code: "R",
+      title: "R — Respiracao / Torax",
+      shortBullet: "Respiracao (Respiration): inspecionar torax bilateral, aplicar selo de torax em ferimento soprante e vigiar pneumotorax.",
+      body: "Exponha e inspecione torax frente e dorso buscando assimetria ou ferimento soprante. Em ferida toracica aberta aplique selo de torax valvulado (ou 3 pontas como contingencia) na expiracao. Vigie sinais de pneumotorax hipertensivo (desconforto progressivo, turgencia jugular).",
+      speechText: "Letra R, respiracao. Exponha e examine o torax por completo. Se houver ferimento soprante aplique selo de torax valvulado na expiracao. Vigie assimetria respiratoria e sinais de pneumotorax hipertensivo."
+    }),
+    Object.freeze({
+      code: "C",
+      title: "C — Circulacao / Choque",
+      shortBullet: "Circulacao (Circulation): reavaliar todos os torniquetes, conter sangramentos menores, checar pulso radial, enchimento capilar e choque.",
+      body: "Reavalie torniquetes e curativos aplicados na fase M. Contenha sangramentos secundarios, confira pulso radial, cor da pele e tempo de enchimento capilar (> 2 s indica hipoperfusao). Considere cinta pelvica na suspeita de trauma pelvico e agilize evacuacao.",
+      speechText: "Letra C, circulacao. Reavalie o aperto do torniquete e curativos de pressao. Cheque pulso radial, enchimento capilar e sinais de choque. Se houver suspeita pelvica imobilize a pelve e priorize evacuacao."
+    }),
+    Object.freeze({
+      code: "H",
+      title: "H — Hipotermia / Cabeca",
+      shortBullet: "Hipotermia e TCE (Hypothermia / Head): remover roupas umidas, cobrir com manta termica e monitorar Glasgow e pupilas.",
+      body: "Mesmo em clima quente, o paciente traumatizado em choque desenvolve hipotermia letal. Remova roupas molhadas, isole do chao e cubra com manta termica. Em suspeita de TCE, monitore Glasgow, pupilas e eleve cabeceira (se nao houver contraindicacao medular).",
+      speechText: "Letra H, hipotermia e traumatismo craniano. Remova roupas molhadas, isole do solo e envolva o paciente com manta termica aluminizada. Avalie nivel de consciencia e pupilas antes do repasse ao SAMU."
+    })
+  ]);
+
+  function getMarchStep(codeOrIdx) {
+    if (typeof codeOrIdx === "number" && Number.isFinite(codeOrIdx)) {
+      const idx = ((Math.trunc(codeOrIdx) % MARCH_PROTOCOL_STEPS.length) + MARCH_PROTOCOL_STEPS.length) % MARCH_PROTOCOL_STEPS.length;
+      return MARCH_PROTOCOL_STEPS[idx];
+    }
+    const target = String(codeOrIdx || "").toUpperCase().trim();
+    return MARCH_PROTOCOL_STEPS.find(function (s) { return s.code === target; }) || MARCH_PROTOCOL_STEPS[0];
+  }
+
+  function getMarchProtocolSummary() {
+    return "Protocolo M.A.R.C.H. (Fonte Unica AZIMUTE APH / TCCC): " +
+      MARCH_PROTOCOL_STEPS.map(function (s) { return s.code + " = " + s.shortBullet; }).join(" ") +
+      " Regra critica do torniquete: 5 a 7 cm acima da lesao, nunca afrouxar em campo (se persistir, 2o torniquete acima do 1o). Juncionais: empacotamento e pressao direta por 3 a 5 minutos.";
+  }
+
   const contractsApi = {
     version: "3.1.0",
     TOPICS: TOPICS,
     MISSION_MODES: MISSION_MODES,
     TENANT_PROFILES: TENANT_PROFILES,
     AZ_LOCALITY_ANCHORS: AZ_LOCALITY_ANCHORS,
+    MARCH_PROTOCOL_STEPS: MARCH_PROTOCOL_STEPS,
+    getMarchStep: getMarchStep,
+    getMarchProtocolSummary: getMarchProtocolSummary,
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
