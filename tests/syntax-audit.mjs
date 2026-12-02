@@ -83,7 +83,7 @@ const diskLazyViews = fs.readdirSync(lazyViewsDir).filter(f => f.endsWith('.html
 const requiredLazyViews = [
   'estadios-view.html', 'atalhos-view.html', 'regioes-view.html',
   'rpm1-view.html', 'rpm2-view.html', 'rpm3-view.html',
-  'especializadas-view.html', 'skeleton-view.html', '18bpm-view.html',
+  'especializadas-view.html', 'skeleton-view.html', '18bpm-view.html', '34bpm-view.html',
   'configuracoes-view.html', 'qcode-modal.html', 'pc-sidebar.html'
 ];
 for (const reqView of requiredLazyViews) {

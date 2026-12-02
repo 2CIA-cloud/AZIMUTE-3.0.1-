@@ -7,6 +7,7 @@
         const ALL_PERSISTENT_FIELD_IDS = [
             'projectIdeasInput',
             'notepad18',
+            'notepad34',
             'droneNotepadMineirao',
             'droneHeightMineirao',
             'droneSignalMineirao',

@@ -101,13 +101,16 @@
             { bpm: "22º BPM", cia: "127ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Aglomerado da Serra", "Serra", "Sion", "Cruzeiro", "Vila Nossa Senhora de Fátima", "Vila Marçola", "Vila Marcola", "Vila Santana do Cafezal", "Mangabeiras", "São Lucas", "Carmo", "Anchieta"] },
             { bpm: "22º BPM", cia: "128ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Alto Vera Cruz", "Paraíso", "Saudade", "Esplanada", "Conjunto Taquaril", "Taquaril", "Santa Efigênia", "Pompéia"] },
             // 5º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "5º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Coracao Eucaristico", "Coração Eucarístico", "Dom Bosco", "Dom Cabral", "João Pinheiro", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Padre Eustáquio", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre", "Oeste", "Conjunto Califórnia"] },
+            { bpm: "5º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre", "Oeste", "Conjunto Califórnia"] },
             // 1º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "1º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Carlos Prates", "Floresta", "Boa Viagem", "Lagoinha"] },
+            { bpm: "1º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Floresta", "Boa Viagem"] },
             // 16º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "16º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Santa Tereza", "Horto", "Horto Florestal", "Sagrada Família", "Cidade Nova", "Silveira", "Nova Floresta", "União", "Bairro da Graça", "Colégio Batista", "Renascença", "São Geraldo", "Boa Vista", "Casa Branca", "Santa Inês"] },
-            // 34º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "34º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Caiçara", "Caiçaras", "Alípio de Melo", "Castelo", "Ouro Preto", "Paquetá", "São José", "Pampulha", "São Luiz", "Bandeirantes", "Santa Amélia", "Santa Branca", "Itapoã", "Jardim Atlântico", "Serrano", "Glória", "Coqueiros", "Pindorama"] },
+            // 34º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
+            { bpm: "34º BPM", cia: "8ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Glória", "Gloria", "Pindorama", "Alípio de Melo", "Alipio de Melo", "São José", "Sao Jose", "São Salvador", "Sao Salvador", "Castelo", "Serrano", "Tijuca", "Sarandi"] },
+            { bpm: "34º BPM", cia: "9ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Carlos Prates", "Coração Eucarístico", "Coracao Eucaristico", "Caiçara", "Caiçaras", "Caicara", "Caicaras", "Padre Eustáquio", "Padre Eustaquio", "João Pinheiro", "Joao Pinheiro", "Jardim Montanhês", "Jardim Montanhes", "Praça São Vicente", "Praca Sao Vicente", "Praça Geraldo Torres", "Praca Geraldo Torres", "Três Pontas", "Tres Pontas", "Dom Cabral"] },
+            { bpm: "34º BPM", cia: "17ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Santa Terezinha", "Ouro Preto", "Bandeirantes", "Pampulha", "São Luiz", "Sao Luiz", "São Luís", "Sao Luis", "Julita Nogueira Soares", "Conceição do Mato Dentro", "Conceicao do Mato Dentro", "Confisco", "Paquetá", "Paqueta", "Jardim Alvorada", "São Francisco", "Sao Francisco", "Mineirão", "Mineirao", "Parque Ecológico", "Parque Ecologico", "Aeroporto", "Engenho Nogueira", "Braúnas", "Braunas", "Garças", "Garcas", "Trevo"] },
+            { bpm: "34º BPM", cia: "21ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Pedreira Prado Lopes", "PPL", "Pedreira Prado Lopes (PPL)", "Ermelinda", "Aparecida", "Lagoinha", "Pinheiros", "Vila dos Pinheiros", "Sumaré", "Sumare", "Sunare", "Santo André", "Santo Andre", "Bonfim", "Bom Jesus", "Pedro II", "Nova Esperança", "Nova Esperanca", "São Cristóvão", "Sao Cristovao", "Indaiá", "Indaia"] },
             // 41º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "41º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Barreiro", "Barreiro de Baixo", "Barreiro de Cima", "Cardoso", "Diamante", "Milionários", "Lindéia", "Tirol", "Teixeira Dias", "Vila Pinho", "Vale do Jatobá", "Bonsucesso", "Olaria", "Santa Helena"] },
             // 13º BPM (Belo Horizonte - 1ª RPM)
@@ -1653,23 +1656,34 @@
         };
 
 
-        function switch18Tab(subId) {
-            document.querySelectorAll('.sub18-content').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.nav-18-tab').forEach(el => {
-                el.className = 'nav-18-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-400 border border-pmmg-border hover:text-gray-200 font-medium flex items-center gap-1.5';
+        function switchBattalionTab(unitNum, subId) {
+            const num = String(unitNum || '18');
+            document.querySelectorAll(`.sub${num}-content`).forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll(`.nav-${num}-tab`).forEach(el => {
+                el.className = `nav-${num}-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-400 border border-pmmg-border hover:text-gray-200 font-medium flex items-center gap-1.5`;
             });
 
-            const targetSub = document.getElementById(`sub18-${subId}`);
+            const targetSub = document.getElementById(`sub${num}-${subId}`);
             if (targetSub) targetSub.classList.remove('hidden');
 
-            const activeTab = document.getElementById(`tab-18-${subId}`);
+            const activeTab = document.getElementById(`tab-${num}-${subId}`);
             if (activeTab) {
-                activeTab.className = 'nav-18-tab px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-1.5';
+                activeTab.className = `nav-${num}-tab px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-1.5`;
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
+        window.switchBattalionTab = switchBattalionTab;
+        function switch18Tab(subId) { switchBattalionTab('18', subId); }
+        function switch34Tab(subId) { switchBattalionTab('34', subId); }
+        window.switch18Tab = switch18Tab;
+        window.switch34Tab = switch34Tab;
 
         function openBattalionPlaceholder(name, region, address) {
+            const targetNorm = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (targetNorm === '18bpm' || targetNorm === '34bpm') {
+                if (typeof window.showView === 'function') window.showView(targetNorm);
+                return;
+            }
             document.getElementById('skeletonTitle').textContent = name;
             document.getElementById('skeletonSubtitle').textContent = `${region} • Sede: ${address}`;
             document.getElementById('skeletonDesc').textContent = `Unidade pertencente à PMMG (${region}). Utilizará o esqueleto padrão com as teclas navegáveis primárias do 18º BPM.`;
@@ -1680,24 +1694,28 @@
             if (activeName) activeName.textContent = name;
         }
 
+        const azFoldUnitSearch = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-        function filter18BpmContent() {
-            const query = document.getElementById('internalSearch18').value.toLowerCase().trim();
-            const clearBtn = document.getElementById('clear18SearchBtn');
-            const stats = document.getElementById('internal18Stats');
-            const statsText = document.getElementById('internal18StatsText');
+        function filterBattalionContent(unitNum) {
+            const num = String(unitNum || '18');
+            const inp = document.getElementById(`internalSearch${num}`);
+            const clearBtn = document.getElementById(`clear${num}SearchBtn`);
+            const stats = document.getElementById(`internal${num}Stats`);
+            const statsText = document.getElementById(`internal${num}StatsText`);
+            if (!inp) return;
 
-            if (query.length >0) {
-                clearBtn.classList.remove('hidden');
-                document.querySelectorAll('.sub18-content').forEach(el =>el.classList.remove('hidden'));
+            const query = azFoldUnitSearch(inp.value.trim());
+            if (query.length > 0) {
+                if (clearBtn) clearBtn.classList.remove('hidden');
+                document.querySelectorAll(`.sub${num}-content`).forEach(el => el.classList.remove('hidden'));
 
-                const cards = document.querySelectorAll('#view-18bpm .bg-pmmg-card');
+                const cards = document.querySelectorAll(`#view-${num}bpm .bg-pmmg-card`);
                 let count = 0;
 
                 cards.forEach(card => {
                     let text = card.dataset.azSearchText;
                     if (!text) {
-                        text = (card.textContent || '').toLowerCase();
+                        text = azFoldUnitSearch(card.textContent || '');
                         card.dataset.azSearchText = text;
                     }
                     if (text.includes(query)) {
@@ -1712,14 +1730,20 @@
                     }
                 });
 
-                stats.classList.remove('hidden');
-                statsText.textContent = `${count} item(ns) encontrado(s)`;
+                if (stats) stats.classList.remove('hidden');
+                if (statsText) statsText.textContent = `${count} item(ns) encontrado(s)`;
             } else {
-                clear18Search();
+                clearBattalionSearch(num);
             }
         }
+        window.filterBattalionContent = filterBattalionContent;
+        function filter18BpmContent() { filterBattalionContent('18'); }
+        function filter34BpmContent() { filterBattalionContent('34'); }
+        window.filter18BpmContent = filter18BpmContent;
+        window.filter34BpmContent = filter34BpmContent;
 
-        window.toggle18CiaAccordion = function(ciaKey) {
+        function toggleBattalionCiaAccordion(unitNum, ciaKey) {
+            const num = String(unitNum || '18');
             const body = document.getElementById('ciaBody-' + ciaKey);
             const hdr = document.getElementById('ciaHdr-' + ciaKey);
             const ico = document.getElementById('icoCia-' + ciaKey);
@@ -1727,14 +1751,15 @@
             const willOpen = body.classList.contains('hidden');
             try {
                 const s = typeof getAzimuteUiSettings === 'function' ? getAzimuteUiSettings() : null;
+                const scopeSel = `#sub${num}-cias`;
                 if (willOpen && (!s || s.autoCloseBoxes !== false)) {
-                    document.querySelectorAll('#sub18-cias .az-cia-acc-body').forEach(el => {
+                    document.querySelectorAll(`${scopeSel} .az-cia-acc-body`).forEach(el => {
                         if (el !== body) el.classList.add('hidden');
                     });
-                    document.querySelectorAll('#sub18-cias [id^="ciaHdr-"]').forEach(el => {
+                    document.querySelectorAll(`${scopeSel} [id^="ciaHdr-"]`).forEach(el => {
                         if (el !== hdr) el.setAttribute('aria-expanded', 'false');
                     });
-                    document.querySelectorAll('#sub18-cias [id^="icoCia-"]').forEach(el => {
+                    document.querySelectorAll(`${scopeSel} [id^="icoCia-"]`).forEach(el => {
                         if (el !== ico) el.style.transform = 'rotate(0deg)';
                     });
                 }
@@ -1743,7 +1768,9 @@
             if (hdr) hdr.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
             if (ico) ico.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
             if (typeof lucide !== 'undefined') lucide.createIcons();
-        };
+        }
+        window.toggle18CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('18', ciaKey); };
+        window.toggle34CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('34', ciaKey); };
 
         window.toggleDrawerCiaAccordion = function(drawerId) {
             const body = document.getElementById('drawerCiaBody-' + drawerId);
@@ -1838,16 +1865,25 @@
             }
         };
 
-        function clear18Search() {
-            document.getElementById('internalSearch18').value = '';
-            document.getElementById('clear18SearchBtn').classList.add('hidden');
-            document.getElementById('internal18Stats').classList.add('hidden');
-            document.querySelectorAll('#view-18bpm .bg-pmmg-card').forEach(card => card.classList.remove('hidden'));
-            document.querySelectorAll('#sub18-cias .az-cia-acc-body').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('#sub18-cias [id^="ciaHdr-"]').forEach(el => el.setAttribute('aria-expanded', 'false'));
-            document.querySelectorAll('#sub18-cias [id^="icoCia-"]').forEach(el => el.style.transform = 'rotate(0deg)');
-            switch18Tab('cias');
+        function clearBattalionSearch(unitNum) {
+            const num = String(unitNum || '18');
+            const inp = document.getElementById(`internalSearch${num}`);
+            const clearBtn = document.getElementById(`clear${num}SearchBtn`);
+            const stats = document.getElementById(`internal${num}Stats`);
+            if (inp) inp.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            if (stats) stats.classList.add('hidden');
+            document.querySelectorAll(`#view-${num}bpm .bg-pmmg-card`).forEach(card => card.classList.remove('hidden'));
+            document.querySelectorAll(`#sub${num}-cias .az-cia-acc-body`).forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll(`#sub${num}-cias [id^="ciaHdr-"]`).forEach(el => el.setAttribute('aria-expanded', 'false'));
+            document.querySelectorAll(`#sub${num}-cias [id^="icoCia-"]`).forEach(el => el.style.transform = 'rotate(0deg)');
+            switchBattalionTab(num, 'cias');
         }
+        window.clearBattalionSearch = clearBattalionSearch;
+        function clear18Search() { clearBattalionSearch('18'); }
+        function clear34Search() { clearBattalionSearch('34'); }
+        window.clear18Search = clear18Search;
+        window.clear34Search = clear34Search;
 
 
         let AZIMUTE_DB = null;
@@ -2193,9 +2229,113 @@
                 ]
             },
             {
+                nome: "34º BPM",
+                cidade: "Belo Horizonte",
+                regiao: "1ª RPM • Noroeste / Pampulha",
+                rede_radio: "REDE: 1ª RPM / 34º BPM B",
+                endereco_sede: "Avenida Américo Vespúcio, 2391 - Caiçaras, Belo Horizonte - MG",
+                telefone_sou: "(31) 2123-1300 / (31) 2123-1325",
+                companhias: [
+                    {
+                        nome: "8ª Cia PM",
+                        setor: "Alípio de Melo / Castelo / Serrano / Glória / Pindorama",
+                        endereco: "Rua Leonil Prata, 221 - Alípio de Melo, Belo Horizonte - MG",
+                        telefone: "(31) 3476-4669",
+                        bairros: ["Glória", "Pindorama", "Alípio de Melo", "São José", "São Salvador", "Castelo", "Serrano", "Tijuca", "Sarandi"],
+                        vias: ["Av. Abílio Machado", "Av. Pres. Tancredo Neves", "Av. dos Engenheiros", "Av. Miguel Perrela", "Av. Heráclito Mourão de Miranda"]
+                    },
+                    {
+                        nome: "9ª Cia PM",
+                        setor: "Padre Eustáquio / Caiçaras / Coração Eucarístico / Carlos Prates",
+                        endereco: "Avenida Tereza Cristina, 3230 - Padre Eustáquio, Belo Horizonte - MG",
+                        telefone: "(31) 3477-6164 / (31) 3036-1200",
+                        bairros: ["Carlos Prates", "Coração Eucarístico", "Caiçaras", "Padre Eustáquio", "João Pinheiro", "Jardim Montanhês", "Praça São Vicente", "Praça Geraldo Torres", "Três Pontas", "Dom Cabral"],
+                        vias: ["Rua Padre Eustáquio", "Rua Pará de Minas", "Av. Dom José Gaspar", "Av. Eliseu Resende (Via Expressa)", "Av. Tereza Cristina", "Anel Rodoviário Celso Mello Azevedo"]
+                    },
+                    {
+                        nome: "17ª Cia PM",
+                        setor: "Ouro Preto / Pampulha / São Luiz / Bandeirantes / Mineirão",
+                        endereco: "Rua Jordânia, 313 - Ouro Preto, Belo Horizonte - MG",
+                        telefone: "(31) 3428-4628 / (31) 3498-4628",
+                        bairros: ["Santa Terezinha", "Ouro Preto", "Bandeirantes", "São Luiz", "Julita Nogueira Soares", "Conceição do Mato Dentro", "Confisco", "Paquetá", "Jardim Alvorada", "São Francisco", "Mineirão", "Parque Ecológico", "Aeroporto", "Engenho Nogueira", "Braúnas", "Garças", "Trevo"],
+                        vias: ["Av. Fleming", "Av. Otacílio Negrão de Lima", "Av. Coronel José Dias Bicalho", "Av. Antônio Abrahão Caram"]
+                    },
+                    {
+                        nome: "21ª Cia PM",
+                        setor: "Caiçaras / Lagoinha / Aparecida / Ermelinda / PPL",
+                        endereco: "Avenida Américo Vespúcio, 2391 - Caiçaras, Belo Horizonte - MG",
+                        telefone: "(31) 2411-3575 / (31) 3411-3575",
+                        bairros: ["Pedreira Prado Lopes (PPL)", "Ermelinda", "Aparecida", "Lagoinha", "Pinheiros", "Sumaré", "Sunare", "Santo André", "Bonfim", "Bom Jesus", "Pedro II", "Nova Esperança", "São Cristóvão", "Indaiá"],
+                        vias: ["Av. Pres. Carlos Luz (Catalão)", "Av. Dom Pedro II", "Av. Américo Vespúcio", "Av. Pres. Antônio Carlos"]
+                    },
+                    {
+                        nome: "2ª Cia Tático Móvel",
+                        setor: "Recobrimento Tático / Noroeste & Pampulha",
+                        endereco: "Avenida Américo Vespúcio, 2391 - Caiçaras, Belo Horizonte - MG",
+                        telefone: "(31) 2123-1326 / (31) 2123-1327",
+                        bairros: ["Caiçaras", "Toda área do 34º BPM", "Orla da Pampulha", "Complexo da Lagoinha"],
+                        vias: ["Anel Rodoviário", "Av. Pres. Antônio Carlos", "Av. Pres. Carlos Luz", "Via Expressa"]
+                    }
+                ],
+                apoio_abastecimento: [
+                    { nome: "Abastecimento na Sede • 34º BPM", endereco: "Av. Américo Vespúcio, 2391 - Caiçaras, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Americo+Vespucio+2391+Caicaras+Belo+Horizonte+MG" },
+                    { nome: "BSC Móvel 8ª Cia (Alípio de Melo / Castelo / Santa Terezinha)", endereco: "Av. Abílio Machado / Av. Miguel Perrela / Av. dos Engenheiros", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Abilio+Machado+Alipio+de+Melo+Belo+Horizonte+MG" },
+                    { nome: "BSC Móvel 9ª Cia (Padre Eustáquio / Coração Eucarístico)", endereco: "Praça Padre Eustáquio / PUC Minas (Av. Dom José Gaspar)", maps_url: "https://www.google.com/maps/search/?api=1&query=Praca+Padre+Eustaquio+Belo+Horizonte+MG" },
+                    { nome: "BSC Móvel 17ª Cia (Ouro Preto / Pampulha)", endereco: "Av. Fleming (Ouro Preto) / Av. Cel. José Dias Bicalho (Praça Dino Barbieri)", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Fleming+Ouro+Preto+Belo+Horizonte+MG" },
+                    { nome: "BSC Móvel 21ª Cia (Caiçara / Pedro II)", endereco: "Av. Pres. Carlos Luz (Shopping Del Rey) / Praça da Febem", maps_url: "https://www.google.com/maps/search/?api=1&query=Shopping+Del+Rey+Avenida+Presidente+Carlos+Luz+Belo+Horizonte+MG" }
+                ],
+                divisas: "5º BPM (Sul • Gameleira / Via Expressa) • 1º BPM (Sudeste • Contorno / Lagoinha) • 16º BPM (Leste • Av. Antônio Carlos) • 13º BPM (Nordeste • Planalto / Pampulha) • 49º BPM (Norte • Braúnas / Garças) • 18º BPM (Noroeste Contagem • Confisco / Sarandi) • 39º BPM (Sudoeste Contagem • Industrial)",
+                saude_delegacias: [
+                    { tipo: "Plantão 24h PCMG", nome: "DEPLAN 4 (CEFLAN IV) & Delegacia Regional Noroeste", endereco: "Av. João XXIII, 287 - Alípio de Melo, Belo Horizonte - MG", telefone: "(31) 3479-5300" },
+                    { tipo: "Delegacia Distrital", nome: "Delegacia de Polícia Civil da Pampulha", endereco: "Av. Otacílio Negrão de Lima, 640 - Pampulha, Belo Horizonte - MG", telefone: "Horário Comercial (8h30–18h)" },
+                    { tipo: "Delegacia Distrital", nome: "3ª Delegacia de Polícia Civil (Noroeste / Ouro Preto)", endereco: "Rua Jordânia, 313 - Ouro Preto, Belo Horizonte - MG", telefone: "Horário Comercial (8h30–18h)" },
+                    { tipo: "Delegacia Regional", nome: "Delegacia Regional de Venda Nova (Nova Sede São Luiz)", endereco: "Av. Expedicionário Benvindo Belém de Lima, 104 - São Luiz, BH", telefone: "Horário Comercial (8h30–18h)" },
+                    { tipo: "Saúde / Urgência", nome: "UPA Pampulha & Hospital Municipal Odilon Behrens", endereco: "Av. Santa Rosa, 120 - São Luiz / Rua Formiga, 50 - São Cristóvão", telefone: "192" }
+                ],
+                contatos: [
+                    { setor: "34º BPM — Recepção Geral", telefone: "(31) 2123-1300" },
+                    { setor: "SOU (Sala de Operações da Unidade)", telefone: "(31) 2123-1325" },
+                    { setor: "SOU — Fax", telefone: "(31) 2123-1310" },
+                    { setor: "Gabinete do Comandante (Gab Cmt)", telefone: "(31) 2123-1320" },
+                    { setor: "Subcomandante (EM / SubCmt)", telefone: "(31) 2123-1321" },
+                    { setor: "P/1 — NJD (Chefia)", telefone: "(31) 2123-1301" },
+                    { setor: "P/1 — NJD Auxiliar", telefone: "(31) 2123-1311" },
+                    { setor: "P/1 — Ajudância, Ensino e Treinamento", telefone: "(31) 2123-1331" },
+                    { setor: "P/1 — CEDMU", telefone: "(31) 2123-1324" },
+                    { setor: "P/1 — Análise de Processo", telefone: "(31) 2123-1336" },
+                    { setor: "P/2 — Inteligência", telefone: "(31) 2123-1302" },
+                    { setor: "P/2 — Auxiliar", telefone: "(31) 2123-1312" },
+                    { setor: "P/3 — Operações", telefone: "(31) 2123-1303" },
+                    { setor: "P/3 — Auxiliar", telefone: "(31) 2123-1313" },
+                    { setor: "P/4 / SADM (Logística e Administração)", telefone: "(31) 2123-1304" },
+                    { setor: "SOFI — Orçamento e Finanças", telefone: "(31) 2123-1314" },
+                    { setor: "P/5 — Comunicação Organizacional", telefone: "(31) 2123-1305" },
+                    { setor: "P/5 — Auxiliar", telefone: "(31) 2123-1315" },
+                    { setor: "Almoxarifado", telefone: "(31) 2123-1306" },
+                    { setor: "Almoxarifado — Auxiliar", telefone: "(31) 2123-1316" },
+                    { setor: "Seção de Manutenção e Transportes (S Mnt Trnp)", telefone: "(31) 2123-1307" },
+                    { setor: "Transportes — POC", telefone: "(31) 2123-1317" },
+                    { setor: "SAT", telefone: "(31) 2123-1309" },
+                    { setor: "SECT (Seção Técnica)", telefone: "(31) 2123-1322" },
+                    { setor: "SECT — Auxiliar", telefone: "(31) 2123-1323" },
+                    { setor: "SECT — Fechamento de Pasta Funcional", telefone: "(31) 2123-1319" },
+                    { setor: "PCS — Arquivo", telefone: "(31) 2123-1330" },
+                    { setor: "PCS — Informática / TIC", telefone: "(31) 2123-1332" },
+                    { setor: "REDS — 34º BPM", telefone: "(31) 2123-1344" },
+                    { setor: "Olho Vivo 34º BPM — Linhas 1 a 4", telefone: "(31) 2123-1337 / 1338 / 1339 / 1341" },
+                    { setor: "Manutenção Olho Vivo", telefone: "(31) 2123-1342" },
+                    { setor: "2ª Cia Tático Móvel (Sede / Intendências / Guarda)", telefone: "(31) 2123-1326 / 1327 / 1340 / 1328 / 1329" },
+                    { setor: "8ª Cia PM / 3º Pel (Alípio de Melo)", telefone: "(31) 3476-4669" },
+                    { setor: "9ª Cia PM (Padre Eustáquio / 3º Pel / Ramais)", telefone: "(31) 3477-6164 / (31) 3036-1200..1210" },
+                    { setor: "17ª Cia PM (Ouro Preto) / 23ª AISP", telefone: "(31) 3428-4628 / (31) 3498-4628" },
+                    { setor: "21ª Cia PM / 3º Pel (Caiçaras)", telefone: "(31) 2411-3575 / (31) 3411-3575" },
+                    { setor: "DEPLAN 4 (CEFLAN IV) — Plantão 24h", telefone: "(31) 3479-5300" }
+                ]
+            },
+            {
                 nome: "1º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 1º BPM",
                 endereco_sede: "Praça Floriano Peixoto, s/n - Santa Efigênia, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Central / 1º BPM", setor: "Centro / Savassi / Funcionários / Barro Preto", endereco: "Praça Floriano Peixoto, s/n - Santa Efigênia", telefone: "190", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Carlos Prates", "Floresta", "Boa Viagem", "Lagoinha"], vias: ["Av. Afonso Pena", "Av. Amazonas", "Av. do Contorno", "Av. Cristiano Machado", "Av. Bias Fortes"] }],
+                companhias: [{ nome: "Área Central / 1º BPM", setor: "Centro / Savassi / Funcionários / Barro Preto", endereco: "Praça Floriano Peixoto, s/n - Santa Efigênia", telefone: "190", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Floresta", "Boa Viagem"], vias: ["Av. Afonso Pena", "Av. Amazonas", "Av. do Contorno", "Av. Cristiano Machado", "Av. Bias Fortes"] }],
                 apoio_abastecimento: [{ nome: "Sede 1º BPM", endereco: "Praça Floriano Peixoto, s/n - Santa Efigênia, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Praca+Floriano+Peixoto+Santa+Efigenia+BH" }],
                 divisas: "5º BPM (Oeste) • 16º BPM (Leste) • 22º BPM (Centro-Sul) • 34º BPM (Noroeste)",
                 saude_delegacias: [{ tipo: "Saúde / Trauma", nome: "Hospital João XXIII", endereco: "Av. Prof. Alfredo Balena, 400 - Santa Efigênia", telefone: "(31) 3239-9200" }, { tipo: "Delegacia / CEFLAN", nome: "CEFLAN Centro / Barreiro", endereco: "Rua Tupis, 149 - Centro, BH", telefone: "197" }],
@@ -2204,7 +2344,7 @@
             {
                 nome: "5º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 5º BPM A",
                 endereco_sede: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Oeste / 5º BPM", setor: "Gameleira / Padre Eustáquio / Betânia / Arena MRV", endereco: "Avenida Amazonas, 6455 - Gameleira", telefone: "190", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Coração Eucarístico", "Dom Bosco", "Dom Cabral", "João Pinheiro", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Padre Eustáquio", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre"], vias: ["Av. Amazonas", "Via Expressa", "Anel Rodoviário", "Av. Tereza Cristina"] }],
+                companhias: [{ nome: "Área Oeste / 5º BPM", setor: "Gameleira / Califórnia / Betânia / Arena MRV", endereco: "Avenida Amazonas, 6455 - Gameleira", telefone: "190", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre"], vias: ["Av. Amazonas", "Via Expressa", "Anel Rodoviário", "Av. Tereza Cristina"] }],
                 apoio_abastecimento: [{ nome: "Complexo Gameleira / 5º BPM", endereco: "Av. Amazonas, 6455 - Gameleira, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6455+Gameleira+BH" }],
                 divisas: "1º BPM (Centro) • 22º BPM (Centro-Sul) • 34º BPM (Noroeste) • 41º BPM (Barreiro) • 39º BPM (Contagem)",
                 saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Oeste", endereco: "Av. Barão Homem de Melo, 1710 - Jardim América", telefone: "192" }, { tipo: "Delegacia / CEFLAN", nome: "CEFLAN Oeste / Barreiro", endereco: "Av. Amazonas, 6455 (Região Oeste)", telefone: "197" }],
@@ -2218,15 +2358,6 @@
                 divisas: "1º BPM (Centro) • 22º BPM (Centro-Sul) • 13º BPM (Norte) • 61º BPM (Sabará)",
                 saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Leste", endereco: "Av. dos Andradas, 7180 - Vera Cruz", telefone: "192" }],
                 contatos: [{ setor: "COPOM / 16º BPM", telefone: "190" }]
-            },
-            {
-                nome: "34º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 34º BPM B",
-                endereco_sede: "Avenida Américo Vespúcio, 2391 - Caiçara, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Noroeste / Pampulha", setor: "Caiçara / Castelo / Pampulha / Mineirão", endereco: "Av. Américo Vespúcio, 2391 - Caiçara", telefone: "190", bairros: ["Caiçara", "Alípio de Melo", "Castelo", "Ouro Preto", "Paquetá", "São José", "Pampulha", "São Luiz", "Bandeirantes", "Santa Amélia", "Santa Branca", "Itapoã", "Jardim Atlântico", "Serrano", "Glória", "Coqueiros", "Pindorama"], vias: ["Av. Antônio Carlos", "Av. Pedro II", "Av. Carlos Luz", "Av. Portugal", "Anel Rodoviário"] }],
-                apoio_abastecimento: [{ nome: "Sede 34º BPM", endereco: "Av. Américo Vespúcio, 2391 - Caiçara, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Americo+Vespucio+2391+Caicara+BH" }],
-                divisas: "1º BPM (Centro) • 5º BPM (Oeste) • 13º BPM (Norte) • 49º BPM (Venda Nova) • 18º BPM (Contagem)",
-                saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Pampulha / Odilon Behrens", endereco: "Av. Santa Rosa, 120 - São Luiz", telefone: "192" }],
-                contatos: [{ setor: "COPOM / 34º BPM", telefone: "190" }]
             },
             {
                 nome: "41º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 41º BPM",
@@ -2282,7 +2413,8 @@
             });
             try {
                 localStorage.removeItem('azimute_unified_units_cache_v1');
-                const cached = localStorage.getItem('azimute_unified_units_cache_v2');
+                localStorage.removeItem('azimute_unified_units_cache_v2');
+                const cached = localStorage.getItem('azimute_unified_units_cache_v3');
                 if (cached) {
                     const arr = JSON.parse(cached);
                     if (Array.isArray(arr)) arr.forEach(u => mergedUnits.set(u.nome.toLowerCase(), u));
@@ -2339,7 +2471,7 @@
                 updateOfflineProximityData(azimuteLastGeoLat, azimuteLastGeoLon, null);
             }
             try {
-                localStorage.setItem('azimute_unified_units_cache_v2', JSON.stringify(finalList));
+                localStorage.setItem('azimute_unified_units_cache_v3', JSON.stringify(finalList));
             } catch (e) {}
         }
 
@@ -2374,6 +2506,11 @@
         // Sobrescreve openBattalionPlaceholder para abrir qualquer Batalhão com seus dados reais
         const originalOpenPlaceholder = window.openBattalionPlaceholder;
         window.openBattalionPlaceholder = async function(unitName, city, address) {
+            const directNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (directNorm === '18bpm' || directNorm === '34bpm') {
+                if (typeof window.showView === 'function') window.showView(directNorm);
+                return;
+            }
             if (typeof window.azimuteLoadViewModule === 'function') {
                 try { await window.azimuteLoadViewModule('skeleton'); } catch (_) {}
             }

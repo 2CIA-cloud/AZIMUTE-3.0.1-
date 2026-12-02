@@ -2369,6 +2369,94 @@ assert(estadiosHtml.includes('btnMinOpenInteractiveMap'));
 const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 assert(!emojiRe.test(atalhosHtml) && !emojiRe.test(aphHtml), 'UI view modules must contain zero emojis');
 
+// 15) Padronizacao do 34o BPM no modelo do 18o BPM: links, dedup, zero ruido PDF e jurisdicao
+const view34Html = fs.readFileSync(path.join(wwwDir, 'data/views/34bpm-view.html'), 'utf8');
+const rpm1Html = fs.readFileSync(path.join(wwwDir, 'data/views/rpm1-view.html'), 'utf8');
+const pcSidebarHtml = fs.readFileSync(path.join(wwwDir, 'data/views/pc-sidebar.html'), 'utf8');
+const view18Html = fs.readFileSync(path.join(wwwDir, 'data/views/18bpm-view.html'), 'utf8');
+const swJsTxt = fs.readFileSync(path.join(wwwDir, 'sw.js'), 'utf8');
+const indexMainHtml = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
+
+assert(indexMainHtml.includes('id="view-34bpm"') && indexMainHtml.includes('data-lazy-view="1"'), 'index.html must mount lazy #view-34bpm');
+assert(swJsTxt.includes('./data/views/34bpm-view.html') && /azimute-app-shell-v7\.38/.test(swJsTxt), 'sw.js must precache 34bpm-view.html and bump cache version');
+assert(rpm1Html.includes('data-rpm1-bpm="34º BPM"') && rpm1Html.includes("showView('34bpm')"), 'rpm1 card for 34o BPM must open primary view 34bpm');
+assert(pcSidebarHtml.includes("showView('34bpm')") && pcSidebarHtml.includes('34º BPM'), 'PC sidebar must link 34o BPM directly to 34bpm');
+assert(view18Html.includes('(31) 2123-1300') && !view18Html.includes('3307-0500'), '18bpm-view 34o BPM Sede reference must use official (31) 2123-1300');
+assert(!emojiRe.test(view34Html), '34bpm-view.html must contain zero emojis');
+
+['tab-34-cias', 'tab-34-apoio', 'tab-34-divisas', 'tab-34-orgaos', 'tab-34-contatos', 'tab-34-rascunho'].forEach(tid => {
+  assert(view34Html.includes(`id="${tid}"`), `34bpm-view.html missing tab ${tid}`);
+});
+['ciaBody-34-8', 'ciaBody-34-9', 'ciaBody-34-17', 'ciaBody-34-21', 'ciaBody-34-2tm'].forEach(bid => {
+  const re = new RegExp(`id="${bid}"[^>]*class="[^"]*hidden`);
+  assert(re.test(view34Html), `Accordion ${bid} must start closed (hidden)`);
+});
+
+const pdfNoiseRe = /(?:4,8 km|1,9 km|5,6 km|7,1 km|6,4 km|3,4 km|2,8 km|4,7 km|1,0 km|Você gostaria|Rich media|21\/09\/2017|04\/09\/2015|12\/03\/2015|06\/11\/2017|11\/08\/2016|22\/09\/2015|21\/06\/2018|28\/11\/2023|PINEHIRO|Polícia Estadual|Departamento de polícia|Repartição pública|Aberto\s*·|Fechado\s*·|Trajeto)/i;
+assert(!pdfNoiseRe.test(view34Html), '34bpm-view.html must strip stray PDF distances, chat prompts, and dates');
+
+const all34Hrefs = [...view34Html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+assert(all34Hrefs.length >= 100, '34bpm-view.html must include tel and Google Maps links matching 18o BPM');
+for (const href of all34Hrefs) {
+  if (href.startsWith('tel:')) {
+    assert(/^tel:\d{3,12}$/.test(href), 'Invalid tel scheme link: ' + href);
+  } else {
+    const u = new URL(href);
+    assert.strictEqual(u.hostname, 'www.google.com', 'Invalid external Maps hostname: ' + href);
+    assert(Boolean(u.searchParams.get('query')), 'Missing Maps query param: ' + href);
+  }
+}
+
+const contatos34Sec = view34Html.slice(view34Html.indexOf('id="sub34-contatos"'), view34Html.indexOf('id="sub34-rascunho"'));
+const contatos34Tels = [...contatos34Sec.matchAll(/tel:(\d+)/g)].map(m => m[1]);
+assert.strictEqual(contatos34Tels.length, new Set(contatos34Tels).size, 'Contatos table in 34bpm-view must have zero duplicate telephone numbers');
+
+let nexoViewOpened = '';
+const prevShowView = sandbox.showView;
+sandbox.showView = (v) => { nexoViewOpened = v; };
+const nexo34Voice = await sandbox.AzNexoOrchestrator.interpretAndExecute('abrir 34 bpm');
+sandbox.showView = prevShowView;
+assert.strictEqual(nexo34Voice.intent, 'ui_nav');
+assert.strictEqual(nexoViewOpened, '34bpm', 'Voice command "abrir 34 bpm" must route to 34bpm');
+
+const tuStore = {};
+const tuSandbox = vm.createContext({
+  window: null,
+  document: { querySelectorAll: () => [], getElementById: () => null, addEventListener: () => {} },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  dispatchEvent: () => true,
+  navigator: { onLine: true, geolocation: null },
+  localStorage: {
+    getItem: k => Object.prototype.hasOwnProperty.call(tuStore, k) ? tuStore[k] : null,
+    setItem: (k, v) => { tuStore[k] = String(v); },
+    removeItem: k => { delete tuStore[k]; }
+  },
+  fetch: async () => ({ ok: false }),
+  AzContracts: sandbox.AzContracts,
+  setTimeout, clearTimeout, console
+});
+tuSandbox.window = tuSandbox;
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/territory-units.js'), 'utf8'), tuSandbox, { filename: 'www/js/modules/territory-units.js' });
+await new Promise(r => setTimeout(r, 20));
+const tuDb = vm.runInContext('AZIMUTE_DB', tuSandbox);
+const full34Unit = tuDb.all.find(u => u.nome === '34º BPM');
+assert(full34Unit && full34Unit.isSummaryOnly === false && full34Unit.companhias.length === 5, 'AZIMUTE_DB 34o BPM must have full 5 companhias and isSummaryOnly=false');
+const dupUnitTels = full34Unit.contatos.reduce((m, c) => {
+  const k = String(c.telefone || '').trim();
+  if (k) m[k] = (m[k] || 0) + 1;
+  return m;
+}, {});
+assert(Object.values(dupUnitTels).every(v => v === 1), '34o BPM AZIMUTE_DB contatos must have zero duplicates');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Alípio de Melo', 'Belo Horizonte').cia, '8ª Cia');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Padre Eustáquio', 'Belo Horizonte').cia, '9ª Cia');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('João Pinheiro', 'Belo Horizonte').cia, '9ª Cia');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Ouro Preto', 'Belo Horizonte').cia, '17ª Cia');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Pedreira Prado Lopes', 'Belo Horizonte').cia, '21ª Cia');
+const keep22Prado = tuSandbox.resolveTerritorialJurisdiction('Prado', 'Belo Horizonte');
+assert.strictEqual(keep22Prado.battalion, '22º BPM');
+assert.strictEqual(keep22Prado.cia, '125ª Cia');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2397,5 +2485,6 @@ console.log(JSON.stringify({
   nexoVoiceControllerUnit: 'PASS',
   nexoVoiceEngineAndOfflineAiUnit: 'PASS',
   auditoriaCampoAndImeiUnit: 'PASS',
+  bpm34StandardizationUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

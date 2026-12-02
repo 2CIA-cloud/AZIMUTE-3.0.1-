@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.37';
+const CACHE_NAME = 'azimute-app-shell-v7.38';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -29,6 +29,7 @@ const ASSETS = [
   './data/views/especializadas-view.html',
   './data/views/skeleton-view.html',
   './data/views/18bpm-view.html',
+  './data/views/34bpm-view.html',
   './data/views/configuracoes-view.html',
   './data/views/qcode-modal.html',
   './data/views/pc-sidebar.html',

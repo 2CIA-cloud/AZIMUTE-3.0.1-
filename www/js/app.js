@@ -69,6 +69,7 @@
             especializadas: './data/views/especializadas-view.html',
             skeleton: './data/views/skeleton-view.html',
             '18bpm': './data/views/18bpm-view.html',
+            '34bpm': './data/views/34bpm-view.html',
             configuracoes: './data/views/configuracoes-view.html'
         };
         const AZIMUTE_LAZY_FRAGMENT_URLS = {
@@ -88,9 +89,13 @@
                             window.azimuteLoadViewModule(v).catch(() => {});
                         });
                     }
-                } else if (viewId === '18bpm') {
-                    if (document.getElementById('notepad18') && typeof loadNotepadContent === 'function') loadNotepadContent();
-                    if (typeof switch18Tab === 'function') switch18Tab('cias');
+                } else if (viewId === '18bpm' || viewId === '34bpm') {
+                    const unitNum = viewId === '34bpm' ? '34' : '18';
+                    if (document.getElementById(`notepad${unitNum}`) && typeof window.azLoadUnitNotepad === 'function') {
+                        window.azLoadUnitNotepad(unitNum);
+                    }
+                    if (unitNum === '34' && typeof switch34Tab === 'function') switch34Tab('cias');
+                    else if (unitNum === '18' && typeof switch18Tab === 'function') switch18Tab('cias');
                 } else if (viewId === 'rpm1') {
                     if (typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
                 } else if (viewId === 'atalhos') {
@@ -188,7 +193,7 @@
             if (window._azSearchViewsWarmed) return Promise.resolve();
             window._azSearchViewsWarmed = true;
             return Promise.all(
-                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm'].map(v =>
+                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm', '34bpm'].map(v =>
                     window.azimuteLoadViewModule(v).catch(() => {})
                 )
             );
@@ -2828,14 +2833,14 @@
                         await window.AzIdb.clearAll();
                     }
                     try {
-                        ['azimute_unified_units_cache_v1', 'azimute_unified_units_cache_v2', 'azimute_unidades_1rpm_v1', 'azimute_last_valid_qth', 'azimute_base_qth_v1'].forEach(k => localStorage.removeItem(k));
+                        ['azimute_unified_units_cache_v1', 'azimute_unified_units_cache_v2', 'azimute_unified_units_cache_v3', 'azimute_unidades_1rpm_v1', 'azimute_last_valid_qth', 'azimute_base_qth_v1'].forEach(k => localStorage.removeItem(k));
                     } catch (_) {}
                     setStatus('Base offline QTH e shards IndexedDB limpos.');
                 } else if (scope === 'tactical_state') {
                     const keysToRemove = [
                         'az_geo_pins_v1', 'az_tac_saved_pins_v1', 'az_tac_terrain_traces_v1',
                         'az_tac_passive_pegadas_v1', 'az_recon_qmarks_v1', 'az_recon_reports_v1',
-                        'azimute_project_ideas', 'azimute_rpas_preflight_checklist', 'pmmg_18bpm_notepad'
+                        'azimute_project_ideas', 'azimute_rpas_preflight_checklist', 'pmmg_18bpm_notepad', 'pmmg_34bpm_notepad'
                     ];
                     try {
                         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -3576,7 +3581,7 @@
                     searchContainer.style.setProperty('display', 'none', 'important');
                 }
             }
-            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', 'gps', 'configuracoes'];
+            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', '34bpm', 'gps', 'configuracoes'];
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) {
@@ -3684,6 +3689,7 @@
                     }
                     if (window.azimuteCurrentViewId !== viewId) return;
                     if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
+                    else if (viewId === '34bpm' && typeof switch34Tab === 'function') switch34Tab('cias');
                     else if (viewId === 'rpm1' && typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
                     else if (viewId === 'estadios' && typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
                 }).catch(() => {});
@@ -3731,7 +3737,7 @@
             }
 
             const footerHasEstadiosBtn = Boolean(document.getElementById('bnav-estadios') && !document.getElementById('bnav-estadios').classList.contains('hidden'));
-            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
+            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
 
             // Atualiza o Menu Global Inferior de Abas (Início, Unid., Mapa, NEXO, APH, Funções, Ajustes [+ Estád. opcional])
             ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
@@ -3758,7 +3764,11 @@
                 if (viewId === '18bpm') {
                     if (activeBadge) activeBadge.classList.remove('hidden');
                     if (activeName) activeName.textContent = '18º BPM (Contagem)';
-                    switch18Tab('cias');
+                    if (typeof switch18Tab === 'function') switch18Tab('cias');
+                } else if (viewId === '34bpm') {
+                    if (activeBadge) activeBadge.classList.remove('hidden');
+                    if (activeName) activeName.textContent = '34º BPM (Noroeste / Pampulha)';
+                    if (typeof switch34Tab === 'function') switch34Tab('cias');
                 } else {
                     if (activeBadge) activeBadge.classList.add('hidden');
                 }
@@ -3833,7 +3843,7 @@
                     : 'flex items-center rounded-xl bg-pmmg-dark border border-pmmg-border overflow-hidden transition-all';
             }
             if (subRpm1) {
-                subRpm1.className = (viewId === 'rpm1')
+                subRpm1.className = (viewId === 'rpm1' || viewId === '34bpm')
                     ? 'flex-1 px-2.5 py-2 text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 truncate'
                     : 'flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate';
             }
@@ -3951,7 +3961,7 @@
                 return true;
             }
             if (azimuteCurrentViewId && azimuteCurrentViewId !== 'home') {
-                const unitSub = ['rpm1', 'rpm2', 'rpm3', 'especializadas', '18bpm'].includes(azimuteCurrentViewId);
+                const unitSub = ['rpm1', 'rpm2', 'rpm3', 'especializadas', '18bpm', '34bpm'].includes(azimuteCurrentViewId);
                 window._azPopNavigating = true;
                 try {
                     showView(unitSub ? 'regioes' : 'home');
@@ -4334,87 +4344,96 @@
                 });
             });
 
-            // 3. VARREDURA DINÂMICA DE COMPANHIAS DO 18º BPM (RUAS, BAIRROS, SEDES, ZQC, BASES)
-            document.querySelectorAll('#sub18-cias .bg-pmmg-card').forEach(cardEl => {
-                const headingEl = cardEl.querySelector('h3, h4');
-                const subEl = cardEl.querySelector('p');
-                const title = headingEl ? headingEl.innerText.trim() : 'Companhia 18º BPM';
-                const subtitle = subEl ? subEl.innerText.trim() : '';
-
-                // Extrai todos os bairros e ruas clicáveis dentro do cartão da Cia
-                const clickableItems = Array.from(cardEl.querySelectorAll('a')).map(a =>a.innerText.trim()).filter(Boolean);
-                const fullCardText = cardEl.innerText.replace(/\s+/g, ' ').trim();
-
-                index.push({
-                    title: `${title}${subtitle ? ' — ' + subtitle : ''}`,
-                    category: '18º BPM • Companhias e Patrulhamento',
-                    badgeColor: 'bg-pmmg-khakiBadge text-pmmg-khaki border-pmmg-khaki/40',
-                    keywords: `${fullCardText} ${clickableItems.join(' ')} cia patrulhamento bairro rua avenida`,
-                    snippet: subtitle || fullCardText.slice(0, 120),
-                    clickablePlaces: clickableItems,
-                    element: cardEl,
-                    execute: (rawQuery) => {
-                        showView('18bpm');
-                        switch18Tab('cias');
-                        highlightAndScrollTo(cardEl, rawQuery);
-                    }
-                });
-            });
-
-            // 4. VARREDURA DINÂMICA DE ABASTECIMENTO, APOIO, DIVISAS, CERCO E ÓRGÃOS DO 18º BPM
-            const sub18Configs = [
-                { id: 'apoio', label: '18º BPM • Apoio & Abastecimento', extraKeys: 'abastecimento gasolina combustivel diesel posto apoio base bsc' },
-                { id: 'divisas', label: '18º BPM • Divisas & Cerco Bloqueio', extraKeys: 'divisa cerco bloqueio fuga limite' },
-                { id: 'orgaos', label: '18º BPM • Saúde, Delegacias & Órgãos', extraKeys: 'saude hospital upa delegacia policia civil bombeiros cemig copasa samu transcon prefeitura conselho tutelar' }
+            // 3, 4 e 5. VARREDURA DINÂMICA UNIFICADA DAS UNIDADES PRIMÁRIAS COMPLETAS (18º BPM E 34º BPM)
+            const fullUnitSearchConfigs = [
+                { num: '18', view: '18bpm', label: '18º BPM', switchFn: () => typeof switch18Tab === 'function' ? switch18Tab : null },
+                { num: '34', view: '34bpm', label: '34º BPM', switchFn: () => typeof switch34Tab === 'function' ? switch34Tab : null }
+            ];
+            const subUnitTabConfigs = [
+                { id: 'apoio', suffix: 'Apoio & Abastecimento', extraKeys: 'abastecimento gasolina combustivel diesel posto apoio base bsc' },
+                { id: 'divisas', suffix: 'Divisas & Cerco Bloqueio', extraKeys: 'divisa cerco bloqueio fuga limite' },
+                { id: 'orgaos', suffix: 'Saúde, Delegacias & Órgãos', extraKeys: 'saude hospital upa delegacia policia civil bombeiros cemig copasa samu transcon prefeitura conselho tutelar' }
             ];
 
-            sub18Configs.forEach(cfg => {
-                const container = document.getElementById(`sub18-${cfg.id}`);
-                if (!container) return;
-                container.querySelectorAll('.bg-pmmg-card, .bg-pmmg-dark').forEach(itemEl => {
-                    // Evita duplicar sub-blocos muito pequenos se não tiverem título próprio
-                    const heading = itemEl.querySelector('h4, h5, strong');
-                    if (!heading) return;
-                    const title = heading.innerText.trim();
-                    if (title.length < 3) return;
-                    const fullText = itemEl.innerText.replace(/\s+/g, ' ').trim();
+            fullUnitSearchConfigs.forEach(unitCfg => {
+                const openTab = (tabId) => {
+                    const fn = unitCfg.switchFn();
+                    if (fn) fn(tabId);
+                };
+
+                // Companhias (Ruas, Bairros, Sedes, ZQC, Bases)
+                document.querySelectorAll(`#sub${unitCfg.num}-cias .bg-pmmg-card`).forEach(cardEl => {
+                    const headingEl = cardEl.querySelector('h3, h4');
+                    const subEl = cardEl.querySelector('p');
+                    const title = headingEl ? headingEl.innerText.trim() : `Companhia ${unitCfg.label}`;
+                    const subtitle = subEl ? subEl.innerText.trim() : '';
+                    const clickableItems = Array.from(cardEl.querySelectorAll('a')).map(a => a.innerText.trim()).filter(Boolean);
+                    const fullCardText = cardEl.innerText.replace(/\s+/g, ' ').trim();
 
                     index.push({
-                        title: title,
-                        category: cfg.label,
-                        badgeColor: 'bg-pmmg-dark text-pmmg-khaki border-pmmg-border',
-                        keywords: `${fullText} ${cfg.extraKeys}`,
-                        snippet: fullText.replace(title, '').trim().slice(0, 130),
-                        element: itemEl,
+                        title: `${title}${subtitle ? ' — ' + subtitle : ''}`,
+                        category: `${unitCfg.label} • Companhias e Patrulhamento`,
+                        badgeColor: 'bg-pmmg-khakiBadge text-pmmg-khaki border-pmmg-khaki/40',
+                        keywords: `${fullCardText} ${clickableItems.join(' ')} ${unitCfg.label} cia patrulhamento bairro rua avenida`,
+                        snippet: subtitle || fullCardText.slice(0, 120),
+                        clickablePlaces: clickableItems,
+                        element: cardEl,
                         execute: (rawQuery) => {
-                            showView('18bpm');
-                            switch18Tab(cfg.id);
-                            highlightAndScrollTo(itemEl, rawQuery);
+                            showView(unitCfg.view);
+                            openTab('cias');
+                            highlightAndScrollTo(cardEl, rawQuery);
                         }
                     });
                 });
-            });
 
-            // 5. VARREDURA DINÂMICA DA TABELA DE CONTATOS / RAMAIS DO 18º BPM (#sub18-contatos)
-            document.querySelectorAll('#sub18-contatos tbody tr').forEach(rowEl => {
-                const cells = rowEl.querySelectorAll('td');
-                if (cells.length >= 2) {
-                    const localName = cells[0].innerText.trim();
-                    const phoneNum = cells[1].innerText.trim();
-                    index.push({
-                        title: `${localName} — ${phoneNum}`,
-                        category: '18º BPM • Contatos & Ramais',
-                        badgeColor: 'bg-pmmg-dark text-gray-300 border-pmmg-border',
-                        keywords: `${localName} ${phoneNum} telefone ramal contato ligar sou p2 p3 sadm`,
-                        snippet: `Telefone / Ramal direto: ${phoneNum}`,
-                        element: rowEl,
-                        execute: () => {
-                            showView('18bpm');
-                            switch18Tab('contatos');
-                            highlightAndScrollTo(rowEl);
-                        }
+                // Apoio, Divisas & Órgãos
+                subUnitTabConfigs.forEach(cfg => {
+                    const container = document.getElementById(`sub${unitCfg.num}-${cfg.id}`);
+                    if (!container) return;
+                    container.querySelectorAll('.bg-pmmg-card, .bg-pmmg-dark').forEach(itemEl => {
+                        const heading = itemEl.querySelector('h4, h5, strong');
+                        if (!heading) return;
+                        const title = heading.innerText.trim();
+                        if (title.length < 3) return;
+                        const fullText = itemEl.innerText.replace(/\s+/g, ' ').trim();
+
+                        index.push({
+                            title: title,
+                            category: `${unitCfg.label} • ${cfg.suffix}`,
+                            badgeColor: 'bg-pmmg-dark text-pmmg-khaki border-pmmg-border',
+                            keywords: `${fullText} ${unitCfg.label} ${cfg.extraKeys}`,
+                            snippet: fullText.replace(title, '').trim().slice(0, 130),
+                            element: itemEl,
+                            execute: (rawQuery) => {
+                                showView(unitCfg.view);
+                                openTab(cfg.id);
+                                highlightAndScrollTo(itemEl, rawQuery);
+                            }
+                        });
                     });
-                }
+                });
+
+                // Tabela de Contatos & Ramais
+                document.querySelectorAll(`#sub${unitCfg.num}-contatos tbody tr`).forEach(rowEl => {
+                    const cells = rowEl.querySelectorAll('td');
+                    if (cells.length >= 2) {
+                        const localName = cells[0].innerText.trim();
+                        const phoneNum = cells[1].innerText.trim();
+                        index.push({
+                            title: `${localName} — ${phoneNum}`,
+                            category: `${unitCfg.label} • Contatos & Ramais`,
+                            badgeColor: 'bg-pmmg-dark text-gray-300 border-pmmg-border',
+                            keywords: `${localName} ${phoneNum} ${unitCfg.label} telefone ramal contato ligar sou p2 p3 sadm`,
+                            snippet: `Telefone / Ramal direto: ${phoneNum}`,
+                            element: rowEl,
+                            execute: () => {
+                                showView(unitCfg.view);
+                                openTab('contatos');
+                                highlightAndScrollTo(rowEl);
+                            }
+                        });
+                    }
+                });
             });
 
             // 6. VARREDURA DINÂMICA DE UNIDADES ESPECIALIZADAS (#view-especializadas)
@@ -4511,6 +4530,8 @@
                     execute: () => {
                         if (title.includes('18º BPM')) {
                             showView('18bpm');
+                        } else if (title.includes('34º BPM')) {
+                            showView('34bpm');
                         } else {
                             showView(isRpm1 ? 'rpm1' : 'rpm2');
                             highlightAndScrollTo(cardEl);
@@ -4595,10 +4616,20 @@
         const debouncedSyncUnitsSearchWithGlobal = azimuteDebounce((val, localDropId) => {
             window.syncUnitsSearchWithGlobal(val, localDropId);
         }, 180);
-        const debouncedFilter18AndSync = azimuteDebounce((val) => {
-            filter18BpmContent();
-            window.syncUnitsSearchWithGlobal(val, 'internal18GlobalDropdown');
-        }, 180);
+        function makeUnitFilterAndSync(unitNum) {
+            return azimuteDebounce((val) => {
+                if (typeof window.filterBattalionContent === 'function') {
+                    window.filterBattalionContent(unitNum);
+                } else if (unitNum === '18' && typeof filter18BpmContent === 'function') {
+                    filter18BpmContent();
+                } else if (unitNum === '34' && typeof filter34BpmContent === 'function') {
+                    filter34BpmContent();
+                }
+                window.syncUnitsSearchWithGlobal(val, `internal${unitNum}GlobalDropdown`);
+            }, 180);
+        }
+        const debouncedFilter18AndSync = makeUnitFilterAndSync('18');
+        const debouncedFilter34AndSync = makeUnitFilterAndSync('34');
 
         function handleGlobalSearch() {
             if (typeof window.azimuteWarmSearchViews === 'function' && !window._azSearchViewsWarmed) {
@@ -4807,34 +4838,52 @@
             azMainToastTimer = setTimeout(() => { toast.classList.add('hidden'); }, 2200);
         }
 
-        function saveNotepadContent() {
-            const text = document.getElementById('notepad18').value;
-            try { localStorage.setItem('pmmg_18bpm_notepad', text); } catch (e) {}
+        function azSaveUnitNotepad(unitNum) {
+            const inputEl = document.getElementById(`notepad${unitNum}`);
+            if (!inputEl) return;
+            const text = inputEl.value;
+            try { localStorage.setItem(`pmmg_${unitNum}bpm_notepad`, text); } catch (e) {}
             if (typeof window.syncAllNotesToCloud === 'function') {
                 window.syncAllNotesToCloud();
             }
-            document.getElementById('saveStatus18').textContent = 'Salvo na nuvem automaticamente.';
+            const statusEl = document.getElementById(`saveStatus${unitNum}`);
+            if (statusEl) statusEl.textContent = 'Salvo na nuvem automaticamente.';
         }
 
-        function loadNotepadContent() {
-            const saved = localStorage.getItem('pmmg_18bpm_notepad');
-            if (saved) {
-                document.getElementById('notepad18').value = saved;
-                document.getElementById('saveStatus18').textContent = 'Nota recarregada.';
+        function azLoadUnitNotepad(unitNum) {
+            const saved = localStorage.getItem(`pmmg_${unitNum}bpm_notepad`);
+            const inputEl = document.getElementById(`notepad${unitNum}`);
+            if (saved && inputEl) {
+                inputEl.value = saved;
+                const statusEl = document.getElementById(`saveStatus${unitNum}`);
+                if (statusEl) statusEl.textContent = 'Nota recarregada.';
             }
         }
+        window.azLoadUnitNotepad = azLoadUnitNotepad;
 
-        function copyNotepadContent() {
-            const text = document.getElementById('notepad18').value;
-            if (text.trim()) copyToClipboard(text);
+        function azCopyUnitNotepad(unitNum) {
+            const inputEl = document.getElementById(`notepad${unitNum}`);
+            if (inputEl && inputEl.value.trim()) copyToClipboard(inputEl.value);
         }
 
-        function clearNotepadContent() {
-            document.getElementById('notepad18').value = '';
-            localStorage.removeItem('pmmg_18bpm_notepad');
-            document.getElementById('saveStatus18').textContent = 'Rascunho apagado.';
+        function azClearUnitNotepad(unitNum) {
+            const inputEl = document.getElementById(`notepad${unitNum}`);
+            if (inputEl) inputEl.value = '';
+            try { localStorage.removeItem(`pmmg_${unitNum}bpm_notepad`); } catch (_) {}
+            const statusEl = document.getElementById(`saveStatus${unitNum}`);
+            if (statusEl) statusEl.textContent = 'Rascunho apagado.';
             showToast('Rascunho limpo!');
         }
+
+        function saveNotepadContent() { azSaveUnitNotepad('18'); }
+        function loadNotepadContent() { azLoadUnitNotepad('18'); }
+        function copyNotepadContent() { azCopyUnitNotepad('18'); }
+        function clearNotepadContent() { azClearUnitNotepad('18'); }
+
+        function save34NotepadContent() { azSaveUnitNotepad('34'); }
+        function load34NotepadContent() { azLoadUnitNotepad('34'); }
+        function copy34NotepadContent() { azCopyUnitNotepad('34'); }
+        function clear34NotepadContent() { azClearUnitNotepad('34'); }
 
 
         function toggleQCodeModal() {

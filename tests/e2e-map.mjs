@@ -2420,7 +2420,7 @@ try {
     };
     const nexoVoiceEngineE2eOk = Object.values(nexoVoiceEngineDiag).every(Boolean);
 
-    const allViewIds = ['home','gps','atalhos','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
+    const allViewIds = ['home','gps','atalhos','unidades','regioes','34bpm','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
       window.showView(vid);
@@ -2482,6 +2482,43 @@ try {
     const auditoriaCampoDiag = { aphIconsOk, marchUnifiedOk, atalhosCardsOk, imeiUiOk, mineiraoMapOk, pmp34Ok, estadiosLayerOk, nexoBareVoiceOk };
     const auditoriaCampoE2eOk = Object.values(auditoriaCampoDiag).every(Boolean);
 
+    // 34o BPM padronizado no modelo do 18o BPM
+    window.showView('rpm1');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('rpm1');
+    await new Promise(r => setTimeout(r, 40));
+    const rpm1Card34 = document.querySelector('#view-rpm1 [data-rpm1-bpm="34º BPM"]');
+    rpm1Card34?.click();
+    await new Promise(r => setTimeout(r, 80));
+    const view34 = document.getElementById('view-34bpm');
+    const view34Visible = Boolean(view34 && !view34.classList.contains('hidden'));
+    const unitHeader34Ok = Boolean(window.azimuteCurrentViewId === '34bpm' && (view34?.querySelector('h2')?.textContent || '').includes('34º') && document.getElementById('bnav-regioes')?.classList.contains('bnav-active'));
+    const body34_8 = document.getElementById('ciaBody-34-8');
+    const cia34ClosedInit = Boolean(body34_8 && body34_8.classList.contains('hidden'));
+    document.getElementById('ciaHdr-34-8')?.click();
+    const cia34OpenedTap = Boolean(body34_8 && !body34_8.classList.contains('hidden'));
+    window.switch34Tab?.('contatos');
+    const sub34ContatosOk = Boolean(!document.getElementById('sub34-contatos')?.classList.contains('hidden'));
+    window.switch34Tab?.('cias');
+    const search34Inp = document.getElementById('internalSearch34');
+    if (search34Inp) {
+      search34Inp.value = 'Ouro Preto';
+      window.filter34BpmContent?.();
+    }
+    const cia17CardVisible = Boolean(document.getElementById('ciaHdr-34-17')?.closest('.bg-pmmg-card') && !document.getElementById('ciaHdr-34-17').closest('.bg-pmmg-card').classList.contains('hidden'));
+    const cia8CardHidden = Boolean(document.getElementById('ciaHdr-34-8')?.closest('.bg-pmmg-card')?.classList.contains('hidden'));
+    window.clear34Search?.();
+    const cia34ResetClosed = Boolean(body34_8 && body34_8.classList.contains('hidden'));
+    await window.openBattalionPlaceholder?.('34º BPM', 'Belo Horizonte', 'Av. Américo Vespúcio, 2391');
+    await new Promise(r => setTimeout(r, 40));
+    const placeholderRoutes34Ok = Boolean(view34 && !view34.classList.contains('hidden') && document.getElementById('view-skeleton')?.classList.contains('hidden'));
+    const nexoOpen34 = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir 34 bpm');
+    const nexoOpen34Ok = Boolean(nexoOpen34?.intent === 'ui_nav' && window.azimuteCurrentViewId === '34bpm');
+    const juris34_9 = window.resolveTerritorialJurisdiction?.('Padre Eustáquio', 'Belo Horizonte');
+    const juris34_17 = window.resolveTerritorialJurisdiction?.('Ouro Preto', 'Belo Horizonte');
+    const juris34Ok = Boolean(juris34_9?.battalion === '34º BPM' && /9ª/.test(juris34_9?.cia || '') && juris34_17?.battalion === '34º BPM' && /17ª/.test(juris34_17?.cia || ''));
+    const bpm34Diag = { view34Visible, unitHeader34Ok, cia34ClosedInit, cia34OpenedTap, sub34ContatosOk, cia17CardVisible, cia8CardHidden, cia34ResetClosed, placeholderRoutes34Ok, nexoOpen34Ok, juris34Ok };
+    const bpm34E2eOk = Object.values(bpm34Diag).every(Boolean);
+
     window.showView('gps');
     await new Promise(r => setTimeout(r, 80));
 
@@ -2513,6 +2550,8 @@ try {
       nexoVoiceEngineDiag,
       auditoriaCampoE2eOk,
       auditoriaCampoDiag,
+      bpm34E2eOk,
+      bpm34Diag,
       allViewsSweepOk,
       viewSweepAnomalies
     };
@@ -2536,6 +2575,7 @@ try {
     portraitCheck.safetyProtocolE2eOk &&
     portraitCheck.nexoVoiceEngineE2eOk &&
     portraitCheck.auditoriaCampoE2eOk &&
+    portraitCheck.bpm34E2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );
