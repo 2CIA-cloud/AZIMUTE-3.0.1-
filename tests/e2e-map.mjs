@@ -768,10 +768,16 @@ try {
     window.azCloseDeslocamentoModal?.();
     const deslocamentoOk = deslocBtnInFuncoes && deslocModalOpen && deslocPlanRes?.ok === true && deslocRoutesRendered;
 
-    const rpasSimCard = Boolean(document.querySelector('#view-rpas #rpasSim3dCard'));
+    const rpasSimCard = document.querySelector('#view-rpas #rpasSim3dCard');
+    const rpasSimPenultimateOk = Boolean(
+      rpasSimCard &&
+      rpasSimCard.nextElementSibling?.id === 'rpasPilotMaterialsCard' &&
+      !rpasSimCard.nextElementSibling.nextElementSibling
+    );
+    const rpasSimClosedDefaultOk = Boolean(document.getElementById('rpasSim3dExpandableBody')?.classList.contains('hidden'));
     window.azLaunchEmbeddedSim3d?.();
     const simFrameSrc = document.getElementById('rpasSim3dFrame')?.getAttribute('src') || '';
-    const rpasSimOk = rpasSimCard && simFrameSrc.includes('simulador.html?embed=1');
+    const rpasSimOk = Boolean(rpasSimCard) && rpasSimPenultimateOk && rpasSimClosedDefaultOk && simFrameSrc.includes('simulador.html?embed=1');
     window.toggleRpasSim3dBox?.(false);
 
     const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-nav_emergencia'))
@@ -801,15 +807,30 @@ try {
     // Home clean UI/UX + Meta-AI Orb + Conversational NEXO + Direct AI/Voice Panel + Light & Satellite z=16.8 checks
     const unidadesEstadiosOk = Boolean(document.querySelector('#view-regioes #unidadesCardEstadios'));
     const bnavNexoBtn = document.getElementById('bnav-nexo');
+    const bnavGpsBtn = document.getElementById('bnav-gps');
     const bnavEstBtn = document.getElementById('bnav-estadios');
-    const footerNexoSlotOk = Boolean(bnavNexoBtn && !bnavNexoBtn.classList.contains('hidden')) && Boolean(bnavEstBtn && bnavEstBtn.classList.contains('hidden'));
+    const visibleFooterIds = Array.from(document.querySelectorAll('#mobileBottomNavGrid > button'))
+      .filter(el => !el.classList.contains('hidden'))
+      .map(el => el.id);
+    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'];
+    const footerNexoSlotOk = Boolean(
+      bnavNexoBtn &&
+      !bnavNexoBtn.classList.contains('hidden') &&
+      bnavGpsBtn && bnavGpsBtn.classList.contains('hidden') &&
+      bnavEstBtn && bnavEstBtn.classList.contains('hidden') &&
+      JSON.stringify(visibleFooterIds) === JSON.stringify(expectedFooterOrder)
+    );
     window.showView('estadios');
     const estadiosHighlightsUnidadesOk = document.getElementById('bnav-regioes')?.classList.contains('bnav-active') === true;
 
     window.showView('home');
     window.renderQuickAccessGrid?.();
-    const qaLabels = Array.from(document.querySelectorAll('#homeQuickAccessGrid button')).map(b => (b.textContent || '').trim());
-    const homeQuickAccessOk = qaLabels.some(t => /Est[aá]dios/i.test(t)) && !qaLabels.some(t => /^Drones$/i.test(t));
+    const qaLabels = Array.from(document.querySelectorAll('#homeQuickAccessGrid button, #homeQuickAccessGrid a')).map(b => (b.textContent || '').trim());
+    const homeQuickAccessOk = qaLabels.length >= 6 &&
+      qaLabels.includes('SCANNER') &&
+      qaLabels.some(t => /^EST[AÁ]DIOS$/i.test(t)) &&
+      !qaLabels.some(t => /^Drones$/i.test(t)) &&
+      qaLabels.every(t => t === t.toUpperCase());
     // Verify Home has NO bulky NEXO box, NO duplicated radio card, and ZERO visible white fallback borders
     const whiteBorderEls = Array.from(document.querySelectorAll('#view-home *')).filter(el => {
       const cs = getComputedStyle(el);
@@ -1440,7 +1461,7 @@ try {
     const hdrRedeRect = document.getElementById('statusBarBtnRede')?.getBoundingClientRect();
     const hdrHospRect = document.getElementById('statusBarBtnHosp')?.getBoundingClientRect();
     const headerNoOverlapOk = Boolean(hdrRedeRect && hdrHospRect && hdrRedeRect.right <= hdrHospRect.left + 1);
-    const estadiosLabelEl = Array.from(document.querySelectorAll('#homeQuickAccessGrid span')).find(el => /Estádios/.test(el.textContent || ''));
+    const estadiosLabelEl = Array.from(document.querySelectorAll('#homeQuickAccessGrid span')).find(el => /Est[aá]dios/i.test(el.textContent || ''));
     const estadiosRange = estadiosLabelEl ? (() => {
       const r = document.createRange();
       r.selectNodeContents(estadiosLabelEl);
@@ -1606,11 +1627,18 @@ try {
     const photoBtn = document.getElementById('azFuncoesPhotoNumbersBtn');
     const photoBtnTxt = (photoBtn?.textContent || '').trim();
     const scannerRenamedOk = Boolean(photoBtn && /^Scanner\\b/i.test(photoBtnTxt) && !/(t[aá]tic|operacional)/i.test(photoBtnTxt));
+    const atalhosBoxesClosedOk = Boolean(
+      document.getElementById('boxAtalhosSafetyBody')?.classList.contains('hidden') &&
+      document.getElementById('boxAtalhosAccountBody')?.classList.contains('hidden')
+    );
+    window.toggleAtalhosModuleBox?.('safety', true);
     const manualSafetyBtnsOk = Boolean(
+      atalhosBoxesClosedOk &&
       (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azManualStealthRecBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azStealthRecListBtn')?.getBoundingClientRect()?.height || 0) >= 44
     );
+    window.toggleAtalhosModuleBox?.('safety', false);
     photoBtn?.click();
     await new Promise(r => setTimeout(r, 40));
     const modalTitleTxt = (document.getElementById('azPhotoNumModalTitle')?.textContent || '').trim();
@@ -1815,22 +1843,27 @@ try {
       perfToggleLiveOk = initPerf && offOk && onOk;
     }
     await window.toggleAjustesSectionBox?.('conta_medica', true);
+    await new Promise(r => setTimeout(r, 30));
+    const ajustesContaBoxOk = Boolean(
+      document.getElementById('azCfgAcctIdInput') &&
+      document.getElementById('azCfgDeviceRoleSelect') &&
+      document.getElementById('azCfgMedBloodSelect') &&
+      (document.getElementById('azCfgAcctConnectBtn')?.getBoundingClientRect()?.height || 0) >= 44
+    );
+    await window.toggleAjustesSectionBox?.('conta_medica', false);
     await window.toggleAjustesSectionBox?.('nav_emergencia', true);
     await new Promise(r => setTimeout(r, 30));
     const ajustesContrastControlsOk = Boolean(
+      ajustesContaBoxOk &&
       document.getElementById('btnContrast-pure_black') &&
       document.getElementById('btnContrast-tactical_gray') &&
       !document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb') &&
-      document.getElementById('azCfgAcctIdInput') &&
-      document.getElementById('azCfgDeviceRoleSelect') &&
-      document.getElementById('azCfgMedBloodSelect') &&
       document.getElementById('azEmergContactsInput') &&
       document.getElementById('azEmergAutoDialSelect') &&
       document.getElementById('azStealthCustomKwInput') &&
       document.getElementById('azStealthAutoDndChk') &&
       document.getElementById('azWatchFallChk') &&
-      (document.getElementById('azCfgAcctConnectBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azTestWatchAlertBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azStealthDndPermBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azSafetyPermsBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
@@ -2452,11 +2485,89 @@ try {
     window.showView('atalhos');
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
     await new Promise(r => setTimeout(r, 40));
+    const atalhosStartClosedOk = Boolean(
+      document.getElementById('boxAtalhosSafetyBody')?.classList.contains('hidden') &&
+      document.getElementById('boxAtalhosAccountBody')?.classList.contains('hidden')
+    );
+    window.toggleAtalhosModuleBox?.('safety', true);
+    const safetyBtnHeightOk = (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect().height || 0) >= 44;
+    window.toggleAtalhosModuleBox?.('safety', false);
+
+    // Verifica APH com caixas principais fechadas por padrao
+    window.showView('saude');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('saude');
+    await new Promise(r => setTimeout(r, 40));
+    const aphClosedDefaultOk = Boolean(
+      document.getElementById('aphProntuarioBody')?.classList.contains('hidden') &&
+      document.getElementById('aphTacticalAssistBody')?.classList.contains('hidden')
+    );
+
+    // Verifica Ajustes: cabecalho Lock QTH em caqui (nao branco) e numeracao 1..6 sem 0.
+    window.showView('configuracoes');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('configuracoes');
+    await new Promise(r => setTimeout(r, 40));
+    const lockTitleEl = document.querySelector('#azAjustesLockQthTopCard strong');
+    const ajustesBtns = Array.from(document.querySelectorAll('#configuracoesMainContainer button[id^="btnToggleAjustesSec-"]'));
+    const ajustesTitles = ajustesBtns.map(b => (b.textContent || '').trim());
+    const ajustesUiOk = Boolean(
+      lockTitleEl &&
+      !lockTitleEl.classList.contains('text-white') &&
+      lockTitleEl.classList.contains('text-pmmg-khaki') &&
+      ajustesTitles.length === 6 &&
+      !ajustesTitles.some(t => t.startsWith('0.')) &&
+      [1, 2, 3, 4, 5, 6].every((n, i) => ajustesTitles[i]?.startsWith(String(n) + '.'))
+    );
+
+    // Verifica 5o BPM E2E completo (navegacao RPM1, 6 abas, Cias fechadas, busca "Estoril", Voz e Jurisdicao)
+    window.showView('regioes');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('regioes');
+    await new Promise(r => setTimeout(r, 40));
+    const bpm5Trigger = document.querySelector('[data-rpm1-bpm="5º BPM"]');
+    if (bpm5Trigger) bpm5Trigger.click();
+    else window.showView('5bpm');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('5bpm');
+    await new Promise(r => setTimeout(r, 50));
+    const v5 = document.getElementById('view-5bpm');
+    const cia10Body = document.getElementById('ciaBody-5-10');
+    const cia10ClosedInitially = Boolean(cia10Body?.classList.contains('hidden'));
+    window.toggle5CiaAccordion?.('5-10');
+    const cia10OpenedOnClick = Boolean(cia10Body && !cia10Body.classList.contains('hidden'));
+    window.toggle5CiaAccordion?.('5-10');
+    const s5 = document.getElementById('internalSearch5');
+    let search5Ok = false;
+    if (s5) {
+      s5.value = 'Estoril';
+      window.filter5BpmContent?.();
+      search5Ok = Boolean(
+        !document.querySelector('[data-cia-card="5-126"]')?.classList.contains('hidden') &&
+        document.querySelector('[data-cia-card="5-10"]')?.classList.contains('hidden')
+      );
+      window.clear5Search?.();
+    }
+    const jurPalmeiras = window.resolveTerritorialJurisdiction?.('Palmeiras', 'Belo Horizonte');
+    const jurBuritis = window.resolveTerritorialJurisdiction?.('Buritis', 'Belo Horizonte');
+    const nexo5Res = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir 5 bpm', { silent: true });
+    const bpm5OverflowOk = document.documentElement.scrollWidth <= window.innerWidth + 1;
+    const bpm5E2eOk = Boolean(
+      v5 && !v5.classList.contains('hidden') &&
+      v5.querySelectorAll('button[id^="tab-5-"]').length === 6 &&
+      cia10ClosedInitially && cia10OpenedOnClick &&
+      search5Ok &&
+      jurPalmeiras?.battalion === '5º BPM' && jurPalmeiras?.cia === '10ª Cia' &&
+      jurBuritis?.battalion === '5º BPM' && jurBuritis?.cia === '126ª Cia' &&
+      nexo5Res?.intent === 'ui_nav' && (nexo5Res?.confirmed || []).some(c => String(c).includes('5bpm')) &&
+      bpm5OverflowOk
+    );
+
     const atalhosCardsOk = Boolean(
       document.getElementById('atalhosSafetyModuleCard') &&
       document.getElementById('atalhosAccountModuleCard') &&
       document.querySelector('#azOpenAccountProfileBtn svg, #azOpenAccountProfileBtn [data-lucide]') &&
-      (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect().height || 0) >= 44
+      atalhosStartClosedOk &&
+      safetyBtnHeightOk &&
+      aphClosedDefaultOk &&
+      ajustesUiOk &&
+      bpm5E2eOk
     );
     window.toggleApoioCategoryBox?.('abordagem');
     const luhnCheckUi = window.AzPhotoNumbers?.syncQuickImeiUi?.('490154203237518');

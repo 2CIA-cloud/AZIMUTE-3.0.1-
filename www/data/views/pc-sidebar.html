@@ -50,7 +50,7 @@
                         </div>
                         <div id="pcsb-units-rpm1" class="hidden pl-3 space-y-0.5 border-l border-pmmg-border ml-2 text-[11px]">
                             <button type="button" onclick="openBattalionPlaceholder('1º BPM', 'Belo Horizonte', 'Praça Floriano Peixoto, s/n - Santa Efigênia')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 1º BPM (Sta. Efigênia)</button>
-                            <button type="button" onclick="openBattalionPlaceholder('5º BPM', 'Belo Horizonte', 'Avenida Amazonas, 6455 - Gameleira')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 5º BPM (Gameleira)</button>
+                            <button type="button" onclick="showView('5bpm')" class="w-full text-left px-2 py-1 rounded bg-pmmg-khaki/15 text-pmmg-khaki font-extrabold hover:bg-pmmg-khaki hover:text-pmmg-black truncate">• 5º BPM (Gameleira)</button>
                             <button type="button" onclick="openBattalionPlaceholder('13º BPM', 'Belo Horizonte', 'Avenida Dr. Cristiano Guimarães, 2300 - Planalto')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 13º BPM (Planalto)</button>
                             <button type="button" onclick="openBattalionPlaceholder('16º BPM', 'Belo Horizonte', 'Rua Tenente Vitorino, 71 - Santa Tereza')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 16º BPM (Sta. Tereza)</button>
                             <button type="button" onclick="openBattalionPlaceholder('22º BPM', 'Belo Horizonte', 'Avenida Arthur Bernardes, 1337 - Santa Lúcia')" class="w-full text-left px-2 py-1 rounded hover:bg-pmmg-card text-gray-400 hover:text-pmmg-khaki truncate">• 22º BPM (Sta. Lúcia)</button>
@@ -98,16 +98,16 @@
                 </div>
             </div>
 
-            <!-- 2B. NEXO (COPILOTO INTELIGENTE & VOZ) -->
-            <button type="button" onclick="showView('nexo')" id="pcsb-btn-nexo" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="NEXO • Copiloto">
-                <i data-lucide="cpu" class="w-4 h-4 shrink-0 text-pmmg-gold"></i>
-                <span class="pc-sb-label truncate">NEXO</span>
-            </button>
-
             <!-- 3. APH/SAÚDE -->
             <button type="button" onclick="showView('saude')" id="pcsb-btn-saude" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="APH">
                 <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 shrink-0"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                 <span class="pc-sb-label truncate">APH</span>
+            </button>
+
+            <!-- 3B. NEXO (COPILOTO INTELIGENTE & VOZ — AO LADO DE APH) -->
+            <button type="button" onclick="showView('nexo')" id="pcsb-btn-nexo" class="pc-sb-item w-full px-3 py-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-card text-gray-400 border border-pmmg-border font-bold flex items-center gap-3 transition-all" title="NEXO • Copiloto">
+                <i data-lucide="cpu" class="w-4 h-4 shrink-0 text-pmmg-gold"></i>
+                <span class="pc-sb-label truncate">NEXO</span>
             </button>
 
             <!-- 4. Drones / RPAS -->

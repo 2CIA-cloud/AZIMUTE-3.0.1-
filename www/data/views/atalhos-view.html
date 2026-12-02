@@ -60,99 +60,111 @@
             </button>
 
             <!-- MODULO 1 CONSOLIDADO: SEGURANCA OPERACIONAL E GRAVACAO DISCRETA -->
-            <div id="atalhosSafetyModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <div class="flex items-center justify-between gap-3 border-b border-pmmg-border/60 pb-2.5">
+            <div id="atalhosSafetyModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
+                <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#EF4444] border border-[#EF4444]/45 shrink-0">
                             <i data-lucide="shield-alert" class="w-5 h-5"></i>
                         </div>
                         <div class="min-w-0">
-                            <h3 class="text-base sm:text-lg font-military text-white uppercase tracking-wide leading-none">Seguranca &amp; Gravacao Discreta</h3>
+                            <h3 class="text-base sm:text-lg font-military text-pmmg-khaki uppercase tracking-wide leading-none">Seguranca &amp; Gravacao Discreta</h3>
                             <p class="text-[11px] text-gray-400 font-mono mt-1">Acionamento de emergencia, SOS em rede e gravacao sigilosa por voz ou toque</p>
                         </div>
                     </div>
-                    <span class="text-[10px] font-mono font-extrabold text-[#C5A869] uppercase shrink-0">PRONTO</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div class="bg-[#0D0D0D] border border-[#EF4444]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                        <div class="flex items-start gap-3">
-                            <div class="p-2.5 rounded-xl bg-[#161616] text-[#EF4444] border border-[#EF4444]/45 shrink-0 mt-0.5">
-                                <i data-lucide="siren" class="w-5 h-5"></i>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Emergencia (Prioridade)</h4>
-                                    <span class="text-[9.5px] font-mono font-extrabold text-[#EF4444] uppercase shrink-0">SOS + SMS</span>
-                                </div>
-                                <p class="text-[11px] text-gray-400 mt-1 leading-snug">Alerta equipe no mapa, envia QTH/GPS com token Web por SMS e inicia backup sigiloso.</p>
-                            </div>
-                        </div>
-                        <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#EF4444] text-white font-mono text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-all">Acionar Emergencia (Socorro)</button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-[10px] font-mono font-extrabold text-[#C5A869] uppercase">PRONTO</span>
+                        <span id="lblAtalhosSafetyToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAtalhosSafetyChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
                     </div>
+                </button>
 
-                    <div class="bg-[#0D0D0D] border border-[#C5A869]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                        <div class="flex items-start gap-3">
-                            <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0 mt-0.5">
-                                <i data-lucide="video" class="w-5 h-5"></i>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Gravacao Discreta</h4>
-                                    <span id="azManualStealthRecStatus" class="text-[9.5px] font-mono font-bold text-[#C5A869] uppercase shrink-0">AGUARDANDO</span>
+                <div id="boxAtalhosSafetyBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border/60">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="bg-[#0D0D0D] border border-[#EF4444]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#EF4444] border border-[#EF4444]/45 shrink-0 mt-0.5">
+                                    <i data-lucide="siren" class="w-5 h-5"></i>
                                 </div>
-                                <p class="text-[11px] text-gray-400 mt-1 leading-snug">Gatilho "PEDRAO", "FILMA", "GRAVA" ou toque. Sem som, sem flash e salva com QTH.</p>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Emergencia (Prioridade)</h4>
+                                        <span class="text-[9.5px] font-mono font-extrabold text-[#EF4444] uppercase shrink-0">SOS + SMS</span>
+                                    </div>
+                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Alerta equipe no mapa, envia QTH/GPS com token Web por SMS e inicia backup sigiloso.</p>
+                                </div>
                             </div>
+                            <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#EF4444] text-white font-mono text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-all">Acionar Emergencia (Socorro)</button>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" id="azManualStealthRecBtn" onclick="window.AzSafety && (window.AzSafety.isStealthRecordingActive() ? window.AzSafety.stopStealthRecording() : window.AzSafety.startStealthRecording({ source: 'atalhos' }))" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869] font-mono text-[11px] font-extrabold uppercase cursor-pointer">Iniciar Gravacao Discreta</button>
-                            <button type="button" id="azStealthRecListBtn" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-white border border-pmmg-border font-mono text-[11px] font-bold uppercase cursor-pointer">Registros Salvos</button>
+
+                        <div class="bg-[#0D0D0D] border border-[#C5A869]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0 mt-0.5">
+                                    <i data-lucide="video" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Gravacao Discreta</h4>
+                                        <span id="azManualStealthRecStatus" class="text-[9.5px] font-mono font-bold text-[#C5A869] uppercase shrink-0">AGUARDANDO</span>
+                                    </div>
+                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Gatilho "PEDRAO", "FILMA", "GRAVA" ou toque. Sem som, sem flash e salva com QTH.</p>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" id="azManualStealthRecBtn" onclick="window.AzSafety && (window.AzSafety.isStealthRecordingActive() ? window.AzSafety.stopStealthRecording() : window.AzSafety.startStealthRecording({ source: 'atalhos' }))" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869] font-mono text-[11px] font-extrabold uppercase cursor-pointer">Iniciar Gravacao Discreta</button>
+                                <button type="button" id="azStealthRecListBtn" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-white border border-pmmg-border font-mono text-[11px] font-bold uppercase cursor-pointer">Registros Salvos</button>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- MODULO 2 CONSOLIDADO: CADASTRO UNICO & FICHA MEDICA DA GUARNICAO -->
-            <div id="atalhosAccountModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <div class="flex items-center justify-between gap-3 border-b border-pmmg-border/60 pb-2.5">
+            <div id="atalhosAccountModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
+                <button type="button" onclick="toggleAtalhosModuleBox('account')" id="btnToggleAtalhosAccountBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
                             <i data-lucide="users" class="w-5 h-5"></i>
                         </div>
                         <div class="min-w-0">
-                            <h3 class="text-base sm:text-lg font-military text-white uppercase tracking-wide leading-none">Cadastro Unico &amp; Guarnicao</h3>
+                            <h3 class="text-base sm:text-lg font-military text-pmmg-khaki uppercase tracking-wide leading-none">Cadastro Unico &amp; Guarnicao</h3>
                             <p class="text-[11px] text-gray-400 font-mono mt-1">Sincronizacao Colete/Bolso, contatos SOS e prontuarios medicos offline</p>
                         </div>
                     </div>
-                    <span class="text-[10px] font-mono font-bold text-gray-400 uppercase shrink-0">CACHE OFFLINE</span>
-                </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-[10px] font-mono font-bold text-gray-400 uppercase">CACHE OFFLINE</span>
+                        <span id="lblAtalhosAccountToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAtalhosAccountChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    </div>
+                </button>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                <i data-lucide="smartphone" class="w-5 h-5"></i>
+                <div id="boxAtalhosAccountBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border/60">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                    <i data-lucide="smartphone" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Cadastro Unico (Colete / Bolso)</h4>
+                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Login offline, papel do aparelho, contatos SOS e sincronizacao OCR.</p>
+                                </div>
                             </div>
-                            <div class="min-w-0">
-                                <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Cadastro Unico (Colete / Bolso)</h4>
-                                <p class="text-[11px] text-gray-400 mt-1 leading-snug">Login offline, papel do aparelho, contatos SOS e sincronizacao OCR.</p>
-                            </div>
-                        </div>
-                        <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
-                    </button>
+                            <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                        </button>
 
-                    <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                        <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                    <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Guarnicao &amp; Recorrentes (APH)</h4>
+                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Fichas ABO/Rh, alergias, privacidade e liberacao em SOS.</p>
+                                </div>
                             </div>
-                            <div class="min-w-0">
-                                <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Guarnicao &amp; Recorrentes (APH)</h4>
-                                <p class="text-[11px] text-gray-400 mt-1 leading-snug">Fichas ABO/Rh, alergias, privacidade e liberacao em SOS.</p>
-                            </div>
-                        </div>
-                        <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
-                    </button>
+                            <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 

@@ -8,18 +8,18 @@
                 <!-- ACESSO DIRETO NO TOPO: TELA BLOQUEADA & QTH AO VIVO -->
                 <div id="azAjustesLockQthTopCard" class="bg-[#0D0D0D] rounded-xl border border-[#C5A869] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div class="min-w-0 flex-1">
-                        <strong class="text-white text-xs sm:text-sm font-bold block">Notificacao na Tela Bloqueada (QTH ao Vivo)</strong>
-                        <span class="text-[11px] text-gray-300 block mt-0.5">Configure a notificacao fixa com QTH/Batalhao e bloqueio de alertas externos na tela bloqueada.</span>
+                        <strong class="text-pmmg-khaki text-xs sm:text-sm font-extrabold uppercase tracking-wider block">Notificacao na Tela Bloqueada (QTH ao Vivo)</strong>
+                        <span class="text-[11px] text-gray-400 block mt-0.5">Configure a notificacao fixa com QTH/Batalhao e bloqueio de alertas externos na tela bloqueada.</span>
                     </div>
                     <button type="button" id="azAjustesTopLockQthBtn" onclick="window.azOpenLockScreenQthConfig && window.azOpenLockScreenQthConfig()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Tela Bloqueada</button>
                 </div>
 
-                <!-- BLOCO 0: CADASTRO UNICO (COLETE + BOLSO), SINCRONIZACAO & FICHA MEDICA APH -->
+                <!-- BLOCO 1: CADASTRO UNICO (COLETE + BOLSO), SINCRONIZACAO & FICHA MEDICA APH -->
                 <div class="bg-[#161616] rounded-xl border border-[#C5A869]/60 overflow-hidden">
                     <button type="button" onclick="toggleAjustesSectionBox('conta_medica')" id="btnToggleAjustesSec-conta_medica" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="user-check" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>0. Conta do Operador, Colete/Bolso &amp; Ficha Medica</span>
+                            <span>1. Conta do Operador, Colete/Bolso &amp; Ficha Medica</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="azCfgAcctStatusBadge" class="text-[10px] font-mono font-bold text-[#C5A869]">MODO LOCAL • COLETE (OP)</span>
@@ -79,7 +79,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('nav_emergencia')" id="btnToggleAjustesSec-nav_emergencia" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="navigation" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>1. Navegacao, Hospital &amp; Emergencia</span>
+                            <span>2. Navegacao, Hospital &amp; Emergencia</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="azShakeStatusBadge" class="text-[10px] font-mono font-bold text-[#4ADE80]">ATIVO (HOSPITAL)</span>
@@ -235,7 +235,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('nexo_voz')" id="btnToggleAjustesSec-nexo_voz" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="cpu" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>2. NEXO, IA &amp; Voz Operacional</span>
+                            <span>3. NEXO, IA &amp; Voz Operacional</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="azAjustesNexoStatusBadge" class="text-[10px] font-mono text-gray-300 hidden sm:inline">Modo Local</span>
@@ -325,7 +325,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('mapas_offline')" id="btnToggleAjustesSec-mapas_offline" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="map" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>3. Mapas Offline, PMTiles &amp; Armazenamento</span>
+                            <span>4. Mapas Offline, PMTiles &amp; Armazenamento</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="lblAjustesSec-mapas_offline" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
@@ -401,7 +401,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('inicio_exibicao')" id="btnToggleAjustesSec-inicio_exibicao" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="layout-grid" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>4. Tela Inicial, Navegacao &amp; Exibicao</span>
+                            <span>5. Tela Inicial, Navegacao &amp; Exibicao</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="ajustesCurrentModeBadge" class="text-[10px] font-mono text-gray-400 hidden sm:inline">Modo: App</span>
@@ -559,7 +559,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('sistema_drones')" id="btnToggleAjustesSec-sistema_drones" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="smartphone" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>5. Sistema Android, Performance &amp; Drones</span>
+                            <span>6. Sistema Android, Performance &amp; Drones</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="lblAjustesSec-sistema_drones" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>

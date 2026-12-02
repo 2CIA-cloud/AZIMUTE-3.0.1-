@@ -39,42 +39,48 @@
                 </a>
             </div>
 
-            <!-- FICHA MEDICA DO OPERADOR & GUARNICAO (CONSOLIDADA COM ICONES A ESQUERDA) -->
-            <div id="aphProntuarioModuleBox" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl p-3.5 space-y-2.5 shadow-xl">
-                <div class="flex items-center justify-between gap-2 border-b border-pmmg-border/60 pb-2">
+            <!-- FICHA MEDICA DO OPERADOR & GUARNICAO (FECHADA POR PADRAO) -->
+            <div id="aphProntuarioModuleBox" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
+                <button type="button" onclick="window.toggleAphProntuarioBox && window.toggleAphProntuarioBox()" id="btnToggleAphProntuarioBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                     <div class="flex items-center gap-2.5 min-w-0">
                         <div class="p-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
                             <i data-lucide="clipboard-plus" class="w-4 h-4"></i>
                         </div>
-                        <span class="text-xs sm:text-sm font-military text-white uppercase tracking-wider truncate">Prontuario &amp; Guarnicao (Cache Offline APH)</span>
+                        <span class="text-xs sm:text-sm font-military text-pmmg-khaki uppercase tracking-wider truncate">Prontuario &amp; Guarnicao (Cache Offline APH)</span>
                     </div>
-                    <span class="text-[10px] font-mono font-bold text-[#C5A869] uppercase shrink-0">M.A.R.C.H.</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button type="button" id="azAphOpenMedAccountBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                <i data-lucide="user-check" class="w-4 h-4"></i>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-[10px] font-mono font-bold text-[#C5A869] uppercase">M.A.R.C.H.</span>
+                        <span id="lblAphProntuarioToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAphProntuarioChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    </div>
+                </button>
+                <div id="aphProntuarioBody" class="hidden p-4 pt-3 border-t border-pmmg-border/60">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" id="azAphOpenMedAccountBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                    <i data-lucide="user-check" class="w-4 h-4"></i>
+                                </div>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Minha Ficha Medica (ABO / Alergias)</span>
                             </div>
-                            <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Minha Ficha Medica (ABO / Alergias)</span>
-                        </div>
-                        <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Editar</span>
-                    </button>
-                    <button type="button" id="azAphOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                <i data-lucide="users" class="w-4 h-4"></i>
+                            <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Editar</span>
+                        </button>
+                        <button type="button" id="azAphOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                    <i data-lucide="users" class="w-4 h-4"></i>
+                                </div>
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Fichas da Guarnicao (Offline)</span>
                             </div>
-                            <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Fichas da Guarnicao (Offline)</span>
-                        </div>
-                        <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Abrir</span>
-                    </button>
+                            <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Abrir</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <!-- CENTRAL OPERACIONAL M.A.R.C.H., TORNIQUETE & CAMERA APH INTEGRADA (100% OFFLINE) -->
-            <div id="aphTacticalAssistSection" class="bg-[#0D0D0D] border-2 border-[#C5A869]/70 rounded-2xl p-4 space-y-4 shadow-2xl font-mono">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2820] pb-2.5">
+            <!-- CENTRAL OPERACIONAL M.A.R.C.H., TORNIQUETE & CAMERA APH INTEGRADA (FECHADA POR PADRAO) -->
+            <div id="aphTacticalAssistSection" class="bg-[#0D0D0D] border-2 border-[#C5A869]/70 rounded-2xl overflow-hidden shadow-2xl font-mono">
+                <button type="button" onclick="window.toggleAphTacticalAssistBox && window.toggleAphTacticalAssistBox()" id="btnToggleAphTacticalAssistBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/50 shrink-0">
                             <i data-lucide="activity" class="w-5 h-5"></i>
@@ -84,6 +90,13 @@
                             <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-tight">Conduta M.A.R.C.H., Torniquete &amp; Camera</h3>
                         </div>
                     </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span id="lblAphTacticalAssistToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAphTacticalAssistChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    </div>
+                </button>
+
+                <div id="aphTacticalAssistBody" class="hidden p-4 pt-3 border-t border-[#2A2820] space-y-4">
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" id="btnAphOpenCamera" onclick="window.AzAphAssist && window.AzAphAssist.openCamera()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] hover:bg-pmmg-cardHover border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2">
                             <i data-lucide="camera" class="w-4 h-4 shrink-0"></i>
@@ -94,7 +107,6 @@
                             <span>SAMU 192 + QTH</span>
                         </button>
                     </div>
-                </div>
 
                 <!-- BOTOES DIRETOS DAS 5 ETAPAS M.A.R.C.H. -->
                 <div class="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Etapas M.A.R.C.H.">
@@ -158,6 +170,7 @@
                     <div id="aphCaseEntriesList" class="space-y-2 max-h-[280px] overflow-y-auto">
                         <div class="text-[11px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>
                     </div>
+                </div>
                 </div>
             </div>
 

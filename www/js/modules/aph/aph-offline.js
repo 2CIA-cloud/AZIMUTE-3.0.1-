@@ -1,5 +1,24 @@
 /* AZIMUTE v3.0.1 — www/js/modules/aph/aph-offline.js (6 Protocolos APH + Metrônomo RCP carregados sob demanda) */
         // ================= PROTOCOLOS APH 100% OFFLINE (6 PROTOCOLOS OBJETIVOS) & ASSISTENTE NOTEBOOKLM =================
+        function toggleGenericAphBox(bodyId, lblId, icoId, forceOpen = null) {
+            const body = document.getElementById(bodyId);
+            const lbl = document.getElementById(lblId);
+            const icon = document.getElementById(icoId);
+            if (!body) return;
+            const shouldOpen = forceOpen !== null ? forceOpen : body.classList.contains('hidden');
+            body.classList.toggle('hidden', !shouldOpen);
+            if (lbl) lbl.textContent = shouldOpen ? 'Fechar' : 'Abrir';
+            if (icon) icon.style.transform = shouldOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        window.toggleAphProntuarioBox = function(forceOpen = null) {
+            toggleGenericAphBox('aphProntuarioBody', 'lblAphProntuarioToggle', 'icoAphProntuarioChevron', forceOpen);
+        };
+
+        window.toggleAphTacticalAssistBox = function(forceOpen = null) {
+            toggleGenericAphBox('aphTacticalAssistBody', 'lblAphTacticalAssistToggle', 'icoAphTacticalAssistChevron', forceOpen);
+        };
+
         window.toggleSaudeSmartHospitalBox = function(forceOpen = null) {
             const body = document.getElementById('saudeSmartHospitalExpandableBody');
             const lbl = document.getElementById('lblSaudeSmartHospitalToggle');
@@ -765,7 +784,10 @@ window.azStopAllAphMetronomes = function() {
                 ? 'min-h-[44px] rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer'
                 : 'min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer';
         });
-        if (o.speak) speakAphGuidance(step.speechText);
+        if (o.speak) {
+            if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
+            speakAphGuidance(step.speechText);
+        }
         return step;
     }
 
@@ -838,6 +860,7 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function startTourniquetTimer(opts) {
+        if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
         const regEl = document.getElementById('aphTourniquetRegionSelect');
         if (opts && opts.region) tourniquetState.region = String(opts.region);
         else if (regEl && regEl.value) tourniquetState.region = regEl.value;

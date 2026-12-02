@@ -100,8 +100,9 @@
             { bpm: "22º BPM", cia: "125ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro das Pedras", "Prado", "Nova Suíssa", "Nova Suissa", "Gutierrez", "Calafate", "Vila Santa Sofia", "Vila São Jorge", "Vila Leonina", "Jardim América", "Nova Granada", "Barroca", "Grajaú"] },
             { bpm: "22º BPM", cia: "127ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Aglomerado da Serra", "Serra", "Sion", "Cruzeiro", "Vila Nossa Senhora de Fátima", "Vila Marçola", "Vila Marcola", "Vila Santana do Cafezal", "Mangabeiras", "São Lucas", "Carmo", "Anchieta"] },
             { bpm: "22º BPM", cia: "128ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Alto Vera Cruz", "Paraíso", "Saudade", "Esplanada", "Conjunto Taquaril", "Taquaril", "Santa Efigênia", "Pompéia"] },
-            // 5º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "5º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre", "Oeste", "Conjunto Califórnia"] },
+            // 5º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
+            { bpm: "5º BPM", cia: "10ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Conjunto Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Salgado Filho", "Betânia", "Cabana", "Cabana do Pai Tomás", "Estrela do Oriente", "Palmeiras", "Cinquentenário", "Vista Alegre", "Vila Oeste", "Conjunto Pongelupe", "Oeste"] },
+            { bpm: "5º BPM", cia: "126ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Estoril", "Buritis", "Buritis A", "Buritis B", "Havaí", "Havai", "Estrela Dalva", "Olhos d'Água", "Olhos d Agua", "Pilar", "Ventosa", "Jardim América A", "Jardim América B"] },
             // 1º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "1º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Floresta", "Boa Viagem"] },
             // 16º BPM (Belo Horizonte - 1ª RPM)
@@ -1675,12 +1676,14 @@
         window.switchBattalionTab = switchBattalionTab;
         function switch18Tab(subId) { switchBattalionTab('18', subId); }
         function switch34Tab(subId) { switchBattalionTab('34', subId); }
+        function switch5Tab(subId) { switchBattalionTab('5', subId); }
         window.switch18Tab = switch18Tab;
         window.switch34Tab = switch34Tab;
+        window.switch5Tab = switch5Tab;
 
         function openBattalionPlaceholder(name, region, address) {
             const targetNorm = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (targetNorm === '18bpm' || targetNorm === '34bpm') {
+            if (targetNorm === '18bpm' || targetNorm === '34bpm' || targetNorm === '5bpm') {
                 if (typeof window.showView === 'function') window.showView(targetNorm);
                 return;
             }
@@ -1739,8 +1742,10 @@
         window.filterBattalionContent = filterBattalionContent;
         function filter18BpmContent() { filterBattalionContent('18'); }
         function filter34BpmContent() { filterBattalionContent('34'); }
+        function filter5BpmContent() { filterBattalionContent('5'); }
         window.filter18BpmContent = filter18BpmContent;
         window.filter34BpmContent = filter34BpmContent;
+        window.filter5BpmContent = filter5BpmContent;
 
         function toggleBattalionCiaAccordion(unitNum, ciaKey) {
             const num = String(unitNum || '18');
@@ -1771,6 +1776,7 @@
         }
         window.toggle18CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('18', ciaKey); };
         window.toggle34CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('34', ciaKey); };
+        window.toggle5CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('5', ciaKey); };
 
         window.toggleDrawerCiaAccordion = function(drawerId) {
             const body = document.getElementById('drawerCiaBody-' + drawerId);
@@ -1882,8 +1888,10 @@
         window.clearBattalionSearch = clearBattalionSearch;
         function clear18Search() { clearBattalionSearch('18'); }
         function clear34Search() { clearBattalionSearch('34'); }
+        function clear5Search() { clearBattalionSearch('5'); }
         window.clear18Search = clear18Search;
         window.clear34Search = clear34Search;
+        window.clear5Search = clear5Search;
 
 
         let AZIMUTE_DB = null;
@@ -2342,13 +2350,70 @@
                 contatos: [{ setor: "COPOM / 1ª RPM", telefone: "190" }]
             },
             {
-                nome: "5º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 5º BPM A",
-                endereco_sede: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Oeste / 5º BPM", setor: "Gameleira / Califórnia / Betânia / Arena MRV", endereco: "Avenida Amazonas, 6455 - Gameleira", telefone: "190", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Salgado Filho", "Betânia", "Cabana do Pai Tomás", "Estrela do Oriente", "Havaí", "Vista Alegre"], vias: ["Av. Amazonas", "Via Expressa", "Anel Rodoviário", "Av. Tereza Cristina"] }],
-                apoio_abastecimento: [{ nome: "Complexo Gameleira / 5º BPM", endereco: "Av. Amazonas, 6455 - Gameleira, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6455+Gameleira+BH" }],
-                divisas: "1º BPM (Centro) • 22º BPM (Centro-Sul) • 34º BPM (Noroeste) • 41º BPM (Barreiro) • 39º BPM (Contagem)",
-                saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Oeste", endereco: "Av. Barão Homem de Melo, 1710 - Jardim América", telefone: "192" }, { tipo: "Delegacia / CEFLAN", nome: "CEFLAN Oeste / Barreiro", endereco: "Av. Amazonas, 6455 (Região Oeste)", telefone: "197" }],
-                contatos: [{ setor: "COPOM / 5º BPM", telefone: "190" }]
+                nome: "5º BPM",
+                cidade: "Belo Horizonte",
+                regiao: "1ª RPM • Região Oeste",
+                rede_radio: "REDE: 1ª RPM / 5º BPM A",
+                endereco_sede: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte - MG • CEP 30510-000",
+                telefone_sou: "(31) 2123-1165 / (31) 2123-1167 / (31) 2123-1173",
+                companhias: [
+                    {
+                        nome: "10ª Cia PM",
+                        setor: "Palmeiras / Betânia / Gameleira / Cabana / Salgado Filho",
+                        endereco: "Av. Raul Mourão Guimarães, 206 / Av. Dom João VI, 1010 - Palmeiras, Belo Horizonte - MG",
+                        telefone: "(31) 3374-1090",
+                        bairros: ["Cabana", "Cabana do Pai Tomás", "Betânia", "Califórnia", "Gameleira", "Nova Gameleira", "Palmeiras", "Salgado Filho", "Camargos", "Cinquentenário", "Vista Alegre", "Madre Gertrudes", "Vila Oeste", "Conjunto Pongelupe"],
+                        vias: ["Av. Amazonas", "Av. Eliseu Resende (Via Expressa)", "Av. Tereza Cristina", "Anel Rodoviário Celso Mello Azevedo", "Av. Úrsula Paulino", "Av. Dom João VI", "Av. Engenheiro Carlos Goulart"]
+                    },
+                    {
+                        nome: "126ª Cia PM",
+                        setor: "Estoril / Buritis / Havaí / Olhos d'Água / Ventosa",
+                        endereco: "Rua José Laporte Neto, 237 - Estoril, Belo Horizonte - MG • CEP 30494-210",
+                        telefone: "(31) 3378-1332",
+                        bairros: ["Estoril", "Buritis", "Buritis A", "Buritis B", "Havaí", "Estrela Dalva", "Olhos d'Água", "Pilar", "Salgado Filho", "Ventosa", "Jardim América A", "Jardim América B"],
+                        vias: ["Av. Professor Mário Werneck", "Av. Deputado Cristovam Chiaradia", "Av. Raja Gabaglia", "Av. Engenheiro Carlos Goulart"]
+                    },
+                    {
+                        nome: "7ª Cia Tático Móvel",
+                        setor: "Recobrimento Tático • Área do 5º BPM",
+                        endereco: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte - MG",
+                        telefone: "(31) 2123-1186 / (31) 2123-1181 / (31) 2123-1185",
+                        bairros: ["Gameleira", "Toda área do 5º BPM", "Corredores Oeste / Anel Rodoviário"],
+                        vias: ["Av. Amazonas", "Via Expressa", "Anel Rodoviário", "Av. Tereza Cristina"]
+                    }
+                ],
+                apoio_abastecimento: [
+                    { nome: "Abastecimento na Sede • 5º BPM (Gameleira)", endereco: "Av. Amazonas, 6455 - Gameleira, Belo Horizonte - MG", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6455+Gameleira+Belo+Horizonte+MG" },
+                    { nome: "BSC Móvel • Nova Suíça", endereco: "Rua Campos Sales, 664-720 - Nova Suíça, Belo Horizonte - MG", maps_url: "https://www.google.com/maps/search/?api=1&query=Rua+Campos+Sales+664+Nova+Suica+Belo+Horizonte+MG" }
+                ],
+                divisas: "22º BPM (Leste/Sudeste • Prado / Raja Gabaglia) • 34º BPM (Norte • Via Expressa / Anel) • 41º BPM (Sul/Barreiro • Olhos d'Água / Palmeiras) • 39º BPM (Oeste Contagem • Camargos / Vila Oeste)",
+                saude_delegacias: [
+                    { tipo: "DEPLAN 3 • Flagrantes", nome: "Delegacia Regional de Polícia Civil — Barreiro", endereco: "Av. Sinfrônio Brochado, 940 - Barreiro, Belo Horizonte - MG • CEP 30640-000", telefone: "(31) 3389-4200" },
+                    { tipo: "Saúde / UPA", nome: "UPA Oeste", endereco: "Av. Barão Homem de Melo, 1710 - Jardim América, BH", telefone: "192" },
+                    { tipo: "Trauma Referência", nome: "Hospital João XXIII / Hospital Madre Teresa", endereco: "Av. Prof. Alfredo Balena, 400 / Av. Raja Gabaglia, 1002", telefone: "192" }
+                ],
+                contatos: [
+                    { setor: "5º BPM — Sede / P/5 (Linha Principal)", telefone: "(31) 2123-1165" },
+                    { setor: "5º BPM — Sede / Central (Linha 2)", telefone: "(31) 2123-1173" },
+                    { setor: "SOU (Sala de Operações da Unidade)", telefone: "(31) 2123-1167" },
+                    { setor: "Gabinete do Comandante (GAB CMT)", telefone: "(31) 2123-1171" },
+                    { setor: "SADM / EM — Administração (Ramal 1)", telefone: "(31) 2123-1161" },
+                    { setor: "SADM / EM — Administração (Ramal 2)", telefone: "(31) 2123-1188" },
+                    { setor: "P/2 — Inteligência", telefone: "(31) 2123-1162" },
+                    { setor: "P/2 — Plantão", telefone: "(31) 2123-1169" },
+                    { setor: "P/3 — Operações", telefone: "(31) 2123-1163" },
+                    { setor: "NJD — Cartório", telefone: "(31) 2123-1175" },
+                    { setor: "NJD — Justiça e Disciplina", telefone: "(31) 2123-1187" },
+                    { setor: "Almoxarifado — SAT", telefone: "(31) 2123-1177" },
+                    { setor: "Almoxarifado — Informática", telefone: "(31) 2123-1176" },
+                    { setor: "Vídeo Monitoramento (7ª Cia TM)", telefone: "(31) 2123-1168" },
+                    { setor: "7ª Cia Tático Móvel (Principal)", telefone: "(31) 2123-1186" },
+                    { setor: "7ª Cia TM — Ramal 2", telefone: "(31) 2123-1181" },
+                    { setor: "7ª Cia TM — Sentinela", telefone: "(31) 2123-1185" },
+                    { setor: "10ª Cia PM (Palmeiras / Betânia)", telefone: "(31) 3374-1090" },
+                    { setor: "126ª Cia PM (Estoril / Buritis)", telefone: "(31) 3378-1332" },
+                    { setor: "DEPLAN 3 — Delegacia Regional Barreiro", telefone: "(31) 3389-4200" }
+                ]
             },
             {
                 nome: "16º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 16º BPM A",
@@ -2414,7 +2479,8 @@
             try {
                 localStorage.removeItem('azimute_unified_units_cache_v1');
                 localStorage.removeItem('azimute_unified_units_cache_v2');
-                const cached = localStorage.getItem('azimute_unified_units_cache_v3');
+                localStorage.removeItem('azimute_unified_units_cache_v3');
+                const cached = localStorage.getItem('azimute_unified_units_cache_v4');
                 if (cached) {
                     const arr = JSON.parse(cached);
                     if (Array.isArray(arr)) arr.forEach(u => mergedUnits.set(u.nome.toLowerCase(), u));
@@ -2471,7 +2537,7 @@
                 updateOfflineProximityData(azimuteLastGeoLat, azimuteLastGeoLon, null);
             }
             try {
-                localStorage.setItem('azimute_unified_units_cache_v3', JSON.stringify(finalList));
+                localStorage.setItem('azimute_unified_units_cache_v4', JSON.stringify(finalList));
             } catch (e) {}
         }
 
@@ -2507,7 +2573,7 @@
         const originalOpenPlaceholder = window.openBattalionPlaceholder;
         window.openBattalionPlaceholder = async function(unitName, city, address) {
             const directNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (directNorm === '18bpm' || directNorm === '34bpm') {
+            if (directNorm === '18bpm' || directNorm === '34bpm' || directNorm === '5bpm') {
                 if (typeof window.showView === 'function') window.showView(directNorm);
                 return;
             }

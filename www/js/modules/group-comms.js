@@ -13,8 +13,9 @@
             }
 
             const ACCORDION_GROUPS = [
-                // 1. Aba Ajustes (5 blocos consolidados Onda 2)
+                // 1. Aba Ajustes (6 blocos consolidados)
                 [
+                    { box: 'boxAjustesSec-conta_medica', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('conta_medica', false) },
                     { box: 'boxAjustesSec-nav_emergencia', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('nav_emergencia', false) },
                     { box: 'boxAjustesSec-nexo_voz', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('nexo_voz', false) },
                     { box: 'boxAjustesSec-mapas_offline', close: () => window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('mapas_offline', false) },
@@ -31,6 +32,8 @@
                 ],
                 // 3. Aba APH / Saúde
                 [
+                    { box: 'aphProntuarioBody', close: () => window.toggleAphProntuarioBox && window.toggleAphProntuarioBox(false) },
+                    { box: 'aphTacticalAssistBody', close: () => window.toggleAphTacticalAssistBox && window.toggleAphTacticalAssistBox(false) },
                     { box: 'saudeSmartHospitalExpandableBody', close: () => window.toggleSaudeSmartHospitalBox && window.toggleSaudeSmartHospitalBox(false) },
                     { box: 'offlineAphGuideExpandableBody', close: () => window.toggleOfflineAphGuideBox && window.toggleOfflineAphGuideBox(false) },
                     { box: 'aphMarchProtocolExpandableBody', close: () => window.toggleAphMarchProtocolBox && window.toggleAphMarchProtocolBox(false) },
@@ -38,17 +41,19 @@
                     { box: 'saudeAssistantIaExpandableBody', close: () => window.toggleSaudeAssistantIaBox && window.toggleSaudeAssistantIaBox(false) },
                     { box: 'saudeHospitalNetworkListExpandableBody', close: () => window.toggleSaudeHospitalNetworkListBox && window.toggleSaudeHospitalNetworkListBox(false) }
                 ],
-                // 4. Aba Drones / RPAS
+                // 4. Aba Drones / RPAS (Simulador penúltima caixa)
                 [
-                    { box: 'rpasSim3dExpandableBody', close: () => window.toggleRpasSim3dBox && window.toggleRpasSim3dBox(false) },
                     { box: 'rpasFleetSelectorExpandableBody', close: () => window.toggleRpasFleetSelectorBox && window.toggleRpasFleetSelectorBox(false) },
                     { box: 'rpasFlightParamsExpandableBody', close: () => window.toggleRpasFlightParamsBox && window.toggleRpasFlightParamsBox(false) },
                     { box: 'rpasChecklistExpandableBody', close: () => window.toggleRpasChecklistBox && window.toggleRpasChecklistBox(false) },
                     { box: 'rpasDjiM3eExpandableBody', close: () => window.toggleRpasDjiM3eBox && window.toggleRpasDjiM3eBox(false) },
+                    { box: 'rpasSim3dExpandableBody', close: () => window.toggleRpasSim3dBox && window.toggleRpasSim3dBox(false) },
                     { box: 'rpasPilotMaterialsExpandableBody', close: () => window.toggleRpasPilotMaterialsBox && window.toggleRpasPilotMaterialsBox(false) }
                 ],
                 // 5. Aba Funções / Apoio
                 [
+                    { box: 'boxAtalhosSafetyBody', close: () => window.toggleAtalhosModuleBox && window.toggleAtalhosModuleBox('safety', false) },
+                    { box: 'boxAtalhosAccountBody', close: () => window.toggleAtalhosModuleBox && window.toggleAtalhosModuleBox('account', false) },
                     { box: 'boxApoioCat-abordagem', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('abordagem', false) },
                     { box: 'boxApoioCat-registro', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('registro', false) },
                     { box: 'boxApoioCat-gestao', close: () => window.toggleApoioCategoryBox && window.toggleApoioCategoryBox('gestao', false) },

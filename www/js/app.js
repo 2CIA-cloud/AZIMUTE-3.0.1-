@@ -70,6 +70,7 @@
             skeleton: './data/views/skeleton-view.html',
             '18bpm': './data/views/18bpm-view.html',
             '34bpm': './data/views/34bpm-view.html',
+            '5bpm': './data/views/5bpm-view.html',
             configuracoes: './data/views/configuracoes-view.html'
         };
         const AZIMUTE_LAZY_FRAGMENT_URLS = {
@@ -89,12 +90,13 @@
                             window.azimuteLoadViewModule(v).catch(() => {});
                         });
                     }
-                } else if (viewId === '18bpm' || viewId === '34bpm') {
-                    const unitNum = viewId === '34bpm' ? '34' : '18';
+                } else if (viewId === '18bpm' || viewId === '34bpm' || viewId === '5bpm') {
+                    const unitNum = viewId === '34bpm' ? '34' : (viewId === '5bpm' ? '5' : '18');
                     if (document.getElementById(`notepad${unitNum}`) && typeof window.azLoadUnitNotepad === 'function') {
                         window.azLoadUnitNotepad(unitNum);
                     }
                     if (unitNum === '34' && typeof switch34Tab === 'function') switch34Tab('cias');
+                    else if (unitNum === '5' && typeof switch5Tab === 'function') switch5Tab('cias');
                     else if (unitNum === '18' && typeof switch18Tab === 'function') switch18Tab('cias');
                 } else if (viewId === 'rpm1') {
                     if (typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
@@ -193,7 +195,7 @@
             if (window._azSearchViewsWarmed) return Promise.resolve();
             window._azSearchViewsWarmed = true;
             return Promise.all(
-                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm', '34bpm'].map(v =>
+                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm', '34bpm', '5bpm'].map(v =>
                     window.azimuteLoadViewModule(v).catch(() => {})
                 )
             );
@@ -1857,11 +1859,11 @@
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
             { id: 'regioes', label: 'Unid.', icon: 'shield', defaultEnabled: true },
-            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
-            { id: 'nexo', label: 'NEXO', icon: 'cpu', defaultEnabled: true },
             { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
+            { id: 'nexo', label: 'NEXO', icon: 'cpu', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'folder', defaultEnabled: true },
             { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
+            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: false },
             { id: 'estadios', label: 'Estád.', icon: 'trophy', defaultEnabled: false }
         ];
 
@@ -1898,6 +1900,13 @@
                 const nxIdx = normalized.findIndex(x => x.id === 'nexo');
                 if (nxIdx !== -1) normalized[nxIdx].enabled = true;
             }
+            // Migracao unica: posiciona NEXO ao lado de APH (INICIO/UNI/APH/NEXO/FUNCOES/AJUSTES)
+            try {
+                if (localStorage.getItem('az_footer_order_v2') !== '1') {
+                    localStorage.setItem('az_footer_order_v2', '1');
+                    return getDefaultFooterButtonsConfig();
+                }
+            } catch (_) {}
 
             // Garante mínimo de 3 botões ativos e máximo de 7 botões ativos
             let activeCount = normalized.filter(x => x.enabled).length;
@@ -2211,6 +2220,18 @@
             saveAzimuteUiSettingsToStorage(s);
             window.applyAzimuteUiSettings();
             window.renderFooterButtonsCustomizerList();
+        };
+
+        window.toggleAtalhosModuleBox = function(modKey, forceOpen = null) {
+            const isSafety = modKey === 'safety';
+            const boxEl = document.getElementById(isSafety ? 'boxAtalhosSafetyBody' : 'boxAtalhosAccountBody');
+            const lblEl = document.getElementById(isSafety ? 'lblAtalhosSafetyToggle' : 'lblAtalhosAccountToggle');
+            const icoEl = document.getElementById(isSafety ? 'icoAtalhosSafetyChevron' : 'icoAtalhosAccountChevron');
+            if (!boxEl) return;
+            const willOpen = forceOpen !== null ? forceOpen : boxEl.classList.contains('hidden');
+            boxEl.classList.toggle('hidden', !willOpen);
+            if (lblEl) lblEl.textContent = willOpen ? 'Fechar' : 'Abrir';
+            if (icoEl) icoEl.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
         };
 
         window.toggleApoioCategoryBox = function(catKey, forceOpen = null) {
@@ -2833,14 +2854,14 @@
                         await window.AzIdb.clearAll();
                     }
                     try {
-                        ['azimute_unified_units_cache_v1', 'azimute_unified_units_cache_v2', 'azimute_unified_units_cache_v3', 'azimute_unidades_1rpm_v1', 'azimute_last_valid_qth', 'azimute_base_qth_v1'].forEach(k => localStorage.removeItem(k));
+                        ['azimute_unified_units_cache_v1', 'azimute_unified_units_cache_v2', 'azimute_unified_units_cache_v3', 'azimute_unified_units_cache_v4', 'azimute_unidades_1rpm_v1', 'azimute_last_valid_qth', 'azimute_base_qth_v1'].forEach(k => localStorage.removeItem(k));
                     } catch (_) {}
                     setStatus('Base offline QTH e shards IndexedDB limpos.');
                 } else if (scope === 'tactical_state') {
                     const keysToRemove = [
                         'az_geo_pins_v1', 'az_tac_saved_pins_v1', 'az_tac_terrain_traces_v1',
                         'az_tac_passive_pegadas_v1', 'az_recon_qmarks_v1', 'az_recon_reports_v1',
-                        'azimute_project_ideas', 'azimute_rpas_preflight_checklist', 'pmmg_18bpm_notepad', 'pmmg_34bpm_notepad'
+                        'azimute_project_ideas', 'azimute_rpas_preflight_checklist', 'pmmg_18bpm_notepad', 'pmmg_34bpm_notepad', 'pmmg_5bpm_notepad'
                     ];
                     try {
                         for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -3084,7 +3105,7 @@
         const AZIMUTE_QUICK_ACCESS_CATALOG = [
             {
                 id: 'geolocalizacao',
-                label: 'Mapa',
+                label: 'MAPA',
                 defaultEnabled: true,
                 type: 'action',
                 onClick: "showView('gps')",
@@ -3119,7 +3140,7 @@
             },
             {
                 id: 'estadios',
-                label: 'Estádios',
+                label: 'ESTÁDIOS',
                 defaultEnabled: true,
                 type: 'action',
                 onClick: "showView('estadios')",
@@ -3127,8 +3148,17 @@
                 icon: 'trophy'
             },
             {
+                id: 'foto_numeros',
+                label: 'SCANNER',
+                defaultEnabled: true,
+                type: 'action',
+                onClick: "if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();",
+                iconType: 'lucide',
+                icon: 'camera'
+            },
+            {
                 id: 'drones',
-                label: 'Drones',
+                label: 'DRONES',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('rpas')",
@@ -3145,7 +3175,7 @@
             },
             {
                 id: 'codigos_q',
-                label: 'Códigos Q',
+                label: 'CÓDIGOS Q',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "toggleQCodeModal()",
@@ -3154,7 +3184,7 @@
             },
             {
                 id: 'unidades',
-                label: 'Unidades',
+                label: 'UNIDADES',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('regioes')",
@@ -3172,7 +3202,7 @@
             },
             {
                 id: 'ementario',
-                label: 'Ementário',
+                label: 'EMENTÁRIO',
                 defaultEnabled: false,
                 type: 'link',
                 href: 'https://ementario.policiamilitar.mg.gov.br/principal',
@@ -3181,7 +3211,7 @@
             },
             {
                 id: 'viaturas',
-                label: 'Viaturas',
+                label: 'VIATURAS',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('atalhos'); openViaturasManutencaoSubpage();",
@@ -3190,7 +3220,7 @@
             },
             {
                 id: 'assistente_reds',
-                label: 'Assistente REDS',
+                label: 'ASSISTENTE REDS',
                 defaultEnabled: false,
                 type: 'link',
                 href: 'https://chatgpt.com/g/g-68a72c60b49081918fe5a2dbb207baae-policial-assistente-reds-pmmg',
@@ -3208,21 +3238,12 @@
             },
             {
                 id: 'apoio',
-                label: 'Apoio',
+                label: 'APOIO',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('atalhos')",
                 iconType: 'lucide',
                 icon: 'folder'
-            },
-            {
-                id: 'foto_numeros',
-                label: 'Scanner',
-                defaultEnabled: false,
-                type: 'action',
-                onClick: "if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();",
-                iconType: 'lucide',
-                icon: 'camera'
             }
         ];
 
@@ -3260,7 +3281,7 @@
                     }
                 });
 
-                // Migracao unica: promove Estadios no lugar de Drones como padrao inicial (mantendo personalizacao manual posterior)
+                // Migracoes unicas: Estadios padrao e Scanner ativo em Acesso Rapido
                 try {
                     if (localStorage.getItem('az_qa_estadios_pref_v1') !== '1') {
                         localStorage.setItem('az_qa_estadios_pref_v1', '1');
@@ -3269,6 +3290,14 @@
                         if (dEntry && eEntry && dEntry.enabled && !eEntry.enabled) {
                             dEntry.enabled = false;
                             eEntry.enabled = true;
+                            localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(merged));
+                        }
+                    }
+                    if (localStorage.getItem('az_qa_scanner_pref_v1') !== '1') {
+                        localStorage.setItem('az_qa_scanner_pref_v1', '1');
+                        const scanEntry = merged.find(x => x.id === 'foto_numeros');
+                        if (scanEntry && !scanEntry.enabled) {
+                            scanEntry.enabled = true;
                             localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(merged));
                         }
                     }
@@ -3322,7 +3351,7 @@
                 return;
             }
 
-            const smColCount = Math.min(Math.max(enabledItems.length, 1), 5);
+            const smColCount = Math.min(Math.max(enabledItems.length, 1), 6);
             const mobileColCount = Math.min(Math.max(enabledItems.length, 1), 3);
 
             if (gridEl) {
@@ -3330,7 +3359,7 @@
                 const btnCls = 'min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group shadow';
                 gridEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, false);
-                    const labelHtml = `<span class="text-[11px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal tracking-tight w-full mt-0.5">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[11px] sm:text-xs font-bold uppercase text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal tracking-tight w-full mt-0.5">${item.label.toUpperCase()}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${btnCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -3343,7 +3372,7 @@
                 const compactCls = 'min-h-[48px] py-2 px-1.5 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
                 gridModeEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, true);
-                    const labelHtml = `<span class="text-[10px] font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal w-full mt-1">${item.label}</span>`;
+                    const labelHtml = `<span class="text-[10px] font-bold uppercase text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal w-full mt-1">${item.label.toUpperCase()}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${compactCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -3581,7 +3610,7 @@
                     searchContainer.style.setProperty('display', 'none', 'important');
                 }
             }
-            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', '34bpm', 'gps', 'configuracoes'];
+            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', '34bpm', '5bpm', 'gps', 'configuracoes'];
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) {
@@ -3649,6 +3678,8 @@
             }
             if (viewId === 'saude') {
                 const closeAllAphBoxes = function() {
+                    if (typeof window.toggleAphProntuarioBox === 'function') window.toggleAphProntuarioBox(false);
+                    if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(false);
                     if (typeof window.toggleSaudeSmartHospitalBox === 'function') window.toggleSaudeSmartHospitalBox(false);
                     if (typeof window.toggleOfflineAphGuideBox === 'function') window.toggleOfflineAphGuideBox(false);
                     if (typeof window.toggleAphMarchProtocolBox === 'function') window.toggleAphMarchProtocolBox(false);
@@ -3668,8 +3699,9 @@
                 if (typeof window.toggleRpasAircraftDataBox === 'function') window.toggleRpasAircraftDataBox(false);
                 if (typeof window.toggleRpasFlightParamsBox === 'function') window.toggleRpasFlightParamsBox(false);
                 if (typeof window.toggleRpasChecklistBox === 'function') window.toggleRpasChecklistBox(false);
-                if (typeof window.toggleRpasPilotMaterialsBox === 'function') window.toggleRpasPilotMaterialsBox(false);
                 if (typeof window.toggleRpasDjiM3eBox === 'function') window.toggleRpasDjiM3eBox(false);
+                if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox(false);
+                if (typeof window.toggleRpasPilotMaterialsBox === 'function') window.toggleRpasPilotMaterialsBox(false);
             } else if (viewId === 'configuracoes') {
                 if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();
                 if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
@@ -3690,6 +3722,7 @@
                     if (window.azimuteCurrentViewId !== viewId) return;
                     if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
                     else if (viewId === '34bpm' && typeof switch34Tab === 'function') switch34Tab('cias');
+                    else if (viewId === '5bpm' && typeof switch5Tab === 'function') switch5Tab('cias');
                     else if (viewId === 'rpm1' && typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
                     else if (viewId === 'estadios' && typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
                 }).catch(() => {});
@@ -3737,7 +3770,7 @@
             }
 
             const footerHasEstadiosBtn = Boolean(document.getElementById('bnav-estadios') && !document.getElementById('bnav-estadios').classList.contains('hidden'));
-            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
+            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
 
             // Atualiza o Menu Global Inferior de Abas (Início, Unid., Mapa, NEXO, APH, Funções, Ajustes [+ Estád. opcional])
             ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
@@ -3769,6 +3802,10 @@
                     if (activeBadge) activeBadge.classList.remove('hidden');
                     if (activeName) activeName.textContent = '34º BPM (Noroeste / Pampulha)';
                     if (typeof switch34Tab === 'function') switch34Tab('cias');
+                } else if (viewId === '5bpm') {
+                    if (activeBadge) activeBadge.classList.remove('hidden');
+                    if (activeName) activeName.textContent = '5º BPM (Gameleira / Oeste)';
+                    if (typeof switch5Tab === 'function') switch5Tab('cias');
                 } else {
                     if (activeBadge) activeBadge.classList.add('hidden');
                 }
@@ -3792,6 +3829,10 @@
             } else if (viewId === 'atalhos') {
                 if (activeBadge) activeBadge.classList.remove('hidden');
                 if (activeName) activeName.textContent = 'Funções';
+                if (typeof window.toggleAtalhosModuleBox === 'function') {
+                    window.toggleAtalhosModuleBox('safety', false);
+                    window.toggleAtalhosModuleBox('account', false);
+                }
                 if (typeof window.toggleApoioCategoryBox === 'function') {
                     window.toggleApoioCategoryBox('abordagem', false);
                     window.toggleApoioCategoryBox('registro', false);
@@ -3843,7 +3884,7 @@
                     : 'flex items-center rounded-xl bg-pmmg-dark border border-pmmg-border overflow-hidden transition-all';
             }
             if (subRpm1) {
-                subRpm1.className = (viewId === 'rpm1' || viewId === '34bpm')
+                subRpm1.className = (viewId === 'rpm1' || viewId === '34bpm' || viewId === '5bpm')
                     ? 'flex-1 px-2.5 py-2 text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 truncate'
                     : 'flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate';
             }
@@ -3961,7 +4002,7 @@
                 return true;
             }
             if (azimuteCurrentViewId && azimuteCurrentViewId !== 'home') {
-                const unitSub = ['rpm1', 'rpm2', 'rpm3', 'especializadas', '18bpm', '34bpm'].includes(azimuteCurrentViewId);
+                const unitSub = ['rpm1', 'rpm2', 'rpm3', 'especializadas', '18bpm', '34bpm', '5bpm'].includes(azimuteCurrentViewId);
                 window._azPopNavigating = true;
                 try {
                     showView(unitSub ? 'regioes' : 'home');
@@ -4347,7 +4388,8 @@
             // 3, 4 e 5. VARREDURA DINÂMICA UNIFICADA DAS UNIDADES PRIMÁRIAS COMPLETAS (18º BPM E 34º BPM)
             const fullUnitSearchConfigs = [
                 { num: '18', view: '18bpm', label: '18º BPM', switchFn: () => typeof switch18Tab === 'function' ? switch18Tab : null },
-                { num: '34', view: '34bpm', label: '34º BPM', switchFn: () => typeof switch34Tab === 'function' ? switch34Tab : null }
+                { num: '34', view: '34bpm', label: '34º BPM', switchFn: () => typeof switch34Tab === 'function' ? switch34Tab : null },
+                { num: '5', view: '5bpm', label: '5º BPM', switchFn: () => typeof switch5Tab === 'function' ? switch5Tab : null }
             ];
             const subUnitTabConfigs = [
                 { id: 'apoio', suffix: 'Apoio & Abastecimento', extraKeys: 'abastecimento gasolina combustivel diesel posto apoio base bsc' },
@@ -4532,6 +4574,8 @@
                             showView('18bpm');
                         } else if (title.includes('34º BPM')) {
                             showView('34bpm');
+                        } else if (title.includes('5º BPM')) {
+                            showView('5bpm');
                         } else {
                             showView(isRpm1 ? 'rpm1' : 'rpm2');
                             highlightAndScrollTo(cardEl);
@@ -4624,12 +4668,15 @@
                     filter18BpmContent();
                 } else if (unitNum === '34' && typeof filter34BpmContent === 'function') {
                     filter34BpmContent();
+                } else if (unitNum === '5' && typeof filter5BpmContent === 'function') {
+                    filter5BpmContent();
                 }
                 window.syncUnitsSearchWithGlobal(val, `internal${unitNum}GlobalDropdown`);
             }, 180);
         }
         const debouncedFilter18AndSync = makeUnitFilterAndSync('18');
         const debouncedFilter34AndSync = makeUnitFilterAndSync('34');
+        const debouncedFilter5AndSync = makeUnitFilterAndSync('5');
 
         function handleGlobalSearch() {
             if (typeof window.azimuteWarmSearchViews === 'function' && !window._azSearchViewsWarmed) {
@@ -4884,6 +4931,11 @@
         function load34NotepadContent() { azLoadUnitNotepad('34'); }
         function copy34NotepadContent() { azCopyUnitNotepad('34'); }
         function clear34NotepadContent() { azClearUnitNotepad('34'); }
+
+        function save5NotepadContent() { azSaveUnitNotepad('5'); }
+        function load5NotepadContent() { azLoadUnitNotepad('5'); }
+        function copy5NotepadContent() { azCopyUnitNotepad('5'); }
+        function clear5NotepadContent() { azClearUnitNotepad('5'); }
 
 
         function toggleQCodeModal() {

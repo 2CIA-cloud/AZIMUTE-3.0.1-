@@ -8,6 +8,7 @@
             'projectIdeasInput',
             'notepad18',
             'notepad34',
+            'notepad5',
             'droneNotepadMineirao',
             'droneHeightMineirao',
             'droneSignalMineirao',

@@ -2378,7 +2378,7 @@ const swJsTxt = fs.readFileSync(path.join(wwwDir, 'sw.js'), 'utf8');
 const indexMainHtml = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
 
 assert(indexMainHtml.includes('id="view-34bpm"') && indexMainHtml.includes('data-lazy-view="1"'), 'index.html must mount lazy #view-34bpm');
-assert(swJsTxt.includes('./data/views/34bpm-view.html') && /azimute-app-shell-v7\.38/.test(swJsTxt), 'sw.js must precache 34bpm-view.html and bump cache version');
+assert(swJsTxt.includes('./data/views/34bpm-view.html') && /azimute-app-shell-v7\.(3[89]|[4-9]\d)/.test(swJsTxt), 'sw.js must precache 34bpm-view.html and bump cache version');
 assert(rpm1Html.includes('data-rpm1-bpm="34º BPM"') && rpm1Html.includes("showView('34bpm')"), 'rpm1 card for 34o BPM must open primary view 34bpm');
 assert(pcSidebarHtml.includes("showView('34bpm')") && pcSidebarHtml.includes('34º BPM'), 'PC sidebar must link 34o BPM directly to 34bpm');
 assert(view18Html.includes('(31) 2123-1300') && !view18Html.includes('3307-0500'), '18bpm-view 34o BPM Sede reference must use official (31) 2123-1300');
@@ -2457,6 +2457,82 @@ const keep22Prado = tuSandbox.resolveTerritorialJurisdiction('Prado', 'Belo Hori
 assert.strictEqual(keep22Prado.battalion, '22º BPM');
 assert.strictEqual(keep22Prado.cia, '125ª Cia');
 
+// ==================== 16. 5o BPM STANDARDIZATION + UI/LAYOUT ADJUSTMENTS ====================
+const html5Bpm = fs.readFileSync(path.join(wwwDir, 'data/views/5bpm-view.html'), 'utf8');
+['tab-5-cias', 'tab-5-apoio', 'tab-5-divisas', 'tab-5-orgaos', 'tab-5-contatos', 'tab-5-rascunho'].forEach(id => {
+  assert(html5Bpm.includes(`id="${id}"`), `5bpm-view must expose ${id}`);
+});
+['ciaBody-5-10', 'ciaBody-5-126', 'ciaBody-5-7tm'].forEach(id => {
+  assert(new RegExp(`id="${id}"[^>]*class="[^"]*\\bhidden\\b`).test(html5Bpm), `5bpm Cia ${id} must start collapsed`);
+});
+assert(!/[\u{1F300}-\u{1FAFF}]/u.test(html5Bpm), '5bpm-view must contain zero emojis');
+['Marabá', '4.8(21)', '4.6(5)', 'Aberto ·', 'Fechado ·'].forEach(noise => {
+  assert(!html5Bpm.includes(noise), `5bpm-view must not contain PDF clutter "${noise}"`);
+});
+assert(html5Bpm.includes('href="tel:') && html5Bpm.includes('https://www.google.com/maps/search/?api=1&query='), '5bpm-view must expose valid tel: and Maps links');
+const contatos5Section = html5Bpm.split('id="sub5-contatos"')[1]?.split('id="sub5-rascunho"')[0] || '';
+const rows5Count = (contatos5Section.match(/<tr\b/g) || []).length;
+assert(rows5Count >= 20, `5bpm contatos must have header + 20 unique rows, got ${rows5Count}`);
+
+const swContent5 = fs.readFileSync(path.join(wwwDir, 'sw.js'), 'utf8');
+assert(swContent5.includes('azimute-app-shell-v7.39') && swContent5.includes('./data/views/5bpm-view.html'), 'sw.js must precache 5bpm-view.html on v7.39');
+const rpm1Html5 = fs.readFileSync(path.join(wwwDir, 'data/views/rpm1-view.html'), 'utf8');
+assert(rpm1Html5.includes("data-rpm1-bpm=\"5º BPM\"") && rpm1Html5.includes("showView('5bpm')"), 'rpm1-view must route 5o BPM card to showView(5bpm)');
+const html18Bpm5 = fs.readFileSync(path.join(wwwDir, 'data/views/18bpm-view.html'), 'utf8');
+assert(html18Bpm5.includes('(31) 2123-1165'), '18bpm-view must list verified 5o BPM phone (31) 2123-1165');
+const html34Bpm5 = fs.readFileSync(path.join(wwwDir, 'data/views/34bpm-view.html'), 'utf8');
+assert(html34Bpm5.includes("showView('5bpm')"), '34bpm-view divisa card must link to showView(5bpm)');
+const pcSidebar5 = fs.readFileSync(path.join(wwwDir, 'data/views/pc-sidebar.html'), 'utf8');
+assert(pcSidebar5.includes("showView('5bpm')"), 'pc-sidebar must link 5o BPM to showView(5bpm)');
+
+const full5Unit = tuDb.all.find(u => u.nome === '5º BPM');
+assert(full5Unit && full5Unit.isSummaryOnly === false && full5Unit.companhias.length === 3, 'AZIMUTE_DB 5o BPM must have full 3 companhias and isSummaryOnly=false');
+const dup5Tels = full5Unit.contatos.reduce((m, c) => {
+  const k = String(c.telefone || '').trim();
+  if (k) m[k] = (m[k] || 0) + 1;
+  return m;
+}, {});
+assert(Object.values(dup5Tels).every(v => v === 1), '5o BPM AZIMUTE_DB contatos must have zero duplicates');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Palmeiras', 'Belo Horizonte').battalion, '5º BPM');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Palmeiras', 'Belo Horizonte').cia, '10ª Cia');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Buritis', 'Belo Horizonte').battalion, '5º BPM');
+assert.strictEqual(tuSandbox.resolveTerritorialJurisdiction('Buritis', 'Belo Horizonte').cia, '126ª Cia');
+
+const orch5Bpm = await sandbox.AzNexoOrchestrator.interpretAndExecute('abrir 5 bpm', { silent: true });
+assert(orch5Bpm.intent === 'ui_nav' && (orch5Bpm.confirmed || []).some(c => String(c).includes('5bpm')), 'AzNexoOrchestrator must route "abrir 5 bpm" to 5bpm');
+
+const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
+const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
+assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
+const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
+assert.deepStrictEqual(footerIdsOrder.slice(0, 6), ['home', 'regioes', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must place nexo right next to saude (APH)');
+
+const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
+assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');
+const qaLabelsFound = Array.from(qaCatMatch[1].matchAll(/label:\s*'([^']+)'/g)).map(m => m[1]);
+assert(qaLabelsFound.length >= 6 && qaLabelsFound.includes('SCANNER') && qaLabelsFound.every(l => l === l.toUpperCase()), 'All Quick Access labels must be UPPERCASE and include SCANNER');
+assert(/id:\s*'foto_numeros'[\s\S]*?defaultEnabled:\s*true/.test(qaCatMatch[1]), 'SCANNER (foto_numeros) must be defaultEnabled: true');
+
+const idxHtml5 = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
+assert(idxHtml5.includes('id="view-5bpm"'), 'index.html must include #view-5bpm');
+const simCardPos = idxHtml5.indexOf('id="rpasSim3dCard"');
+const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
+assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
+assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
+const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render home -> regioes -> saude -> nexo -> atalhos -> configuracoes');
+
+const cfgHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/configuracoes-view.html'), 'utf8');
+const lockCardSnippet = cfgHtml5.split('id="azAjustesLockQthTopCard"')[1]?.split('</div>')[0] || '';
+assert(lockCardSnippet.includes('text-pmmg-khaki') && !lockCardSnippet.includes('text-white'), 'Lock QTH top card title must be khaki, not white');
+assert(!cfgHtml5.includes('0. Conta do Operador') && ['1. ', '2. ', '3. ', '4. ', '5. ', '6. '].every(n => cfgHtml5.includes(n)), 'Ajustes boxes must be renumbered 1..6 without 0.');
+
+const atalhosHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.html'), 'utf8');
+assert(/id="boxAtalhosSafetyBody"[^>]*class="hidden/.test(atalhosHtml5) && /id="boxAtalhosAccountBody"[^>]*class="hidden/.test(atalhosHtml5), 'Atalhos main boxes must start closed');
+
+const aphHtml5 = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-view.html'), 'utf8');
+assert(/id="aphProntuarioBody"[^>]*class="hidden/.test(aphHtml5) && /id="aphTacticalAssistBody"[^>]*class="hidden/.test(aphHtml5), 'APH main boxes must start closed');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2486,5 +2562,6 @@ console.log(JSON.stringify({
   nexoVoiceEngineAndOfflineAiUnit: 'PASS',
   auditoriaCampoAndImeiUnit: 'PASS',
   bpm34StandardizationUnit: 'PASS',
+  bpm5StandardizationAndUiUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

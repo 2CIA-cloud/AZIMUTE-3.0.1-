@@ -1119,6 +1119,8 @@
       navTarget = { view: "18bpm", label: "18o BPM" };
     } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:o\s+)?34\s*(?:o\s*)?bpm\b/.test(q)) {
       navTarget = { view: "34bpm", label: "34o BPM" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:o\s+)?5\s*(?:o\s*)?bpm\b/.test(q)) {
+      navTarget = { view: "5bpm", label: "5o BPM" };
     } else if (/\b(?:abrir\s+(?:as?\s+)?(?:aba\s+)?(?:unidades|batalhoes)|ir\s+para\s+(?:as?\s+)?unidades)\b/.test(q)) {
       navTarget = { view: "regioes", label: "Unidades" };
     } else if (/\b(?:abrir\s+(?:as?\s+)?(?:aba\s+)?(?:ferramentas|funcoes|atalhos)|ir\s+para\s+(?:as?\s+)?(?:ferramentas|funcoes))\b/.test(q)) {

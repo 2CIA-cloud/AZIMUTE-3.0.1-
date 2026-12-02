@@ -1180,45 +1180,6 @@
                 <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Aeronaves Remotamente Pilotadas</span>
             </div>
             <div id="rpasSubtabPainel" class="space-y-4">
-                <!-- SIMULADOR DE DRONE (GAMEPAD USB/BT + GIMBAL L1/R1) -->
-                <div id="rpasSim3dCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
-                    <button type="button" onclick="if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox();" id="btnToggleRpasSim3dBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                        <div class="flex items-center gap-2.5">
-                            <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-gold border border-[#C5A869]/45 shrink-0">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="13.5" r="1"/></svg>
-                            </div>
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
-                                    Simulador de Voo 3D
-                                </h3>
-                                <span id="rpasSimUsbStatusBadge" class="px-2 py-0.5 rounded bg-[#0D0D0D] text-[10px] font-mono font-bold text-[#C5A869] border border-[#C5A869]/40">BT / USB / TOQUE</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span id="lblRpasSim3dToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                            <i data-lucide="chevron-down" id="iconRpasSim3dChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                        </div>
-                    </button>
-
-                    <div id="rpasSim3dExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('pass_through')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Passagem</button>
-                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('static_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Fixo</button>
-                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('moving_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Movel</button>
-                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('hold_aim')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Manter Mira</button>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <button type="button" id="rpasSimStartInlineBtn" onclick="if (typeof window.azLaunchEmbeddedSim3d === 'function') window.azLaunchEmbeddedSim3d();" class="px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] font-extrabold uppercase tracking-wide cursor-pointer">Iniciar Simulador</button>
-                                <a href="./sim/simulador.html" id="rpasSimFullscreenLink" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-extrabold uppercase tracking-wide">Tela Cheia</a>
-                            </div>
-                        </div>
-                        <div id="rpasSim3dFrameWrap" class="hidden rounded-xl overflow-hidden border border-[#C5A869]/60 bg-[#010101]" style="height:min(70dvh, 460px);">
-                            <iframe id="rpasSim3dFrame" title="Simulador 3D RPAS M3E (Gamepad USB/BT + L1/R1)" data-src="./sim/simulador.html?embed=1" class="w-full h-full border-0" allow="gamepad *; fullscreen"></iframe>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- 1º CAIXA DE SELEÇÃO DE RPA (COM ABA EXPANSÍVEL "ESPECIFICAÇÕES" INTEGRADA) -->
                 <div id="rpasFleetSelectorCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
                     <button type="button" onclick="toggleRpasFleetSelectorBox()" id="btnToggleRpasFleetSelectorBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
@@ -1670,7 +1631,46 @@
                     </div>
                 </div>
 
-                <!-- 5º MATERIAIS PARA PILOTOS (CARD PRÓPRIO NO MENU DRONES, FECHADA POR PADRÃO, COM ATALHO PARA O SARPAS) -->
+                <!-- SIMULADOR DE DRONE (PENÚLTIMA CAIXA • GAMEPAD USB/BT + GIMBAL L1/R1) -->
+                <div id="rpasSim3dCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
+                    <button type="button" onclick="if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox();" id="btnToggleRpasSim3dBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-gold border border-[#C5A869]/45 shrink-0">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="17.5" cy="13.5" r="1"/></svg>
+                            </div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
+                                    Simulador de Voo 3D
+                                </h3>
+                                <span id="rpasSimUsbStatusBadge" class="px-2 py-0.5 rounded bg-[#0D0D0D] text-[10px] font-mono font-bold text-[#C5A869] border border-[#C5A869]/40">BT / USB / TOQUE</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="lblRpasSim3dToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="iconRpasSim3dChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="rpasSim3dExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('pass_through')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Passagem</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('static_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Fixo</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('moving_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Movel</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('hold_aim')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Manter Mira</button>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" id="rpasSimStartInlineBtn" onclick="if (typeof window.azLaunchEmbeddedSim3d === 'function') window.azLaunchEmbeddedSim3d();" class="px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] font-extrabold uppercase tracking-wide cursor-pointer">Iniciar Simulador</button>
+                                <a href="./sim/simulador.html" id="rpasSimFullscreenLink" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-extrabold uppercase tracking-wide">Tela Cheia</a>
+                            </div>
+                        </div>
+                        <div id="rpasSim3dFrameWrap" class="hidden rounded-xl overflow-hidden border border-[#C5A869]/60 bg-[#010101]" style="height:min(70dvh, 460px);">
+                            <iframe id="rpasSim3dFrame" title="Simulador 3D RPAS M3E (Gamepad USB/BT + L1/R1)" data-src="./sim/simulador.html?embed=1" class="w-full h-full border-0" allow="gamepad *; fullscreen"></iframe>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5º MATERIAIS PARA PILOTOS (ÚLTIMA CAIXA • FECHADA POR PADRÃO, COM ATALHO PARA O SARPAS) -->
                 <div id="rpasPilotMaterialsCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
                     <button type="button" onclick="toggleRpasPilotMaterialsBox()" id="btnToggleRpasPilotMaterialsBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <div class="flex items-center gap-2.5">
@@ -1792,15 +1792,18 @@
         <!-- ================= VIEW 6B: 34º BPM (PÁGINA PRIMÁRIA COMPLETA NO PADRÃO DO 18º BPM) ================= -->
         <section id="view-34bpm" class="hidden space-y-4" data-lazy-view="1"></section>
 
+        <!-- ================= VIEW 6C: 5º BPM (PÁGINA PRIMÁRIA COMPLETA NO PADRÃO DO 18º BPM E 34º BPM) ================= -->
+        <section id="view-5bpm" class="hidden space-y-4" data-lazy-view="1"></section>
+
 
         <!-- ================= VIEW EXCLUSIVA: CONFIGURAÇÕES (5 BLOCOS CONSOLIDADOS ONDA 2) ================= -->
         <section id="view-configuracoes" class="hidden space-y-4" data-lazy-view="1"></section>
 
     </main>
 
-    <!-- MENU GLOBAL INFERIOR COM 5 ABAS PADRONIZADAS (MODO APP) -->
+    <!-- MENU GLOBAL INFERIOR COM 6 ABAS PADRONIZADAS (INÍCIO • UNID. • APH • NEXO • FUNÇÕES • AJUSTES) -->
     <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1.5 py-1.5 shadow-2xl">
-        <div id="mobileBottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-7 gap-1 text-[9.5px] sm:text-[10.5px] font-bold items-center">
+        <div id="mobileBottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-6 gap-1 text-[9.5px] sm:text-[10.5px] font-bold items-center">
             <!-- 1. Início -->
             <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
                 <i data-lucide="home" class="w-4 h-4 mb-0.5"></i>
@@ -1811,38 +1814,38 @@
                 <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Unid.</span>
             </button>
-            <!-- 3. Geolocalização -->
-            <button type="button" onclick="showView('gps')" id="bnav-gps" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
-                <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Mapa</span>
-            </button>
-            <!-- 4. NEXO (Aba Central do Copiloto Inteligente) -->
-            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="NEXO • Copiloto">
-                <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">NEXO</span>
-            </button>
-            <!-- 5. APH/SAÚDE (Cruz Médica clássica fina e simétrica, seguindo o mesmo padrão de cor dos demais botões) -->
+            <!-- 3. APH/SAÚDE -->
             <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                 <span class="truncate">APH</span>
             </button>
-            <!-- Estádios (Dentro de Unidades por padrão; personalizável para voltar ao rodapé se desejar) -->
-            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
-                <i data-lucide="trophy" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Estád.</span>
+            <!-- 4. NEXO (ao lado de APH) -->
+            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="NEXO • Copiloto">
+                <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">NEXO</span>
             </button>
-            <!-- 6. Recursos -->
+            <!-- 5. Funções -->
             <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="Funções">
                 <i data-lucide="folder" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Funções</span>
             </button>
-            <!-- 7. Configurações (ÚLTIMO BOTÃO À DIREITA DO RODAPÉ) -->
+            <!-- 6. Ajustes (ÚLTIMO BOTÃO À DIREITA DO RODAPÉ) -->
             <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="Ajustes">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
                     <circle cx="12" cy="12" r="3"/>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
                 <span class="truncate">Ajustes</span>
+            </button>
+            <!-- Mapa (acessível no Acesso Rápido / início do app; personalizável para exibir no rodapé) -->
+            <button type="button" onclick="showView('gps')" id="bnav-gps" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+                <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">Mapa</span>
+            </button>
+            <!-- Estádios (Dentro de Unidades por padrão; personalizável para voltar ao rodapé se desejar) -->
+            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+                <i data-lucide="trophy" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">Estád.</span>
             </button>
         </div>
     </nav>
