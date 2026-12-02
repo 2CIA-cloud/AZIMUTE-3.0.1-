@@ -1433,6 +1433,73 @@ const kbMockEl = {
 };
 sandbox.AzTacticalKeyboard.setEnabled(true);
 assert.strictEqual(sandbox.AzTacticalKeyboard.isEnabled(), true);
+const mkNode = (tag) => {
+  const n = {
+    tagName: String(tag || 'DIV').toUpperCase(),
+    id: '',
+    type: '',
+    className: '',
+    textContent: '',
+    children: [],
+    style: { cssText: '', setProperty() {}, removeProperty() {} },
+    attrs: new Map(),
+    classList: {
+      set: new Set(),
+      add(c) { this.set.add(c); },
+      remove(c) { this.set.delete(c); },
+      contains(c) { return this.set.has(c); }
+    },
+    setAttribute(k, v) { this.attrs.set(k, String(v)); },
+    getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+    hasAttribute(k) { return this.attrs.has(k); },
+    removeAttribute(k) { this.attrs.delete(k); },
+    appendChild(c) { c.parentElement = n; this.children.push(c); return c; },
+    addEventListener() {},
+    getBoundingClientRect() { return { top: 20, bottom: 80, height: 162 }; },
+    querySelectorAll() { return []; },
+    contains() { return false; }
+  };
+  return n;
+};
+const prevDoc = sandbox.document;
+const mockBody = mkNode('BODY');
+sandbox.document = {
+  body: mockBody,
+  documentElement: mkNode('HTML'),
+  createElement: mkNode,
+  getElementById: () => null
+};
+const kbTextArea = {
+  tagName: 'TEXTAREA',
+  type: 'textarea',
+  value: 'Linha1',
+  selectionStart: 6,
+  selectionEnd: 6,
+  disabled: false,
+  readOnly: false,
+  attrs: new Map(),
+  setAttribute(k, v) { this.attrs.set(k, String(v)); },
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+  hasAttribute(k) { return this.attrs.has(k); },
+  removeAttribute(k) { this.attrs.delete(k); },
+  setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; },
+  getBoundingClientRect() { return { top: 20, bottom: 80 }; },
+  dispatchEvent() { return true; },
+  scrollIntoView() {}
+};
+assert.strictEqual(sandbox.AzTacticalKeyboard.open(kbTextArea), true);
+if (typeof sandbox.AzTacticalKeyboard.getLayoutMode === 'function') {
+  assert.strictEqual(sandbox.AzTacticalKeyboard.setLayoutMode('123'), '123');
+  assert.strictEqual(sandbox.AzTacticalKeyboard.setLayoutMode('alt'), 'alt');
+  assert.strictEqual(sandbox.AzTacticalKeyboard.setLayoutMode('abc'), 'abc');
+}
+sandbox.AzTacticalKeyboard.submitTarget();
+assert.strictEqual(kbTextArea.value, 'Linha1\n', 'ENTER on TEXTAREA in landscape keyboard must insert newline');
+sandbox.AzTacticalKeyboard.pressBackspace();
+assert.strictEqual(kbTextArea.value, 'Linha1', 'BKSP must erase character before caret');
+sandbox.AzTacticalKeyboard.close(false);
+if (prevDoc) sandbox.document = prevDoc;
+else delete sandbox.document;
 
 // Voz seca / rapida / sem pausa entre periodos
 const dryNormalized = sandbox.AzVoiceTactical.normalizeDryTacticalCadence('Com certeza! Rota livre pela BR-381... Pronto!');

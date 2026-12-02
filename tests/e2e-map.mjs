@@ -285,6 +285,28 @@ try {
     const initialDomElements = document.querySelectorAll('*').length;
     const directNoLoginModal = !document.getElementById('azimuteLoginModal') && !document.getElementById('azNavChevronToggleBtn') && !document.getElementById('view-home')?.classList.contains('hidden');
     showView('gps');
+    await new Promise(r => setTimeout(r, 120));
+    const _rStage = document.getElementById('azGeoStage')?.getBoundingClientRect();
+    const _hudEl = document.getElementById('azTopHudShell');
+    const _fabEl = document.getElementById('azGeoCenterFab');
+    const defaultStageRect = _rStage ? {
+      width: Math.round(_rStage.width),
+      height: Math.round(_rStage.height),
+      top: Math.round(_rStage.top),
+      bottom: Math.round(_rStage.bottom),
+      innerW: window.innerWidth,
+      innerH: window.innerHeight,
+      hudDisp: _hudEl ? getComputedStyle(_hudEl).display : 'missing',
+      fabDisp: _fabEl ? getComputedStyle(_fabEl).display : 'missing',
+      hasFsClass: document.body.classList.contains('az-map-fullscreen')
+    } : null;
+    const defaultFullscreenOk = Boolean(
+      defaultStageRect &&
+      defaultStageRect.width >= window.innerWidth - 2 &&
+      defaultStageRect.height >= window.innerHeight * 0.72 &&
+      defaultStageRect.hudDisp !== 'none' &&
+      defaultStageRect.fabDisp !== 'none'
+    );
     const drawerClosedByDefault = !document.getElementById('azGeoDrawerBody')?.classList.contains('is-open');
     document.getElementById('azGeoDrawerToggle')?.click();
     for (let i = 0; i < 40; i++) {
@@ -300,6 +322,8 @@ try {
     return {
       initialDomElements,
       runtimeVersion: window.AzRuntime?.version,
+      defaultFullscreenOk,
+      defaultStageRect,
       drawerClosedByDefault,
       nexosSnapshotOk: Boolean(window.AzNexosBridge?.getSnapshot()?.camera),
       nexosAdapterOk: window.AzNexosBridge.getAdapter('nexos-host')?.ping?.() === 'pong',
@@ -314,6 +338,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Boot runtime exceptions: ' + cdp.exceptions.join(' | '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Boot console errors: ' + cdp.consoleErrors.join(' | '));
   assert(boot.initialDomElements < 3500, 'Initial boot DOM must stay below 3500 elements for fast startup; got ' + boot.initialDomElements);
+  assert.strictEqual(boot.defaultFullscreenOk, true, 'Expected #azGeoStage fullscreen by default on showView(gps): ' + JSON.stringify(boot.defaultStageRect));
   assert.strictEqual(boot.drawerClosedByDefault, true, 'Expected #azGeoDrawerBody closed by default on showView(gps)');
   assert.strictEqual(boot.geoWatchCount, 1, 'Expected exactly 1 unified navigator.geolocation.watchPosition');
   assert.strictEqual(boot.nexosSnapshotOk, true, 'Expected AzNexosBridge snapshot to include camera');
@@ -1438,11 +1463,24 @@ try {
 
     window.showView('configuracoes');
     await window.azimuteLoadViewModule?.('configuracoes');
+    await new Promise(r => setTimeout(r, 40));
+    const perfChk = document.getElementById('azPerfNoBlurChk');
+    let perfToggleLiveOk = false;
+    if (perfChk && typeof window.azGetMapQualityMode === 'function') {
+      const initPerf = perfChk.checked && document.body.classList.contains('az-perf-noblur');
+      perfChk.click();
+      const offOk = !perfChk.checked && !document.body.classList.contains('az-perf-noblur') && window.azGetMapQualityMode() === 'high';
+      perfChk.click();
+      const onOk = perfChk.checked && document.body.classList.contains('az-perf-noblur') && window.azGetMapQualityMode() === 'eco';
+      window.azSetMapQualityMode?.('auto');
+      perfToggleLiveOk = initPerf && offOk && onOk;
+    }
     const ajustesContrastControlsOk = Boolean(
       document.getElementById('btnContrast-pure_black') &&
       document.getElementById('btnContrast-tactical_gray') &&
       !document.getElementById('btnContrast-negative_gray') &&
-      document.getElementById('chkLandscapeTacticalKb')
+      document.getElementById('chkLandscapeTacticalKb') &&
+      perfToggleLiveOk
     );
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
@@ -1537,14 +1575,49 @@ try {
     window.AzTacticalKeyboard?.insertChar?.('b');
     window.AzTacticalKeyboard?.insertChar?.('h');
     const tkbTypedOk = Boolean(nInp && nInp.value === 'bh' && nInp.getAttribute('inputmode') === 'none');
+    const tkbKeys = tkbEl ? Array.from(tkbEl.querySelectorAll('.az-tkb-key')) : [];
+    const tkbNoClipOk = Boolean(
+      tkbEl && tkbRect && tkbKeys.length >= 30 &&
+      tkbRect.bottom <= window.innerHeight + 1 &&
+      tkbKeys.every(k => {
+        const kr = k.getBoundingClientRect();
+        return kr.height >= 24 && kr.top >= tkbRect.top - 1 && kr.bottom <= tkbRect.bottom + 1 && kr.bottom <= window.innerHeight + 1;
+      }) &&
+      tkbEl.querySelector('[data-tkb-key="BKSP"]') &&
+      tkbEl.querySelector('[data-tkb-key="SPACE"]') &&
+      tkbEl.querySelector('[data-tkb-key="ENTER"]') &&
+      tkbEl.querySelector('[data-tkb-key="MODE_123"]')
+    );
+    tkbEl?.querySelector('[data-tkb-key="MODE_123"]')?.click();
+    await new Promise(r => setTimeout(r, 20));
+    tkbEl?.querySelector('[data-tkb-key="1"]')?.click();
+    const afterDigit = nInp ? nInp.value : '';
+    window.AzTacticalKeyboard?.pressBackspace?.();
+    const afterBksp = nInp ? nInp.value : '';
+    const tkbModeSwitchOk = afterDigit === 'bh1' && afterBksp === 'bh' && Boolean(tkbEl?.querySelector('[data-tkb-key="ALT"]'));
     const tkbBg = tkbEl ? getComputedStyle(tkbEl).backgroundColor : '';
     const nInpBg = nInp ? getComputedStyle(nInp).backgroundColor : '';
+    const liveTkbKeys = tkbEl ? Array.from(tkbEl.querySelectorAll('.az-tkb-key')) : [];
+    const liveTkbRect = tkbEl ? tkbEl.getBoundingClientRect() : null;
+    const landscapeKbDiag = {
+      isOpen: Boolean(tkbEl?.classList.contains('is-open')),
+      tkbH: liveTkbRect ? Math.round(liveTkbRect.height) : 0,
+      tkbBot: liveTkbRect ? Math.round(liveTkbRect.bottom) : 0,
+      winH: window.innerHeight,
+      tkbTypedOk,
+      tkbNoClipOk,
+      tkbModeSwitchOk,
+      afterDigit,
+      afterBksp,
+      minKeyH: liveTkbKeys.length ? Math.round(Math.min(...liveTkbKeys.map(k => k.getBoundingClientRect().height))) : 0,
+      maxKeyBot: liveTkbKeys.length ? Math.round(Math.max(...liveTkbKeys.map(k => k.getBoundingClientRect().bottom))) : 0
+    };
     const landscapeKbOk = Boolean(
       tkbEl?.classList.contains('is-open') &&
       tkbRect && tkbRect.height > 80 && tkbRect.height <= window.innerHeight * 0.46 &&
       /rgba/.test(tkbBg) &&
       !/rgba\(0,\s*0,\s*0,\s*0\)/.test(nInpBg) &&
-      tkbTypedOk
+      tkbTypedOk && tkbNoClipOk && tkbModeSwitchOk
     );
     window.AzTacticalKeyboard?.close?.(true);
     if (nInp) nInp.value = '';
@@ -1564,6 +1637,7 @@ try {
       nexoHudFitsLandscape,
       landscapeBlueFabOk,
       landscapeKbOk,
+      landscapeKbDiag,
       landFsExitClearOk
     };
   })()`);
@@ -1575,6 +1649,47 @@ try {
     landscapeCheck.landscapeKbOk &&
     landscapeCheck.landFsExitClearOk,
     'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
+  );
+
+  // Compact landscape 667x360: verify tactical keyboard rows/keys remain unclipped and map stays fullscreen
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 360, deviceScaleFactor: 2, mobile: true });
+  const compactLandCheck = await evalJs(`(async () => {
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(r => setTimeout(r, 80));
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 120));
+    const stRaw = document.getElementById('azGeoStage')?.getBoundingClientRect();
+    const stR = stRaw ? {
+      width: Math.round(stRaw.width),
+      height: Math.round(stRaw.height),
+      top: Math.round(stRaw.top),
+      bottom: Math.round(stRaw.bottom),
+      innerW: window.innerWidth,
+      innerH: window.innerHeight,
+      bnavH: getComputedStyle(document.documentElement).getPropertyValue('--az-bnav-h').trim(),
+      vvH: getComputedStyle(document.documentElement).getPropertyValue('--az-vv-h').trim(),
+      bodyCls: document.body.className
+    } : null;
+    const mapCompactFsOk = Boolean(stR && stR.width >= window.innerWidth - 2 && stR.height >= window.innerHeight * 0.72);
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 60));
+    const nInp = document.getElementById('nexoCentralPromptInput');
+    if (nInp) { nInp.focus(); nInp.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); }
+    await new Promise(r => setTimeout(r, 80));
+    const tkb = document.getElementById('azTacticalLandscapeKb');
+    const r = tkb ? tkb.getBoundingClientRect() : null;
+    const kbRect = r ? { height: Math.round(r.height), bottom: Math.round(r.bottom) } : null;
+    const keys = tkb ? Array.from(tkb.querySelectorAll('.az-tkb-key')) : [];
+    const compactKbOk = Boolean(
+      tkb?.classList.contains('is-open') && r && r.height <= window.innerHeight * 0.46 && r.bottom <= window.innerHeight + 1 &&
+      keys.every(k => { const kr = k.getBoundingClientRect(); return kr.height >= 24 && kr.bottom <= r.bottom + 1 && kr.bottom <= window.innerHeight + 1; })
+    );
+    window.AzTacticalKeyboard?.close?.(true);
+    return { mapCompactFsOk, compactKbOk, stR, kbRect };
+  })()`);
+  assert(
+    compactLandCheck.mapCompactFsOk && compactLandCheck.compactKbOk,
+    'Compact landscape 667x360 failed: ' + JSON.stringify(compactLandCheck)
   );
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 

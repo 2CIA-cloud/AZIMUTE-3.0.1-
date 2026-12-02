@@ -1832,14 +1832,44 @@
     updateBloodhoundVector();
   }
 
+  let _lastEdgeSig = "";
   function renderEdgeIndicators() {
     const layer = document.getElementById("azEdgeIndicatorsLayer");
     if (!layer) return;
+    if (!layer._azEdgeDelegated) {
+      layer._azEdgeDelegated = true;
+      layer.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-edge-lat]") : null;
+        if (!btn) return;
+        const m = getActiveMap();
+        if (!m || typeof m.flyTo !== "function") return;
+        const lat = parseFloat(btn.getAttribute("data-edge-lat"));
+        const lng = parseFloat(btn.getAttribute("data-edge-lng"));
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          m.flyTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 16), essential: true });
+        }
+      });
+    }
     const vis = isMapTabVisible() && !document.body.classList.contains("az-map-clean-eye");
     layer.classList.toggle("is-visible", vis);
-    if (!vis) return;
+    if (!vis) {
+      if (_lastEdgeSig !== "") { _lastEdgeSig = ""; layer.innerHTML = ""; }
+      return;
+    }
+    const mateVals = Object.values(tac.teammates || {});
+    const houndVals = Array.isArray(tac.bloodhoundList) ? tac.bloodhoundList : [];
+    if (!mateVals.length && !houndVals.length) {
+      if (_lastEdgeSig !== "" || layer.childElementCount > 0) {
+        _lastEdgeSig = "";
+        layer.innerHTML = "";
+      }
+      return;
+    }
     const map = getActiveMap();
-    if (!map || typeof map.project !== "function") { layer.innerHTML = ""; return; }
+    if (!map || typeof map.project !== "function") {
+      if (_lastEdgeSig !== "") { _lastEdgeSig = ""; layer.innerHTML = ""; }
+      return;
+    }
 
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -1847,18 +1877,19 @@
     const cx = vw / 2, cy = vh / 2;
     const items = [];
 
-    Object.values(tac.teammates).forEach(function (m) {
+    mateVals.forEach(function (m) {
       if (typeof m.lat === "number" && typeof m.lng === "number") {
         items.push({ id: m.uid, label: m.qra || "ALIADO", lat: m.lat, lng: m.lng, color: getColorHex(m.colorId) });
       }
     });
-    (tac.bloodhoundList || []).forEach(function (bt) {
+    houndVals.forEach(function (bt) {
       if (bt && bt.type !== "mate" && typeof bt.lat === "number" && typeof bt.lng === "number") {
         items.push({ id: bt.id, label: bt.label || "ALVO", lat: bt.lat, lng: bt.lng, color: bt.color || "#F97316" });
       }
     });
 
     const pills = [];
+    const sigParts = [];
     items.forEach(function (it) {
       const pt = map.project([it.lng, it.lat]);
       if (pt.x >= 16 && pt.x <= vw - 16 && pt.y >= 54 && pt.y <= vh - 78) return;
@@ -1877,17 +1908,15 @@
       const refLat = tac.myPos ? tac.myPos.lat : map.getCenter().lat;
       const refLng = tac.myPos ? tac.myPos.lng : map.getCenter().lng;
       const distStr = formatDistance(calcDistAndBearing(refLat, refLng, it.lat, it.lng).dist);
-      pills.push(`<button type="button" class="az-edge-arrow-pill" data-edge-lat="${it.lat}" data-edge-lng="${it.lng}" style="left:${ex.toFixed(0)}px;top:${ey.toFixed(0)}px;border-color:${it.color};"><span style="display:inline-block;transform:rotate(${deg}deg);color:${it.color};">▲</span><span>${it.label} ${distStr}</span></button>`);
+      const px = ex.toFixed(0), py = ey.toFixed(0);
+      sigParts.push(`${it.id}:${px},${py},${deg},${distStr}`);
+      pills.push(`<button type="button" class="az-edge-arrow-pill" data-edge-lat="${it.lat}" data-edge-lng="${it.lng}" style="left:${px}px;top:${py}px;border-color:${it.color};"><span style="display:inline-block;transform:rotate(${deg}deg);color:${it.color};">▲</span><span>${it.label} ${distStr}</span></button>`);
     });
 
+    const nextSig = sigParts.join("|");
+    if (nextSig === _lastEdgeSig) return;
+    _lastEdgeSig = nextSig;
     layer.innerHTML = pills.join("");
-    layer.querySelectorAll("[data-edge-lat]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        const lat = parseFloat(b.getAttribute("data-edge-lat"));
-        const lng = parseFloat(b.getAttribute("data-edge-lng"));
-        map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 16), essential: true });
-      });
-    });
   }
 
   function getGrgContrastColors() {
@@ -5962,8 +5991,13 @@
       let _edgeRaf = 0;
       let _lastEdgeTs = 0;
       map.on("move", function () {
+        const hasTargets = Boolean(
+          (tac.teammates && Object.keys(tac.teammates).length > 0) ||
+          (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0)
+        );
+        if (!hasTargets && !_lastEdgeSig) return;
         const nowTs = Date.now();
-        if (_edgeRaf || nowTs - _lastEdgeTs < 150) return;
+        if (_edgeRaf || nowTs - _lastEdgeTs < 220) return;
         _edgeRaf = requestAnimationFrame(function () {
           _edgeRaf = 0;
           _lastEdgeTs = Date.now();
@@ -7391,10 +7425,11 @@
       _hudDomCache.lastStreetText = qthStreet;
       streetEl.textContent = qthStreet;
     }
-    if (typeof window.azSyncExpandedViewportVars === "function") window.azSyncExpandedViewportVars();
-
-    if (vis && visChanged && window.azGeoMap && typeof window.azGeoMap.resize === "function") {
-      window.azGeoMap.resize();
+    if (vis && visChanged) {
+      if (typeof window.azSyncExpandedViewportVars === "function") window.azSyncExpandedViewportVars();
+      if (window.azGeoMap && typeof window.azGeoMap.resize === "function") {
+        window.azGeoMap.resize();
+      }
     }
     tac.maps.forEach(function (m) {
       Object.values(tac.teammates).forEach(function (mate) { renderMateOnMap(mate, m); });
@@ -7572,11 +7607,24 @@
     function syncExpandedViewportVars() {
       const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
       document.documentElement.style.setProperty("--az-vv-h", Math.round(vvH) + "px");
+      const navEl = document.getElementById("mobileBottomNav");
+      let bnavH = 0;
+      if (navEl && !document.body.classList.contains("az-map-expanded")) {
+        const navCs = window.getComputedStyle(navEl);
+        if (navCs.display !== "none" && navCs.visibility !== "hidden") {
+          const navRect = navEl.getBoundingClientRect();
+          if (navRect.height > 0) bnavH = Math.ceil(navRect.height);
+        }
+      }
+      document.documentElement.style.setProperty("--az-bnav-h", bnavH + "px");
       const topShell = document.getElementById("azTopHudShell");
-      let hudSafe = 58;
-      if (document.body.classList.contains("az-map-expanded") && topShell) {
+      let hudSafe = 54;
+      if ((document.body.classList.contains("az-map-fullscreen") || document.body.classList.contains("az-map-expanded")) && topShell) {
         const rect = topShell.getBoundingClientRect();
-        if (rect.height > 0) hudSafe = Math.max(58, Math.ceil(rect.bottom + 14));
+        if (rect.height > 0) {
+          const topRef = rect.top >= 0 && rect.top < 80 ? rect.bottom : (rect.height + 10);
+          hudSafe = Math.max(54, Math.ceil(topRef + 12));
+        }
       }
       document.documentElement.style.setProperty("--az-top-hud-safe", hudSafe + "px");
       clampFloatingPttIntoViewport();

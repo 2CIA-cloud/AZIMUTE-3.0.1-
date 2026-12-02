@@ -1,24 +1,39 @@
 /* AZIMUTE — www/js/modules/ui/tactical-landscape-kb.js
- * Teclado Tatico Translucido em Paisagem (lazy-rendered, input solido, sem bloquear mapa).
+ * Teclado Tatico Translucido em Paisagem (4 linhas compactas ABC/123/ALT, scroll seguro, input solido).
  */
 (function (global) {
   "use strict";
 
   const UI_SETTINGS_KEY = "azimute_ui_settings_v3";
   let kbEl = null;
+  let keysWrapEl = null;
   let activeInput = null;
   let shiftOn = false;
+  let layoutMode = "abc"; // "abc" | "123" | "alt"
   let isOpen = false;
   let blurTimer = 0;
   let repeatTimer = 0;
 
-  const ROWS = [
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-    ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
-    ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
-    ["SHIFT", "z", "x", "c", "v", "b", "n", "m", ".", "BKSP"],
-    ["SYS", "/", "SPACE", ",", "ENTER"]
-  ];
+  const LAYOUTS = {
+    abc: [
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+      ["SHIFT", "z", "x", "c", "v", "b", "n", "m", ".", "BKSP"],
+      ["MODE_123", "SYS", ",", "SPACE", "/", "ENTER"]
+    ],
+    "123": [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["@", "#", "/", ":", ";", "(", ")", "-", "+", "="],
+      ["ALT", "_", "!", "?", "'", "*", "%", "&", ".", "BKSP"],
+      ["MODE_ABC", "SYS", ",", "SPACE", ":", "ENTER"]
+    ],
+    alt: [
+      ["á", "é", "í", "ó", "ú", "ã", "õ", "â", "ê", "ç"],
+      ["ô", "à", "ü", "°", "§", "[", "]", "{", "}", "$"],
+      ["SHIFT", "_", "\"", "~", "^", "<", ">", "|", "\\", "BKSP"],
+      ["MODE_ABC", "MODE_123", "SYS", "SPACE", "-", "ENTER"]
+    ]
+  };
 
   function isEnabled() {
     try {
@@ -52,7 +67,8 @@
   }
 
   function isLandscapeCompactViewport() {
-    return global.innerWidth > global.innerHeight && global.innerHeight <= 560;
+    const vvH = (global.visualViewport && global.visualViewport.height) || global.innerHeight;
+    return global.innerWidth > vvH && vvH <= 560;
   }
 
   function isEditableTextField(el) {
@@ -70,18 +86,24 @@
     try { el.dispatchEvent(new Event("change", { bubbles: true })); } catch (_) {}
   }
 
-  function insertChar(ch) {
+  function insertRawChar(ch) {
     if (!activeInput) return false;
     const el = activeInput;
     const val = String(el.value || "");
     const start = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
     const end = typeof el.selectionEnd === "number" ? el.selectionEnd : val.length;
-    const outChar = shiftOn ? String(ch).toUpperCase() : String(ch);
-    el.value = val.slice(0, start) + outChar + val.slice(end);
-    const caret = start + outChar.length;
+    el.value = val.slice(0, start) + String(ch) + val.slice(end);
+    const caret = start + String(ch).length;
     try { el.setSelectionRange(caret, caret); } catch (_) {}
     emitInputEvents(el);
     return true;
+  }
+
+  function insertChar(ch) {
+    if (!activeInput) return false;
+    const raw = String(ch);
+    const outChar = (shiftOn && /[a-z\u00e0-\u00ff]/i.test(raw)) ? raw.toUpperCase() : raw;
+    return insertRawChar(outChar);
   }
 
   function pressBackspace() {
@@ -105,35 +127,160 @@
   function submitTarget() {
     if (!activeInput) return false;
     const el = activeInput;
+    const tag = String(el.tagName || "").toUpperCase();
+    if (tag === "TEXTAREA") {
+      return insertRawChar("\n");
+    }
+    let notCanceled = true;
     try {
       const ev = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true });
-      el.dispatchEvent(ev);
+      notCanceled = el.dispatchEvent(ev);
     } catch (_) {}
     const id = el.id || "";
     const btnMap = {
       azGeoSearchInput: "azGeoSearchBtn",
+      azHudSearchInput: "azHudSearchBtn",
       nexoCentralPromptInput: "nexoCentralSendBtn",
       azWaMsgInput: "azWaSendTextBtn"
     };
     const btnId = btnMap[id];
-    if (btnId && id !== "azWaMsgInput" && id !== "nexoCentralPromptInput") {
-      const btn = global.document.getElementById(btnId);
+    const hasVal = String(el.value || "").trim().length > 0;
+    if (btnId && (notCanceled || hasVal)) {
+      const btn = global.document && global.document.getElementById(btnId);
       if (btn) btn.click();
+    } else if (notCanceled && el.form && typeof el.form.requestSubmit === "function") {
+      try { el.form.requestSubmit(); } catch (_) {}
     }
     return true;
+  }
+
+  function ensureInputVisibleAboveKb() {
+    if (!isOpen || !activeInput || !kbEl) return;
+    try {
+      const vvH = (global.visualViewport && global.visualViewport.height) || global.innerHeight;
+      const kbH = kbEl.getBoundingClientRect().height || kbEl.offsetHeight || 162;
+      const limit = vvH - kbH - 12;
+      const rect = activeInput.getBoundingClientRect();
+      if (rect.bottom > limit || rect.top < 4) {
+        activeInput.scrollIntoView({ block: "center", behavior: "auto" });
+      }
+    } catch (_) {}
   }
 
   function syncBodyMetrics() {
     const doc = global.document;
     if (!doc || !doc.body) return;
+    const vvH = (global.visualViewport && global.visualViewport.height) || global.innerHeight;
+    doc.documentElement.style.setProperty("--az-vv-h", Math.round(vvH) + "px");
     if (isOpen && kbEl) {
       doc.body.classList.add("az-tactical-kb-open");
-      const h = kbEl.offsetHeight || 170;
+      const h = Math.ceil(kbEl.getBoundingClientRect().height || kbEl.offsetHeight || 162);
       doc.documentElement.style.setProperty("--az-tkb-h", h + "px");
+      ensureInputVisibleAboveKb();
     } else {
       doc.body.classList.remove("az-tactical-kb-open");
       doc.documentElement.style.removeProperty("--az-tkb-h");
     }
+  }
+
+  function createKeyButton(doc, token) {
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = "az-tkb-key";
+    b.setAttribute("data-tkb-key", token);
+    if (token === "SPACE") {
+      b.className += " is-wide";
+      b.textContent = "ESPACO";
+      b.setAttribute("aria-label", "Espaco");
+    } else if (token === "SHIFT") {
+      b.className += " is-fn";
+      b.textContent = "CAPS";
+      b.style.borderColor = shiftOn ? "#C5A869" : "";
+    } else if (token === "BKSP") {
+      b.className += " is-fn";
+      b.textContent = "BKSP";
+      b.setAttribute("aria-label", "Apagar caractere");
+      b.title = "Apagar caractere";
+    } else if (token === "SYS") {
+      b.className += " is-fn";
+      b.textContent = "SIS KB";
+      b.title = "Alternar para teclado nativo do aparelho";
+    } else if (token === "MODE_123") {
+      b.className += " is-fn";
+      b.textContent = "123";
+      b.setAttribute("aria-label", "Numeros e simbolos");
+    } else if (token === "MODE_ABC") {
+      b.className += " is-fn";
+      b.textContent = "ABC";
+      b.setAttribute("aria-label", "Letras");
+    } else if (token === "ALT") {
+      b.className += " is-fn";
+      b.textContent = "ALT";
+      b.setAttribute("aria-label", "Acentos e simbolos extras");
+    } else if (token === "ENTER") {
+      b.className += " is-submit";
+      b.textContent = (activeInput && String(activeInput.tagName || "").toUpperCase() === "TEXTAREA") ? "QUEBRA" : "ENTER";
+    } else {
+      b.textContent = (shiftOn && /[a-z\u00e0-\u00ff]/i.test(token)) ? token.toUpperCase() : token;
+    }
+
+    b.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      clearTimeout(blurTimer);
+      if (token === "BKSP") {
+        pressBackspace();
+        clearInterval(repeatTimer);
+        repeatTimer = setInterval(pressBackspace, 85);
+      }
+    });
+    b.addEventListener("pointerup", function () { clearInterval(repeatTimer); });
+    b.addEventListener("pointercancel", function () { clearInterval(repeatTimer); });
+    b.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      clearTimeout(blurTimer);
+      if (token === "BKSP") return;
+      if (token === "SHIFT") {
+        shiftOn = !shiftOn;
+        updateShiftLabels();
+      } else if (token === "MODE_123") {
+        setLayoutMode("123");
+      } else if (token === "MODE_ABC") {
+        setLayoutMode("abc");
+      } else if (token === "ALT") {
+        setLayoutMode(layoutMode === "alt" ? "123" : "alt");
+      } else if (token === "SPACE") {
+        insertRawChar(" ");
+      } else if (token === "SYS") {
+        switchToSystemKeyboard();
+      } else if (token === "ENTER") {
+        submitTarget();
+      } else {
+        insertChar(token);
+      }
+    });
+    return b;
+  }
+
+  function renderKbRows() {
+    const doc = global.document;
+    if (!doc || !keysWrapEl) return;
+    keysWrapEl.innerHTML = "";
+    const rows = LAYOUTS[layoutMode] || LAYOUTS.abc;
+    rows.forEach(function (row) {
+      const rowEl = doc.createElement("div");
+      rowEl.className = "az-tkb-row";
+      row.forEach(function (token) {
+        rowEl.appendChild(createKeyButton(doc, token));
+      });
+      keysWrapEl.appendChild(rowEl);
+    });
+  }
+
+  function setLayoutMode(nextMode) {
+    layoutMode = (nextMode === "123" || nextMode === "alt") ? nextMode : "abc";
+    renderKbRows();
+    if (isOpen) syncBodyMetrics();
+    return layoutMode;
   }
 
   function ensureKbDom() {
@@ -153,8 +300,8 @@
     title.textContent = "TECLADO TATICO PAISAGEM";
     const closeBtn = doc.createElement("button");
     closeBtn.type = "button";
-    closeBtn.className = "az-tkb-key is-fn";
-    closeBtn.style.cssText = "flex:0 0 auto;min-width:64px;min-height:32px;padding:0 10px;";
+    closeBtn.className = "az-tkb-key is-fn az-tkb-close";
+    closeBtn.style.cssText = "flex:0 0 auto;min-width:60px;min-height:26px;height:26px;max-height:26px;padding:0 8px;font-size:10px;";
     closeBtn.textContent = "OCULTAR";
     closeBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
     closeBtn.addEventListener("click", function () { close(true); });
@@ -162,65 +309,10 @@
     head.appendChild(closeBtn);
     kbEl.appendChild(head);
 
-    ROWS.forEach(function (row) {
-      const rowEl = doc.createElement("div");
-      rowEl.className = "az-tkb-row";
-      row.forEach(function (token) {
-        const b = doc.createElement("button");
-        b.type = "button";
-        b.className = "az-tkb-key";
-        b.setAttribute("data-tkb-key", token);
-        if (token === "SPACE") {
-          b.className += " is-wide";
-          b.textContent = "ESPACO";
-        } else if (token === "SHIFT") {
-          b.className += " is-fn";
-          b.textContent = "CAPS";
-        } else if (token === "BKSP") {
-          b.className += " is-fn";
-          b.textContent = "APAGAR";
-        } else if (token === "SYS") {
-          b.className += " is-fn";
-          b.textContent = "SIS KB";
-          b.title = "Alternar para teclado nativo do aparelho";
-        } else if (token === "ENTER") {
-          b.className += " is-submit";
-          b.textContent = "ENTER";
-        } else {
-          b.textContent = token;
-        }
-        b.addEventListener("pointerdown", function (ev) {
-          ev.preventDefault();
-          clearTimeout(blurTimer);
-          if (token === "BKSP") {
-            pressBackspace();
-            clearInterval(repeatTimer);
-            repeatTimer = setInterval(pressBackspace, 90);
-          }
-        });
-        b.addEventListener("pointerup", function () { clearInterval(repeatTimer); });
-        b.addEventListener("pointercancel", function () { clearInterval(repeatTimer); });
-        b.addEventListener("click", function (ev) {
-          ev.preventDefault();
-          clearTimeout(blurTimer);
-          if (token === "BKSP") return;
-          if (token === "SHIFT") {
-            shiftOn = !shiftOn;
-            updateShiftLabels();
-          } else if (token === "SPACE") {
-            insertChar(" ");
-          } else if (token === "SYS") {
-            switchToSystemKeyboard();
-          } else if (token === "ENTER") {
-            submitTarget();
-          } else {
-            insertChar(token);
-          }
-        });
-        rowEl.appendChild(b);
-      });
-      kbEl.appendChild(rowEl);
-    });
+    keysWrapEl = doc.createElement("div");
+    keysWrapEl.className = "az-tkb-rows-wrap";
+    kbEl.appendChild(keysWrapEl);
+    renderKbRows();
 
     doc.body.appendChild(kbEl);
     return kbEl;
@@ -230,8 +322,8 @@
     if (!kbEl) return;
     kbEl.querySelectorAll(".az-tkb-key").forEach(function (k) {
       const raw = k.getAttribute("data-tkb-key") || "";
-      if (raw.length === 1 && /[a-z]/.test(raw)) {
-        k.textContent = shiftOn ? raw.toUpperCase() : raw;
+      if (raw.length === 1 && /[a-z\u00e0-\u00ff]/i.test(raw)) {
+        k.textContent = shiftOn ? raw.toUpperCase() : raw.toLowerCase();
       } else if (raw === "SHIFT") {
         k.style.borderColor = shiftOn ? "#C5A869" : "";
       }
@@ -240,13 +332,16 @@
 
   function open(inputEl) {
     if (!isEditableTextField(inputEl)) return false;
+    const el = ensureKbDom();
+    if (!el) return false;
     activeInput = inputEl;
     if (!inputEl.hasAttribute("data-prev-inputmode")) {
       inputEl.setAttribute("data-prev-inputmode", inputEl.getAttribute("inputmode") || "");
     }
     inputEl.setAttribute("inputmode", "none");
-    const el = ensureKbDom();
-    if (!el) return false;
+    const isNumType = String(inputEl.type || "").toLowerCase() === "number" || String(inputEl.type || "").toLowerCase() === "tel";
+    layoutMode = isNumType ? "123" : "abc";
+    renderKbRows();
     const titleEl = global.document.getElementById("azTkbFieldTitle");
     if (titleEl) {
       titleEl.textContent = "PAISAGEM: " + (inputEl.placeholder || inputEl.id || "CAMPO").slice(0, 34);
@@ -255,7 +350,6 @@
     isOpen = true;
     updateShiftLabels();
     syncBodyMetrics();
-    try { inputEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (_) {}
     return true;
   }
 
@@ -296,6 +390,14 @@
     return true;
   }
 
+  function handleViewportMetricsChange() {
+    if (isOpen && (!isLandscapeCompactViewport() || !isEnabled())) {
+      close(false);
+    } else if (isOpen) {
+      syncBodyMetrics();
+    }
+  }
+
   if (global.document) {
     global.document.addEventListener("focusin", function (ev) {
       clearTimeout(blurTimer);
@@ -319,21 +421,21 @@
         }
       }, 140);
     });
-    global.addEventListener("resize", function () {
-      if (isOpen && (!isLandscapeCompactViewport() || !isEnabled())) {
-        close(false);
-      } else if (isOpen) {
-        syncBodyMetrics();
-      }
-    });
+    global.addEventListener("resize", handleViewportMetricsChange);
+    if (global.visualViewport && typeof global.visualViewport.addEventListener === "function") {
+      global.visualViewport.addEventListener("resize", handleViewportMetricsChange);
+      global.visualViewport.addEventListener("scroll", function () { if (isOpen) syncBodyMetrics(); });
+    }
   }
 
   const api = {
-    version: "1.0.0",
+    version: "1.1.0",
     isEnabled,
     setEnabled,
     isLandscapeCompactViewport,
     isOpen: function () { return isOpen; },
+    getLayoutMode: function () { return layoutMode; },
+    setLayoutMode,
     open,
     close,
     insertChar,

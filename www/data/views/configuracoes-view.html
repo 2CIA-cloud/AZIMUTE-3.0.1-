@@ -494,7 +494,7 @@
                                 <span class="text-[11px] text-gray-400 block mt-0.5">Desativa desfoque/sombras pesadas na GPU sobre o mapa para maxima fluidez.</span>
                             </div>
                             <span class="relative inline-flex items-center shrink-0 cursor-pointer">
-                                <input type="checkbox" id="azPerfNoBlurChk" class="sr-only peer" checked>
+                                <input type="checkbox" id="azPerfNoBlurChk" onchange="window.azOnPerfNoBlurToggle && window.azOnPerfNoBlurToggle(this.checked)" class="sr-only peer" checked>
                                 <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
                             </span>
                         </label>

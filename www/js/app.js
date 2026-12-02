@@ -3417,6 +3417,9 @@
                 const topShell = document.getElementById('azTopHudShell');
                 const topSlot = document.getElementById('azTopHudSlot');
                 if (topShell && topSlot && topShell.parentElement !== topSlot) topSlot.appendChild(topShell);
+            } else {
+                document.body.classList.add('az-map-fullscreen');
+                if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
             }
             document.body.classList.remove('kb-landscape-active');
             if (window.AzTacticalKeyboard && typeof window.AzTacticalKeyboard.close === 'function') {
@@ -3555,6 +3558,13 @@
             const target = document.getElementById(`view-${viewId}`);
             if (target && target.getAttribute('data-lazy-view') === '1' && typeof window.azimuteLoadViewModule === 'function') {
                 window.azimuteLoadViewModule(viewId).then(() => {
+                    if (viewId === 'configuracoes') {
+                        if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
+                        if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                        if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
+                        if (window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') window.AzShakeAction.syncUi();
+                        if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncVoiceCloneUi === 'function') window.AzVoiceTactical.syncVoiceCloneUi();
+                    }
                     if (window.azimuteCurrentViewId !== viewId) return;
                     if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
                     else if (viewId === 'estadios' && typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
@@ -3565,14 +3575,22 @@
                 target.classList.add('azimute-active-view');
                 target.style.setProperty('display', 'block', 'important');
                 void target.offsetWidth;
-                target.classList.add('app-screen-animate');
+                if (viewId !== 'gps') target.classList.add('app-screen-animate');
+                if (viewId === 'gps') {
+                    document.body.classList.add('az-map-fullscreen');
+                    if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
+                    if (window.AzTac && typeof window.AzTac.updateHud === 'function') window.AzTac.updateHud();
+                }
                 if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
                     try { lucide.createIcons({ root: target }); } catch (_) {}
                 }
             }
             if (viewId === 'gps' && typeof initAzimuteGeo === 'function') {
                 setTimeout(function () {
+                    document.body.classList.add('az-map-fullscreen');
+                    if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
                     initAzimuteGeo();
+                    if (typeof window.azimuteGeoInvalidate === 'function') window.azimuteGeoInvalidate();
                     ['azGeoLayersBox', 'azGeoMunBox', 'azGeoCfgBox', 'azGeoRouteBox'].forEach(function (bid) {
                         const bx = document.getElementById(bid);
                         if (bx) bx.classList.remove('is-open');

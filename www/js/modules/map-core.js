@@ -250,6 +250,13 @@ function initAzimuteGeo() {
     };
   }
 
+  if (typeof maplibregl !== "undefined" && typeof maplibregl.setWorkerCount === "function") {
+    try {
+      const hc = Number(navigator.hardwareConcurrency || 4);
+      maplibregl.setWorkerCount(isMobileGpu ? Math.min(2, Math.max(1, Math.floor(hc / 2))) : 2);
+    } catch (_) {}
+  }
+
   const map = new maplibregl.Map({
     container: "azGeoMap",
     style: STYLE_URLS[mapTheme] || STYLE_URLS.dark,
@@ -262,6 +269,7 @@ function initAzimuteGeo() {
     fadeDuration: 0,
     refreshExpiredTiles: false,
     collectResourceTiming: false,
+    renderWorldCopies: false,
     cancelPendingTileRequestsWhileZooming: isMobileGpu,
     maxTileCacheSize: isNativeApk ? 180 : (isMobileGpu ? 220 : 450),
     maxTileCacheZoomLevels: isMobileGpu ? 4 : 6,
@@ -379,18 +387,6 @@ function initAzimuteGeo() {
   }
   map.on("pitch", syncTiltBadgeUi);
   map.on("pitchend", syncTiltBadgeUi);
-  map.on("movestart", () => {
-    const satOn = Boolean(getTacState().satMode);
-    if (isAdaptiveEcoActive(satOn) && map.getPitch() >= 20 && map.getLayer("az-3d-buildings")) {
-      try { map.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
-    }
-  });
-  map.on("moveend", () => {
-    const satOn = Boolean(getTacState().satMode);
-    if (map.getPitch() >= 20 && map.getLayer("az-3d-buildings")) {
-      try { map.setLayoutProperty("az-3d-buildings", "visibility", "visible"); } catch (_) {}
-    }
-  });
 
   function safeMapResize() {
     if (!mapEl || mapEl.clientWidth <= 0 || mapEl.clientHeight <= 0) return;
@@ -813,6 +809,12 @@ function initAzimuteGeo() {
 
   let lastHeadingRenderMs = 0;
   function refreshStabilizedHeading(forceSnap) {
+    if (!forceSnap && (document.hidden || (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps"))) {
+      return;
+    }
+    if (!forceSnap && map && typeof map.isMoving === "function" && map.isMoving() && !headingUpMode) {
+      return;
+    }
     if (!forceSnap && (isHeadingManuallyLocked || Date.now() < handlingFreezeUntil)) {
       updateCalibratorReadout();
       return;
@@ -2580,7 +2582,7 @@ function initAzimuteGeo() {
   const pauseAutoFollow = (ms) => {
     userTouchPauseUntil = Math.max(userTouchPauseUntil, Date.now() + (ms || 6000));
   };
-  map.on("touchstart", () => { pauseAutoFollow(6000); document.body.classList.add("az-map-interacting"); });
+  map.on("touchstart", () => pauseAutoFollow(6000));
   map.on("mousedown", () => pauseAutoFollow(6000));
   map.on("wheel", () => pauseAutoFollow(6000));
   map.on("zoomstart", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(6000); });
@@ -2591,8 +2593,7 @@ function initAzimuteGeo() {
     }
   });
   map.on("pitchstart", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(6000); });
-  map.on("touchend", () => { pauseAutoFollow(4000); document.body.classList.remove("az-map-interacting"); });
-  map.on("touchcancel", () => { document.body.classList.remove("az-map-interacting"); });
+  map.on("touchend", () => pauseAutoFollow(4000));
   map.on("zoomend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
   map.on("pitchend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
   map.on("dragend", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(4000); });
@@ -2611,7 +2612,6 @@ function initAzimuteGeo() {
 
   map.on("rotateend", (ev) => {
     if (ev && ev.originalEvent) pauseAutoFollow(4000);
-    document.body.classList.remove("az-map-interacting");
     recomputeQuadranteSectors(false);
   });
 
@@ -4360,17 +4360,36 @@ function initAzimuteGeo() {
   }
   startCompassListeners();
 
+  let _cachedTransportStyle = null;
+  let _cachedTransportLayerIds = [];
+  function getTransportLayerIdsForStyle() {
+    try {
+      const st = map && typeof map.getStyle === "function" ? map.getStyle() : null;
+      if (!st || !Array.isArray(st.layers)) return [];
+      if (_cachedTransportStyle === st && _cachedTransportLayerIds.length) return _cachedTransportLayerIds;
+      _cachedTransportStyle = st;
+      _cachedTransportLayerIds = st.layers
+        .filter((l) => l && l.id && String(l["source-layer"] || "").toLowerCase().includes("transport"))
+        .map((l) => l.id);
+      return _cachedTransportLayerIds;
+    } catch (_) {
+      return [];
+    }
+  }
+
   function extractStreetsFromMapLibre(lat, lng) {
     if (!map || !map.isStyleLoaded()) return { list: [], segments: [] };
     try {
-      const features = map.queryRenderedFeatures();
+      const layerIds = getTransportLayerIdsForStyle();
+      if (!layerIds.length) return { list: [], segments: [] };
+      const pt = map.project([lng, lat]);
+      const bbox = [[pt.x - 95, pt.y - 95], [pt.x + 95, pt.y + 95]];
+      const features = map.queryRenderedFeatures(bbox, { layers: layerIds });
       const byName = new Map();
       const segments = [];
 
       for (let i = 0; i < features.length; i++) {
         const f = features[i];
-        const srcLayer = (f.sourceLayer || "").toLowerCase();
-        if (!srcLayer.includes("transport")) continue;
         const name = f.properties && (f.properties.name || f.properties["name:pt"]);
         if (!name || typeof name !== "string" || name.length < 3) continue;
 
@@ -4677,6 +4696,7 @@ function initAzimuteGeo() {
 
   function drawOrbeVectorAndRing() {
     const canvas = document.getElementById("azQuadRingCanvas");
+    if (!canvas || canvas.offsetParent === null) return;
     const prep = prepareHiDpiCanvas(canvas);
     if (!prep) return;
     const { ctx, w, h } = prep;

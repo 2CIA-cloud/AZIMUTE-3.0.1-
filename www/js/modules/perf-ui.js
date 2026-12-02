@@ -1,7 +1,7 @@
-/* AZIMUTE — js/modules/perf-ui.js (Modo Performance GPU sem blur e suspensão de transições no arraste) */
+/* AZIMUTE — js/modules/perf-ui.js (Modo Performance GPU sem blur + sincronização lazy com Configurações) */
 (function () {
   "use strict";
-  // ==================== MODO PERFORMANCE (SEM BLUR) + SUSPENSÃO DE TRANSIÇÃO NO ARRASTE ====================
+  // ==================== MODO PERFORMANCE (SEM BLUR + GPU DPR/QUALIDADE) ====================
   (function initPerfNoBlurMode() {
     const PERF_KEY = "az_perf_noblur_v1";
     let enabled = true;
@@ -11,36 +11,59 @@
     } catch (_) {}
 
     function applyPerfClass(on) {
-      document.body.classList.toggle("az-perf-noblur", Boolean(on));
+      const flag = Boolean(on);
+      if (document.body) {
+        document.body.classList.toggle("az-perf-noblur", flag);
+        document.body.classList.remove("az-map-interacting");
+      }
+      document.documentElement.dataset.azPerfNoBlur = flag ? "1" : "0";
     }
+
+    function syncPerfUi() {
+      try {
+        const saved = localStorage.getItem(PERF_KEY);
+        enabled = saved !== "false";
+      } catch (_) {}
+      applyPerfClass(enabled);
+      const chk = document.getElementById("azPerfNoBlurChk");
+      if (chk && chk.checked !== enabled) {
+        chk.checked = enabled;
+      }
+      return enabled;
+    }
+
+    function setPerfNoBlur(on, syncMapQuality) {
+      enabled = Boolean(on);
+      try { localStorage.setItem(PERF_KEY, enabled ? "true" : "false"); } catch (_) {}
+      applyPerfClass(enabled);
+      const chk = document.getElementById("azPerfNoBlurChk");
+      if (chk && chk.checked !== enabled) {
+        chk.checked = enabled;
+      }
+      if (syncMapQuality && typeof window.azSetMapQualityMode === "function") {
+        try {
+          window.azSetMapQualityMode(enabled ? "eco" : "high");
+        } catch (_) {}
+      }
+      if (window.AzRuntime && window.AzRuntime.events) {
+        try { window.AzRuntime.events.emit("perf:noblur_changed", { enabled }); } catch (_) {}
+      }
+      return enabled;
+    }
+
     applyPerfClass(enabled);
 
-    const chk = document.getElementById("azPerfNoBlurChk");
-    if (chk) {
-      chk.checked = enabled;
-      chk.addEventListener("change", function () {
-        enabled = Boolean(this.checked);
-        try { localStorage.setItem(PERF_KEY, enabled ? "true" : "false"); } catch (_) {}
-        applyPerfClass(enabled);
-      });
-    }
+    document.addEventListener("change", function (ev) {
+      const t = ev && ev.target;
+      if (t && t.id === "azPerfNoBlurChk") {
+        setPerfNoBlur(Boolean(t.checked), true);
+      }
+    });
 
-    function wireMapDragPerf(map) {
-      if (!map || map._azPerfBound || typeof map.on !== "function") return;
-      map._azPerfBound = true;
-      const onStart = function () { document.body.classList.add("az-map-interacting"); };
-      const onEnd = function () { document.body.classList.remove("az-map-interacting"); };
-      map.on("dragstart", onStart);
-      map.on("rotatestart", onStart);
-      map.on("movestart", onStart);
-      map.on("dragend", onEnd);
-      map.on("rotateend", onEnd);
-      map.on("moveend", onEnd);
-    }
-    ((window.AzTac && window.AzTac.tac && window.AzTac.tac.maps) || []).forEach(wireMapDragPerf);
-    setInterval(function () {
-      if (typeof document !== "undefined" && document.hidden) return;
-      ((window.AzTac && window.AzTac.tac && window.AzTac.tac.maps) || []).forEach(wireMapDragPerf);
-    }, 6000);
+    window.azOnPerfNoBlurToggle = function (checked) {
+      return setPerfNoBlur(Boolean(checked), true);
+    };
+    window.azSyncPerfUi = syncPerfUi;
+    syncPerfUi();
   })();
 })();
