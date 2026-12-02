@@ -152,6 +152,32 @@
       }
     },
     {
+      id: "home",
+      name: "Inicio (Painel Principal)",
+      location: "Rodape principal -> Inicio",
+      purpose: "Painel principal com QTH atual, sentido de deslocamento, atalhos rapidos e busca offline.",
+      howToUse: "Toque em Inicio no rodape ou fale Abrir Inicio.",
+      inputs: "GPS e busca rapida.",
+      outputs: "QTH completo, batalhao da area e acessos diretos.",
+      permissions: "Nenhuma.",
+      offlineReady: true,
+      keywords: ["inicio", "home", "tela inicial", "principal", "painel"],
+      open: function () { if (typeof global.showView === "function") global.showView("home"); }
+    },
+    {
+      id: "atalhos",
+      name: "Ferramentas e Funcoes (Atalhos Operacionais)",
+      location: "Rodape principal -> Funcoes",
+      purpose: "Central de ferramentas offline: Scanner, Viaturas, Planejador de Deslocamento, Radio e utilitarios.",
+      howToUse: "Toque em Funcoes no rodape ou fale Abrir Ferramentas.",
+      inputs: "Selecao de ferramenta.",
+      outputs: "Acesso imediato aos modulos auxiliares.",
+      permissions: "Nenhuma.",
+      offlineReady: true,
+      keywords: ["ferramenta", "ferramentas", "funcao", "funcoes", "atalho", "atalhos", "viaturas", "scanner"],
+      open: function () { if (typeof global.showView === "function") global.showView("atalhos"); }
+    },
+    {
       id: "configuracoes",
       name: "Ajustes (Tela 100%, Nao Perturbe, Sacudir 3x e Voz)",
       location: "Rodape principal -> Ajustes",
@@ -290,6 +316,10 @@
   function isAphProtocolQuery(query) {
     const q = norm(query);
     if (!q) return false;
+    if (/\b(?:abrir|ir\s+para|entrar\s+no?|camera|fotografar|conferir\s+endereco|samu|192|rolar|descer|subir|topo|voltar|iniciar\s+(?:torniquete|metronomo|rcp)|pausar\s+(?:torniquete|metronomo|rcp)|parar\s+(?:torniquete|metronomo|rcp)|zerar\s+torniquete|guiar\s+m\.?a\.?r\.?c\.?h|proximo\s+passo|etapa\s+[march]|sugest(?:ao|oes)\s+aph)\b/.test(q) &&
+        !isAphOutOfLoadedScope(q)) {
+      return false;
+    }
     const isExplicitHospitalNav = /\b(hospital|upa|pronto\s*socorro|joao\s*xxiii|odilon|hpm|cruz\s*vermelha)\b/.test(q) &&
       !/\b(aph|m\.?a\.?r\.?c\.?h\.?|march|xabcde|torniquete|hemorrag|via\s*aerea|pneumotorax|rcp|ovace|engasg|queimadura|parto|dose|dosagem|medicamento|adrenalina|morfina|protocolo\s*(?:de\s*)?(?:aph|saude|trauma|atendimento))\b/.test(q);
     if (isExplicitHospitalNav) return false;

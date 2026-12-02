@@ -1321,6 +1321,121 @@
         window.azRefreshMovementReferenceUi = refreshMovementReferenceUi;
         window.azApplyResolvedQthUi = applyResolvedQthUi;
 
+        window.azResolveCompleteOfflineQthForScreen = async function (opts) {
+            const o = opts || {};
+            const rtGps = window.AzRuntime && window.AzRuntime.gps ? window.AzRuntime.gps : null;
+            const cur = window.azimuteCurrentGps || (rtGps && rtGps.getLastFix ? rtGps.getLastFix() : null);
+            const lat = (cur && Number.isFinite(Number(cur.lat))) ? Number(cur.lat)
+                : (typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : -19.9191);
+            const lon = (cur && Number.isFinite(Number(cur.lng))) ? Number(cur.lng)
+                : (typeof azimuteLastGeoLon === 'number' ? azimuteLastGeoLon : -43.9386);
+            const acc = Math.round((cur && cur.accuracy) || azimuteLastGeoAcc || 12);
+
+            if (o.refreshProximity !== false) {
+                try { updateOfflineProximityData(lat, lon, acc); } catch (_) {}
+            }
+
+            let trusted = window.azLatestTrustedQth && window.azLatestTrustedQth.value ? window.azLatestTrustedQth.value : null;
+            let road = (trusted && trusted.street) || '';
+            let number = (trusted && trusted.number) || '';
+            let corner = (trusted && trusted.corner) || '';
+            let suburb = (trusted && trusted.suburb) || (typeof azimuteCurrentSuburb === 'string' ? azimuteCurrentSuburb : '') || '';
+            let city = (trusted && trusted.city) || (typeof azimuteCurrentCity === 'string' ? azimuteCurrentCity : '') || '';
+            let source = (window.azLatestTrustedQth && window.azLatestTrustedQth.source) || 'local';
+
+            if ((!road || /Sincronizando/i.test(road)) && typeof window.azResolveInstantLocalStreet === 'function') {
+                const vec = window.azResolveInstantLocalStreet(lat, lon, cur && cur.heading);
+                if (vec && vec.street) {
+                    road = vec.street;
+                    corner = corner || vec.cornerRoad || '';
+                    source = 'vector-tiles';
+                }
+            }
+            if ((!road || !number || !corner) && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function') {
+                try {
+                    const idbHit = await window.AzIdb.lookupOfflineQth(lat, lon, { maxDistM: 120 });
+                    if (idbHit && idbHit.street) {
+                        road = road || idbHit.street;
+                        number = number || idbHit.number || '';
+                        corner = corner || idbHit.corner || '';
+                        suburb = suburb || idbHit.suburb || '';
+                        city = city || idbHit.city || '';
+                        source = idbHit.source || 'indexeddb';
+                    }
+                } catch (_) {}
+            }
+            if (!road || /Sincronizando/i.test(road)) {
+                try {
+                    const rawCache = localStorage.getItem('azimute_last_valid_qth_v1');
+                    if (rawCache) {
+                        const c = JSON.parse(rawCache);
+                        if (c && c.street) {
+                            road = String(c.street).split(',')[0].replace(/\(esq\..*$/i, '').trim();
+                            number = number || c.number || '';
+                            corner = corner || c.corner || '';
+                            suburb = suburb || c.suburbRaw || '';
+                            city = city || c.cityRaw || '';
+                            source = 'cache-local';
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (road && !/Sincronizando/i.test(road) && o.applyUi !== false && (!trusted || !trusted.street)) {
+                applyResolvedQthUi({
+                    road: road,
+                    resolvedNumber: number || '',
+                    numberKind: number ? 'estimated' : 'none',
+                    cornerRoad: corner || null,
+                    suburb: suburb || 'Regiao Local',
+                    city: city || 'Belo Horizonte',
+                    qthSource: source,
+                    lat: lat,
+                    lon: lon,
+                    acc: acc
+                });
+                trusted = window.azLatestTrustedQth && window.azLatestTrustedQth.value ? window.azLatestTrustedQth.value : trusted;
+            }
+
+            const sbEl = document.getElementById('statusBarQth');
+            const fullStreet = (trusted && trusted.fullAddress)
+                || (typeof azimuteLastStreet === 'string' && !/Sincronizando/i.test(azimuteLastStreet) ? azimuteLastStreet : '')
+                || (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function' && road
+                    ? window.AzContracts.formatStreetWithNumber(road, number, corner)
+                    : (road ? (road + (number ? ', ' + number : '')) : 'QTH em apuracao'));
+            const suburbLine = [suburb, city].filter(Boolean).join(' • ') || (sbEl && sbEl.textContent && sbEl.textContent.includes('•') ? sbEl.textContent.split('•').slice(1).join('•').trim() : '');
+
+            const areaObj = azimuteCurrentClosestArea || {};
+            const bpmCia = areaObj.unidade || (areaObj.battalion ? (areaObj.battalion + (areaObj.cia ? ' - ' + areaObj.cia : '')) : '--');
+
+            let hospRank = null;
+            try { hospRank = evaluateAzimuteHospitalRanking(lat, lon); } catch (_) {}
+            const hospPick = hospRank ? (hospRank.closest || hospRank.indicated) : null;
+            const hospDistStr = hospPick ? ('~' + hospPick.roadKmStr + ' km (~' + hospPick.mins + ' min)') : '--';
+            const hospDisplay = hospPick ? (hospPick.nome + ' • ' + hospDistStr) : 'Aguardando GPS';
+
+            return {
+                road: road || fullStreet,
+                number: number || '',
+                fullStreet: fullStreet,
+                corner: corner || '',
+                reference: corner ? ('Esq. / Ref.: ' + corner) : (suburb ? ('Regiao: ' + suburb) : 'Referencia local offline'),
+                suburb: suburb,
+                city: city,
+                suburbLine: suburbLine || '--',
+                bpmCia: bpmCia,
+                areaRede: areaObj.rede || '--',
+                closestHospitalName: hospPick ? hospPick.nome : '--',
+                closestHospitalDistKm: hospPick ? hospPick.roadKmStr : null,
+                closestHospitalEtaMin: hospPick ? hospPick.mins : null,
+                closestHospitalDisplay: hospDisplay,
+                lat: Number(lat.toFixed(6)),
+                lng: Number(lon.toFixed(6)),
+                acc: acc,
+                source: source
+            };
+        };
+
         if (!window._azNativeQthListenerBound) {
             window._azNativeQthListenerBound = true;
             window.addEventListener('az:native-qth', function (ev) {

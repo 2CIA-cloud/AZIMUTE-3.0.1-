@@ -682,4 +682,588 @@ window.azStopAllAphMetronomes = function() {
     stopRcpMetronomeInternal('pediatric');
 };
 
+(function initAzAphAssist() {
+    const TOURNIQUET_KEY = 'az_aph_tourniquet_v1';
+    const CASE_STORE_ID = 'az_aph_case_records_v1';
+    const MAX_CASE_RECORDS = 24;
+
+    const MARCH_STEPS = [
+        {
+            code: 'M',
+            label: 'M • Macico',
+            title: 'M — Hemorragia Macica (< 60s)',
+            protocolKey: 'hemorragia',
+            body: 'Controlar sangramento pulsatil em extremidades com torniquete 5 a 7 cm acima da lesao (ou alto e apertado sob fogo). Em areas juncionais (pescoco, axila, virilha), realizar empacotamento profundo com gaze e pressao direta por 3 a 5 min.',
+            speechText: 'Etapa M, hemorragia macica. Aplique torniquete 5 a 7 centimetros acima da lesao e acione o cronometro. Em virilha ou axila, comprima por 3 a 5 minutos com gaze.'
+        },
+        {
+            code: 'A',
+            label: 'A • Aereas',
+            title: 'A — Vias Aereas (Desobstrucao)',
+            protocolKey: 'vias_aereas',
+            body: 'Inspecionar cavidade oral e remover objetos ou fluidos. Sem suspeita cervical: Chin Lift. Com suspeita cervical: Jaw Thrust (anteriorizacao mandibular). Avaliar Canula Nasofaringea apenas sem suspeita de fratura de base de cranio.',
+            speechText: 'Etapa A, vias aereas. Desobstrua a boca. Sem trauma cervical use inclinacao do queixo. Com suspeita cervical faca tracao mandibular.'
+        },
+        {
+            code: 'R',
+            label: 'R • Torax',
+            title: 'R — Respiracao e Trauma Toracico',
+            protocolKey: 'vias_aereas',
+            body: 'Avaliar expansao e simetria do torax, frente, laterais e dorso. Em ferimento toracico soprante, limpar e aplicar Selo de Torax Valvulado na expiracao. Vigiar sinais de pneumotorax hipertensivo para evacuacao imediata.',
+            speechText: 'Etapa R, respiracao. Cheque frente e dorso do torax. Em ferimento soprante, aplique selo de torax valvulado na expiracao.'
+        },
+        {
+            code: 'C',
+            label: 'C • Choque',
+            title: 'C — Circulacao, Choque e Revisao',
+            protocolKey: 'rcp',
+            body: 'Revisar todos torniquetes e bandagens. Avaliar pulso radial, enchimento capilar (< 2s) e nivel de consciencia. Se ausencia de pulso/respiracao, iniciar RCP imediatamente a 100 a 120 compressões por minuto (relacao 30 por 2).',
+            speechText: 'Etapa C, circulacao e choque. Revise torniquetes, cheque pulso radial e perfusao. Em parada cardiorrespiratoria, ligue o metronomo de RCP a 110 batimentos por minuto.'
+        },
+        {
+            code: 'H',
+            label: 'H • Termia',
+            title: 'H — Hipotermia e Trauma Craniano',
+            protocolKey: 'queimaduras',
+            body: 'Combater a triade letal (hipotermia, acidose e coagulopatia): isolar vitima do solo frio, remover roupas molhadas, envolver com manta termica aluminizada e manter aquecimento passivo ate o hospital de referencia.',
+            speechText: 'Etapa H, hipotermia. Isole a vitima do solo frio, retire roupas molhadas e envolva imediatamente com manta termica.'
+        }
+    ];
+
+    let activeStepIdx = 0;
+    let tourniquetIntervalId = null;
+    let tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: 'MSD' };
+    try {
+        const rawT = localStorage.getItem(TOURNIQUET_KEY);
+        if (rawT) {
+            const p = JSON.parse(rawT);
+            if (p && typeof p === 'object') {
+                tourniquetState = Object.assign(tourniquetState, p);
+            }
+        }
+    } catch (_) {}
+
+    let aphCamStream = null;
+    let aphCamFacing = 'environment';
+    let aphCamTorchOn = false;
+    let aphCaseRecords = [];
+    try {
+        const rawC = localStorage.getItem(CASE_STORE_ID);
+        if (rawC) {
+            const arr = JSON.parse(rawC);
+            if (Array.isArray(arr)) aphCaseRecords = arr;
+        }
+    } catch (_) {}
+
+    function escHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function readCurrentQthContext() {
+        const trusted = window.azLatestTrustedQth && window.azLatestTrustedQth.value ? window.azLatestTrustedQth.value : null;
+        const gps = window.azimuteCurrentGps || (window.AzRuntime && window.AzRuntime.gps ? window.AzRuntime.gps.getLastFix() : null);
+        const sb = document.getElementById('statusBarQth');
+        const qthText = (trusted && trusted.displayText)
+            || (sb && sb.textContent && sb.textContent.trim() !== '--' ? sb.textContent.trim() : '')
+            || (typeof window.azimuteLastStreet === 'string' ? window.azimuteLastStreet : '')
+            || 'QTH em apuracao';
+        const lat = gps && Number.isFinite(Number(gps.lat)) ? Number(gps.lat).toFixed(5) : null;
+        const lng = gps && Number.isFinite(Number(gps.lng)) ? Number(gps.lng).toFixed(5) : null;
+        return { qth: qthText, lat: lat, lng: lng };
+    }
+
+    function speakAphGuidance(text) {
+        if (!text || !window.AzVoiceTactical || (navigator && navigator.webdriver)) return;
+        try {
+            if (typeof window.AzVoiceTactical.speakDynamic === 'function') {
+                window.AzVoiceTactical.speakDynamic(text);
+            } else if (typeof window.AzVoiceTactical.speak === 'function') {
+                window.AzVoiceTactical.speak(text);
+            }
+        } catch (_) {}
+    }
+
+    function selectMarchStep(codeOrIdx, opts) {
+        const o = opts || {};
+        let idx = typeof codeOrIdx === 'number'
+            ? ((codeOrIdx % MARCH_STEPS.length) + MARCH_STEPS.length) % MARCH_STEPS.length
+            : MARCH_STEPS.findIndex(s => s.code === String(codeOrIdx || '').toUpperCase().trim());
+        if (idx < 0) idx = 0;
+        activeStepIdx = idx;
+        const step = MARCH_STEPS[idx];
+        const titleEl = document.getElementById('aphMarchStepTitle');
+        const progEl = document.getElementById('aphMarchStepProgress');
+        const bodyEl = document.getElementById('aphMarchStepBody');
+        if (titleEl) titleEl.textContent = step.title;
+        if (progEl) progEl.textContent = `Etapa ${idx + 1}/${MARCH_STEPS.length}`;
+        if (bodyEl) bodyEl.textContent = step.body;
+
+        MARCH_STEPS.forEach((s, i) => {
+            const btn = document.getElementById('btnAphMarchStep-' + s.code);
+            if (!btn) return;
+            const active = i === idx;
+            btn.className = active
+                ? 'min-h-[44px] rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer'
+                : 'min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer';
+        });
+        if (o.speak) speakAphGuidance(step.speechText);
+        return step;
+    }
+
+    function nextMarchStep(opts) {
+        return selectMarchStep((activeStepIdx + 1) % MARCH_STEPS.length, opts);
+    }
+
+    function speakActiveStep() {
+        const step = MARCH_STEPS[activeStepIdx] || MARCH_STEPS[0];
+        speakAphGuidance(step.speechText);
+        return step;
+    }
+
+    function formatMmSs(totalSec) {
+        const s = Math.max(0, Math.floor(totalSec));
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = s % 60;
+        if (hrs > 0) return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function getTourniquetElapsedSec() {
+        let total = tourniquetState.elapsedBeforeSec || 0;
+        if (tourniquetState.running && tourniquetState.startedAtMs > 0) {
+            total += Math.max(0, Math.floor((Date.now() - tourniquetState.startedAtMs) / 1000));
+        }
+        return total;
+    }
+
+    function persistTourniquet() {
+        try { localStorage.setItem(TOURNIQUET_KEY, JSON.stringify(tourniquetState)); } catch (_) {}
+    }
+
+    function renderTourniquetUi() {
+        const txtEl = document.getElementById('aphTourniquetTimerText');
+        const appliedEl = document.getElementById('aphTourniquetAppliedAtText');
+        const btnEl = document.getElementById('btnAphTourniquetToggle');
+        const alertEl = document.getElementById('aphTourniquetAlertLine');
+        const regEl = document.getElementById('aphTourniquetRegionSelect');
+        if (regEl && tourniquetState.region) regEl.value = tourniquetState.region;
+
+        const sec = getTourniquetElapsedSec();
+        if (txtEl) txtEl.textContent = formatMmSs(sec);
+        if (appliedEl) {
+            if (tourniquetState.running && tourniquetState.startedAtMs > 0) {
+                const hhmm = new Date(tourniquetState.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                appliedEl.textContent = `Ativo (${tourniquetState.region || 'MSD'}) • Aplicado ${hhmm}`;
+            } else if (sec > 0) {
+                appliedEl.textContent = `Pausado (${tourniquetState.region || 'MSD'})`;
+            } else {
+                appliedEl.textContent = 'Parado • Horario --:--';
+            }
+        }
+        if (btnEl) {
+            btnEl.textContent = tourniquetState.running ? 'Pausar Torniquete' : 'Iniciar Torniquete';
+            btnEl.className = tourniquetState.running
+                ? 'min-h-[44px] px-3.5 py-2 rounded-lg bg-red-600 border-2 border-red-400 text-white text-xs font-extrabold uppercase cursor-pointer'
+                : 'min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border-2 border-red-500 text-red-300 text-xs font-extrabold uppercase cursor-pointer';
+        }
+        if (alertEl) alertEl.classList.toggle('hidden', sec < 5400);
+    }
+
+    function ensureTourniquetTick() {
+        if (tourniquetIntervalId) { clearInterval(tourniquetIntervalId); tourniquetIntervalId = null; }
+        if (tourniquetState.running) {
+            tourniquetIntervalId = setInterval(renderTourniquetUi, 1000);
+        }
+        renderTourniquetUi();
+    }
+
+    function startTourniquetTimer(opts) {
+        const regEl = document.getElementById('aphTourniquetRegionSelect');
+        if (opts && opts.region) tourniquetState.region = String(opts.region);
+        else if (regEl && regEl.value) tourniquetState.region = regEl.value;
+        if (!tourniquetState.running) {
+            tourniquetState.running = true;
+            tourniquetState.startedAtMs = Date.now();
+            persistTourniquet();
+            ensureTourniquetTick();
+        }
+        selectMarchStep('M', { speak: false });
+        return getTourniquetState();
+    }
+
+    function stopTourniquetTimer() {
+        if (tourniquetState.running) {
+            tourniquetState.elapsedBeforeSec = getTourniquetElapsedSec();
+            tourniquetState.running = false;
+            tourniquetState.startedAtMs = 0;
+            persistTourniquet();
+        }
+        ensureTourniquetTick();
+        return getTourniquetState();
+    }
+
+    function toggleTourniquetTimer() {
+        return tourniquetState.running ? stopTourniquetTimer() : startTourniquetTimer();
+    }
+
+    function resetTourniquetTimer() {
+        tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: tourniquetState.region || 'MSD' };
+        persistTourniquet();
+        ensureTourniquetTick();
+        return getTourniquetState();
+    }
+
+    function getTourniquetState() {
+        return {
+            running: tourniquetState.running,
+            elapsedSec: getTourniquetElapsedSec(),
+            formatted: formatMmSs(getTourniquetElapsedSec()),
+            startedAtMs: tourniquetState.startedAtMs,
+            region: tourniquetState.region
+        };
+    }
+
+    async function persistCaseRecords() {
+        try {
+            if (window.AzIdb && typeof window.AzIdb.put === 'function') {
+                await window.AzIdb.put('sim_logs', { id: CASE_STORE_ID, items: aphCaseRecords });
+            }
+        } catch (_) {}
+        try {
+            const compact = aphCaseRecords.slice(0, 8).map((it, idx) => idx < 4 ? it : Object.assign({}, it, { imageDataUrl: '' }));
+            localStorage.setItem(CASE_STORE_ID, JSON.stringify(compact));
+        } catch (_) {}
+    }
+
+    async function loadCaseRecords() {
+        try {
+            if (window.AzIdb && typeof window.AzIdb.get === 'function') {
+                const row = await window.AzIdb.get('sim_logs', CASE_STORE_ID);
+                if (row && Array.isArray(row.items) && row.items.length) {
+                    aphCaseRecords = row.items;
+                }
+            }
+        } catch (_) {}
+        renderCaseRecords();
+        return aphCaseRecords.slice();
+    }
+
+    function renderCaseRecords() {
+        const listEl = document.getElementById('aphCaseEntriesList');
+        const cntEl = document.getElementById('aphCaseCountLabel');
+        if (cntEl) cntEl.textContent = `${aphCaseRecords.length} registro(s) salvo(s) localmente`;
+        if (!listEl) return;
+        if (!aphCaseRecords.length) {
+            listEl.innerHTML = '<div class="text-[11px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>';
+            return;
+        }
+        listEl.innerHTML = aphCaseRecords.map((rec, idx) => {
+            const imgHtml = rec.imageDataUrl
+                ? `<img src="${escHtml(rec.imageDataUrl)}" alt="Registro APH" class="w-16 h-16 rounded-lg object-cover border border-[#C5A869]/50 shrink-0 bg-[#161616]" />`
+                : '';
+            const trqTxt = rec.tourniquetSec > 0 ? ` | Torniquete ${formatMmSs(rec.tourniquetSec)} (${escHtml(rec.tourniquetRegion || 'MSD')})` : '';
+            return [
+                '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-2.5 flex items-start gap-2.5">',
+                    imgHtml,
+                    '<div class="flex-1 min-w-0 space-y-1">',
+                        `<div class="text-[10px] font-extrabold text-[#C5A869]">${escHtml(rec.dateStr)} • ${escHtml(rec.timeStr)} • Etapa ${escHtml(rec.marchStep || 'M')}${trqTxt}</div>`,
+                        `<div class="text-[11px] font-bold text-white break-words">${escHtml(rec.qth)}${rec.lat ? ` (${escHtml(rec.lat)}, ${escHtml(rec.lng)})` : ''}</div>`,
+                        rec.note ? `<div class="text-[11px] text-gray-200 bg-[#161616] px-2 py-1 rounded border border-[#2A2820]">Nota: ${escHtml(rec.note)}</div>` : '',
+                        '<div class="flex flex-wrap gap-1.5 pt-1">',
+                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote('${escHtml(rec.id)}')" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[10px] font-extrabold uppercase cursor-pointer">Adicionar Voz</button>`,
+                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCaseRecord(${idx})" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#3A362C] text-gray-300 text-[10px] font-bold uppercase cursor-pointer">Excluir</button>`,
+                        '</div>',
+                    '</div>',
+                '</div>'
+            ].join('');
+        }).join('');
+    }
+
+    async function appendCaseRecord(data) {
+        const d = data || {};
+        const now = new Date();
+        const qCtx = readCurrentQthContext();
+        const tState = getTourniquetState();
+        const rec = {
+            id: 'aph_' + Date.now().toString(36) + '_' + Math.floor(Math.random() * 999),
+            ts: now.getTime(),
+            dateStr: now.toLocaleDateString('pt-BR'),
+            timeStr: now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            qth: d.qth || qCtx.qth,
+            lat: d.lat || qCtx.lat,
+            lng: d.lng || qCtx.lng,
+            marchStep: (MARCH_STEPS[activeStepIdx] && MARCH_STEPS[activeStepIdx].code) || 'M',
+            tourniquetSec: tState.elapsedSec || 0,
+            tourniquetRegion: tState.region || 'MSD',
+            note: String(d.note || '').trim(),
+            imageDataUrl: String(d.imageDataUrl || '')
+        };
+        aphCaseRecords.unshift(rec);
+        if (aphCaseRecords.length > MAX_CASE_RECORDS) aphCaseRecords = aphCaseRecords.slice(0, MAX_CASE_RECORDS);
+        renderCaseRecords();
+        await persistCaseRecords();
+        return rec;
+    }
+
+    async function removeCaseRecord(idx) {
+        if (idx >= 0 && idx < aphCaseRecords.length) {
+            aphCaseRecords.splice(idx, 1);
+            renderCaseRecords();
+            await persistCaseRecords();
+        }
+    }
+
+    async function clearCaseRecords() {
+        aphCaseRecords = [];
+        renderCaseRecords();
+        await persistCaseRecords();
+    }
+
+    function stopAphStreamOnly() {
+        if (aphCamStream && typeof aphCamStream.getTracks === 'function') {
+            aphCamStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+        }
+        aphCamStream = null;
+        aphCamTorchOn = false;
+        const vid = document.getElementById('aphCamVideo');
+        if (vid) vid.srcObject = null;
+    }
+
+    async function startAphCameraStream() {
+        const statusEl = document.getElementById('aphCamStatusMsg');
+        const vid = document.getElementById('aphCamVideo');
+        const prev = document.getElementById('aphCamPreviewImg');
+        if (prev) prev.classList.add('hidden');
+        if (vid) vid.classList.remove('hidden');
+        stopAphStreamOnly();
+
+        if (!navigator || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || navigator.webdriver) {
+            if (statusEl) statusEl.textContent = 'Camera direta via getUserMedia indisponivel neste modo; use "Capturar e Anexar" ou "Foto Nativa / Arquivo".';
+            return false;
+        }
+        try {
+            // Solicita exclusivamente video (audio: false) para nao disputar microfone com NEXO/PTT/Gravacao Discreta
+            aphCamStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: aphCamFacing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false
+            });
+            if (vid) {
+                vid.srcObject = aphCamStream;
+                try { await vid.play(); } catch (_) {}
+            }
+            if (statusEl) statusEl.textContent = `Camera APH ativa (${aphCamFacing === 'user' ? 'Frontal' : 'Traseira'}) • Microfone livre para notas por voz.`;
+            return true;
+        } catch (_) {
+            if (statusEl) statusEl.textContent = 'Camera bloqueada ou ocupada por outra midia. Use "Foto Nativa / Arquivo".';
+            return false;
+        }
+    }
+
+    async function openCamera() {
+        const modal = document.getElementById('aphCameraModal');
+        const qthEl = document.getElementById('aphCamQthLine');
+        const switchBtn = document.getElementById('btnAphCamSwitch');
+        const ctx = readCurrentQthContext();
+        if (qthEl) qthEl.textContent = `QTH: ${ctx.qth}${ctx.lat ? ` • ${ctx.lat}, ${ctx.lng}` : ''}`;
+        if (switchBtn) switchBtn.textContent = `Trocar Lente (${aphCamFacing === 'user' ? 'Frontal' : 'Traseira'})`;
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+        await startAphCameraStream();
+        return Boolean(modal);
+    }
+
+    function closeCamera() {
+        stopAphStreamOnly();
+        const modal = document.getElementById('aphCameraModal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+        }
+        return true;
+    }
+
+    async function switchCameraFacing() {
+        aphCamFacing = (aphCamFacing === 'environment') ? 'user' : 'environment';
+        const switchBtn = document.getElementById('btnAphCamSwitch');
+        if (switchBtn) switchBtn.textContent = `Trocar Lente (${aphCamFacing === 'user' ? 'Frontal' : 'Traseira'})`;
+        return startAphCameraStream();
+    }
+
+    async function toggleCameraTorch() {
+        const btn = document.getElementById('btnAphCamTorch');
+        if (!aphCamStream) return false;
+        const track = aphCamStream.getVideoTracks && aphCamStream.getVideoTracks()[0];
+        if (!track || typeof track.applyConstraints !== 'function') return false;
+        aphCamTorchOn = !aphCamTorchOn;
+        try {
+            await track.applyConstraints({ advanced: [{ torch: aphCamTorchOn }] });
+        } catch (_) {
+            aphCamTorchOn = false;
+        }
+        if (btn) btn.textContent = aphCamTorchOn ? 'Lanterna: ON' : 'Lanterna: OFF';
+        return aphCamTorchOn;
+    }
+
+    function renderSnapshotDataUrl() {
+        const canvas = document.getElementById('aphCamCanvas') || document.createElement('canvas');
+        const vid = document.getElementById('aphCamVideo');
+        const prev = document.getElementById('aphCamPreviewImg');
+        if (prev && !prev.classList.contains('hidden') && prev.src && prev.src.startsWith('data:image/')) {
+            return prev.src;
+        }
+        if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+            const scale = Math.min(1, 1024 / vid.videoWidth);
+            canvas.width = Math.max(1, Math.round(vid.videoWidth * scale));
+            canvas.height = Math.max(1, Math.round(vid.videoHeight * scale));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+                return canvas.toDataURL('image/jpeg', 0.82);
+            }
+        }
+        canvas.width = 480;
+        canvas.height = 270;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            const q = readCurrentQthContext();
+            ctx.fillStyle = '#0D0D0D';
+            ctx.fillRect(0, 0, 480, 270);
+            ctx.strokeStyle = '#C5A869';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(8, 8, 464, 254);
+            ctx.fillStyle = '#C5A869';
+            ctx.font = 'bold 18px monospace';
+            ctx.fillText('REGISTRO VISUAL APH OFFLINE', 24, 44);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '14px monospace';
+            ctx.fillText(new Date().toLocaleString('pt-BR'), 24, 80);
+            ctx.fillText(String(q.qth || '').slice(0, 46), 24, 114);
+            return canvas.toDataURL('image/png');
+        }
+        return '';
+    }
+
+    async function capturePhotoToCase(extraNote) {
+        const noteInp = document.getElementById('aphCamVoiceNoteInput');
+        const noteTxt = String(extraNote !== undefined ? extraNote : (noteInp ? noteInp.value : '')).trim();
+        const dataUrl = renderSnapshotDataUrl();
+        const rec = await appendCaseRecord({ imageDataUrl: dataUrl, note: noteTxt });
+        if (noteInp && extraNote === undefined) noteInp.value = '';
+        const statusEl = document.getElementById('aphCamStatusMsg');
+        if (statusEl) statusEl.textContent = `Foto e QTH anexados a ficha (${rec.timeStr}).`;
+        if (typeof showToast === 'function') showToast('Foto anexada na ficha APH com QTH e hora.');
+        return rec;
+    }
+
+    function dictateIntoCameraNote() {
+        const noteInp = document.getElementById('aphCamVoiceNoteInput');
+        const statusEl = document.getElementById('aphCamStatusMsg');
+        if (!window.AzVoiceTactical || typeof window.AzVoiceTactical.startListening !== 'function') {
+            if (typeof showToast === 'function') showToast('Reconhecimento de voz indisponivel.');
+            return false;
+        }
+        if (statusEl) statusEl.textContent = 'Ouvindo nota por voz para o registro...';
+        return window.AzVoiceTactical.startListening({
+            onResult: function (txt) {
+                const clean = String(txt || '').trim();
+                if (noteInp) noteInp.value = noteInp.value ? (noteInp.value + ' | ' + clean) : clean;
+                if (statusEl) statusEl.textContent = 'Nota por voz preenchida: "' + clean + '"';
+            },
+            onError: function (msg) {
+                if (statusEl) statusEl.textContent = String(msg || 'Nao foi possivel capturar voz.');
+            }
+        });
+    }
+
+    function recordVoiceCaseNote(existingRecordId) {
+        if (!window.AzVoiceTactical || typeof window.AzVoiceTactical.startListening !== 'function') {
+            if (typeof showToast === 'function') showToast('Reconhecimento de voz indisponivel.');
+            return false;
+        }
+        if (typeof showToast === 'function') showToast('Dite a observacao para anexar na ficha APH...');
+        return window.AzVoiceTactical.startListening({
+            onResult: async function (txt) {
+                const clean = String(txt || '').trim();
+                if (!clean) return;
+                if (existingRecordId) {
+                    const hit = aphCaseRecords.find(r => r.id === existingRecordId);
+                    if (hit) {
+                        hit.note = hit.note ? (hit.note + ' | ' + clean) : clean;
+                        renderCaseRecords();
+                        await persistCaseRecords();
+                        if (typeof showToast === 'function') showToast('Nota por voz adicionada ao anexo.');
+                        return;
+                    }
+                }
+                await appendCaseRecord({ note: clean });
+                if (typeof showToast === 'function') showToast('Nota por voz salva na ficha APH.');
+            }
+        });
+    }
+
+    function bindAphCameraEvents() {
+        const regSel = document.getElementById('aphTourniquetRegionSelect');
+        if (regSel && !regSel._azBound) {
+            regSel._azBound = true;
+            regSel.addEventListener('change', function () {
+                tourniquetState.region = regSel.value || 'MSD';
+                persistTourniquet();
+                renderTourniquetUi();
+            });
+        }
+        const fInp = document.getElementById('aphCamFileInput');
+        if (fInp && !fInp._azBound) {
+            fInp._azBound = true;
+            fInp.addEventListener('change', function () {
+                const f = fInp.files && fInp.files[0];
+                if (!f || typeof FileReader === 'undefined') return;
+                const fr = new FileReader();
+                fr.onload = function () {
+                    const res = typeof fr.result === 'string' ? fr.result : '';
+                    if (!res) return;
+                    const vid = document.getElementById('aphCamVideo');
+                    const prev = document.getElementById('aphCamPreviewImg');
+                    if (vid) vid.classList.add('hidden');
+                    if (prev) { prev.src = res; prev.classList.remove('hidden'); }
+                    capturePhotoToCase();
+                };
+                fr.readAsDataURL(f);
+                fInp.value = '';
+            });
+        }
+        selectMarchStep(activeStepIdx, { speak: false });
+        ensureTourniquetTick();
+        loadCaseRecords();
+    }
+
+    bindAphCameraEvents();
+
+    window.AzAphAssist = {
+        MARCH_STEPS: MARCH_STEPS,
+        selectMarchStep: selectMarchStep,
+        nextMarchStep: nextMarchStep,
+        speakActiveStep: speakActiveStep,
+        getActiveMarchStep: function () { return MARCH_STEPS[activeStepIdx] || MARCH_STEPS[0]; },
+        startTourniquetTimer: startTourniquetTimer,
+        stopTourniquetTimer: stopTourniquetTimer,
+        toggleTourniquetTimer: toggleTourniquetTimer,
+        resetTourniquetTimer: resetTourniquetTimer,
+        getTourniquetState: getTourniquetState,
+        openCamera: openCamera,
+        closeCamera: closeCamera,
+        switchCameraFacing: switchCameraFacing,
+        toggleCameraTorch: toggleCameraTorch,
+        capturePhotoToCase: capturePhotoToCase,
+        appendCaseRecord: appendCaseRecord,
+        removeCaseRecord: removeCaseRecord,
+        clearCaseRecords: clearCaseRecords,
+        loadCaseRecords: loadCaseRecords,
+        dictateIntoCameraNote: dictateIntoCameraNote,
+        recordVoiceCaseNote: recordVoiceCaseNote
+    };
+})();
+
 window.__azAphOfflineLoaded = true;

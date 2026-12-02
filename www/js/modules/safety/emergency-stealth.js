@@ -399,18 +399,33 @@
     }
     const localFeatures = featList.join(" • ");
 
+    const trustedVal = global.azLatestTrustedQth && global.azLatestTrustedQth.value ? global.azLatestTrustedQth.value : null;
+    const corner = (trustedVal && trustedVal.corner) || "";
+    let closestHospitalDisplay = "--";
+    if (lat !== null && lng !== null && typeof global.evaluateAzimuteHospitalRanking === "function") {
+      try {
+        const hr = global.evaluateAzimuteHospitalRanking(lat, lng);
+        const hp = hr && (hr.closest || hr.indicated);
+        if (hp && hp.nome) {
+          closestHospitalDisplay = hp.nome + " • ~" + hp.roadKmStr + " km (~" + hp.mins + " min)";
+        }
+      } catch (_) {}
+    }
+
     return {
       uid: tac.myId || "az_user",
       qra: indicativo,
       lat: lat !== null ? Number(lat.toFixed(6)) : null,
       lng: lng !== null ? Number(lng.toFixed(6)) : null,
       qth: qth,
+      corner: corner,
       sentidoVia: sentidoVia,
       proxBairro: proxBairro,
       courseSummary: courseSummary,
       headingDeg: headingDeg,
       suburb: suburb || "--",
       bpmCia: unitBpmCia,
+      closestHospitalDisplay: closestHospitalDisplay,
       localFeatures: localFeatures,
       bloodType: (acctProf && acctProf.bloodType) || "NI",
       allergies: (acctProf && acctProf.allergies) || "",
@@ -622,6 +637,9 @@
     stealthRecordingActive = true;
     stealthStartedByEmergency = Boolean(o.fromEmergency);
     stealthChunks = [];
+    if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopListening === "function") {
+      try { global.AzVoiceTactical.stopListening(); } catch (_) {}
+    }
 
     // 1 pulso curto silencioso ao iniciar (sem som, sem voz)
     if (!o.suppressHaptic) {
@@ -753,6 +771,9 @@
     const doneMeta = stealthRecordMeta;
     stealthChunks = [];
     syncStealthUiBadges();
+    if (global.AzVoiceTactical && typeof global.AzVoiceTactical.refreshWakeWordState === "function") {
+      try { global.AzVoiceTactical.refreshWakeWordState(); } catch (_) {}
+    }
     return { ok: true, active: false, record: doneMeta };
   }
 
@@ -991,6 +1012,22 @@
     return { ok: true, active: false };
   }
 
+  const SAMU_SPEAKER_PREF_KEY = "az_samu_speakerphone_v1";
+  let bigQthMode = "default";
+  let resolvedScreenQth = null;
+  let lastCallAttempt = null;
+
+  function isSamuSpeakerphoneEnabled() {
+    try { return !(global.localStorage && global.localStorage.getItem(SAMU_SPEAKER_PREF_KEY) === "0"); } catch (_) { return true; }
+  }
+
+  function setSamuSpeakerphoneEnabled(flag) {
+    const on = Boolean(flag);
+    try { if (global.localStorage) global.localStorage.setItem(SAMU_SPEAKER_PREF_KEY, on ? "1" : "0"); } catch (_) {}
+    syncBigQthOverlayContent();
+    return on;
+  }
+
   function ensureBigQthOverlayDom() {
     if (!doc) return null;
     let modal = doc.getElementById("azBigQthModal");
@@ -1010,17 +1047,22 @@
         '</div>',
         '<div id="azBigQthCardBody" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:18px 16px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;">',
           '<div style="font-size:11px;font-weight:900;color:#C5A869;text-transform:uppercase;letter-spacing:0.8px;">ENDERECO ATUAL EM ALTO CONTRASTE</div>',
-          '<div id="azBigQthStreetText" style="font-size:clamp(24px,6vw,40px);font-weight:900;line-height:1.18;color:#FFFFFF;word-break:break-word;">Sincronizando endereco...</div>',
-          '<div id="azBigQthSuburbText" style="font-size:clamp(15px,3.6vw,22px);font-weight:800;color:#C5A869;word-break:break-word;">Bairro • Municipio</div>',
+          '<div id="azBigQthStreetText" style="font-size:clamp(26px,6.8vw,44px);font-weight:900;line-height:1.15;color:#FFFFFF;word-break:break-word;">Sincronizando endereco...</div>',
+          '<div id="azBigQthCornerText" style="display:none;font-size:clamp(16px,4vw,24px);font-weight:800;line-height:1.25;color:#F2F0EA;word-break:break-word;">--</div>',
+          '<div id="azBigQthSuburbText" style="font-size:clamp(16px,4vw,24px);font-weight:800;color:#C5A869;word-break:break-word;">Bairro • Municipio</div>',
           '<div id="azBigQthCourseText" style="display:none;font-size:clamp(15px,3.8vw,22px);font-weight:900;color:#C5A869;word-break:break-word;"></div>',
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding-top:10px;border-top:1px solid #2A2820;">',
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding-top:10px;border-top:1px solid #2A2820;">',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
               '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">COORDENADAS GPS</div>',
               '<div id="azBigQthCoordsText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
-              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">UNIDADE / CIA</div>',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">UNIDADE / BPM / CIA</div>',
               '<div id="azBigQthBpmText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
+            '</div>',
+            '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">HOSPITAL / UPA PROXIMO</div>',
+              '<div id="azBigQthHospText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
               '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">BATERIA & ESTADO</div>',
@@ -1033,6 +1075,8 @@
           '</div>',
         '</div>',
         '<div style="display:flex;flex-wrap:wrap;gap:8px;">',
+          '<button type="button" id="azBigQthCallSamuBtn" style="flex:1;min-width:155px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:2px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Ligar SAMU 192</button>',
+          '<button type="button" id="azBigQthSpeakerToggleBtn" style="min-height:48px;padding:0 12px;border-radius:10px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Viva-voz: ATIVO</button>',
           '<button type="button" id="azBigQthCopyBtn" style="flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Copiar Endereco</button>',
           '<button type="button" id="azBigQthCopyLinkBtn" style="display:none;flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Copiar Link SOS</button>',
           '<button type="button" id="azBigQthStopEmergBtn" style="display:none;flex:1;min-width:160px;min-height:48px;padding:0 14px;border-radius:10px;background:#EF4444;border:1.5px solid #EF4444;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">Encerrar Emergencia</button>',
@@ -1041,11 +1085,18 @@
       doc.body.appendChild(modal);
 
       doc.getElementById("azBigQthCloseBtn").addEventListener("click", closeEnlargedQthOverlay);
+      doc.getElementById("azBigQthCallSamuBtn").addEventListener("click", function () {
+        dialSamuWithBigQth({ speakerphone: isSamuSpeakerphoneEnabled() });
+      });
+      doc.getElementById("azBigQthSpeakerToggleBtn").addEventListener("click", function () {
+        setSamuSpeakerphoneEnabled(!isSamuSpeakerphoneEnabled());
+      });
       doc.getElementById("azBigQthCopyBtn").addEventListener("click", function () {
         const s = gatherCurrentTelemetrySnapshot();
-        const txt = s.qth + " • " + s.suburb + " (" + s.lat + ", " + s.lng + ")";
+        const scr = resolvedScreenQth || {};
+        const txt = (scr.fullStreet || s.qth) + (scr.reference ? (" • " + scr.reference) : "") + " • " + (scr.suburbLine || s.suburb) + " (" + (scr.lat || s.lat) + ", " + (scr.lng || s.lng) + ") • " + (scr.closestHospitalDisplay || s.closestHospitalDisplay || "");
         try { global.navigator.clipboard.writeText(txt); } catch (_) {}
-        if (typeof global.showToast === "function") global.showToast("Endereco QTH copiado.");
+        if (typeof global.showToast === "function") global.showToast("Endereco completo QTH copiado.");
       });
       doc.getElementById("azBigQthCopyLinkBtn").addEventListener("click", function () {
         if (emergencySession && emergencySession.webUrl) {
@@ -1065,32 +1116,51 @@
     const modal = doc.getElementById("azBigQthModal");
     if (!modal || modal.style.display === "none") return;
     const snap = gatherCurrentTelemetrySnapshot();
+    const scr = resolvedScreenQth || {};
     const banner = doc.getElementById("azBigQthTopBanner");
     const cardBody = doc.getElementById("azBigQthCardBody");
     const tag = doc.getElementById("azBigQthModeTag");
     const meta = doc.getElementById("azBigQthMetaLine");
     const st = doc.getElementById("azBigQthStreetText");
+    const cornerEl = doc.getElementById("azBigQthCornerText");
     const sub = doc.getElementById("azBigQthSuburbText");
     const coords = doc.getElementById("azBigQthCoordsText");
     const bpm = doc.getElementById("azBigQthBpmText");
+    const hosp = doc.getElementById("azBigQthHospText");
     const bat = doc.getElementById("azBigQthBatText");
+    const spkBtn = doc.getElementById("azBigQthSpeakerToggleBtn");
     const linkBox = doc.getElementById("azBigQthEmergLinkBox");
     const webInfo = doc.getElementById("azBigQthWebInfo");
     const copyLinkBtn = doc.getElementById("azBigQthCopyLinkBtn");
     const stopBtn = doc.getElementById("azBigQthStopEmergBtn");
 
-    if (banner) banner.style.borderColor = emergencyActive ? "#EF4444" : "#C5A869";
-    if (cardBody) cardBody.style.borderColor = emergencyActive ? "#EF4444" : "#C5A869";
+    const isSamu = bigQthMode === "samu_call";
+    const highlightRed = emergencyActive || isSamu;
+    if (banner) banner.style.borderColor = highlightRed ? "#EF4444" : "#C5A869";
+    if (cardBody) cardBody.style.borderColor = highlightRed ? "#EF4444" : "#C5A869";
     if (tag) {
-      tag.textContent = emergencyActive ? "PROTOCOLO DE EMERGENCIA ATIVO • APOIO ACIONADO" : "ENDERECO AMPLIADO (LEITURA RAPIDA QTH)";
-      tag.style.color = emergencyActive ? "#EF4444" : "#C5A869";
+      if (emergencyActive) {
+        tag.textContent = "PROTOCOLO DE EMERGENCIA ATIVO • APOIO ACIONADO";
+      } else if (isSamu) {
+        tag.textContent = "CHAMADA SAMU 192 • INFORME ESTE ENDERECO AO ATENDENTE";
+      } else {
+        tag.textContent = "CONFERENCIA DE ENDERECO EM TELA GIGANTE (QTH OFFLINE)";
+      }
+      tag.style.color = highlightRed ? "#EF4444" : "#C5A869";
     }
     if (meta) {
       meta.textContent = emergencyActive
         ? ("Sala: " + (emergencySession && emergencySession.roomCode ? emergencySession.roomCode : "--") + (stealthRecordingActive ? " • Gravacao discreta ativa" : ""))
-        : ("QRA: " + snap.qra + " • Toque em Fechar para retornar ao mapa");
+        : (isSamu
+            ? ("Discagem 192" + (isSamuSpeakerphoneEnabled() ? " com viva-voz solicitado" : "") + " • Tela mantida ativa")
+            : ("QRA: " + snap.qra + " • Fonte: " + (scr.source || "GPS/Offline")));
     }
-    if (st) st.textContent = snap.qth || "--";
+    if (st) st.textContent = scr.fullStreet || snap.qth || "--";
+    if (cornerEl) {
+      const cText = scr.reference || (snap.corner ? ("Esq. / Ref.: " + snap.corner) : "");
+      cornerEl.textContent = cText;
+      cornerEl.style.display = cText ? "block" : "none";
+    }
     const bigCourse = doc.getElementById("azBigQthCourseText");
     if (bigCourse) {
       const courseDisp = snap.courseSummary || snap.sentidoVia || (snap.proxBairro ? ("PROX. " + snap.proxBairro.toUpperCase()) : "");
@@ -1101,14 +1171,23 @@
       const medResume = snap.bloodType && snap.bloodType !== "NI"
         ? (" | Sangue " + snap.bloodType + (snap.allergies ? (" | Alerg: " + snap.allergies) : ""))
         : (snap.allergies ? (" | Alerg: " + snap.allergies) : "");
-      sub.textContent = (snap.suburb || "--") + medResume;
+      sub.textContent = (scr.suburbLine && scr.suburbLine !== "--" ? scr.suburbLine : (snap.suburb || "--")) + medResume;
     }
-    if (coords) coords.textContent = (snap.lat !== null && snap.lng !== null) ? (snap.lat + ", " + snap.lng) : "GPS --";
-    if (bpm) bpm.textContent = snap.bpmCia || "--";
+    const latOut = scr.lat !== undefined && scr.lat !== null ? scr.lat : snap.lat;
+    const lngOut = scr.lng !== undefined && scr.lng !== null ? scr.lng : snap.lng;
+    if (coords) coords.textContent = (latOut !== null && lngOut !== null) ? (latOut + ", " + lngOut) : "GPS --";
+    if (bpm) bpm.textContent = (scr.bpmCia && scr.bpmCia !== "--") ? scr.bpmCia : (snap.bpmCia || "--");
+    if (hosp) hosp.textContent = (scr.closestHospitalDisplay && scr.closestHospitalDisplay !== "--") ? scr.closestHospitalDisplay : (snap.closestHospitalDisplay || "--");
     if (bat) {
       const bStr = typeof snap.batteryPct === "number" ? (snap.batteryPct + "%") : "--%";
-      bat.textContent = bStr + (emergencyActive ? " • SOS" : " • NORMAL");
-      bat.style.color = emergencyActive ? "#FCA5A5" : "#4ADE80";
+      bat.textContent = bStr + (emergencyActive ? " • SOS" : (isSamu ? " • SAMU 192" : " • NORMAL"));
+      bat.style.color = highlightRed ? "#FCA5A5" : "#4ADE80";
+    }
+    if (spkBtn) {
+      const on = isSamuSpeakerphoneEnabled();
+      spkBtn.textContent = on ? "Viva-voz: ATIVO" : "Viva-voz: OFF";
+      spkBtn.style.borderColor = on ? "#C5A869" : "#3A362C";
+      spkBtn.style.color = on ? "#C5A869" : "#9CA3AF";
     }
     if (linkBox) linkBox.style.display = emergencyActive ? "flex" : "none";
     if (copyLinkBtn) copyLinkBtn.style.display = emergencyActive ? "inline-flex" : "none";
@@ -1119,12 +1198,26 @@
     }
   }
 
+  async function refreshCompleteAddressScreenData() {
+    if (typeof global.azResolveCompleteOfflineQthForScreen === "function") {
+      try {
+        resolvedScreenQth = await global.azResolveCompleteOfflineQthForScreen({ refreshProximity: true });
+        syncBigQthOverlayContent();
+        return resolvedScreenQth;
+      } catch (_) {}
+    }
+    return null;
+  }
+
   function showEnlargedQthOverlay(opts) {
+    const o = opts || {};
     const modal = ensureBigQthOverlayDom();
     if (!modal) return null;
-    if (opts && opts.emergencyMode) emergencyActive = true;
+    if (o.emergencyMode) emergencyActive = true;
+    bigQthMode = o.mode || (emergencyActive ? "emergency" : "default");
     modal.style.display = "flex";
     syncBigQthOverlayContent();
+    refreshCompleteAddressScreenData();
     return modal;
   }
 
@@ -1132,7 +1225,62 @@
     const modal = doc && doc.getElementById("azBigQthModal");
     if (!modal || modal.style.display === "none") return false;
     modal.style.display = "none";
+    bigQthMode = "default";
     return true;
+  }
+
+  async function dialSamuWithBigQth(opts) {
+    const o = opts || {};
+    const speaker = typeof o.speakerphone === "boolean" ? o.speakerphone : isSamuSpeakerphoneEnabled();
+    setSamuSpeakerphoneEnabled(speaker);
+    showEnlargedQthOverlay({ mode: "samu_call" });
+    const scr = await refreshCompleteAddressScreenData();
+    const snap = gatherCurrentTelemetrySnapshot();
+    const qthOut = (scr && scr.fullStreet) || snap.qth || "--";
+    const hospOut = (scr && scr.closestHospitalDisplay) || snap.closestHospitalDisplay || "--";
+
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    let method = "web_tel_link";
+    let ok = false;
+    if (nat && typeof nat.dialEmergencyNumber === "function") {
+      try {
+        const res = await nat.dialEmergencyNumber({ number: "192", speakerphone: speaker });
+        ok = Boolean(res && res.ok);
+        method = (res && res.method) || "native_dialer";
+      } catch (_) {}
+    } else if (doc) {
+      if (global.navigator && global.navigator.webdriver) {
+        ok = true;
+        method = "webdriver_tel_prepared";
+      } else {
+        try {
+          const link = doc.createElement("a");
+          link.href = "tel:192";
+          link.style.display = "none";
+          doc.body.appendChild(link);
+          link.click();
+          setTimeout(function () { try { link.remove(); } catch (_) {} }, 120);
+          ok = true;
+          method = "web_tel_link";
+        } catch (_) {}
+      }
+    }
+
+    lastCallAttempt = {
+      number: "192",
+      speakerphone: speaker,
+      ok: ok,
+      method: method,
+      qth: qthOut,
+      reference: (scr && scr.reference) || snap.corner || "",
+      suburb: (scr && scr.suburbLine) || snap.suburb || "--",
+      bpmCia: (scr && scr.bpmCia) || snap.bpmCia || "--",
+      closestHospital: hospOut,
+      bigQthVisible: Boolean(doc && doc.getElementById("azBigQthModal") && doc.getElementById("azBigQthModal").style.display !== "none"),
+      ts: Date.now()
+    };
+    syncBigQthOverlayContent();
+    return Object.assign({}, lastCallAttempt, { screenData: scr || null });
   }
 
   function ensureCompanionPanelDom() {
@@ -1644,6 +1792,10 @@
     loadAllStealthRecords: loadAllStealthRecords,
     showEnlargedQthOverlay: showEnlargedQthOverlay,
     closeEnlargedQthOverlay: closeEnlargedQthOverlay,
+    dialSamuWithBigQth: dialSamuWithBigQth,
+    isSamuSpeakerphoneEnabled: isSamuSpeakerphoneEnabled,
+    setSamuSpeakerphoneEnabled: setSamuSpeakerphoneEnabled,
+    getLastCallAttempt: function () { return lastCallAttempt ? Object.assign({}, lastCallAttempt) : null; },
     buildEmergencyWebUrl: buildEmergencyWebUrl,
     buildEmergencySmsText: buildEmergencySmsText,
     checkCompanionUrlBoot: checkCompanionUrlBoot,

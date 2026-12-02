@@ -51,6 +51,115 @@
                 </button>
             </div>
 
+            <!-- CENTRAL OPERACIONAL M.A.R.C.H., TORNIQUETE & CAMERA APH INTEGRADA (100% OFFLINE) -->
+            <div id="aphTacticalAssistSection" class="bg-[#0D0D0D] border-2 border-[#C5A869]/70 rounded-2xl p-4 space-y-4 shadow-2xl font-mono">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A2820] pb-2.5">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#C5A869] block">ASSISTENCIA RAPIDA APH • NEXO OFFLINE</span>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-tight">Conduta M.A.R.C.H., Torniquete &amp; Camera</h3>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnAphOpenCamera" onclick="window.AzAphAssist && window.AzAphAssist.openCamera()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] hover:bg-pmmg-cardHover border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase tracking-wider cursor-pointer">Abrir Camera APH</button>
+                        <button type="button" onclick="window.AzSafety && window.AzSafety.dialSamuWithBigQth && window.AzSafety.dialSamuWithBigQth({ speakerphone: true })" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] border border-red-500 text-red-300 text-xs font-extrabold uppercase tracking-wider cursor-pointer">SAMU 192 + QTH</button>
+                    </div>
+                </div>
+
+                <!-- BOTOES DIRETOS DAS 5 ETAPAS M.A.R.C.H. -->
+                <div class="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Etapas M.A.R.C.H.">
+                    <button type="button" id="btnAphMarchStep-M" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('M', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">M • Macico</button>
+                    <button type="button" id="btnAphMarchStep-A" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('A', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">A • Aereas</button>
+                    <button type="button" id="btnAphMarchStep-R" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('R', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">R • Torax</button>
+                    <button type="button" id="btnAphMarchStep-C" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('C', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">C • Choque</button>
+                    <button type="button" id="btnAphMarchStep-H" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('H', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">H • Termia</button>
+                </div>
+
+                <!-- PASSO ATIVO DO GUIA M.A.R.C.H. -->
+                <div id="aphMarchActiveStepBox" class="bg-[#010101] border border-[#C5A869]/60 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="aphMarchStepTitle" class="text-xs sm:text-sm font-extrabold text-[#C5A869] uppercase">M — Hemorragia Macica (&lt; 60s)</span>
+                        <span id="aphMarchStepProgress" class="text-[10px] font-bold text-gray-300 bg-[#161616] px-2 py-0.5 rounded border border-[#3A362C]">Etapa 1/5</span>
+                    </div>
+                    <p id="aphMarchStepBody" class="text-xs text-white leading-relaxed">Controlar sangramento pulsátil em extremidades com torniquete 5 a 7 cm acima da lesao (ou alto e apertado sob fogo). Em juncionais (pescoco/axila/virilha), empacotar com gaze e comprimir 3 a 5 min.</p>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" id="btnAphMarchSpeak" onclick="window.AzAphAssist && window.AzAphAssist.speakActiveStep()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[11px] font-extrabold uppercase cursor-pointer">Ouvir Etapa</button>
+                        <button type="button" id="btnAphMarchNext" onclick="window.AzAphAssist && window.AzAphAssist.nextMarchStep({ speak: true })" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-white text-[11px] font-extrabold uppercase cursor-pointer">Proximo Passo</button>
+                        <button type="button" id="btnAphMarchQuickRcp" onclick="toggleRcpMetronomeModuleBox(true); toggleRcpMetronome('adult');" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-red-500/70 text-red-300 text-[11px] font-extrabold uppercase cursor-pointer">Metronomo RCP 110 BPM</button>
+                    </div>
+                </div>
+
+                <!-- CRONOMETRO DE TORNIQUETE -->
+                <div id="aphTourniquetCard" class="bg-[#010101] border border-red-500/70 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase text-red-400 block">CRONOMETRO DE TORNIQUETE (M / C)</span>
+                            <div class="flex items-baseline gap-2.5 mt-0.5">
+                                <strong id="aphTourniquetTimerText" class="text-2xl sm:text-3xl font-extrabold text-white">00:00</strong>
+                                <span id="aphTourniquetAppliedAtText" class="text-[11px] font-bold text-[#C5A869]">Parado • Horario --:--</span>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="aphTourniquetRegionSelect" aria-label="Membro do torniquete" class="min-h-[44px] px-2.5 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-white text-xs font-bold">
+                                <option value="MSD">Membro Sup. Dir (MSD)</option>
+                                <option value="MSE">Membro Sup. Esq (MSE)</option>
+                                <option value="MID">Membro Inf. Dir (MID)</option>
+                                <option value="MIE">Membro Inf. Esq (MIE)</option>
+                            </select>
+                            <button type="button" id="btnAphTourniquetToggle" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetTimer()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border-2 border-red-500 text-red-300 text-xs font-extrabold uppercase cursor-pointer">Iniciar Torniquete</button>
+                            <button type="button" id="btnAphTourniquetReset" onclick="window.AzAphAssist && window.AzAphAssist.resetTourniquetTimer()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-bold uppercase cursor-pointer">Zerar</button>
+                        </div>
+                    </div>
+                    <div id="aphTourniquetAlertLine" class="hidden text-[11px] font-extrabold text-red-300 bg-[#161616] border border-red-500 rounded-lg px-2.5 py-1.5">ATENCAO: Mais de 90/120 min — reavaliar conversao / prioridade hospitalar.</div>
+                </div>
+
+                <!-- FICHA DO ATENDIMENTO COM FOTOS & NOTAS POR VOZ (100% OFFLINE) -->
+                <div id="aphCaseRecordsBox" class="bg-[#010101] border border-[#3A362C] rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">FICHA DO ATENDIMENTO (ANEXOS &amp; VOZ OFFLINE)</span>
+                            <span id="aphCaseCountLabel" class="text-xs font-bold text-white">0 registro(s) salvo(s) localmente</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnAphVoiceNoteQuick" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[11px] font-extrabold uppercase cursor-pointer">Nota por Voz</button>
+                            <button type="button" id="btnAphCaseClear" onclick="window.AzAphAssist && window.AzAphAssist.clearCaseRecords()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-gray-300 text-[11px] font-bold uppercase cursor-pointer">Limpar Ficha</button>
+                        </div>
+                    </div>
+                    <div id="aphCaseEntriesList" class="space-y-2 max-h-[280px] overflow-y-auto">
+                        <div class="text-[11px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL CAMERA INTEGRADA AO APH (SEM CONFLITO DE AUDIO) -->
+            <div id="aphCameraModal" class="hidden fixed inset-0 z-[100080] bg-[#010101] p-3 flex-col gap-3 overflow-y-auto font-mono text-white">
+                <div class="bg-[#0D0D0D] border-2 border-[#C5A869] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">INSPECAO VISUAL &amp; ANEXO APH (100% OFFLINE)</span>
+                        <strong id="aphCamQthLine" class="text-xs text-white block truncate">QTH: Sincronizando...</strong>
+                    </div>
+                    <button type="button" id="btnAphCamClose" onclick="window.AzAphAssist && window.AzAphAssist.closeCamera()" class="min-h-[44px] min-w-[44px] px-3.5 rounded-lg bg-[#161616] border border-[#C5A869] text-white text-xs font-extrabold uppercase cursor-pointer">Fechar</button>
+                </div>
+                <div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-2 flex flex-col items-center justify-center relative min-h-[240px]">
+                    <video id="aphCamVideo" playsinline autoplay muted class="w-full max-h-[46vh] rounded-lg bg-[#010101] object-contain"></video>
+                    <img id="aphCamPreviewImg" alt="Captura APH" class="hidden w-full max-h-[46vh] rounded-lg bg-[#010101] object-contain" />
+                    <canvas id="aphCamCanvas" class="hidden"></canvas>
+                    <div id="aphCamStatusMsg" class="text-[11px] text-[#C5A869] mt-2 text-center">Iniciando camera para inspecao visual sem captura de audio...</div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" id="btnAphCamCapture" onclick="window.AzAphAssist && window.AzAphAssist.capturePhotoToCase()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Capturar e Anexar</button>
+                    <button type="button" id="btnAphCamSwitch" onclick="window.AzAphAssist && window.AzAphAssist.switchCameraFacing()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Trocar Lente (Traseira)</button>
+                    <button type="button" id="btnAphCamTorch" onclick="window.AzAphAssist && window.AzAphAssist.toggleCameraTorch()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Lanterna: OFF</button>
+                    <button type="button" id="btnAphCamFileFallback" onclick="document.getElementById('aphCamFileInput') && document.getElementById('aphCamFileInput').click()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Foto Nativa / Arquivo</button>
+                </div>
+                <input type="file" id="aphCamFileInput" accept="image/*" capture="environment" class="hidden" />
+                <div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2">
+                    <label for="aphCamVoiceNoteInput" class="text-[10px] font-extrabold uppercase text-[#C5A869] block">OBSERVACAO / NOTA POR VOZ PARA O ANEXO:</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="aphCamVoiceNoteInput" placeholder="Ex.: Lesao posterior, torniquete MSE aplicado as 09:10" class="min-h-[44px] flex-1 px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-xs text-white focus:outline-none focus:border-[#C5A869]" />
+                        <button type="button" id="btnAphCamDictateNote" onclick="window.AzAphAssist && window.AzAphAssist.dictateIntoCameraNote()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Ditar Nota</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- 1. REDE HOSPITALAR UNIFICADA (GPS CONTÍNUO • HOSPITAL INDICADO + OUTRAS OPÇÕES EM ORDEM CRESCENTE) -->
             <div id="saudeSmartHospitalPanel" class="bg-pmmg-card border border-pmmg-khaki/50 rounded-2xl overflow-hidden shadow-2xl">
                 <button type="button" onclick="toggleSaudeSmartHospitalBox()" id="btnToggleSaudeSmartHospital" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">

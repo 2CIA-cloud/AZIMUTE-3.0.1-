@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -241,8 +242,26 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void getNativeSpeechCapabilities(PluginCall call) {
+        boolean available = false;
+        boolean onDevice = false;
+        try {
+            available = SpeechRecognizer.isRecognitionAvailable(getContext());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                onDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+            }
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("available", available || onDevice);
+        ret.put("onDeviceAvailable", onDevice);
+        ret.put("micGranted", getPermissionState("microphone") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void startNativeSpeech(PluginCall call) {
         final boolean partialResults = call.getBoolean("partialResults", true);
+        final boolean preferOffline = call.getBoolean("preferOffline", true);
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             JSObject ret = new JSObject();
             ret.put("ok", false);
@@ -253,7 +272,14 @@ public class AzimuteNativePlugin extends Plugin {
         try {
             new Handler(Looper.getMainLooper()).post(() -> {
                 try {
-                    if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+                    boolean hasOnDevice = false;
+                    if (preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            hasOnDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
+                        } catch (Throwable ignored) {}
+                    }
+                    boolean hasStandard = SpeechRecognizer.isRecognitionAvailable(getContext());
+                    if (!hasOnDevice && !hasStandard) {
                         JSObject ret = new JSObject();
                         ret.put("ok", false);
                         ret.put("reason", "speech_unavailable");
@@ -264,11 +290,25 @@ public class AzimuteNativePlugin extends Plugin {
                         try { nativeSpeechRecognizer.cancel(); nativeSpeechRecognizer.destroy(); } catch (Throwable ignored) {}
                         nativeSpeechRecognizer = null;
                     }
-                    nativeSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                    boolean usingOnDevice = false;
+                    if (hasOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            nativeSpeechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
+                            usingOnDevice = true;
+                        } catch (Throwable ignored) {
+                            nativeSpeechRecognizer = null;
+                        }
+                    }
+                    if (nativeSpeechRecognizer == null) {
+                        nativeSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                    }
+                    final boolean finalUsingOnDevice = usingOnDevice;
                     nativeSpeechRecognizer.setRecognitionListener(new RecognitionListener() {
                         @Override public void onReadyForSpeech(Bundle params) {
                             JSObject ev = new JSObject();
                             ev.put("state", "ready");
+                            ev.put("onDevice", finalUsingOnDevice);
+                            ev.put("preferOffline", preferOffline);
                             notifyListeners("nativeSpeechState", ev);
                         }
                         @Override public void onBeginningOfSpeech() {}
@@ -278,6 +318,7 @@ public class AzimuteNativePlugin extends Plugin {
                             nativeSpeechActive = false;
                             JSObject ev = new JSObject();
                             ev.put("state", "ended");
+                            ev.put("onDevice", finalUsingOnDevice);
                             notifyListeners("nativeSpeechState", ev);
                         }
                         @Override public void onError(int error) {
@@ -285,6 +326,8 @@ public class AzimuteNativePlugin extends Plugin {
                             JSObject ev = new JSObject();
                             ev.put("state", "error");
                             ev.put("code", error);
+                            ev.put("onDevice", finalUsingOnDevice);
+                            ev.put("preferOffline", preferOffline);
                             notifyListeners("nativeSpeechState", ev);
                         }
                         @Override public void onResults(Bundle results) {
@@ -299,6 +342,11 @@ public class AzimuteNativePlugin extends Plugin {
                     Intent recIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                     recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                     recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                    recIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR");
+                    if (preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        recIntent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+                    }
+                    recIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
                     recIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partialResults);
                     recIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
                     nativeSpeechActive = true;
@@ -306,6 +354,8 @@ public class AzimuteNativePlugin extends Plugin {
                     JSObject ret = new JSObject();
                     ret.put("ok", true);
                     ret.put("active", true);
+                    ret.put("onDevice", usingOnDevice);
+                    ret.put("preferOffline", preferOffline);
                     call.resolve(ret);
                 } catch (Throwable err) {
                     nativeSpeechActive = false;
@@ -694,12 +744,27 @@ public class AzimuteNativePlugin extends Plugin {
     @PluginMethod
     public void dialEmergencyNumber(PluginCall call) {
         String num = call.getString("number", "190").replaceAll("[^+0-9*#]", "");
+        boolean speakerphone = call.getBoolean("speakerphone", true);
         if (num.isEmpty()) num = "190";
         boolean dialed = false;
+        boolean speakerApplied = false;
         String method = "none";
+        if (speakerphone) {
+            try {
+                AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                    am.setSpeakerphoneOn(true);
+                    speakerApplied = true;
+                }
+            } catch (Throwable ignored) {}
+        }
         try {
             if (getPermissionState("phone") == PermissionState.GRANTED) {
                 Intent callInt = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + num));
+                if (speakerphone) {
+                    callInt.putExtra("android.telecom.extra.START_CALL_WITH_SPEAKERPHONE", true);
+                }
                 callInt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(callInt);
                 dialed = true;
@@ -709,6 +774,9 @@ public class AzimuteNativePlugin extends Plugin {
         if (!dialed) {
             try {
                 Intent dialInt = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num));
+                if (speakerphone) {
+                    dialInt.putExtra("android.telecom.extra.START_CALL_WITH_SPEAKERPHONE", true);
+                }
                 dialInt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(dialInt);
                 dialed = true;
@@ -719,6 +787,8 @@ public class AzimuteNativePlugin extends Plugin {
         ret.put("ok", dialed);
         ret.put("method", method);
         ret.put("number", num);
+        ret.put("speakerphoneRequested", speakerphone);
+        ret.put("speakerphoneApplied", speakerApplied);
         call.resolve(ret);
     }
 

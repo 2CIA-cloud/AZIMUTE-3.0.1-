@@ -145,6 +145,12 @@
       ? global.AzCatalog.getStrictAphResponse(q)
       : { matched: false, strictFallback: true, text: "Dado não consta no protocolo APH carregado no AZIMUTE." };
     const cleanReply = dedupeReplyText(strict.text);
+    const actions = [{ label: "Abrir APH / Protocolos", toolId: "saude" }];
+    if (strict && strict.matched) {
+      actions.push({ label: "Iniciar Torniquete", actionId: "aph_tourniquet_start" });
+      actions.push({ label: "Metronomo RCP", actionId: "aph_rcp_toggle" });
+      actions.push({ label: "Abrir Camera APH", actionId: "aph_camera" });
+    }
     return {
       id: "nx_" + Date.now().toString(36),
       ts: Date.now(),
@@ -156,7 +162,7 @@
       confirmed: [cleanReply],
       inferred: [],
       pending: [],
-      actions: [{ label: "Abrir APH / Protocolos", toolId: "saude" }]
+      actions: actions
     };
   }
 
@@ -559,6 +565,454 @@
     return best && best.score >= 2 ? best : null;
   }
 
+  function getActiveScrollContainer() {
+    const doc = global.document;
+    if (!doc) return null;
+    const isVisibleEl = function (el) {
+      if (!el || (el.classList && el.classList.contains("hidden"))) return false;
+      if (el.style && el.style.display === "none") return false;
+      if (typeof global.getComputedStyle === "function") {
+        const cs = global.getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+      }
+      return true;
+    };
+    const isScrollable = function (el) {
+      if (!isVisibleEl(el)) return false;
+      return (el.scrollHeight || 0) > (el.clientHeight || 0) + 8;
+    };
+
+    const modalCard = doc.querySelector("#offlineAphProtocolModal > div");
+    const camMod = doc.getElementById("aphCameraModal");
+    const bigQthMod = doc.getElementById("azBigQthModal");
+    const curViewId = typeof global.azimuteCurrentViewId === "string" ? global.azimuteCurrentViewId : "home";
+    const activeViewEl = doc.getElementById("view-" + curViewId);
+    const candidates = [
+      camMod,
+      bigQthMod,
+      modalCard,
+      doc.getElementById("offlineAphProtocolModal"),
+      doc.getElementById("azPhotoNumbersModalBody"),
+      doc.getElementById("azSafetyAcctModal"),
+      doc.getElementById("azGuarnicaoModal"),
+      doc.getElementById("aphCaseEntriesList"),
+      doc.getElementById("nexoCentralChatFeed"),
+      activeViewEl,
+      doc.getElementById("mainContainer"),
+      doc.scrollingElement || doc.documentElement
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      if (isScrollable(candidates[i])) return candidates[i];
+    }
+    return doc.scrollingElement || doc.documentElement || null;
+  }
+
+  function performVoiceScroll(direction) {
+    const dir = String(direction || "down").toLowerCase();
+    const doc = global.document;
+    const el = getActiveScrollContainer();
+    let beforeTop = 0;
+    let afterTop = 0;
+    const step = el && el.clientHeight ? Math.max(220, Math.round(el.clientHeight * 0.65)) : 360;
+    if (el) {
+      beforeTop = Number(el.scrollTop || 0);
+      if (dir === "top") {
+        el.scrollTop = 0;
+      } else if (dir === "up") {
+        el.scrollTop = Math.max(0, beforeTop - step);
+      } else {
+        const maxTop = Math.max(0, (el.scrollHeight || 0) - (el.clientHeight || 0));
+        el.scrollTop = Math.min(maxTop || (beforeTop + step), beforeTop + step);
+      }
+      afterTop = Number(el.scrollTop || 0);
+    }
+    if (typeof global.scrollBy === "function" && (!el || el === (doc && (doc.scrollingElement || doc.documentElement)) || afterTop === beforeTop)) {
+      if (dir === "top" && typeof global.scrollTo === "function") {
+        global.scrollTo(0, 0);
+      } else {
+        try { global.scrollBy(0, dir === "up" ? -step : step); } catch (_) {}
+      }
+    }
+    return { ok: true, dir: dir, containerId: (el && el.id) || "document", beforeTop: beforeTop, afterTop: afterTop };
+  }
+
+  const MARCH_GUIDE_FALLBACK = [
+    { code: "M", title: "M — Hemorragia Macica (< 60s)", speech: "Etapa M, hemorragia macica. Aplique torniquete 5 a 7 centimetros acima da lesao e acione o cronometro; em juncionais comprima 3 a 5 minutos com gaze." },
+    { code: "A", title: "A — Vias Aereas", speech: "Etapa A, vias aereas. Inspecione e desobstrua a boca. Sem trauma cervical faca Chin Lift; com suspeita cervical faca Jaw Thrust." },
+    { code: "R", title: "R — Respiracao e Torax", speech: "Etapa R, respiracao. Cheque frente e costas do torax; em ferimento soprante aplique selo de torax valvulado na expiracao." },
+    { code: "C", title: "C — Circulacao e Choque", speech: "Etapa C, circulacao e choque. Revise torniquetes e pulso radial; em parada cardiorrespiratoria ligue o metronomo de RCP a 110 batimentos por minuto." },
+    { code: "H", title: "H — Hipotermia", speech: "Etapa H, hipotermia. Isole a vitima do solo frio, troque roupas molhadas e envolva com manta termica." }
+  ];
+  let nexoMarchStepIdx = 0;
+
+  async function tryHandleOfflineVoiceControl(rawPrompt, pos, liveQth) {
+    const prompt = String(rawPrompt || "").trim();
+    const q = norm(prompt);
+    if (!q) return null;
+
+    // 1) Ligacao ao SAMU (192) mantendo endereco gigante visivel na tela
+    if (/\b(ligar\s*(?:para\s*o\s*|pro\s*)?samu|chamar\s*(?:o\s*)?samu|discar\s*(?:para\s*o\s*)?(?:samu|192)|ligar\s*(?:para\s*)?192|samu\s*192)\b/.test(q)) {
+      let callInfo = null;
+      if (global.AzSafety && typeof global.AzSafety.dialSamuWithBigQth === "function") {
+        callInfo = await global.AzSafety.dialSamuWithBigQth({ speakerphone: true });
+      }
+      const streetOut = (callInfo && callInfo.qth) || liveQth.street;
+      const hospOut = (callInfo && callInfo.closestHospital) || liveQth.hospital;
+      const refOut = (callInfo && callInfo.reference) ? (" (" + callInfo.reference + ")") : "";
+      const reply = "Acionando SAMU 192" + (callInfo && callInfo.speakerphone ? " com viva-voz" : "") + ". Endereco gigante mantido na tela: " + streetOut + refOut + " | Unidade/Bairro: " + ((callInfo && callInfo.suburb) || liveQth.area) + " | Hospital mais proximo: " + hospOut + ".";
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "samu_call",
+        title: "SAMU 192 • Endereco Gigante",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: reply,
+        confirmed: [
+          "Discagem 192 acionada com endereco completo visivel",
+          "QTH: " + streetOut + refOut,
+          "Hospital/UPA: " + hospOut
+        ],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Abrir APH / M.A.R.C.H.", toolId: "saude" },
+          { label: "Abrir Camera APH", actionId: "aph_camera" }
+        ]
+      };
+    }
+
+    // 2) Conferencia de Endereco em Tela Gigante (GPS + base offline local)
+    if (/\b(conferir\s*(?:o\s*)?endereco|endereco\s*(?:em\s*tela\s*)?gigante|tela\s*gigante|conferir\s*(?:o\s*)?qth|ler\s*endereco\s*gigante)\b/.test(q)) {
+      let scr = null;
+      if (typeof global.azResolveCompleteOfflineQthForScreen === "function") {
+        try { scr = await global.azResolveCompleteOfflineQthForScreen({ refreshProximity: true }); } catch (_) {}
+      }
+      if (global.AzSafety && typeof global.AzSafety.showEnlargedQthOverlay === "function") {
+        global.AzSafety.showEnlargedQthOverlay({ mode: "address_check" });
+      }
+      const streetOut = (scr && scr.fullStreet) || liveQth.street;
+      const refOut = (scr && scr.reference) || "";
+      const subOut = (scr && scr.suburbLine) || "--";
+      const bpmOut = (scr && scr.bpmCia) || liveQth.area;
+      const hospOut = (scr && scr.closestHospitalDisplay) || liveQth.hospital;
+      const reply = "Endereco em tela gigante: " + streetOut + (refOut ? (" • " + refOut) : "") + " • " + subOut + " | Area: " + bpmOut + " | Hospital mais proximo: " + hospOut + ".";
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "address_check",
+        title: "Conferencia de Endereco Gigante",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: reply,
+        confirmed: [
+          "Logradouro: " + streetOut + (refOut ? (" (" + refOut + ")") : ""),
+          "Bairro / Cidade: " + subOut,
+          "BPM / Cia: " + bpmOut,
+          "Hospital mais proximo: " + hospOut
+        ],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Ligar SAMU 192", actionId: "samu_call" },
+          { label: "Abrir Mapa", toolId: "gps" }
+        ]
+      };
+    }
+
+    // 3) Camera integrada ao APH
+    if (/\b(abrir\s*(?:a\s*)?camera|camera\s*(?:no|do|de)?\s*aph|fotografar\s*(?:no\s*)?aph|inspecionar\s*com\s*camera)\b/.test(q)) {
+      if (typeof global.azOpenAphCamera === "function") {
+        await global.azOpenAphCamera();
+      } else {
+        if (typeof global.showView === "function") global.showView("saude");
+        if (typeof global.azimuteLoadAphModule === "function") await global.azimuteLoadAphModule();
+        if (global.AzAphAssist && typeof global.AzAphAssist.openCamera === "function") await global.AzAphAssist.openCamera();
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "aph_camera",
+        title: "Camera APH Offline",
+        providerLabel: "CONTROLADOR APH",
+        suppressHeadlessHud: true,
+        replyText: "Camera APH aberta offline sem conflito de microfone. Aponte para o angulo necessario, toque em Capturar e Anexar ou dite uma nota por voz para a ficha.",
+        confirmed: ["Camera integrada aberta dentro do modulo APH com registro automatico de QTH e hora."],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Capturar Foto na Ficha", actionId: "aph_camera_capture" },
+          { label: "Guia M.A.R.C.H.", toolId: "saude" }
+        ]
+      };
+    }
+
+    // 4) Cronometro de Torniquete e Metronomo RCP no APH
+    if (/\btorniquete\b/.test(q) && /\b(iniciar|ligar|comecar|ativar|cronometro|pausar|parar|zerar|resetar)\b/.test(q)) {
+      if (typeof global.azimuteLoadAphModule === "function") {
+        try { await global.azimuteLoadAphModule(); } catch (_) {}
+      }
+      let trqTxt = "Cronometro de torniquete acionado no modulo APH.";
+      if (global.AzAphAssist) {
+        if (/\b(zerar|resetar)\b/.test(q) && typeof global.AzAphAssist.resetTourniquetTimer === "function") {
+          global.AzAphAssist.resetTourniquetTimer();
+          trqTxt = "Cronometro de torniquete zerado.";
+        } else if (/\b(pausar|parar)\b/.test(q) && typeof global.AzAphAssist.stopTourniquetTimer === "function") {
+          const stP = global.AzAphAssist.stopTourniquetTimer();
+          trqTxt = "Cronometro de torniquete pausado em " + stP.formatted + ".";
+        } else if (typeof global.AzAphAssist.startTourniquetTimer === "function") {
+          const stS = global.AzAphAssist.startTourniquetTimer();
+          trqTxt = "Cronometro de torniquete iniciado em " + stS.region + ". Tempo ativo: " + stS.formatted + ".";
+        }
+      }
+      if (typeof global.showView === "function" && global.azimuteCurrentViewId !== "saude") {
+        global.showView("saude");
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "aph_tourniquet",
+        title: "Torniquete M.A.R.C.H.",
+        providerLabel: "CONTROLADOR APH",
+        replyText: trqTxt,
+        confirmed: [trqTxt],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Proximo Passo M.A.R.C.H.", actionId: "aph_march_next" },
+          { label: "Abrir Camera APH", actionId: "aph_camera" }
+        ]
+      };
+    }
+
+    if (/\bmetronomo\b/.test(q) && /\b(iniciar|ligar|ativar|parar|pausar|rcp|comecar)\b/.test(q)) {
+      if (typeof global.showView === "function") global.showView("saude");
+      if (typeof global.azimuteLoadAphModule === "function") {
+        try { await global.azimuteLoadAphModule(); } catch (_) {}
+      }
+      if (typeof global.toggleRcpMetronomeModuleBox === "function") global.toggleRcpMetronomeModuleBox(true);
+      if (/\b(parar|pausar)\b/.test(q)) {
+        if (typeof global.azStopAllAphMetronomes === "function") global.azStopAllAphMetronomes();
+      } else if (typeof global.toggleRcpMetronome === "function") {
+        global.toggleRcpMetronome("adult");
+      }
+      const stopCmd = /\b(parar|pausar)\b/.test(q);
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "aph_metronome",
+        title: "Metronomo de RCP",
+        providerLabel: "CONTROLADOR APH",
+        replyText: stopCmd ? "Metronomo de RCP parado." : "Metronomo de RCP adulto ligado a 110 batimentos por minuto. Ciclo de 2 minutos ativo.",
+        confirmed: [stopCmd ? "Metronomo desligado." : "Cadencia 110 BPM / 30:2 iniciada."],
+        inferred: [],
+        pending: [],
+        actions: [{ label: "Ver APH / RCP", toolId: "saude" }]
+      };
+    }
+
+    // 5) Guiar passos rapidos M.A.R.C.H. offline (M -> A -> R -> C -> H)
+    const marchStepMatch = q.match(/\b(?:etapa|letra|passo)\s+([march])\b/);
+    const isMarchGuideCmd = Boolean(marchStepMatch) || /\b(guiar\s*m\.?a\.?r\.?c\.?h\.?|guiar\s*march|proximo\s*passo\s*(?:m\.?a\.?r\.?c\.?h|march|aph)|sugest(?:ao|oes)\s*(?:de\s*)?(?:aph|m\.?a\.?r\.?c\.?h)|passo\s*a\s*passo\s*(?:aph|m\.?a\.?r\.?c\.?h)|conduta\s*m\.?a\.?r\.?c\.?h)\b/.test(q);
+    if (isMarchGuideCmd) {
+      if (marchStepMatch) {
+        const idxHit = MARCH_GUIDE_FALLBACK.findIndex(function (s) { return s.code === marchStepMatch[1].toUpperCase(); });
+        if (idxHit >= 0) nexoMarchStepIdx = idxHit;
+      } else if (/\bproximo\b/.test(q)) {
+        nexoMarchStepIdx = (nexoMarchStepIdx + 1) % MARCH_GUIDE_FALLBACK.length;
+      } else {
+        nexoMarchStepIdx = 0;
+      }
+      let picked = MARCH_GUIDE_FALLBACK[nexoMarchStepIdx];
+      if (global.AzAphAssist && typeof global.AzAphAssist.selectMarchStep === "function") {
+        const uiStep = global.AzAphAssist.selectMarchStep(picked.code, { speak: false });
+        if (uiStep) picked = { code: uiStep.code, title: uiStep.title, speech: uiStep.speechText };
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "aph_march_guide",
+        title: "Guia M.A.R.C.H. (" + picked.code + ")",
+        providerLabel: "APH M.A.R.C.H. OFFLINE",
+        replyText: picked.speech,
+        confirmed: [picked.title, picked.speech],
+        inferred: [],
+        pending: [],
+        actions: [
+          { label: "Proximo Passo M.A.R.C.H.", actionId: "aph_march_next" },
+          { label: "Iniciar Torniquete", actionId: "aph_tourniquet_start" },
+          { label: "Metronomo RCP", actionId: "aph_rcp_toggle" },
+          { label: "Abrir Camera APH", actionId: "aph_camera" },
+          { label: "Abrir APH", toolId: "saude" }
+        ]
+      };
+    }
+
+    // 6) Rolagem por voz e voltar em qualquer container ativo
+    if (/\b(rolar\s*(?:para\s*)?(?:baixo|abaixo)|rola\s*(?:pra\s*|para\s*)?baixo|descer\s*(?:tela|pagina)?|mais\s*abaixo)\b|^descer$/.test(q)) {
+      const scDown = performVoiceScroll("down");
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_scroll",
+        title: "Rolagem para Baixo",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Descendo a tela (" + scDown.containerId + ").",
+        confirmed: ["Rolagem aplicada em " + scDown.containerId],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+    if (/\b(rolar\s*(?:para\s*)?(?:cima|acima)|rola\s*(?:pra\s*|para\s*)?cima|subir\s*(?:tela|pagina)?|mais\s*acima)\b|^subir$/.test(q)) {
+      const scUp = performVoiceScroll("up");
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_scroll",
+        title: "Rolagem para Cima",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Subindo a tela (" + scUp.containerId + ").",
+        confirmed: ["Rolagem aplicada em " + scUp.containerId],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+    if (/^\s*(?:ir\s+(?:para\s+o\s+)?)?topo(?:\s+da\s+pagina)?\s*$/.test(q) || /\b(subir\s*tudo|inicio\s*da\s*pagina)\b/.test(q)) {
+      const scTop = performVoiceScroll("top");
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_scroll",
+        title: "Topo da Pagina",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Retornando ao topo (" + scTop.containerId + ").",
+        confirmed: ["Topo restaurado em " + scTop.containerId],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+    if (/^\s*(?:voltar|retornar|tela\s*anterior|fechar\s*(?:janela|tela|modal))\s*$/.test(q)) {
+      const backRes = typeof global.azGoBackNavigation === "function" ? global.azGoBackNavigation() : "back";
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_back",
+        title: "Voltar",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Voltando.",
+        confirmed: ["Navegacao de retorno: " + backRes],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    // 7) Abertura direta de abas e submodulos por voz (offline)
+    let navTarget = null;
+    if (/^(?:abrir\s+(?:a\s+|o\s+)?|ir\s+para\s+(?:a\s+|o\s+)?|entrar\s+(?:no|na|em)\s+|mostrar\s+(?:a\s+|o\s+)?)?(?:aba\s+)?(?:aph|saude)\s*$/i.test(q) || /\b(?:abrir\s+(?:o\s+|a\s+)?(?:aba\s+)?(?:aph|saude)|modulo\s*aph)\b/.test(q)) {
+      navTarget = { view: "saude", label: "APH / Saude" };
+    } else if (/\b(?:abrir\s+(?:a\s+|o\s+)?(?:aba\s+)?(?:hospitais|hospital|rede\s*hospitalar))\b/.test(q)) {
+      navTarget = { view: "saude", label: "Hospitais no APH", openBox: "hospitals" };
+    } else if (/^(?:abrir\s+(?:o\s+)?|ir\s+para\s+(?:o\s+)?)?(?:aba\s+)?(?:mapa|gps)\s*$/i.test(q) || /\b(?:abrir\s+(?:o\s+)?(?:aba\s+)?(?:mapa|gps))\b/.test(q)) {
+      navTarget = { view: "gps", label: "Mapa" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:a\s+)?1a\s*rpm\b/.test(q)) {
+      navTarget = { view: "rpm1", label: "1a RPM" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:a\s+)?2a\s*rpm\b/.test(q)) {
+      navTarget = { view: "rpm2", label: "2a RPM" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:a\s+)?3a\s*rpm\b/.test(q)) {
+      navTarget = { view: "rpm3", label: "3a RPM" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:as?\s+)?especializadas\b/.test(q)) {
+      navTarget = { view: "especializadas", label: "Unidades Especializadas" };
+    } else if (/\b(?:abrir|ir\s+para|mostrar)\s+(?:o\s+)?18\s*(?:o\s*)?bpm\b/.test(q)) {
+      navTarget = { view: "18bpm", label: "18o BPM" };
+    } else if (/\b(?:abrir\s+(?:as?\s+)?(?:aba\s+)?(?:unidades|batalhoes)|ir\s+para\s+(?:as?\s+)?unidades)\b/.test(q)) {
+      navTarget = { view: "regioes", label: "Unidades" };
+    } else if (/\b(?:abrir\s+(?:as?\s+)?(?:aba\s+)?(?:ferramentas|funcoes|atalhos)|ir\s+para\s+(?:as?\s+)?(?:ferramentas|funcoes))\b/.test(q)) {
+      navTarget = { view: "atalhos", label: "Ferramentas e Funcoes" };
+    } else if (/\b(?:abrir\s+(?:o\s+|a\s+)?(?:inicio|home|tela\s*inicial|painel\s*inicial)|ir\s+para\s+(?:o\s+)?inicio)\b/.test(q)) {
+      navTarget = { view: "home", label: "Inicio" };
+    } else if (/\b(?:abrir\s+(?:os?\s+)?(?:estadios|arenas))\b/.test(q)) {
+      navTarget = { view: "estadios", label: "Estadios" };
+    } else if (/\b(?:abrir\s+(?:os?\s+)?(?:drones|rpas))\b/.test(q)) {
+      navTarget = { view: "rpas", label: "Drones RPAS" };
+    } else if (/\b(?:abrir\s+(?:os?\s+)?(?:ajustes|configuracoes))\b/.test(q)) {
+      navTarget = { view: "configuracoes", label: "Ajustes" };
+    } else if (/\b(?:abrir\s+(?:o\s+)?nexo)\b/.test(q)) {
+      navTarget = { view: "nexo", label: "NEXO" };
+    } else if (/\b(?:abrir\s+(?:o\s+)?scanner)\b/.test(q)) {
+      if (global.AzPhotoNumbers && typeof global.AzPhotoNumbers.openModal === "function") {
+        global.AzPhotoNumbers.openModal();
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_nav",
+        title: "Scanner Offline",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Abrindo Scanner offline.",
+        confirmed: ["Modal do Scanner aberto."],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    if (navTarget) {
+      if (typeof global.showView === "function") global.showView(navTarget.view);
+      if (navTarget.view === "saude" && typeof global.azimuteLoadAphModule === "function") {
+        try {
+          await global.azimuteLoadAphModule();
+          if (navTarget.openBox === "hospitals" && typeof global.toggleSaudeSmartHospitalBox === "function") {
+            global.toggleSaudeSmartHospitalBox(true);
+          }
+        } catch (_) {}
+      } else if (typeof global.azimuteLoadViewModule === "function") {
+        try { await global.azimuteLoadViewModule(navTarget.view); } catch (_) {}
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_nav",
+        title: "Aba " + navTarget.label,
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Abrindo " + navTarget.label + ".",
+        confirmed: ["Tela ativa alterada para: " + navTarget.view],
+        inferred: [],
+        pending: [],
+        actions: navTarget.view === "saude"
+          ? [
+              { label: "Guia M.A.R.C.H.", actionId: "aph_march_next" },
+              { label: "Abrir Camera APH", actionId: "aph_camera" },
+              { label: "Ligar SAMU 192", actionId: "samu_call" }
+            ]
+          : [{ label: "Conferir Endereco", actionId: "big_qth" }]
+      };
+    }
+
+    return null;
+  }
+
   async function runOfflineInterpret(rawInput, opts) {
     const prompt = String(rawInput || "").trim();
     const q = norm(prompt);
@@ -959,6 +1413,11 @@
       return buildScopeCapabilitiesEntry(prompt);
     }
 
+    if (prompt) {
+      const voiceCtrlRes = await tryHandleOfflineVoiceControl(prompt, pos, liveQth);
+      if (voiceCtrlRes) return voiceCtrlRes;
+    }
+
     if (prompt && global.AzCatalog && typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(prompt)) {
       return buildStrictAphEntry(prompt);
     }
@@ -1188,6 +1647,55 @@
       });
       if (typeof global.showToast === "function") {
         global.showToast(saved ? "Salvo nas notas offline do aparelho." : "Nada para salvar.");
+      }
+      return;
+    }
+    if (aid === "aph_camera") {
+      if (typeof global.azOpenAphCamera === "function") global.azOpenAphCamera();
+      return;
+    }
+    if (aid === "aph_camera_capture") {
+      if (global.AzAphAssist && typeof global.AzAphAssist.capturePhotoToCase === "function") global.AzAphAssist.capturePhotoToCase();
+      return;
+    }
+    if (aid === "aph_march_next") {
+      if (typeof global.showView === "function" && global.azimuteCurrentViewId !== "saude") global.showView("saude");
+      const loader = typeof global.azimuteLoadAphModule === "function" ? global.azimuteLoadAphModule() : Promise.resolve();
+      loader.then(function () {
+        if (global.AzAphAssist && typeof global.AzAphAssist.nextMarchStep === "function") {
+          global.AzAphAssist.nextMarchStep({ speak: true });
+        }
+      });
+      return;
+    }
+    if (aid === "aph_tourniquet_start") {
+      if (typeof global.showView === "function" && global.azimuteCurrentViewId !== "saude") global.showView("saude");
+      const loader = typeof global.azimuteLoadAphModule === "function" ? global.azimuteLoadAphModule() : Promise.resolve();
+      loader.then(function () {
+        if (global.AzAphAssist && typeof global.AzAphAssist.startTourniquetTimer === "function") {
+          global.AzAphAssist.startTourniquetTimer();
+        }
+      });
+      return;
+    }
+    if (aid === "aph_rcp_toggle") {
+      if (typeof global.showView === "function" && global.azimuteCurrentViewId !== "saude") global.showView("saude");
+      const loader = typeof global.azimuteLoadAphModule === "function" ? global.azimuteLoadAphModule() : Promise.resolve();
+      loader.then(function () {
+        if (typeof global.toggleRcpMetronomeModuleBox === "function") global.toggleRcpMetronomeModuleBox(true);
+        if (typeof global.toggleRcpMetronome === "function") global.toggleRcpMetronome("adult");
+      });
+      return;
+    }
+    if (aid === "samu_call") {
+      if (global.AzSafety && typeof global.AzSafety.dialSamuWithBigQth === "function") {
+        global.AzSafety.dialSamuWithBigQth({ speakerphone: true });
+      }
+      return;
+    }
+    if (aid === "big_qth") {
+      if (global.AzSafety && typeof global.AzSafety.showEnlargedQthOverlay === "function") {
+        global.AzSafety.showEnlargedQthOverlay({ mode: "address_check" });
       }
       return;
     }
@@ -1748,7 +2256,11 @@
     }
 
     if (params.headlessHud) {
-      renderHeadlessHudCard(res);
+      if (res && res.suppressHeadlessHud) {
+        closeHeadlessHudCard();
+      } else {
+        renderHeadlessHudCard(res);
+      }
     }
 
     try {
@@ -2205,7 +2717,9 @@
     renderHeadlessHudCard,
     closeHeadlessHudCard,
     loadSavedNotes,
-    saveTacticalNoteRecord
+    saveTacticalNoteRecord,
+    performVoiceScroll,
+    getActiveScrollContainer
   };
 
   global.AzNexoOrchestrator = api;

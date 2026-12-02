@@ -2135,8 +2135,9 @@ try {
     if (mvMate?.markers) mvMate.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
     if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_course_e2e'];
 
+    const mvCurStreetMain = (document.getElementById('statusBarQth')?.textContent || window.azimuteLastStreet || '').split('•')[0].trim();
     const mvNexoRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('sentido');
-    const mvNexoOk = Boolean(mvNexoRes && mvNexoRes.intent === 'live_qth' && mvNexoRes.replyText?.includes('Av. Amazonas, 2400') && /SENTIDO/i.test(mvNexoRes.replyText || ''));
+    const mvNexoOk = Boolean(mvNexoRes && mvNexoRes.intent === 'live_qth' && mvCurStreetMain && mvNexoRes.replyText?.includes(mvCurStreetMain) && /SENTIDO/i.test(mvNexoRes.replyText || ''));
 
     // Stationary fix must suppress HUD/home direction flicker while keeping detail proximity
     window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9245, longitude: -43.9620, accuracy: 8, speed: 0.1, timestamp: mvBaseTs + 20000 });
@@ -2160,6 +2161,119 @@ try {
       mvHudText
     };
     const movementCourseE2eOk = Boolean(mvMovingHudOk && mvBigQthOk && mvWebSmsOk && mvMateInspectorOk && mvNexoOk && mvStopSuppressedOk);
+
+    // Controlador NEXO Offline por Voz: Navegacao, Rolagem, SAMU 192 + Endereco Gigante, MARCH + Torniquete e Camera APH
+    const navToolsRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir ferramentas');
+    await new Promise(r => setTimeout(r, 30));
+    const navToolsOk = navToolsRes?.intent === 'ui_nav' && window.azimuteCurrentViewId === 'atalhos';
+    const navUnitsRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir unidades');
+    await new Promise(r => setTimeout(r, 30));
+    const navUnitsOk = navUnitsRes?.intent === 'ui_nav' && window.azimuteCurrentViewId === 'regioes';
+    const navHomeRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir inicio');
+    await new Promise(r => setTimeout(r, 30));
+    const navHomeOk = navHomeRes?.intent === 'ui_nav' && window.azimuteCurrentViewId === 'home';
+    const navAphRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir aph');
+    await new Promise(r => setTimeout(r, 60));
+    const navAphOk = Boolean(navAphRes?.intent === 'ui_nav' && window.azimuteCurrentViewId === 'saude' && document.getElementById('aphTacticalAssistSection'));
+
+    const mGuide1 = await window.AzNexoOrchestrator?.interpretAndExecute?.('guiar march');
+    const mGuide2 = await window.AzNexoOrchestrator?.interpretAndExecute?.('proximo passo march');
+    const marchStepTxt = document.getElementById('aphMarchStepTitle')?.textContent || '';
+    const marchVoiceOk = mGuide1?.intent === 'aph_march_guide' && mGuide2?.intent === 'aph_march_guide' && marchStepTxt.startsWith('A ') && marchStepTxt.includes('Vias Aereas');
+
+    const trqStartRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('iniciar torniquete');
+    const trqRunningOk = Boolean(trqStartRes?.intent === 'aph_tourniquet' && window.AzAphAssist?.getTourniquetState?.()?.running);
+    window.AzAphAssist?.resetTourniquetTimer?.();
+
+    const camOpenRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir camera');
+    await new Promise(r => setTimeout(r, 40));
+    const camMod = document.getElementById('aphCameraModal');
+    const aphCamOpenedOk = Boolean(camOpenRes?.intent === 'aph_camera' && camMod && !camMod.classList.contains('hidden'));
+    const camNoteInp = document.getElementById('aphCamVoiceNoteInput');
+    if (camNoteInp) camNoteInp.value = 'Hemorragia controlada no MIE';
+    const capturedRec = await window.AzAphAssist?.capturePhotoToCase?.();
+    const caseListTxt = document.getElementById('aphCaseEntriesList')?.textContent || '';
+    const aphCaseSavedOk = Boolean(
+      capturedRec &&
+      String(capturedRec.imageDataUrl || '').startsWith('data:image/') &&
+      String(capturedRec.qth || '').length > 4 &&
+      caseListTxt.includes('Hemorragia controlada no MIE')
+    );
+    await window.AzAphAssist?.clearCaseRecords?.();
+    window.AzAphAssist?.closeCamera?.();
+
+    // Rolagem em modal rolavel (protocolo APH) e retorno por voz ('voltar')
+    await window.openOfflineAphProtocol?.('hemorragia');
+    await new Promise(r => setTimeout(r, 40));
+    const protoMod = document.getElementById('offlineAphProtocolModal');
+    const protoCard = protoMod ? protoMod.querySelector(':scope > div') : null;
+    if (protoCard) protoCard.scrollTop = 0;
+    const scrollDownRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('rolar para baixo');
+    const scrollTopRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('topo');
+    const scrollBackRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('voltar');
+    const voiceScrollOk = Boolean(
+      scrollDownRes?.intent === 'ui_scroll' &&
+      scrollTopRes?.intent === 'ui_scroll' &&
+      scrollBackRes?.intent === 'ui_back' &&
+      protoMod?.classList?.contains('hidden')
+    );
+
+    // Conferencia de endereco gigante + Ligacao SAMU 192 mantendo tela gigante aberta
+    const bigAddrRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('conferir endereco');
+    await new Promise(r => setTimeout(r, 60));
+    const bigModalEl = document.getElementById('azBigQthModal');
+    const bigStreetTxt = document.getElementById('azBigQthStreetText')?.textContent?.trim() || '';
+    const bigBpmTxt = document.getElementById('azBigQthBpmText')?.textContent?.trim() || '';
+    const bigHospTxt = document.getElementById('azBigQthHospText')?.textContent?.trim() || '';
+    const bigAddressOk = Boolean(
+      bigAddrRes?.intent === 'address_check' &&
+      bigModalEl && bigModalEl.style.display === 'flex' &&
+      bigStreetTxt.length > 5 &&
+      bigBpmTxt.length > 2 && bigBpmTxt !== '--' &&
+      bigHospTxt.includes('km')
+    );
+
+    const samuRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('ligar para o samu');
+    await new Promise(r => setTimeout(r, 60));
+    const samuAttempt = window.AzSafety?.getLastCallAttempt?.();
+    const samuBannerTxt = document.getElementById('azBigQthModeTag')?.textContent || '';
+    const samuCallOk = Boolean(
+      samuRes?.intent === 'samu_call' &&
+      samuAttempt && samuAttempt.number === '192' &&
+      samuAttempt.speakerphone === true &&
+      samuAttempt.bigQthVisible === true &&
+      bigModalEl && bigModalEl.style.display === 'flex' &&
+      samuBannerTxt.includes('SAMU 192')
+    );
+    window.AzSafety?.closeEnlargedQthOverlay?.();
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 40));
+
+    const voiceControllerDiag = {
+      navToolsOk,
+      navUnitsOk,
+      navHomeOk,
+      navAphOk,
+      marchVoiceOk,
+      m1Intent: mGuide1?.intent || '',
+      m2Intent: mGuide2?.intent || '',
+      marchStepTxt,
+      trqRunningOk,
+      aphCamOpenedOk,
+      aphCaseSavedOk,
+      voiceScrollOk,
+      bigAddressOk,
+      samuCallOk,
+      bigStreetTxt,
+      bigBpmTxt,
+      bigHospTxt,
+      speechEngineMode: window.AzVoiceTactical?.getSpeechEngineMode?.() || ''
+    };
+    const voiceControllerE2eOk = Boolean(
+      navToolsOk && navUnitsOk && navHomeOk && navAphOk &&
+      marchVoiceOk && trqRunningOk && aphCamOpenedOk && aphCaseSavedOk &&
+      voiceScrollOk && bigAddressOk && samuCallOk
+    );
 
     const safetyProtocolDiag = {
       acctReg: Boolean(acctReg?.ok),
@@ -2232,6 +2346,8 @@ try {
       mapHudNoOverlapDiag,
       movementCourseE2eOk,
       movementCourseDiag,
+      voiceControllerE2eOk,
+      voiceControllerDiag,
       safetyProtocolE2eOk,
       safetyProtocolDiag,
       allViewsSweepOk,
@@ -2253,6 +2369,7 @@ try {
     portraitCheck.unitsAndNexoOk &&
     portraitCheck.mapHudNoOverlapOk &&
     portraitCheck.movementCourseE2eOk &&
+    portraitCheck.voiceControllerE2eOk &&
     portraitCheck.safetyProtocolE2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)

@@ -2127,6 +2127,79 @@ assert.strictEqual(nexoOnde.intent, 'live_qth');
 assert(nexoOnde.replyText.includes('Av. Amazonas, 2400') && /SENTIDO/i.test(nexoOnde.replyText));
 sandbox.AzRuntime.gps.resetFilter();
 
+// NEXO Controlador Offline por Voz: Android SpeechRecognizer prioritario + fallback Web Speech + guard PTT/Stealth + abas/rolagem/MARCH
+const pluginJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+assert(pluginJava.includes('EXTRA_PREFER_OFFLINE') && pluginJava.includes('createOnDeviceSpeechRecognizer') && pluginJava.includes('getNativeSpeechCapabilities') && pluginJava.includes('START_CALL_WITH_SPEAKERPHONE'), 'Plugin Java deve suportar reconhecimento offline e viva-voz');
+
+let natSpeechCalled = 0;
+let natPreferOfflineArg = null;
+let webSrCalled = 0;
+let navLog = [];
+sandbox.showView = v => { openedView = v; sandbox.azimuteCurrentViewId = v; navLog.push(v); };
+sandbox.webkitSpeechRecognition = function () {
+  this.start = () => { webSrCalled++; if (typeof this.onresult === 'function') this.onresult({ results: [[{ transcript: 'abrir mapa' }]] }); };
+  this.abort = () => {};
+  this.stop = () => {};
+};
+let failNextNativeSpeech = false;
+sandbox.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: {
+    AzimuteNative: {
+      ensureMicrophonePermission: async () => ({ granted: true, alreadyGranted: true }),
+      addListener: (_ev, _fn) => ({ remove: () => {} }),
+      stopNativeSpeech: async () => ({ ok: true }),
+      startNativeSpeech: async (opts) => {
+        natSpeechCalled++;
+        natPreferOfflineArg = opts && opts.preferOffline;
+        if (failNextNativeSpeech) return { ok: false, reason: 'speech_unavailable' };
+        return { ok: true, active: true };
+      }
+    }
+  }
+};
+assert.strictEqual(sandbox.AzVoiceTactical.getSpeechEngineMode(), 'native_android_offline');
+sandbox.AzVoiceTactical.startListening({ onResult: () => {}, onError: () => {} });
+await new Promise(r => setTimeout(r, 20));
+assert.strictEqual(natSpeechCalled, 1, 'No Android Capacitor deve priorizar startNativeSpeech antes de Web Speech API');
+assert.strictEqual(natPreferOfflineArg, true, 'Deve solicitar preferOffline: true ao SpeechRecognizer');
+assert.strictEqual(webSrCalled, 0, 'Web Speech API nao deve iniciar enquanto nativo estiver ok');
+
+failNextNativeSpeech = true;
+sandbox.AzVoiceTactical.startListening({ onResult: () => {}, onError: () => {} });
+await new Promise(r => setTimeout(r, 20));
+assert.strictEqual(webSrCalled, 1, 'Quando nativo falhar deve cair com fallback limpo para Web Speech API');
+
+// Conflito com PTT deve bloquear escuta paralela
+sandbox.AzTac = sandbox.AzTac || { tac: {} };
+sandbox.AzTac.tac.isRecordingPtt = true;
+assert.strictEqual(sandbox.AzVoiceTactical.isVoiceCaptureBlocked().blocked, true);
+assert.strictEqual(sandbox.AzVoiceTactical.startListening({ onError: () => {} }), false, 'PTT ativo deve impedir captura concorrente');
+sandbox.AzTac.tac.isRecordingPtt = false;
+delete sandbox.Capacitor;
+delete sandbox.webkitSpeechRecognition;
+
+// Navegacao de abas, rolagem e M.A.R.C.H. offline via NEXO
+for (const [cmd, expectedView] of [['abrir aph', 'saude'], ['abrir mapa', 'gps'], ['abrir unidades', 'regioes'], ['abrir ferramentas', 'atalhos'], ['abrir inicio', 'home']]) {
+  const navRes = await sandbox.AzNexoOrchestrator.interpretAndExecute(cmd);
+  assert.strictEqual(navRes.intent, 'ui_nav', 'Esperado ui_nav para ' + cmd);
+  assert.strictEqual(openedView, expectedView, 'Esperada view ' + expectedView + ' para ' + cmd);
+}
+const scDown = await sandbox.AzNexoOrchestrator.interpretAndExecute('rolar para baixo');
+assert.strictEqual(scDown.intent, 'ui_scroll');
+const scTop = await sandbox.AzNexoOrchestrator.interpretAndExecute('topo');
+assert.strictEqual(scTop.intent, 'ui_scroll');
+const mStep1 = await sandbox.AzNexoOrchestrator.interpretAndExecute('guiar march');
+assert.strictEqual(mStep1.intent, 'aph_march_guide');
+assert(mStep1.title.includes('(M)'), 'Esperada etapa M inicial: ' + mStep1.title);
+const mStep2 = await sandbox.AzNexoOrchestrator.interpretAndExecute('proximo passo march');
+assert.strictEqual(mStep2.intent, 'aph_march_guide');
+assert(mStep2.title.includes('(A)'), 'Esperada etapa A ao avancar: ' + mStep2.title);
+// Preservar guardrail estrito APH para medicamentos/doses
+const aphDoseGuard = await sandbox.AzNexoOrchestrator.interpretAndExecute('qual dose de adrenalina no aph?');
+assert.strictEqual(aphDoseGuard.intent, 'aph_protocol');
+assert(aphDoseGuard.replyText.includes('Dado não consta'));
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2152,5 +2225,6 @@ console.log(JSON.stringify({
   qthNumberUnification: 'PASS',
   droneSimulatorUnit: 'PASS',
   movementCourseUnit: 'PASS',
+  nexoVoiceControllerUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

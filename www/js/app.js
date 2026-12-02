@@ -243,6 +243,17 @@
                 }
             });
         };
+        window.azOpenAphCamera = function() {
+            if (typeof window.showView === 'function' && window.azimuteCurrentViewId !== 'saude') {
+                window.showView('saude');
+            }
+            return window.azimuteLoadAphModule().then(function() {
+                if (window.AzAphAssist && typeof window.AzAphAssist.openCamera === 'function') {
+                    return window.AzAphAssist.openCamera();
+                }
+                return false;
+            });
+        };
 
 
         // ================= SEÇÃO "VIATURAS" NA ABA APOIO (APENAS ASSISTENTE NOTEBOOKLM DE MANUTENÇÃO) =================
@@ -3446,8 +3457,62 @@
             }
         }
 
+        window._azViewHistory = window._azViewHistory || ['home'];
+        window.azGoBackNavigation = function() {
+            if (window.AzSafety && typeof window.AzSafety.closeEnlargedQthOverlay === 'function' && window.AzSafety.closeEnlargedQthOverlay()) {
+                return 'closed_big_qth';
+            }
+            const aphCamMod = document.getElementById('aphCameraModal');
+            if (aphCamMod && !aphCamMod.classList.contains('hidden') && window.AzAphAssist && typeof window.AzAphAssist.closeCamera === 'function') {
+                window.AzAphAssist.closeCamera();
+                return 'closed_aph_camera';
+            }
+            const aphProtoMod = document.getElementById('offlineAphProtocolModal');
+            if (aphProtoMod && !aphProtoMod.classList.contains('hidden')) {
+                window.closeOfflineAphProtocol();
+                return 'closed_aph_protocol';
+            }
+            if (window.AzExternalViewer && typeof window.AzExternalViewer.closeAnyModalOnBack === 'function') {
+                try { if (window.AzExternalViewer.closeAnyModalOnBack()) return 'closed_viewer'; } catch (_) {}
+            }
+            if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function') {
+                const pm = document.getElementById('azPhotoNumbersModal');
+                if (pm && pm.classList.contains('is-open')) {
+                    window.AzPhotoNumbers.closeModal();
+                    return 'closed_scanner';
+                }
+            }
+            if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.closeHeadlessHudCard === 'function') {
+                const hud = document.getElementById('azNexoHudPopup');
+                if (hud && !hud.classList.contains('hidden')) {
+                    window.AzNexoOrchestrator.closeHeadlessHudCard();
+                    return 'closed_nexo_hud';
+                }
+            }
+            const hist = Array.isArray(window._azViewHistory) ? window._azViewHistory : [];
+            if (hist.length > 1) {
+                hist.pop();
+                const prev = hist[hist.length - 1] || 'home';
+                showView(prev);
+                return 'view_' + prev;
+            }
+            if (window.azimuteCurrentViewId && window.azimuteCurrentViewId !== 'home') {
+                showView('home');
+                return 'view_home';
+            }
+            return 'at_home';
+        };
+
         function showView(viewId) {
             if (viewId === 'unidades') viewId = 'regioes';
+            const prevViewId = window.azimuteCurrentViewId || azimuteCurrentViewId || 'home';
+            if (viewId && viewId !== prevViewId) {
+                if (!Array.isArray(window._azViewHistory)) window._azViewHistory = [prevViewId];
+                if (window._azViewHistory[window._azViewHistory.length - 1] !== viewId) {
+                    window._azViewHistory.push(viewId);
+                    if (window._azViewHistory.length > 12) window._azViewHistory.shift();
+                }
+            }
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
             if (viewId !== 'gps') {
@@ -3537,6 +3602,9 @@
             }
             if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function') {
                 try { window.AzPhotoNumbers.closeModal(); } catch (_) {}
+            }
+            if (window.AzAphAssist && typeof window.AzAphAssist.closeCamera === 'function') {
+                try { window.AzAphAssist.closeCamera(); } catch (_) {}
             }
             ['azNexoModal', 'azDeslocamentoModal', 'azQrSyncDialog', 'azLockQthDialog', 'azDroneBroadcastDialog', 'azStadiumFullscreenModal'].forEach(dId => {
                 const dEl = document.getElementById(dId);
