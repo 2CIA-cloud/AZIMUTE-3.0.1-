@@ -2019,6 +2019,66 @@ const emSms = sandbox.AzSafety.buildEmergencySmsText({
 assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Login: SGT_SILVA_PM') && emSms.includes('Sentido Norte') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
 delete sandbox.document;
 
+// Simulador de Drone: contratos de HUD limpa, L1/R1 gimbal, 4 cenarios e launcher RPAS BT/USB/Toque
+const simSourceHtml = fs.readFileSync(path.join(wwwDir, 'sim/simulador.html'), 'utf8');
+for (const mId of ['free', 'pass_through', 'static_target', 'moving_target', 'hold_aim']) {
+  assert(simSourceHtml.includes(`data-sim-mission="${mId}"`), 'Missing mission button in simulador.html: ' + mId);
+}
+for (const elId of ['simGimbalDownBtn', 'simGimbalUpBtn', 'simGimbalFrameBtn', 'simGimbalModeBtn', 'simStickLeft', 'simStickRight', 'simResultOverlay']) {
+  assert(simSourceHtml.includes(`id="${elId}"`), 'Missing simulator HUD control: ' + elId);
+}
+assert(!simSourceHtml.includes('SIMULADOR M3E ISOLADO') && !simSourceHtml.includes('MODO 2 USB'), 'Legacy opaque HUD clutter labels should be removed from simulador.html');
+
+const simMockEls = new Map();
+function makeMockEl(id) {
+  const cls = new Set(id === 'rpasSim3dExpandableBody' || id === 'rpasSim3dFrameWrap' ? ['hidden'] : []);
+  const attrs = new Map(id === 'rpasSim3dFrame' ? [['data-src', './sim/simulador.html?embed=1']] : []);
+  return {
+    id,
+    textContent: '',
+    style: {},
+    classList: {
+      add: (...c) => c.forEach(x => cls.add(x)),
+      remove: (...c) => c.forEach(x => cls.delete(x)),
+      toggle: (c, f) => { const on = f !== undefined ? Boolean(f) : !cls.has(c); if (on) cls.add(c); else cls.delete(c); return on; },
+      contains: (c) => cls.has(c)
+    },
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    setAttribute: (k, v) => { attrs.set(k, String(v)); },
+    removeAttribute: (k) => { attrs.delete(k); },
+    scrollIntoView: () => {},
+    addEventListener: () => {}
+  };
+}
+['rpasSim3dExpandableBody', 'lblRpasSim3dToggle', 'iconRpasSim3dChevron', 'rpasSim3dFrameWrap', 'rpasSim3dFrame', 'rpasSimUsbStatusBadge'].forEach(id => {
+  simMockEls.set(id, makeMockEl(id));
+});
+let mockGamepads = [{ connected: true, id: 'DualSense Wireless Controller (BT)' }];
+const mmListeners = {};
+const mmCtx = {
+  navigator: { getGamepads: () => mockGamepads },
+  localStorage: makeStorage(),
+  addEventListener: (ev, fn) => { mmListeners[ev] = fn; },
+  document: {
+    readyState: 'loading',
+    body: { classList: { add: () => {}, remove: () => {} } },
+    getElementById: (id) => simMockEls.get(id) || null,
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => { mmListeners['doc_' + ev] = fn; }
+  },
+  location: { href: '' },
+  showView: () => {}
+};
+mmCtx.window = mmCtx;
+vm.runInNewContext(fs.readFileSync(path.join(wwwDir, 'js/ui/mission-modes.js'), 'utf8'), mmCtx);
+if (mmListeners.doc_DOMContentLoaded) mmListeners.doc_DOMContentLoaded();
+assert(simMockEls.get('rpasSimUsbStatusBadge').textContent.includes('BT/USB:'), 'Gamepad connected should update RPAS badge: ' + simMockEls.get('rpasSimUsbStatusBadge').textContent);
+mmCtx.azLaunchEmbeddedSim3d('hold_aim');
+assert.strictEqual(simMockEls.get('rpasSim3dFrame').getAttribute('src'), './sim/simulador.html?embed=1&mission=hold_aim');
+mockGamepads = [];
+if (mmListeners.gamepaddisconnected) mmListeners.gamepaddisconnected();
+assert.strictEqual(simMockEls.get('rpasSimUsbStatusBadge').textContent, 'BT / USB / TOQUE');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2042,5 +2102,6 @@ console.log(JSON.stringify({
   operatorAccountSync: 'PASS',
   safetyEmergencyWebSms: 'PASS',
   qthNumberUnification: 'PASS',
+  droneSimulatorUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

@@ -2262,7 +2262,7 @@ try {
   );
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
-  // Verify isolated 3D simulator page loads, supports USB Mode 2 axes + L1/R1 gimbal pitch (0 to -90 deg), fits mobile portrait width, and persists completion without errors
+  // Verify Drone Simulator: USB/BT Gamepad Mode 2, L1/R1 gimbal Tilt + Pan + Frame, 3D render pixels, all 4 objectives, fallback touch controls, portrait & landscape clean translucent HUD
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/sim/simulador.html` });
   let simReady = false;
@@ -2271,33 +2271,151 @@ try {
     await new Promise(r => setTimeout(r, 150));
   }
   assert.strictEqual(simReady, true, 'Isolated simulator failed to initialize');
+  await new Promise(r => setTimeout(r, 150));
+
   const simUsbCheck = await evalJs(`(() => {
+    // 1. Verifica que canvas 3D esta desenhando cenario e nao tela vazia/preta
+    const c = document.getElementById('simCanvas');
+    const ctx = c.getContext('2d');
+    const pix = ctx.getImageData(Math.floor(c.width * 0.25), Math.floor(c.height * 0.45), Math.floor(c.width * 0.5), 40).data;
+    let nonBlackPixels = 0;
+    for (let i = 0; i < pix.length; i += 4) {
+      if (pix[i] > 18 || pix[i + 1] > 18 || pix[i + 2] > 18) nonBlackPixels++;
+    }
+
+    // 2. Simula fallback sem controle fisico + sticks de toque presentes sem sobreposicao
+    const stickL = document.getElementById('simStickLeft')?.getBoundingClientRect();
+    const stickR = document.getElementById('simStickRight')?.getBoundingClientRect();
+    const gimbalCluster = document.getElementById('simGimbalCluster')?.getBoundingClientRect();
+    const hudNoCollidePortrait = Boolean(
+      stickL && stickR && gimbalCluster &&
+      stickL.right <= gimbalCluster.left + 2 &&
+      gimbalCluster.right <= stickR.left + 2 &&
+      stickR.right <= window.innerWidth + 1
+    );
+
+    // 3. Testa Modo 2 + L1/R1 Tilt (0..-90) + L1/R1 Pan (-60..+60) + Enquadramento via Gamepad API simulada (USB/BT)
     const startAlt = window.AzSimulator.state.alt;
     const startZ = window.AzSimulator.state.z;
-    window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 1, roll: 0, pitch: 1, gimbal: 0 });
-    window.AzSimulator.stepInput(2.5, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: -1 });
+    window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 1, roll: 0, pitch: 1, gimbal: 0, pan: 0 });
+    const deltaAlt = window.AzSimulator.state.alt - startAlt;
+    const deltaZ = window.AzSimulator.state.z - startZ;
+
+    window.AzSimulator.stepInput(2.5, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: -1, pan: 0 });
     const nadirPitch = window.AzSimulator.state.gimbalPitchDeg;
-    window.AzSimulator.stepInput(3.0, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 1 });
+    window.AzSimulator.stepInput(3.0, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 1, pan: 0 });
     const horizonPitch = window.AzSimulator.state.gimbalPitchDeg;
+
+    // Simula Gamepad fisico BT/USB em navigator.getGamepads() usando botoes L1(4) / R1(5)
+    let gpPanBtn5 = 0;
+    const origGetGamepads = navigator.getGamepads;
+    try {
+      navigator.getGamepads = () => [{
+        connected: true,
+        id: 'Bluetooth Controller X (STANDARD GAMEPAD)',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 5, value: idx === 5 ? 1 : 0 }))
+      }];
+      window.AzSimulator.toggleGimbalMode(); // Muda L1/R1 para PAN
+      window.AzSimulator.stepInput(0.5);
+      gpPanBtn5 = window.AzSimulator.state.gimbalPanDeg;
+      window.AzSimulator.toggleGimbalMode(); // Volta L1/R1 para TILT
+    } finally {
+      navigator.getGamepads = origGetGamepads;
+    }
+
+    // 4. Objetivo 1: PASSAR DENTRO DE ALGO (4 vaos em pass_through)
+    window.AzSimulator.setMission('pass_through');
+    for (let gi = 0; gi < 4; gi++) {
+      const g = window.AzSimulator.state.gates[gi];
+      window.AzSimulator.state.x = g.x;
+      window.AzSimulator.state.alt = g.y;
+      window.AzSimulator.state.z = g.z - 8;
+      window.AzSimulator.state.headingDeg = g.yawDeg;
+      window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 1, gimbal: 0, pan: 0 });
+    }
+    const passDone = window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'pass_through' && document.getElementById('simResultOverlay')?.classList.contains('is-open');
+
+    // 5. Objetivo 2: MIRAR EM ALVO ESTATICO (3 alvos fixos + ENQ + L1/R1)
+    window.AzSimulator.setMission('static_target');
+    for (let si = 0; si < 3; si++) {
+      window.AzSimulator.frameTarget();
+      for (let f = 0; f < 10; f++) {
+        window.AzSimulator.stepInput(0.15, { connected: false, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0 });
+      }
+      window.AzSimulator.lockActiveTarget();
+    }
+    const staticDone = window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'static_target';
+
+    // 6. Objetivo 3: MIRAR EM ALVO EM MOVIMENTO
+    window.AzSimulator.setMission('moving_target');
+    const mvStartX = window.AzSimulator.state.target.x;
+    for (let m = 0; m < 10; m++) {
+      window.AzSimulator.frameTarget();
+      window.AzSimulator.stepInput(0.55, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0 });
+    }
+    const movingTargetMoved = Math.abs(window.AzSimulator.state.target.x - mvStartX) > 1;
+    const movingDone = movingTargetMoved && window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'moving_target';
+
+    // 7. Objetivo 4: MANTER A MIRA (com deriva de vento)
+    window.AzSimulator.setMission('hold_aim');
+    let hadWindDrift = false;
+    for (let hStep = 0; hStep < 14; hStep++) {
+      window.AzSimulator.frameTarget();
+      window.AzSimulator.stepInput(0.5, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0 });
+      if (Math.hypot(window.AzSimulator.state.windVx, window.AzSimulator.state.windVz) > 0.5) hadWindDrift = true;
+    }
+    const holdDone = hadWindDrift && window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'hold_aim';
+
+    window.AzSimulator.setMission('free');
     return {
-      deltaAlt: window.AzSimulator.state.alt - startAlt,
-      deltaZ: window.AzSimulator.state.z - startZ,
-      hasGimbalBtns: Boolean(document.getElementById('simGimbalDownBtn') && document.getElementById('simGimbalUpBtn')),
+      nonBlackPixels,
+      hudNoCollidePortrait,
+      deltaAlt,
+      deltaZ,
+      hasGimbalBtns: Boolean(document.getElementById('simGimbalDownBtn') && document.getElementById('simGimbalUpBtn') && document.getElementById('simGimbalFrameBtn')),
       nadirPitch,
       horizonPitch,
+      gpPanBtn5,
+      passDone,
+      staticDone,
+      movingDone,
+      holdDone,
+      noLegacyClutter: !/Modo 2 Padrao|DISTÂNCIA AO ALVO/i.test(document.body.textContent || ''),
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       log: window.AzSimulator.persistCompletion()
     };
   })()`);
+  assert(simUsbCheck.nonBlackPixels > 25, 'Simulator canvas looks empty: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.hudNoCollidePortrait, 'Simulator portrait bottom sticks/L1-R1 overlap: ' + JSON.stringify(simUsbCheck));
   assert(simUsbCheck.deltaAlt > 5 && simUsbCheck.deltaZ > 5, 'USB Mode 2 axes failed to drive simulator: ' + JSON.stringify(simUsbCheck));
-  assert(simUsbCheck.hasGimbalBtns && simUsbCheck.nadirPitch === -90 && simUsbCheck.horizonPitch === 0, 'L1/R1 gimbal pitch 0..-90 failed: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.hasGimbalBtns && simUsbCheck.nadirPitch === -90 && simUsbCheck.horizonPitch === 0 && simUsbCheck.gpPanBtn5 > 10, 'L1/R1 gimbal Tilt/Pan failed: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.passDone && simUsbCheck.staticDone && simUsbCheck.movingDone && simUsbCheck.holdDone, 'One or more simulator training objectives failed: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.noLegacyClutter, 'Legacy instructional clutter found in simulator DOM');
   assert(simUsbCheck.overflowX <= 1, 'Simulator overflowed portrait viewport: ' + JSON.stringify(simUsbCheck));
   assert.strictEqual(simUsbCheck.log.mode, 'M3E-SIM');
+
+  // Simulator landscape sweep (844x390 & 667x360)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 360, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const simLandCheck = await evalJs(`(() => {
+    window.dispatchEvent(new Event('resize'));
+    const stickL = document.getElementById('simStickLeft')?.getBoundingClientRect();
+    const stickR = document.getElementById('simStickRight')?.getBoundingClientRect();
+    const gimbalCluster = document.getElementById('simGimbalCluster')?.getBoundingClientRect();
+    const topHud = document.getElementById('simTopHud')?.getBoundingClientRect();
+    return {
+      overflowX: document.documentElement.scrollWidth - window.innerWidth,
+      sticksOk: Boolean(stickL && stickR && gimbalCluster && stickL.right <= gimbalCluster.left + 2 && gimbalCluster.right <= stickR.left + 2 && stickR.bottom <= window.innerHeight + 1),
+      topOk: Boolean(topHud && topHud.top >= 0 && topHud.bottom < window.innerHeight * 0.45)
+    };
+  })()`);
+  assert(simLandCheck.overflowX <= 1 && simLandCheck.sticksOk && simLandCheck.topOk, 'Simulator landscape layout failed: ' + JSON.stringify(simLandCheck));
 
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();

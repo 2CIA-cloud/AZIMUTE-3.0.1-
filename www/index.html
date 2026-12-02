@@ -1178,7 +1178,7 @@
                 <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Aeronaves Remotamente Pilotadas</span>
             </div>
             <div id="rpasSubtabPainel" class="space-y-4">
-                <!-- SIMULADOR DE VOO 3D (CONTROLE USB • MODO DE PILOTAGEM 2) -->
+                <!-- SIMULADOR DE DRONE (GAMEPAD USB/BT + GIMBAL L1/R1) -->
                 <div id="rpasSim3dCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
                     <button type="button" onclick="if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox();" id="btnToggleRpasSim3dBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <div class="flex items-center gap-2.5">
@@ -1189,7 +1189,7 @@
                                 <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
                                     Simulador de Voo 3D
                                 </h3>
-                                <span id="rpasSimUsbStatusBadge" class="px-2 py-0.5 rounded bg-[#0D0D0D] text-[10px] font-mono font-bold text-[#C5A869] border border-[#C5A869]/40">USB MODO 2 PRONTO</span>
+                                <span id="rpasSimUsbStatusBadge" class="px-2 py-0.5 rounded bg-[#0D0D0D] text-[10px] font-mono font-bold text-[#C5A869] border border-[#C5A869]/40">BT / USB / TOQUE</span>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
@@ -1199,17 +1199,20 @@
                     </button>
 
                     <div id="rpasSim3dExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                            <p class="text-gray-300 font-mono leading-relaxed">
-                                <strong class="text-[#C5A869]">Modo 2 Padrao:</strong> Stick Esq (Subir/Descer + Girar) | Stick Dir (Frente/Tras + Lat.). Conecte controle via cabo OTG/USB.
-                            </p>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('pass_through')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Passagem</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('static_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Fixo</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('moving_target')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Alvo Movel</button>
+                                <button type="button" onclick="window.azLaunchEmbeddedSim3d?.('hold_aim')" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/40 text-[#C5A869] font-mono font-bold text-[10px] uppercase cursor-pointer">Manter Mira</button>
+                            </div>
                             <div class="flex items-center gap-2 shrink-0">
                                 <button type="button" id="rpasSimStartInlineBtn" onclick="if (typeof window.azLaunchEmbeddedSim3d === 'function') window.azLaunchEmbeddedSim3d();" class="px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] font-extrabold uppercase tracking-wide cursor-pointer">Iniciar Simulador</button>
                                 <a href="./sim/simulador.html" id="rpasSimFullscreenLink" class="px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-extrabold uppercase tracking-wide">Tela Cheia</a>
                             </div>
                         </div>
-                        <div id="rpasSim3dFrameWrap" class="hidden rounded-xl overflow-hidden border border-[#C5A869]/60 bg-[#010101]" style="height:440px;">
-                            <iframe id="rpasSim3dFrame" title="Simulador 3D RPAS M3E (USB Modo 2)" data-src="./sim/simulador.html?embed=1" class="w-full h-full border-0" allow="gamepad *; fullscreen"></iframe>
+                        <div id="rpasSim3dFrameWrap" class="hidden rounded-xl overflow-hidden border border-[#C5A869]/60 bg-[#010101]" style="height:min(70dvh, 460px);">
+                            <iframe id="rpasSim3dFrame" title="Simulador 3D RPAS M3E (Gamepad USB/BT + L1/R1)" data-src="./sim/simulador.html?embed=1" class="w-full h-full border-0" allow="gamepad *; fullscreen"></iframe>
                         </div>
                     </div>
                 </div>

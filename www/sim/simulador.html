@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>AZIMUTE • Simulador 3D Isolado (RPAS M3E)</title>
+  <title>AZIMUTE • Simulador de Drone</title>
   <style>
     :root {
       color-scheme: dark;
@@ -11,101 +11,388 @@
       --surface: #0D0D0D;
       --card: #161616;
       --gold: #C5A869;
+      --gold-soft: rgba(197, 168, 105, 0.34);
+      --gold-dim: rgba(197, 168, 105, 0.16);
+      --glass: rgba(13, 13, 13, 0.48);
+      --glass-strong: rgba(13, 13, 13, 0.72);
       --text: #F2F0EA;
       --muted: #B0ACA1;
       --ok: #4ADE80;
+      --danger: #F87171;
+      --sky: #38BDF8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
       background: var(--bg); color: var(--text);
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      user-select: none; -webkit-user-select: none;
     }
     canvas#simCanvas {
-      display: block; width: 100%; height: 100%; touch-action: none;
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; z-index: 1;
     }
-    .sim-hud-top {
-      position: fixed; top: env(safe-area-inset-top, 10px); left: 10px; right: 10px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-      background: var(--surface); border: 1px solid #332E24; border-radius: 12px;
-      padding: 8px 12px; z-index: 10;
+
+    /* Overlay superior translúcido discreto estilo Modo Drone Livre */
+    #simTopHud {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top, 8px));
+      left: 8px;
+      right: 8px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
     }
-    .sim-telemetry {
-      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-      font-variant-numeric: tabular-nums;
+    .sim-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
     }
-    .sim-pill {
-      padding: 4px 8px; border-radius: 6px; background: var(--card);
-      border: 1px solid #332E24; color: var(--gold); font-weight: 800;
+    .sim-mission-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      max-width: 100%;
+      padding: 2px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--gold-soft);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
-    .sim-actions { display: flex; gap: 8px; }
-    .sim-btn {
-      min-height: 44px; padding: 0 14px; border-radius: 10px;
-      border: 1px solid var(--gold); background: var(--card); color: var(--gold);
-      font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    .sim-mission-bar::-webkit-scrollbar { display: none; }
+    .sim-pill-btn {
+      pointer-events: auto;
+      min-height: 30px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      text-decoration: none;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
-    .sim-btn.is-primary { background: var(--gold); color: #010101; }
-    .sim-controls-bottom {
-      position: fixed; bottom: max(14px, env(safe-area-inset-bottom, 14px)); left: 12px; right: 12px;
-      display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
-      pointer-events: none; z-index: 10;
+    .sim-pill-btn:hover { color: var(--text); }
+    .sim-pill-btn.is-active {
+      background: rgba(197, 168, 105, 0.22);
+      border-color: var(--gold);
+      color: var(--gold);
     }
-    .sim-pad {
-      pointer-events: auto; display: grid; grid-template-columns: repeat(3, 46px); gap: 6px;
-      background: var(--surface); border: 1px solid #332E24; border-radius: 14px; padding: 8px;
+    .sim-pill-btn.is-glass {
+      background: var(--glass);
+      border-color: var(--gold-soft);
+      color: var(--text);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
-    .sim-pad button {
-      min-height: 44px; min-width: 44px; border-radius: 8px; border: 1px solid #332E24;
-      background: var(--card); color: var(--text); font-weight: 800; cursor: pointer;
+    .sim-pill-btn.is-accent {
+      background: rgba(197, 168, 105, 0.24);
+      border-color: var(--gold);
+      color: var(--gold);
     }
-    .sim-pad button:active { border-color: var(--gold); color: var(--gold); }
-    .sim-center-readout {
-      pointer-events: auto; background: var(--surface); border: 1px solid var(--gold);
-      border-radius: 12px; padding: 10px 14px; text-align: center; min-width: 170px;
+    .sim-pill-btn.is-ok {
+      background: rgba(20, 46, 30, 0.56);
+      border-color: rgba(74, 222, 128, 0.65);
+      color: var(--ok);
     }
-    #simLrfBtn { width: 100%; margin-top: 6px; justify-content: center; }
+    .sim-top-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
     .sim-usb-pill {
-      padding: 4px 8px; border-radius: 6px; background: #0D0D0D;
-      border: 1px solid #332E24; color: #B0ACA1; font-weight: 800;
+      pointer-events: auto;
+      min-height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid rgba(176, 172, 161, 0.28);
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
     .sim-usb-pill.is-connected {
-      border-color: #4ADE80; color: #4ADE80; background: #0B1910;
+      border-color: rgba(74, 222, 128, 0.65);
+      color: var(--ok);
+      background: rgba(11, 25, 16, 0.55);
     }
-    .sim-sticks-box {
-      display: flex; align-items: center; gap: 6px; margin-top: 6px; justify-content: center;
+    .sim-usb-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--gold); flex-shrink: 0;
     }
-    .sim-stick-dial {
-      width: 34px; height: 34px; border-radius: 50%; border: 1px solid #332E24;
-      background: #010101; position: relative;
+    .sim-usb-pill.is-connected .sim-usb-dot { background: var(--ok); }
+
+    /* Telemetria compacta flutuante estilo Modo Drone Livre */
+    #simTelemetryBar {
+      align-self: center;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(13, 13, 13, 0.38);
+      border: 1px solid rgba(197, 168, 105, 0.24);
+      font-size: 9.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      white-space: nowrap;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    #simTelemetryBar::-webkit-scrollbar { display: none; }
+    .sim-telem-sep { color: rgba(197, 168, 105, 0.36); }
+    .sim-telem-gold { color: var(--gold); font-weight: 800; }
+    .sim-telem-ok { color: var(--ok); font-weight: 800; }
+
+    /* Sticks circulares translúcidos + cluster L1/R1 estilo Modo Drone Livre */
+    #simBottomOverlay {
+      position: fixed;
+      left: 8px;
+      right: 8px;
+      bottom: max(10px, env(safe-area-inset-bottom, 10px));
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    body.is-hud-clean .sim-mission-bar,
+    body.is-hud-clean #simBottomOverlay {
+      opacity: 0;
+      pointer-events: none !important;
+      visibility: hidden;
+    }
+    .sim-stick-pad {
+      pointer-events: auto;
+      touch-action: none;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: rgba(13, 13, 13, 0.34);
+      border: 1.5px solid rgba(197, 168, 105, 0.52);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .sim-stick-ring {
+      position: absolute;
+      inset: 13px;
+      border-radius: 50%;
+      border: 1px dashed rgba(197, 168, 105, 0.28);
+      pointer-events: none;
+    }
+    .sim-stick-lbl {
+      position: absolute;
+      font-size: 7px;
+      font-weight: 800;
+      color: rgba(197, 168, 105, 0.72);
+      pointer-events: none;
+      letter-spacing: 0.03em;
     }
     .sim-stick-dot {
-      width: 8px; height: 8px; border-radius: 50%; background: var(--gold);
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(217, 191, 132, 0.92), rgba(158, 130, 72, 0.85));
+      border: 1.5px solid rgba(13, 13, 13, 0.9);
+      pointer-events: none;
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.06s ease-out;
     }
-    @media (max-width: 600px) {
-      .sim-hud-top { padding: 6px 8px; gap: 6px; }
-      .sim-telemetry { gap: 4px; font-size: 10.5px; }
-      .sim-pill, .sim-usb-pill { padding: 3px 6px; }
-      .sim-actions { width: 100%; justify-content: space-between; gap: 5px; }
-      .sim-actions .sim-btn { min-height: 36px; padding: 0 8px; font-size: 10px; flex: 1; justify-content: center; }
-      .sim-controls-bottom {
-        left: 8px; right: 8px; bottom: max(10px, env(safe-area-inset-bottom, 10px));
-        flex-wrap: wrap; align-items: stretch; gap: 6px;
-      }
-      .sim-center-readout {
-        order: -1; width: 100%; min-width: 0; padding: 6px 10px;
-        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
-      }
-      .sim-sticks-box { margin-top: 0; }
-      #simLrfBtn { width: auto; margin-top: 0; min-height: 36px; padding: 0 10px; font-size: 10.5px; }
-      .sim-pad {
-        flex: 1 1 calc(50% - 4px); max-width: calc(50% - 3px);
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        padding: 5px; gap: 4px;
-      }
-      .sim-pad button { min-width: 0; min-height: 40px; font-size: 10.5px; }
+    .sim-stick-pad.is-active .sim-stick-dot {
+      transition: none;
+      background: var(--gold);
+    }
+
+    #simGimbalCluster {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      max-width: 210px;
+      margin-bottom: 2px;
+    }
+    .sim-gimbal-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 3px 5px;
+      border-radius: 999px;
+      background: rgba(13, 13, 13, 0.42);
+      border: 1px solid rgba(197, 168, 105, 0.34);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .sim-gbl-btn {
+      min-height: 34px;
+      min-width: 44px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(197, 168, 105, 0.36);
+      background: rgba(22, 22, 22, 0.56);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      touch-action: none;
+    }
+    .sim-gbl-btn:active,
+    .sim-gbl-btn.is-pressed {
+      background: rgba(197, 168, 105, 0.3);
+      border-color: var(--gold);
+      color: var(--text);
+    }
+    .sim-gbl-sub-btn {
+      min-height: 26px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(197, 168, 105, 0.25);
+      background: rgba(13, 13, 13, 0.45);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .sim-gbl-sub-btn.is-active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(197, 168, 105, 0.16);
+    }
+
+    /* Overlay discreto de conclusão */
+    #simResultOverlay {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      width: min(320px, calc(100vw - 24px));
+      background: rgba(13, 13, 13, 0.84);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    #simResultOverlay.is-open { display: flex; }
+    .sim-res-title {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+    .sim-res-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .sim-res-cell {
+      background: #161616;
+      border: 1px solid rgba(197, 168, 105, 0.25);
+      border-radius: 8px;
+      padding: 6px 4px;
+    }
+    .sim-res-k { font-size: 8px; color: var(--muted); font-weight: 700; display: block; }
+    .sim-res-v { font-size: 12px; color: var(--text); font-weight: 900; font-variant-numeric: tabular-nums; }
+    .sim-res-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .sim-res-btn {
+      flex: 1;
+      min-height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--gold);
+      background: #161616;
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+    .sim-res-btn.is-primary {
+      background: var(--gold);
+      color: #010101;
+    }
+
+    @media (max-width: 640px) {
+      .sim-top-row { flex-wrap: wrap; gap: 4px; }
+      .sim-mission-bar { flex: 1 1 100%; order: 2; }
+      .sim-top-actions { width: 100%; justify-content: space-between; order: 1; }
+      .sim-pill-btn { min-height: 28px; padding: 0 8px; font-size: 9px; }
+      #simTelemetryBar { font-size: 9px; gap: 6px; padding: 2px 8px; }
+      .sim-stick-pad { width: 84px; height: 84px; }
+      .sim-stick-ring { inset: 11px; }
+      .sim-stick-dot { width: 28px; height: 28px; }
+      .sim-gbl-btn { min-height: 32px; min-width: 40px; padding: 0 7px; font-size: 9px; }
+    }
+    @media (max-height: 500px) {
+      #simTopHud { top: 4px; gap: 3px; }
+      .sim-top-row { flex-wrap: nowrap; }
+      .sim-mission-bar { flex: 1 1 auto; min-width: 0; order: 1; }
+      .sim-top-actions { width: auto; flex-shrink: 0; order: 2; }
+      #simBottomOverlay { bottom: 6px; }
+      .sim-stick-pad { width: 74px; height: 74px; }
+      .sim-stick-ring { inset: 9px; }
+      .sim-stick-dot { width: 24px; height: 24px; }
+      .sim-gbl-btn { min-height: 28px; min-width: 36px; font-size: 8.5px; }
     }
     @media (prefers-reduced-motion: reduce) {
       * { transition-duration: 0.01ms !important; }
@@ -113,57 +400,89 @@
   </style>
 </head>
 <body>
-  <canvas id="simCanvas" aria-label="Espaço 3D do Simulador RPAS"></canvas>
+  <canvas id="simCanvas" aria-label="Cenario 3D do Simulador de Drone"></canvas>
 
-  <header class="sim-hud-top">
-    <div class="sim-telemetry">
-      <span class="sim-pill">SIMULADOR M3E ISOLADO</span>
-      <span class="sim-usb-pill" id="simGamepadPill" title="Controle USB em Modo 2: Esq=Throttle/Yaw | Dir=Pitch/Roll">USB MODO 2: AGUARDANDO</span>
-      <span class="sim-pill" id="simAltVal">ALT 45 m</span>
-      <span class="sim-pill" id="simHdgVal">HDG 000°</span>
-      <span class="sim-pill" id="simSpdVal">VEL 0.0 m/s</span>
-      <span class="sim-pill" id="simGimbalVal" style="color:var(--gold);">GIMBAL -16°</span>
-      <span class="sim-pill" id="simScoreVal" style="color:var(--ok);">ALVOS 0</span>
+  <header id="simTopHud">
+    <div class="sim-top-row">
+      <nav id="simMissionBar" class="sim-mission-bar" aria-label="Objetivos de Treino">
+        <button type="button" class="sim-pill-btn is-active" data-sim-mission="free">LIVRE</button>
+        <button type="button" class="sim-pill-btn" data-sim-mission="pass_through">PASSAGEM</button>
+        <button type="button" class="sim-pill-btn" data-sim-mission="static_target">ALVO FIXO</button>
+        <button type="button" class="sim-pill-btn" data-sim-mission="moving_target">ALVO MOVEL</button>
+        <button type="button" class="sim-pill-btn" data-sim-mission="hold_aim">MANTER MIRA</button>
+      </nav>
+      <div class="sim-top-actions">
+        <span class="sim-usb-pill" id="simGamepadPill" title="Gamepad API / Bluetooth / USB + Toque"><span class="sim-usb-dot"></span><span id="simGamepadTxt">TOQUE</span></span>
+        <button type="button" id="simHudToggleBtn" class="sim-pill-btn is-glass" title="Alternar HUD limpa">HUD</button>
+        <button type="button" id="simResetBtn" class="sim-pill-btn is-glass" title="Reiniciar objetivo (R)">REINICIAR</button>
+        <button type="button" id="simCompleteBtn" class="sim-pill-btn is-accent" title="Concluir e salvar sessao">SALVAR</button>
+        <a href="../index.html" id="simBackLink" class="sim-pill-btn is-glass">SAIR</a>
+      </div>
     </div>
-    <div class="sim-actions">
-      <button type="button" id="simInvertPitchBtn" class="sim-btn" title="Inverter eixo vertical do stick direito">PITCH NORM</button>
-      <button type="button" id="simCompleteBtn" class="sim-btn is-primary">FINALIZAR MISSÃO</button>
-      <a href="../index.html" id="simBackLink" class="sim-btn">VOLTAR AO MAPA</a>
+    <div id="simTelemetryBar" aria-live="off">
+      <span id="simAltVal">ALT 22m</span>
+      <span class="sim-telem-sep">|</span>
+      <span id="simHdgVal">HDG 000°</span>
+      <span class="sim-telem-sep">|</span>
+      <span id="simSpdVal">0.0 m/s</span>
+      <span class="sim-telem-sep">|</span>
+      <span id="simGimbalVal" class="sim-telem-gold">GBL -16°/+00°</span>
+      <span class="sim-telem-sep">|</span>
+      <span id="simScoreVal" class="sim-telem-ok">LIVRE</span>
+      <span class="sim-telem-sep">|</span>
+      <span id="simLrfReadout" class="sim-telem-gold">--m</span>
     </div>
   </header>
 
-  <div class="sim-controls-bottom">
-    <div class="sim-pad" aria-label="Controle de Altitude e Rumo">
-      <span></span>
-      <button type="button" data-cmd="up" title="Subir">ALT+</button>
-      <span></span>
-      <button type="button" data-cmd="yawL" title="Girar Esquerda">E</button>
-      <button type="button" data-cmd="down" title="Descer">ALT-</button>
-      <button type="button" data-cmd="yawR" title="Girar Direita">D</button>
+  <div id="simBottomOverlay">
+    <div class="sim-stick-pad" id="simStickLeft" aria-label="Stick Esquerdo: Altitude e Rumo">
+      <div class="sim-stick-ring"></div>
+      <span class="sim-stick-lbl" style="top:3px;left:50%;transform:translateX(-50%);">ALT+</span>
+      <span class="sim-stick-lbl" style="bottom:3px;left:50%;transform:translateX(-50%);">ALT-</span>
+      <span class="sim-stick-lbl" style="left:4px;top:50%;transform:translateY(-50%);">E</span>
+      <span class="sim-stick-lbl" style="right:4px;top:50%;transform:translateY(-50%);">D</span>
+      <div id="simStickLDot" class="sim-stick-dot"></div>
     </div>
 
-    <div class="sim-center-readout">
-      <div style="font-size:11px;color:var(--muted);font-weight:700;">DISTÂNCIA AO ALVO (LRF)</div>
-      <div id="simLrfReadout" style="font-family:monospace;font-size:16px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;">-- m</div>
-      <div class="sim-sticks-box" title="Monitor Modo 2: Stick Esq (ALT/YAW) | Stick Dir (PITCH/ROLL)">
-        <div class="sim-stick-dial"><div id="simStickLDot" class="sim-stick-dot"></div></div>
-        <span style="font-size:9px;font-family:monospace;color:var(--muted);">MODO 2 USB</span>
-        <div class="sim-stick-dial"><div id="simStickRDot" class="sim-stick-dot"></div></div>
+    <div id="simGimbalCluster" aria-label="Controle de Gimbal L1 R1">
+      <div class="sim-gimbal-row">
+        <button type="button" id="simGimbalDownBtn" data-cmd="gimbalDown" class="sim-gbl-btn" title="Gimbal L1 (inclinar / pan esq)">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          <span>L1</span>
+        </button>
+        <button type="button" id="simGimbalFrameBtn" class="sim-gbl-btn" title="Enquadrar alvo / centralizar gimbal (L1+R1 / G)">ENQ</button>
+        <button type="button" id="simGimbalUpBtn" data-cmd="gimbalUp" class="sim-gbl-btn" title="Gimbal R1 (erguer / pan dir)">
+          <span>R1</span>
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
       </div>
-      <div style="display:flex;gap:6px;width:100%;justify-content:center;flex-wrap:wrap;">
-        <button type="button" id="simGimbalDownBtn" data-cmd="gimbalDown" class="sim-btn" title="Inclinar camera gimbal para baixo ate -90° (L1 / Q)" style="min-height:44px;flex:1;min-width:68px;">L1 ▼</button>
-        <button type="button" id="simGimbalUpBtn" data-cmd="gimbalUp" class="sim-btn" title="Erguer camera gimbal ate 0° horizonte (R1 / E)" style="min-height:44px;flex:1;min-width:68px;">R1 ▲</button>
+      <div class="sim-gimbal-row">
+        <button type="button" id="simGimbalModeBtn" class="sim-gbl-sub-btn is-active" title="Alternar eixo L1/R1 entre Inclinacao (TILT) e Giro (PAN)">TILT</button>
+        <button type="button" id="simInvertPitchBtn" class="sim-gbl-sub-btn" title="Inverter eixo vertical do stick direito">NORM</button>
+        <button type="button" id="simLrfBtn" class="sim-gbl-sub-btn is-active" title="Confirmar alvo na mira (Espaco / X)">MIRAR</button>
       </div>
-      <button type="button" id="simLrfBtn" class="sim-btn">TRAVAR LRF</button>
     </div>
 
-    <div class="sim-pad" aria-label="Deslocamento Horizontal">
-      <span></span>
-      <button type="button" data-cmd="fwd" title="Frente">FRT</button>
-      <span></span>
-      <button type="button" data-cmd="left" title="Esquerda">ESQ</button>
-      <button type="button" data-cmd="back" title="Ré">TRÁS</button>
-      <button type="button" data-cmd="right" title="Direita">DIR</button>
+    <div class="sim-stick-pad" id="simStickRight" aria-label="Stick Direito: Frente, Re e Lateral">
+      <div class="sim-stick-ring"></div>
+      <span class="sim-stick-lbl" style="top:3px;left:50%;transform:translateX(-50%);">FRT</span>
+      <span class="sim-stick-lbl" style="bottom:3px;left:50%;transform:translateX(-50%);">TRA</span>
+      <span class="sim-stick-lbl" style="left:4px;top:50%;transform:translateY(-50%);">ESQ</span>
+      <span class="sim-stick-lbl" style="right:4px;top:50%;transform:translateY(-50%);">DIR</span>
+      <div id="simStickRDot" class="sim-stick-dot"></div>
+    </div>
+  </div>
+
+  <div id="simResultOverlay" role="dialog" aria-live="polite" aria-label="Resultado do Objetivo">
+    <div id="simResultTitle" class="sim-res-title">OBJETIVO CONCLUIDO</div>
+    <div class="sim-res-grid">
+      <div class="sim-res-cell"><span class="sim-res-k">TEMPO</span><span id="simResTime" class="sim-res-v">0.0s</span></div>
+      <div class="sim-res-cell"><span class="sim-res-k">PRECISAO</span><span id="simResAcc" class="sim-res-v">100%</span></div>
+      <div class="sim-res-cell"><span class="sim-res-k">PONTOS</span><span id="simResScore" class="sim-res-v">0</span></div>
+    </div>
+    <div class="sim-res-actions">
+      <button type="button" id="simResultRetryBtn" class="sim-res-btn">REINICIAR</button>
+      <button type="button" id="simResultNextBtn" class="sim-res-btn is-primary">PROXIMO</button>
     </div>
   </div>
 
@@ -171,28 +490,21 @@
     (function () {
       "use strict";
       const SIM_LAST_KEY = "az_sim_last_completed_v1";
-      const canvas = document.getElementById("simCanvas");
-      const ctx = canvas.getContext("2d");
-
-      const state = {
-        x: 0,
-        z: 0,
-        alt: 45,
-        maxAlt: 45,
-        headingDeg: 0,
-        gimbalPitchDeg: -16,
-        speed: 0,
-        targetsLocked: 0,
-        target: { x: 140, z: 220, alt: 0 },
-        startedAt: Date.now()
+      const DEG2RAD = Math.PI / 180;
+      const RAD2DEG = 180 / Math.PI;
+      const MISSION_ORDER = ["free", "pass_through", "static_target", "moving_target", "hold_aim"];
+      const MISSION_LABELS = {
+        free: "VOO LIVRE",
+        pass_through: "PASSAGEM",
+        static_target: "ALVO FIXO",
+        moving_target: "ALVO MOVEL",
+        hold_aim: "MANTER MIRA"
       };
 
-      const held = new Set();
+      const canvas = document.getElementById("simCanvas");
+      const ctx = canvas.getContext("2d");
       const urlParams = new URLSearchParams(window.location.search || "");
       const isEmbedded = urlParams.get("embed") === "1";
-      let invertPitchAxis = false;
-      let prevBtnLock = false;
-      let prevBtnReset = false;
 
       if (isEmbedded) {
         const backEl = document.getElementById("simBackLink");
@@ -202,24 +514,273 @@
         }
       }
 
+      const state = {
+        x: 0,
+        z: 0,
+        alt: 22,
+        maxAlt: 22,
+        headingDeg: 0,
+        gimbalPitchDeg: -16,
+        gimbalPanDeg: 0,
+        gimbalAxisMode: "tilt",
+        gimbalPitchVel: 0,
+        gimbalPanVel: 0,
+        velX: 0,
+        velZ: 0,
+        velAlt: 0,
+        velYaw: 0,
+        visualRollDeg: 0,
+        visualPitchDeg: 0,
+        speed: 0,
+        windVx: 0,
+        windVz: 0,
+        mission: "free",
+        missionPhase: 0,
+        missionTotal: 1,
+        missionElapsedSec: 0,
+        missionProgress: 0,
+        offTargetGraceSec: 0,
+        accuracySamples: [],
+        lastPrecisionPct: 100,
+        completed: false,
+        completionTimeSec: 0,
+        completionPrecisionPct: 100,
+        targetsLocked: 0,
+        target: { x: 45, y: 2.5, z: 130, alt: 0, yawDeg: 0, speed: 0 },
+        movingT: 0,
+        gates: [],
+        staticTargets: [],
+        autoFrameTimer: 0,
+        hudClean: false,
+        startedAt: Date.now()
+      };
+
+      // Geometria 3D estatica do setor de treino (edificios de referencia ao redor do corredor)
+      const WORLD_BLOCKS = [
+        { x: -105, z: 75, w: 34, d: 34, h: 28 },
+        { x: 110, z: 95, w: 38, d: 32, h: 32 },
+        { x: -115, z: 185, w: 42, d: 40, h: 38 },
+        { x: 125, z: 215, w: 36, d: 44, h: 26 },
+        { x: -95, z: 310, w: 38, d: 36, h: 42 },
+        { x: 108, z: 345, w: 40, d: 36, h: 30 },
+        { x: -145, z: -40, w: 44, d: 38, h: 24 },
+        { x: 138, z: -25, w: 36, d: 36, h: 20 },
+        { x: -75, z: 185, w: 28, d: 28, h: 22 }, // Plataforma do Alvo Fixo 2
+        { x: 64, z: 430, w: 46, d: 34, h: 34 },
+        { x: -62, z: 445, w: 42, d: 38, h: 36 }
+      ];
+
+      const held = new Set();
+      const touchSticks = { lx: 0, ly: 0, rx: 0, ry: 0 };
+      let invertPitchAxis = false;
+      let prevBtnLock = false;
+      let prevBtnReset = false;
+      let prevBtnMode = false;
+      let prevBtnCycleMission = false;
+      let prevShoulderChord = false;
+      let audioCtx = null;
+
+      function playCue(freq, durSec, vol) {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!audioCtx) audioCtx = new AC();
+          if (audioCtx.state === "suspended") return;
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq || 640;
+          g.gain.setValueAtTime(vol || 0.04, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0005, audioCtx.currentTime + (durSec || 0.08));
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + (durSec || 0.08));
+        } catch (_) {}
+      }
+
+      function unlockAudioOnce() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC && !audioCtx) audioCtx = new AC();
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        } catch (_) {}
+      }
+      window.addEventListener("pointerdown", unlockAudioOnce, { passive: true, once: true });
+
+      function clamp(v, mn, mx) {
+        return Math.max(mn, Math.min(mx, v));
+      }
+
       function applyDeadzone(val, dz) {
         const n = Number(val);
         if (!Number.isFinite(n)) return 0;
         const abs = Math.abs(n);
         if (abs <= dz) return 0;
-        return ((abs - dz) / (1 - dz)) * (n < 0 ? -1 : 1);
+        const norm = (abs - dz) / (1 - dz);
+        return Math.sign(n) * Math.pow(clamp(norm, 0, 1), 1.25);
       }
 
       function updateStickVisual(dotId, xVal, yVal) {
         const dot = document.getElementById(dotId);
         if (!dot) return;
-        const px = Math.max(-1, Math.min(1, xVal)) * 11;
-        const py = Math.max(-1, Math.min(1, yVal)) * 11;
-        dot.style.transform = "translate(calc(-50% + " + px.toFixed(1) + "px), calc(-50% + " + py.toFixed(1) + "px))";
+        const pad = dot.parentElement;
+        const reach = pad ? Math.max(18, Math.round(pad.clientWidth * 0.28)) : 24;
+        const px = clamp(xVal, -1, 1) * reach;
+        const py = clamp(yVal, -1, 1) * reach;
+        dot.style.transform = "translate3d(" + px.toFixed(1) + "px, " + py.toFixed(1) + "px, 0)";
+      }
+
+      function showResultOverlay(show) {
+        const el = document.getElementById("simResultOverlay");
+        if (!el) return;
+        el.classList.toggle("is-open", Boolean(show));
+      }
+
+      function setupMission(missionId) {
+        const id = MISSION_LABELS[missionId] ? missionId : "free";
+        state.mission = id;
+        state.completed = false;
+        state.missionElapsedSec = 0;
+        state.missionProgress = 0;
+        state.offTargetGraceSec = 0;
+        state.accuracySamples = [];
+        state.lastPrecisionPct = 100;
+        state.completionTimeSec = 0;
+        state.completionPrecisionPct = 100;
+        state.windVx = 0;
+        state.windVz = 0;
+        state.velX = 0;
+        state.velZ = 0;
+        state.velAlt = 0;
+        state.velYaw = 0;
+        state.gimbalPitchVel = 0;
+        state.gimbalPanVel = 0;
+        state.autoFrameTimer = 0;
+        showResultOverlay(false);
+
+        document.querySelectorAll("[data-sim-mission]").forEach(function (btn) {
+          btn.classList.toggle("is-active", btn.getAttribute("data-sim-mission") === id);
+        });
+
+        if (id === "pass_through") {
+          state.x = 0;
+          state.z = 0;
+          state.alt = 18;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -6;
+          state.gimbalPanDeg = 0;
+          state.gates = [
+            { x: 0, y: 18, z: 85, yawDeg: 0, halfW: 12, halfH: 7, passed: false },
+            { x: 36, y: 26, z: 170, yawDeg: 20, halfW: 10.5, halfH: 6, passed: false },
+            { x: -18, y: 15, z: 255, yawDeg: -22, halfW: 9.5, halfH: 5.5, passed: false },
+            { x: 14, y: 22, z: 340, yawDeg: 10, halfW: 8.5, halfH: 5, passed: false }
+          ];
+          state.missionPhase = 0;
+          state.missionTotal = state.gates.length;
+          const g0 = state.gates[0];
+          state.target = { x: g0.x, y: g0.y, z: g0.z, alt: g0.y, yawDeg: g0.yawDeg, speed: 0 };
+        } else if (id === "static_target") {
+          state.x = 0;
+          state.z = 0;
+          state.alt = 36;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -18;
+          state.gimbalPanDeg = 0;
+          state.staticTargets = [
+            { x: 38, y: 2.2, z: 118, label: "VIATURA PATIO" },
+            { x: -75, y: 23.2, z: 185, label: "LAJE NOROESTE" },
+            { x: 14, y: 2.2, z: 62, label: "NADIR PROXIMO" }
+          ];
+          state.gates = [];
+          state.missionPhase = 0;
+          state.missionTotal = state.staticTargets.length;
+          const s0 = state.staticTargets[0];
+          state.target = { x: s0.x, y: s0.y, z: s0.z, alt: s0.y, yawDeg: 35, speed: 0 };
+        } else if (id === "moving_target") {
+          state.x = 0;
+          state.z = 0;
+          state.alt = 40;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -24;
+          state.gimbalPanDeg = 0;
+          state.movingT = 0.25;
+          state.gates = [];
+          state.missionPhase = 0;
+          state.missionTotal = 1;
+          updateMovingTargetPos(0);
+        } else if (id === "hold_aim") {
+          state.x = 0;
+          state.z = 25;
+          state.alt = 44;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -24;
+          state.gimbalPanDeg = 0;
+          state.movingT = 0.4;
+          state.gates = [];
+          state.missionPhase = 0;
+          state.missionTotal = 1;
+          updateMovingTargetPos(0);
+        } else {
+          state.x = 0;
+          state.z = 0;
+          state.alt = 22;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -16;
+          state.gimbalPanDeg = 0;
+          state.gates = [
+            { x: 0, y: 18, z: 95, yawDeg: 0, halfW: 12, halfH: 7, passed: false },
+            { x: 28, y: 24, z: 215, yawDeg: 18, halfW: 11, halfH: 6.5, passed: false }
+          ];
+          state.movingT = 0;
+          state.missionPhase = 0;
+          state.missionTotal = 1;
+          state.target = { x: 45, y: 2.2, z: 140, alt: 2.2, yawDeg: 25, speed: 0 };
+        }
+        state.maxAlt = Math.max(state.maxAlt, state.alt);
+      }
+
+      function updateMovingTargetPos(dt) {
+        const rate = state.mission === "hold_aim" ? 0.14 : 0.22;
+        state.movingT += dt * rate;
+        const cx = 0;
+        const cz = 155;
+        const rx = 78;
+        const rz = 62;
+        const nx = cx + Math.sin(state.movingT) * rx;
+        const nz = cz + Math.sin(state.movingT * 1.5) * rz * 0.65 + Math.cos(state.movingT) * rz * 0.45;
+        const vx = Math.cos(state.movingT) * rx * rate;
+        const vz = (1.5 * Math.cos(state.movingT * 1.5) * 0.65 - Math.sin(state.movingT) * 0.45) * rz * rate;
+        const yaw = Math.atan2(vx, vz) * RAD2DEG;
+        state.target.x = nx;
+        state.target.y = 2.2;
+        state.target.alt = 2.2;
+        state.target.z = nz;
+        state.target.yawDeg = yaw;
+        state.target.speed = Math.hypot(vx, vz);
+      }
+
+      function syncGimbalModeUi() {
+        const modeBtn = document.getElementById("simGimbalModeBtn");
+        if (modeBtn) {
+          modeBtn.textContent = state.gimbalAxisMode === "pan" ? "PAN" : "TILT";
+        }
+      }
+
+      function toggleGimbalAxisMode() {
+        state.gimbalAxisMode = state.gimbalAxisMode === "tilt" ? "pan" : "tilt";
+        syncGimbalModeUi();
+        playCue(520, 0.05, 0.025);
+      }
+
+      function frameTargetOrCenterGimbal() {
+        state.autoFrameTimer = 0.65;
+        playCue(760, 0.06, 0.03);
+        return true;
       }
 
       function pollGamepadMode2() {
-        const out = { connected: false, name: "", yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0 };
+        const out = { connected: false, name: "", yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0, chord: false };
         if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return out;
         const pads = navigator.getGamepads() || [];
         let gp = null;
@@ -227,48 +788,745 @@
           if (pads[i] && pads[i].connected !== false) { gp = pads[i]; break; }
         }
         const pill = document.getElementById("simGamepadPill");
+        const txtEl = document.getElementById("simGamepadTxt");
         if (!gp) {
           if (pill && pill.classList.contains("is-connected")) {
             pill.classList.remove("is-connected");
-            pill.textContent = "USB MODO 2: AGUARDANDO";
+            if (txtEl) txtEl.textContent = "TOQUE";
           }
           return out;
         }
         out.connected = true;
-        out.name = String(gp.id || "CONTROLE USB").split("(")[0].trim().slice(0, 16).toUpperCase();
+        out.name = String(gp.id || "GAMEPAD").split("(")[0].trim().slice(0, 14).toUpperCase();
         if (pill && !pill.classList.contains("is-connected")) {
           pill.classList.add("is-connected");
-          pill.textContent = "USB MODO 2: " + out.name;
+          if (txtEl) txtEl.textContent = "BT/USB: " + out.name;
         }
         const ax = gp.axes || [];
-        // Modo 2 padrao DJI:
-        // Stick Esquerdo X (axis 0) = Yaw (-Esq / +Dir)
-        // Stick Esquerdo Y (axis 1) = Throttle (- cima = Subir / + baixo = Descer)
-        // Stick Direito X  (axis 2) = Roll (-Esq / +Dir)
-        // Stick Direito Y  (axis 3, fallback axis 5 em alguns HID) = Pitch (- cima = Frente / + baixo = Tras)
         out.yaw = applyDeadzone(ax[0] || 0, 0.08);
         out.throttle = applyDeadzone(-(ax[1] || 0), 0.08);
         out.roll = applyDeadzone(ax[2] || 0, 0.08);
         const rawRightY = (ax.length >= 6 && Math.abs(ax[3] || 0) < 0.02 && Math.abs(ax[5] || 0) >= 0.08) ? ax[5] : (ax[3] || 0);
-        out.pitch = applyDeadzone(-(rawRightY) * (invertPitchAxis ? -1 : 1), 0.08);
+        out.pitch = applyDeadzone(-rawRightY * (invertPitchAxis ? -1 : 1), 0.08);
 
         const btns = gp.buttons || [];
-        // L1 (button 4) inclina gimbal para baixo (-90 deg nadir) | R1 (button 5) ergue para cima (0 deg horizonte)
-        const bL1 = Boolean(btns[4] && btns[4].pressed);
-        const bR1 = Boolean(btns[5] && btns[5].pressed);
-        out.gimbal = (bR1 ? 1 : 0) - (bL1 ? 1 : 0);
+        const bVal = function (idx) {
+          const b = btns[idx];
+          if (!b) return 0;
+          if (typeof b.value === "number" && b.value > 0.08) return clamp(b.value, 0, 1);
+          return b.pressed ? 1 : 0;
+        };
+        const l1 = bVal(4);
+        const r1 = bVal(5);
+        const l2 = bVal(6);
+        const r2 = bVal(7);
+        const dUp = btns[12] && btns[12].pressed ? 1 : 0;
+        const dDown = btns[13] && btns[13].pressed ? 1 : 0;
+        const dLeft = btns[14] && btns[14].pressed ? 1 : 0;
+        const dRight = btns[15] && btns[15].pressed ? 1 : 0;
 
-        const b0 = Boolean(btns[0] && btns[0].pressed);
-        const bReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
-        if (b0 && !prevBtnLock) lockActiveTarget();
-        if (bReset && !prevBtnReset) {
-          state.alt = 45;
-          state.headingDeg = 0;
-          state.gimbalPitchDeg = -16;
+        if (l1 > 0.4 && r1 > 0.4) {
+          out.chord = true;
+        } else {
+          const shoulderDelta = r1 - l1;
+          if (state.gimbalAxisMode === "pan") {
+            out.pan = shoulderDelta;
+            out.gimbal = dUp - dDown;
+          } else {
+            out.gimbal = clamp(shoulderDelta + (dUp - dDown) * 0.7, -1, 1);
+            out.pan = clamp((r2 - l2) + (dRight - dLeft) * 0.85, -1, 1);
+          }
         }
-        prevBtnLock = b0;
-        prevBtnReset = bReset;
+
+        const btnLock = Boolean(btns[0] && btns[0].pressed);
+        const btnReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
+        const btnMode = Boolean((btns[3] && btns[3].pressed) || (btns[8] && btns[8].pressed));
+        const btnCycleMission = Boolean(btns[2] && btns[2].pressed);
+
+        if (out.chord && !prevShoulderChord) frameTargetOrCenterGimbal();
+        if (btnMode && !prevBtnMode) toggleGimbalAxisMode();
+        if (btnLock && !prevBtnLock) lockActiveTarget();
+        if (btnReset && !prevBtnReset) setupMission(state.mission);
+        if (btnCycleMission && !prevBtnCycleMission) {
+          const nextIdx = (MISSION_ORDER.indexOf(state.mission) + 1) % MISSION_ORDER.length;
+          setupMission(MISSION_ORDER[nextIdx]);
+        }
+
+        prevShoulderChord = out.chord;
+        prevBtnMode = btnMode;
+        prevBtnLock = btnLock;
+        prevBtnReset = btnReset;
+        prevBtnCycleMission = btnCycleMission;
         return out;
+      }
+
+      // Transformacao camera 3D correta (yaw + pan + gimbal tilt descendente + leve inclinacao de curva)
+      function worldToCam(wx, wy, wz) {
+        const dx = wx - state.x;
+        const dy = wy - state.alt;
+        const dz = wz - state.z;
+        const camYaw = (state.headingDeg + state.gimbalPanDeg) * DEG2RAD;
+        const cosY = Math.cos(camYaw);
+        const sinY = Math.sin(camYaw);
+        const rx = dx * cosY - dz * sinY;
+        const rz = dx * sinY + dz * cosY;
+
+        const pitchDown = clamp(-state.gimbalPitchDeg * DEG2RAD, 0, Math.PI * 0.5);
+        const cosP = Math.cos(pitchDown);
+        const sinP = Math.sin(pitchDown);
+        const cz = rz * cosP - dy * sinP;
+        const cy0 = dy * cosP + rz * sinP;
+
+        const rollRad = (state.visualRollDeg || 0) * DEG2RAD;
+        const cosR = Math.cos(rollRad);
+        const sinR = Math.sin(rollRad);
+        return {
+          x: rx * cosR - cy0 * sinR,
+          y: rx * sinR + cy0 * cosR,
+          z: cz
+        };
+      }
+
+      function computeTargetAimMetrics() {
+        const t = state.target;
+        const dist = Math.hypot(t.x - state.x, t.y - state.alt, t.z - state.z);
+        const camP = worldToCam(t.x, t.y, t.z);
+        let angErrDeg = 180;
+        if (camP.z > 0.5) {
+          angErrDeg = Math.atan2(Math.hypot(camP.x, camP.y), camP.z) * RAD2DEG;
+        }
+        const precisionPct = clamp(Math.round((1 - Math.min(1, angErrDeg / 14)) * 100), 0, 100);
+        return { dist: dist, angErrDeg: angErrDeg, precisionPct: precisionPct, camP: camP };
+      }
+
+      function completeCurrentMission(avgPrec) {
+        if (state.completed) return;
+        state.completed = true;
+        state.completionTimeSec = Math.max(0.1, Number(state.missionElapsedSec.toFixed(1)));
+        const mean = state.accuracySamples.length > 0
+          ? state.accuracySamples.reduce(function (a, b) { return a + b; }, 0) / state.accuracySamples.length
+          : (avgPrec || state.lastPrecisionPct || 95);
+        state.completionPrecisionPct = clamp(Math.round(mean), 1, 100);
+        state.targetsLocked += 1;
+
+        document.getElementById("simResultTitle").textContent = (MISSION_LABELS[state.mission] || "OBJETIVO") + " CONCLUIDO";
+        document.getElementById("simResTime").textContent = state.completionTimeSec.toFixed(1) + "s";
+        document.getElementById("simResAcc").textContent = state.completionPrecisionPct + "%";
+        document.getElementById("simResScore").textContent = String(state.completionPrecisionPct * 10);
+        showResultOverlay(true);
+        playCue(880, 0.14, 0.05);
+      }
+
+      function lockActiveTarget() {
+        if (state.mission === "pass_through") return false;
+        const m = computeTargetAimMetrics();
+        if (m.dist <= 230 && (m.angErrDeg <= 10 || state.mission === "free")) {
+          state.targetsLocked += 1;
+          state.accuracySamples.push(Math.max(50, m.precisionPct));
+          state.lastPrecisionPct = Math.max(50, m.precisionPct);
+          playCue(720, 0.09, 0.04);
+
+          if (state.mission === "static_target") {
+            state.missionPhase += 1;
+            state.missionProgress = 0;
+            if (state.missionPhase >= state.staticTargets.length) {
+              completeCurrentMission(state.lastPrecisionPct);
+            } else {
+              const nxt = state.staticTargets[state.missionPhase];
+              state.target = { x: nxt.x, y: nxt.y, z: nxt.z, alt: nxt.y, yawDeg: 25, speed: 0 };
+            }
+            return true;
+          }
+
+          if (state.mission === "free") {
+            const angle = Math.random() * Math.PI * 2;
+            const d = 85 + Math.random() * 140;
+            state.target = {
+              x: state.x + Math.sin(angle) * d,
+              y: 2.2,
+              alt: 2.2,
+              z: state.z + Math.cos(angle) * d,
+              yawDeg: Math.random() * 360,
+              speed: 0
+            };
+          }
+          return true;
+        }
+        return false;
+      }
+
+      function evaluateGateCrossing(prevPos) {
+        if (state.mission !== "pass_through" && state.mission !== "free") return;
+        const g = state.gates[state.missionPhase];
+        if (!g || g.passed) return;
+        const gRad = g.yawDeg * DEG2RAD;
+        const nx = Math.sin(gRad);
+        const nz = Math.cos(gRad);
+        const rx = Math.cos(gRad);
+        const rz = -Math.sin(gRad);
+
+        const prevSigned = (prevPos.x - g.x) * nx + (prevPos.z - g.z) * nz;
+        const currSigned = (state.x - g.x) * nx + (state.z - g.z) * nz;
+        const crossed = (prevSigned < 0 && currSigned >= 0) || (prevSigned > 0 && currSigned <= 0);
+        const nearPlane = Math.abs(currSigned) <= 3.5 && Math.hypot(state.x - g.x, state.z - g.z) <= g.halfW;
+        if (!crossed && !nearPlane) return;
+
+        const denom = currSigned - prevSigned;
+        const t = Math.abs(denom) > 0.0001 ? clamp(-prevSigned / denom, 0, 1) : 1;
+        const ix = prevPos.x + (state.x - prevPos.x) * t;
+        const iy = prevPos.alt + (state.alt - prevPos.alt) * t;
+        const iz = prevPos.z + (state.z - prevPos.z) * t;
+        const latErr = Math.abs((ix - g.x) * rx + (iz - g.z) * rz);
+        const vertErr = Math.abs(iy - g.y);
+
+        if (latErr <= g.halfW - 0.5 && vertErr <= g.halfH - 0.5) {
+          g.passed = true;
+          const gatePrec = clamp(Math.round(100 - ((latErr / g.halfW) * 0.55 + (vertErr / g.halfH) * 0.45) * 48), 52, 100);
+          state.accuracySamples.push(gatePrec);
+          state.lastPrecisionPct = gatePrec;
+          state.targetsLocked += 1;
+          playCue(780, 0.1, 0.04);
+
+          if (state.mission === "pass_through") {
+            state.missionPhase += 1;
+            if (state.missionPhase >= state.gates.length) {
+              completeCurrentMission(gatePrec);
+            } else {
+              const ng = state.gates[state.missionPhase];
+              state.target = { x: ng.x, y: ng.y, z: ng.z, alt: ng.y, yawDeg: ng.yawDeg, speed: 0 };
+            }
+          } else {
+            state.missionPhase = (state.missionPhase + 1) % state.gates.length;
+            const fg = state.gates[state.missionPhase];
+            fg.passed = false;
+            state.target = { x: fg.x, y: fg.y, z: fg.z, alt: fg.y, yawDeg: fg.yawDeg, speed: 0 };
+          }
+        }
+      }
+
+      function evaluateAimMissions(dt) {
+        if (state.completed) return;
+        const aim = computeTargetAimMetrics();
+        if (state.mission === "static_target") {
+          if (aim.dist <= 220 && aim.angErrDeg <= 6.8) {
+            state.missionProgress += dt / 1.05;
+            state.accuracySamples.push(aim.precisionPct);
+            state.lastPrecisionPct = aim.precisionPct;
+            if (state.missionProgress >= 1) {
+              lockActiveTarget();
+            }
+          } else {
+            state.missionProgress = Math.max(0, state.missionProgress - dt * 1.4);
+          }
+        } else if (state.mission === "moving_target") {
+          updateMovingTargetPos(dt);
+          if (aim.dist <= 240 && aim.angErrDeg <= 7.8) {
+            state.missionProgress += dt / 4.2;
+            state.accuracySamples.push(aim.precisionPct);
+            state.lastPrecisionPct = aim.precisionPct;
+            if (state.missionProgress >= 1) {
+              state.missionProgress = 1;
+              completeCurrentMission(aim.precisionPct);
+            }
+          } else {
+            state.missionProgress = Math.max(0, state.missionProgress - dt * 0.25);
+          }
+        } else if (state.mission === "hold_aim") {
+          updateMovingTargetPos(dt);
+          if (aim.dist <= 240 && aim.angErrDeg <= 6.4) {
+            state.offTargetGraceSec = 0;
+            state.missionProgress += dt / 6.0;
+            state.accuracySamples.push(aim.precisionPct);
+            state.lastPrecisionPct = aim.precisionPct;
+            if (state.missionProgress >= 1) {
+              state.missionProgress = 1;
+              completeCurrentMission(aim.precisionPct);
+            }
+          } else {
+            state.offTargetGraceSec += dt;
+            if (state.offTargetGraceSec > 0.4) {
+              state.missionProgress = Math.max(0, state.missionProgress - dt * 0.35);
+            }
+          }
+        }
+      }
+
+      function stepInput(dt, overridePad) {
+        const moveSpd = 38;
+        const yawSpd = 76;
+        const gimbalPitchSpd = 54;
+        const gimbalPanSpd = 56;
+        const safeDt = clamp(Number(dt) || 0, 0, 4);
+        const pad = overridePad || pollGamepadMode2();
+
+        let fwdAxis = (pad.pitch || 0) + touchSticks.ry;
+        let rollAxis = (pad.roll || 0) + touchSticks.rx;
+        let yawAxis = (pad.yaw || 0) + touchSticks.lx;
+        let altAxis = (pad.throttle || 0) + touchSticks.ly;
+        let gblPrimary = pad.gimbal || 0;
+        let gblPan = pad.pan || 0;
+
+        if (held.has("fwd") || held.has("KeyW")) fwdAxis += 1;
+        if (held.has("back") || held.has("KeyS")) fwdAxis -= 1;
+        if (held.has("left") || held.has("KeyA")) rollAxis -= 1;
+        if (held.has("right") || held.has("KeyD")) rollAxis += 1;
+        if (held.has("yawL") || held.has("ArrowLeft")) yawAxis -= 1;
+        if (held.has("yawR") || held.has("ArrowRight")) yawAxis += 1;
+        if (held.has("up") || held.has("ArrowUp")) altAxis += 1;
+        if (held.has("down") || held.has("ArrowDown")) altAxis -= 1;
+
+        const shoulderDown = held.has("gimbalDown");
+        const shoulderUp = held.has("gimbalUp");
+        if (shoulderDown || shoulderUp) {
+          const sDelta = (shoulderUp ? 1 : 0) - (shoulderDown ? 1 : 0);
+          if (state.gimbalAxisMode === "pan" && !overridePad) gblPan += sDelta;
+          else gblPrimary += sDelta;
+        }
+        if (held.has("KeyQ") || held.has("BracketLeft") || held.has("PageDown")) gblPrimary -= 1;
+        if (held.has("KeyE") || held.has("BracketRight") || held.has("PageUp")) gblPrimary += 1;
+        if (held.has("KeyZ")) gblPan -= 1;
+        if (held.has("KeyC")) gblPan += 1;
+
+        fwdAxis = clamp(fwdAxis, -1, 1);
+        rollAxis = clamp(rollAxis, -1, 1);
+        yawAxis = clamp(yawAxis, -1, 1);
+        altAxis = clamp(altAxis, -1, 1);
+        gblPrimary = clamp(gblPrimary, -1, 1);
+        gblPan = clamp(gblPan, -1, 1);
+
+        updateStickVisual("simStickLDot", yawAxis, -altAxis);
+        updateStickVisual("simStickRDot", rollAxis, -fwdAxis);
+
+        // Quando ha entrada direta nos botoes do modal (L1/R1 visual feedback)
+        const downBtn = document.getElementById("simGimbalDownBtn");
+        const upBtn = document.getElementById("simGimbalUpBtn");
+        if (downBtn) downBtn.classList.toggle("is-pressed", gblPrimary < -0.1 || (state.gimbalAxisMode === "pan" && gblPan < -0.1));
+        if (upBtn) upBtn.classList.toggle("is-pressed", gblPrimary > 0.1 || (state.gimbalAxisMode === "pan" && gblPan > 0.1));
+
+        // Curva de inercia suave em 60fps mas deterministica para steps unicos (dt >= 0.1s -> blend=1)
+        const blend = clamp(safeDt * 12, 0, 1);
+        const rad = state.headingDeg * DEG2RAD;
+        const targetVx = (Math.sin(rad) * fwdAxis + Math.cos(rad) * rollAxis) * moveSpd;
+        const targetVz = (Math.cos(rad) * fwdAxis - Math.sin(rad) * rollAxis) * moveSpd;
+        const targetValt = altAxis * 26;
+        const targetVyaw = yawAxis * yawSpd;
+
+        state.velX += (targetVx - state.velX) * blend;
+        state.velZ += (targetVz - state.velZ) * blend;
+        state.velAlt += (targetValt - state.velAlt) * blend;
+        state.velYaw += (targetVyaw - state.velYaw) * blend;
+
+        // Deriva de vento simulada apenas em "MANTER MIRA" (exige correcao continua)
+        if (state.mission === "hold_aim" && !state.completed) {
+          const wAng = state.missionElapsedSec * 0.42;
+          state.windVx = Math.sin(wAng) * 5.2 + Math.cos(wAng * 0.6) * 2.1;
+          state.windVz = Math.cos(wAng * 0.8) * 4.4;
+        } else {
+          state.windVx = 0;
+          state.windVz = 0;
+        }
+
+        const prevPos = { x: state.x, alt: state.alt, z: state.z };
+        state.headingDeg = (state.headingDeg + state.velYaw * safeDt + 360) % 360;
+        state.alt = clamp(state.alt + state.velAlt * safeDt, 4, 180);
+        state.x += (state.velX + state.windVx) * safeDt;
+        state.z += (state.velZ + state.windVz) * safeDt;
+        state.speed = Math.hypot(state.velX, state.velZ);
+        if (state.alt > state.maxAlt) state.maxAlt = state.alt;
+
+        // Gimbal suave L1/R1 (Tilt & Pan) + Auto-Enquadramento opcional
+        const gPitchTargetVel = gblPrimary * gimbalPitchSpd;
+        const gPanTargetVel = gblPan * gimbalPanSpd;
+        state.gimbalPitchVel += (gPitchTargetVel - state.gimbalPitchVel) * blend;
+        state.gimbalPanVel += (gPanTargetVel - state.gimbalPanVel) * blend;
+
+        if (state.autoFrameTimer > 0 && Math.abs(gblPrimary) < 0.05 && Math.abs(gblPan) < 0.05) {
+          state.autoFrameTimer = Math.max(0, state.autoFrameTimer - safeDt);
+          const tx = state.target.x - state.x;
+          const ty = state.target.y - state.alt;
+          const tz = state.target.z - state.z;
+          const horizD = Math.max(1, Math.hypot(tx, tz));
+          let desiredPitch = -16;
+          let desiredPan = 0;
+          if (state.mission !== "free") {
+            desiredPitch = clamp(Math.atan2(ty, horizD) * RAD2DEG, -90, 0);
+            const targetHdg = Math.atan2(tx, tz) * RAD2DEG;
+            let relYaw = ((targetHdg - state.headingDeg + 540) % 360) - 180;
+            if (Math.abs(relYaw) > 58) {
+              // Se alvo estiver fora do curso do pan, gira suavemente o nariz + centraliza pan
+              state.headingDeg = (state.headingDeg + Math.sign(relYaw) * Math.min(Math.abs(relYaw), 120 * safeDt) + 360) % 360;
+              relYaw = ((targetHdg - state.headingDeg + 540) % 360) - 180;
+            }
+            desiredPan = clamp(relYaw, -58, 58);
+          }
+          const trackBlend = clamp(safeDt * 7, 0, 1);
+          state.gimbalPitchDeg = clamp(state.gimbalPitchDeg + (desiredPitch - state.gimbalPitchDeg) * trackBlend, -90, 0);
+          state.gimbalPanDeg = clamp(state.gimbalPanDeg + (desiredPan - state.gimbalPanDeg) * trackBlend, -60, 60);
+        } else {
+          state.autoFrameTimer = 0;
+          state.gimbalPitchDeg = clamp(state.gimbalPitchDeg + state.gimbalPitchVel * safeDt, -90, 0);
+          state.gimbalPanDeg = clamp(state.gimbalPanDeg + state.gimbalPanVel * safeDt, -60, 60);
+        }
+
+        // Leve rolagem de atitude apenas visual durante voo lateral
+        const targetVisualRoll = clamp(-rollAxis * 3.8 - yawAxis * 2.2, -5.5, 5.5);
+        state.visualRollDeg += (targetVisualRoll - state.visualRollDeg) * clamp(safeDt * 8, 0, 1);
+
+        if (!state.completed) {
+          state.missionElapsedSec += safeDt;
+          evaluateGateCrossing(prevPos);
+          evaluateAimMissions(safeDt);
+        }
+      }
+
+      // --- Recorte near-plane 3D (z >= 1.2m) para renderizar portais/arvores/predios sem sumir de perto ---
+      const Z_NEAR = 1.2;
+      function projectClippedSeg(a, b, cxS, cyS, fov) {
+        let ax = a.x, ay = a.y, az = a.z;
+        let bx = b.x, by = b.y, bz = b.z;
+        if (az < Z_NEAR && bz < Z_NEAR) return null;
+        if (az < Z_NEAR) {
+          const t = (Z_NEAR - az) / (bz - az);
+          ax += (bx - ax) * t;
+          ay += (by - ay) * t;
+          az = Z_NEAR;
+        } else if (bz < Z_NEAR) {
+          const t = (Z_NEAR - bz) / (az - bz);
+          bx += (ax - bx) * t;
+          by += (ay - by) * t;
+          bz = Z_NEAR;
+        }
+        return [
+          cxS + (ax / az) * fov,
+          cyS - (ay / az) * fov,
+          cxS + (bx / bz) * fov,
+          cyS - (by / bz) * fov
+        ];
+      }
+
+      function clipPolyNear(pts) {
+        if (!pts || pts.length < 3) return [];
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          const cur = pts[i];
+          const nxt = pts[(i + 1) % pts.length];
+          const curIn = cur.z >= Z_NEAR;
+          const nxtIn = nxt.z >= Z_NEAR;
+          if (curIn && nxtIn) {
+            out.push(nxt);
+          } else if (curIn && !nxtIn) {
+            const t = (Z_NEAR - cur.z) / (nxt.z - cur.z);
+            out.push({ x: cur.x + (nxt.x - cur.x) * t, y: cur.y + (nxt.y - cur.y) * t, z: Z_NEAR });
+          } else if (!curIn && nxtIn) {
+            const t = (Z_NEAR - cur.z) / (nxt.z - cur.z);
+            out.push({ x: cur.x + (nxt.x - cur.x) * t, y: cur.y + (nxt.y - cur.y) * t, z: Z_NEAR });
+            out.push(nxt);
+          }
+        }
+        return out;
+      }
+
+      function drawPoly3d(worldPts, fillStyle, strokeStyle, lineWidth, cxS, cyS, fov) {
+        const camPts = worldPts.map(function (p) { return worldToCam(p[0], p[1], p[2]); });
+        const clipped = clipPolyNear(camPts);
+        if (clipped.length < 3) return;
+        ctx.beginPath();
+        for (let i = 0; i < clipped.length; i++) {
+          const p = clipped[i];
+          const sx = cxS + (p.x / p.z) * fov;
+          const sy = cyS - (p.y / p.z) * fov;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.closePath();
+        if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+        if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth || 1; ctx.stroke(); }
+      }
+
+      function buildOrientedBoxFaces(cx, by, cz, yawDeg, w, h, d, sideCol, topCol, strokeCol) {
+        const rad = yawDeg * DEG2RAD;
+        const rx = Math.cos(rad), rz = -Math.sin(rad);
+        const fx = Math.sin(rad), fz = Math.cos(rad);
+        const hw = w * 0.5, hd = d * 0.5;
+        function pt(lx, ly, lz) {
+          return [cx + rx * lx + fx * lz, by + ly, cz + rz * lx + fz * lz];
+        }
+        const b0 = pt(-hw, 0, -hd), b1 = pt(hw, 0, -hd), b2 = pt(hw, 0, hd), b3 = pt(-hw, 0, hd);
+        const t0 = pt(-hw, h, -hd), t1 = pt(hw, h, -hd), t2 = pt(hw, h, hd), t3 = pt(-hw, h, hd);
+        const faces = [
+          { pts: [b0, b1, t1, t0], fill: sideCol, stroke: strokeCol },
+          { pts: [b1, b2, t2, t1], fill: sideCol, stroke: strokeCol },
+          { pts: [b2, b3, t3, t2], fill: sideCol, stroke: strokeCol },
+          { pts: [b3, b0, t0, t3], fill: sideCol, stroke: strokeCol },
+          { pts: [t0, t1, t2, t3], fill: topCol, stroke: strokeCol }
+        ];
+        return faces;
+      }
+
+      function renderScene(w, h) {
+        const fov = Math.min(w, h) * 0.86;
+        const cxS = w * 0.5;
+        const cyS = h * 0.48;
+        const pitchDown = clamp(-state.gimbalPitchDeg * DEG2RAD, 0, Math.PI * 0.5);
+        const rollRad = (state.visualRollDeg || 0) * DEG2RAD;
+
+        // Ceu e solo com linha de horizonte rotacionada pelo bank e inclinada pelo gimbal
+        ctx.fillStyle = "#040404";
+        ctx.fillRect(0, 0, w, h);
+
+        if (Math.cos(pitchDown) > 0.03) {
+          const hyOffset = -Math.tan(pitchDown) * fov;
+          ctx.save();
+          ctx.translate(cxS, cyS);
+          ctx.rotate(-rollRad);
+          // Ceu acima do horizonte
+          const skyGrad = ctx.createLinearGradient(0, hyOffset - h, 0, hyOffset);
+          skyGrad.addColorStop(0, "#010101");
+          skyGrad.addColorStop(1, "#16130B");
+          ctx.fillStyle = skyGrad;
+          ctx.fillRect(-w * 1.5, hyOffset - h * 2.5, w * 3, h * 2.5);
+          // Solo abaixo do horizonte
+          const gndGrad = ctx.createLinearGradient(0, hyOffset, 0, hyOffset + h);
+          gndGrad.addColorStop(0, "#100E09");
+          gndGrad.addColorStop(1, "#050505");
+          ctx.fillStyle = gndGrad;
+          ctx.fillRect(-w * 1.5, hyOffset, w * 3, h * 2.5);
+          // Linha do horizonte
+          ctx.strokeStyle = "rgba(197, 168, 105, 0.36)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-w * 1.5, hyOffset);
+          ctx.lineTo(w * 1.5, hyOffset);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.fillStyle = "#070706";
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Grade do terreno e corredor principal
+        const cell = 35;
+        const minGx = Math.floor((state.x - 245) / cell) * cell;
+        const maxGx = Math.floor((state.x + 245) / cell) * cell;
+        const minGz = Math.floor((state.z - 210) / cell) * cell;
+        const maxGz = Math.floor((state.z + 350) / cell) * cell;
+        ctx.strokeStyle = "#1E1A13";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let gx = minGx; gx <= maxGx; gx += cell) {
+          const s = projectClippedSeg(worldToCam(gx, 0, minGz), worldToCam(gx, 0, maxGz), cxS, cyS, fov);
+          if (s) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+        }
+        for (let gz = minGz; gz <= maxGz; gz += cell) {
+          const s = projectClippedSeg(worldToCam(minGx, 0, gz), worldToCam(maxGx, 0, gz), cxS, cyS, fov);
+          if (s) { ctx.moveTo(s[0], s[1]); ctx.lineTo(s[2], s[3]); }
+        }
+        ctx.stroke();
+
+        // Faixa de pista central (eixo Z = -80..420) + Heliponto base
+        drawPoly3d([[-9, 0.05, -70], [9, 0.05, -70], [9, 0.05, 420], [-9, 0.05, 420]], "rgba(22, 20, 16, 0.8)", "rgba(197, 168, 105, 0.22)", 1, cxS, cyS, fov);
+        drawPoly3d([[-7, 0.08, -7], [7, 0.08, -7], [7, 0.08, 7], [-7, 0.08, 7]], "rgba(197, 168, 105, 0.14)", "#C5A869", 1.2, cxS, cyS, fov);
+
+        // Coleta faces 3D para ordenacao Painter (blocos urbanos + portais de passagem + viatura/alvo)
+        const drawList = [];
+        for (let i = 0; i < WORLD_BLOCKS.length; i++) {
+          const b = WORLD_BLOCKS[i];
+          const faces = buildOrientedBoxFaces(b.x, 0, b.z, 0, b.w, b.h, b.d, "#11100E", "#1A1711", "#332B1E");
+          for (let j = 0; j < faces.length; j++) {
+            const f = faces[j];
+            const mid = [
+              (f.pts[0][0] + f.pts[2][0]) * 0.5,
+              (f.pts[0][1] + f.pts[2][1]) * 0.5,
+              (f.pts[0][2] + f.pts[2][2]) * 0.5
+            ];
+            const mc = worldToCam(mid[0], mid[1], mid[2]);
+            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: 1 });
+          }
+        }
+
+        // Portais / Vaoss de passagem em 3D (pilares + viga superior + soleira)
+        for (let gi = 0; gi < state.gates.length; gi++) {
+          const g = state.gates[gi];
+          const isCurrent = gi === state.missionPhase && (state.mission === "pass_through" || state.mission === "free");
+          const gRad = g.yawDeg * DEG2RAD;
+          const rx = Math.cos(gRad), rz = -Math.sin(gRad);
+          const colStroke = g.passed ? "#4ADE80" : (isCurrent ? "#C5A869" : "#544933");
+          const colFill = isCurrent ? "rgba(197, 168, 105, 0.22)" : "rgba(22, 22, 22, 0.85)";
+          const topY = g.y + g.halfH;
+          const botY = Math.max(0.5, g.y - g.halfH);
+          const lCx = g.x - rx * (g.halfW + 1.2);
+          const lCz = g.z - rz * (g.halfW + 1.2);
+          const rCx = g.x + rx * (g.halfW + 1.2);
+          const rCz = g.z + rz * (g.halfW + 1.2);
+
+          const gFaces = []
+            .concat(buildOrientedBoxFaces(lCx, 0, lCz, g.yawDeg, 2.4, topY + 2.2, 2.4, colFill, colFill, colStroke))
+            .concat(buildOrientedBoxFaces(rCx, 0, rCz, g.yawDeg, 2.4, topY + 2.2, 2.4, colFill, colFill, colStroke))
+            .concat(buildOrientedBoxFaces(g.x, topY, g.z, g.yawDeg, g.halfW * 2 + 4.8, 2.2, 2.4, colFill, colFill, colStroke))
+            .concat(buildOrientedBoxFaces(g.x, botY - 1.2, g.z, g.yawDeg, g.halfW * 2 + 2.4, 1.2, 2.0, colFill, colFill, colStroke));
+
+          for (let j = 0; j < gFaces.length; j++) {
+            const f = gFaces[j];
+            const mid = [(f.pts[0][0] + f.pts[2][0]) * 0.5, (f.pts[0][1] + f.pts[2][1]) * 0.5, (f.pts[0][2] + f.pts[2][2]) * 0.5];
+            const mc = worldToCam(mid[0], mid[1], mid[2]);
+            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: isCurrent ? 1.6 : 1 });
+          }
+        }
+
+        // Alvo 3D (Viatura / Caixote / Plataforma) quando ativo
+        if (state.mission !== "pass_through") {
+          const tgt = state.target;
+          const aimMetric = computeTargetAimMetrics();
+          const inFrame = aimMetric.angErrDeg <= (state.mission === "moving_target" ? 7.8 : 6.8) && aimMetric.dist <= 235;
+          const tStroke = inFrame ? "#4ADE80" : "#C5A869";
+          const tFill = inFrame ? "rgba(74, 222, 128, 0.22)" : "rgba(197, 168, 105, 0.22)";
+          const baseY = Math.max(0, tgt.y - 1.6);
+          const vFaces = []
+            .concat(buildOrientedBoxFaces(tgt.x, baseY, tgt.z, tgt.yawDeg || 0, 3.6, 2.0, 6.4, "#1C1A15", tFill, tStroke))
+            .concat(buildOrientedBoxFaces(tgt.x, baseY + 2.0, tgt.z, tgt.yawDeg || 0, 2.8, 1.3, 3.2, "#242018", tStroke, tStroke));
+          for (let j = 0; j < vFaces.length; j++) {
+            const f = vFaces[j];
+            const mid = [(f.pts[0][0] + f.pts[2][0]) * 0.5, (f.pts[0][1] + f.pts[2][1]) * 0.5, (f.pts[0][2] + f.pts[2][2]) * 0.5];
+            const mc = worldToCam(mid[0], mid[1], mid[2]);
+            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: 1.5 });
+          }
+        }
+
+        drawList.sort(function (a, b) { return b.distSq - a.distSq; });
+        for (let i = 0; i < drawList.length; i++) {
+          const item = drawList[i];
+          if (item.z < -8) continue;
+          drawPoly3d(item.poly, item.fill, item.stroke, item.lw, cxS, cyS, fov);
+        }
+
+        // Marcador de centro do proximo Vao + Bracket de enquadramento do alvo + seta fora-da-tela
+        renderObjectiveIndicators(w, h, cxS, cyS, fov);
+        renderCenterReticleAndCompass(w, h, cxS, cyS);
+      }
+
+      function renderObjectiveIndicators(w, h, cxS, cyS, fov) {
+        const tgt = state.target;
+        const aim = computeTargetAimMetrics();
+        const camP = aim.camP;
+
+        let statusText = "LIVRE";
+        if (state.mission === "pass_through") {
+          statusText = "VAO " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal;
+        } else if (state.mission === "static_target") {
+          statusText = "ALVO " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal + " • " + aim.precisionPct + "%";
+        } else if (state.mission === "moving_target") {
+          statusText = "SEGUIR " + Math.round(state.missionProgress * 100) + "%";
+        } else if (state.mission === "hold_aim") {
+          statusText = "MIRA " + (state.missionProgress * 6).toFixed(1) + "/6.0s";
+        }
+        document.getElementById("simScoreVal").textContent = statusText;
+        document.getElementById("simLrfReadout").textContent = Math.round(aim.dist) + "m";
+
+        if (camP.z >= 1.5) {
+          const sx = cxS + (camP.x / camP.z) * fov;
+          const sy = cyS - (camP.y / camP.z) * fov;
+          const margin = 36;
+          if (sx >= margin && sx <= w - margin && sy >= margin && sy <= h - margin) {
+            const aligned = aim.angErrDeg <= 7.2 && aim.dist <= 235;
+            const col = aligned ? "#4ADE80" : "#C5A869";
+            const b = clamp(900 / Math.max(30, camP.z), 12, 28);
+            const arm = Math.max(5, b * 0.42);
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx - b, sy - b + arm); ctx.lineTo(sx - b, sy - b); ctx.lineTo(sx - b + arm, sy - b);
+            ctx.moveTo(sx + b - arm, sy - b); ctx.lineTo(sx + b, sy - b); ctx.lineTo(sx + b, sy - b + arm);
+            ctx.moveTo(sx - b, sy + b - arm); ctx.lineTo(sx - b, sy + b); ctx.lineTo(sx - b + arm, sy + b);
+            ctx.moveTo(sx + b - arm, sy + b); ctx.lineTo(sx + b, sy + b); ctx.lineTo(sx + b, sy + b - arm);
+            ctx.stroke();
+
+            ctx.fillStyle = col;
+            ctx.font = "800 10px 'JetBrains Mono', monospace";
+            const tag = state.mission === "pass_through" ? "VAO " + Math.round(aim.dist) + "m" : Math.round(aim.dist) + "m";
+            ctx.fillText(tag, sx - 18, sy - b - 7);
+            return;
+          }
+        }
+
+        // Indicador discreto de direcao quando o objetivo esta fora do campo visual (nunca deixa o piloto perdido)
+        const dirX = camP.x;
+        const dirY = camP.y;
+        const dirLen = Math.max(0.001, Math.hypot(dirX, dirY));
+        const ux = dirX / dirLen;
+        const uy = -(dirY / dirLen);
+        const rad = Math.min(w, h) * 0.32;
+        const ax = clamp(cxS + ux * rad, 34, w - 34);
+        const ay = clamp(cyS + uy * rad, 74, h - 90);
+        const ang = Math.atan2(ay - cyS, ax - cxS);
+
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = "rgba(197, 168, 105, 0.86)";
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-5, -6);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-5, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function renderCenterReticleAndCompass(w, h, cxS, cyS) {
+        const aim = computeTargetAimMetrics();
+        const isAligned = state.mission !== "pass_through" && aim.angErrDeg <= 7.2 && aim.dist <= 235;
+        const retCol = isAligned ? "#4ADE80" : "#C5A869";
+
+        // Reticulo central limpo com anel de progresso para objetivos de mira
+        ctx.strokeStyle = retCol;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cxS - 24, cyS); ctx.lineTo(cxS - 9, cyS);
+        ctx.moveTo(cxS + 9, cyS); ctx.lineTo(cxS + 24, cyS);
+        ctx.moveTo(cxS, cyS - 24); ctx.lineTo(cxS, cyS - 9);
+        ctx.moveTo(cxS, cyS + 9); ctx.lineTo(cxS, cyS + 24);
+        ctx.stroke();
+
+        ctx.fillStyle = retCol;
+        ctx.beginPath();
+        ctx.arc(cxS, cyS, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (state.mission !== "free" && state.mission !== "pass_through") {
+          ctx.strokeStyle = "rgba(197, 168, 105, 0.25)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cxS, cyS, 28, 0, Math.PI * 2);
+          ctx.stroke();
+
+          if (state.missionProgress > 0.01) {
+            ctx.strokeStyle = "#4ADE80";
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.arc(cxS, cyS, 28, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * clamp(state.missionProgress, 0, 1));
+            ctx.stroke();
+          }
+        }
+
+        // Indicador discreto de deriva de vento em "MANTER MIRA"
+        if (state.mission === "hold_aim" && !state.completed) {
+          const wYaw = state.headingDeg * DEG2RAD;
+          const wRx = state.windVx * Math.cos(wYaw) - state.windVz * Math.sin(wYaw);
+          ctx.fillStyle = "rgba(197, 168, 105, 0.78)";
+          ctx.font = "700 9px 'JetBrains Mono', monospace";
+          const dirLbl = wRx >= 0 ? "DERIVA >" : "< DERIVA";
+          ctx.fillText(dirLbl + " " + Math.hypot(state.windVx, state.windVz).toFixed(1) + " m/s", cxS - 44, cyS + 44);
+        }
+      }
+
+      function updateHudReadouts() {
+        document.getElementById("simAltVal").textContent = "ALT " + Math.round(state.alt) + "m";
+        document.getElementById("simHdgVal").textContent = "HDG " + String(Math.round(state.headingDeg)).padStart(3, "0") + "°";
+        document.getElementById("simSpdVal").textContent = state.speed.toFixed(1) + " m/s";
+        const panSign = state.gimbalPanDeg >= 0 ? "+" : "-";
+        const panTxt = panSign + String(Math.abs(Math.round(state.gimbalPanDeg))).padStart(2, "0") + "°";
+        document.getElementById("simGimbalVal").textContent = "GBL " + Math.round(state.gimbalPitchDeg) + "°/" + panTxt;
       }
 
       function resize() {
@@ -280,214 +1538,159 @@
       window.addEventListener("resize", resize);
       resize();
 
-      function spawnTarget() {
-        const angle = Math.random() * Math.PI * 2;
-        const dist = 120 + Math.random() * 220;
-        state.target = {
-          x: state.x + Math.sin(angle) * dist,
-          z: state.z + Math.cos(angle) * dist,
-          alt: 0
-        };
-      }
-
-      function lockActiveTarget() {
-        const d = Math.hypot(state.target.x - state.x, state.target.z - state.z, state.alt);
-        if (d <= 220) {
-          state.targetsLocked += 1;
-          document.getElementById("simScoreVal").textContent = "ALVOS " + state.targetsLocked;
-          spawnTarget();
-          return true;
-        }
-        return false;
-      }
-
-      function stepInput(dt, overridePad) {
-        const moveSpd = 38;
-        const yawSpd = 68;
-        const gimbalSpd = 48;
-        const pad = overridePad || pollGamepadMode2();
-        let fwdAxis = pad.pitch || 0;
-        let rollAxis = pad.roll || 0;
-        let yawAxis = pad.yaw || 0;
-        let altAxis = pad.throttle || 0;
-        let gimbalAxis = pad.gimbal || 0;
-
-        if (held.has("fwd") || held.has("KeyW")) fwdAxis += 1;
-        if (held.has("back") || held.has("KeyS")) fwdAxis -= 1;
-        if (held.has("left") || held.has("KeyA")) rollAxis -= 1;
-        if (held.has("right") || held.has("KeyD")) rollAxis += 1;
-        if (held.has("yawL") || held.has("ArrowLeft")) yawAxis -= 1;
-        if (held.has("yawR") || held.has("ArrowRight")) yawAxis += 1;
-        if (held.has("up") || held.has("ArrowUp")) altAxis += 1;
-        if (held.has("down") || held.has("ArrowDown")) altAxis -= 1;
-        if (held.has("gimbalDown") || held.has("KeyQ") || held.has("BracketLeft") || held.has("PageDown")) gimbalAxis -= 1;
-        if (held.has("gimbalUp") || held.has("KeyE") || held.has("BracketRight") || held.has("PageUp")) gimbalAxis += 1;
-
-        fwdAxis = Math.max(-1, Math.min(1, fwdAxis));
-        rollAxis = Math.max(-1, Math.min(1, rollAxis));
-        yawAxis = Math.max(-1, Math.min(1, yawAxis));
-        altAxis = Math.max(-1, Math.min(1, altAxis));
-        gimbalAxis = Math.max(-1, Math.min(1, gimbalAxis));
-
-        updateStickVisual("simStickLDot", yawAxis, -altAxis);
-        updateStickVisual("simStickRDot", rollAxis, -fwdAxis);
-
-        if (yawAxis !== 0) {
-          state.headingDeg = (state.headingDeg + yawAxis * yawSpd * dt + 360) % 360;
-        }
-        if (altAxis !== 0) {
-          state.alt = Math.max(8, Math.min(200, state.alt + altAxis * 26 * dt));
-        }
-        if (gimbalAxis !== 0) {
-          state.gimbalPitchDeg = Math.max(-90, Math.min(0, state.gimbalPitchDeg + gimbalAxis * gimbalSpd * dt));
-        }
-
-        const rad = state.headingDeg * Math.PI / 180;
-        const vx = Math.sin(rad) * fwdAxis + Math.cos(rad) * rollAxis;
-        const vz = Math.cos(rad) * fwdAxis - Math.sin(rad) * rollAxis;
-
-        state.x += vx * moveSpd * dt;
-        state.z += vz * moveSpd * dt;
-        state.speed = Math.hypot(vx, vz) * moveSpd;
-        if (state.alt > state.maxAlt) state.maxAlt = state.alt;
-      }
-
-      function projectPoint(wx, wy, wz, w, h) {
-        const dx = wx - state.x;
-        const dz = wz - state.z;
-        const dy = wy - state.alt;
-        const rad = state.headingDeg * Math.PI / 180;
-        const rx = dx * Math.cos(rad) - dz * Math.sin(rad);
-        const rz = dx * Math.sin(rad) + dz * Math.cos(rad);
-        const pitchDown = Math.max(0, Math.min(Math.PI / 2, (-state.gimbalPitchDeg * Math.PI) / 180));
-        const ry = dy * Math.cos(pitchDown) - rz * Math.sin(pitchDown);
-        const tz = dy * Math.sin(pitchDown) + rz * Math.cos(pitchDown);
-        if (tz < 6) return null;
-        const fov = Math.min(w, h) * 0.85;
-        return {
-          sx: w * 0.5 + (rx / tz) * fov,
-          sy: h * 0.42 - (ry / tz) * fov,
-          depth: tz
-        };
-      }
-
       let lastTs = performance.now();
       function frame(now) {
-        const dt = Math.min(0.08, (now - lastTs) / 1000);
+        const dt = Math.min(0.08, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         stepInput(dt);
-
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        const fov = Math.min(w, h) * 0.85;
-        const pitchDown = Math.max(0, Math.min(Math.PI / 2, (-state.gimbalPitchDeg * Math.PI) / 180));
-        const horizonY = Math.abs(Math.cos(pitchDown)) > 0.04 ? (h * 0.42 - Math.tan(pitchDown) * fov) : -999;
-        ctx.fillStyle = "#010101";
-        ctx.fillRect(0, 0, w, h);
-
-        // Linha do horizonte real conforme inclinacao do gimbal (0° no centro, sobe ate sumir no nadir -90°)
-        if (horizonY >= -20 && horizonY <= h + 20) {
-          ctx.strokeStyle = "#332E24";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(0, horizonY);
-          ctx.lineTo(w, horizonY);
-          ctx.stroke();
-        }
-
-        // Grade 3D do terreno em wireframe leve (cobre tambem o nadir diretamente sob a aeronave em -90°)
-        const cell = 40;
-        const baseX = Math.floor(state.x / cell) * cell;
-        const baseZ = Math.floor(state.z / cell) * cell;
-        ctx.strokeStyle = "#29241B";
-        for (let gx = -8; gx <= 8; gx++) {
-          ctx.beginPath();
-          let started = false;
-          for (let gz = -6; gz <= 14; gz++) {
-            const p = projectPoint(baseX + gx * cell, 0, baseZ + gz * cell, w, h);
-            if (p) {
-              if (!started) { ctx.moveTo(p.sx, p.sy); started = true; }
-              else ctx.lineTo(p.sx, p.sy);
-            }
-          }
-          ctx.stroke();
-        }
-        for (let gz = -6; gz <= 14; gz++) {
-          ctx.beginPath();
-          let started = false;
-          for (let gx = -8; gx <= 8; gx++) {
-            const p = projectPoint(baseX + gx * cell, 0, baseZ + gz * cell, w, h);
-            if (p) {
-              if (!started) { ctx.moveTo(p.sx, p.sy); started = true; }
-              else ctx.lineTo(p.sx, p.sy);
-            }
-          }
-          ctx.stroke();
-        }
-
-        // Alvo simulado
-        const tProj = projectPoint(state.target.x, 0, state.target.z, w, h);
-        const targetDist = Math.hypot(state.target.x - state.x, state.target.z - state.z, state.alt);
-        if (tProj) {
-          ctx.strokeStyle = targetDist < 95 ? "#4ADE80" : "#F87171";
-          ctx.lineWidth = 2;
-          ctx.strokeRect(tProj.sx - 14, tProj.sy - 14, 28, 28);
-          ctx.fillStyle = ctx.strokeStyle;
-          ctx.font = "bold 11px monospace";
-          ctx.fillText("ALVO " + Math.round(targetDist) + "m", tProj.sx - 28, tProj.sy - 20);
-        }
-
-        // Reticulo central HUD
-        ctx.strokeStyle = "#C5A869";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(w * 0.5, h * 0.42, 22, 0, Math.PI * 2);
-        ctx.moveTo(w * 0.5 - 32, h * 0.42); ctx.lineTo(w * 0.5 - 12, h * 0.42);
-        ctx.moveTo(w * 0.5 + 12, h * 0.42); ctx.lineTo(w * 0.5 + 32, h * 0.42);
-        ctx.stroke();
-
-        document.getElementById("simAltVal").textContent = "ALT " + Math.round(state.alt) + " m";
-        document.getElementById("simHdgVal").textContent = "HDG " + String(Math.round(state.headingDeg)).padStart(3, "0") + "°";
-        document.getElementById("simSpdVal").textContent = "VEL " + state.speed.toFixed(1) + " m/s";
-        document.getElementById("simGimbalVal").textContent = "GIMBAL " + Math.round(state.gimbalPitchDeg) + "°";
-        document.getElementById("simLrfReadout").textContent = Math.round(targetDist) + " m";
-
+        renderScene(window.innerWidth, window.innerHeight);
+        updateHudReadouts();
         requestAnimationFrame(frame);
       }
-      requestAnimationFrame(frame);
 
+      // Sticks Virtuais circulares estilo Modo Drone Livre (multi-touch via pointerId)
+      function wireVirtualStick(padEl, isLeft) {
+        if (!padEl) return;
+        let activePid = null;
+        function updateFromPointer(ev) {
+          const rect = padEl.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const maxR = Math.max(18, rect.width * 0.36);
+          const dx = clamp((ev.clientX - cx) / maxR, -1, 1);
+          const dy = clamp((ev.clientY - cy) / maxR, -1, 1);
+          const mag = Math.hypot(dx, dy);
+          const nx = mag > 1 ? dx / mag : dx;
+          const ny = mag > 1 ? dy / mag : dy;
+          if (isLeft) {
+            touchSticks.lx = Math.abs(nx) < 0.06 ? 0 : nx;
+            touchSticks.ly = Math.abs(ny) < 0.06 ? 0 : -ny;
+          } else {
+            touchSticks.rx = Math.abs(nx) < 0.06 ? 0 : nx;
+            touchSticks.ry = Math.abs(ny) < 0.06 ? 0 : -ny;
+          }
+        }
+        function resetStick(ev) {
+          if (ev && ev.pointerId !== activePid) return;
+          activePid = null;
+          padEl.classList.remove("is-active");
+          if (isLeft) { touchSticks.lx = 0; touchSticks.ly = 0; }
+          else { touchSticks.rx = 0; touchSticks.ry = 0; }
+        }
+        padEl.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          activePid = ev.pointerId;
+          padEl.classList.add("is-active");
+          try { padEl.setPointerCapture(ev.pointerId); } catch (_) {}
+          updateFromPointer(ev);
+        });
+        padEl.addEventListener("pointermove", function (ev) {
+          if (ev.pointerId !== activePid) return;
+          ev.preventDefault();
+          updateFromPointer(ev);
+        });
+        padEl.addEventListener("pointerup", resetStick);
+        padEl.addEventListener("pointercancel", resetStick);
+      }
+
+      wireVirtualStick(document.getElementById("simStickLeft"), true);
+      wireVirtualStick(document.getElementById("simStickRight"), false);
+
+      // Arraste direto na cena 3D ajusta enquadramento Pan/Tilt do Gimbal suavemente
+      (function wireCanvasGimbalDrag() {
+        let dragPid = null;
+        let lastX = 0;
+        let lastY = 0;
+        canvas.addEventListener("pointerdown", function (ev) {
+          dragPid = ev.pointerId;
+          lastX = ev.clientX;
+          lastY = ev.clientY;
+        });
+        canvas.addEventListener("pointermove", function (ev) {
+          if (ev.pointerId !== dragPid) return;
+          const dx = ev.clientX - lastX;
+          const dy = ev.clientY - lastY;
+          lastX = ev.clientX;
+          lastY = ev.clientY;
+          state.autoFrameTimer = 0;
+          state.gimbalPanDeg = clamp(state.gimbalPanDeg + dx * 0.22, -60, 60);
+          state.gimbalPitchDeg = clamp(state.gimbalPitchDeg - dy * 0.22, -90, 0);
+        });
+        function endDrag(ev) {
+          if (ev.pointerId === dragPid) dragPid = null;
+        }
+        canvas.addEventListener("pointerup", endDrag);
+        canvas.addEventListener("pointercancel", endDrag);
+      })();
+
+      // Botoes L1 / R1 e acoes rapidas
       document.querySelectorAll("[data-cmd]").forEach(function (btn) {
         const cmd = btn.getAttribute("data-cmd");
-        btn.addEventListener("pointerdown", function (e) { e.preventDefault(); held.add(cmd); });
+        btn.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); held.add(cmd); });
         btn.addEventListener("pointerup", function () { held.delete(cmd); });
         btn.addEventListener("pointercancel", function () { held.delete(cmd); });
         btn.addEventListener("pointerleave", function () { held.delete(cmd); });
       });
 
-      window.addEventListener("keydown", function (e) { held.add(e.code); });
-      window.addEventListener("keyup", function (e) { held.delete(e.code); });
+      document.querySelectorAll("[data-sim-mission]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setupMission(btn.getAttribute("data-sim-mission"));
+        });
+      });
 
-      document.getElementById("simLrfBtn").addEventListener("click", function () {
-        lockActiveTarget();
+      document.getElementById("simGimbalModeBtn").addEventListener("click", toggleGimbalAxisMode);
+      document.getElementById("simGimbalFrameBtn").addEventListener("click", frameTargetOrCenterGimbal);
+      document.getElementById("simLrfBtn").addEventListener("click", lockActiveTarget);
+      document.getElementById("simResetBtn").addEventListener("click", function () { setupMission(state.mission); });
+      document.getElementById("simResultRetryBtn").addEventListener("click", function () { setupMission(state.mission); });
+      document.getElementById("simResultNextBtn").addEventListener("click", function () {
+        const idx = MISSION_ORDER.indexOf(state.mission);
+        const nextId = idx >= 0 && idx < MISSION_ORDER.length - 1 ? MISSION_ORDER[idx + 1] : "pass_through";
+        setupMission(nextId);
+      });
+
+      document.getElementById("simHudToggleBtn").addEventListener("click", function () {
+        state.hudClean = !state.hudClean;
+        document.body.classList.toggle("is-hud-clean", state.hudClean);
       });
 
       const invBtn = document.getElementById("simInvertPitchBtn");
       if (invBtn) {
         invBtn.addEventListener("click", function () {
           invertPitchAxis = !invertPitchAxis;
-          invBtn.textContent = invertPitchAxis ? "PITCH INV" : "PITCH NORM";
-          invBtn.classList.toggle("is-primary", invertPitchAxis);
+          invBtn.textContent = invertPitchAxis ? "INV" : "NORM";
+          invBtn.classList.toggle("is-active", invertPitchAxis);
         });
       }
 
+      window.addEventListener("keydown", function (e) {
+        held.add(e.code);
+        if (e.code === "Space") { e.preventDefault(); lockActiveTarget(); }
+        else if (e.code === "KeyG") frameTargetOrCenterGimbal();
+        else if (e.code === "KeyR") setupMission(state.mission);
+        else if (e.code === "KeyM") toggleGimbalAxisMode();
+        else if (e.code === "Digit1") setupMission("free");
+        else if (e.code === "Digit2") setupMission("pass_through");
+        else if (e.code === "Digit3") setupMission("static_target");
+        else if (e.code === "Digit4") setupMission("moving_target");
+        else if (e.code === "Digit5") setupMission("hold_aim");
+      });
+      window.addEventListener("keyup", function (e) { held.delete(e.code); });
+
       function persistCompletion() {
+        const meanPrec = state.accuracySamples.length > 0
+          ? Math.round(state.accuracySamples.reduce(function (a, b) { return a + b; }, 0) / state.accuracySamples.length)
+          : state.completionPrecisionPct;
         const log = {
           id: "sim_" + Date.now().toString(36),
           completedAt: Date.now(),
           durationSec: Math.max(1, Math.round((Date.now() - state.startedAt) / 1000)),
           maxAltM: Math.round(state.maxAlt),
           targetsLocked: state.targetsLocked,
-          score: state.targetsLocked * 100,
+          mission: state.mission,
+          precisionPct: meanPrec,
+          score: state.targetsLocked * 100 + meanPrec,
           mode: "M3E-SIM",
           _consumed: false
         };
@@ -504,6 +1707,7 @@
         }
         window.location.href = "../index.html";
       });
+
       document.getElementById("simBackLink").addEventListener("click", function (e) {
         persistCompletion();
         if (isEmbedded && window.parent && window.parent !== window) {
@@ -512,15 +1716,30 @@
         }
       });
 
+      // Boot limpo (respeita ?mission=... opcional na URL)
+      const initialMission = urlParams.get("mission");
+      setupMission(initialMission && MISSION_LABELS[initialMission] ? initialMission : "free");
+      syncGimbalModeUi();
+      requestAnimationFrame(frame);
+
       window.AzSimulator = {
         persistCompletion: persistCompletion,
         stepInput: stepInput,
         pollGamepadMode2: pollGamepadMode2,
         lockActiveTarget: lockActiveTarget,
         setGimbalPitch: function (deg) {
-          state.gimbalPitchDeg = Math.max(-90, Math.min(0, Number(deg) || 0));
+          state.gimbalPitchDeg = clamp(Number(deg) || 0, -90, 0);
           return state.gimbalPitchDeg;
         },
+        setGimbalPan: function (deg) {
+          state.gimbalPanDeg = clamp(Number(deg) || 0, -60, 60);
+          return state.gimbalPanDeg;
+        },
+        setMission: setupMission,
+        resetMission: function () { setupMission(state.mission); },
+        frameTarget: frameTargetOrCenterGimbal,
+        toggleGimbalMode: toggleGimbalAxisMode,
+        computeTargetAimMetrics: computeTargetAimMetrics,
         state: state
       };
     })();

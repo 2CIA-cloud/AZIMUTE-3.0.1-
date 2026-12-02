@@ -143,7 +143,7 @@
       });
     }
 
-    function setRpasSimFrameOpen(shouldLoadFrame) {
+    function setRpasSimFrameOpen(shouldLoadFrame, missionId) {
       const bodyEl = document.getElementById("rpasSim3dExpandableBody");
       const lblEl = document.getElementById("lblRpasSim3dToggle");
       const chevEl = document.getElementById("iconRpasSim3dChevron");
@@ -156,8 +156,11 @@
       }
       if (shouldLoadFrame && wrap && frame) {
         wrap.classList.remove("hidden");
-        const targetSrc = frame.getAttribute("data-src") || "./sim/simulador.html?embed=1";
-        if (!frame.getAttribute("src")) frame.setAttribute("src", targetSrc);
+        const baseSrc = frame.getAttribute("data-src") || "./sim/simulador.html?embed=1";
+        const targetSrc = missionId ? baseSrc + "&mission=" + encodeURIComponent(missionId) : baseSrc;
+        if (frame.getAttribute("src") !== targetSrc) {
+          frame.setAttribute("src", targetSrc);
+        }
         try { wrap.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {}
       }
     }
@@ -175,8 +178,8 @@
       if (!open && wrap) wrap.classList.add("hidden");
     };
 
-    global.azLaunchEmbeddedSim3d = function () {
-      setRpasSimFrameOpen(true);
+    global.azLaunchEmbeddedSim3d = function (missionId) {
+      setRpasSimFrameOpen(true, missionId || "");
     };
 
     global.azOpenSimulator = function (opts) {
@@ -186,7 +189,7 @@
       }
       if (typeof global.showView === "function") {
         global.showView("rpas");
-        setRpasSimFrameOpen(true);
+        setRpasSimFrameOpen(true, opts && opts.mission ? opts.mission : "");
         return;
       }
       window.location.href = "./sim/simulador.html";
@@ -197,12 +200,12 @@
       if (!badge || typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") return;
       const pads = Array.from(navigator.getGamepads() || []).filter(Boolean);
       if (pads.length > 0) {
-        const label = String(pads[0].id || "CONTROLE USB").split("(")[0].trim().slice(0, 18);
-        badge.textContent = "USB MODO 2: " + label.toUpperCase();
+        const label = String(pads[0].id || "GAMEPAD").split("(")[0].trim().slice(0, 18);
+        badge.textContent = "BT/USB: " + label.toUpperCase();
         badge.style.color = "#4ADE80";
         badge.style.borderColor = "#4ADE80";
       } else {
-        badge.textContent = "USB MODO 2 PRONTO";
+        badge.textContent = "BT / USB / TOQUE";
         badge.style.color = "#C5A869";
         badge.style.borderColor = "rgba(197, 168, 105, 0.4)";
       }
