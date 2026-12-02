@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.graphics.Rect;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -16,8 +20,10 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -27,15 +33,26 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.barcode.BarcodeScanner;
+import com.google.mlkit.vision.barcode.BarcodeScanning;
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(
     name = "AzimuteNative",
@@ -52,6 +69,9 @@ public class AzimuteNativePlugin extends Plugin {
     private PluginCall pendingTtsCall;
     private SpeechRecognizer nativeSpeechRecognizer;
     private volatile boolean nativeSpeechActive = false;
+    private final ExecutorService mlOcrExec = Executors.newSingleThreadExecutor();
+    private volatile TextRecognizer mlTextRecognizer;
+    private volatile BarcodeScanner mlBarcodeScanner;
 
     @Override
     protected void handleOnDestroy() {
@@ -62,6 +82,17 @@ public class AzimuteNativePlugin extends Plugin {
                 nativeTts = null;
                 nativeTtsReady = false;
             }
+        } catch (Throwable ignored) {}
+        try {
+            if (mlTextRecognizer != null) {
+                mlTextRecognizer.close();
+                mlTextRecognizer = null;
+            }
+            if (mlBarcodeScanner != null) {
+                mlBarcodeScanner.close();
+                mlBarcodeScanner = null;
+            }
+            mlOcrExec.shutdownNow();
         } catch (Throwable ignored) {}
         destroyNativeSpeechOnUi();
         super.handleOnDestroy();
@@ -541,6 +572,277 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     private final ExecutorService urlProbeExec = Executors.newCachedThreadPool();
+
+    private static final class MlLineRec {
+        final String text;
+        final int left;
+        final int top;
+        final int right;
+        final int bottom;
+        final int width;
+        final int height;
+        final double confidence;
+
+        MlLineRec(String text, int left, int top, int right, int bottom, double confidence) {
+            this.text = text;
+            this.left = left;
+            this.top = top;
+            this.right = right;
+            this.bottom = bottom;
+            this.width = Math.max(0, right - left);
+            this.height = Math.max(0, bottom - top);
+            this.confidence = confidence;
+        }
+    }
+
+    private static final class MlPassRes {
+        final int rotationDeg;
+        final int imgW;
+        final int imgH;
+        final List<MlLineRec> lines;
+        final String fullText;
+        final int alnumCount;
+        final double avgConfidence;
+        final double score;
+
+        MlPassRes(int rotationDeg, int imgW, int imgH, List<MlLineRec> lines, String fullText, int alnumCount, double avgConfidence) {
+            this.rotationDeg = rotationDeg;
+            this.imgW = imgW;
+            this.imgH = imgH;
+            this.lines = lines;
+            this.fullText = fullText;
+            this.alnumCount = alnumCount;
+            this.avgConfidence = avgConfidence;
+            this.score = alnumCount * (0.5 + avgConfidence);
+        }
+    }
+
+    private synchronized TextRecognizer getOrCreateTextRecognizer() {
+        if (mlTextRecognizer == null) {
+            mlTextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        }
+        return mlTextRecognizer;
+    }
+
+    private synchronized BarcodeScanner getOrCreateBarcodeScanner() {
+        if (mlBarcodeScanner == null) {
+            mlBarcodeScanner = BarcodeScanning.getClient();
+        }
+        return mlBarcodeScanner;
+    }
+
+    private MlPassRes runMlKitTextPass(Bitmap bmp, int rotDeg, TextRecognizer recognizer) throws Exception {
+        Text result = Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)), 8, TimeUnit.SECONDS);
+        List<MlLineRec> rawLines = new ArrayList<>();
+        double confSum = 0.0;
+        int confCount = 0;
+
+        for (Text.TextBlock block : result.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                String lt = line.getText();
+                if (lt == null || lt.trim().isEmpty()) continue;
+                Rect box = line.getBoundingBox();
+                int l = box != null ? box.left : 0;
+                int t = box != null ? box.top : 0;
+                int r = box != null ? box.right : l;
+                int b = box != null ? box.bottom : t;
+
+                double lineConf = -1.0;
+                float directConf = line.getConfidence();
+                if (directConf >= 0f && directConf <= 1f) {
+                    lineConf = directConf;
+                } else {
+                    double elSum = 0.0;
+                    int elCnt = 0;
+                    for (Text.Element el : line.getElements()) {
+                        float ec = el.getConfidence();
+                        if (ec >= 0f && ec <= 1f) {
+                            elSum += ec;
+                            elCnt++;
+                        }
+                    }
+                    if (elCnt > 0) lineConf = elSum / elCnt;
+                }
+                if (lineConf >= 0.0) {
+                    confSum += lineConf;
+                    confCount++;
+                }
+                rawLines.add(new MlLineRec(lt.trim(), l, t, r, b, lineConf >= 0.0 ? lineConf : 0.85));
+            }
+        }
+
+        Collections.sort(rawLines, (a, b) -> {
+            int c = Integer.compare(a.top, b.top);
+            return c != 0 ? c : Integer.compare(a.left, b.left);
+        });
+
+        List<List<MlLineRec>> rows = new ArrayList<>();
+        List<Integer> rowTops = new ArrayList<>();
+        List<Integer> rowHeights = new ArrayList<>();
+        for (MlLineRec rec : rawLines) {
+            boolean placed = false;
+            for (int i = rows.size() - 1; i >= 0; i--) {
+                int rTop = rowTops.get(i);
+                int rH = rowHeights.get(i);
+                int tol = Math.max(10, (int) (Math.max(12, Math.min(rH, rec.height)) * 0.55));
+                if (Math.abs(rec.top - rTop) <= tol) {
+                    rows.get(i).add(rec);
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) {
+                List<MlLineRec> nr = new ArrayList<>();
+                nr.add(rec);
+                rows.add(nr);
+                rowTops.add(rec.top);
+                rowHeights.add(Math.max(12, rec.height));
+            }
+        }
+
+        List<MlLineRec> ordered = new ArrayList<>(rawLines.size());
+        StringBuilder sb = new StringBuilder();
+        for (List<MlLineRec> row : rows) {
+            Collections.sort(row, (a, b) -> Integer.compare(a.left, b.left));
+            for (MlLineRec rec : row) {
+                ordered.add(rec);
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(rec.text);
+            }
+        }
+
+        String joined = sb.toString();
+        int alnum = 0;
+        for (int i = 0; i < joined.length(); i++) {
+            if (Character.isLetterOrDigit(joined.charAt(i))) alnum++;
+        }
+        double avgConf = confCount > 0 ? (confSum / confCount) : (alnum > 0 ? 0.85 : 0.0);
+        return new MlPassRes(rotDeg, bmp.getWidth(), bmp.getHeight(), ordered, joined, alnum, avgConf);
+    }
+
+    @PluginMethod
+    public void recognizeDocumentText(PluginCall call) {
+        final String rawB64 = call.getString("imageBase64", "").trim();
+        final boolean tryRotations = call.getBoolean("tryRotations", true);
+        if (rawB64.isEmpty()) {
+            JSObject bad = new JSObject();
+            bad.put("ok", false);
+            bad.put("reason", "empty_image");
+            call.resolve(bad);
+            return;
+        }
+        mlOcrExec.execute(() -> {
+            Bitmap baseBmp = null;
+            Bitmap workBmp = null;
+            Bitmap bestRotBmp = null;
+            try {
+                int comma = rawB64.indexOf(',');
+                String cleanB64 = (comma >= 0 && rawB64.startsWith("data:")) ? rawB64.substring(comma + 1) : rawB64;
+                byte[] bytes = Base64.decode(cleanB64, Base64.DEFAULT);
+                baseBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (baseBmp == null) {
+                    JSObject bad = new JSObject();
+                    bad.put("ok", false);
+                    bad.put("reason", "decode_failed");
+                    call.resolve(bad);
+                    return;
+                }
+                int bw = baseBmp.getWidth();
+                int bh = baseBmp.getHeight();
+                int maxDim = Math.max(bw, bh);
+                if (maxDim > 1600) {
+                    float sc = 1600f / maxDim;
+                    workBmp = Bitmap.createScaledBitmap(baseBmp, Math.max(32, Math.round(bw * sc)), Math.max(32, Math.round(bh * sc)), true);
+                    if (workBmp != baseBmp) {
+                        baseBmp.recycle();
+                        baseBmp = null;
+                    }
+                } else {
+                    workBmp = baseBmp;
+                    baseBmp = null;
+                }
+
+                TextRecognizer tr = getOrCreateTextRecognizer();
+                MlPassRes best = runMlKitTextPass(workBmp, 0, tr);
+                if (tryRotations && best.alnumCount < 14) {
+                    int[] rots = new int[] { 90, 270, 180 };
+                    for (int rot : rots) {
+                        Matrix mat = new Matrix();
+                        mat.postRotate(rot);
+                        Bitmap rotBmp = Bitmap.createBitmap(workBmp, 0, 0, workBmp.getWidth(), workBmp.getHeight(), mat, true);
+                        try {
+                            MlPassRes candidate = runMlKitTextPass(rotBmp, rot, tr);
+                            if (candidate.score > best.score + 2.0) {
+                                best = candidate;
+                                if (bestRotBmp != null && bestRotBmp != workBmp) bestRotBmp.recycle();
+                                bestRotBmp = rotBmp;
+                                rotBmp = null;
+                                if (best.alnumCount >= 45) break;
+                            }
+                        } finally {
+                            if (rotBmp != null && rotBmp != workBmp) rotBmp.recycle();
+                        }
+                    }
+                }
+
+                JSArray barcodeArr = new JSArray();
+                try {
+                    Bitmap bcTarget = bestRotBmp != null ? bestRotBmp : workBmp;
+                    BarcodeScanner bs = getOrCreateBarcodeScanner();
+                    List<Barcode> codes = Tasks.await(bs.process(InputImage.fromBitmap(bcTarget, 0)), 4, TimeUnit.SECONDS);
+                    if (codes != null) {
+                        for (Barcode code : codes) {
+                            String rv = code.getRawValue();
+                            if (rv != null && !rv.trim().isEmpty()) {
+                                barcodeArr.put(rv.trim());
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+
+                JSArray linesArr = new JSArray();
+                for (MlLineRec rec : best.lines) {
+                    JSObject lo = new JSObject();
+                    lo.put("text", rec.text);
+                    lo.put("left", rec.left);
+                    lo.put("top", rec.top);
+                    lo.put("right", rec.right);
+                    lo.put("bottom", rec.bottom);
+                    lo.put("width", rec.width);
+                    lo.put("height", rec.height);
+                    lo.put("confidence", Math.round(rec.confidence * 1000.0) / 1000.0);
+                    linesArr.put(lo);
+                }
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("engine", "mlkit_offline");
+                ret.put("rotationDeg", best.rotationDeg);
+                ret.put("imgW", best.imgW);
+                ret.put("imgH", best.imgH);
+                ret.put("text", best.fullText);
+                ret.put("lines", linesArr);
+                ret.put("barcodes", barcodeArr);
+                ret.put("avgConfidence", Math.round(best.avgConfidence * 1000.0) / 1000.0);
+                call.resolve(ret);
+            } catch (Throwable ex) {
+                JSObject err = new JSObject();
+                err.put("ok", false);
+                err.put("reason", ex.getMessage() != null ? ex.getMessage() : "mlkit_error");
+                call.resolve(err);
+            } finally {
+                if (bestRotBmp != null && bestRotBmp != workBmp) {
+                    try { bestRotBmp.recycle(); } catch (Throwable ignored) {}
+                }
+                if (workBmp != null) {
+                    try { workBmp.recycle(); } catch (Throwable ignored) {}
+                }
+                if (baseBmp != null) {
+                    try { baseBmp.recycle(); } catch (Throwable ignored) {}
+                }
+            }
+        });
+    }
 
     @PluginMethod
     public void openExternalUrl(PluginCall call) {

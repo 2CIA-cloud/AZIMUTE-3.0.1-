@@ -123,6 +123,14 @@ jobs:
             gradle = gradle.replace(/(release\s*\{)/, "$1\n            if (project.findProperty(\"az.signing.store.file\")) { signingConfig signingConfigs.release }");
             fs.writeFileSync(gPath, gradle);
           }
+          let gradleDeps = fs.readFileSync(gPath, "utf8");
+          if (!gradleDeps.includes("com.google.mlkit:text-recognition")) {
+            gradleDeps = gradleDeps.replace(
+              /dependencies\s*\{/,
+              "dependencies {\n    implementation \x27com.google.mlkit:text-recognition:16.0.1\x27\n    implementation \x27com.google.mlkit:barcode-scanning:17.3.0\x27"
+            );
+            fs.writeFileSync(gPath, gradleDeps);
+          }
           '
 
       - name: Build Android APK (Signed Release if Keystore Secret Set, else Debug Sideload)

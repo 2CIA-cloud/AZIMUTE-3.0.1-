@@ -1,4 +1,4 @@
-/* AZIMUTE — Leitor Operacional por Foto Offline (Documentos, Placa, IMEI Luhn, Chassi VIN, Certeza % e Histórico Geo) */
+/* AZIMUTE — Scanner Tático (Digitalizador Operacional Offline: CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi VIN) */
 (function initAzPhotoNumbersExtractor(global) {
   "use strict";
 
@@ -200,6 +200,48 @@
               list.push({
                 label: ch,
                 isDigit: cIdx < 10,
+                aspect: bw / bh,
+                feat: computeGlyphFeatures(resizeBinaryBox(crop, bw, bh))
+              });
+            }
+          }
+        }
+        // Inclui minusculas basicas nos 3 primeiros estilos para nao confundir nomes mistos (Carlos, Maria) com digitos
+        const lowerSet = "abcdefghijklmnopqrstuvwxyz";
+        for (let f = 0; f < Math.min(3, fonts.length); f++) {
+          for (let cIdx = 0; cIdx < lowerSet.length; cIdx++) {
+            const lc = lowerSet[cIdx];
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, 48, 48);
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = fonts[f];
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(lc, 24, 25);
+            const id = ctx.getImageData(0, 0, 48, 48).data;
+            let minX = 48, minY = 48, maxX = -1, maxY = -1;
+            for (let y = 0; y < 48; y++) {
+              for (let x = 0; x < 48; x++) {
+                if (id[(y * 48 + x) * 4] > 110) {
+                  if (x < minX) minX = x;
+                  if (x > maxX) maxX = x;
+                  if (y < minY) minY = y;
+                  if (y > maxY) maxY = y;
+                }
+              }
+            }
+            if (maxX > minX && maxY > minY) {
+              const bw = maxX - minX + 1;
+              const bh = maxY - minY + 1;
+              const crop = new Uint8Array(bw * bh);
+              for (let y = 0; y < bh; y++) {
+                for (let x = 0; x < bw; x++) {
+                  crop[y * bw + x] = id[((minY + y) * 48 + (minX + x)) * 4] > 110 ? 1 : 0;
+                }
+              }
+              list.push({
+                label: lc.toUpperCase(),
+                isDigit: false,
                 aspect: bw / bh,
                 feat: computeGlyphFeatures(resizeBinaryBox(crop, bw, bh))
               });
@@ -735,6 +777,29 @@
     return true;
   }
 
+  // Portaria DENATRAN nº 185/2006 (Módulo 11 + ajuste dsc = 2 para CNH 11 dígitos)
+  function isValidCnh(digits) {
+    const s = String(digits || "").replace(/\D/g, "");
+    if (s.length !== 11 || /^(\d)\1{10}$/.test(s)) return false;
+    let sum1 = 0;
+    for (let i = 0; i < 9; i++) sum1 += Number(s[i]) * (9 - i);
+    let dv1 = sum1 % 11;
+    let dsc = 0;
+    if (dv1 >= 10) {
+      dv1 = 0;
+      dsc = 2;
+    }
+    if (dv1 !== Number(s[9])) return false;
+
+    let sum2 = 0;
+    for (let i = 0; i < 9; i++) sum2 += Number(s[i]) * (i + 1);
+    const x = sum2 % 11;
+    let dv2 = x >= 10 ? 0 : x - dsc;
+    if (dv2 < 0) dv2 += 11;
+    if (dv2 > 9) dv2 = 0;
+    return dv2 === Number(s[10]);
+  }
+
   const VIN_TRANS = {
     A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
     J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
@@ -913,18 +978,85 @@
     return null;
   }
 
+  function normFold(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase();
+  }
+
+  function looksLikeBrCell(digits) {
+    return /^[1-9]{2}9\d{8}$/.test(String(digits || ""));
+  }
+
+  function stripAfterFoldLabel(origText, foldLabelRe) {
+    const src = String(origText || "");
+    const rawFold = src.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+    const m = rawFold.match(foldLabelRe);
+    if (!m) return "";
+    const endIdx = (m.index || 0) + m[0].length;
+    return src.slice(endIdx).trim();
+  }
+
+  function cleanPersonNameValue(rawVal) {
+    let s = String(rawVal || "")
+      .replace(/\s*\/\s*(?:NAME|FIRST\s+NAME|SURNAME|FILIATION|MOTHER|FATHER|NOMBRE).*$/i, "")
+      .replace(/^[\d:.\-\s|/]+|[\d:.\-\s|/]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!s || s.length < 3 || /\d/.test(s)) return "";
+    const uf = normFold(s);
+    if (/^(?:\d+\s*(?:E|AND)?\s*\d*\s+)?(?:NOME(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?|FILIACAO|MAE|PAI|GENITORA?)$/.test(uf)) {
+      return "";
+    }
+    if (/(?:^|\b)(FILIAC[A-Z]*|ASSINAT[A-Z]*|DOC\.?\s*IDENT[A-Z]*|IDENTIDAD[A-Z]*|CPF|REGISTR[A-Z]*|VALID[A-Z]*|CATEG[A-Z]*|NASC[A-Z]*|PERMISS[A-Z]*|HABILIT[A-Z]*|OBSERV[A-Z]*|REPUBLICA|MINISTERIO|SENATRAN|DETRAN|TRANSPORTES|CARTEIRA|PROIBIDO|NAME|SURNAME|FILIATION)(?:\b|$)/.test(uf)) {
+      return "";
+    }
+    return /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}/i.test(s) ? s : "";
+  }
+
   function parseOperationalDocument(rawTextOrLines, rawNumbers, barcodeValues) {
-    const linesArr = Array.isArray(rawTextOrLines)
-      ? rawTextOrLines.map(function (l) { return typeof l === "string" ? l : (l && l.text ? l.text : ""); })
+    const rawLineList = Array.isArray(rawTextOrLines)
+      ? rawTextOrLines
       : String(rawTextOrLines || "").split(/\r?\n/);
-    const fullText = linesArr.join("\n").toUpperCase();
+
+    const lineObjs = [];
+    rawLineList.forEach(function (item, idx) {
+      const txt = String(typeof item === "string" ? item : (item && item.text ? item.text : "")).trim();
+      if (!txt) return;
+      const hasBox = Boolean(item && typeof item === "object" && Number.isFinite(item.left) && Number.isFinite(item.top));
+      lineObjs.push({
+        idx: lineObjs.length,
+        origIdx: idx,
+        text: txt,
+        fold: normFold(txt),
+        left: hasBox ? Number(item.left) : 0,
+        top: hasBox ? Number(item.top) : (idx * 24),
+        width: hasBox ? Math.max(20, Number(item.width || 120)) : 320,
+        height: hasBox ? Math.max(12, Number(item.height || 18)) : 18,
+        right: hasBox ? Number(item.right != null ? item.right : (Number(item.left) + Number(item.width || 120))) : 320,
+        bottom: hasBox ? Number(item.bottom != null ? item.bottom : (Number(item.top) + Number(item.height || 18))) : (idx * 24 + 18),
+        hasBox: hasBox
+      });
+    });
+
+    const linesArr = lineObjs.map(function (o) { return o.text.toUpperCase(); });
+    const fullFold = lineObjs.map(function (o) { return o.fold; }).join("\n");
     const cards = [];
     const seenKeys = new Set();
+    const claimedDigits = new Set();
+
+    const claimDigits = function (valStr) {
+      const d = String(valStr || "").replace(/\D/g, "");
+      if (d.length >= 5) claimedDigits.add(d);
+    };
 
     const pushCard = function (type, label, value, badge, okFlag, extraMeta) {
       const cleanVal = String(value || "").trim();
       if (!cleanVal) return;
-      const key = type + "::" + cleanVal;
+      const key = type + "::" + normFold(cleanVal);
       if (seenKeys.has(key)) return;
       seenKeys.add(key);
       cards.push({
@@ -937,28 +1069,94 @@
       });
     };
 
-    // 1. IMEI (15 digitos + validacao Luhn)
-    const numCandidates = new Set(Array.isArray(rawNumbers) ? rawNumbers.map(function (x) { return x.digits; }) : []);
-    (fullText.replace(/[^A-Z0-9]/g, " ").match(/\d{14,16}/g) || []).forEach(function (d) { numCandidates.add(d); });
+    const hasCnhContext = /\b(?:CNH|HABILITACAO|SENATRAN|DETRAN|PERMISSAO|CAT\.?\s*HAB|N\.?\s*REGISTRO|VAL\.?|FILIACAO)\b/.test(fullFold);
+    const hasDocContext = hasCnhContext || /\b(?:CPF|RG|IDENTIDADE|REGISTRO\s+GERAL|SSP|PCMG|IFP|SDS|FILIACAO|MAE|PAI|NASCIMENTO)\b/.test(fullFold);
+
+    const findBelowOrNextLines = function (anchorObj, maxLines) {
+      const out = [];
+      if (!anchorObj) return out;
+      if (anchorObj.hasBox) {
+        const lh = Math.max(12, anchorObj.height);
+        const candidates = lineObjs.filter(function (c) {
+          if (c.idx === anchorObj.idx) return false;
+          const dy = c.top - anchorObj.top;
+          if (dy > 2 && dy <= lh * 4.2) {
+            const horizOverlap = Math.min(anchorObj.right + lh * 3.5, c.right) - Math.max(anchorObj.left - lh * 1.5, c.left);
+            const leftNear = Math.abs(c.left - anchorObj.left) <= Math.max(anchorObj.width * 1.15, lh * 5.5);
+            return horizOverlap > 0 || leftNear;
+          }
+          return false;
+        }).sort(function (a, b) { return a.top - b.top; });
+        for (let k = 0; k < Math.min(maxLines || 2, candidates.length); k++) {
+          out.push(candidates[k]);
+        }
+        if (out.length > 0) return out;
+      }
+      for (let step = 1; step <= (maxLines || 2); step++) {
+        if (anchorObj.idx + step < lineObjs.length) out.push(lineObjs[anchorObj.idx + step]);
+      }
+      return out;
+    };
+
+    const findInlineOrNext = function (labelRegexFold, extractor) {
+      for (let i = 0; i < lineObjs.length; i++) {
+        const o = lineObjs[i];
+        const m = o.fold.match(labelRegexFold);
+        if (!m) continue;
+        const afterFold = (m[1] || o.fold.slice((m.index || 0) + m[0].length)).trim();
+        const sameTry = extractor(afterFold, o.text, o);
+        if (sameTry) return { value: sameTry, anchor: o, nextObjs: findBelowOrNextLines(o, 2) };
+        const below = findBelowOrNextLines(o, 2);
+        for (let b = 0; b < below.length; b++) {
+          const bTry = extractor(below[b].fold, below[b].text, below[b]);
+          if (bTry) return { value: bTry, anchor: o, matchedObj: below[b], nextObjs: findBelowOrNextLines(below[b], 1) };
+        }
+        if (i + 1 < lineObjs.length) {
+          const seqTry = extractor(lineObjs[i + 1].fold, lineObjs[i + 1].text, lineObjs[i + 1]);
+          if (seqTry) return { value: seqTry, anchor: o, matchedObj: lineObjs[i + 1], nextObjs: lineObjs[i + 2] ? [lineObjs[i + 2]] : [] };
+        }
+      }
+      return null;
+    };
+
+    // ==================== 1. IMEI (15 digitos contiguo ou agrupado com tracos/espacos/barras + Luhn) ====================
+    const numCandidates = new Set(Array.isArray(rawNumbers) ? rawNumbers.map(function (x) { return String(x.digits || ""); }) : []);
+    const imeiLabelHits = new Set();
+    lineObjs.forEach(function (o, idx) {
+      const hasImeiCue = /\bIMEI(?:\s*[12])?\b/.test(o.fold) || (idx > 0 && /\bIMEI(?:\s*[12])?\b/.test(lineObjs[idx - 1].fold));
+      const grouped = o.fold.match(/\b\d{2,15}(?:[\s./-]+\d{1,6}){0,5}\b/g) || [];
+      grouped.forEach(function (tok) {
+        let dg = tok.replace(/\D/g, "");
+        if (dg.length === 17 && /\/\d{2}$/.test(tok.trim())) dg = dg.slice(0, 15);
+        if (dg.length === 15) {
+          numCandidates.add(dg);
+          if (hasImeiCue) imeiLabelHits.add(dg);
+        } else if (dg.length === 14 && hasImeiCue) {
+          numCandidates.add(dg);
+          imeiLabelHits.add(dg);
+        }
+      });
+    });
+    (fullFold.replace(/[^A-Z0-9]/g, " ").match(/\d{14,16}/g) || []).forEach(function (d) { numCandidates.add(d); });
     (Array.isArray(barcodeValues) ? barcodeValues : []).forEach(function (b) {
       const m = String(b || "").match(/\d{4,17}/g) || [];
       m.forEach(function (n) { numCandidates.add(n); });
     });
 
+    let imeiIdx = 0;
     numCandidates.forEach(function (d) {
       if (d.length === 15) {
         const luhnOk = isValidLuhnImei(d);
-        pushCard(
-          "imei",
-          "IMEI (15 digitos)",
-          d,
-          luhnOk ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE",
-          luhnOk
-        );
+        if (luhnOk || imeiLabelHits.has(d)) {
+          imeiIdx++;
+          const slotLabel = imeiLabelHits.size > 1 ? ("IMEI " + imeiIdx) : "IMEI (15 digitos)";
+          pushCard("imei", slotLabel, d, luhnOk ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE", luhnOk);
+          claimDigits(d);
+        }
       }
     });
 
-    // 2. Chassi VIN (17 caracteres com reconstrucao de ambiguos / rasurados)
+    // ==================== 2. CHASSI VIN (17c) & PLACA VEICULAR ====================
     const vinTokens = new Set();
     linesArr.forEach(function (ln) {
       const cleaned = ln.replace(/[^A-Z0-9?*\s-]/g, " ").trim();
@@ -968,7 +1166,6 @@
           vinTokens.add(compact);
         }
       });
-      // Tenta janela junta caso chassi esteja separado por espacos curtos
       const joined = cleaned.replace(/[^A-Z0-9?*]/g, "");
       if (joined.length >= 17 && joined.length <= 24) {
         const mVin = joined.match(/[A-Z0-9?*]{17}/);
@@ -988,10 +1185,10 @@
           rec.checkDigitValid,
           rec
         );
+        claimDigits(rec.vin);
       }
     });
 
-    // 3. Placa Veicular (Mercosul e Antiga)
     linesArr.forEach(function (ln) {
       const parts = ln.replace(/[^A-Z0-9-]/g, " ").trim().split(/\s+/);
       for (let i = 0; i < parts.length; i++) {
@@ -1005,85 +1202,247 @@
       }
     });
 
-    // 4. CPF (validacao mod-11)
-    const cpfMatches = fullText.match(/\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/g) || [];
-    numCandidates.forEach(function (d) { if (d.length === 11) cpfMatches.push(d); });
-    cpfMatches.forEach(function (rawC) {
+    // ==================== 3. CPF vs CNH (ambos tem 11 digitos!) ====================
+    const cnhFound = findInlineOrNext(/\b(?:(?:\d+\s+)?N[°º.]?\s*REGISTRO|REGISTRO(?:\s+CNH)?|CNH)\b(?![\s\w]*GERAL)/, function (foldTxt) {
+      const m = foldTxt.match(/\b(\d{9,11})\b/);
+      return m ? m[1] : "";
+    });
+    if (cnhFound && cnhFound.value) {
+      const cnhD = cnhFound.value;
+      const cnhMathOk = cnhD.length === 11 ? isValidCnh(cnhD) : null;
+      pushCard("cnh_reg", "CNH (Registro)", cnhD, cnhMathOk ? "CNH VALIDA (MOD-11)" : "CNH REGISTRO", cnhMathOk === false ? null : true);
+      claimDigits(cnhD);
+    }
+
+    const dottedCpfs = fullFold.match(/\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]\d{2}\b/g) || [];
+    dottedCpfs.forEach(function (rawC) {
       const d = rawC.replace(/\D/g, "");
-      if (d.length === 11 && isValidCpf(d)) {
+      if (d.length === 11 && isValidCpf(d) && !claimedDigits.has(d)) {
         const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
         pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
+        claimDigits(d);
+      }
+    });
+    const cpfLabeled = findInlineOrNext(/\bCPF\b(?:\s*\/\s*CNPJ)?/, function (foldTxt) {
+      const m = foldTxt.match(/\b(\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}|\d{11})\b/);
+      return m ? m[1].replace(/\D/g, "") : "";
+    });
+    if (cpfLabeled && cpfLabeled.value && cpfLabeled.value.length === 11 && !claimedDigits.has(cpfLabeled.value)) {
+      const d = cpfLabeled.value;
+      const ok = isValidCpf(d);
+      const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
+      pushCard("cpf", "CPF", fmt, ok ? "CPF VALIDO" : "CPF (REVISAR)", ok, { digits: d });
+      claimDigits(d);
+    }
+    numCandidates.forEach(function (d) {
+      if (d.length !== 11 || claimedDigits.has(d)) return;
+      const cpfOk = isValidCpf(d);
+      const cnhOk = isValidCnh(d);
+      const isCell = looksLikeBrCell(d);
+      if (cpfOk && !isCell) {
+        const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
+        pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
+        claimDigits(d);
+      } else if (cnhOk && !cpfOk && (hasCnhContext || !isCell)) {
+        pushCard("cnh_reg", "CNH (Registro)", d, "CNH VALIDA (MOD-11)", true);
+        claimDigits(d);
       }
     });
 
-    // 5. Campos CNH / Identidade Civil por rotulo e formato
-    const grabAfterLabel = function (regex) {
-      for (let i = 0; i < linesArr.length; i++) {
-        const ln = linesArr[i].trim();
-        const m = ln.match(regex);
-        if (m) {
-          const rest = m[1] ? m[1].trim() : (linesArr[i + 1] ? linesArr[i + 1].trim() : "");
-          if (rest && rest.length >= 2) return rest;
+    // ==================== 4. RG / DOCUMENTO DE IDENTIDADE ====================
+    const extractRgParts = function (rawTextSeg, hasExplicitLabel) {
+      const cleaned = normFold(rawTextSeg)
+        .replace(/^(?:(?:\d+[A-Z]?\s+)?DOC\.?\s*IDENTIDADE|IDENTIDADE|CARTEIRA\s+DE\s+IDENTIDADE|REGISTRO\s+GERAL|ORGAO\s*EMISSOR|ORG\.?\s*EMISSOR|EMISSOR|UF|RG)\b[\s:/-]*/g, "")
+        .trim();
+      if (/^\d{3}\.\d{3}\.\d{3}-\d{2}/.test(cleaned)) return null;
+      const mgMatch = cleaned.match(/\b(M[G][-\s]?\d{1,2}[.\s]?\d{3}[.\s]?\d{3}(?:[-\s]?[0-9X])?)\b/);
+      if (mgMatch) {
+        const num = mgMatch[1].replace(/\s+/g, "").toUpperCase();
+        const tail = cleaned.slice((mgMatch.index || 0) + mgMatch[1].length).trim();
+        const org = tail.match(/^((?:SSP|PCMG|PC|IFP|SDS|SESP|DETRAN|IGP|IIRGD|DGPC|DIC|[A-Z]{2})(?:\s+[A-Z]{2})?)\b/);
+        return { value: num, issuer: org ? org[1] : "" };
+      }
+      const stdMatch = cleaned.match(/^((?:[A-Z]{1,3}[-\s]?)?\d{1,3}(?:[.\s-]?\d{3}){1,3}(?:[-\s]?[0-9X])?|\d{6,10}[0-9X]?)\b(?:\s+([A-Z]{2,6}(?:\s+[A-Z]{2})?))?/);
+      if (stdMatch && stdMatch[1]) {
+        const val = stdMatch[1].replace(/\s+/g, "");
+        const dOnly = val.replace(/\D/g, "");
+        if (dOnly.length >= 5 && dOnly.length <= 10 && !claimedDigits.has(dOnly)) {
+          if (hasExplicitLabel || /[.\-]/.test(val)) {
+            return { value: val, issuer: (stdMatch[2] || "").trim() };
+          }
+        }
+      }
+      return null;
+    };
+
+    const rgLabeled = findInlineOrNext(/\b(?:RG|DOC\.?\s*IDENTIDADE|IDENTIDADE|REGISTRO\s+GERAL)\b/, function (foldTxt, rawTxt) {
+      if (/^\s*(?:\/\s*ORG|EMISSOR|UF\s*$)/.test(foldTxt)) return "";
+      const p = extractRgParts(rawTxt, true) || extractRgParts(foldTxt, true);
+      return p ? (p.value + (p.issuer ? "||" + p.issuer : "")) : "";
+    });
+    if (rgLabeled && rgLabeled.value) {
+      const parts = rgLabeled.value.split("||");
+      pushCard("rg", "RG", parts[0], parts[1] ? ("RG • " + parts[1]) : "DOCUMENTO", true);
+      claimDigits(parts[0]);
+    } else {
+      for (let i = 0; i < lineObjs.length; i++) {
+        const p = extractRgParts(lineObjs[i].fold, false);
+        if (p && (hasDocContext || /^MG|[.-]/.test(p.value))) {
+          pushCard("rg", "RG", p.value, p.issuer ? ("RG • " + p.issuer) : "DOCUMENTO RG", true);
+          claimDigits(p.value);
+          break;
+        }
+      }
+    }
+
+    // ==================== 5. NOME, NOME DA MAE E NOME DO PAI (COPIAVEIS SEPARADAMENTE) ====================
+    let nomeFound = "";
+    for (let i = 0; i < lineObjs.length; i++) {
+      const o = lineObjs[i];
+      if (!/\bNOME\b/.test(o.fold) || /\bNOME\s+D[OA]\s+(?:MAE|PAI)\b/.test(o.fold)) continue;
+      const inlineTail = stripAfterFoldLabel(o.text, /^.*?\bNOME(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?(?:\s*\/\s*NAME(?:\s+AND\s+SURNAME)?)?\s*[:\-]?\s*/);
+      let cand = cleanPersonNameValue(inlineTail);
+      let curAnchor = o;
+      if (!cand) {
+        const below = findBelowOrNextLines(o, 2);
+        for (let b = 0; b < below.length; b++) {
+          cand = cleanPersonNameValue(below[b].text);
+          if (cand) { curAnchor = below[b]; break; }
+        }
+      }
+      if (cand) {
+        const contList = findBelowOrNextLines(curAnchor, 1);
+        const gapToCont = contList[0] ? (contList[0].top - curAnchor.bottom) : 999;
+        if (contList[0] && gapToCont <= Math.max(10, curAnchor.height * 0.85) && contList[0].text === contList[0].text.toUpperCase()) {
+          const cont = cleanPersonNameValue(contList[0].text);
+          if (cont && cont.split(/\s+/).length <= 3 && !/\b(MAE|PAI|FILIAC|CPF|NASC)\b/.test(normFold(cont))) {
+            cand = cand + " " + cont;
+          }
+        }
+        nomeFound = cand;
+        break;
+      }
+    }
+    if (nomeFound) {
+      pushCard("nome", "Nome", nomeFound, "IDENTIFICACAO", null);
+    }
+
+    const grabParentExplicit = function (reLabel, siblingStopRe) {
+      for (let i = 0; i < lineObjs.length; i++) {
+        const o = lineObjs[i];
+        if (!reLabel.test(o.fold)) continue;
+        let tail = stripAfterFoldLabel(o.text, new RegExp("^.*?" + reLabel.source + "(?:\\s*\\/\\s*(?:MOTHER|FATHER))?\\s*[:\\-]?\\s*"));
+        if (siblingStopRe) tail = tail.replace(siblingStopRe, "");
+        const inlineCand = cleanPersonNameValue(tail);
+        if (inlineCand) return inlineCand;
+        const below = findBelowOrNextLines(o, 2);
+        for (let b = 0; b < below.length; b++) {
+          let bTxt = below[b].text;
+          if (siblingStopRe) bTxt = bTxt.replace(siblingStopRe, "");
+          const bCand = cleanPersonNameValue(bTxt);
+          if (bCand) return bCand;
         }
       }
       return "";
     };
+    const maeFound = grabParentExplicit(/\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b.*$/i);
+    const paiFound = grabParentExplicit(/\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b.*$/i);
 
-    const nomeVal = grabAfterLabel(/\bNOME(?:\s+COMPLETO)?\s*[:\-]?\s*(.*)$/i);
-    if (nomeVal && !/FILIAC|ASSINAT|PAI|MAE/.test(nomeVal)) {
-      pushCard("nome", "Nome", nomeVal, "IDENTIFICACAO", null);
-    }
+    if (maeFound) pushCard("nome_mae", "Nome da Mãe", maeFound, "MAE / FILIACAO", null);
+    if (paiFound) pushCard("nome_pai", "Nome do Pai", paiFound, "PAI / FILIACAO", null);
 
-    const filiacaoParts = [];
-    for (let i = 0; i < linesArr.length; i++) {
-      const ln = linesArr[i].trim();
-      if (/\b(FILIACAO|FILIAÇÃO|PAI|MAE|MÃE)\b/i.test(ln)) {
-        const tail = ln.replace(/^.*?\b(FILIACAO|FILIAÇÃO|PAI|MAE|MÃE)\b\s*[:\-]?\s*/i, "").trim();
-        if (tail.length >= 3) filiacaoParts.push(tail);
-        if (i + 1 < linesArr.length && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]{5,}$/.test(linesArr[i + 1].trim()) &&
-            !/\b(CPF|RG|DATA|NASC|VALID|CAT|REGISTRO)\b/.test(linesArr[i + 1])) {
-          filiacaoParts.push(linesArr[i + 1].trim());
+    if (!maeFound && !paiFound) {
+      for (let i = 0; i < lineObjs.length; i++) {
+        const o = lineObjs[i];
+        if (!/\bFILIACAO\b/.test(o.fold)) continue;
+        const collected = [];
+        const inlineTail = stripAfterFoldLabel(o.text, /^.*?\bFILIACAO(?:\s*\/\s*FILIATION.*?)?\s*[:\-]?\s*/);
+        const firstCand = cleanPersonNameValue(inlineTail);
+        if (firstCand) collected.push(firstCand);
+
+        const below = findBelowOrNextLines(o, 3);
+        for (let b = 0; b < below.length; b++) {
+          const bObj = below[b];
+          if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL)\b/.test(bObj.fold)) break;
+          const bCand = cleanPersonNameValue(bObj.text);
+          if (bCand && collected.indexOf(bCand) < 0) collected.push(bCand);
         }
+        if (collected.length < 2) {
+          for (let j = i + 1; j <= Math.min(i + 2, lineObjs.length - 1); j++) {
+            if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL)\b/.test(lineObjs[j].fold)) break;
+            const sCand = cleanPersonNameValue(lineObjs[j].text);
+            if (sCand && collected.indexOf(sCand) < 0) collected.push(sCand);
+          }
+        }
+
+        if (collected.length >= 2) {
+          pushCard("nome_pai", "Nome do Pai", collected[0], "FILIACAO 1", null);
+          pushCard("nome_mae", "Nome da Mãe", collected[1], "FILIACAO 2", null);
+        } else if (collected.length === 1) {
+          pushCard("filiacao", "Filiação", collected[0], "FILIACAO", null);
+        }
+        break;
       }
     }
-    if (filiacaoParts.length > 0) {
-      pushCard("filiacao", "Filiacao / Pais", Array.from(new Set(filiacaoParts)).join(" / "), "IDENTIFICACAO", null);
+
+    // ==================== 6. CATEGORIA CNH, VALIDADE & NASCIMENTO ====================
+    const catFound = findInlineOrNext(/\bCAT(?:EGORIA)?(?:\s*HAB)?\b/, function (foldTxt) {
+      const m = foldTxt.match(/\b([ABCE]{1,2}|ACC)\b/);
+      return m ? m[1] : "";
+    });
+    if (catFound && catFound.value) {
+      pushCard("cnh_cat", "Categoria CNH", catFound.value, "CNH", true);
     }
 
-    const rgMatch = fullText.match(/\b(?:RG|DOC\.?\s*IDENTIDADE)\s*[:\-]?\s*([A-Z0-9.\-\/]{5,16})\b/);
-    if (rgMatch && rgMatch[1] && /\d{4,}/.test(rgMatch[1])) {
-      pushCard("rg", "RG", rgMatch[1].trim(), "DOCUMENTO", null);
+    const valFound = findInlineOrNext(/\bVALIDADE\b/, function (foldTxt) {
+      const m = foldTxt.match(/\b(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
+      return m ? m[1] : "";
+    });
+    if (valFound && valFound.value) {
+      pushCard("cnh_val", "Validade CNH", valFound.value, "CNH", null);
+      claimDigits(valFound.value);
     }
 
-    const cnhRegMatch = fullText.match(/\b(?:REGISTRO|N[°º.]?\s*REGISTRO|CNH)\s*[:\-]?\s*(\d{9,11})\b/);
-    if (cnhRegMatch && cnhRegMatch[1]) {
-      pushCard("cnh_reg", "CNH Registro", cnhRegMatch[1], "CNH", true);
+    const nascFound = findInlineOrNext(/\b(?:DATA\s+(?:DE\s+)?NASCIMENTO|NASCIMENTO|NASC)\b/, function (foldTxt) {
+      const m = foldTxt.match(/\b(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
+      return m ? m[1] : "";
+    });
+    if (nascFound && nascFound.value) {
+      pushCard("nasc", "Data Nascimento", nascFound.value, "IDENTIFICACAO", null);
+      claimDigits(nascFound.value);
     }
 
-    const catMatch = fullText.match(/\bCAT(?:EGORIA)?(?:\s*HAB)?\s*[:\-]?\s*([ABCE]{1,2}|ACC)\b/);
-    if (catMatch && catMatch[1]) {
-      pushCard("cnh_cat", "Categoria CNH", catMatch[1], "CNH", true);
-    }
-
-    const valMatch = fullText.match(/\bVALIDADE\s*[:\-]?\s*(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
-    if (valMatch && valMatch[1]) {
-      pushCard("cnh_val", "Validade CNH", valMatch[1], "CNH", null);
-    }
-
-    const nascMatch = fullText.match(/\b(?:NASCIMENTO|DATA\s+NASC)\s*[:\-]?\s*(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
-    if (nascMatch && nascMatch[1]) {
-      pushCard("nasc", "Data Nascimento", nascMatch[1], "IDENTIFICACAO", null);
-    }
-
-    // 6. Numeros extras brutos nao cobertos acima (telefones, seriais, BO, etc.)
+    // ==================== 7. NUMEROS EXTRAS CLASSIFICADOS ====================
     numCandidates.forEach(function (d) {
-      if (d.length < 4) return;
+      if (d.length < 4 || claimedDigits.has(d)) return;
       if (cards.some(function (c) { return c.value.replace(/\D/g, "") === d; })) return;
+      if (d.length === 15) {
+        pushCard("imei", "IMEI (15 digitos)", d, isValidLuhnImei(d) ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE", isValidLuhnImei(d));
+        return;
+      }
+      if (d.length === 11 && isValidCpf(d) && !looksLikeBrCell(d)) {
+        const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
+        pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
+        return;
+      }
+      if (d.length === 11 && isValidCnh(d) && !looksLikeBrCell(d)) {
+        pushCard("cnh_reg", "CNH (Registro)", d, "CNH VALIDA (MOD-11)", true);
+        return;
+      }
       let tag = "NUMERO (" + d.length + "d)";
-      if (d.length === 11) tag = "CELULAR / NUM (11d)";
+      if (d.length === 11) tag = looksLikeBrCell(d) ? "CELULAR (11d)" : "DOC / NUM (11d)";
       else if (d.length === 10) tag = "TEL / DOC (10d)";
-      else if (d.length === 8) tag = "CEP / TEL (8d)";
+      else if (d.length === 8) tag = hasDocContext ? "DOC / NUM (8d)" : "CEP / TEL (8d)";
       pushCard("numero", tag, d, "", null);
+    });
+
+    const orderRank = {
+      nome: 1, nome_mae: 2, nome_pai: 3, filiacao: 4,
+      cpf: 5, rg: 6, cnh_reg: 7, cnh_cat: 8, cnh_val: 9, nasc: 10,
+      imei: 11, placa: 12, chassi: 13, numero: 20
+    };
+    cards.sort(function (a, b) {
+      return (orderRank[a.type] || 15) - (orderRank[b.type] || 15);
     });
 
     return cards;
@@ -1093,9 +1452,11 @@
     const len = digits.length;
     if (len === 15) return isValidLuhnImei(digits) ? "IMEI (15d • LUHN OK)" : "IMEI (15d)";
     if (len === 14) return "CNPJ / REG (14d)";
-    if (len === 11) return isValidCpf(digits) ? "CPF VALIDO (11d)" : "CPF / CELULAR (11d)";
+    if (len === 11 && isValidCpf(digits) && !looksLikeBrCell(digits)) return "CPF VALIDO (11d)";
+    if (len === 11 && isValidCnh(digits) && !looksLikeBrCell(digits)) return "CNH (11d • MOD-11)";
+    if (len === 11) return "CEL / DOC (11d)";
     if (len === 10) return "TEL / DOC (10d)";
-    if (len === 8) return "CEP / TEL (8d)";
+    if (len >= 8 && len <= 9) return "RG / DOC (" + len + "d)";
     return "NUMERO (" + len + "d)";
   }
 
@@ -1105,14 +1466,26 @@
     return analysis.numbers;
   }
 
-  function analyzeImageFull(imgData) {
-    if (!imgData || !imgData.data || !imgData.width || !imgData.height) {
-      return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: ["Ilumine melhor", "Foque"], quality: null };
+  function scorePolaritySignal(res) {
+    if (!res || !Array.isArray(res.textLines)) return 0;
+    let total = 0;
+    for (let i = 0; i < res.textLines.length; i++) {
+      const ln = res.textLines[i];
+      const alnum = (ln.text || "").replace(/[^A-Z0-9]/g, "").length;
+      if (alnum < 2) continue;
+      const conf = Number(ln.avgConf || 0);
+      total += alnum * Math.max(0.05, conf - 0.34);
     }
+    if (Array.isArray(res.foundNumbers)) {
+      total += res.foundNumbers.length * 4.5;
+    }
+    return total;
+  }
+
+  function buildGrayscaleBuffer(imgData) {
     const w = imgData.width;
     const h = imgData.height;
     const data = imgData.data;
-
     const gray = new Uint8Array(w * h);
     let gMin = 255, gMax = 0;
     for (let i = 0, p = 0; i < data.length; i += 4, p++) {
@@ -1120,6 +1493,61 @@
       gray[p] = lv;
       if (lv < gMin) gMin = lv;
       if (lv > gMax) gMax = lv;
+    }
+    return { gray: gray, gMin: gMin, gMax: gMax };
+  }
+
+  function extractNumbersFromStringList(linesList) {
+    const out = [];
+    const seen = new Set();
+    const lines = Array.isArray(linesList) ? linesList : [];
+    for (let i = 0; i < lines.length; i++) {
+      const item = lines[i];
+      const txt = String(typeof item === "string" ? item : (item && item.text ? item.text : ""));
+      const hasImeiCue = /\bIMEI(?:\s*[12])?\b/i.test(txt) || (i > 0 && /\bIMEI(?:\s*[12])?\b/i.test(String(typeof lines[i - 1] === "string" ? lines[i - 1] : (lines[i - 1] && lines[i - 1].text || ""))));
+      const matches = txt.match(/\b\d{2,15}(?:[.\s/-]+\d{1,6}){0,5}\b/g) || [];
+      for (let m = 0; m < matches.length; m++) {
+        let d = matches[m].replace(/\D/g, "");
+        if (d.length === 17 && /\/\d{2}$/.test(matches[m])) d = d.slice(0, 15);
+        if (d.length < 4 || d.length > 16 || seen.has(d)) continue;
+        // Nao junta datas dd/mm/aaaa em numero continuo a menos que tenha 10+ digitos de protocolo
+        if (/^\d{2}[\/.-]\d{2}[\/.-]\d{2,4}$/.test(matches[m].trim())) continue;
+        seen.add(d);
+        const rect = (item && typeof item === "object" && Number.isFinite(item.left))
+          ? { x: item.left, y: item.top, w: item.width, h: item.height }
+          : null;
+        out.push({
+          digits: d,
+          formatted: matches[m].trim(),
+          tag: classifyNumberTag(d) + (hasImeiCue && d.length === 15 ? "" : ""),
+          confidence: Number(item && item.confidence) || 0.92,
+          rect: rect
+        });
+      }
+    }
+    return out;
+  }
+
+  function analyzeImageFull(imgData) {
+    if (!imgData || !imgData.data || !imgData.width || !imgData.height) {
+      return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: ["Ilumine melhor", "Foque"], quality: null };
+    }
+    const w = imgData.width;
+    const h = imgData.height;
+    const gs = buildGrayscaleBuffer(imgData);
+    const gray = gs.gray;
+    const gMin = gs.gMin;
+    const gMax = gs.gMax;
+
+    // Alongamento linear leve em cenas com baixo contraste/sombra sem distorcer alto contraste
+    let scanGray = gray;
+    const rawSpan = gMax - gMin;
+    if (rawSpan > 16 && rawSpan < 180) {
+      scanGray = new Uint8Array(w * h);
+      const scaleF = 255 / rawSpan;
+      for (let p = 0; p < gray.length; p++) {
+        scanGray[p] = Math.min(255, Math.max(0, Math.round((gray[p] - gMin) * scaleF)));
+      }
     }
 
     const integral = new Int32Array((w + 1) * (h + 1));
@@ -1129,17 +1557,17 @@
       const curRow = y * (w + 1);
       const prevRow = (y - 1) * (w + 1);
       for (let x = 1; x <= w; x++) {
-        rowSum += gray[gOff + (x - 1)];
+        rowSum += scanGray[gOff + (x - 1)];
         integral[curRow + x] = integral[prevRow + x] + rowSum;
       }
     }
 
-    const contrastRange = Math.max(40, gMax - gMin);
+    const contrastRange = scanGray === gray ? Math.max(40, rawSpan) : 255;
     const adaptiveMargin = Math.max(14, Math.min(44, Math.round(contrastRange * 0.16)));
     const radius = Math.max(12, Math.min(34, Math.round(Math.min(w, h) * 0.055)));
 
-    const darkRes = runPolarityScan(gray, w, h, integral, radius, false, adaptiveMargin);
-    const lightRes = runPolarityScan(gray, w, h, integral, radius, true, adaptiveMargin);
+    const darkRes = runPolarityScan(scanGray, w, h, integral, radius, false, adaptiveMargin);
+    const lightRes = runPolarityScan(scanGray, w, h, integral, radius, true, adaptiveMargin);
 
     const dedup = new Map();
     const combined = darkRes.foundNumbers.concat(lightRes.foundNumbers);
@@ -1162,10 +1590,13 @@
       return b.confidence - a.confidence;
     });
 
-    // Escolhe linhas da polaridade com maior sinal de texto legivel
-    const bestLines = (lightRes.textLines.length >= darkRes.textLines.length ? lightRes.textLines : darkRes.textLines);
+    // Seleciona a polaridade com melhor sinal alfanumerico coerente (evita ruido claro vencer tinta preta no papel)
+    const lightScore = scorePolaritySignal(lightRes);
+    const darkScore = scorePolaritySignal(darkRes);
+    const useLight = lightScore > darkScore * 1.05;
+    const bestLines = useLight ? lightRes.textLines : darkRes.textLines;
     const rawText = bestLines.map(function (l) { return l.text; }).join("\n");
-    const confs = (lightRes.allGlyphConfs.length >= darkRes.allGlyphConfs.length ? lightRes.allGlyphConfs : darkRes.allGlyphConfs);
+    const confs = useLight ? lightRes.allGlyphConfs : darkRes.allGlyphConfs;
     const avgCharConf = confs.length > 0 ? confs.reduce(function (s, v) { return s + v; }, 0) / confs.length : 0;
 
     const quality = analyzeImageQuality(gray, w, h, avgCharConf);
@@ -1178,17 +1609,122 @@
       rawText: rawText,
       certaintyPct: quality.certaintyPct,
       hints: quality.hints,
-      quality: quality
+      quality: quality,
+      engine: "js_fallback"
     };
+  }
+
+  function getScaledImageDataForJsOcr(canvas, maxEdge) {
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const limit = maxEdge || 820;
+    if (Math.max(cw, ch) <= limit || !doc || typeof doc.createElement !== "function") {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      return { imgData: ctx.getImageData(0, 0, cw, ch), scale: 1 };
+    }
+    const sc = limit / Math.max(cw, ch);
+    const sw = Math.max(32, Math.round(cw * sc));
+    const sh = Math.max(32, Math.round(ch * sc));
+    const tmp = doc.createElement("canvas");
+    tmp.width = sw;
+    tmp.height = sh;
+    const tCtx = tmp.getContext("2d", { willReadFrequently: true });
+    if (!tCtx) {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      return { imgData: ctx.getImageData(0, 0, cw, ch), scale: 1 };
+    }
+    tCtx.drawImage(canvas, 0, 0, sw, sh);
+    return { imgData: tCtx.getImageData(0, 0, sw, sh), scale: sc };
+  }
+
+  async function tryNativeMlKitOcr(canvas) {
+    const native = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (!native || typeof native.recognizeDocumentText !== "function" || typeof canvas.toDataURL !== "function") {
+      return null;
+    }
+    try {
+      const b64 = canvas.toDataURL("image/jpeg", 0.90);
+      const res = await native.recognizeDocumentText({ imageBase64: b64, tryRotations: true });
+      if (!res || !res.ok) return null;
+      const lines = Array.isArray(res.lines) ? res.lines : [];
+      const barcodes = Array.isArray(res.barcodes) ? res.barcodes : [];
+      if (lines.length === 0 && barcodes.length === 0 && !String(res.text || "").trim()) return null;
+      return {
+        engine: res.engine || "mlkit_offline",
+        text: String(res.text || lines.map(function (l) { return l.text || ""; }).join("\n")).trim(),
+        lines: lines,
+        barcodes: barcodes,
+        avgConfidence: Number(res.avgConfidence || 0.88),
+        imgW: Number(res.imgW || canvas.width),
+        imgH: Number(res.imgH || canvas.height)
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function tryWebTextDetector(canvas) {
+    if (typeof global.TextDetector !== "function") return null;
+    try {
+      const det = new global.TextDetector();
+      const hits = await det.detect(canvas);
+      if (!Array.isArray(hits) || hits.length === 0) return null;
+      const lines = [];
+      hits.forEach(function (h) {
+        const raw = String(h && h.rawValue || "").trim();
+        if (!raw) return;
+        const bb = h.boundingBox || {};
+        lines.push({
+          text: raw,
+          left: Math.round(bb.x || bb.left || 0),
+          top: Math.round(bb.y || bb.top || 0),
+          width: Math.round(bb.width || 100),
+          height: Math.round(bb.height || 20),
+          right: Math.round((bb.x || 0) + (bb.width || 100)),
+          bottom: Math.round((bb.y || 0) + (bb.height || 20)),
+          confidence: 0.90
+        });
+      });
+      if (lines.length === 0) return null;
+      return { engine: "web_text_detector", lines: lines, text: lines.map(function (l) { return l.text; }).join("\n"), avgConfidence: 0.90 };
+    } catch (_) {
+      return null;
+    }
   }
 
   async function extractFullFromCanvas(canvas) {
     if (!canvas) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const analysis = analyzeImageFull(imgData);
 
+    // 1) Motor neural nativo offline Android (Google ML Kit v2): instantaneo e alta precisao em CNH, RG, IMEI e placas
+    const mlRes = await tryNativeMlKitOcr(canvas);
+    if (mlRes) {
+      const qScaled = getScaledImageDataForJsOcr(canvas, 320);
+      const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
+      const quality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, mlRes.avgConfidence);
+      const numbers = extractNumbersFromStringList(mlRes.lines);
+      (mlRes.barcodes || []).forEach(function (bc) {
+        (String(bc || "").match(/\d{4,17}/g) || []).forEach(function (num) {
+          if (!numbers.some(function (x) { return x.digits === num; })) {
+            numbers.unshift({ digits: num, formatted: num, tag: classifyNumberTag(num) + " • BARCODE", confidence: 0.99, rect: null });
+          }
+        });
+      });
+      const cards = parseOperationalDocument(mlRes.lines.length > 0 ? mlRes.lines : mlRes.text, numbers, mlRes.barcodes);
+      return {
+        numbers: numbers,
+        cards: cards,
+        textLines: mlRes.lines,
+        rawText: mlRes.text,
+        certaintyPct: quality.certaintyPct,
+        hints: quality.hints,
+        quality: quality,
+        engine: mlRes.engine
+      };
+    }
+
+    // 2) Fallback Web/PWA/Browser: Web BarcodeDetector + TextDetector + motor JS otimizado em <= 820px
     const barcodeStrings = [];
     if (typeof global.BarcodeDetector === "function") {
       try {
@@ -1197,26 +1733,67 @@
         if (Array.isArray(codes)) {
           codes.forEach(function (cd) {
             const raw = String(cd && cd.rawValue || "").trim();
-            if (raw) {
-              barcodeStrings.push(raw);
-              (raw.match(/\d{4,}/g) || []).forEach(function (num) {
-                if (!analysis.numbers.some(function (x) { return x.digits === num; })) {
-                  analysis.numbers.unshift({
-                    digits: num,
-                    formatted: num,
-                    tag: classifyNumberTag(num) + " • BARCODE",
-                    confidence: 0.99,
-                    rect: null
-                  });
-                }
-              });
-            }
+            if (raw) barcodeStrings.push(raw);
           });
         }
       } catch (_) {}
     }
 
+    const webTd = await tryWebTextDetector(canvas);
+    if (webTd && webTd.lines.length > 0) {
+      const qScaled = getScaledImageDataForJsOcr(canvas, 320);
+      const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
+      const quality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, webTd.avgConfidence);
+      const numbers = extractNumbersFromStringList(webTd.lines);
+      barcodeStrings.forEach(function (raw) {
+        (raw.match(/\d{4,}/g) || []).forEach(function (num) {
+          if (!numbers.some(function (x) { return x.digits === num; })) {
+            numbers.unshift({ digits: num, formatted: num, tag: classifyNumberTag(num) + " • BARCODE", confidence: 0.99, rect: null });
+          }
+        });
+      });
+      return {
+        numbers: numbers,
+        cards: parseOperationalDocument(webTd.lines, numbers, barcodeStrings),
+        textLines: webTd.lines,
+        rawText: webTd.text,
+        certaintyPct: quality.certaintyPct,
+        hints: quality.hints,
+        quality: quality,
+        engine: webTd.engine
+      };
+    }
+
+    const scaled = getScaledImageDataForJsOcr(canvas, 820);
+    const analysis = analyzeImageFull(scaled.imgData);
+    if (scaled.scale !== 1 && Array.isArray(analysis.numbers)) {
+      const inv = 1 / scaled.scale;
+      analysis.numbers.forEach(function (n) {
+        if (n.rect) {
+          n.rect = {
+            x: Math.round(n.rect.x * inv),
+            y: Math.round(n.rect.y * inv),
+            w: Math.round(n.rect.w * inv),
+            h: Math.round(n.rect.h * inv)
+          };
+        }
+      });
+    }
+
     if (barcodeStrings.length > 0) {
+      barcodeStrings.forEach(function (raw) {
+        (raw.match(/\d{4,}/g) || []).forEach(function (num) {
+          if (!analysis.numbers.some(function (x) { return x.digits === num; })) {
+            analysis.numbers.unshift({
+              digits: num,
+              formatted: num,
+              tag: classifyNumberTag(num) + " • BARCODE",
+              confidence: 0.99,
+              rect: null
+            });
+          }
+        });
+      });
       analysis.cards = parseOperationalDocument(analysis.textLines, analysis.numbers, barcodeStrings);
     }
     return analysis;
@@ -1767,10 +2344,11 @@
     stopLiveCamera();
     switchTab("scan");
     if (statusEl) {
-      statusEl.textContent = "Analisando foto offline (nitidez, texto e validadores)...";
+      statusEl.textContent = "Digitalizando documento (ML offline, nitidez e validadores)...";
       statusEl.style.color = "#C5A869";
     }
     if (modal.style.display === "none") openModal();
+    await new Promise(function (res) { setTimeout(res, 16); });
 
     if (activeObjectUrl) {
       try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
@@ -1855,8 +2433,8 @@
         '<div style="width:100%;max-width:580px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
             '<div style="min-width:0;">',
-              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Leitor Operacional Offline</div>',
-              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:14px;font-weight:900;color:#FFFFFF;">Foto -> Dados & Números Copiáveis</h3>',
+              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Digitalizador Operacional Offline</div>',
+              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:14px;font-weight:900;color:#FFFFFF;">Scanner Tático</h3>',
             '</div>',
             '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
@@ -2048,6 +2626,7 @@
     normalizePlateCandidate: normalizePlateCandidate,
     isValidLuhnImei: isValidLuhnImei,
     isValidCpf: isValidCpf,
+    isValidCnh: isValidCnh,
     saveCurrentRecord: saveCurrentRecord,
     loadOcrHistory: loadOcrHistory,
     deleteHistoryRecord: deleteHistoryRecord,

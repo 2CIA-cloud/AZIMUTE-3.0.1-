@@ -1681,6 +1681,48 @@ assert.strictEqual(sandbox.AzPhotoNumbers.isValidLuhnImei('490154203237518'), tr
 assert.strictEqual(sandbox.AzPhotoNumbers.isValidLuhnImei('490154203237519'), false);
 assert.strictEqual(sandbox.AzPhotoNumbers.isValidCpf('52998224725'), true);
 assert.strictEqual(sandbox.AzPhotoNumbers.isValidCpf('11111111111'), false);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidCnh('04829103890'), true);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidCnh('04829103899'), false);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidCnh('11111111111'), false);
+
+// CNH realista multi-coluna (espacial ML Kit): separa Nome, Nome do Pai, Nome da Mae, CPF, RG, CNH e IMEI agrupado
+const cnhSpatialCards = sandbox.AzPhotoNumbers.parseOperationalDocument([
+  { text: '2 e 1 NOME E SOBRENOME', left: 30, top: 40, width: 220, height: 16 },
+  { text: 'CARLOS EDUARDO ALMEIDA', left: 30, top: 60, width: 240, height: 18 },
+  { text: '4c DOC. IDENTIDADE / ORG. EMISSOR / UF', left: 260, top: 88, width: 230, height: 14 },
+  { text: '18492031 PCMG MG', left: 260, top: 108, width: 170, height: 18 },
+  { text: '4d CPF', left: 260, top: 136, width: 80, height: 14 },
+  { text: '5 Nº REGISTRO', left: 390, top: 136, width: 120, height: 14 },
+  { text: '529.982.247-25', left: 260, top: 156, width: 120, height: 18 },
+  { text: '04829103890', left: 390, top: 156, width: 120, height: 18 },
+  { text: '6 FILIAÇÃO / FILIATION', left: 260, top: 186, width: 190, height: 14 },
+  { text: 'JOSE CARLOS ALMEIDA', left: 260, top: 206, width: 200, height: 18 },
+  { text: 'MARIA HELENA SOUZA ALMEIDA', left: 260, top: 228, width: 230, height: 18 },
+  { text: 'IMEI1: 35-891204-765123-8', left: 30, top: 270, width: 240, height: 18 }
+], [], []);
+const byTypeCnh = Object.fromEntries(cnhSpatialCards.map(c => [c.type, c]));
+assert.strictEqual(byTypeCnh.nome?.value, 'CARLOS EDUARDO ALMEIDA');
+assert.strictEqual(byTypeCnh.nome_pai?.value, 'JOSE CARLOS ALMEIDA');
+assert.strictEqual(byTypeCnh.nome_mae?.value, 'MARIA HELENA SOUZA ALMEIDA');
+assert.strictEqual(byTypeCnh.cpf?.value, '529.982.247-25');
+assert.strictEqual(byTypeCnh.rg?.value, '18492031');
+assert.strictEqual(byTypeCnh.cnh_reg?.value, '04829103890');
+assert.strictEqual(byTypeCnh.imei?.value, '358912047651238');
+
+// Rotulos explicitos de RG com Nome da Mae e Nome do Pai
+const rgExplicitCards = sandbox.AzPhotoNumbers.parseOperationalDocument([
+  'NOME: JOANA PEREIRA DA SILVA',
+  'NOME DA MÃE: APARECIDA PEREIRA LIMA',
+  'NOME DO PAI: ANTONIO LUIZ DA SILVA',
+  'REGISTRO GERAL: MG-15.432.198 SSP MG',
+  'CPF: 52998224725'
+], [], []);
+const byTypeRg = Object.fromEntries(rgExplicitCards.map(c => [c.type, c]));
+assert.strictEqual(byTypeRg.nome?.value, 'JOANA PEREIRA DA SILVA');
+assert.strictEqual(byTypeRg.nome_mae?.value, 'APARECIDA PEREIRA LIMA');
+assert.strictEqual(byTypeRg.nome_pai?.value, 'ANTONIO LUIZ DA SILVA');
+assert.strictEqual(byTypeRg.rg?.value, 'MG-15.432.198');
+assert.strictEqual(byTypeRg.cpf?.value, '529.982.247-25');
 
 const vinRec = sandbox.AzPhotoNumbers.reconstructVinCandidates('9BWZZZ377VT0O425I');
 assert(vinRec && vinRec.vin.length === 17 && vinRec.uncertainCount >= 2, 'VIN reconstruction must normalize O/I and flag uncertain chars');

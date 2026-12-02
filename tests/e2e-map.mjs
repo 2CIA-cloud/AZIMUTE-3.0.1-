@@ -1530,13 +1530,15 @@ try {
     window.AzExternalViewer?.closeRedirectPrompt?.();
     window.AzExternalViewer?.clearSitePref?.('site-a.aztest');
 
-    // Operational Photo OCR + Certainty % + Dynamic Hints (<90%) + VIN/CNH/Obs/History with Geo QTH
+    // Operational Scanner Tatico + Native ML Kit bridge + Certainty % + Dynamic Hints (<90%) + Nome/Mae/Pai/CPF/RG/CNH/VIN/IMEI + History
     window.showView('atalhos');
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
     await new Promise(r => setTimeout(r, 50));
     const photoBtn = document.getElementById('azFuncoesPhotoNumbersBtn');
+    const scannerRenamedOk = Boolean(photoBtn && /Scanner Tático/i.test(photoBtn.textContent || ''));
     photoBtn?.click();
     await new Promise(r => setTimeout(r, 40));
+    const modalRenamedOk = /Scanner Tático/i.test(document.getElementById('azPhotoNumModalTitle')?.textContent || '');
 
     // Dark low-contrast canvas triggers certainty < 90% and guidance pills
     const dimCanvas = document.createElement('canvas');
@@ -1568,9 +1570,11 @@ try {
 
     const rawBox = document.getElementById('azPhotoNumRawTextEdit');
     if (rawBox) {
-      rawBox.value = 'NOME: OPERADOR ALFA\\nCPF: 52998224725\\nPLACA: BRA2E19\\nCHASSI: 9BWZZZ377VT0O425I\\nIMEI: 358912047651238';
+      rawBox.value = 'NOME: OPERADOR ALFA\\nNOME DA MAE: MARIA ALFA\\nNOME DO PAI: JOAO ALFA\\nRG: 18492031\\nCPF: 52998224725\\nREGISTRO: 04829103890\\nPLACA: BRA2E19\\nCHASSI: 9BWZZZ377VT0O425I\\nIMEI: 358912047651238';
       document.getElementById('azPhotoNumReparseBtn')?.click();
     }
+    const cardSummaryTxt = document.getElementById('azPhotoNumList')?.textContent || '';
+    const civilSplitOk = cardSummaryTxt.includes('Nome da Mãe') && cardSummaryTxt.includes('MARIA ALFA') && cardSummaryTxt.includes('Nome do Pai') && cardSummaryTxt.includes('JOAO ALFA') && cardSummaryTxt.includes('04829103890') && cardSummaryTxt.includes('529.982.247-25');
     const copyBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-photo-num-copy-btn'));
     const copyBtnH = copyBtns[0] ? Math.round(copyBtns[0].getBoundingClientRect().height) : 0;
     if (copyBtns[0]) copyBtns[0].click();
@@ -1586,12 +1590,62 @@ try {
       if (histTxt.includes('Abordagem setor norte viatura PMMG') && histTxt.includes('9BWZZZ377VT004251')) break;
     }
     const historySavedOk = histTxt.includes('Abordagem setor norte viatura PMMG') && histTxt.includes('9BWZZZ377VT004251');
+    // Testar ponte nativa ML Kit offline simulada (com retorno espacial multi-coluna CNH + Nome/Mae/Pai/CPF/RG/CNH/IMEI)
+    let mlKitBridgeOk = false;
+    const prevCap = window.Capacitor;
+    try {
+      window.Capacitor = Object.assign({}, prevCap || {}, {
+        Plugins: Object.assign({}, (prevCap && prevCap.Plugins) || {}, {
+          AzimuteNative: Object.assign({}, (prevCap && prevCap.Plugins && prevCap.Plugins.AzimuteNative) || {}, {
+            recognizeDocumentText: async () => ({
+              ok: true,
+              engine: 'mlkit_offline',
+              avgConfidence: 0.96,
+              lines: [
+                { text: '2 e 1 NOME E SOBRENOME', left: 20, top: 20, width: 180, height: 14, right: 200, bottom: 34, confidence: 0.96 },
+                { text: 'CARLOS EDUARDO ALMEIDA', left: 20, top: 38, width: 210, height: 16, right: 230, bottom: 54, confidence: 0.97 },
+                { text: '6 FILIACAO', left: 20, top: 70, width: 110, height: 14, right: 130, bottom: 84, confidence: 0.95 },
+                { text: 'JOSE CARLOS ALMEIDA', left: 20, top: 88, width: 190, height: 16, right: 210, bottom: 104, confidence: 0.96 },
+                { text: 'MARIA HELENA SOUZA', left: 20, top: 108, width: 180, height: 16, right: 200, bottom: 124, confidence: 0.96 },
+                { text: '4d CPF', left: 260, top: 70, width: 70, height: 14, right: 330, bottom: 84, confidence: 0.96 },
+                { text: '529.982.247-25', left: 260, top: 88, width: 110, height: 16, right: 370, bottom: 104, confidence: 0.98 },
+                { text: '5 Nº REGISTRO', left: 260, top: 115, width: 110, height: 14, right: 370, bottom: 129, confidence: 0.95 },
+                { text: '04829103890', left: 260, top: 134, width: 110, height: 16, right: 370, bottom: 150, confidence: 0.97 },
+                { text: 'RG: MG-15.432.198 SSP MG', left: 20, top: 155, width: 220, height: 16, right: 240, bottom: 171, confidence: 0.95 },
+                { text: 'IMEI: 35-891204-765123-8', left: 20, top: 180, width: 220, height: 16, right: 240, bottom: 196, confidence: 0.97 }
+              ],
+              barcodes: []
+            })
+          })
+        })
+      });
+      const mlOut = await window.AzPhotoNumbers?.extractFullFromCanvas?.(pCanvas);
+      const mlTypes = Object.fromEntries((mlOut?.cards || []).map(c => [c.type, c.value]));
+      mlKitBridgeOk = Boolean(
+        mlOut?.engine === 'mlkit_offline' &&
+        mlTypes.nome === 'CARLOS EDUARDO ALMEIDA' &&
+        mlTypes.nome_pai === 'JOSE CARLOS ALMEIDA' &&
+        mlTypes.nome_mae === 'MARIA HELENA SOUZA' &&
+        mlTypes.cpf === '529.982.247-25' &&
+        mlTypes.cnh_reg === '04829103890' &&
+        mlTypes.rg === 'MG-15.432.198' &&
+        mlTypes.imei === '358912047651238'
+      );
+    } finally {
+      if (prevCap === undefined) delete window.Capacitor;
+      else window.Capacitor = prevCap;
+    }
+
     const histList = await window.AzPhotoNumbers?.loadOcrHistory?.();
     if (Array.isArray(histList) && histList[0]?.id) await window.AzPhotoNumbers?.deleteHistoryRecord?.(histList[0].id);
     window.AzPhotoNumbers?.closeModal?.();
 
     const photoNumbersDiag = {
       photoBtn: Boolean(photoBtn),
+      scannerRenamedOk,
+      modalRenamedOk,
+      civilSplitOk,
+      mlKitBridgeOk,
       viewerOpenedOk,
       viewerMovedOk,
       viewerMinimizedOk,
@@ -1605,7 +1659,7 @@ try {
       navRestoredAfterCollapseOk
     };
     const photoNumbersOk = Boolean(
-      photoBtn &&
+      photoBtn && scannerRenamedOk && modalRenamedOk && civilSplitOk && mlKitBridgeOk &&
       viewerOpenedOk && viewerMovedOk && viewerMinimizedOk && viewerMaximizedOk &&
       redirectNoticeOk && siteIsolationOk && dimHintsOk &&
       Array.isArray(extractedList) &&

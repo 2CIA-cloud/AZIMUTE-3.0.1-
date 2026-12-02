@@ -3181,7 +3181,7 @@
             },
             {
                 id: 'foto_numeros',
-                label: 'Foto Números',
+                label: 'Scanner Tático',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();",
@@ -4199,11 +4199,11 @@
                 execute: () => { showView('18bpm'); switch18Tab('apoio'); }
             });
             index.push({
-                title: 'Foto -> Números Copiáveis (Extrator Offline)',
-                category: 'Funções • Leitura Offline',
+                title: 'Scanner Tático (Digitalizador Offline CNH, RG, CPF, IMEI)',
+                category: 'Funções • Digitalização Offline',
                 badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
-                keywords: 'foto numero numeros extrair copiar ocr imei cpf chassi placa serial celular camera galeria',
-                snippet: 'Tirar ou selecionar foto para listar números e copiar com 1 toque.',
+                keywords: 'scanner tatico digitalizador foto numero numeros extrair copiar ocr cnh rg nome mae pai filiacao imei cpf chassi placa serial celular camera galeria',
+                snippet: 'Digitalizar CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi para copiar com 1 toque.',
                 execute: () => { if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal(); }
             });
 
