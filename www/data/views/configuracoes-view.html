@@ -239,59 +239,28 @@
                     </button>
 
                     <div id="boxAjustesSec-nexo_voz" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
-                        <!-- Painel canonico unificado de IA & Voz -->
+                        <!-- Painel simplificado: Modo Offline Local por padrao + 1 unico campo opcional para chave IA -->
                         <div id="nexoAiConfigPanel" class="hidden bg-[#0D0D0D] border border-pmmg-border rounded-2xl p-3.5 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
-                                <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki">Conectar Minha IA &amp; Voz (API Direta)</span>
+                                <div>
+                                    <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki block">NEXO • Modo Offline Local (Padrao)</span>
+                                    <span class="text-[10px] font-mono text-gray-300 block">Funciona imediatamente sem conta, sem login e sem internet.</span>
+                                </div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Mostrar Chaves</button>
-                                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 text-[10px] font-mono font-bold text-pmmg-khaki underline">Gerar Chave Gratis Gemini</a>
+                                    <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Mostrar Chave</button>
                                     <button type="button" id="nexoCloseConfigBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Fechar</button>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <div class="space-y-1">
-                                    <label for="azAiProviderSelect" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">IA Principal</label>
-                                    <select id="azAiProviderSelect" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                        <option value="auto">Automatico (pela chave ativa)</option>
-                                        <option value="gemini">Google Gemini (Gratis AI Studio)</option>
-                                        <option value="openai">OpenAI (ChatGPT + Voz Neural)</option>
-                                        <option value="groq">Groq (Llama 3.3 + Whisper)</option>
-                                        <option value="offline">Somente Offline (AZIMUTE Local)</option>
-                                    </select>
-                                </div>
-                                <div class="space-y-1">
-                                    <label for="azAiGeminiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Google Gemini (AI Studio)</label>
-                                    <input type="password" id="azAiGeminiKeyInp" autocomplete="off" placeholder="AQ... ou AIza..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                </div>
-                                <div class="space-y-1">
-                                    <label for="azAiOpenAiKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave OpenAI / ChatGPT (Texto + Voz Neural)</label>
-                                    <input type="password" id="azAiOpenAiKeyInp" autocomplete="off" placeholder="sk-..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                </div>
-                                <div class="space-y-1">
-                                    <label for="azAiGroqKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave Groq (Opcional)</label>
-                                    <input type="password" id="azAiGroqKeyInp" autocomplete="off" placeholder="gsk_..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                </div>
-                                <div class="space-y-1">
-                                    <label for="azAiElevenKeyInp" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Chave ElevenLabs (Opcional • Nuvem Paga)</label>
-                                    <input type="password" id="azAiElevenKeyInp" autocomplete="off" placeholder="Opcional: sk_..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                </div>
-                                <div class="space-y-1">
-                                    <label for="azAiOpenAiVoiceSel" class="text-[10px] font-mono font-bold uppercase text-gray-300 block">Voz Neural ChatGPT</label>
-                                    <select id="azAiOpenAiVoiceSel" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none">
-                                        <option value="onyx">Onyx (Grave estilo Jarvis)</option>
-                                        <option value="ash">Ash (Firme Natural)</option>
-                                        <option value="echo">Echo (Equilibrada)</option>
-                                        <option value="nova">Nova (Clara Feminina)</option>
-                                    </select>
-                                </div>
+                            <div class="space-y-1.5">
+                                <label for="azAiSingleKeyInp" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block">Chave IA Online (Opcional)</label>
+                                <input type="password" id="azAiSingleKeyInp" autocomplete="off" placeholder="Opcional: cole aqui sua chave (AQ..., AIza..., sk-... ou gsk_...)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869]">
                             </div>
 
                             <div id="azAiConnStatusBox" class="hidden text-[11px] font-mono bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1"></div>
 
                             <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5">
-                                Voz do aparelho ativa. Conecte ChatGPT/ElevenLabs ou anexe seu arquivo de voz.
+                                Voz local offline ativa por padrao.
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -307,14 +276,11 @@
 
                             <div class="flex flex-wrap items-center gap-2">
                                 <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
-                                <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Escolher Arquivo de Voz (MP3/WAV ~21s)</button>
+                                <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Escolher Arquivo de Voz</button>
                                 <button type="button" id="azTestTtsVoiceBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Testar Voz Agora</button>
-                                <button type="button" id="azVoiceCloneClearBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#1C0C0C] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
-                                <button type="button" id="azAiSaveConfigBtn" class="ml-auto min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar e Testar</button>
-                            </div>
-
-                            <div class="pt-1 flex justify-end">
-                                <button type="button" onclick="if (window.azOpenNexoModal) window.azOpenNexoModal();" class="min-h-[44px] px-3 py-2 text-[10.5px] font-mono text-gray-300 hover:text-pmmg-khaki underline cursor-pointer">Prefere pesquisar por copiar e colar? Abrir IA Ponte</button>
+                                <button type="button" id="azVoiceCloneClearBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
+                                <button type="button" id="azAiOfflineOnlyBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-gray-200 border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Modo Offline</button>
+                                <button type="button" id="azAiSaveConfigBtn" class="ml-auto min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar Chave</button>
                             </div>
                         </div>
 

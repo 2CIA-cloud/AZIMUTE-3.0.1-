@@ -2200,6 +2200,91 @@ const aphDoseGuard = await sandbox.AzNexoOrchestrator.interpretAndExecute('qual 
 assert.strictEqual(aphDoseGuard.intent, 'aph_protocol');
 assert(aphDoseGuard.replyText.includes('Dado não consta'));
 
+// Simplificacao IA Offline-First (chave unica opcional) + Maquina de Estados / Anti-Eco / Restart 300ms / InvalidStateError
+sandbox.AzNexoAi.applySingleKey('');
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'offline', 'Padrao sem chave deve ser offline imediato');
+sandbox.AzNexoAi.applySingleKey('AIzaUnitGemini99');
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'gemini', 'Chave Gemini unica deve autodetectar Gemini');
+sandbox.AzNexoAi.applySingleKey('gsk_UnitGroqKey88');
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'groq', 'Chave gsk_ deve autodetectar Groq');
+sandbox.AzNexoAi.applySingleKey('sk-UnitOpenAiKey77');
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'openai', 'Chave sk- deve autodetectar OpenAI');
+sandbox.AzNexoAi.applySingleKey('');
+assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'offline', 'Chave vazia deve retornar imediatamente para Modo Offline Local');
+
+assert.strictEqual(sandbox.AzVoiceTactical.getAutoRestartDelayMs(), 300, 'Restart automatico da escuta deve ser 300ms');
+sandbox.AzVoiceTactical.setVoiceState('listening', 'ESCUTA ATIVA');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'listening');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceHudStatus(), 'ESCUTA ATIVA');
+sandbox.AzVoiceTactical.setVoiceState('processing', 'PROCESSANDO');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'processing');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceHudStatus(), 'PROCESSANDO');
+sandbox.AzVoiceTactical.setVoiceState('idle', 'OFFLINE PRONTO');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'idle');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceHudStatus(), 'OFFLINE PRONTO');
+
+let invalidStartThrownCaught = false;
+sandbox.webkitSpeechRecognition = function () {
+  this.start = () => {
+    invalidStartThrownCaught = true;
+    throw Object.assign(new Error('already started'), { name: 'InvalidStateError' });
+  };
+  this.abort = () => {};
+  this.stop = () => {};
+};
+let errCbCount = 0;
+sandbox.AzVoiceTactical.startListening({ onResult: () => {}, onError: () => { errCbCount++; } });
+await new Promise(r => setTimeout(r, 25));
+assert.strictEqual(invalidStartThrownCaught, true);
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'idle', 'InvalidStateError deve ser capturado e recuperar estado idle');
+
+let antiEcoAbortCount = 0;
+sandbox.webkitSpeechRecognition = function () {
+  this.start = () => {
+    if (typeof this.onstart === 'function') this.onstart();
+  };
+  this.abort = () => { antiEcoAbortCount++; };
+  this.stop = () => {};
+};
+sandbox.AzVoiceTactical.startListening({ onResult: () => {}, onError: () => {} });
+await new Promise(r => setTimeout(r, 15));
+sandbox.AzVoiceTactical.pauseRecognitionForTts();
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'speaking', 'Pause anti-eco para TTS deve mover estado para speaking');
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceHudStatus(), 'FALANDO');
+assert(antiEcoAbortCount >= 1, 'Anti-eco deve abortar reconhecimento ativo enquanto TTS reproduz');
+sandbox.AzVoiceTactical.resumeRecognitionAfterTts();
+assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'idle');
+delete sandbox.webkitSpeechRecognition;
+sandbox.AzVoiceTactical.setVoiceState('idle', 'OFFLINE PRONTO');
+
+const prevTacForVoiceUnit = sandbox.AzTac;
+sandbox.AzTac = Object.assign({ tac: { myId: 'u_unit', visiblePegadasUids: {} } }, sandbox.AzTac || {});
+sandbox.AzTac.tac = sandbox.AzTac.tac || { myId: 'u_unit', visiblePegadasUids: {} };
+sandbox.AzTac.tac.visiblePegadasUids = sandbox.AzTac.tac.visiblePegadasUids || {};
+sandbox.AzTac.togglePegadasForUid = (uid) => {
+  sandbox.AzTac.tac.visiblePegadasUids[uid] = !sandbox.AzTac.tac.visiblePegadasUids[uid];
+};
+sandbox.AzTac.clearAllVisiblePegadas = () => {
+  sandbox.AzTac.tac.visiblePegadasUids = {};
+};
+const unitPedrao = await sandbox.AzNexoOrchestrator.interpretAndExecute('  nexo, Pedrão! ');
+assert.strictEqual(unitPedrao.intent, 'safety_recording');
+const unitStopRec = await sandbox.AzNexoOrchestrator.interpretAndExecute('parar gravacao');
+assert.strictEqual(unitStopRec.intent, 'safety_recording');
+const unitFlash = await sandbox.AzNexoOrchestrator.interpretAndExecute('ligar lanterna');
+assert.strictEqual(unitFlash.intent, 'ui_flashlight');
+const unitFlashOff = await sandbox.AzNexoOrchestrator.interpretAndExecute('desligar lanterna');
+assert.strictEqual(unitFlashOff.intent, 'ui_flashlight');
+const unitPegOn = await sandbox.AzNexoOrchestrator.interpretAndExecute('mostrar pegadas');
+assert.strictEqual(unitPegOn.intent, 'ui_pegadas');
+const unitPegOff = await sandbox.AzNexoOrchestrator.interpretAndExecute('ocultar pegadas');
+assert.strictEqual(unitPegOff.intent, 'ui_pegadas');
+const unitSocorro = await sandbox.AzNexoOrchestrator.interpretAndExecute('prioridade!');
+assert.strictEqual(unitSocorro.intent, 'safety_emergency');
+const unitCancelEmerg = await sandbox.AzNexoOrchestrator.interpretAndExecute('cancelar emergencia');
+assert.strictEqual(unitCancelEmerg.intent, 'safety_emergency');
+sandbox.AzTac = prevTacForVoiceUnit;
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2226,5 +2311,6 @@ console.log(JSON.stringify({
   droneSimulatorUnit: 'PASS',
   movementCourseUnit: 'PASS',
   nexoVoiceControllerUnit: 'PASS',
+  nexoVoiceEngineAndOfflineAiUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

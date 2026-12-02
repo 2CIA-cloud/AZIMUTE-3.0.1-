@@ -68,7 +68,15 @@
     return String(txt || "")
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[!?.,;:]+/g, " ")
+      .replace(/\s+/g, " ")
       .toLowerCase()
+      .trim();
+  }
+
+  function stripWakePrefixNorm(qNorm) {
+    return String(qNorm || "")
+      .replace(/^(?:(?:ok|ei|oi|alo)\s+)?(?:nexo|azimute|azmu|copiloto)\s+(?=.+)/i, "")
       .trim();
   }
 
@@ -647,8 +655,154 @@
 
   async function tryHandleOfflineVoiceControl(rawPrompt, pos, liveQth) {
     const prompt = String(rawPrompt || "").trim();
-    const q = norm(prompt);
+    const q = stripWakePrefixNorm(norm(prompt));
     if (!q) return null;
+
+    // 0) Comandos taticos de seguranca (PRIORIDADE/SOCORRO, PEDRAO/FILMA/GRAVA), Lanterna e Pegadas 100% offline
+    if (/\b(?:encerrar|parar|cancelar)\s+(?:a\s+)?(?:emergencia|socorro|prioridade)\b/.test(q)) {
+      if (global.AzSafety && typeof global.AzSafety.stopEmergency === "function") {
+        await global.AzSafety.stopEmergency();
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "safety_emergency",
+        title: "Emergencia Encerrada",
+        providerLabel: "MODO OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Protocolo de emergencia encerrado.",
+        confirmed: ["Estado de emergencia encerrado."],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    if (/\b(?:encerrar|parar|pausar|interromper)\s+(?:a\s+)?gravacao\b/.test(q)) {
+      if (global.AzSafety && typeof global.AzSafety.stopStealthRecording === "function") {
+        await global.AzSafety.stopStealthRecording();
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "safety_recording",
+        title: "Gravacao Discreta Encerrada",
+        providerLabel: "MODO OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: "Gravacao encerrada e arquivada offline.",
+        confirmed: ["Gravacao encerrada localmente."],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    if (global.AzSafety && typeof global.AzSafety.detectSafetyVoiceCommand === "function") {
+      const sHit = global.AzSafety.detectSafetyVoiceCommand(prompt);
+      if (sHit && sHit.kind === "emergency") {
+        if (typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function") {
+          global.AzSafety.handleVoiceTranscriptIfSafety(prompt, { source: "nexo_offline" });
+        }
+        return {
+          id: "nx_" + Date.now().toString(36),
+          ts: Date.now(),
+          query: prompt,
+          intent: "safety_emergency",
+          title: "Prioridade / Socorro Acionado",
+          providerLabel: "MODO OFFLINE",
+          suppressHeadlessHud: true,
+          replyText: "Prioridade acionada com envio de QTH e tela ampliada.",
+          confirmed: ["Protocolo de emergencia ativado offline (" + sHit.keyword + ")."],
+          inferred: [],
+          pending: [],
+          actions: []
+        };
+      }
+      if (sHit && sHit.kind === "stealth_rec") {
+        if (typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function") {
+          global.AzSafety.handleVoiceTranscriptIfSafety(prompt, { source: "nexo_offline" });
+        }
+        return {
+          id: "nx_" + Date.now().toString(36),
+          ts: Date.now(),
+          query: prompt,
+          intent: "safety_recording",
+          title: "Gravacao Discreta Ativada",
+          providerLabel: "MODO OFFLINE",
+          suppressHeadlessHud: true,
+          replyText: "Gravacao discreta sem flash iniciada offline.",
+          confirmed: ["Gravacao acionada por palavra-chave (" + sHit.keyword + ")."],
+          inferred: [],
+          pending: [],
+          actions: []
+        };
+      }
+    }
+
+    if (/\b(?:lanterna|flash)\b/.test(q) && !/\b(?:camera|scanner|aph)\b/.test(q)) {
+      const wantOff = /\b(desligar|apagar|desativar|fechar|off)\b/.test(q);
+      const wantOn = /\b(ligar|acender|ativar|abrir|on)\b/.test(q);
+      let flashRes = { ok: true, on: wantOn || !wantOff };
+      if (typeof global.azSetFlashlight === "function") {
+        flashRes = await global.azSetFlashlight(wantOff ? false : (wantOn ? true : undefined));
+      } else if (global.AzSafety && typeof global.AzSafety.setFlashlight === "function") {
+        flashRes = await global.AzSafety.setFlashlight(wantOff ? false : (wantOn ? true : undefined));
+      }
+      const txtFlash = flashRes && flashRes.reason === "stealth_recording_active"
+        ? "Lanterna bloqueada durante gravacao discreta."
+        : (flashRes && flashRes.on ? "Lanterna ligada." : "Lanterna desligada.");
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_flashlight",
+        title: "Lanterna",
+        providerLabel: "MODO OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: txtFlash,
+        confirmed: [txtFlash],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    if (/\b(pegadas|rastro)\b/.test(q)) {
+      const hidePeg = /\b(desligar|ocultar|esconder|limpar|fechar|parar)\b/.test(q);
+      const tacRef = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
+      let pegReply = "Pegadas alternadas no mapa.";
+      if (hidePeg && global.AzTac && typeof global.AzTac.clearAllVisiblePegadas === "function") {
+        global.AzTac.clearAllVisiblePegadas();
+        pegReply = "Pegadas ocultadas do mapa.";
+      } else if (global.AzTac && typeof global.AzTac.togglePegadasForUid === "function" && tacRef) {
+        const myUid = tacRef.myId || "me";
+        const isVis = Boolean(tacRef.visiblePegadasUids && tacRef.visiblePegadasUids[myUid]);
+        if (/\b(ligar|mostrar|ativar|exibir)\b/.test(q) && isVis) {
+          if (typeof global.AzTac.renderPegadasOnMaps === "function") global.AzTac.renderPegadasOnMaps();
+          pegReply = "Pegadas ja visiveis no mapa.";
+        } else {
+          global.AzTac.togglePegadasForUid(myUid, tacRef.myQra || "OPERADOR", tacRef.myColorId || "ouro");
+          const nowVis = Boolean(tacRef.visiblePegadasUids && tacRef.visiblePegadasUids[myUid]);
+          pegReply = nowVis ? "Pegadas exibidas no mapa." : "Pegadas ocultadas do mapa.";
+        }
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_pegadas",
+        title: "Pegadas / Rastro",
+        providerLabel: "MODO OFFLINE",
+        suppressHeadlessHud: true,
+        replyText: pegReply,
+        confirmed: [pegReply],
+        inferred: [],
+        pending: [],
+        actions: [{ label: "Abrir Mapa", toolId: "gps" }]
+      };
+    }
 
     // 1) Ligacao ao SAMU (192) mantendo endereco gigante visivel na tela
     if (/\b(ligar\s*(?:para\s*o\s*|pro\s*)?samu|chamar\s*(?:o\s*)?samu|discar\s*(?:para\s*o\s*)?(?:samu|192)|ligar\s*(?:para\s*)?192|samu\s*192)\b/.test(q)) {
@@ -1394,22 +1548,24 @@
     result.actions.push({ label: "Mapa Tatico", toolId: "gps" });
     result.actions.push({ label: "Unidades PMMG", toolId: "regioes" });
     result.actions.push({ label: "APH M.A.R.C.H.", toolId: "saude" });
-    result.actions.push({ label: "IA Opcional", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } });
+    result.actions.push({ label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } });
     return result;
   }
 
   async function interpretAndExecute(rawInput, opts) {
     const params = opts || {};
     const prompt = String(rawInput || "").trim();
+    const qNormClean = stripWakePrefixNorm(norm(prompt));
+    const effectivePrompt = qNormClean || prompt;
     const pos = readLivePosition();
     const liveQth = readLiveQthSummary(pos);
     const online = typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
 
-    if (prompt && isShortAckOrGreeting(prompt)) {
+    if (prompt && isShortAckOrGreeting(effectivePrompt)) {
       return buildShortAckEntry(prompt);
     }
 
-    if (prompt && global.AzCatalog && typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(prompt)) {
+    if (prompt && global.AzCatalog && typeof global.AzCatalog.isScopeOrIdentityQuery === "function" && global.AzCatalog.isScopeOrIdentityQuery(effectivePrompt)) {
       return buildScopeCapabilitiesEntry(prompt);
     }
 
@@ -1418,8 +1574,8 @@
       if (voiceCtrlRes) return voiceCtrlRes;
     }
 
-    if (prompt && global.AzCatalog && typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(prompt)) {
-      return buildStrictAphEntry(prompt);
+    if (prompt && global.AzCatalog && typeof global.AzCatalog.isAphProtocolQuery === "function" && global.AzCatalog.isAphProtocolQuery(effectivePrompt)) {
+      return buildStrictAphEntry(effectivePrompt);
     }
 
     if (prompt) {
@@ -1477,7 +1633,7 @@
               prompt,
               missionDossier,
               "MODO LOCAL",
-              [{ label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
+              [{ label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
             );
           }
           const localFallback = await runOfflineInterpret(prompt, params);
@@ -1515,15 +1671,15 @@
               query: prompt || "(Comando de Voz)",
               intent: "local_rate_limit",
               transientOnly: true,
-              title: "Modo Local (IA em Cooldown)",
+              title: "Modo Offline Local (IA Opcional em Cooldown)",
               providerLabel: "MODO LOCAL",
-              replyText: "IA externa atingiu limite de requisicoes (cooldown 60s). Consultas de RPAS M3E, hospitais, unidades, codigo Q e rotas offline seguem ativas.",
+              replyText: "IA opcional atingiu limite de requisicoes (cooldown 60s). Consultas de RPAS M3E, hospitais, unidades, codigo Q, APH e rotas seguem ativas offline.",
               confirmed: ["Cooldown automatico de 60s ativado apos HTTP 429."],
               inferred: [],
-              pending: ["Aguarde 60s ou conecte chave secundaria em Ajustes IA/Voz."],
+              pending: ["Aguarde 60s ou siga no Modo Offline Local."],
               actions: [
                 { label: "Tentar Novamente", actionId: "retry_prompt", arg: prompt },
-                { label: "Conectar Minha IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
+                { label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
               ]
             };
           }
@@ -1532,7 +1688,7 @@
           syncBrainStatusBadge();
           const actions = [
             {
-              label: "Conectar Minha IA",
+              label: "Chave IA (Opcional)",
               actionId: "connect_ai",
               run: function () { toggleAiConfigPanel(true); }
             },
@@ -1550,7 +1706,7 @@
                   transientLocalFallbackMode = false;
                   transientFallbackReason = "";
                   syncBrainStatusBadge();
-                  if (typeof global.showToast === "function") global.showToast("NEXO alternado para Modo Local Offline.");
+                  if (typeof global.showToast === "function") global.showToast("NEXO alternado para Modo Offline Local.");
                 }
               }
             }
@@ -1561,12 +1717,12 @@
             query: prompt || "(Comando de Voz)",
             intent: "ai_error",
             transientOnly: true,
-            title: "Erro na IA Conectada",
-            providerLabel: "Falha API",
-            replyText: "Falha ao consultar IA conectada (" + aiRes.reason + "). Use Tentar Novamente ou ative Modo Offline.",
+            title: "IA Opcional Indisponivel",
+            providerLabel: "MODO LOCAL",
+            replyText: "Chave opcional nao respondeu (" + aiRes.reason + "). O Modo Offline Local segue operacional.",
             confirmed: [aiRes.reason],
             inferred: [],
-            pending: ["Confira a chave completa em Ajustes IA/Voz e clique Salvar e Testar."],
+            pending: ["Confira a chave em Chave IA (Opcional) ou clique em Usar Modo Offline."],
             actions: actions
           };
         }
@@ -1803,27 +1959,29 @@
     if (!doc) return;
     const badge = doc.getElementById("nexoActiveBrainBadge");
     const ajBadge = doc.getElementById("azAjustesNexoStatusBadge");
+    const vChip = doc.getElementById("azNexoVoiceStatusChip");
+    if (vChip && global.AzVoiceTactical && typeof global.AzVoiceTactical.getVoiceHudStatus === "function") {
+      vChip.textContent = global.AzVoiceTactical.getVoiceHudStatus();
+      vChip.setAttribute("data-voice-state", global.AzVoiceTactical.getVoiceState ? global.AzVoiceTactical.getVoiceState() : "idle");
+    }
     if (!badge && !ajBadge) return;
     const brain = (global.AzNexoAi && typeof global.AzNexoAi.getActiveBrainProvider === "function")
       ? global.AzNexoAi.getActiveBrainProvider() : "offline";
-    const voice = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
-      ? global.AzNexoAi.getActiveVoiceProvider() : "local";
     const brainTxt = transientLocalFallbackMode
       ? "MODO LOCAL"
-      : (brain === "gemini" ? "Gemini" : (brain === "openai" ? "ChatGPT" : (brain === "groq" ? "Groq" : "Modo Local")));
-    const voiceTxt = voice === "elevenlabs"
-      ? "Voz Clonada"
-      : (voice === "openai_tts" ? "Voz Neural ChatGPT" : (voice === "gemini_tts" ? "Voz Fixa + Gemini Neural" : "Voz Fixa NEXO"));
-    const fullText = brainTxt + " • " + voiceTxt;
+      : (brain === "offline"
+          ? "Modo Offline Local"
+          : (brain === "gemini" ? "IA Opcional (Gemini)" : (brain === "openai" ? "IA Opcional (ChatGPT)" : "IA Opcional (Groq)")));
+    const fullText = brainTxt;
     if (badge) {
       badge.textContent = fullText;
-      badge.setAttribute("data-fallback-mode", transientLocalFallbackMode ? "local" : "normal");
+      badge.setAttribute("data-fallback-mode", (transientLocalFallbackMode || brain === "offline") ? "local" : "normal");
       if (transientLocalFallbackMode && transientFallbackReason) badge.title = "Fallback local ativo: " + transientFallbackReason;
       else badge.removeAttribute("title");
     }
     if (ajBadge) {
       ajBadge.textContent = fullText;
-      ajBadge.setAttribute("data-fallback-mode", transientLocalFallbackMode ? "local" : "normal");
+      ajBadge.setAttribute("data-fallback-mode", (transientLocalFallbackMode || brain === "offline") ? "local" : "normal");
     }
   }
 
@@ -1856,11 +2014,12 @@
       closeCfgBtn.textContent = "Fechar";
     }
     if (shouldOpen) {
+      bindAiConfigUi();
       syncAiConfigInputs();
       if (typeof panel.scrollIntoView === "function") {
         try { panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
       }
-      const focusEl = doc.getElementById("azAiGeminiKeyInp") || doc.getElementById("azAiProviderSelect");
+      const focusEl = doc.getElementById("azAiSingleKeyInp") || doc.getElementById("azAiGeminiKeyInp");
       if (focusEl && typeof focusEl.focus === "function") {
         try { focusEl.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -1877,13 +2036,16 @@
     const doc = global.document;
     if (!doc || !global.AzNexoAi) return;
     const cfg = global.AzNexoAi.loadConfig();
+    const singleInp = doc.getElementById("azAiSingleKeyInp");
+    const activeKey = cfg.provider === "offline" ? "" : (cfg.geminiKey || cfg.openaiKey || cfg.groqKey || "");
+    if (singleInp && !singleInp.matches(":focus")) singleInp.value = activeKey;
     const provSel = doc.getElementById("azAiProviderSelect");
     const gemInp = doc.getElementById("azAiGeminiKeyInp");
     const oaiInp = doc.getElementById("azAiOpenAiKeyInp");
     const grqInp = doc.getElementById("azAiGroqKeyInp");
     const elvInp = doc.getElementById("azAiElevenKeyInp");
     const ttsSel = doc.getElementById("azAiOpenAiVoiceSel");
-    if (provSel) provSel.value = cfg.provider || "auto";
+    if (provSel) provSel.value = cfg.provider || "offline";
     if (gemInp && !gemInp.matches(":focus")) gemInp.value = cfg.geminiKey || "";
     if (oaiInp && !oaiInp.matches(":focus")) oaiInp.value = cfg.openaiKey || "";
     if (grqInp && !grqInp.matches(":focus")) grqInp.value = cfg.groqKey || "";
@@ -2065,9 +2227,19 @@
 
     const hdr = doc.createElement("div");
     hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2E2B24;padding-bottom:8px;margin-bottom:8px;";
+    const ttlWrap = doc.createElement("div");
+    ttlWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;";
     const ttl = doc.createElement("span");
     ttl.style.cssText = "font-size:11px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
     ttl.textContent = entry.pendingReply ? "NEXO • Processando..." : (entry.providerLabel || entry.title || "NEXO");
+    const voiceStateChip = doc.createElement("span");
+    voiceStateChip.id = "azNexoHudVoiceState";
+    voiceStateChip.style.cssText = "font-size:9.5px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #3A362C;border-radius:6px;padding:2px 6px;";
+    voiceStateChip.textContent = (global.AzVoiceTactical && typeof global.AzVoiceTactical.getVoiceHudStatus === "function")
+      ? global.AzVoiceTactical.getVoiceHudStatus()
+      : "OFFLINE PRONTO";
+    ttlWrap.appendChild(ttl);
+    ttlWrap.appendChild(voiceStateChip);
     const hdrBtns = doc.createElement("div");
     hdrBtns.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
 
@@ -2103,7 +2275,7 @@
     closeBtn.addEventListener("click", closeHeadlessHudCard);
     hdrBtns.appendChild(closeBtn);
 
-    hdr.appendChild(ttl);
+    hdr.appendChild(ttlWrap);
     hdr.appendChild(hdrBtns);
     hud.appendChild(hdr);
 
@@ -2410,7 +2582,10 @@
             return;
           }
         }
-        const canSpeechRec = Boolean(global.SpeechRecognition || global.webkitSpeechRecognition);
+        const engineMode = (global.AzVoiceTactical && typeof global.AzVoiceTactical.getSpeechEngineMode === "function")
+          ? global.AzVoiceTactical.getSpeechEngineMode()
+          : ((global.SpeechRecognition || global.webkitSpeechRecognition) ? "web_speech_api" : "unavailable");
+        const canSpeechRec = engineMode !== "unavailable";
         if (btn.id === "azNexoOrbBtn" && useHeadless) {
           renderHeadlessHudCard(canSpeechRec ? {
             id: "nx_hud_listening",
@@ -2467,8 +2642,7 @@
     const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
     const visBtn = doc.getElementById("azToggleKeysVisBtn");
     const saveAiBtn = doc.getElementById("azAiSaveConfigBtn");
-    const provSel = doc.getElementById("azAiProviderSelect");
-    const ttsSel = doc.getElementById("azAiOpenAiVoiceSel");
+    const offlineOnlyBtn = doc.getElementById("azAiOfflineOnlyBtn");
     if (closeCfgBtn && !closeCfgBtn._azAiBound) {
       closeCfgBtn._azAiBound = true;
       closeCfgBtn.addEventListener("click", function () { toggleAiConfigPanel(false); });
@@ -2476,32 +2650,61 @@
     if (visBtn && !visBtn._azAiBound) {
       visBtn._azAiBound = true;
       visBtn.addEventListener("click", function () {
-        const keyIds = ["azAiGeminiKeyInp", "azAiOpenAiKeyInp", "azAiGroqKeyInp", "azAiElevenKeyInp"];
-        const gInp = doc.getElementById("azAiGeminiKeyInp");
-        const nextType = (gInp && gInp.type === "password") ? "text" : "password";
+        const keyIds = ["azAiSingleKeyInp", "azAiGeminiKeyInp", "azAiOpenAiKeyInp", "azAiGroqKeyInp", "azAiElevenKeyInp"];
+        const refInp = doc.getElementById("azAiSingleKeyInp") || doc.getElementById("azAiGeminiKeyInp");
+        const nextType = (refInp && refInp.type === "password") ? "text" : "password";
         keyIds.forEach(function (kid) {
           const el = doc.getElementById(kid);
           if (el) el.type = nextType;
         });
-        visBtn.textContent = nextType === "text" ? "Ocultar Chaves" : "Mostrar Chaves";
+        visBtn.textContent = nextType === "text" ? "Ocultar Chave" : "Mostrar Chave";
+      });
+    }
+    if (offlineOnlyBtn && !offlineOnlyBtn._azAiBound) {
+      offlineOnlyBtn._azAiBound = true;
+      offlineOnlyBtn.addEventListener("click", function () {
+        if (!global.AzNexoAi) return;
+        if (typeof global.AzNexoAi.applySingleKey === "function") {
+          global.AzNexoAi.applySingleKey("");
+        } else {
+          global.AzNexoAi.saveConfig({ provider: "offline", geminiKey: "", openaiKey: "", groqKey: "" });
+        }
+        syncAiConfigInputs();
+        transientLocalFallbackMode = false;
+        transientFallbackReason = "";
+        syncBrainStatusBadge();
+        const diagBox = doc.getElementById("azAiConnStatusBox");
+        if (diagBox) {
+          diagBox.classList.remove("hidden");
+          diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+          diagBox.textContent = "Modo Offline Local ativo por padrao. Todos os comandos funcionam sem internet.";
+        }
+        if (typeof global.showToast === "function") global.showToast("Modo Offline Local ativo.");
       });
     }
     if (saveAiBtn && !saveAiBtn._azAiBound) {
       saveAiBtn._azAiBound = true;
       saveAiBtn.addEventListener("click", async function () {
         if (!global.AzNexoAi) return;
-        const gKey = (doc.getElementById("azAiGeminiKeyInp") && doc.getElementById("azAiGeminiKeyInp").value) || "";
-        const oKey = (doc.getElementById("azAiOpenAiKeyInp") && doc.getElementById("azAiOpenAiKeyInp").value) || "";
-        const qKey = (doc.getElementById("azAiGroqKeyInp") && doc.getElementById("azAiGroqKeyInp").value) || "";
-        const eKey = (doc.getElementById("azAiElevenKeyInp") && doc.getElementById("azAiElevenKeyInp").value) || "";
-        global.AzNexoAi.saveConfig({
-          provider: provSel ? provSel.value : "auto",
-          geminiKey: gKey,
-          openaiKey: oKey,
-          groqKey: qKey,
-          elevenKey: eKey,
-          openaiTtsVoice: ttsSel ? ttsSel.value : "onyx"
-        });
+        const singleInp = doc.getElementById("azAiSingleKeyInp");
+        if (singleInp && typeof global.AzNexoAi.applySingleKey === "function") {
+          global.AzNexoAi.applySingleKey(singleInp.value || "");
+        } else {
+          const provSel = doc.getElementById("azAiProviderSelect");
+          const ttsSel = doc.getElementById("azAiOpenAiVoiceSel");
+          const gKey = (doc.getElementById("azAiGeminiKeyInp") && doc.getElementById("azAiGeminiKeyInp").value) || "";
+          const oKey = (doc.getElementById("azAiOpenAiKeyInp") && doc.getElementById("azAiOpenAiKeyInp").value) || "";
+          const qKey = (doc.getElementById("azAiGroqKeyInp") && doc.getElementById("azAiGroqKeyInp").value) || "";
+          const eKey = (doc.getElementById("azAiElevenKeyInp") && doc.getElementById("azAiElevenKeyInp").value) || "";
+          global.AzNexoAi.saveConfig({
+            provider: provSel ? provSel.value : "auto",
+            geminiKey: gKey,
+            openaiKey: oKey,
+            groqKey: qKey,
+            elevenKey: eKey,
+            openaiTtsVoice: ttsSel ? ttsSel.value : "onyx"
+          });
+        }
         syncAiConfigInputs();
         transientLocalFallbackMode = false;
         transientFallbackReason = "";
@@ -2514,27 +2717,36 @@
         }
 
         const diagBox = doc.getElementById("azAiConnStatusBox");
+        const activeBrain = global.AzNexoAi.getActiveBrainProvider();
+        if (activeBrain === "offline") {
+          if (diagBox) {
+            diagBox.classList.remove("hidden");
+            diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+            diagBox.textContent = "Modo Offline Local ativo por padrao (nenhuma chave externa configurada).";
+          }
+          if (typeof global.showToast === "function") global.showToast("Modo Offline Local confirmado.");
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+            global.AzVoiceTactical.speakDynamic("Modo offline local pronto.", { bypassMute: true }).catch(function () {});
+          }
+          return;
+        }
+
         if (diagBox) {
           diagBox.classList.remove("hidden");
-          diagBox.textContent = "Testando conexao com os servidores de IA e voz...";
-          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-pmmg-card border border-pmmg-border rounded-xl p-2.5 space-y-1";
+          diagBox.textContent = "Chave salva no aparelho. Validando conexao opcional...";
+          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
         }
         saveAiBtn.disabled = true;
-        saveAiBtn.textContent = "Testando...";
+        saveAiBtn.textContent = "Salvando...";
         try {
           if (typeof global.AzNexoAi.testConnections === "function") {
             const diag = await global.AzNexoAi.testConnections();
             syncBrainStatusBadge();
-            if (global.AzVoiceTactical && typeof global.AzVoiceTactical.syncVoiceCloneUi === "function") {
-              global.AzVoiceTactical.syncVoiceCloneUi();
-            }
             if (diagBox) {
               diagBox.innerHTML = "";
               if (!diag.online) {
-                diagBox.textContent = "Sem internet no momento — chaves salvas neste aparelho.";
-              } else if (!diag.results || !diag.results.length) {
-                diagBox.textContent = "Nenhuma chave preenchida. Cole sua chave Google Gemini (gratis no AI Studio) acima e clique Salvar e Testar.";
-              } else {
+                diagBox.textContent = "Chave salva localmente. Sem internet agora — Modo Offline segue operacional.";
+              } else if (diag.results && diag.results.length) {
                 diag.results.forEach(function (r) {
                   const row = doc.createElement("div");
                   row.className = r.ok ? "text-[#C5A869]" : "text-red-400";
@@ -2543,24 +2755,14 @@
                 });
               }
             }
-            const results = (diag && diag.results) || [];
-            const brainFail = results.filter(function (r) { return !r.ok && r.id !== "elevenlabs"; });
-            const brainOk = results.filter(function (r) { return r.ok && r.id !== "elevenlabs"; });
-            if (typeof global.showToast === "function") {
-              if (!diag.online) global.showToast("Configuracao salva offline.");
-              else if (brainOk.length && !brainFail.length) global.showToast("IA conectada e verificada!");
-              else if (brainFail.length) global.showToast("Falha no " + brainFail[0].name + " — veja detalhes no painel.");
-              else global.showToast("Configuracao de voz salva.");
-            }
           }
-          // Salvar e Testar deve sempre reproduzir retorno sonoro real da configuracao ativa (offline ou cloud)
+          if (typeof global.showToast === "function") global.showToast("Chave salva localmente.");
           if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
-            const testVoiceText = "Configuracao salva. Voz tatica do NEXO calibrada e pronta para uso.";
-            global.AzVoiceTactical.speakDynamic(testVoiceText, { bypassMute: true }).catch(function () {});
+            global.AzVoiceTactical.speakDynamic("Chave salva. Voz tatica do NEXO pronta.", { bypassMute: true }).catch(function () {});
           }
         } finally {
           saveAiBtn.disabled = false;
-          saveAiBtn.textContent = "Salvar e Testar";
+          saveAiBtn.textContent = "Salvar Chave";
         }
       });
     }

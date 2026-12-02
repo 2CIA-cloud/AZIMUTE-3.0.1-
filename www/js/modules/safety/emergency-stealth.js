@@ -786,9 +786,13 @@
     return startStealthRecording(opts || { trigger: "VOZ" });
   }
 
+  let emergencySeq = 0;
+
   async function triggerEmergency(opts) {
     const o = opts || {};
+    const emGen = ++emergencySeq;
     await refreshBatteryNow();
+    if (emGen !== emergencySeq) return { ok: false, active: false, cancelled: true };
     const snap = gatherCurrentTelemetrySnapshot();
     const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
     const cfg = getEmergencyConfig();
@@ -977,6 +981,7 @@
   }
 
   async function stopEmergency() {
+    emergencySeq++;
     emergencyActive = false;
     if (emergencyTimer) {
       clearInterval(emergencyTimer);
@@ -1770,9 +1775,63 @@
     }
   }
 
+  let flashlightOn = false;
+  let flashlightWebStream = null;
+  async function setFlashlight(forceOn) {
+    const next = typeof forceOn === "boolean" ? forceOn : !flashlightOn;
+    if (next && stealthRecordingActive) {
+      flashlightOn = false;
+      return { ok: false, on: false, reason: "stealth_recording_active" };
+    }
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.setTorch === "function") {
+      try {
+        const res = await nat.setTorch({ on: next });
+        if (res && res.ok) {
+          flashlightOn = Boolean(res.on);
+          return { ok: true, on: flashlightOn, method: "native_torch" };
+        }
+      } catch (_) {}
+    }
+    if (!next && flashlightWebStream) {
+      try {
+        flashlightWebStream.getTracks().forEach(function (t) {
+          try { if (t.applyConstraints) t.applyConstraints({ advanced: [{ torch: false }] }); } catch (_) {}
+          try { t.stop(); } catch (_) {}
+        });
+      } catch (_) {}
+      flashlightWebStream = null;
+      flashlightOn = false;
+      return { ok: true, on: false, method: "web_track_stopped" };
+    }
+    if (next && global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" && !global.navigator.webdriver) {
+      try {
+        flashlightWebStream = await global.navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", advanced: [{ torch: true }] }, audio: false });
+        const trk = flashlightWebStream.getVideoTracks && flashlightWebStream.getVideoTracks()[0];
+        if (trk && typeof trk.applyConstraints === "function") {
+          await trk.applyConstraints({ advanced: [{ torch: true }] });
+        }
+        flashlightOn = true;
+        return { ok: true, on: true, method: "web_track" };
+      } catch (_) {
+        if (flashlightWebStream) {
+          try { flashlightWebStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+          flashlightWebStream = null;
+        }
+      }
+    }
+    flashlightOn = next;
+    return { ok: true, on: flashlightOn, method: "state_only" };
+  }
+  global.azSetFlashlight = setFlashlight;
+  global.azToggleFlashlight = function () { return setFlashlight(!flashlightOn); };
+
   global.AzSafety = {
     getEmergencyConfig: getEmergencyConfig,
     saveEmergencyConfig: saveEmergencyConfig,
+    setFlashlight: setFlashlight,
+    toggleFlashlight: function () { return setFlashlight(!flashlightOn); },
+    isFlashlightOn: function () { return flashlightOn; },
     getRecordingConfig: getRecordingConfig,
     saveRecordingConfig: saveRecordingConfig,
     getWatchMonitorConfig: getWatchMonitorConfig,

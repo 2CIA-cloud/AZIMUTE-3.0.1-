@@ -293,6 +293,9 @@ try {
   // 1) Boot + Direct Unified Entry (Zero login modal / zero flash / no chevron float) + Initial lightweight DOM budget (< 3500 nodes) + Single geolocation watch check
   const boot = await evalJs(`(async () => {
     const initialDomElements = document.querySelectorAll('*').length;
+    window.__azVoiceEvents = [];
+    window.AzRuntime?.events?.on?.('voice:state', ev => window.__azVoiceEvents.push(ev));
+    const bootVoiceChipVal = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim();
     const directNoLoginModal = !document.getElementById('azimuteLoginModal') && !document.getElementById('azNavChevronToggleBtn') && !document.getElementById('view-home')?.classList.contains('hidden');
     showView('gps');
     await new Promise(r => setTimeout(r, 120));
@@ -331,6 +334,7 @@ try {
     unsubCmd();
     return {
       initialDomElements,
+      bootVoiceChipVal,
       runtimeVersion: window.AzRuntime?.version,
       defaultFullscreenOk,
       defaultStageRect,
@@ -348,6 +352,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Boot runtime exceptions: ' + cdp.exceptions.join(' | '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Boot console errors: ' + cdp.consoleErrors.join(' | '));
   assert(boot.initialDomElements < 3500, 'Initial boot DOM must stay below 3500 elements for fast startup; got ' + boot.initialDomElements);
+  assert.strictEqual(boot.bootVoiceChipVal, 'OFFLINE PRONTO', 'Expected #azNexoVoiceStatusChip to start as OFFLINE PRONTO; got ' + boot.bootVoiceChipVal);
   assert.strictEqual(boot.defaultFullscreenOk, true, 'Expected #azGeoStage fullscreen by default on showView(gps): ' + JSON.stringify(boot.defaultStageRect));
   assert.strictEqual(boot.drawerClosedByDefault, true, 'Expected #azGeoDrawerBody closed by default on showView(gps)');
   assert.strictEqual(boot.geoWatchCount, 1, 'Expected exactly 1 unified navigator.geolocation.watchPosition');
@@ -816,6 +821,9 @@ try {
 
     // Compact Meta-AI orb visible on Home: short tap triggers headless HUD without leaving Home, Chat NEXO button opens view-nexo explicitly
     window.AzNexoOrchestrator?.clearConversationLog?.();
+    const defaultVoiceChipBeforeOrbVal = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim();
+    const voiceEventsBeforeOrb = (window.__azVoiceEvents || []).slice(-6);
+    const defaultVoiceChipBeforeOrbOk = defaultVoiceChipBeforeOrbVal === 'OFFLINE PRONTO' || defaultVoiceChipBeforeOrbVal === 'FALANDO';
     const orbBtn = document.getElementById('azNexoOrbBtn');
     const copilotOrbVisibleHome = Boolean(orbBtn && document.getElementById('azNexoCopilotWidget')?.style.display === 'flex');
     if (orbBtn) {
@@ -888,9 +896,13 @@ try {
     window.AzNexoOrchestrator?.setCopilotEnabled(true);
     window.AzNexoOrchestrator?.clearConversationLog();
 
-    // Regression: clicking rendered "Conectar Minha IA" button inside chat bubble (post localStorage serialization) must open #nexoAiConfigPanel
+    // Regression: NEXO opens in Modo Offline Local by default, uses 1 solid #161616 optional key field, and Chave IA (Opcional) button opens #nexoAiConfigPanel
     window.showView('nexo');
     await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    window.AzNexoOrchestrator?.syncBrainStatusBadge?.();
+    const defaultOfflineBadgeOk = /Modo Offline Local/i.test(document.getElementById('nexoActiveBrainBadge')?.textContent || '');
+    const defaultVoiceChipActual = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim();
+    const defaultVoiceChipOk = defaultVoiceChipBeforeOrbOk && (defaultVoiceChipActual === 'OFFLINE PRONTO' || defaultVoiceChipActual === 'ERRO PERMISSAO MICROFONE');
     const _prevFetchLiveWeb = window.AzNexoCentral?.fetchLiveWebSearch;
     if (window.AzNexoCentral) window.AzNexoCentral.fetchLiveWebSearch = async () => ({ ok: false });
     if (nPromptInp) nPromptInp.value = 'Me conte uma curiosidade sobre astronomia';
@@ -898,17 +910,25 @@ try {
     let connectAiBubbleBtn = null;
     for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 40));
-      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /IA Opcional|Conectar Minha IA/i.test(b.textContent || ''));
+      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Chave IA|IA Opcional|Conectar Minha IA/i.test(b.textContent || ''));
       if (connectAiBubbleBtn) break;
     }
     if (window.AzNexoCentral && _prevFetchLiveWeb) window.AzNexoCentral.fetchLiveWebSearch = _prevFetchLiveWeb;
-    const aiPanelClosedBeforeBtn = document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === true;
+    const feedBtnsSnapshot = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).map(b => (b.textContent || '').trim());
+    const aiPanelClosedBeforeBtn = !document.getElementById('nexoAiConfigPanel') || document.getElementById('nexoAiConfigPanel').classList.contains('hidden') === true;
     if (connectAiBubbleBtn) connectAiBubbleBtn.click();
-    await new Promise(r => setTimeout(r, 80));
+    let aiPanelOpenAfterBtn = false;
+    for (let i = 0; i < 12; i++) {
+      await new Promise(r => setTimeout(r, 40));
+      if (document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === false) {
+        aiPanelOpenAfterBtn = true;
+        break;
+      }
+    }
     const nexoConnectAiButtonOk = Boolean(
       connectAiBubbleBtn &&
       aiPanelClosedBeforeBtn &&
-      document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === false
+      aiPanelOpenAfterBtn
     );
     await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
     window.AzNexoOrchestrator?.clearConversationLog();
@@ -917,18 +937,29 @@ try {
     await new Promise(r => setTimeout(r, 80));
     const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
     const visBtn = document.getElementById('azToggleKeysVisBtn');
-    const gemInpEl = document.getElementById('azAiGeminiKeyInp');
-    const keyVisTypeBefore = gemInpEl?.type;
+    const singleKeyInpEl = document.getElementById('azAiSingleKeyInp');
+    const singleKeyBg = singleKeyInpEl ? getComputedStyle(singleKeyInpEl).backgroundColor : '';
+    const singleKeySolidOk = singleKeyBg === 'rgb(22, 22, 22)';
+    const keyVisTypeBefore = singleKeyInpEl?.type;
     visBtn?.click();
-    const keyVisTypeAfterShow = gemInpEl?.type;
+    const keyVisTypeAfterShow = singleKeyInpEl?.type;
     visBtn?.click();
-    const keyVisToggleOk = Boolean(visBtn && keyVisTypeBefore === 'password' && keyVisTypeAfterShow === 'text' && gemInpEl?.type === 'password');
+    const keyVisToggleOk = Boolean(visBtn && keyVisTypeBefore === 'password' && keyVisTypeAfterShow === 'text' && singleKeyInpEl?.type === 'password');
+    window.AzNexoAi?.applySingleKey?.('AIzaE2eTempKey1');
+    const singleKeyGeminiDetected = window.AzNexoAi?.getActiveBrainProvider?.() === 'gemini';
+    document.getElementById('azAiOfflineOnlyBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const singleKeyOfflineResetOk = window.AzNexoAi?.getActiveBrainProvider?.() === 'offline' && (singleKeyInpEl?.value || '') === '';
     const aiDiagUiOk = Boolean(
-      gemInpEl && String(gemInpEl.placeholder || '').includes('AQ.') &&
+      singleKeyInpEl &&
+      singleKeySolidOk &&
+      document.getElementById('azAiOfflineOnlyBtn') &&
       document.getElementById('azAiConnStatusBox') &&
       document.getElementById('nexoCloseConfigBtn') &&
-      /Salvar e Testar/i.test(document.getElementById('azAiSaveConfigBtn')?.textContent || '') &&
-      keyVisToggleOk
+      /Salvar Chave/i.test(document.getElementById('azAiSaveConfigBtn')?.textContent || '') &&
+      keyVisToggleOk &&
+      singleKeyGeminiDetected &&
+      singleKeyOfflineResetOk
     );
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
     let saveBtnSpokeCount = 0;
@@ -950,23 +981,66 @@ try {
       saveBtnSpokeCount >= 1
     );
     await window.AzVoiceTactical?.clearVoiceProfile();
+    window.AzVoiceTactical?.stop?.();
     window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
 
+    const nexoVoiceUiDiag = {
+      noLegacyCloneEndpoint: document.getElementById('azVoiceCloneEndpointInput') === null,
+      noLegacyGemini: document.getElementById('azAiGeminiKeyInp') === null,
+      noLegacyOpenAi: document.getElementById('azAiOpenAiKeyInp') === null,
+      noLegacyGroq: document.getElementById('azAiGroqKeyInp') === null,
+      noLegacyEleven: document.getElementById('azAiElevenKeyInp') === null,
+      noLegacyProvSel: document.getElementById('azAiProviderSelect') === null,
+      defaultOfflineBadgeOk,
+      defaultVoiceChipBeforeOrbOk,
+      defaultVoiceChipBeforeOrbVal,
+      voiceEventsBeforeOrb,
+      voiceEventsAtDiag: (window.__azVoiceEvents || []).slice(-8),
+      defaultVoiceChipOk,
+      defaultVoiceChipActual,
+      voiceStateActual: window.AzVoiceTactical?.getVoiceState?.(),
+      aiPanelOpenOk,
+      aiDiagUiOk,
+      singleKeySolidOk,
+      singleKeyBg,
+      keyVisToggleOk,
+      singleKeyGeminiDetected,
+      singleKeyOfflineResetOk,
+      voiceFixedDefaultsOk,
+      nexoConnectAiButtonOk,
+      connectAiBtnTxt: connectAiBubbleBtn?.textContent || null,
+      aiPanelClosedBeforeBtn,
+      aiPanelOpenAfterBtn,
+      feedBtnsSnapshot,
+      hasSingleKeyInp: Boolean(singleKeyInpEl),
+      hasVoiceClonePick: Boolean(document.getElementById('azVoiceClonePickBtn')),
+      hasVoiceCloneFile: Boolean(document.getElementById('azVoiceCloneFileInput')),
+      hasVoiceCloneChk: Boolean(document.getElementById('azVoiceCloneEnabledChk')),
+      hasVoiceAutoChk: Boolean(document.getElementById('azVoiceAutoNexoChk')),
+      hasTestTtsBtn: Boolean(document.getElementById('azTestTtsVoiceBtn')),
+      hasClearVoiceBtn: Boolean(document.getElementById('azVoiceCloneClearBtn')),
+      voiceAutoEnabledOk
+    };
     const nexoVoiceUiOk = Boolean(
-      document.getElementById('azVoiceCloneEndpointInput') === null &&
+      nexoVoiceUiDiag.noLegacyCloneEndpoint &&
+      nexoVoiceUiDiag.noLegacyGemini &&
+      nexoVoiceUiDiag.noLegacyOpenAi &&
+      nexoVoiceUiDiag.noLegacyGroq &&
+      nexoVoiceUiDiag.noLegacyEleven &&
+      nexoVoiceUiDiag.noLegacyProvSel &&
+      defaultOfflineBadgeOk &&
+      defaultVoiceChipOk &&
       aiPanelOpenOk &&
       aiDiagUiOk &&
       voiceFixedDefaultsOk &&
       nexoConnectAiButtonOk &&
-      document.getElementById('azAiGeminiKeyInp') &&
-      document.getElementById('azAiOpenAiKeyInp') &&
-      document.getElementById('azAiElevenKeyInp') &&
-      document.getElementById('azVoiceClonePickBtn') &&
-      document.getElementById('azVoiceCloneFileInput') &&
-      document.getElementById('azVoiceCloneEnabledChk') &&
-      document.getElementById('azVoiceAutoNexoChk') &&
-      document.getElementById('azTestTtsVoiceBtn') &&
-      document.getElementById('azVoiceCloneClearBtn') &&
+      singleKeyInpEl &&
+      nexoVoiceUiDiag.hasVoiceClonePick &&
+      nexoVoiceUiDiag.hasVoiceCloneFile &&
+      nexoVoiceUiDiag.hasVoiceCloneChk &&
+      nexoVoiceUiDiag.hasVoiceAutoChk &&
+      nexoVoiceUiDiag.hasTestTtsBtn &&
+      nexoVoiceUiDiag.hasClearVoiceBtn &&
       voiceAutoEnabledOk
     );
 
@@ -1075,13 +1149,7 @@ try {
       nexoOrchestratorReplyOk,
       copilotToggleOk: copilotOrbVisibleHome && copilotHiddenAfterOff,
       nexoVoiceUiOk,
-      nexoVoiceUiDiag: {
-        aiPanelOpenOk,
-        aiDiagUiOk,
-        voiceFixedDefaultsOk,
-        nexoConnectAiButtonOk,
-        voiceAutoEnabledOk
-      },
+      nexoVoiceUiDiag,
       mapFontGuardOk,
       vehicleCruiseOk,
       scrollUnlockOk: lockPanClassOk && expCleanedOnTabLeave && rootOverflowOk && verticalScrollWorksOk,
@@ -1143,6 +1211,7 @@ try {
       nexoOrchestratorReplyOk: feat.nexoOrchestratorReplyOk,
       copilotToggleOk: feat.copilotToggleOk,
       nexoVoiceUiOk: feat.nexoVoiceUiOk,
+      nexoVoiceUiDiag: feat.nexoVoiceUiDiag,
       mapFontGuardOk: feat.mapFontGuardOk,
       vehicleCruiseOk: feat.vehicleCruiseOk,
       scrollUnlockOk: feat.scrollUnlockOk,
@@ -2308,6 +2377,49 @@ try {
       qthDiag
     };
     const safetyProtocolE2eOk = Object.values(safetyProtocolDiag).every(Boolean);
+
+    // Offline NEXO Voice Engine & Tactical Voice Triggers (normalized, 300ms restart, state HUD, single optional key default offline)
+    window.AzVoiceTactical?.setVoiceState?.('listening', 'ESCUTA ATIVA');
+    const chipListenOk = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim() === 'ESCUTA ATIVA';
+    window.AzVoiceTactical?.setVoiceState?.('processing', 'PROCESSANDO');
+    const chipProcessOk = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim() === 'PROCESSANDO';
+    window.AzVoiceTactical?.setVoiceState?.('speaking', 'FALANDO');
+    const chipSpeakOk = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim() === 'FALANDO';
+    window.AzVoiceTactical?.setVoiceState?.('idle', 'OFFLINE PRONTO');
+    const chipIdleOk = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim() === 'OFFLINE PRONTO';
+    const restartDelay300Ok = window.AzVoiceTactical?.getAutoRestartDelayMs?.() === 300;
+    const pedraoCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('  nexo, Pedrão! ');
+    const stopRecCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('parar gravacao');
+    const flashOnCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('ligar lanterna');
+    const flashOffCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('desligar lanterna');
+    const pegOnCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('mostrar pegadas');
+    const pegOffCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('ocultar pegadas');
+    const socorroCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('socorro!');
+    await new Promise(r => setTimeout(r, 40));
+    const cancelEmergCmdRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('cancelar emergencia');
+    await window.AzSafety?.stopEmergency?.();
+    await window.AzSafety?.stopStealthRecording?.();
+    window.AzSafety?.closeEnlargedQthOverlay?.();
+    if (window.AzTac?.tac && /^SOS/.test(window.AzTac.tac.roomCode || '')) {
+      window.AzTac.tac.roomCode = '';
+    }
+    const nexoVoiceEngineDiag = {
+      chipListenOk,
+      chipProcessOk,
+      chipSpeakOk,
+      chipIdleOk,
+      restartDelay300Ok,
+      pedraoIntentOk: pedraoCmdRes?.intent === 'safety_recording',
+      stopRecIntentOk: stopRecCmdRes?.intent === 'safety_recording',
+      flashOnIntentOk: flashOnCmdRes?.intent === 'ui_flashlight',
+      flashOffIntentOk: flashOffCmdRes?.intent === 'ui_flashlight',
+      pegOnIntentOk: pegOnCmdRes?.intent === 'ui_pegadas',
+      pegOffIntentOk: pegOffCmdRes?.intent === 'ui_pegadas',
+      socorroIntentOk: socorroCmdRes?.intent === 'safety_emergency',
+      cancelEmergIntentOk: cancelEmergCmdRes?.intent === 'safety_emergency'
+    };
+    const nexoVoiceEngineE2eOk = Object.values(nexoVoiceEngineDiag).every(Boolean);
+
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
@@ -2350,6 +2462,8 @@ try {
       voiceControllerDiag,
       safetyProtocolE2eOk,
       safetyProtocolDiag,
+      nexoVoiceEngineE2eOk,
+      nexoVoiceEngineDiag,
       allViewsSweepOk,
       viewSweepAnomalies
     };
@@ -2371,6 +2485,7 @@ try {
     portraitCheck.movementCourseE2eOk &&
     portraitCheck.voiceControllerE2eOk &&
     portraitCheck.safetyProtocolE2eOk &&
+    portraitCheck.nexoVoiceEngineE2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );
@@ -2468,11 +2583,31 @@ try {
 
     window.showView('gps');
     await new Promise(r => setTimeout(r, 60));
-    window.azRefreshMovementReferenceUi?.({ moving: true, bearingDeg: 78, speedKmh: 30, lat: -19.9242, lng: -43.9600 });
+    const mvLandTs = Date.now() - 25000;
+    window.AzRuntime?.gps?.resetFilter?.();
+    window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9248, longitude: -43.9632, accuracy: 5, speed: 8.0, timestamp: mvLandTs });
+    window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9242, longitude: -43.9600, accuracy: 5, speed: 8.5, timestamp: mvLandTs + 15000 });
+    window.azRefreshMovementReferenceUi?.();
     await new Promise(r => setTimeout(r, 30));
+    window.azRefreshMovementReferenceUi?.();
     const landCourseHud = document.getElementById('azMicroTelemetryHud');
     const landCourseLine = document.getElementById('azHudCourseLine');
     const landCourseRect = landCourseHud ? landCourseHud.getBoundingClientRect() : null;
+    const landCourseDiag = {
+      hasClass: Boolean(landCourseHud?.classList?.contains('has-course')),
+      txt: landCourseLine?.textContent || '',
+      rect: landCourseRect ? {
+        top: Math.round(landCourseRect.top),
+        right: Math.round(landCourseRect.right),
+        bottom: Math.round(landCourseRect.bottom),
+        left: Math.round(landCourseRect.left),
+        h: Math.round(landCourseRect.height),
+        w: Math.round(landCourseRect.width)
+      } : null,
+      winW: window.innerWidth,
+      winH: window.innerHeight,
+      emergActive: window.AzSafety?.isEmergencyActive?.() || false
+    };
     const landCourseHudOk = Boolean(
       landCourseHud?.classList?.contains('has-course') &&
       (landCourseLine?.textContent || '').includes('SENTIDO ') &&
@@ -2480,6 +2615,7 @@ try {
       landCourseRect.right <= window.innerWidth + 2 &&
       landCourseRect.bottom <= window.innerHeight + 2
     );
+    window.AzRuntime?.gps?.resetFilter?.();
     window.azRefreshMovementReferenceUi?.({ moving: false, bearingDeg: null, speedKmh: 0, lat: -19.9242, lng: -43.9600 });
 
     await window.AzFullscreenManager?.enter?.();
@@ -2500,6 +2636,7 @@ try {
       landscapeKbOk,
       landscapeKbDiag,
       landCourseHudOk,
+      landCourseDiag,
       landFsExitClearOk
     };
   })()`);

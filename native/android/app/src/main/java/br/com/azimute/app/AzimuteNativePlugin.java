@@ -1526,6 +1526,31 @@ public class AzimuteNativePlugin extends Plugin {
         call.resolve(ret);
     }
 
+    @PluginMethod
+    public void setTorch(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        boolean ok = false;
+        try {
+            android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) getContext().getSystemService(Context.CAMERA_SERVICE);
+            if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                for (String cid : cm.getCameraIdList()) {
+                    android.hardware.camera2.CameraCharacteristics cc = cm.getCameraCharacteristics(cid);
+                    Boolean hasFlash = cc.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    Integer lens = cc.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                    if (Boolean.TRUE.equals(hasFlash) && (lens == null || lens == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK)) {
+                        cm.setTorchMode(cid, on);
+                        ok = true;
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        ret.put("on", on);
+        call.resolve(ret);
+    }
+
     private void dispatchService(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), AzimuteQthService.class);

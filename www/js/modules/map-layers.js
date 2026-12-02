@@ -9944,6 +9944,7 @@
     saveTerrainTracesToStorage: saveTerrainTracesToStorage,
     setBloodhoundTarget: setBloodhoundTarget,
     togglePegadasForUid: togglePegadasForUid,
+    clearAllVisiblePegadas: clearAllVisiblePegadas,
     renderPegadasOnMaps: renderPegadasOnMaps,
     toggleSatelliteMode: toggleSatelliteMode,
     getBrokerConfig: getBrokerConfig,

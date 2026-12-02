@@ -127,12 +127,24 @@
     return s;
   }
 
+  function detectProviderFromSingleKey(rawKey) {
+    const clean = String(rawKey || "").trim();
+    if (!clean) return "offline";
+    if (/^gsk_/i.test(clean)) return "groq";
+    if (/^sk[-_]/i.test(clean)) return "openai";
+    return "gemini";
+  }
+
   function saveConfig(patch) {
     const cur = loadConfig();
-    const next = Object.assign({}, cur, patch || {});
+    const p = patch || {};
+    const next = Object.assign({}, cur, p);
     ["geminiKey", "openaiKey", "groqKey", "elevenKey", "elevenVoiceId"].forEach(function (k) {
       if (typeof next[k] === "string") next[k] = cleanApiKey(next[k], k);
     });
+    if (p.provider === undefined && (next.geminiKey || next.openaiKey || next.groqKey) && next.provider === "offline") {
+      next.provider = "auto";
+    }
     if (patch && typeof patch.geminiKey === "string" && next.geminiKey !== cur.geminiKey) {
       saveCachedGeminiModel("");
       resetModelCooldowns();
@@ -145,6 +157,22 @@
       if (global.localStorage) global.localStorage.setItem(AI_CFG_KEY, JSON.stringify(next));
     } catch (_) {}
     return next;
+  }
+
+  function applySingleKey(rawKey) {
+    const raw = String(rawKey || "").replace(/[\r\n\t]+/g, " ").trim();
+    if (!raw) {
+      return saveConfig({ provider: "offline", geminiKey: "", openaiKey: "", groqKey: "" });
+    }
+    const detected = detectProviderFromSingleKey(raw);
+    const cleaned = cleanApiKey(raw, detected === "groq" ? "groqKey" : (detected === "openai" ? "openaiKey" : "geminiKey"));
+    if (detected === "groq") {
+      return saveConfig({ provider: "auto", geminiKey: "", openaiKey: "", groqKey: cleaned });
+    }
+    if (detected === "openai") {
+      return saveConfig({ provider: "auto", geminiKey: "", openaiKey: cleaned, groqKey: "" });
+    }
+    return saveConfig({ provider: "auto", geminiKey: cleaned, openaiKey: "", groqKey: "" });
   }
 
   function isOnline() {
@@ -1052,6 +1080,8 @@
   const api = {
     loadConfig,
     saveConfig,
+    applySingleKey,
+    detectProviderFromSingleKey,
     getActiveBrainProvider,
     getActiveVoiceProvider,
     requiresExternalWebSearch,
