@@ -8139,6 +8139,10 @@
         refreshLeftControls();
         if (typeof window.azOpenSimulator === "function") window.azOpenSimulator();
         else window.location.href = "./sim/simulador.html";
+      } else if (act === "photo_numbers_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (typeof window.azOpenPhotoNumbersModal === "function") window.azOpenPhotoNumbersModal();
       } else if (act === "planta_tool") {
         disarmAllTacticalTools();
         renderFloorplansListModal();
@@ -9445,12 +9449,29 @@
     if (typeof lucide !== "undefined") lucide.createIcons();
   };
 
+  function syncExpandMapButtonUi(btn, expanded) {
+    if (!btn) return;
+    btn.classList.toggle("is-active", expanded);
+    btn.setAttribute("aria-pressed", expanded ? "true" : "false");
+    btn.title = expanded ? "Recolher Mapa (Mostrar Rodapé)" : "Expandir Mapa (Tela Cheia)";
+    btn.innerHTML = expanded
+      ? '<svg viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>'
+      : '<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  }
+  window.azSyncExpandMapButtonUi = syncExpandMapButtonUi;
+
   onClick("azExpandMapScreenBtn", function () {
     const expanded = document.body.classList.toggle("az-map-expanded");
     document.body.classList.toggle("az-map-fullscreen", expanded || isMapTabVisible());
-    this.classList.toggle("is-active", expanded);
-    this.setAttribute("aria-pressed", expanded ? "true" : "false");
-    this.title = expanded ? "Sair da Tela Cheia" : "Expandir Mapa";
+    syncExpandMapButtonUi(this, expanded);
+    if (expanded) {
+      const geoBody = document.getElementById("azGeoDrawerBody");
+      const geoBtn = document.getElementById("azGeoDrawerToggle");
+      const geoArr = document.getElementById("azGeoDrawerArrow");
+      if (geoBody) geoBody.classList.remove("is-open");
+      if (geoBtn) geoBtn.setAttribute("aria-expanded", "false");
+      if (geoArr) geoArr.textContent = "ABRIR +";
+    }
     const topShell = document.getElementById("azTopHudShell");
     const topSlot = document.getElementById("azTopHudSlot");
     if (topShell) {

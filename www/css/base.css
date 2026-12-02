@@ -447,8 +447,3 @@ html[data-az-contrast="tactical_gray"] #azNexoOrbBtn {
     color: #CED4DE !important;
     border-color: #B4BCC8 !important;
 }
-html[data-az-contrast="tactical_gray"] #azGlobalFsExitBtn {
-    background: #0E1014 !important;
-    color: #CED4DE !important;
-    border-color: #B4BCC8 !important;
-}

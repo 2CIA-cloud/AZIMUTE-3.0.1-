@@ -35,8 +35,11 @@ const sandbox = {
   RegExp,
   DataView,
   Int8Array,
+  Int16Array,
+  Int32Array,
   Uint8Array,
   Uint32Array,
+  Float32Array,
   ArrayBuffer,
   TextDecoder,
   TextEncoder,
@@ -1651,7 +1654,69 @@ assert.strictEqual(nativeSpeakCalls.length >= 2 || spokenTexts.length >= 1, true
 sandbox.AzVoiceTactical.setStealth(false);
 delete sandbox.Capacitor;
 
-sandbox.location = { hostname: '127.0.0.1' };
+sandbox.location = { hostname: '127.0.0.1', origin: 'http://127.0.0.1', href: 'http://127.0.0.1/index.html' };
+
+// 23) Visor externo (preferencia individual por site/dominio) + Extrator Offline Foto -> Numeros Copiaveis
+sandbox.document = {
+  addEventListener: () => {},
+  getElementById: () => null,
+  body: { appendChild: () => {}, removeChild: () => {} }
+};
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/external-web-viewer.js'), 'utf8'), sandbox, { filename: 'www/js/modules/ui/external-web-viewer.js' });
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/photo-numbers-extractor.js'), 'utf8'), sandbox, { filename: 'www/js/modules/ui/photo-numbers-extractor.js' });
+
+assert.strictEqual(sandbox.AzExternalViewer.normalizeSiteHost('https://www.portalbnmp.cnj.jus.br/#/captcha'), 'portalbnmp.cnj.jus.br');
+sandbox.AzExternalViewer.setAlwaysRedirect('https://portalbnmp.cnj.jus.br/#/captcha', true);
+assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('https://www.portalbnmp.cnj.jus.br/pesquisa'), true, 'Domain match must ignore www prefix');
+assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('https://www.consultaaparelhoimpedido.com.br/public-web/home'), false, 'Per-site preference must not bleed to other domains');
+assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('https://api-sso.sids.mg.gov.br/'), false);
+assert.deepStrictEqual(sandbox.AzExternalViewer.listSavedRedirectSites(), ['portalbnmp.cnj.jus.br']);
+sandbox.AzExternalViewer.clearSitePref('portalbnmp.cnj.jus.br');
+assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('portalbnmp.cnj.jus.br'), false);
+
+// Sintetiza bitmap RGBA de digitos 5x7 em escala 4x ("358912047651238") e valida extracao offline pura
+const TEST_BITMAPS = {
+  '0': ['01110','10001','10011','10101','11001','10001','01110'],
+  '1': ['00100','01100','00100','00100','00100','00100','01110'],
+  '2': ['01110','10001','00001','00110','01000','10000','11111'],
+  '3': ['11110','00001','00001','01110','00001','00001','11110'],
+  '4': ['00010','00110','01010','10010','11111','00010','00010'],
+  '5': ['11111','10000','11110','00001','00001','10001','01110'],
+  '6': ['00110','01000','10000','11110','10001','10001','01110'],
+  '7': ['11111','00001','00010','00100','01000','01000','01000'],
+  '8': ['01110','10001','10001','01110','10001','10001','01110'],
+  '9': ['01110','10001','10001','01111','00001','00010','01100']
+};
+const synthDigits = '358912047651238';
+const pixScale = 4;
+const charAdvX = 7 * pixScale;
+const imgW = synthDigits.length * charAdvX + 40;
+const imgH = 12 * pixScale + 40;
+const rgba = new Uint8ClampedArray(imgW * imgH * 4);
+rgba.fill(255);
+for (let c = 0; c < synthDigits.length; c++) {
+  const mat = TEST_BITMAPS[synthDigits[c]];
+  const ox = 20 + c * charAdvX;
+  const oy = 20;
+  for (let r = 0; r < 7; r++) {
+    for (let col = 0; col < 5; col++) {
+      if (mat[r][col] !== '1') continue;
+      for (let sy = 0; sy < pixScale; sy++) {
+        for (let sx = 0; sx < pixScale; sx++) {
+          const px = ox + col * pixScale + sx;
+          const py = oy + r * pixScale + sy;
+          const off = (py * imgW + px) * 4;
+          rgba[off] = 10; rgba[off + 1] = 10; rgba[off + 2] = 10; rgba[off + 3] = 255;
+        }
+      }
+    }
+  }
+}
+const ocrUnitRes = sandbox.AzPhotoNumbers.extractNumbersFromImageData({ width: imgW, height: imgH, data: rgba });
+assert(Array.isArray(ocrUnitRes) && ocrUnitRes.length >= 1, 'Expected OCR unit extraction from synthetic image data');
+assert.strictEqual(ocrUnitRes[0].digits, synthDigits, 'Expected exact 15-digit IMEI extraction from synthetic bitmap');
+assert.strictEqual(ocrUnitRes[0].tag, 'IMEI (15d)');
+delete sandbox.document;
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
@@ -1669,5 +1734,7 @@ console.log(JSON.stringify({
   pttLetterGuard: 'PASS',
   djiXmpThermalAndLrf: parsedM3t,
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
+  externalViewerPerSitePref: 'PASS',
+  photoNumbersOcrUnit: ocrUnitRes[0].digits,
   status: 'PASS'
 }, null, 2));

@@ -3178,6 +3178,15 @@
                 onClick: "showView('atalhos')",
                 iconType: 'lucide',
                 icon: 'folder'
+            },
+            {
+                id: 'foto_numeros',
+                label: 'Foto Números',
+                defaultEnabled: false,
+                type: 'action',
+                onClick: "if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();",
+                iconType: 'lucide',
+                icon: 'camera'
             }
         ];
 
@@ -3424,7 +3433,10 @@
             if (viewId !== 'gps') {
                 document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting');
                 const expBtn = document.getElementById('azExpandMapScreenBtn');
-                if (expBtn) expBtn.classList.remove('is-active');
+                if (expBtn) {
+                    if (typeof window.azSyncExpandMapButtonUi === 'function') window.azSyncExpandMapButtonUi(expBtn, false);
+                    else expBtn.classList.remove('is-active');
+                }
                 const topShell = document.getElementById('azTopHudShell');
                 const topSlot = document.getElementById('azTopHudSlot');
                 if (topShell && topSlot && topShell.parentElement !== topSlot) topSlot.appendChild(topShell);
@@ -3500,6 +3512,12 @@
             });
             const waMod = document.getElementById('azWhatsappGroupModal');
             if (waMod && waMod.style.display === 'flex') waMod.style.display = 'none';
+            if (window.AzExternalViewer) {
+                try { window.AzExternalViewer.closeAnyModalOnBack(); } catch (_) {}
+            }
+            if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function') {
+                try { window.AzPhotoNumbers.closeModal(); } catch (_) {}
+            }
             ['azNexoModal', 'azDeslocamentoModal', 'azQrSyncDialog', 'azLockQthDialog', 'azDroneBroadcastDialog', 'azStadiumFullscreenModal'].forEach(dId => {
                 const dEl = document.getElementById(dId);
                 if (dEl && dEl.open && typeof dEl.close === 'function') dEl.close();
@@ -3791,6 +3809,12 @@
             if (waModal && waModal.style.display === 'flex') {
                 const closeWa = document.getElementById('azCloseWaGroupBtn');
                 if (closeWa) closeWa.click(); else waModal.style.display = 'none';
+                return true;
+            }
+            if (window.AzExternalViewer && typeof window.AzExternalViewer.closeAnyModalOnBack === 'function' && window.AzExternalViewer.closeAnyModalOnBack()) {
+                return true;
+            }
+            if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function' && window.AzPhotoNumbers.closeModal()) {
                 return true;
             }
             const dialogIds = ['azNexoModal', 'azDeslocamentoModal', 'azQrSyncDialog', 'azLockQthDialog', 'azDroneBroadcastDialog', 'azStadiumFullscreenModal'];
@@ -4173,6 +4197,14 @@
                 keywords: 'abastecimento gasolina combustivel diesel etanol posto frota 18 bpm 40 bpm 2 bbm rotam',
                 snippet: 'Relação completa de postos de abastecimento da PMMG na 2ª RPM (Contagem/Neves) e 1ª RPM (BH).',
                 execute: () => { showView('18bpm'); switch18Tab('apoio'); }
+            });
+            index.push({
+                title: 'Foto -> Números Copiáveis (Extrator Offline)',
+                category: 'Funções • Leitura Offline',
+                badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
+                keywords: 'foto numero numeros extrair copiar ocr imei cpf chassi placa serial celular camera galeria',
+                snippet: 'Tirar ou selecionar foto para listar números e copiar com 1 toque.',
+                execute: () => { if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal(); }
             });
 
             // 2. VARREDURA DINÂMICA DE ATALHOS & SISTEMAS (#view-atalhos) E RPAS (#view-rpas)

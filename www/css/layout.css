@@ -303,9 +303,6 @@
             padding-bottom: 0.3rem !important;
             gap: 0.25rem !important;
         }
-        #azGlobalFsExitBtn {
-            display: none !important;
-        }
         .hidden:not(.sm\:inline):not(.lg\:flex) {
             display: none !important;
         }
@@ -589,6 +586,9 @@
     padding: 12px 12px 16px 12px !important;
   }
 
+  html body.az-map-expanded #mobileBottomNav,
+  html body.mode-grid.az-map-expanded #mobileBottomNav,
+  html body.mode-web.az-map-expanded #mobileBottomNav,
   body.az-map-expanded header.sticky,
   body.az-map-expanded #mobileBottomNav,
   body.az-map-expanded #azExternalRadioWrap,
@@ -602,6 +602,17 @@
   body.az-map-expanded #azGeoCfgBox,
   body.az-map-expanded #azGeoStatus {
     display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  html body.az-map-expanded #mobileBottomNav,
+  body.az-map-expanded #mobileBottomNav {
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
   }
   body.az-map-fullscreen #azGeoLayersBox.is-open,
   body.az-map-expanded #azGeoLayersBox.is-open {
@@ -632,15 +643,20 @@
     transform: none !important;
     animation: none !important;
   }
+  html body.az-map-expanded #azGeoStage,
   body.az-map-expanded #azGeoStage {
     position: fixed !important;
     inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
     width: 100vw !important;
     height: 100dvh !important;
-    min-height: 100% !important;
+    min-height: 100dvh !important;
     margin: 0 !important;
     padding: 0 !important;
-    background: #010101 !important;
+    background: #0D0D0D !important;
     border: none !important;
     border-radius: 0 !important;
     z-index: 99980 !important;

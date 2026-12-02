@@ -40,6 +40,16 @@ const mime = {
 const http404s = [];
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (urlPath === '/test-viewer/embed-ok.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!DOCTYPE html><html><body style="background:#0D0D0D;color:#C5A869;font-family:monospace;">OK_EMBED_VIEWER</body></html>');
+    return;
+  }
+  if (urlPath === '/test-viewer/xfo-deny.html') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Frame-Options': 'DENY' });
+    res.end('<!DOCTYPE html><html><body>BLOCKED_XFO</body></html>');
+    return;
+  }
   const filePath = path.join(wwwRoot, urlPath === '/' ? 'index.html' : urlPath);
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     if (urlPath !== '/favicon.ico') http404s.push(urlPath);
@@ -1426,17 +1436,29 @@ try {
       !document.body.classList.contains('is-fullscreen')
     );
 
-    // Expanded Map Blue FAB direct interaction in portrait
+    // Expanded Map Blue FAB & Real Fullscreen Single Button (hides #mobileBottomNav in expanded full, restores on collapse)
     window.showView('gps');
+    await new Promise(r => setTimeout(r, 80));
+    const singleExpandBtnOk = Boolean(
+      !document.getElementById('azGlobalFsExitBtn') &&
+      document.querySelectorAll('#azExpandMapScreenBtn').length === 1
+    );
+    const navBeforeExpandDisp = getComputedStyle(document.getElementById('mobileBottomNav')).display;
     if (!document.body.classList.contains('az-map-expanded')) {
       document.getElementById('azExpandMapScreenBtn')?.click();
     }
     await new Promise(r => setTimeout(r, 150));
+    const navDuringExpandDisp = getComputedStyle(document.getElementById('mobileBottomNav')).display;
+    const expandedStageRect = document.getElementById('azGeoStage')?.getBoundingClientRect();
     const expBlueFabRect = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
     window.azGeoMap?.jumpTo?.({ center: [-43.965, -19.945], zoom: 13 });
     document.getElementById('azGeoCenterFab')?.click();
     await new Promise(r => setTimeout(r, 550));
     const expandedBlueFabOk = Boolean(
+      singleExpandBtnOk &&
+      navBeforeExpandDisp !== 'none' &&
+      navDuringExpandDisp === 'none' &&
+      expandedStageRect && expandedStageRect.width >= window.innerWidth - 2 && expandedStageRect.height >= window.innerHeight - 2 &&
       document.body.classList.contains('az-map-expanded') &&
       expBlueFabRect && expBlueFabRect.width >= 48 && expBlueFabRect.height >= 48 &&
       expBlueFabRect.bottom <= window.innerHeight + 2 &&
@@ -1444,6 +1466,93 @@ try {
     );
     document.getElementById('azExpandMapScreenBtn')?.click();
     await new Promise(r => setTimeout(r, 80));
+    const navRestoredAfterCollapseOk = getComputedStyle(document.getElementById('mobileBottomNav')).display !== 'none';
+
+    // Test safe local routes without triggering unresolvable DNS/XFO console errors in iframe:
+    // Use same-origin /test-viewer/embed-ok.html, /test-viewer/xfo-deny.html (pre-probed by HEAD before iframe src), and domain isolation via forceRedirectNotice / local routes
+    window.__azExtOpenLog = [];
+    window.__azNativeWindowOpen = (u) => { window.__azExtOpenLog.push(u); return null; };
+    await window.AzExternalViewer?.openUrl?.('/test-viewer/embed-ok.html', { title: 'TESTE INTERNO' });
+    await new Promise(r => setTimeout(r, 100));
+    const viewerModal = document.getElementById('azInternalWebViewerModal');
+    const viewerOpenedOk = Boolean(viewerModal && viewerModal.style.display === 'flex');
+    document.getElementById('azWebViewerMaxBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const viewerMaxRect = document.getElementById('azWebViewerCard')?.getBoundingClientRect();
+    const viewerMaximizedOk = Boolean(
+      viewerModal?.classList.contains('is-maximized') &&
+      viewerMaxRect && viewerMaxRect.width >= window.innerWidth - 4 && viewerMaxRect.height >= window.innerHeight - 4
+    );
+    document.getElementById('azWebViewerCloseBtn')?.click();
+
+    await window.AzExternalViewer?.openUrl?.('/test-viewer/xfo-deny.html', { title: 'PORTAL BLOQUEADO' });
+    await new Promise(r => setTimeout(r, 120));
+    const redirectModal = document.getElementById('azRedirectNoticeModal');
+    const redirectNoticeOk = Boolean(
+      redirectModal && redirectModal.style.display === 'flex' &&
+      (redirectModal.textContent || '').includes('Você será redirecionado') &&
+      (redirectModal.textContent || '').includes('Sempre redirecionar')
+    );
+    document.getElementById('azRedirectCancelBtn')?.click();
+
+    // Per-site preference isolation: save ONLY for site-a.aztest, keep site-b.aztest unaffected
+    window.AzExternalViewer?.openUrl?.('https://site-a.aztest/imei', { title: 'SITE A', forceRedirectNotice: true });
+    const chkSiteA = document.getElementById('azRedirectAlwaysChk');
+    if (chkSiteA) chkSiteA.checked = true;
+    document.getElementById('azRedirectConfirmBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const rA2 = await window.AzExternalViewer?.openUrl?.('https://www.site-a.aztest/outra', { title: 'SITE A2' });
+    // Test second domain opens notice without skipping or triggering network DNS lookup
+    const rB = await window.AzExternalViewer?.openUrl?.('https://site-b.aztest/bnmp', { title: 'SITE B', forceRedirectNotice: true });
+    const siteIsolationOk = Boolean(
+      window.__azExtOpenLog.length === 2 &&
+      rA2 && rA2.skippedNotice === true &&
+      rB && rB.promptShown === true &&
+      !window.AzExternalViewer?.isAlwaysRedirect?.('https://site-b.aztest/bnmp')
+    );
+    window.AzExternalViewer?.closeRedirectPrompt?.();
+    window.AzExternalViewer?.clearSitePref?.('site-a.aztest');
+
+    // Photo -> Copyable Numbers (in Funções + real synthetic canvas PNG extraction + Copy)
+    window.showView('atalhos');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
+    await new Promise(r => setTimeout(r, 50));
+    const photoBtn = document.getElementById('azFuncoesPhotoNumbersBtn');
+    photoBtn?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 560; pCanvas.height = 140;
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.fillStyle = '#0D0D0D';
+    pCtx.fillRect(0, 0, 560, 140);
+    pCtx.fillStyle = '#FFFFFF';
+    pCtx.font = '700 30px monospace';
+    pCtx.fillText('IMEI 358912047651238', 24, 58);
+    pCtx.fillText('TEL 31998765432', 24, 108);
+    const pngBlob = await new Promise(res => pCanvas.toBlob(res, 'image/png'));
+    const extractedList = await window.AzPhotoNumbers?.processFile?.(new File([pngBlob], 'imei.png', { type: 'image/png' }));
+    const copyBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-photo-num-copy-btn'));
+    const copyBtnH = copyBtns[0] ? Math.round(copyBtns[0].getBoundingClientRect().height) : 0;
+    if (copyBtns[0]) copyBtns[0].click();
+    window.AzPhotoNumbers?.closeModal?.();
+    const photoNumbersDiag = {
+      photoBtn: Boolean(photoBtn),
+      viewerOpenedOk,
+      viewerMaximizedOk,
+      redirectNoticeOk,
+      siteIsolationOk,
+      extractedDigits: Array.isArray(extractedList) ? extractedList.map(x => x.digits) : [],
+      copyBtnH,
+      navRestoredAfterCollapseOk
+    };
+    const photoNumbersOk = Boolean(
+      photoBtn &&
+      viewerOpenedOk && viewerMaximizedOk && redirectNoticeOk && siteIsolationOk &&
+      Array.isArray(extractedList) &&
+      extractedList.some(x => x.digits === '358912047651238') &&
+      copyBtnH >= 44 &&
+      navRestoredAfterCollapseOk
+    );
 
     // Verify embedded player, WhatsApp-bounce and redundant buttons are cleanly removed while Group remains intact
     window.showView('atalhos');
@@ -1563,6 +1672,8 @@ try {
       contrastDiag,
       fullscreenUnifiedOk,
       expandedBlueFabOk,
+      photoNumbersOk,
+      photoNumbersDiag,
       playerBridgeOk,
       playerBridgeDiag,
       ajustesContrastControlsOk,
@@ -1582,6 +1693,7 @@ try {
     portraitCheck.contrastProfilesOk &&
     portraitCheck.fullscreenUnifiedOk &&
     portraitCheck.expandedBlueFabOk &&
+    portraitCheck.photoNumbersOk &&
     portraitCheck.playerBridgeOk &&
     portraitCheck.ajustesContrastControlsOk &&
     portraitCheck.unitsAndNexoOk &&
@@ -1608,14 +1720,15 @@ try {
     const secPanel = document.getElementById('azSectorAnalysisPanel');
     const secRect = secPanel ? secPanel.getBoundingClientRect() : null;
 
-    // Landscape 844x390: Expanded Map Blue FAB >= 48px + Translucent Tactical Keyboard on input focus
+    // Landscape 844x390: Expanded Map Blue FAB >= 48px + hides #mobileBottomNav + Translucent Tactical Keyboard on input focus
     window.showView('gps');
     if (!document.body.classList.contains('az-map-expanded')) {
       document.getElementById('azExpandMapScreenBtn')?.click();
     }
     await new Promise(r => setTimeout(r, 140));
+    const landNavHiddenOk = getComputedStyle(document.getElementById('mobileBottomNav')).display === 'none';
     const landBlueFabRect = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
-    const landscapeBlueFabOk = Boolean(landBlueFabRect && landBlueFabRect.width >= 48 && landBlueFabRect.height >= 48 && landBlueFabRect.bottom <= window.innerHeight + 2);
+    const landscapeBlueFabOk = Boolean(landNavHiddenOk && landBlueFabRect && landBlueFabRect.width >= 48 && landBlueFabRect.height >= 48 && landBlueFabRect.bottom <= window.innerHeight + 2);
     document.getElementById('azExpandMapScreenBtn')?.click();
     await new Promise(r => setTimeout(r, 60));
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.23';
+const CACHE_NAME = 'azimute-app-shell-v7.24';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -69,6 +69,8 @@ const ASSETS = [
   './js/modules/group-comms.js',
   './js/modules/shake-action.js',
   './js/modules/ui/tactical-landscape-kb.js',
+  './js/modules/ui/external-web-viewer.js',
+  './js/modules/ui/photo-numbers-extractor.js',
   './js/modules/drones-reports.js',
   './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'
 ];

@@ -27,9 +27,13 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @CapacitorPlugin(
     name = "AzimuteNative",
@@ -532,6 +536,100 @@ public class AzimuteNativePlugin extends Plugin {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    private final ExecutorService urlProbeExec = Executors.newCachedThreadPool();
+
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String rawUrl = call.getString("url", "").trim();
+        if (!(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) {
+            call.reject("URL externa invalida");
+            return;
+        }
+        boolean ok = tryLaunchUri(rawUrl, null);
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        ret.put("url", rawUrl);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void probeExternalUrl(PluginCall call) {
+        final String rawUrl = call.getString("url", "").trim();
+        if (!(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) {
+            JSObject bad = new JSObject();
+            bad.put("ok", false);
+            bad.put("blocked", false);
+            bad.put("reason", "invalid_url");
+            call.resolve(bad);
+            return;
+        }
+        urlProbeExec.execute(() -> {
+            boolean blocked = false;
+            String reason = "ok";
+            String curUrl = rawUrl;
+            try {
+                for (int hop = 0; hop < 4; hop++) {
+                    HttpURLConnection conn = (HttpURLConnection) new URL(curUrl).openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(2000);
+                    conn.setReadTimeout(2000);
+                    conn.setRequestMethod(hop == 0 ? "HEAD" : "GET");
+                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                    int code = conn.getResponseCode();
+                    if (code == 405 && "HEAD".equals(conn.getRequestMethod())) {
+                        conn.disconnect();
+                        conn = (HttpURLConnection) new URL(curUrl).openConnection();
+                        conn.setInstanceFollowRedirects(false);
+                        conn.setConnectTimeout(2000);
+                        conn.setReadTimeout(2000);
+                        conn.setRequestMethod("GET");
+                        conn.setRequestProperty("Range", "bytes=0-0");
+                        code = conn.getResponseCode();
+                    }
+                    String loc = conn.getHeaderField("Location");
+                    String xfo = conn.getHeaderField("X-Frame-Options");
+                    String csp = conn.getHeaderField("Content-Security-Policy");
+                    conn.disconnect();
+
+                    if (xfo != null) {
+                        String lx = xfo.trim().toLowerCase(Locale.US);
+                        if (lx.contains("deny") || lx.contains("sameorigin") || lx.contains("allow-from")) {
+                            blocked = true;
+                            reason = "x-frame-options:" + lx;
+                            break;
+                        }
+                    }
+                    if (csp != null) {
+                        String lc = csp.toLowerCase(Locale.US);
+                        int idx = lc.indexOf("frame-ancestors");
+                        if (idx >= 0) {
+                            int semi = lc.indexOf(';', idx);
+                            String dir = (semi > idx ? lc.substring(idx, semi) : lc.substring(idx)).trim();
+                            if (!dir.contains("*")) {
+                                blocked = true;
+                                reason = "csp-frame-ancestors";
+                                break;
+                            }
+                        }
+                    }
+                    if (code >= 300 && code < 400 && loc != null && !loc.isEmpty()) {
+                        curUrl = new URL(new URL(curUrl), loc).toString();
+                        continue;
+                    }
+                    break;
+                }
+            } catch (Exception ex) {
+                reason = "probe_error";
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("blocked", blocked);
+            ret.put("reason", reason);
+            ret.put("finalUrl", curUrl);
+            call.resolve(ret);
+        });
     }
 
     @PluginMethod

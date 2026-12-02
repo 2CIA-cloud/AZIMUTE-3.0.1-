@@ -496,6 +496,38 @@
 
   global.azOpenNavigationTarget = openNavigationTarget;
 
+  async function probeExternalUrl(url) {
+    const raw = String(url || "").trim();
+    if (!/^https?:\/\//i.test(raw)) return { ok: false, blocked: false };
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.probeExternalUrl === "function") {
+      try {
+        const res = await plugin.probeExternalUrl({ url: raw });
+        if (res) return res;
+      } catch (_) {}
+    }
+    return { ok: false, blocked: false, webOnly: true };
+  }
+
+  async function openExternalUrl(url) {
+    const raw = String(url || "").trim();
+    if (!/^https?:\/\//i.test(raw)) return { ok: false };
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.openExternalUrl === "function") {
+      try {
+        const res = await plugin.openExternalUrl({ url: raw });
+        if (res && res.ok) return res;
+      } catch (_) {}
+    }
+    try {
+      const opener = global.__azNativeWindowOpen || global.open;
+      if (typeof opener === "function") opener.call(global, raw, "_blank", "noopener,noreferrer");
+      return { ok: true, webOnly: true };
+    } catch (_) {
+      return { ok: false };
+    }
+  }
+
   /* -------------------- Overlay Nativo sobre DJI Pilot 2 -------------------- */
   let pilotOverlayActive = false;
   let lastOverlayPosSentMs = 0;
@@ -786,7 +818,9 @@
       buildExternalNavigationUrl: buildExternalNavigationUrl,
       openExternalNavigation: openExternalNavigation,
       buildTargetNavUrl: buildTargetNavUrl,
-      openNavigationTarget: openNavigationTarget
+      openNavigationTarget: openNavigationTarget,
+      probeExternalUrl: probeExternalUrl,
+      openExternalUrl: openExternalUrl
     },
     drone: droneBus,
     on: on,
