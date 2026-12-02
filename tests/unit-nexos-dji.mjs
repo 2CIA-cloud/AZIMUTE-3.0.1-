@@ -1914,6 +1914,7 @@ assert.strictEqual(guarnicaoAuth.allowed, true, 'Medical data with guarnicao mod
 
 const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
   room: 'SOS88',
+  login: 'SGT_SILVA_PM',
   pass: 'EM1234',
   token: 'TK99',
   qra: 'SGT SILVA',
@@ -1926,11 +1927,13 @@ const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
   bpmCia: '18o BPM - 131a Cia',
   bloodType: 'O+',
   allergies: 'Dipirona',
-  medicalConditions: 'Asma leve'
+  medicalConditions: 'Asma leve',
+  trail: [[-19.9188, -43.9382, 1000], [-19.9191, -43.9386, 2000]]
 });
-assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('vt=') && emUrl.includes('exp=') && emUrl.includes('bat=54'), 'Emergency web URL must carry room, viewer token and telemetry');
+assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('login=SGT_SILVA_PM') && emUrl.includes('vt=') && emUrl.includes('exp=') && emUrl.includes('bat=54') && emUrl.includes('tr='), 'Emergency web URL must carry room, login, trail, viewer token and telemetry');
 const emSms = sandbox.AzSafety.buildEmergencySmsText({
   qra: 'SGT SILVA',
+  login: 'SGT_SILVA_PM',
   qth: 'Av Afonso Pena, 1200',
   sentidoVia: 'Sentido Norte (015 deg)',
   suburb: 'Centro',
@@ -1945,7 +1948,7 @@ const emSms = sandbox.AzSafety.buildEmergencySmsText({
   pass: 'EM1234',
   token: 'VT123'
 });
-assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Sentido Norte') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
+assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Login: SGT_SILVA_PM') && emSms.includes('Sentido Norte') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
 delete sandbox.document;
 
 console.log(JSON.stringify({

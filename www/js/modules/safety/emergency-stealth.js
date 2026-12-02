@@ -245,6 +245,48 @@
     } catch (_) {}
   }
 
+  function extractTrailLatLng(pt) {
+    if (!pt) return null;
+    if (Array.isArray(pt) && pt.length >= 2) {
+      const a = Number(pt[0]);
+      const b = Number(pt[1]);
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+      return { lat: a, lng: b, ts: Number(pt[2] || 0) || Date.now() };
+    }
+    if (typeof pt === "object") {
+      const lt = Number(pt.lat);
+      const lg = Number(pt.lng != null ? pt.lng : pt.lon);
+      if (!Number.isFinite(lt) || !Number.isFinite(lg)) return null;
+      return { lat: lt, lng: lg, ts: Number(pt.ts || 0) || Date.now() };
+    }
+    return null;
+  }
+
+  function normalizeTrailArray(pts) {
+    if (!Array.isArray(pts)) return [];
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const norm = extractTrailLatLng(pts[i]);
+      if (norm) out.push([Number(norm.lat.toFixed(6)), Number(norm.lng.toFixed(6)), norm.ts]);
+    }
+    return out.slice(-40);
+  }
+
+  function parseCompactTrailParam(rawTr) {
+    if (!rawTr || typeof rawTr !== "string") return [];
+    const out = [];
+    rawTr.split(";").forEach(function (pair) {
+      const parts = pair.split(",");
+      if (parts.length < 2) return;
+      const lt = Number(parts[0]);
+      const lg = Number(parts[1]);
+      if (Number.isFinite(lt) && Number.isFinite(lg) && Math.abs(lt) <= 90 && Math.abs(lg) <= 180) {
+        out.push([Number(lt.toFixed(6)), Number(lg.toFixed(6)), Date.now()]);
+      }
+    });
+    return out.slice(-20);
+  }
+
   function gatherCurrentTelemetrySnapshot() {
     const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
     const fix = global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getLastFix === "function"
@@ -289,21 +331,20 @@
     }
 
     const batPct = typeof tac.myBatteryPct === "number" ? tac.myBatteryPct : null;
-    const trail = Array.isArray(tac.myPassivePegadas) ? tac.myPassivePegadas.slice(-40) : [];
+    const rawTrail = Array.isArray(tac.myPassivePegadas) && tac.myPassivePegadas.length > 0
+      ? tac.myPassivePegadas
+      : (Array.isArray(tac.myTrailCoords) ? tac.myTrailCoords.map(function (c) { return [c[1], c[0], Date.now()]; }) : []);
+    const trail = normalizeTrailArray(rawTrail);
 
     // Calcula sentido da via (rumo cardeal + azimute) via rumo GPS, ultimo deslocamento ou bussola
     let headingDeg = null;
     if (fix && Number.isFinite(Number(fix.heading)) && Number(fix.heading) >= 0) {
       headingDeg = Math.round(Number(fix.heading)) % 360;
     } else if (trail.length >= 2 && global.AzTac && typeof global.AzTac.calcDistAndBearing === "function") {
-      const pPrev = trail[trail.length - 2];
-      const pCur = trail[trail.length - 1];
-      const lt1 = Array.isArray(pPrev) ? Number(pPrev[1]) : Number(pPrev.lat);
-      const lg1 = Array.isArray(pPrev) ? Number(pPrev[0]) : Number(pPrev.lng);
-      const lt2 = Array.isArray(pCur) ? Number(pCur[1]) : Number(pCur.lat);
-      const lg2 = Array.isArray(pCur) ? Number(pCur[0]) : Number(pCur.lng);
-      if (Number.isFinite(lt1) && Number.isFinite(lg1) && Number.isFinite(lt2) && Number.isFinite(lg2)) {
-        const db = global.AzTac.calcDistAndBearing(lt1, lg1, lt2, lg2);
+      const pPrev = extractTrailLatLng(trail[trail.length - 2]);
+      const pCur = extractTrailLatLng(trail[trail.length - 1]);
+      if (pPrev && pCur) {
+        const db = global.AzTac.calcDistAndBearing(pPrev.lat, pPrev.lng, pCur.lat, pCur.lng);
         if (db && db.dist >= 3 && Number.isFinite(db.bearing)) headingDeg = Math.round(db.bearing) % 360;
       }
     }
@@ -392,6 +433,7 @@
     const vt = p.vt || computeTempViewerToken(p.room, p.pass, p.token, expTs);
     qs.set("emerg", "1");
     if (p.room) qs.set("room", String(p.room));
+    if (p.login || p.qra) qs.set("login", String(p.login || p.qra).slice(0, 48));
     if (p.pass) qs.set("pass", String(p.pass));
     if (p.token) qs.set("token", String(p.token));
     if (vt) qs.set("vt", String(vt));
@@ -408,6 +450,12 @@
     if (p.bloodType && p.bloodType !== "NI") qs.set("bt", String(p.bloodType).slice(0, 8));
     if (p.allergies) qs.set("alg", String(p.allergies).slice(0, 80));
     if (p.medicalConditions) qs.set("med", String(p.medicalConditions).slice(0, 90));
+    if (Array.isArray(p.trail) && p.trail.length > 0) {
+      const trNorm = normalizeTrailArray(p.trail).slice(-8);
+      if (trNorm.length > 0) {
+        qs.set("tr", trNorm.map(function (pt) { return pt[0].toFixed(5) + "," + pt[1].toFixed(5); }).join(";"));
+      }
+    }
     return base + sep + qs.toString();
   }
 
@@ -420,12 +468,13 @@
     const btStr = info.bloodType && info.bloodType !== "NI" ? ("Sangue " + info.bloodType) : "Sangue NI";
     const algStr = info.allergies ? (" | Alergias: " + info.allergies) : " | Alergias: Nenhuma";
     const condStr = info.medicalConditions ? (" | Cond: " + info.medicalConditions) : "";
+    const loginStr = (info.login || info.qra) ? (" | Login: " + (info.login || info.qra)) : "";
     return (
       "SOCORRO URGENTE (" + (info.qra || "AZIMUTE") + (info.bpmCia && info.bpmCia !== "--" ? " - " + info.bpmCia : "") + "). " +
       "Local: " + locParts.join(" - ") + ". " +
       "GPS: " + coordStr + ". " +
       "Saude: " + btStr + algStr + condStr + ". " +
-      "AZIMUTE Web: " + info.webUrl + " | Sala: " + info.room + " | Acesso: " + info.pass + (info.token ? (" | Token: " + info.token) : "")
+      "AZIMUTE Web: " + info.webUrl + loginStr + " | Sala: " + info.room + " | Acesso: " + info.pass + (info.token ? (" | Token: " + info.token) : "")
     );
   }
 
@@ -702,11 +751,16 @@
     } catch (_) {}
 
     const resolvedContacts = normalizeContactsValue([].concat(cfg.contacts || [], snap.emergencyContacts || []));
+    const acctProf = (global.AzOperatorAccount && typeof global.AzOperatorAccount.getAccount === "function")
+      ? global.AzOperatorAccount.getAccount()
+      : null;
+    const emergLogin = (acctProf && acctProf.accountId) ? acctProf.accountId : myQra;
     const emergToken = randomCode(8);
     const tokenExp = Date.now() + 4 * 3600 * 1000;
     const viewerToken = computeTempViewerToken(roomCode, roomPass, emergToken, tokenExp);
     const webUrl = buildEmergencyWebUrl({
       room: roomCode,
+      login: emergLogin,
       pass: roomPass,
       token: emergToken,
       vt: viewerToken,
@@ -722,10 +776,12 @@
       bpmCia: snap.bpmCia,
       bloodType: snap.bloodType,
       allergies: snap.allergies,
-      medicalConditions: snap.medicalConditions
+      medicalConditions: snap.medicalConditions,
+      trail: snap.trail
     });
     const smsText = buildEmergencySmsText({
       qra: myQra,
+      login: emergLogin,
       qth: snap.qth,
       sentidoVia: snap.sentidoVia,
       suburb: snap.suburb,
@@ -746,6 +802,7 @@
       startedAt: Date.now(),
       keyword: o.keyword || "EMERGENCIA",
       source: o.source || "manual",
+      login: emergLogin,
       roomCode: roomCode,
       roomPass: roomPass,
       token: emergToken,
@@ -1138,26 +1195,27 @@
       medTextEl.textContent = mParts.length > 0 ? mParts.join(" • ") : "Sem dados medicos informados pelo operador.";
     }
     if (trEl) {
-      const pts = Array.isArray(companionState.trail) ? companionState.trail : [];
+      const pts = normalizeTrailArray(Array.isArray(companionState.trail) ? companionState.trail : []);
       if (pts.length === 0) {
         trEl.textContent = "Aguardando registro dos ultimos passos GPS...";
       } else {
         const last3 = pts.slice(-3).reverse().map(function (pt, idx) {
-          const lt = Array.isArray(pt) ? Number(pt[1]) : Number(pt.lat);
-          const lg = Array.isArray(pt) ? Number(pt[0]) : Number(pt.lng);
-          return "#" + (pts.length - idx) + ": " + (Number.isFinite(lt) ? lt.toFixed(5) : "--") + ", " + (Number.isFinite(lg) ? lg.toFixed(5) : "--");
+          return "#" + (pts.length - idx) + ": " + pt[0].toFixed(5) + ", " + pt[1].toFixed(5);
         });
         trEl.textContent = pts.length + " ponto(s) no rastro recente | " + last3.join(" -> ");
       }
     }
   }
 
-  function onTeammateTelemetryUpdated(mate) {
+  function onTeammateTelemetryUpdated(mate, pkt) {
     if (!mate) return;
     if (mate.emergency || /EMERG[EÊ]NCIA|SOCORRO|PRIORIDADE/i.test(String(mate.status || ""))) {
       const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
       const peg = tac && tac.matePassivePegadas && tac.matePassivePegadas[mate.uid];
-      const pts = (peg && Array.isArray(peg.points)) ? peg.points : (Array.isArray(mate.trail) ? mate.trail : []);
+      const rawPts = (pkt && Array.isArray(pkt.trail) && pkt.trail.length > 0)
+        ? pkt.trail
+        : ((peg && Array.isArray(peg.points) && peg.points.length > 0) ? peg.points : (Array.isArray(mate.trail) ? mate.trail : []));
+      const pts = normalizeTrailArray(rawPts);
       const ms = mate.medicalSummary || {};
       if (companionState && (!companionState.uid || companionState.uid === mate.uid || companionState.qra === mate.qra)) {
         companionState.uid = mate.uid;
@@ -1172,6 +1230,9 @@
         if (ms.allergies) companionState.allergies = ms.allergies;
         if (ms.medicalConditions) companionState.medicalConditions = ms.medicalConditions;
         if (pts.length > 0) companionState.trail = pts;
+        else if (Number.isFinite(mate.lat) && Number.isFinite(mate.lng)) {
+          companionState.trail = normalizeTrailArray((companionState.trail || []).concat([[mate.lat, mate.lng, Date.now()]]));
+        }
         renderCompanionPanel();
       } else if (!companionState && mate.emergency) {
         companionState = {
@@ -1188,7 +1249,7 @@
           bloodType: ms.bloodType || "NI",
           allergies: ms.allergies || "",
           medicalConditions: ms.medicalConditions || "",
-          trail: pts
+          trail: pts.length > 0 ? pts : (Number.isFinite(mate.lat) && Number.isFinite(mate.lng) ? [[mate.lat, mate.lng, Date.now()]] : [])
         };
         renderCompanionPanel();
       }
@@ -1202,8 +1263,9 @@
       const params = new URLSearchParams(qsStr);
       if (params.get("emerg") !== "1") return false;
       const room = String(params.get("room") || "").trim().toUpperCase();
+      const login = String(params.get("login") || params.get("target") || "INTEGRANTE").trim();
       const pass = String(params.get("pass") || "").trim();
-      const target = String(params.get("target") || "INTEGRANTE").trim().toUpperCase();
+      const target = String(params.get("target") || params.get("login") || "INTEGRANTE").trim().toUpperCase();
       const uid = String(params.get("uid") || "sos_" + target).trim();
       const lat = Number(params.get("lat"));
       const lng = Number(params.get("lng"));
@@ -1218,6 +1280,10 @@
       const alg = params.get("alg") || "";
       const med = params.get("med") || "";
       const vt = params.get("vt") || params.get("token") || "";
+      const urlTrail = parseCompactTrailParam(params.get("tr") || "");
+      if (urlTrail.length === 0 && Number.isFinite(lat) && Number.isFinite(lng)) {
+        urlTrail.push([Number(lat.toFixed(6)), Number(lng.toFixed(6)), Date.now()]);
+      }
       const exp = Number(params.get("exp") || 0);
       if (exp > 0 && Date.now() > exp + 300000) {
         if (typeof global.showToast === "function") global.showToast("Credencial temporaria de acompanhamento expirada.", 4000, true);
@@ -1226,6 +1292,7 @@
 
       companionState = {
         uid: uid,
+        login: login,
         qra: target,
         room: room,
         viewerToken: vt,
@@ -1240,7 +1307,7 @@
         bloodType: bt,
         allergies: alg,
         medicalConditions: med,
-        trail: (Number.isFinite(lat) && Number.isFinite(lng)) ? [[lng, lat]] : []
+        trail: urlTrail
       };
 
       if (room && pass && global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function") {
@@ -1269,13 +1336,16 @@
             staticSince: Date.now(),
             markers: []
           };
-          tac.matePassivePegadas[uid] = { qra: target, colorId: "vermelho", points: [[lng, lat]] };
+          tac.matePassivePegadas[uid] = { qra: target, colorId: "vermelho", points: urlTrail.slice() };
           tac.visiblePegadasUids[uid] = true;
           if (typeof global.AzTac.renderMateOnMap === "function" && Array.isArray(tac.maps)) {
             tac.maps.forEach(function (m) {
               global.AzTac.renderMateOnMap(tac.teammates[uid], m);
               if (typeof m.jumpTo === "function") m.jumpTo({ center: [lng, lat], zoom: 16 });
             });
+          }
+          if (typeof global.AzTac.renderPegadasOnMaps === "function") {
+            global.AzTac.renderPegadasOnMaps();
           }
         }
       }
@@ -1424,6 +1494,15 @@
       body.innerHTML = items.length === 0
         ? '<div style="padding:14px;text-align:center;color:#9CA3AF;font-size:11px;">Nenhum registro de gravacao salvo ainda.</div>'
         : items.map(function (it) {
+            const hasMedia = typeof it.mediaDataUrl === "string" && /^data:(video|audio)\//i.test(it.mediaDataUrl);
+            const mediaHtml = hasMedia
+              ? ('<div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">' +
+                   (/^data:video\//i.test(it.mediaDataUrl)
+                     ? '<video controls preload="metadata" src="' + it.mediaDataUrl + '" style="width:100%;max-height:140px;background:#010101;border:1px solid #3A362C;border-radius:6px;"></video>'
+                     : '<audio controls preload="metadata" src="' + it.mediaDataUrl + '" style="flex:1;min-width:180px;"></audio>') +
+                   '<a href="' + it.mediaDataUrl + '" download="azimute_' + escapeHtml(it.id || "rec") + '.webm" style="min-height:36px;padding:6px 10px;border-radius:6px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;text-decoration:none;">Baixar</a>' +
+                 '</div>')
+              : "";
             return (
               '<div style="background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:4px;">' +
                 '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;color:#C5A869;">' +
@@ -1432,6 +1511,7 @@
                 '</div>' +
                 '<div style="font-size:11px;color:#FFFFFF;">' + escapeHtml(it.qth || "--") + '</div>' +
                 '<div style="font-size:10px;color:#9CA3AF;">GPS: ' + escapeHtml((it.lat !== null && it.lng !== null) ? (it.lat + ", " + it.lng) : "--") + ' | DND: ' + (it.dndApplied ? "Ativo" : "N/A") + (it.durationSec ? (" | " + it.durationSec + "s") : "") + '</div>' +
+                mediaHtml +
               '</div>'
             );
           }).join("");

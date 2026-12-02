@@ -1890,15 +1890,39 @@ try {
 
     const expiredOk = window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&exp=' + (Date.now() - 900000)) === false;
     const compOk = Boolean(
-      window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&vt=VTOK1&exp=' + (Date.now() + 3600000) + '&target=BRAVO&uid=u_sos_e2e&lat=-19.9191&lng=-43.9386&bat=37&qth=Av%20Brasil,%20500&dir=Sentido%20Norte%20(015%20deg)&suburb=Funcionarios&bpm=1o%20BPM&bt=O%2B&alg=Dipirona&med=Asma')
+      window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&login=sgt_bravo&pass=EM99&vt=VTOK1&exp=' + (Date.now() + 3600000) + '&target=BRAVO&uid=u_sos_e2e&lat=-19.9191&lng=-43.9386&bat=37&qth=Av%20Brasil,%20500&dir=Sentido%20Norte%20(015%20deg)&suburb=Funcionarios&bpm=1o%20BPM&bt=O%2B&alg=Dipirona&med=Asma&tr=-19.91850,-43.93800;-19.91910,-43.93860')
     );
     await new Promise(r => setTimeout(r, 40));
     const compPanelTxt = document.getElementById('azEmergencyCompanionPanel')?.textContent || '';
+    const compLoginOk = window.AzSafety?.getCompanionState?.()?.login === 'sgt_bravo';
+    const compTrailUrlOk = compPanelTxt.includes('2 ponto(s) no rastro recente') && compPanelTxt.includes('-19.91910, -43.93860');
+    await window.AzTac?.handleIncomingPacket?.({
+      kind: 'emergency_sos',
+      uid: 'u_sos_e2e',
+      qra: 'BRAVO',
+      active: true,
+      lat: -19.9194,
+      lng: -43.9389,
+      batteryPct: 35,
+      qth: 'Av Brasil, 550',
+      trail: [[-19.9185, -43.9380, Date.now() - 5000], [-19.9191, -43.9386, Date.now() - 2000], [-19.9194, -43.9389, Date.now()]]
+    });
+    await new Promise(r => setTimeout(r, 30));
+    const compLivePanelTxt = document.getElementById('azEmergencyCompanionPanel')?.textContent || '';
     const mateRec = window.AzTac?.tac?.teammates?.['u_sos_e2e'];
-    const redMarkerOk = Boolean(mateRec?.emergency && mateRec?.markers?.some(m => m.el?.classList?.contains('is-emergency-alert')));
+    const redMarkerOk = Boolean(mateRec?.emergency && mateRec?.colorId === 'vermelho' && mateRec?.markers?.some(m => m.el?.classList?.contains('is-emergency-alert')));
+    const compLiveTrailOk = Boolean(
+      (window.AzTac?.tac?.matePassivePegadas?.['u_sos_e2e']?.points?.length || 0) >= 3 &&
+      window.AzTac?.tac?.visiblePegadasUids?.['u_sos_e2e'] === true &&
+      compLivePanelTxt.includes('-19.91940, -43.93890') &&
+      compLivePanelTxt.includes('35%')
+    );
     document.getElementById('azCompCloseBtn')?.click();
     if (mateRec?.markers) mateRec.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
     if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_sos_e2e'];
+    if (window.AzTac?.tac?.matePassivePegadas) delete window.AzTac.tac.matePassivePegadas['u_sos_e2e'];
+    if (window.AzTac?.tac?.visiblePegadasUids) delete window.AzTac.tac.visiblePegadasUids['u_sos_e2e'];
+    window.AzTac?.renderPegadasOnMaps?.();
     await window.AzOperatorAccount?.logoutAccountKeepCache?.();
 
     const prevQthCache = localStorage.getItem('azimute_last_valid_qth_v1');
@@ -1984,6 +2008,9 @@ try {
       compBat: compPanelTxt.includes('37%'),
       compQth: compPanelTxt.includes('Av Brasil, 500'),
       compMed: compPanelTxt.includes('Dipirona'),
+      compLoginOk,
+      compTrailUrlOk,
+      compLiveTrailOk,
       redMarkerOk,
       qthWithNumOk,
       qthNoNumOk,

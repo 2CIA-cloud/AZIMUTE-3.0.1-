@@ -6811,6 +6811,12 @@
           if (tac.myPos) {
             broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: getEffectiveMyStatus() });
           }
+          if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
+            const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
+            qFlush.forEach(function (qPkt) {
+              try { broadcastPacket(qPkt); } catch (_) {}
+            });
+          }
           setTimeout(function () {
             if (tac.roomJoined) broadcastPacket({ kind: "sync_hello", sinceTs: Date.now() });
           }, 420);
@@ -6935,8 +6941,20 @@
   function broadcastPacket(pkt) {
     pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = Date.now();
     if (!tac.roomCode) return false;
-    const hasChan = Boolean(tac.bc || (tac.ws && tac.ws.readyState === 1));
-    if (!hasChan) return false;
+    const wsReady = Boolean(tac.ws && tac.ws.readyState === 1);
+    const hasChan = Boolean(tac.bc || wsReady);
+    const canQueue = !wsReady && (!globalThis.navigator || !globalThis.navigator.webdriver) &&
+      (pkt.kind === "emergency_sos" || pkt.kind === "msg" || pkt.urgentQueue === true || pkt.emergency === true);
+    if (!hasChan && !canQueue) return false;
+    if (canQueue) {
+      if (!Array.isArray(tac._pendingLiveQueue)) tac._pendingLiveQueue = [];
+      if (pkt.kind === "emergency_sos") {
+        tac._pendingLiveQueue = tac._pendingLiveQueue.filter(function (q) { return q.kind !== "emergency_sos"; });
+      }
+      tac._pendingLiveQueue.push(pkt);
+      if (tac._pendingLiveQueue.length > 16) tac._pendingLiveQueue.shift();
+      if (!hasChan) return true;
+    }
     const dispatchEncoded = function (encoded) {
       if (!tac.roomCode || !encoded) return;
       if (tac.bc) tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encoded });
@@ -7019,7 +7037,8 @@
         tac.matePassivePegadas[pkt.uid].colorId = pkt.colorId || tac.matePassivePegadas[pkt.uid].colorId;
       }
       const addedMirror = appendPointToPegadasBuffer(tac.matePassivePegadas[pkt.uid].points, pkt.lat, pkt.lng, pkt.ts || Date.now());
-      if (addedMirror && tac.visiblePegadasUids[pkt.uid]) renderPegadasOnMaps();
+      if (tac.teammates[pkt.uid].emergency) tac.visiblePegadasUids[pkt.uid] = true;
+      if ((addedMirror || tac.teammates[pkt.uid].emergency) && tac.visiblePegadasUids[pkt.uid]) renderPegadasOnMaps();
       renderOnlineMembersList();
       renderMateInspectorContent();
       updateBloodhoundVector();
@@ -7175,6 +7194,14 @@
         markers: []
       };
       mRec.emergency = pkt.active !== false;
+      if (mRec.emergency) {
+        if (!mRec._prevColorId) mRec._prevColorId = mRec.colorId || "ciano";
+        mRec.colorId = "vermelho";
+        tac.visiblePegadasUids[pkt.uid] = true;
+      } else if (mRec._prevColorId) {
+        mRec.colorId = mRec._prevColorId;
+        delete mRec._prevColorId;
+      }
       mRec.status = pkt.active !== false ? "PRIORIDADE SOCORRO" : "EM PATRULHA";
       if (typeof pkt.lat === "number" && typeof pkt.lng === "number") {
         mRec.lat = pkt.lat;
@@ -7186,9 +7213,29 @@
       if (pkt.sentidoVia) mRec.sentidoVia = pkt.sentidoVia;
       if (pkt.suburb) mRec.suburb = pkt.suburb;
       if (pkt.medicalSummary) mRec.medicalSummary = pkt.medicalSummary;
+      if (!tac.matePassivePegadas[pkt.uid]) {
+        tac.matePassivePegadas[pkt.uid] = { qra: mRec.qra, colorId: "vermelho", points: [] };
+      } else if (mRec.emergency) {
+        tac.matePassivePegadas[pkt.uid].colorId = "vermelho";
+      }
+      if (Array.isArray(pkt.trail) && pkt.trail.length > 0) {
+        pkt.trail.forEach(function (pt) {
+          const lt = Array.isArray(pt) ? Number(pt[0]) : Number(pt && pt.lat);
+          const lg = Array.isArray(pt) ? Number(pt[1]) : Number(pt && (pt.lng != null ? pt.lng : pt.lon));
+          const tsP = Array.isArray(pt) ? Number(pt[2] || 0) : Number((pt && pt.ts) || 0);
+          if (Number.isFinite(lt) && Number.isFinite(lg)) {
+            appendPointToPegadasBuffer(tac.matePassivePegadas[pkt.uid].points, lt, lg, tsP || Date.now());
+          }
+        });
+      }
+      if (typeof pkt.lat === "number" && typeof pkt.lng === "number") {
+        appendPointToPegadasBuffer(tac.matePassivePegadas[pkt.uid].points, pkt.lat, pkt.lng, pkt.ts || Date.now());
+      }
+      mRec.trail = tac.matePassivePegadas[pkt.uid].points.slice(-40);
       mRec.ts = Date.now();
       tac.teammates[pkt.uid] = mRec;
-      renderMateAllMaps(mRec);
+      tac.maps.forEach(function (m) { renderMateOnMap(mRec, m); });
+      if (mRec.emergency && tac.visiblePegadasUids[pkt.uid]) renderPegadasOnMaps();
       renderMateInspectorContent();
       if (window.AzOperatorAccount && typeof window.AzOperatorAccount.upsertRecurrentOperator === "function") {
         window.AzOperatorAccount.upsertRecurrentOperator({
@@ -9830,6 +9877,7 @@
     saveTerrainTracesToStorage: saveTerrainTracesToStorage,
     setBloodhoundTarget: setBloodhoundTarget,
     togglePegadasForUid: togglePegadasForUid,
+    renderPegadasOnMaps: renderPegadasOnMaps,
     toggleSatelliteMode: toggleSatelliteMode,
     getBrokerConfig: getBrokerConfig,
     saveBrokerConfig: saveBrokerConfig,
