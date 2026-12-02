@@ -87,6 +87,24 @@
                 </div>
             </div>
 
+            <!-- CADASTRO UNICO (COLETE + BOLSO) & FICHA MEDICA DA GUARNICAO -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-military text-white uppercase tracking-wide">Cadastro Unico (Colete / Bolso)</h3>
+                        <p class="text-[11px] text-gray-400 mt-1">Login offline, papel do aparelho, contatos SOS, ABO/Rh, alergias e sincronizacao OCR.</p>
+                    </div>
+                    <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                </button>
+                <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-military text-white uppercase tracking-wide">Guarnicao &amp; Recorrentes (APH)</h3>
+                        <p class="text-[11px] text-gray-400 mt-1">Fichas medicas em cache offline, controle de privacidade e liberacao automatica em SOS.</p>
+                    </div>
+                    <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                </button>
+            </div>
+
             <!-- GAVETA 1 — "ABORDAGEM E MONITORAMENTO" (FECHADA POR PADRÃO) -->
             <!-- CONVERSOR DE RÁDIO MOTOROLA ↔ BAOFENG (100% OFFLINE) -->
 

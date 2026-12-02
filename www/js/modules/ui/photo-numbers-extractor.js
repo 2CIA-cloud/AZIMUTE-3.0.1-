@@ -2251,6 +2251,9 @@
         await global.AzIdb.put("sim_logs", { id: HISTORY_ID, items: cleanList });
       }
     } catch (_) {}
+    if (global.AzOperatorAccount && typeof global.AzOperatorAccount.onOcrHistoryUpdated === "function") {
+      try { global.AzOperatorAccount.onOcrHistoryUpdated(cleanList); } catch (_) {}
+    }
     return cleanList;
   }
 

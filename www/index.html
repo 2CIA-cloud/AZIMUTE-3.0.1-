@@ -2462,12 +2462,20 @@
           ENLACE
         </button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:4px;margin-top:2px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
         <span style="font-size:8.5px;font-weight:900;color:#9E9A8F;">SUA COR (OPERADOR E PINS):</span>
-        <div id="azDockColorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        <span id="azDockDeviceRoleBadge" style="font-size:8.5px;font-weight:900;color:#C5A869;">COLETE (OP)</span>
       </div>
+      <div id="azDockColorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
       <div class="az-online-roster-list" id="azOnlineRosterList">
         <div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>
+      </div>
+      <div style="font-size:8.5px;font-weight:900;color:#C5A869;margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span>RECORRENTES / GUARNICAO (OFFLINE)</span>
+        <button type="button" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" style="background:none;border:none;color:#C5A869;font-size:8.5px;font-weight:900;cursor:pointer;text-decoration:underline;">GERIR</button>
+      </div>
+      <div class="az-online-roster-list" id="azGuarnicaoRecurrentList">
+        <div style="font-size:8.5px;color:#78746A;">Nenhum operador recorrente salvo.</div>
       </div>
     </div>
   </details>
@@ -3948,6 +3956,7 @@
     <script defer src="./js/modules/ui/tactical-landscape-kb.js"></script>
     <script defer src="./js/modules/ui/external-web-viewer.js"></script>
     <script defer src="./js/modules/ui/photo-numbers-extractor.js"></script>
+    <script defer src="./js/modules/safety/operator-account.js"></script>
     <script defer src="./js/modules/safety/emergency-stealth.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {

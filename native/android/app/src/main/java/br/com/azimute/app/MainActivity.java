@@ -1,8 +1,10 @@
 package br.com.azimute.app;
 
 import android.app.NotificationManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.media.session.MediaSession;
@@ -34,6 +36,7 @@ public class MainActivity extends BridgeActivity {
 
     private MediaSession pttMediaSession;
     private OnBackPressedCallback azBackCallback;
+    private BroadcastReceiver watchAlertReceiver;
     private long lastHwPttDispatchMs = 0L;
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
@@ -62,6 +65,8 @@ public class MainActivity extends BridgeActivity {
         initPttMediaSession();
         initBackNavigationCallback();
         syncExternalNotificationPolicyFromPrefs();
+        initWatchSafetyReceiver();
+        handleWatchIntentExtras(getIntent());
     }
 
     @Override
@@ -130,6 +135,12 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        if (watchAlertReceiver != null) {
+            try {
+                unregisterReceiver(watchAlertReceiver);
+            } catch (Exception ignored) {}
+            watchAlertReceiver = null;
+        }
         getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_RECORDING_DND, false)
@@ -519,5 +530,48 @@ public class MainActivity extends BridgeActivity {
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleWatchIntentExtras(intent);
+    }
+
+    private void initWatchSafetyReceiver() {
+        try {
+            watchAlertReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    handleWatchIntentExtras(intent);
+                }
+            };
+            IntentFilter filter = new IntentFilter("br.com.azimute.app.WATCH_ALERT");
+            ContextCompat.registerReceiver(this, watchAlertReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        } catch (Exception ignored) {}
+    }
+
+    private void handleWatchIntentExtras(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        boolean isWatchAction = "br.com.azimute.app.WATCH_ALERT".equals(action) || intent.hasExtra("az_watch_kind");
+        if (!isWatchAction) return;
+        String kind = intent.getStringExtra("az_watch_kind");
+        if (kind == null || kind.isEmpty()) kind = intent.getStringExtra("kind");
+        if (kind == null || kind.isEmpty()) kind = "fall";
+        final String safeKind = "immobilization".equalsIgnoreCase(kind) ? "immobilization" : "fall";
+        final int bpm = intent.getIntExtra("bpm", -1);
+        final int stillnessSec = intent.getIntExtra("stillnessSec", 0);
+        final boolean immediate = intent.getBooleanExtra("immediate", true);
+        runOnUiThread(() -> {
+            try {
+                if (getBridge() == null) return;
+                WebView webView = getBridge().getWebView();
+                if (webView == null) return;
+                String js = "window.dispatchEvent(new CustomEvent('az:watch-alert',{detail:{source:'android-watch',kind:'"
+                    + safeKind + "',bpm:" + bpm + ",stillnessSec:" + stillnessSec + ",immediate:" + immediate + "}}));";
+                webView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {}
+        });
     }
 }

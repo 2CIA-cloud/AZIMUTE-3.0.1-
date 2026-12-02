@@ -78,7 +78,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/safety/emergency-stealth.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/safety/operator-account.js', 'js/modules/safety/emergency-stealth.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -1853,31 +1853,77 @@ assert.strictEqual(sandbox.AzSafety.detectSafetyVoiceCommand('Filma essa abordag
 assert.strictEqual(sandbox.AzSafety.detectSafetyVoiceCommand('Grava tudo agora')?.keyword, 'GRAVA');
 sandbox.AzSafety.saveRecordingConfig({ customKeyword: 'PEDRÃO' });
 
+// AzOperatorAccount: Cadastro Unico (Colete/Bolso), Ficha Medica APH, Regra de Privacidade e Bundle Cifrado
+assert(sandbox.AzOperatorAccount, 'AzOperatorAccount module should load');
+const acctReg = await sandbox.AzOperatorAccount.registerOrLogin({
+  accountId: 'sgt_silva',
+  syncPass: 'PMMG2026',
+  deviceRole: 'colete',
+  profile: {
+    indicativo: 'SGT SILVA',
+    unitBpmCia: '18o BPM - 131a Cia',
+    bloodType: 'O+',
+    allergies: 'Dipirona',
+    medicalConditions: 'Asma leve',
+    emergencyContacts: ['+5531991112222'],
+    shareMedicalMode: 'emergencia_only',
+    stealthKeyword: 'PEDRAO'
+  }
+});
+assert.strictEqual(acctReg.ok, true);
+assert.strictEqual(acctReg.deviceRole.label, 'SUPORTE COLETE (OPERACIONAL)');
+assert.strictEqual(sandbox.AzSafety.getEmergencyConfig().contacts[0], '+5531991112222', 'Emergency contacts must mirror from Cadastro Unico');
+
+const encBundle = await sandbox.AzOperatorAccount.pushAccountSyncSnapshot();
+assert(encBundle.ok && String(encBundle.encoded || '').startsWith('az1:'), 'Multi-device sync bundle must be AES-GCM encrypted');
+const decBundle = await sandbox.AzOperatorAccount.decodeSyncBundle(encBundle.encoded);
+assert.strictEqual(decBundle.account.profile.bloodType, 'O+');
+assert.strictEqual(decBundle.emergencyCfg.contacts[0], '+5531991112222');
+
+const bolsoRole = sandbox.AzOperatorAccount.setDeviceRole('bolso');
+assert.strictEqual(bolsoRole.label, 'BOLSO / APOIO (CONSULTA)');
+
+const privNormal = sandbox.AzOperatorAccount.canViewMedicalData({ indicativo: 'CB ANA', shareMedicalMode: 'emergencia_only', emergency: false }, { inAuthorizedRoom: true, isEmergency: false });
+assert.strictEqual(privNormal.allowed, false, 'Medical data with emergencia_only must remain private outside emergency');
+const privEmerg = sandbox.AzOperatorAccount.canViewMedicalData({ indicativo: 'CB ANA', shareMedicalMode: 'emergencia_only', emergency: true }, { inAuthorizedRoom: false, isEmergency: true });
+assert.strictEqual(privEmerg.allowed, true, 'Medical data must auto-unlock during emergency');
+const guarnicaoAuth = sandbox.AzOperatorAccount.canViewMedicalData({ indicativo: 'SD LIMA', shareMedicalMode: 'guarnicao', emergency: false }, { inAuthorizedRoom: true, isEmergency: false });
+assert.strictEqual(guarnicaoAuth.allowed, true, 'Medical data with guarnicao mode must be visible to authorized team');
+
 const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
   room: 'SOS88',
   pass: 'EM1234',
   token: 'TK99',
-  qra: 'CB SILVA',
+  qra: 'SGT SILVA',
   lat: -19.9191,
   lng: -43.9386,
   batteryPct: 54,
   qth: 'Av Afonso Pena, 1200',
+  sentidoVia: 'Sentido Norte (015 deg)',
   suburb: 'Centro',
-  bpmCia: '1o BPM'
+  bpmCia: '18o BPM - 131a Cia',
+  bloodType: 'O+',
+  allergies: 'Dipirona',
+  medicalConditions: 'Asma leve'
 });
-assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('bat=54'), 'Emergency web URL must carry room and telemetry');
+assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('vt=') && emUrl.includes('exp=') && emUrl.includes('bat=54'), 'Emergency web URL must carry room, viewer token and telemetry');
 const emSms = sandbox.AzSafety.buildEmergencySmsText({
-  qra: 'CB SILVA',
+  qra: 'SGT SILVA',
   qth: 'Av Afonso Pena, 1200',
+  sentidoVia: 'Sentido Norte (015 deg)',
   suburb: 'Centro',
-  bpmCia: '1o BPM',
+  bpmCia: '18o BPM - 131a Cia',
+  bloodType: 'O+',
+  allergies: 'Dipirona',
+  medicalConditions: 'Asma leve',
   lat: -19.9191,
   lng: -43.9386,
   webUrl: emUrl,
   room: 'SOS88',
-  pass: 'EM1234'
+  pass: 'EM1234',
+  token: 'VT123'
 });
-assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Av Afonso Pena, 1200') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
+assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Sentido Norte') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
 delete sandbox.document;
 
 console.log(JSON.stringify({
@@ -1899,6 +1945,7 @@ console.log(JSON.stringify({
   externalViewerPerSitePref: 'PASS',
   photoNumbersOcrUnit: ocrUnitRes[0].digits,
   rg10DigitUnit: rgByType.rg,
+  operatorAccountSync: 'PASS',
   safetyEmergencyWebSms: 'PASS',
   status: 'PASS'
 }, null, 2));

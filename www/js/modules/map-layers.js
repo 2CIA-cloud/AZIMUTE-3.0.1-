@@ -6459,7 +6459,9 @@
     const sig = getSignalVisuals(mate);
     const batStr = typeof mate.batteryPct === "number" ? `${mate.batteryPct}%` : "Aguardando leitura...";
     const mateStatus = isLatLngInGrgHome(mate.lat, mate.lng) ? "DENTRO DO LOCAL" : (mate.status || "EM PATRULHA");
-    const stCol = mateStatus === "ABORDANDO" ? "#EF4444" : (mateStatus === "DENTRO DO LOCAL" ? "#4ADE80" : "#C5A869");
+    const stCol = mate.emergency || mateStatus === "ABORDANDO" ? "#EF4444" : (mateStatus === "DENTRO DO LOCAL" ? "#4ADE80" : "#C5A869");
+    const unitTxt = mate.unitBpmCia || mate.bpmCia || "--";
+    const roleTxt = mate.deviceRole === "bolso" ? "BOLSO (APOIO)" : (mate.deviceRole === "colete" ? "COLETE (OP)" : "");
 
     let distStr = "Aguardando seu GPS...";
     if (tac.myPos) {
@@ -6467,14 +6469,29 @@
       distStr = `${formatDistance(db.dist)} (${db.bearing}°)`;
     }
 
-    document.getElementById("azMateInspectTitle").textContent = `OPERADOR • ${mate.qra}`;
+    document.getElementById("azMateInspectTitle").textContent = `OPERADOR • ${mate.qra}` + (mate.emergency ? " [SOCORRO]" : "");
+    const medHtml = (window.AzOperatorAccount && typeof window.AzOperatorAccount.buildMedicalCardHtml === "function")
+      ? window.AzOperatorAccount.buildMedicalCardHtml({
+          uid: mate.uid,
+          indicativo: mate.qra,
+          unitBpmCia: mate.unitBpmCia || mate.bpmCia || "",
+          deviceRole: mate.deviceRole || "",
+          shareMedicalMode: mate.shareMedicalMode || "guarnicao",
+          authorizedGuarnicao: true,
+          emergency: Boolean(mate.emergency),
+          medicalSummary: mate.medicalSummary || {}
+        }, { inAuthorizedRoom: Boolean(tac.roomCode), isEmergency: Boolean(mate.emergency) })
+      : "";
     body.innerHTML =
       `Status: <strong style="color:${stCol};">${mateStatus}</strong><br>` +
+      (unitTxt && unitTxt !== "--" ? `Unidade: <strong>${unitTxt}</strong><br>` : "") +
+      (roleTxt ? `Aparelho: <strong>${roleTxt}</strong><br>` : "") +
       `Distância: <strong>${distStr}</strong><br>` +
       `Sinal: <strong>${sig.label}</strong> (${ageSec}s)<br>` +
       `Bateria real: <strong>${batStr}</strong><br>` +
       `Estático há: <strong>${staticSec}s</strong><br>` +
-      `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>`;
+      `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>` +
+      medHtml;
     const audioBtn = document.getElementById("azMateRemoveAudioBtn");
     if (audioBtn) {
       const blk = tac.audioBlockedUids && tac.audioBlockedUids.has(mate.uid);
@@ -6964,11 +6981,33 @@
         status: pkt.emergency ? "PRIORIDADE SOCORRO" : (pkt.status || (prev && prev.status) || "EM PATRULHA"),
         emergency: typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency),
         emergencyTs: pkt.emergency ? Date.now() : (prev ? prev.emergencyTs : 0),
+        unitBpmCia: pkt.unitBpmCia || pkt.bpmCia || (prev ? prev.unitBpmCia : ""),
+        deviceRole: pkt.deviceRole || (prev ? prev.deviceRole : ""),
+        shareMedicalMode: pkt.shareMedicalMode || (prev ? prev.shareMedicalMode : "guarnicao"),
+        medicalSummary: pkt.medicalSummary || (prev ? prev.medicalSummary : null),
+        qth: pkt.qth || (prev ? prev.qth : ""),
+        sentidoVia: pkt.sentidoVia || (prev ? prev.sentidoVia : ""),
+        suburb: pkt.suburb || (prev ? prev.suburb : ""),
         staticSince: staticSince,
         batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (prev ? prev.batteryPct : null),
         ts: Date.now(),
         markers: prev ? prev.markers : []
       };
+      if (window.AzOperatorAccount && typeof window.AzOperatorAccount.upsertRecurrentOperator === "function") {
+        window.AzOperatorAccount.upsertRecurrentOperator({
+          uid: pkt.uid,
+          indicativo: pkt.qra,
+          unitBpmCia: tac.teammates[pkt.uid].unitBpmCia,
+          deviceRole: tac.teammates[pkt.uid].deviceRole,
+          shareMedicalMode: tac.teammates[pkt.uid].shareMedicalMode,
+          authorizedGuarnicao: Boolean(tac.roomCode),
+          emergency: tac.teammates[pkt.uid].emergency,
+          medicalSummary: tac.teammates[pkt.uid].medicalSummary || {},
+          lat: pkt.lat,
+          lng: pkt.lng,
+          ts: Date.now()
+        }, { skipSync: true });
+      }
       if (window.AzSafety && typeof window.AzSafety.onTeammateTelemetryUpdated === "function") {
         window.AzSafety.onTeammateTelemetryUpdated(tac.teammates[pkt.uid], pkt);
       }
@@ -7126,19 +7165,47 @@
       showToast(`ALERTA: ${pkt.qra} EM DESLOCAMENTO RÁPIDO (≥7 km/h)`, 3800);
     } else if (pkt.kind === "emergency_sos") {
       vibratePattern([240, 80, 240, 80, 320]);
-      if (tac.teammates[pkt.uid]) {
-        tac.teammates[pkt.uid].emergency = pkt.active !== false;
-        tac.teammates[pkt.uid].status = pkt.active !== false ? "PRIORIDADE SOCORRO" : "EM PATRULHA";
-        if (typeof pkt.lat === "number" && typeof pkt.lng === "number") {
-          tac.teammates[pkt.uid].lat = pkt.lat;
-          tac.teammates[pkt.uid].lng = pkt.lng;
-        }
-        if (typeof pkt.batteryPct === "number") tac.teammates[pkt.uid].batteryPct = pkt.batteryPct;
-        tac.teammates[pkt.uid].ts = Date.now();
-        renderMateAllMaps(tac.teammates[pkt.uid]);
+      const mRec = tac.teammates[pkt.uid] || {
+        uid: pkt.uid,
+        qra: pkt.qra || "OPERADOR",
+        colorId: "vermelho",
+        lat: typeof pkt.lat === "number" ? pkt.lat : 0,
+        lng: typeof pkt.lng === "number" ? pkt.lng : 0,
+        heading: 0,
+        markers: []
+      };
+      mRec.emergency = pkt.active !== false;
+      mRec.status = pkt.active !== false ? "PRIORIDADE SOCORRO" : "EM PATRULHA";
+      if (typeof pkt.lat === "number" && typeof pkt.lng === "number") {
+        mRec.lat = pkt.lat;
+        mRec.lng = pkt.lng;
+      }
+      if (typeof pkt.batteryPct === "number") mRec.batteryPct = pkt.batteryPct;
+      if (pkt.unitBpmCia || pkt.bpmCia) mRec.unitBpmCia = pkt.unitBpmCia || pkt.bpmCia;
+      if (pkt.qth) mRec.qth = pkt.qth;
+      if (pkt.sentidoVia) mRec.sentidoVia = pkt.sentidoVia;
+      if (pkt.suburb) mRec.suburb = pkt.suburb;
+      if (pkt.medicalSummary) mRec.medicalSummary = pkt.medicalSummary;
+      mRec.ts = Date.now();
+      tac.teammates[pkt.uid] = mRec;
+      renderMateAllMaps(mRec);
+      renderMateInspectorContent();
+      if (window.AzOperatorAccount && typeof window.AzOperatorAccount.upsertRecurrentOperator === "function") {
+        window.AzOperatorAccount.upsertRecurrentOperator({
+          uid: pkt.uid,
+          indicativo: mRec.qra,
+          unitBpmCia: mRec.unitBpmCia || "",
+          shareMedicalMode: "guarnicao",
+          authorizedGuarnicao: true,
+          emergency: mRec.emergency,
+          medicalSummary: mRec.medicalSummary || {},
+          lat: mRec.lat,
+          lng: mRec.lng,
+          ts: Date.now()
+        }, { skipSync: true });
       }
       if (window.AzSafety && typeof window.AzSafety.onTeammateTelemetryUpdated === "function") {
-        window.AzSafety.onTeammateTelemetryUpdated(tac.teammates[pkt.uid] || pkt, pkt);
+        window.AzSafety.onTeammateTelemetryUpdated(mRec, pkt);
       }
       renderOnlineMembersList();
       if (pkt.active !== false) {
@@ -7557,7 +7624,24 @@
     }
     renderOnlineMembersList();
     if (tac.roomCode) {
-      broadcastPacket({ kind: "pos", lat: lat, lng: lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus, emergency: Boolean(tac.emergencyActive) });
+      let idPayload = {};
+      if (window.AzOperatorAccount && typeof window.AzOperatorAccount.getProfile === "function") {
+        const prof = window.AzOperatorAccount.getProfile();
+        const role = window.AzOperatorAccount.getDeviceRole ? window.AzOperatorAccount.getDeviceRole() : "colete";
+        const isEm = Boolean(tac.emergencyActive);
+        const allowMed = (prof.shareMedicalMode !== "emergencia_only") || isEm;
+        idPayload = {
+          unitBpmCia: prof.unitBpmCia || "",
+          deviceRole: role,
+          shareMedicalMode: prof.shareMedicalMode || "guarnicao",
+          medicalSummary: allowMed ? {
+            bloodType: prof.bloodType || "NI",
+            allergies: prof.allergies || "",
+            medicalConditions: prof.medicalConditions || ""
+          } : null
+        };
+      }
+      broadcastPacket(Object.assign({ kind: "pos", lat: lat, lng: lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus, emergency: Boolean(tac.emergencyActive) }, idPayload));
     }
   }
 

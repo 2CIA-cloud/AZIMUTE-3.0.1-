@@ -39,6 +39,18 @@
                 </a>
             </div>
 
+            <!-- FICHA MEDICA DO OPERADOR & GUARNICAO (CACHE OFFLINE APH M.A.R.C.H) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button type="button" id="azAphOpenMedAccountBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover px-4 py-3 rounded-xl border border-[#C5A869]/60 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-white">Minha Ficha Medica APH (ABO / Alergias)</span>
+                    <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Editar</span>
+                </button>
+                <button type="button" id="azAphOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover px-4 py-3 rounded-xl border border-[#C5A869]/60 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-white">Fichas Medicas da Guarnicao (Offline)</span>
+                    <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Abrir</span>
+                </button>
+            </div>
+
             <!-- 1. REDE HOSPITALAR UNIFICADA (GPS CONTÍNUO • HOSPITAL INDICADO + OUTRAS OPÇÕES EM ORDEM CRESCENTE) -->
             <div id="saudeSmartHospitalPanel" class="bg-pmmg-card border border-pmmg-khaki/50 rounded-2xl overflow-hidden shadow-2xl">
                 <button type="button" onclick="toggleSaudeSmartHospitalBox()" id="btnToggleSaudeSmartHospital" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">

@@ -5,6 +5,7 @@
   const doc = global.document;
   const EMERG_CFG_KEY = "az_emergency_cfg_v1";
   const STEALTH_CFG_KEY = "az_stealth_rec_cfg_v1";
+  const WATCH_CFG_KEY = "az_watch_safety_cfg_v1";
   const STEALTH_REC_STORE_ID = "az_stealth_recordings_v1";
   const DEFAULT_WEB_BASE_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/";
   const FIXED_RECORDING_WORDS = ["FILMA", "FILMAR", "GRAVA", "GRAVAR"];
@@ -19,6 +20,8 @@
   let stealthChunks = [];
   let stealthRecordMeta = null;
   let companionState = null;
+  let watchCountdownTimer = null;
+  let watchAlertState = null;
 
   function normFold(str) {
     return String(str || "")
@@ -45,6 +48,20 @@
     };
   }
 
+  function normalizeContactsValue(raw) {
+    if (Array.isArray(raw)) {
+      return Array.from(new Set(raw.map(function (c) {
+        return String(c || "").replace(/[^\d+]/g, "").trim();
+      }).filter(function (c) { return c.length >= 3; })));
+    }
+    if (typeof raw === "string") {
+      return Array.from(new Set(raw.split(/[,;\n\r]+/).map(function (c) {
+        return String(c || "").replace(/[^\d+]/g, "").trim();
+      }).filter(function (c) { return c.length >= 3; })));
+    }
+    return [];
+  }
+
   function getEmergencyConfig() {
     const defaults = {
       contacts: [],
@@ -54,12 +71,13 @@
     };
     try {
       const raw = global.localStorage && global.localStorage.getItem(EMERG_CFG_KEY);
-      if (!raw) return defaults;
-      const p = JSON.parse(raw);
-      const list = Array.isArray(p && p.contacts)
-        ? p.contacts.map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); }).filter(function (c) { return c.length >= 3; })
-        : [];
-      const dialMode = (p && (p.autoDialMode === "190" || p.autoDialMode === "priority_contact")) ? p.autoDialMode : "off";
+      const p = raw ? JSON.parse(raw) : {};
+      let list = normalizeContactsValue(p && p.contacts);
+      if (list.length === 0 && global.AzOperatorAccount && typeof global.AzOperatorAccount.getProfile === "function") {
+        list = normalizeContactsValue(global.AzOperatorAccount.getProfile().emergencyContacts);
+      }
+      const dm = p && p.autoDialMode;
+      const dialMode = (dm === "190" || dm === "priority" || dm === "priority_contact") ? dm : "off";
       return {
         contacts: list,
         autoDialMode: dialMode,
@@ -71,20 +89,16 @@
     }
   }
 
-  function saveEmergencyConfig(nextCfg) {
+  function saveEmergencyConfig(nextCfg, opts) {
     const cur = getEmergencyConfig();
     const src = nextCfg || {};
     let contacts = cur.contacts;
     if (typeof src.contactsText === "string") {
-      contacts = src.contactsText.split(/[,;\n\r]+/)
-        .map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); })
-        .filter(function (c) { return c.length >= 3; });
-    } else if (Array.isArray(src.contacts)) {
-      contacts = src.contacts
-        .map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); })
-        .filter(function (c) { return c.length >= 3; });
+      contacts = normalizeContactsValue(src.contactsText);
+    } else if (typeof src.contacts === "string" || Array.isArray(src.contacts)) {
+      contacts = normalizeContactsValue(src.contacts);
     }
-    const dialMode = (src.autoDialMode === "190" || src.autoDialMode === "priority_contact" || src.autoDialMode === "off")
+    const dialMode = (src.autoDialMode === "190" || src.autoDialMode === "priority" || src.autoDialMode === "priority_contact" || src.autoDialMode === "off")
       ? src.autoDialMode : cur.autoDialMode;
     const saved = {
       contacts: contacts,
@@ -95,6 +109,9 @@
     try {
       if (global.localStorage) global.localStorage.setItem(EMERG_CFG_KEY, JSON.stringify(saved));
     } catch (_) {}
+    if ((!opts || !opts.skipAccountMirror) && global.AzOperatorAccount && typeof global.AzOperatorAccount.saveProfile === "function") {
+      global.AzOperatorAccount.saveProfile({ emergencyContacts: contacts }, { skipBroadcast: false });
+    }
     syncSafetyConfigInputs();
     return saved;
   }
@@ -118,7 +135,7 @@
     }
   }
 
-  function saveRecordingConfig(nextCfg) {
+  function saveRecordingConfig(nextCfg, opts) {
     const cur = getRecordingConfig();
     const src = nextCfg || {};
     let kw = src.customKeyword !== undefined ? String(src.customKeyword || "").trim() : cur.customKeyword;
@@ -129,6 +146,36 @@
     };
     try {
       if (global.localStorage) global.localStorage.setItem(STEALTH_CFG_KEY, JSON.stringify(saved));
+    } catch (_) {}
+    if ((!opts || !opts.skipAccountMirror) && global.AzOperatorAccount && typeof global.AzOperatorAccount.saveProfile === "function") {
+      global.AzOperatorAccount.saveProfile({ stealthKeyword: kw }, { skipBroadcast: false });
+    }
+    syncSafetyConfigInputs();
+    return saved;
+  }
+
+  function getWatchMonitorConfig() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(WATCH_CFG_KEY);
+      const p = raw ? JSON.parse(raw) : {};
+      return {
+        enabled: p.enabled !== false,
+        countdownSec: Math.max(0, Math.min(30, parseInt(p.countdownSec, 10) || 8))
+      };
+    } catch (_) {
+      return { enabled: true, countdownSec: 8 };
+    }
+  }
+
+  function saveWatchMonitorConfig(nextCfg) {
+    const cur = getWatchMonitorConfig();
+    const src = nextCfg || {};
+    const saved = {
+      enabled: src.enabled !== undefined ? Boolean(src.enabled) : cur.enabled,
+      countdownSec: src.countdownSec !== undefined ? Math.max(0, Math.min(30, parseInt(src.countdownSec, 10) || 0)) : cur.countdownSec
+    };
+    try {
+      if (global.localStorage) global.localStorage.setItem(WATCH_CFG_KEY, JSON.stringify(saved));
     } catch (_) {}
     syncSafetyConfigInputs();
     return saved;
@@ -243,14 +290,48 @@
 
     const batPct = typeof tac.myBatteryPct === "number" ? tac.myBatteryPct : null;
     const trail = Array.isArray(tac.myPassivePegadas) ? tac.myPassivePegadas.slice(-40) : [];
+
+    // Calcula sentido da via (rumo cardeal + azimute) via rumo GPS, ultimo deslocamento ou bussola
+    let headingDeg = null;
+    if (fix && Number.isFinite(Number(fix.heading)) && Number(fix.heading) >= 0) {
+      headingDeg = Math.round(Number(fix.heading)) % 360;
+    } else if (trail.length >= 2 && global.AzTac && typeof global.AzTac.calcDistAndBearing === "function") {
+      const pPrev = trail[trail.length - 2];
+      const pCur = trail[trail.length - 1];
+      const lt1 = Array.isArray(pPrev) ? Number(pPrev[1]) : Number(pPrev.lat);
+      const lg1 = Array.isArray(pPrev) ? Number(pPrev[0]) : Number(pPrev.lng);
+      const lt2 = Array.isArray(pCur) ? Number(pCur[1]) : Number(pCur.lat);
+      const lg2 = Array.isArray(pCur) ? Number(pCur[0]) : Number(pCur.lng);
+      if (Number.isFinite(lt1) && Number.isFinite(lg1) && Number.isFinite(lt2) && Number.isFinite(lg2)) {
+        const db = global.AzTac.calcDistAndBearing(lt1, lg1, lt2, lg2);
+        if (db && db.dist >= 3 && Number.isFinite(db.bearing)) headingDeg = Math.round(db.bearing) % 360;
+      }
+    }
+    const cardinalDirs = ["Norte", "Nordeste", "Leste", "Sudeste", "Sul", "Sudoeste", "Oeste", "Noroeste"];
+    const sentidoVia = headingDeg !== null
+      ? ("Sentido " + cardinalDirs[Math.round(((headingDeg % 360) / 45)) % 8] + " (" + String(headingDeg).padStart(3, "0") + " deg)")
+      : "Sentido da via em apuracao";
+
+    const acctProf = (global.AzOperatorAccount && typeof global.AzOperatorAccount.getProfile === "function")
+      ? global.AzOperatorAccount.getProfile()
+      : null;
+    const indicativo = (acctProf && acctProf.indicativo) || tac.myQra || "INTEGRANTE";
+    const unitBpmCia = (acctProf && acctProf.unitBpmCia) || bpmCia || "--";
+
     return {
       uid: tac.myId || "az_user",
-      qra: tac.myQra || "INTEGRANTE",
+      qra: indicativo,
       lat: lat !== null ? Number(lat.toFixed(6)) : null,
       lng: lng !== null ? Number(lng.toFixed(6)) : null,
       qth: qth,
+      sentidoVia: sentidoVia,
+      headingDeg: headingDeg,
       suburb: suburb || "--",
-      bpmCia: bpmCia || "--",
+      bpmCia: unitBpmCia,
+      bloodType: (acctProf && acctProf.bloodType) || "NI",
+      allergies: (acctProf && acctProf.allergies) || "",
+      medicalConditions: (acctProf && acctProf.medicalConditions) || "",
+      emergencyContacts: (acctProf && Array.isArray(acctProf.emergencyContacts)) ? acctProf.emergencyContacts.slice() : [],
       batteryPct: batPct,
       trail: trail
     };
@@ -288,37 +369,63 @@
     return out;
   }
 
+  function computeTempViewerToken(room, pass, token, expTs) {
+    const raw = "AZ_EMERG_VIEW|" + String(room || "") + "|" + String(pass || "") + "|" + String(token || "") + "|" + String(expTs || 0);
+    if (global.AzCrypto && typeof global.AzCrypto.sha256HexSync === "function") {
+      return global.AzCrypto.sha256HexSync(raw).slice(0, 12);
+    }
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
+
   function buildEmergencyWebUrl(params) {
     const p = params || {};
     const cfg = getEmergencyConfig();
     const base = String(cfg.baseUrl || DEFAULT_WEB_BASE_URL).replace(/#.*$/, "");
     const sep = base.indexOf("?") >= 0 ? "&" : "?";
     const qs = new URLSearchParams();
+    const expTs = Number(p.exp || (Date.now() + 4 * 3600 * 1000));
+    const vt = p.vt || computeTempViewerToken(p.room, p.pass, p.token, expTs);
     qs.set("emerg", "1");
     if (p.room) qs.set("room", String(p.room));
     if (p.pass) qs.set("pass", String(p.pass));
     if (p.token) qs.set("token", String(p.token));
+    if (vt) qs.set("vt", String(vt));
+    qs.set("exp", String(expTs));
     if (p.qra) qs.set("target", String(p.qra));
     if (p.uid) qs.set("uid", String(p.uid));
     if (p.lat !== null && p.lat !== undefined) qs.set("lat", String(p.lat));
     if (p.lng !== null && p.lng !== undefined) qs.set("lng", String(p.lng));
     if (typeof p.batteryPct === "number") qs.set("bat", String(p.batteryPct));
     if (p.qth) qs.set("qth", String(p.qth).slice(0, 120));
+    if (p.sentidoVia) qs.set("dir", String(p.sentidoVia).slice(0, 60));
     if (p.suburb) qs.set("suburb", String(p.suburb).slice(0, 80));
     if (p.bpmCia) qs.set("bpm", String(p.bpmCia).slice(0, 60));
+    if (p.bloodType && p.bloodType !== "NI") qs.set("bt", String(p.bloodType).slice(0, 8));
+    if (p.allergies) qs.set("alg", String(p.allergies).slice(0, 80));
+    if (p.medicalConditions) qs.set("med", String(p.medicalConditions).slice(0, 90));
     return base + sep + qs.toString();
   }
 
   function buildEmergencySmsText(info) {
     const coordStr = (info.lat !== null && info.lng !== null) ? (info.lat + "," + info.lng) : "GPS_PENDENTE";
     const locParts = [info.qth || "Endereco em apuracao"];
+    if (info.sentidoVia) locParts.push(info.sentidoVia);
     if (info.suburb && info.suburb !== "--") locParts.push(info.suburb);
     if (info.bpmCia && info.bpmCia !== "--") locParts.push(info.bpmCia);
+    const btStr = info.bloodType && info.bloodType !== "NI" ? ("Sangue " + info.bloodType) : "Sangue NI";
+    const algStr = info.allergies ? (" | Alergias: " + info.allergies) : " | Alergias: Nenhuma";
+    const condStr = info.medicalConditions ? (" | Cond: " + info.medicalConditions) : "";
     return (
-      "SOCORRO URGENTE (" + (info.qra || "AZIMUTE") + "). " +
+      "SOCORRO URGENTE (" + (info.qra || "AZIMUTE") + (info.bpmCia && info.bpmCia !== "--" ? " - " + info.bpmCia : "") + "). " +
       "Local: " + locParts.join(" - ") + ". " +
       "GPS: " + coordStr + ". " +
-      "AZIMUTE Web: " + info.webUrl + " | Sala: " + info.room + " | Acesso: " + info.pass
+      "Saude: " + btStr + algStr + condStr + ". " +
+      "AZIMUTE Web: " + info.webUrl + " | Sala: " + info.room + " | Acesso: " + info.pass + (info.token ? (" | Token: " + info.token) : "")
     );
   }
 
@@ -583,7 +690,7 @@
       try { if (global.localStorage) global.localStorage.setItem("az_emergency_room_pass_v1", roomPass); } catch (_) {}
     }
 
-    const myQra = (tac && tac.myQra) ? tac.myQra : ("M" + randomCode(3));
+    const myQra = (tac && tac.myQra) ? tac.myQra : (snap.qra || ("M" + randomCode(3)));
     const allowLiveConnect = !(global.navigator && global.navigator.webdriver);
     if (global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function" && (!tac || !tac.roomCode)) {
       global.AzTac.verifyAndJoinRoom({ qra: myQra, room: roomCode, password: roomPass, connect: allowLiveConnect });
@@ -594,39 +701,57 @@
       if (global.localStorage) global.localStorage.setItem("az_emergency_room_pass_v1", roomPass);
     } catch (_) {}
 
+    const resolvedContacts = normalizeContactsValue([].concat(cfg.contacts || [], snap.emergencyContacts || []));
     const emergToken = randomCode(8);
+    const tokenExp = Date.now() + 4 * 3600 * 1000;
+    const viewerToken = computeTempViewerToken(roomCode, roomPass, emergToken, tokenExp);
     const webUrl = buildEmergencyWebUrl({
       room: roomCode,
       pass: roomPass,
       token: emergToken,
+      vt: viewerToken,
+      exp: tokenExp,
       qra: myQra,
       uid: snap.uid,
       lat: snap.lat,
       lng: snap.lng,
       batteryPct: snap.batteryPct,
       qth: snap.qth,
+      sentidoVia: snap.sentidoVia,
       suburb: snap.suburb,
-      bpmCia: snap.bpmCia
+      bpmCia: snap.bpmCia,
+      bloodType: snap.bloodType,
+      allergies: snap.allergies,
+      medicalConditions: snap.medicalConditions
     });
     const smsText = buildEmergencySmsText({
       qra: myQra,
       qth: snap.qth,
+      sentidoVia: snap.sentidoVia,
       suburb: snap.suburb,
       bpmCia: snap.bpmCia,
+      bloodType: snap.bloodType,
+      allergies: snap.allergies,
+      medicalConditions: snap.medicalConditions,
       lat: snap.lat !== null ? snap.lat : "-19.916200",
       lng: snap.lng !== null ? snap.lng : "-44.080900",
       webUrl: webUrl,
       room: roomCode,
-      pass: roomPass
+      pass: roomPass,
+      token: viewerToken
     });
 
     emergencyActive = true;
     emergencySession = {
       startedAt: Date.now(),
       keyword: o.keyword || "EMERGENCIA",
+      source: o.source || "manual",
       roomCode: roomCode,
       roomPass: roomPass,
       token: emergToken,
+      viewerToken: viewerToken,
+      tokenExpiresAt: tokenExp,
+      contactsUsed: resolvedContacts,
       webUrl: webUrl,
       smsText: smsText,
       smsResult: null,
@@ -654,8 +779,16 @@
           status: "EMERGÊNCIA",
           emergency: true,
           qth: cur.qth,
+          sentidoVia: cur.sentidoVia,
           suburb: cur.suburb,
-          bpmCia: cur.bpmCia
+          bpmCia: cur.bpmCia,
+          unitBpmCia: cur.bpmCia,
+          medicalSummary: {
+            bloodType: cur.bloodType,
+            allergies: cur.allergies,
+            medicalConditions: cur.medicalConditions,
+            emergencyContacts: cur.emergencyContacts
+          }
         });
       }
       global.AzTac.broadcastPacket({
@@ -665,8 +798,16 @@
         lng: cur.lng,
         batteryPct: cur.batteryPct,
         qth: cur.qth,
+        sentidoVia: cur.sentidoVia,
         suburb: cur.suburb,
         bpmCia: cur.bpmCia,
+        unitBpmCia: cur.bpmCia,
+        medicalSummary: {
+          bloodType: cur.bloodType,
+          allergies: cur.allergies,
+          medicalConditions: cur.medicalConditions,
+          emergencyContacts: cur.emergencyContacts
+        },
         trail: cur.trail,
         emergToken: emergToken,
         startedAt: emergencySession ? emergencySession.startedAt : Date.now()
@@ -693,9 +834,9 @@
     await startStealthRecording({ trigger: "EMERGENCIA", fromEmergency: true, suppressHaptic: true });
 
     // Disparo/preparo de SMS para contatos cadastrados + discagem opcional
-    const smsResult = await dispatchEmergencySms(cfg.contacts, smsText);
+    const smsResult = await dispatchEmergencySms(resolvedContacts, smsText);
     if (emergencySession) emergencySession.smsResult = smsResult;
-    const dialResult = await triggerAutoDialIfConfigured(cfg);
+    const dialResult = await triggerAutoDialIfConfigured(Object.assign({}, cfg, { contacts: resolvedContacts }));
     if (emergencySession) emergencySession.dialResult = dialResult;
 
     // Exibe endereco ampliado de alto contraste imediatamente na tela
@@ -838,8 +979,13 @@
         ? ("Sala: " + (emergencySession && emergencySession.roomCode ? emergencySession.roomCode : "--") + (stealthRecordingActive ? " • Gravacao discreta ativa" : ""))
         : ("QRA: " + snap.qra + " • Toque em Fechar para retornar ao mapa");
     }
-    if (st) st.textContent = snap.qth || "--";
-    if (sub) sub.textContent = snap.suburb || "--";
+    if (st) st.textContent = (snap.qth || "--") + (snap.sentidoVia ? (" • " + snap.sentidoVia) : "");
+    if (sub) {
+      const medResume = snap.bloodType && snap.bloodType !== "NI"
+        ? (" | Sangue " + snap.bloodType + (snap.allergies ? (" | Alerg: " + snap.allergies) : ""))
+        : (snap.allergies ? (" | Alerg: " + snap.allergies) : "");
+      sub.textContent = (snap.suburb || "--") + medResume;
+    }
     if (coords) coords.textContent = (snap.lat !== null && snap.lng !== null) ? (snap.lat + ", " + snap.lng) : "GPS --";
     if (bpm) bpm.textContent = snap.bpmCia || "--";
     if (bat) {
@@ -902,8 +1048,12 @@
           '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
-          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">CARACTERISTICAS DO LOCAL &amp; UNIDADE</div>',
+          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">CARACTERISTICAS DO LOCAL, SENTIDO &amp; UNIDADE</div>',
           '<div id="azCompFeaturesText" style="font-size:10.5px;color:#E5E7EB;margin-top:2px;">--</div>',
+        '</div>',
+        '<div id="azCompMedBox" style="background:#161616;border:1px solid #EF4444;border-radius:8px;padding:7px 9px;">',
+          '<div style="font-size:9.5px;font-weight:900;color:#FCA5A5;">RESUMO MEDICO CRITICO (LIBERADO POR EMERGENCIA)</div>',
+          '<div id="azCompMedText" style="font-size:10.5px;color:#FFFFFF;margin-top:2px;">--</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
           '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">RASTRO DOS ULTIMOS PASSOS</div>',
@@ -972,11 +1122,20 @@
     }
     if (featEl) {
       const parts = [];
+      if (companionState.sentidoVia) parts.push(companionState.sentidoVia);
       if (companionState.suburb && companionState.suburb !== "--") parts.push("Bairro/Cidade: " + companionState.suburb);
-      if (companionState.bpmCia && companionState.bpmCia !== "--") parts.push("Setor: " + companionState.bpmCia);
+      if (companionState.bpmCia && companionState.bpmCia !== "--") parts.push("Unidade/Setor: " + companionState.bpmCia);
       const near = findNearbyLocalReferences(companionState.lat, companionState.lng);
       if (near) parts.push(near);
       featEl.textContent = parts.length > 0 ? parts.join(" • ") : "Monitorando caracteristicas do setor...";
+    }
+    const medTextEl = doc.getElementById("azCompMedText");
+    if (medTextEl) {
+      const mParts = [];
+      if (companionState.bloodType && companionState.bloodType !== "NI") mParts.push("Tipo Sanguineo: " + companionState.bloodType);
+      if (companionState.allergies) mParts.push("Alergias: " + companionState.allergies);
+      if (companionState.medicalConditions) mParts.push("Condicoes/Uso: " + companionState.medicalConditions);
+      medTextEl.textContent = mParts.length > 0 ? mParts.join(" • ") : "Sem dados medicos informados pelo operador.";
     }
     if (trEl) {
       const pts = Array.isArray(companionState.trail) ? companionState.trail : [];
@@ -999,18 +1158,22 @@
       const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
       const peg = tac && tac.matePassivePegadas && tac.matePassivePegadas[mate.uid];
       const pts = (peg && Array.isArray(peg.points)) ? peg.points : (Array.isArray(mate.trail) ? mate.trail : []);
+      const ms = mate.medicalSummary || {};
       if (companionState && (!companionState.uid || companionState.uid === mate.uid || companionState.qra === mate.qra)) {
         companionState.uid = mate.uid;
         companionState.lat = mate.lat;
         companionState.lng = mate.lng;
         if (typeof mate.batteryPct === "number") companionState.batteryPct = mate.batteryPct;
         if (mate.qth) companionState.qth = mate.qth;
+        if (mate.sentidoVia) companionState.sentidoVia = mate.sentidoVia;
         if (mate.suburb) companionState.suburb = mate.suburb;
-        if (mate.bpmCia) companionState.bpmCia = mate.bpmCia;
+        if (mate.bpmCia || mate.unitBpmCia) companionState.bpmCia = mate.unitBpmCia || mate.bpmCia;
+        if (ms.bloodType && ms.bloodType !== "NI") companionState.bloodType = ms.bloodType;
+        if (ms.allergies) companionState.allergies = ms.allergies;
+        if (ms.medicalConditions) companionState.medicalConditions = ms.medicalConditions;
         if (pts.length > 0) companionState.trail = pts;
         renderCompanionPanel();
       } else if (!companionState && mate.emergency) {
-        // Abre painel resumido tambem para colegas na mesma sala caso usuario queira acompanhar rapidamente
         companionState = {
           uid: mate.uid,
           qra: mate.qra,
@@ -1019,8 +1182,12 @@
           lng: mate.lng,
           batteryPct: mate.batteryPct,
           qth: mate.qth || "",
+          sentidoVia: mate.sentidoVia || "",
           suburb: mate.suburb || "",
-          bpmCia: mate.bpmCia || "",
+          bpmCia: mate.unitBpmCia || mate.bpmCia || "",
+          bloodType: ms.bloodType || "NI",
+          allergies: ms.allergies || "",
+          medicalConditions: ms.medicalConditions || "",
           trail: pts
         };
         renderCompanionPanel();
@@ -1045,22 +1212,39 @@
       const suburb = params.get("suburb") || "";
       const bpmCia = params.get("bpm") || "";
 
+      const allowLiveComp = !(global.navigator && global.navigator.webdriver);
+      const qthDir = params.get("dir") || "";
+      const bt = params.get("bt") || "NI";
+      const alg = params.get("alg") || "";
+      const med = params.get("med") || "";
+      const vt = params.get("vt") || params.get("token") || "";
+      const exp = Number(params.get("exp") || 0);
+      if (exp > 0 && Date.now() > exp + 300000) {
+        if (typeof global.showToast === "function") global.showToast("Credencial temporaria de acompanhamento expirada.", 4000, true);
+        return false;
+      }
+
       companionState = {
         uid: uid,
         qra: target,
         room: room,
+        viewerToken: vt,
+        tokenExpiresAt: exp || null,
         lat: Number.isFinite(lat) ? lat : null,
         lng: Number.isFinite(lng) ? lng : null,
         batteryPct: Number.isFinite(bat) ? bat : null,
         qth: qth,
+        sentidoVia: qthDir,
         suburb: suburb,
         bpmCia: bpmCia,
+        bloodType: bt,
+        allergies: alg,
+        medicalConditions: med,
         trail: (Number.isFinite(lat) && Number.isFinite(lng)) ? [[lng, lat]] : []
       };
 
-      const allowLiveComp = !(global.navigator && global.navigator.webdriver);
       if (room && pass && global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function") {
-        global.AzTac.verifyAndJoinRoom({ qra: "ACOMP-" + randomCode(3), room: room, password: pass, connect: allowLiveComp });
+        global.AzTac.verifyAndJoinRoom({ qra: "ACOMP-" + randomCode(3), room: room, password: pass, viewerToken: vt, connect: allowLiveComp });
       }
       if (global.AzTac && global.AzTac.tac) {
         const tac = global.AzTac.tac;
@@ -1076,8 +1260,11 @@
             emergency: true,
             batteryPct: Number.isFinite(bat) ? bat : null,
             qth: qth,
+            sentidoVia: qthDir,
             suburb: suburb,
             bpmCia: bpmCia,
+            unitBpmCia: bpmCia,
+            medicalSummary: { bloodType: bt, allergies: alg, medicalConditions: med },
             ts: Date.now(),
             staticSince: Date.now(),
             markers: []
@@ -1131,11 +1318,85 @@
     const pInp = doc.getElementById("azEmergPriorityDialInput");
     const kInp = doc.getElementById("azStealthCustomKwInput");
     const dndChk = doc.getElementById("azStealthAutoDndChk");
+    const wCfg = getWatchMonitorConfig();
+    const wChk = doc.getElementById("azWatchFallChk");
     if (cInp) cInp.value = eCfg.contacts.join(", ");
     if (dSel) dSel.value = eCfg.autoDialMode;
     if (pInp) pInp.value = eCfg.priorityDialNumber;
     if (kInp) kInp.value = rCfg.customKeyword;
     if (dndChk) dndChk.checked = Boolean(rCfg.autoDnd);
+    if (wChk) wChk.checked = Boolean(wCfg.enabled);
+  }
+
+  function cancelWatchAlertCountdown() {
+    clearInterval(watchCountdownTimer);
+    watchCountdownTimer = null;
+    watchAlertState = null;
+    const ban = doc && doc.getElementById("azWatchCountdownBanner");
+    if (ban) ban.style.display = "none";
+    return true;
+  }
+
+  function renderWatchCountdownBanner() {
+    if (!doc || !watchAlertState) return;
+    let ban = doc.getElementById("azWatchCountdownBanner");
+    if (!ban) {
+      ban = doc.createElement("div");
+      ban.id = "azWatchCountdownBanner";
+      ban.style.cssText = "position:fixed;top:12px;left:12px;right:12px;max-width:520px;margin:0 auto;z-index:100099;background:#7F1D1D;border:2px solid #EF4444;border-radius:12px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',monospace;display:none;flex-direction:column;gap:8px;box-shadow:0 12px 28px rgba(0,0,0,0.9);";
+      ban.innerHTML = [
+        '<div style="font-size:11px;font-weight:900;color:#FCA5A5;">ALERTA RELOGIO: QUEDA / IMOBILIZACAO DETECTADA</div>',
+        '<div id="azWatchCountdownMsg" style="font-size:12px;font-weight:900;">Acionando PRIORIDADE em --s...</div>',
+        '<div style="display:flex;gap:8px;">',
+          '<button type="button" id="azWatchConfirmNowBtn" style="flex:1;min-height:44px;border-radius:8px;background:#EF4444;border:1px solid #FFFFFF;color:#FFFFFF;font-size:11px;font-weight:900;cursor:pointer;">Acionar Socorro Agora</button>',
+          '<button type="button" id="azWatchCancelBtn" style="flex:1;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Cancelar (Estou Bem)</button>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(ban);
+      doc.getElementById("azWatchCancelBtn").addEventListener("click", cancelWatchAlertCountdown);
+      doc.getElementById("azWatchConfirmNowBtn").addEventListener("click", function () {
+        const st = watchAlertState || { kind: "fall" };
+        cancelWatchAlertCountdown();
+        triggerEmergency({ source: "watch_" + st.kind, keyword: "PRIORIDADE" }).catch(function () {});
+      });
+    }
+    const msg = doc.getElementById("azWatchCountdownMsg");
+    if (msg) {
+      const kLbl = watchAlertState.kind === "immobilization" ? "Imobilizacao" : "Queda brusca";
+      msg.textContent = kLbl + " no relogio — enviando SOS/SMS em " + Math.max(0, watchAlertState.remainingSec) + "s";
+    }
+    ban.style.display = "flex";
+  }
+
+  async function handleWatchAlert(ev) {
+    const cfg = getWatchMonitorConfig();
+    const d = (ev && ev.detail) || ev || {};
+    if (cfg.enabled === false && !d.force) {
+      return { ok: false, ignored: "disabled" };
+    }
+    const kind = String(d.kind || "fall").toLowerCase() === "immobilization" ? "immobilization" : "fall";
+    const immediate = d.immediate === true || d.countdownMs === 0 || cfg.countdownSec === 0;
+    runHapticPattern([0, 260, 100, 260]);
+    if (immediate) {
+      cancelWatchAlertCountdown();
+      return triggerEmergency({ source: "watch_" + kind, keyword: "PRIORIDADE", watchData: d });
+    }
+    const secTotal = Math.max(1, Math.min(20, Math.round((d.countdownMs || cfg.countdownSec * 1000) / 1000)));
+    watchAlertState = { kind: kind, remainingSec: secTotal, detail: d };
+    renderWatchCountdownBanner();
+    clearInterval(watchCountdownTimer);
+    watchCountdownTimer = setInterval(function () {
+      if (!watchAlertState) { clearInterval(watchCountdownTimer); return; }
+      watchAlertState.remainingSec -= 1;
+      if (watchAlertState.remainingSec <= 0) {
+        const st = watchAlertState;
+        cancelWatchAlertCountdown();
+        triggerEmergency({ source: "watch_" + st.kind, keyword: "PRIORIDADE", watchData: st.detail }).catch(function () {});
+      } else {
+        renderWatchCountdownBanner();
+      }
+    }, 1000);
+    return { ok: true, pendingCountdown: true, kind: kind, remainingSec: secTotal };
   }
 
   async function openStealthRecordsModal() {
@@ -1186,6 +1447,14 @@
       bigQthBtn._azBound = true;
       bigQthBtn.addEventListener("click", function () { showEnlargedQthOverlay({ emergencyMode: emergencyActive }); });
     }
+    if (!global._azWatchBound && typeof global.addEventListener === "function") {
+      global._azWatchBound = true;
+      global.addEventListener("az:watch-alert", handleWatchAlert);
+      const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nat && typeof nat.addListener === "function") {
+        try { nat.addListener("watchSafetyAlert", handleWatchAlert); } catch (_) {}
+      }
+    }
   }
 
   if (doc) {
@@ -1205,6 +1474,11 @@
     saveEmergencyConfig: saveEmergencyConfig,
     getRecordingConfig: getRecordingConfig,
     saveRecordingConfig: saveRecordingConfig,
+    getWatchMonitorConfig: getWatchMonitorConfig,
+    saveWatchMonitorConfig: saveWatchMonitorConfig,
+    handleWatchAlert: handleWatchAlert,
+    cancelWatchAlertCountdown: cancelWatchAlertCountdown,
+    gatherCurrentTelemetrySnapshot: gatherCurrentTelemetrySnapshot,
     detectSafetyVoiceCommand: detectSafetyVoiceCommand,
     handleVoiceTranscriptIfSafety: handleVoiceTranscriptIfSafety,
     triggerEmergency: triggerEmergency,

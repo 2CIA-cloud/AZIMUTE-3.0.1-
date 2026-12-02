@@ -1,0 +1,1188 @@
+/* AZIMUTE — Cadastro Unico (Colete + Bolso), Ficha Medica APH/MARCH, Operadores Recorrentes Offline e Sincronizacao Multi-Dispositivo */
+(function initAzOperatorAccount(global) {
+  "use strict";
+
+  const doc = global.document;
+  const ACCOUNT_STORE_KEY = "az_operator_account_v1";
+  const ROLE_LOCAL_KEY = "az_operator_device_role_v1";
+  const DEVICE_ID_KEY = "az_operator_device_id_v1";
+  const ROSTER_STORE_KEY = "az_recurrent_roster_v1";
+  const OCR_HISTORY_KEY = "az_photo_num_history_v1";
+  const EMERG_CFG_KEY = "az_emergency_cfg_v1";
+  const STEALTH_CFG_KEY = "az_stealth_rec_cfg_v1";
+  const BC_NAME = "azimute_account_sync_v1";
+  const MAX_ROSTER = 80;
+  const MAX_OCR_SYNC = 40;
+
+  const ROLE_META = {
+    colete: {
+      id: "colete",
+      label: "SUPORTE COLETE (OPERACIONAL)",
+      shortLabel: "COLETE (OP)",
+      desc: "Aparelho principal no colete: transmissao ao vivo, voz/emergencia e envio automatico para o aparelho do bolso."
+    },
+    bolso: {
+      id: "bolso",
+      label: "BOLSO / APOIO (CONSULTA)",
+      shortLabel: "BOLSO (CONSULTA)",
+      desc: "Aparelho secundario no bolso: espelha contatos, palavra-chave, historico OCR, guarnicao e fichas medicas offline."
+    }
+  };
+
+  let syncChannel = null;
+  let syncMqttWs = null;
+  let syncMqttPingTimer = null;
+  let syncMqttReconnectTimer = null;
+  let applyingRemoteSync = false;
+  let pendingSyncTimer = null;
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c;
+    });
+  }
+
+  function normFold(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+  }
+
+  function getOrCreateDeviceId() {
+    try {
+      const existing = global.localStorage && global.localStorage.getItem(DEVICE_ID_KEY);
+      if (existing) return existing;
+      const created = "dev_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      if (global.localStorage) global.localStorage.setItem(DEVICE_ID_KEY, created);
+      return created;
+    } catch (_) {
+      return "dev_local";
+    }
+  }
+
+  function normalizeRole(role) {
+    return String(role || "").toLowerCase() === "bolso" ? "bolso" : "colete";
+  }
+
+  function getDeviceRole() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(ROLE_LOCAL_KEY);
+      return normalizeRole(raw || "colete");
+    } catch (_) {
+      return "colete";
+    }
+  }
+
+  function getDeviceRoleInfo() {
+    return ROLE_META[getDeviceRole()] || ROLE_META.colete;
+  }
+
+  function normalizeContactsList(raw) {
+    if (Array.isArray(raw)) {
+      return Array.from(new Set(raw.map(function (c) {
+        return String(c || "").replace(/[^\d+]/g, "").trim();
+      }).filter(function (c) { return c.length >= 3; })));
+    }
+    if (typeof raw === "string") {
+      return Array.from(new Set(raw.split(/[,;\n\r]+/).map(function (c) {
+        return String(c || "").replace(/[^\d+]/g, "").trim();
+      }).filter(function (c) { return c.length >= 3; })));
+    }
+    return [];
+  }
+
+  function normalizeBloodType(val) {
+    const clean = String(val || "").trim().toUpperCase().replace(/\s+/g, "");
+    const valid = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-", "NI"];
+    return valid.includes(clean) ? clean : "NI";
+  }
+
+  function defaultAccountState() {
+    return {
+      loggedIn: false,
+      accountId: "",
+      syncHash: "",
+      syncPassLen: 0,
+      updatedAt: 0,
+      rev: 0,
+      profile: {
+        indicativo: "",
+        unitBpmCia: "",
+        bloodType: "NI",
+        allergies: "",
+        medicalConditions: "",
+        emergencyContacts: [],
+        shareMedicalMode: "guarnicao",
+        stealthKeyword: "PEDRÃO"
+      },
+      devices: {}
+    };
+  }
+
+  function sanitizeAccount(raw) {
+    const def = defaultAccountState();
+    const src = raw && typeof raw === "object" ? raw : {};
+    const p = src.profile && typeof src.profile === "object" ? src.profile : {};
+    const kw = String(p.stealthKeyword || "PEDRÃO").trim();
+    return {
+      loggedIn: Boolean(src.loggedIn && src.accountId),
+      accountId: String(src.accountId || "").trim().toLowerCase(),
+      syncHash: String(src.syncHash || ""),
+      syncPassLen: Number(src.syncPassLen || 0),
+      updatedAt: Number(src.updatedAt || 0),
+      rev: Number(src.rev || 0),
+      profile: {
+        indicativo: String(p.indicativo || "").trim().toUpperCase().slice(0, 28),
+        unitBpmCia: String(p.unitBpmCia || "").trim().slice(0, 48),
+        bloodType: normalizeBloodType(p.bloodType),
+        allergies: String(p.allergies || "").trim().slice(0, 140),
+        medicalConditions: String(p.medicalConditions || "").trim().slice(0, 180),
+        emergencyContacts: normalizeContactsList(p.emergencyContacts),
+        shareMedicalMode: p.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
+        stealthKeyword: kw.length >= 3 ? kw : "PEDRÃO"
+      },
+      devices: src.devices && typeof src.devices === "object" ? src.devices : {}
+    };
+  }
+
+  function computeSyncSecretHash(accountId, syncPass) {
+    const idClean = String(accountId || "").trim().toLowerCase();
+    const pwClean = String(syncPass || "").trim();
+    if (!idClean || !pwClean) return "";
+    if (global.AzCrypto && typeof global.AzCrypto.hashPassSync === "function") {
+      return global.AzCrypto.hashPassSync(idClean, pwClean);
+    }
+    if (global.AzCrypto && typeof global.AzCrypto.sha256HexSync === "function") {
+      return global.AzCrypto.sha256HexSync("AZACCT|" + idClean + "|" + pwClean);
+    }
+    return idClean + "::" + pwClean;
+  }
+
+  function readLocalSyncSecretKey() {
+    try {
+      const pass = global.localStorage && global.localStorage.getItem("az_acct_sync_secret_v1");
+      const acc = getAccount();
+      if (!acc.accountId || !pass) return acc.syncHash || "az_local_default";
+      return acc.accountId + "::" + pass;
+    } catch (_) {
+      return "az_local_default";
+    }
+  }
+
+  function getAccount() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(ACCOUNT_STORE_KEY);
+      const parsed = raw ? sanitizeAccount(JSON.parse(raw)) : defaultAccountState();
+      if (!parsed.profile.indicativo && global.localStorage) {
+        const qra = global.localStorage.getItem("az_tac_my_qra");
+        if (qra) parsed.profile.indicativo = qra.trim().toUpperCase();
+      }
+      if (parsed.profile.emergencyContacts.length === 0 && global.localStorage) {
+        const emRaw = global.localStorage.getItem(EMERG_CFG_KEY);
+        if (emRaw) {
+          const emParsed = JSON.parse(emRaw);
+          if (emParsed && Array.isArray(emParsed.contacts)) {
+            parsed.profile.emergencyContacts = normalizeContactsList(emParsed.contacts);
+          }
+        }
+      }
+      return parsed;
+    } catch (_) {
+      return defaultAccountState();
+    }
+  }
+
+  function getProfile() {
+    return getAccount().profile;
+  }
+
+  function mirrorProfileToSubmodules(acct) {
+    const p = acct.profile;
+    try {
+      if (global.localStorage && p.indicativo) {
+        global.localStorage.setItem("az_tac_my_qra", p.indicativo);
+      }
+      if (global.AzTac && global.AzTac.tac && p.indicativo) {
+        global.AzTac.tac.myQra = p.indicativo;
+      }
+      if (doc) {
+        ["azMyQraInput", "azWaQraInput", "azCommsQraInput"].forEach(function (id) {
+          const el = doc.getElementById(id);
+          if (el && p.indicativo && !el.value) el.value = p.indicativo;
+        });
+      }
+      // Sincroniza contatos de emergencia + palavra-chave de gravacao diretamente no AzSafety
+      if (global.AzSafety && typeof global.AzSafety.saveEmergencyConfig === "function") {
+        global.AzSafety.saveEmergencyConfig({ contacts: p.emergencyContacts }, { skipAccountMirror: true });
+      } else if (global.localStorage) {
+        let em = {};
+        try { em = JSON.parse(global.localStorage.getItem(EMERG_CFG_KEY) || "{}") || {}; } catch (_) {}
+        em.contacts = p.emergencyContacts;
+        global.localStorage.setItem(EMERG_CFG_KEY, JSON.stringify(em));
+      }
+      if (global.AzSafety && typeof global.AzSafety.saveRecordingConfig === "function") {
+        global.AzSafety.saveRecordingConfig({ customKeyword: p.stealthKeyword }, { skipAccountMirror: true });
+      } else if (global.localStorage) {
+        let st = {};
+        try { st = JSON.parse(global.localStorage.getItem(STEALTH_CFG_KEY) || "{}") || {}; } catch (_) {}
+        st.customKeyword = p.stealthKeyword;
+        global.localStorage.setItem(STEALTH_CFG_KEY, JSON.stringify(st));
+      }
+    } catch (_) {}
+  }
+
+  async function persistAccountBundle(acct, opts) {
+    const clean = sanitizeAccount(acct);
+    const o = opts || {};
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(ACCOUNT_STORE_KEY, JSON.stringify(clean));
+      }
+    } catch (_) {}
+    mirrorProfileToSubmodules(clean);
+    syncAccountUiAll();
+    try {
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        await global.AzIdb.put("sim_logs", { id: ACCOUNT_STORE_KEY, data: clean });
+      }
+    } catch (_) {}
+    if (!o.skipBroadcast && !applyingRemoteSync && clean.loggedIn) {
+      scheduleMultiDeviceSyncPush();
+    }
+    return clean;
+  }
+
+  async function hydrateFromIdbIfNewer() {
+    try {
+      if (global.AzIdb && typeof global.AzIdb.get === "function") {
+        const rec = await global.AzIdb.get("sim_logs", ACCOUNT_STORE_KEY);
+        if (rec && rec.data) {
+          const idbAcc = sanitizeAccount(rec.data);
+          const lsAcc = getAccount();
+          if (idbAcc.updatedAt > lsAcc.updatedAt) {
+            await persistAccountBundle(idbAcc, { skipBroadcast: true });
+          }
+        }
+        const rRec = await global.AzIdb.get("sim_logs", ROSTER_STORE_KEY);
+        if (rRec && Array.isArray(rRec.items) && rRec.items.length > 0) {
+          mergeRecurrentRosterItems(rRec.items, { skipSync: true });
+        }
+      }
+    } catch (_) {}
+    syncAccountUiAll();
+  }
+
+  function setDeviceRole(roleId) {
+    const role = normalizeRole(roleId);
+    try {
+      if (global.localStorage) global.localStorage.setItem(ROLE_LOCAL_KEY, role);
+    } catch (_) {}
+    const acc = getAccount();
+    const devId = getOrCreateDeviceId();
+    acc.devices = acc.devices || {};
+    acc.devices[devId] = {
+      role: role,
+      label: ROLE_META[role].shortLabel,
+      updatedAt: Date.now()
+    };
+    acc.updatedAt = Date.now();
+    acc.rev = (acc.rev || 0) + 1;
+    persistAccountBundle(acc, { skipBroadcast: false });
+    return ROLE_META[role];
+  }
+
+  async function registerOrLogin(params) {
+    const p = params || {};
+    const accountId = String(p.accountId || "").trim().toLowerCase();
+    const syncPass = String(p.syncPass || "").trim();
+    if (!accountId || !syncPass || syncPass.length < 4) {
+      return { ok: false, error: "Informe ID da Conta (indicativo/email) e Senha de Sincronizacao (min. 4 caracteres)." };
+    }
+    const existing = getAccount();
+    const hash = computeSyncSecretHash(accountId, syncPass);
+    if (existing.loggedIn && existing.accountId === accountId && existing.syncHash && existing.syncHash !== hash && !p.forceReset) {
+      return { ok: false, error: "Senha incorreta para esta conta em cache local." };
+    }
+
+    try {
+      if (global.localStorage) global.localStorage.setItem("az_acct_sync_secret_v1", syncPass);
+    } catch (_) {}
+
+    const devId = getOrCreateDeviceId();
+    const chosenRole = normalizeRole(p.deviceRole || getDeviceRole());
+    try {
+      if (global.localStorage) global.localStorage.setItem(ROLE_LOCAL_KEY, chosenRole);
+    } catch (_) {}
+
+    const next = Object.assign({}, existing, {
+      loggedIn: true,
+      accountId: accountId,
+      syncHash: hash,
+      syncPassLen: syncPass.length,
+      updatedAt: Date.now(),
+      rev: (existing.rev || 0) + 1,
+      profile: Object.assign({}, existing.profile, p.profile || {}),
+      devices: Object.assign({}, existing.devices || {})
+    });
+    next.devices[devId] = {
+      role: chosenRole,
+      label: ROLE_META[chosenRole].shortLabel,
+      updatedAt: Date.now()
+    };
+    const saved = await persistAccountBundle(next, { skipBroadcast: false });
+    ensureAccountSyncTransport();
+    await pushAccountSyncSnapshot();
+    return { ok: true, account: saved, deviceRole: ROLE_META[chosenRole] };
+  }
+
+  async function saveProfile(partialProfile, opts) {
+    const cur = getAccount();
+    const mergedProfile = Object.assign({}, cur.profile, partialProfile || {});
+    if (partialProfile && partialProfile.emergencyContacts !== undefined) {
+      mergedProfile.emergencyContacts = normalizeContactsList(partialProfile.emergencyContacts);
+    }
+    cur.profile = mergedProfile;
+    cur.updatedAt = Date.now();
+    cur.rev = (cur.rev || 0) + 1;
+    const saved = await persistAccountBundle(cur, opts);
+    return saved.profile;
+  }
+
+  async function logoutAccountKeepCache() {
+    const cur = getAccount();
+    cur.loggedIn = false;
+    try {
+      if (global.localStorage) global.localStorage.removeItem("az_acct_sync_secret_v1");
+    } catch (_) {}
+    stopMqttAccountSync();
+    return persistAccountBundle(cur, { skipBroadcast: true });
+  }
+
+  /* ==================== OPERADORES RECORRENTES / GUARNICAO & REGRA DE PRIVACIDADE ==================== */
+  function readRecurrentRoster() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(ROSTER_STORE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function writeRecurrentRoster(list) {
+    const clean = Array.isArray(list) ? list.slice(0, MAX_ROSTER) : [];
+    try {
+      if (global.localStorage) global.localStorage.setItem(ROSTER_STORE_KEY, JSON.stringify(clean));
+    } catch (_) {}
+    try {
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        await global.AzIdb.put("sim_logs", { id: ROSTER_STORE_KEY, items: clean });
+      }
+    } catch (_) {}
+    renderRecurrentRosterLists();
+    return clean;
+  }
+
+  function normalizeRosterEntry(item) {
+    const src = item || {};
+    const qra = String(src.indicativo || src.qra || "OPERADOR").trim().toUpperCase().slice(0, 28);
+    const uid = String(src.uid || ("op_" + normFold(qra).replace(/[^A-Z0-9]/g, "_"))).slice(0, 48);
+    const med = src.medicalSummary && typeof src.medicalSummary === "object" ? src.medicalSummary : {};
+    return {
+      uid: uid,
+      indicativo: qra,
+      unitBpmCia: String(src.unitBpmCia || src.bpmCia || "").trim().slice(0, 48),
+      deviceRole: src.deviceRole === "bolso" ? "bolso" : (src.deviceRole === "colete" ? "colete" : ""),
+      shareMedicalMode: src.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
+      authorizedGuarnicao: src.authorizedGuarnicao !== false,
+      emergency: Boolean(src.emergency),
+      bloodType: normalizeBloodType(src.bloodType || med.bloodType || "NI"),
+      allergies: String(src.allergies || med.allergies || "").trim().slice(0, 140),
+      medicalConditions: String(src.medicalConditions || med.medicalConditions || "").trim().slice(0, 180),
+      emergencyContacts: normalizeContactsList(src.emergencyContacts || med.emergencyContacts || []),
+      lastLat: Number.isFinite(Number(src.lastLat != null ? src.lastLat : src.lat)) ? Number(src.lastLat != null ? src.lastLat : src.lat) : null,
+      lastLng: Number.isFinite(Number(src.lastLng != null ? src.lastLng : src.lng)) ? Number(src.lastLng != null ? src.lastLng : src.lng) : null,
+      lastSeenAt: Number(src.lastSeenAt || src.ts || Date.now()),
+      updatedAt: Number(src.updatedAt || Date.now())
+    };
+  }
+
+  function mergeRecurrentRosterItems(items, opts) {
+    if (!Array.isArray(items) || items.length === 0) return readRecurrentRoster();
+    const map = new Map();
+    readRecurrentRoster().forEach(function (it) {
+      if (it && it.indicativo) map.set(normFold(it.indicativo), normalizeRosterEntry(it));
+    });
+    items.forEach(function (raw) {
+      const next = normalizeRosterEntry(raw);
+      if (!next.indicativo) return;
+      const k = normFold(next.indicativo);
+      const prev = map.get(k);
+      if (!prev || next.updatedAt >= (prev.updatedAt || 0) || next.emergency) {
+        map.set(k, Object.assign({}, prev || {}, next, {
+          bloodType: next.bloodType !== "NI" ? next.bloodType : (prev ? prev.bloodType : "NI"),
+          allergies: next.allergies || (prev ? prev.allergies : ""),
+          medicalConditions: next.medicalConditions || (prev ? prev.medicalConditions : ""),
+          unitBpmCia: next.unitBpmCia || (prev ? prev.unitBpmCia : ""),
+          emergencyContacts: next.emergencyContacts.length > 0 ? next.emergencyContacts : (prev ? prev.emergencyContacts : [])
+        }));
+      }
+    });
+    const merged = Array.from(map.values()).sort(function (a, b) {
+      if (a.emergency !== b.emergency) return a.emergency ? -1 : 1;
+      return (b.lastSeenAt || 0) - (a.lastSeenAt || 0);
+    });
+    writeRecurrentRoster(merged);
+    if ((!opts || !opts.skipSync) && !applyingRemoteSync && getAccount().loggedIn) {
+      scheduleMultiDeviceSyncPush();
+    }
+    return merged;
+  }
+
+  function upsertRecurrentOperator(rawOp, opts) {
+    if (!rawOp) return null;
+    const merged = mergeRecurrentRosterItems([rawOp], opts);
+    const key = normFold(rawOp.indicativo || rawOp.qra || "");
+    return merged.find(function (x) { return normFold(x.indicativo) === key; }) || merged[0] || null;
+  }
+
+  function removeRecurrentOperator(uidOrName) {
+    const target = normFold(uidOrName);
+    const next = readRecurrentRoster().filter(function (x) {
+      return x.uid !== uidOrName && normFold(x.indicativo) !== target;
+    });
+    writeRecurrentRoster(next);
+    if (!applyingRemoteSync && getAccount().loggedIn) scheduleMultiDeviceSyncPush();
+    return next;
+  }
+
+  function canViewMedicalData(opRecord, ctx) {
+    if (!opRecord) return { allowed: false, reason: "missing" };
+    const c = ctx || {};
+    if (c.isSelf) return { allowed: true, reason: "self" };
+    if (Boolean(c.isEmergency || opRecord.emergency)) {
+      return { allowed: true, reason: "emergency_override" };
+    }
+    const mode = opRecord.shareMedicalMode || "guarnicao";
+    if (mode === "emergencia_only") {
+      return { allowed: false, reason: "restricted_until_emergency" };
+    }
+    if (c.inAuthorizedRoom || opRecord.authorizedGuarnicao === true) {
+      return { allowed: true, reason: "authorized_guarnicao" };
+    }
+    return { allowed: false, reason: "requires_guarnicao_auth" };
+  }
+
+  function buildMedicalCardHtml(opRecord, ctx) {
+    const rec = normalizeRosterEntry(opRecord);
+    const liveMate = (global.AzTac && global.AzTac.tac && global.AzTac.tac.teammates)
+      ? (global.AzTac.tac.teammates[rec.uid] || Object.values(global.AzTac.tac.teammates).find(function (m) {
+          return m && normFold(m.qra) === normFold(rec.indicativo);
+        }))
+      : null;
+    if (liveMate && liveMate.emergency) rec.emergency = true;
+    const access = canViewMedicalData(rec, Object.assign({}, ctx || {}, {
+      isEmergency: Boolean(rec.emergency || (ctx && ctx.isEmergency))
+    }));
+
+    const borderCol = rec.emergency ? "#EF4444" : "#C5A869";
+    const statusBadge = access.reason === "emergency_override"
+      ? '<span style="background:#7F1D1D;color:#FFFFFF;border:1px solid #EF4444;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:900;">EMERGENCIA • LIBERADO</span>'
+      : (access.allowed
+          ? '<span style="background:#0B1F14;color:#4ADE80;border:1px solid #22C55E;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:900;">GUARNICAO AUTORIZADA</span>'
+          : '<span style="background:#161616;color:#F59E0B;border:1px solid #C5A869;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:900;">PRIVADO • LIBERA NO SOS</span>');
+
+    let medRows = "";
+    if (access.allowed) {
+      medRows = [
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">',
+          '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
+            '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">TIPO SANGUINEO</div>',
+            '<div style="font-size:14px;color:#FFFFFF;font-weight:900;">' + escapeHtml(rec.bloodType || "NI") + '</div>',
+          '</div>',
+          '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
+            '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">UNIDADE</div>',
+            '<div style="font-size:11px;color:#FFFFFF;font-weight:800;">' + escapeHtml(rec.unitBpmCia || "Nao informada") + '</div>',
+          '</div>',
+        '</div>',
+        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
+          '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">ALERGIAS</div>',
+          '<div style="font-size:11px;color:' + (rec.allergies ? "#FCA5A5" : "#D1D5DB") + ';font-weight:800;">' + escapeHtml(rec.allergies || "Nenhuma conhecida informada") + '</div>',
+        '</div>',
+        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
+          '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONDICOES / USO CONTINUO</div>',
+          '<div style="font-size:11px;color:#F2F0EA;">' + escapeHtml(rec.medicalConditions || "Sem restricoes cadastradas") + '</div>',
+        '</div>',
+        (rec.emergencyContacts && rec.emergencyContacts.length > 0
+          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONTATOS DE EMERGENCIA</div><div style="font-size:10.5px;color:#FFFFFF;">' + escapeHtml(rec.emergencyContacts.join(", ")) + '</div></div>'
+          : '')
+      ].join("");
+    } else {
+      medRows = '<div style="margin-top:6px;padding:8px;border-radius:7px;background:#161616;border:1px dashed #3A362C;font-size:10px;color:#D6D3C9;">Ficha medica protegida pela regra de privacidade. Visivel apenas para guarnicao autorizada ou liberada automaticamente ao acionar PRIORIDADE / SOCORRO.</div>';
+    }
+
+    return [
+      '<div class="az-med-card" data-med-uid="' + escapeHtml(rec.uid) + '" style="margin-top:8px;background:#010101;border:1.5px solid ' + borderCol + ';border-radius:10px;padding:8px;font-family:\'JetBrains Mono\',monospace;">',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
+          '<span style="font-size:9.5px;font-weight:900;color:#C5A869;">CARTAO MEDICO / APH (OFFLINE)</span>',
+          statusBadge,
+        '</div>',
+        medRows,
+      '</div>'
+    ].join("");
+  }
+
+  /* ==================== SINCRONIZACAO MULTI-DISPOSITIVO (COLETE <-> BOLSO) ==================== */
+  async function collectOcrHistoryCompact() {
+    try {
+      if (global.AzPhotoNumbers && typeof global.AzPhotoNumbers.loadOcrHistory === "function") {
+        const items = await global.AzPhotoNumbers.loadOcrHistory();
+        return (Array.isArray(items) ? items : []).slice(0, MAX_OCR_SYNC).map(function (it, idx) {
+          return idx < 6 ? it : Object.assign({}, it, { photoThumb: "" });
+        });
+      }
+    } catch (_) {}
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(OCR_HISTORY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, MAX_OCR_SYNC) : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function mergeRemoteOcrHistory(remoteItems) {
+    if (!Array.isArray(remoteItems) || remoteItems.length === 0) return [];
+    const localItems = await collectOcrHistoryCompact();
+    const byId = new Map();
+    localItems.forEach(function (x) { if (x && x.id) byId.set(x.id, x); });
+    let changed = false;
+    remoteItems.forEach(function (x) {
+      if (x && x.id && !byId.has(x.id)) {
+        byId.set(x.id, x);
+        changed = true;
+      }
+    });
+    if (!changed) return localItems;
+    const merged = Array.from(byId.values()).sort(function (a, b) {
+      return Number(b.timestamp || 0) - Number(a.timestamp || 0);
+    }).slice(0, 60);
+    try {
+      if (global.localStorage) {
+        const compact = merged.map(function (it, idx) { return idx < 12 ? it : Object.assign({}, it, { photoThumb: "" }); });
+        global.localStorage.setItem(OCR_HISTORY_KEY, JSON.stringify(compact));
+      }
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        await global.AzIdb.put("sim_logs", { id: OCR_HISTORY_KEY, items: merged });
+      }
+    } catch (_) {}
+    return merged;
+  }
+
+  async function buildSyncBundle() {
+    const acc = getAccount();
+    const devId = getOrCreateDeviceId();
+    const ocr = await collectOcrHistoryCompact();
+    const roster = readRecurrentRoster();
+    const emCfg = (global.AzSafety && typeof global.AzSafety.getEmergencyConfig === "function")
+      ? global.AzSafety.getEmergencyConfig()
+      : { contacts: acc.profile.emergencyContacts, autoDialMode: "off", priorityDialNumber: "" };
+    const recCfg = (global.AzSafety && typeof global.AzSafety.getRecordingConfig === "function")
+      ? global.AzSafety.getRecordingConfig()
+      : { customKeyword: acc.profile.stealthKeyword, autoDnd: true };
+
+    return {
+      kind: "az_account_sync_v1",
+      accountId: acc.accountId,
+      senderDeviceId: devId,
+      senderRole: getDeviceRole(),
+      sentAt: Date.now(),
+      account: acc,
+      emergencyCfg: emCfg,
+      recordingCfg: recCfg,
+      ocrHistory: ocr,
+      recurrentRoster: roster
+    };
+  }
+
+  async function applyIncomingSyncBundle(bundle) {
+    if (!bundle || bundle.kind !== "az_account_sync_v1") return false;
+    const localAcc = getAccount();
+    if (localAcc.accountId && bundle.accountId && localAcc.accountId !== bundle.accountId) return false;
+    if (bundle.senderDeviceId && bundle.senderDeviceId === getOrCreateDeviceId()) return false;
+
+    applyingRemoteSync = true;
+    try {
+      const remAcc = sanitizeAccount(bundle.account || {});
+      if (remAcc.updatedAt >= localAcc.updatedAt || !localAcc.accountId) {
+        const nextDevices = Object.assign({}, localAcc.devices || {}, remAcc.devices || {});
+        const myDevId = getOrCreateDeviceId();
+        nextDevices[myDevId] = { role: getDeviceRole(), label: getDeviceRoleInfo().shortLabel, updatedAt: Date.now() };
+        const mergedAcc = sanitizeAccount(Object.assign({}, remAcc, {
+          loggedIn: Boolean(remAcc.loggedIn || localAcc.loggedIn),
+          accountId: remAcc.accountId || localAcc.accountId,
+          syncHash: remAcc.syncHash || localAcc.syncHash,
+          devices: nextDevices
+        }));
+        await persistAccountBundle(mergedAcc, { skipBroadcast: true });
+      }
+      if (bundle.emergencyCfg && global.AzSafety && typeof global.AzSafety.saveEmergencyConfig === "function") {
+        global.AzSafety.saveEmergencyConfig(bundle.emergencyCfg);
+      }
+      if (bundle.recordingCfg && global.AzSafety && typeof global.AzSafety.saveRecordingConfig === "function") {
+        global.AzSafety.saveRecordingConfig(bundle.recordingCfg);
+      }
+      if (Array.isArray(bundle.recurrentRoster)) {
+        mergeRecurrentRosterItems(bundle.recurrentRoster, { skipSync: true });
+      }
+      if (Array.isArray(bundle.ocrHistory)) {
+        await mergeRemoteOcrHistory(bundle.ocrHistory);
+      }
+      syncAccountUiAll();
+      return true;
+    } finally {
+      applyingRemoteSync = false;
+    }
+  }
+
+  async function encodeSyncBundle(bundle) {
+    const key = readLocalSyncSecretKey();
+    if (global.AzCrypto && typeof global.AzCrypto.encryptJson === "function") {
+      return global.AzCrypto.encryptJson(bundle, key);
+    }
+    return JSON.stringify(bundle);
+  }
+
+  async function decodeSyncBundle(rawStr, overrideKey) {
+    const key = overrideKey || readLocalSyncSecretKey();
+    if (typeof rawStr === "string" && rawStr.indexOf("az1:") === 0 && global.AzCrypto && typeof global.AzCrypto.decryptJson === "function") {
+      return global.AzCrypto.decryptJson(rawStr, key);
+    }
+    try {
+      return typeof rawStr === "string" ? JSON.parse(rawStr) : rawStr;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function accountSyncTopic(accountId) {
+    const h = (global.AzCrypto && typeof global.AzCrypto.sha256HexSync === "function")
+      ? global.AzCrypto.sha256HexSync("az_acct_v1|" + String(accountId || "").toLowerCase()).slice(0, 24)
+      : String(accountId || "").replace(/[^a-z0-9]/gi, "");
+    return "azimute/acct/" + h;
+  }
+
+  function mqttStrBytes(str) {
+    const enc = new TextEncoder().encode(str);
+    return [enc.length >> 8, enc.length & 0xff, ...enc];
+  }
+
+  function mqttVarLen(len) {
+    const out = [];
+    do { let b = len % 128; len = Math.floor(len / 128); if (len > 0) b |= 128; out.push(b); } while (len > 0);
+    return out;
+  }
+
+  function stopMqttAccountSync() {
+    clearInterval(syncMqttPingTimer);
+    clearTimeout(syncMqttReconnectTimer);
+    if (syncMqttWs) {
+      try { syncMqttWs._manual = true; syncMqttWs.close(); } catch (_) {}
+      syncMqttWs = null;
+    }
+  }
+
+  function connectMqttAccountSync() {
+    const acc = getAccount();
+    if (!acc.loggedIn || !acc.accountId) return;
+    if (global.navigator && global.navigator.webdriver) return;
+    if (global.navigator && global.navigator.onLine === false) return;
+    if (typeof global.WebSocket !== "function") return;
+    if (syncMqttWs && (syncMqttWs.readyState === 0 || syncMqttWs.readyState === 1)) return;
+
+    let wsUrl = "wss://broker.emqx.io:8084/mqtt";
+    try {
+      const cfgRaw = global.localStorage && global.localStorage.getItem("az_tac_broker_cfg_v1");
+      if (cfgRaw) {
+        const cfg = JSON.parse(cfgRaw);
+        if (cfg && cfg.wsUrl) wsUrl = cfg.wsUrl;
+      }
+    } catch (_) {}
+
+    try {
+      const ws = new global.WebSocket(wsUrl, "mqtt");
+      ws.binaryType = "arraybuffer";
+      syncMqttWs = ws;
+      const topic = accountSyncTopic(acc.accountId);
+      const cid = "az_ac_" + getOrCreateDeviceId().slice(-8) + "_" + Math.floor(Math.random() * 999);
+      ws.onopen = function () {
+        const pay = mqttStrBytes(cid);
+        const vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c, ...pay];
+        ws.send(new Uint8Array([0x10, ...mqttVarLen(vh.length), ...vh]));
+      };
+      ws.onmessage = function (ev) {
+        const b = new Uint8Array(ev.data);
+        const ptype = b[0] >> 4;
+        if (ptype === 2) {
+          const subBody = [0x00, 0x02, ...mqttStrBytes(topic), 0x00];
+          ws.send(new Uint8Array([0x82, ...mqttVarLen(subBody.length), ...subBody]));
+          clearInterval(syncMqttPingTimer);
+          syncMqttPingTimer = setInterval(function () {
+            if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0x00]));
+          }, 28000);
+          pushAccountSyncSnapshot();
+          return;
+        }
+        if (ptype !== 3) return;
+        let idx = 1, mult = 1, rem = 0, byte = 0;
+        do { byte = b[idx++]; rem += (byte & 127) * mult; mult *= 128; } while ((byte & 128) !== 0 && idx < b.length);
+        const tLen = (b[idx] << 8) | b[idx + 1];
+        idx += 2 + tLen;
+        if ((b[0] & 0x06) > 0) idx += 2;
+        const payload = new TextDecoder().decode(b.slice(idx));
+        decodeSyncBundle(payload).then(function (obj) {
+          if (obj) applyIncomingSyncBundle(obj);
+        }).catch(function () {});
+      };
+      ws.onclose = function () {
+        clearInterval(syncMqttPingTimer);
+        if (ws._manual || !getAccount().loggedIn) return;
+        syncMqttReconnectTimer = setTimeout(connectMqttAccountSync, 6000);
+      };
+    } catch (_) {}
+  }
+
+  function ensureAccountSyncTransport() {
+    if (typeof global.BroadcastChannel === "function" && !syncChannel) {
+      try {
+        syncChannel = new global.BroadcastChannel(BC_NAME);
+        syncChannel.onmessage = function (ev) {
+          const d = ev && ev.data;
+          if (!d || !d.payload) return;
+          decodeSyncBundle(d.payload).then(function (obj) {
+            if (obj) applyIncomingSyncBundle(obj);
+          }).catch(function () {});
+        };
+      } catch (_) {}
+    }
+    connectMqttAccountSync();
+  }
+
+  async function pushAccountSyncSnapshot() {
+    const acc = getAccount();
+    if (!acc.loggedIn || !acc.accountId) return { ok: false, reason: "not_logged_in" };
+    ensureAccountSyncTransport();
+    const bundle = await buildSyncBundle();
+    const encoded = await encodeSyncBundle(bundle);
+    if (syncChannel) {
+      try { syncChannel.postMessage({ accountId: acc.accountId, payload: encoded }); } catch (_) {}
+    }
+    if (syncMqttWs && syncMqttWs.readyState === 1) {
+      try {
+        const topic = accountSyncTopic(acc.accountId);
+        const body = [...mqttStrBytes(topic), ...new TextEncoder().encode(encoded)];
+        syncMqttWs.send(new Uint8Array([0x30, ...mqttVarLen(body.length), ...body]));
+      } catch (_) {}
+    }
+    return { ok: true, encoded: encoded, bundle: bundle };
+  }
+
+  function scheduleMultiDeviceSyncPush() {
+    clearTimeout(pendingSyncTimer);
+    pendingSyncTimer = setTimeout(function () {
+      pushAccountSyncSnapshot().catch(function () {});
+    }, 180);
+  }
+
+  /* ==================== MODAIS ALTO CONTRASTE (CONTA + GUARNICAO + INSPECAO MEDICA) ==================== */
+  function ensureAccountModalDom() {
+    if (!doc) return null;
+    let modal = doc.getElementById("azAccountProfileModal");
+    if (!modal) {
+      modal = doc.createElement("div");
+      modal.id = "azAccountProfileModal";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100090;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.innerHTML = [
+        '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
+          '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
+            '<div>',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;letter-spacing:0.6px;">CADASTRO UNICO &amp; FICHA MEDICA APH</div>',
+              '<div id="azAcctModalSub" style="font-size:12px;font-weight:900;color:#FFFFFF;">COLETE + BOLSO (CACHE OFFLINE)</div>',
+            '</div>',
+            '<button type="button" id="azAcctCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
+          '</div>',
+          '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">',
+            '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">1. LOGIN / CONTA &amp; PAPEL DO APARELHO</div>',
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
+                '<input id="azAcctIdInput" type="text" placeholder="Conta / Indicativo / Matricula" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+                '<input id="azAcctPassInput" type="password" placeholder="Senha Sincronizacao" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '</div>',
+              '<label style="font-size:10px;font-weight:800;color:#C5A869;">PAPEL DESTE APARELHO NA CONTA</label>',
+              '<select id="azAcctRoleSelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:11.5px;font-weight:800;">',
+                '<option value="colete">SUPORTE COLETE (OPERACIONAL)</option>',
+                '<option value="bolso">BOLSO / APOIO (CONSULTA)</option>',
+              '</select>',
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
+                '<button type="button" id="azAcctLoginBtn" style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Conectar / Salvar Conta</button>',
+                '<button type="button" id="azAcctSyncNowBtn" style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Sincronizar Agora</button>',
+              '</div>',
+              '<div id="azAcctSyncStatusTxt" style="font-size:10px;color:#9CA3AF;">Cache offline ativo (IndexedDB + localStorage).</div>',
+            '</div>',
+            '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">2. FICHA MEDICA &amp; OPERACIONAL (APH / M.A.R.C.H)</div>',
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
+                '<input id="azMedIndicativoInput" type="text" placeholder="Indicativo / Nome de Guerra" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+                '<input id="azMedUnitInput" type="text" placeholder="Unidade (BPM / Cia)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '</div>',
+              '<div style="display:grid;grid-template-columns:140px 1fr;gap:8px;">',
+                '<select id="azMedBloodSelect" style="min-height:44px;padding:0 8px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;font-weight:800;">',
+                  '<option value="NI">ABO/Rh: NI</option><option value="O+">O+</option><option value="O-">O-</option>',
+                  '<option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option>',
+                  '<option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option>',
+                '</select>',
+                '<input id="azMedAllergiesInput" type="text" placeholder="Alergias (ex: Dipirona, Penicilina)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '</div>',
+              '<input id="azMedCondInput" type="text" placeholder="Condicoes medicas / Uso continuo" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<input id="azMedContactsInput" type="text" placeholder="Contatos de emergencia (SMS: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+                '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
+                '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
+              '</select>',
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
+                '<button type="button" id="azMedSaveBtn" style="flex:1;min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Salvar Ficha &amp; Sincronizar</button>',
+                '<button type="button" id="azMedOpenGuarnicaoBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:11px;font-weight:800;cursor:pointer;">Ver Guarnicao</button>',
+              '</div>',
+            '</div>',
+          '</div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(modal);
+
+      doc.getElementById("azAcctCloseBtn").addEventListener("click", closeAccountModal);
+      doc.getElementById("azAcctRoleSelect").addEventListener("change", function () {
+        setDeviceRole(this.value);
+      });
+      doc.getElementById("azAcctLoginBtn").addEventListener("click", async function () {
+        const res = await registerOrLogin({
+          accountId: doc.getElementById("azAcctIdInput").value,
+          syncPass: doc.getElementById("azAcctPassInput").value,
+          deviceRole: doc.getElementById("azAcctRoleSelect").value,
+          profile: readProfileFromModalInputs()
+        });
+        const st = doc.getElementById("azAcctSyncStatusTxt");
+        if (st) st.textContent = res.ok ? ("Conta conectada (" + res.deviceRole.label + "). Dados em cache offline e sincronizados.") : res.error;
+        if (typeof global.showToast === "function") global.showToast(res.ok ? "Cadastro unico ativo (" + res.deviceRole.shortLabel + ")." : res.error);
+      });
+      doc.getElementById("azAcctSyncNowBtn").addEventListener("click", async function () {
+        const r = await pushAccountSyncSnapshot();
+        const st = doc.getElementById("azAcctSyncStatusTxt");
+        if (st) st.textContent = r.ok ? "Pacote cifrado (Colete <-> Bolso) sincronizado." : "Conecte a conta com ID e Senha para sincronizar entre aparelhos.";
+      });
+      doc.getElementById("azMedSaveBtn").addEventListener("click", async function () {
+        await saveProfile(readProfileFromModalInputs());
+        if (typeof global.showToast === "function") global.showToast("Ficha medica e contatos salvos no cache offline.");
+      });
+      doc.getElementById("azMedOpenGuarnicaoBtn").addEventListener("click", function () {
+        closeAccountModal();
+        openGuarnicaoRosterModal();
+      });
+    }
+    return modal;
+  }
+
+  function readProfileFromModalInputs() {
+    return {
+      indicativo: doc.getElementById("azMedIndicativoInput") ? doc.getElementById("azMedIndicativoInput").value : "",
+      unitBpmCia: doc.getElementById("azMedUnitInput") ? doc.getElementById("azMedUnitInput").value : "",
+      bloodType: doc.getElementById("azMedBloodSelect") ? doc.getElementById("azMedBloodSelect").value : "NI",
+      allergies: doc.getElementById("azMedAllergiesInput") ? doc.getElementById("azMedAllergiesInput").value : "",
+      medicalConditions: doc.getElementById("azMedCondInput") ? doc.getElementById("azMedCondInput").value : "",
+      emergencyContacts: normalizeContactsList(doc.getElementById("azMedContactsInput") ? doc.getElementById("azMedContactsInput").value : ""),
+      shareMedicalMode: doc.getElementById("azMedPrivacySelect") ? doc.getElementById("azMedPrivacySelect").value : "guarnicao"
+    };
+  }
+
+  function syncAccountUiAll() {
+    if (!doc) return;
+    const acc = getAccount();
+    const roleInfo = getDeviceRoleInfo();
+    const p = acc.profile;
+
+    const pairs = [
+      ["azAcctIdInput", acc.accountId],
+      ["azAcctRoleSelect", roleInfo.id],
+      ["azMedIndicativoInput", p.indicativo],
+      ["azMedUnitInput", p.unitBpmCia],
+      ["azMedBloodSelect", p.bloodType],
+      ["azMedAllergiesInput", p.allergies],
+      ["azMedCondInput", p.medicalConditions],
+      ["azMedContactsInput", p.emergencyContacts.join(", ")],
+      ["azMedPrivacySelect", p.shareMedicalMode],
+      ["azCfgAcctIdInput", acc.accountId],
+      ["azCfgDeviceRoleSelect", roleInfo.id],
+      ["azCfgMedIndicativoInput", p.indicativo],
+      ["azCfgMedUnitInput", p.unitBpmCia],
+      ["azCfgMedBloodSelect", p.bloodType],
+      ["azCfgMedAllergiesInput", p.allergies],
+      ["azCfgMedCondInput", p.medicalConditions],
+      ["azCfgMedPrivacySelect", p.shareMedicalMode]
+    ];
+    pairs.forEach(function (kv) {
+      const el = doc.getElementById(kv[0]);
+      if (el && doc.activeElement !== el) el.value = kv[1] || "";
+    });
+
+    const dockBadge = doc.getElementById("azDockDeviceRoleBadge");
+    if (dockBadge) {
+      dockBadge.textContent = roleInfo.shortLabel + (p.bloodType && p.bloodType !== "NI" ? (" • " + p.bloodType) : "");
+    }
+    const cfgBadge = doc.getElementById("azCfgAcctStatusBadge");
+    if (cfgBadge) {
+      cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "MODO LOCAL") + " • " + roleInfo.shortLabel;
+    }
+  }
+
+  function openAccountModal() {
+    const m = ensureAccountModalDom();
+    if (!m) return null;
+    syncAccountUiAll();
+    m.style.display = "flex";
+    return m;
+  }
+
+  function closeAccountModal() {
+    const m = doc && doc.getElementById("azAccountProfileModal");
+    if (!m || m.style.display === "none") return false;
+    m.style.display = "none";
+    return true;
+  }
+
+  function ensureMedicalInspectModalDom() {
+    if (!doc) return null;
+    let m = doc.getElementById("azMedicalInspectModal");
+    if (!m) {
+      m = doc.createElement("div");
+      m.id = "azMedicalInspectModal";
+      m.setAttribute("role", "dialog");
+      m.setAttribute("aria-modal", "true");
+      m.style.cssText = "display:none;position:fixed;inset:0;z-index:100094;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:12px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      m.innerHTML = [
+        '<div style="width:100%;max-width:460px;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:14px;color:#FFFFFF;display:flex;flex-direction:column;gap:10px;">',
+          '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2E2B24;padding-bottom:8px;">',
+            '<div>',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:900;">FICHA MEDICA / GUARNIÇAO</div>',
+              '<div id="azMedInspectTitle" style="font-size:14px;font-weight:900;color:#FFFFFF;">OPERADOR</div>',
+            '</div>',
+            '<button type="button" id="azMedInspectCloseBtn" style="min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
+          '</div>',
+          '<div id="azMedInspectBody"></div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(m);
+      doc.getElementById("azMedInspectCloseBtn").addEventListener("click", closeMedicalInspectModal);
+    }
+    return m;
+  }
+
+  function openOperatorMedicalModal(opOrUid, ctx) {
+    const m = ensureMedicalInspectModalDom();
+    if (!m) return null;
+    let rec = typeof opOrUid === "string"
+      ? readRecurrentRoster().find(function (x) { return x.uid === opOrUid || normFold(x.indicativo) === normFold(opOrUid); })
+      : opOrUid;
+    if (!rec) return null;
+    rec = normalizeRosterEntry(rec);
+    const inRoom = Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode);
+    const titleEl = doc.getElementById("azMedInspectTitle");
+    const bodyEl = doc.getElementById("azMedInspectBody");
+    if (titleEl) titleEl.textContent = rec.indicativo + (rec.unitBpmCia ? (" • " + rec.unitBpmCia) : "");
+    if (bodyEl) bodyEl.innerHTML = buildMedicalCardHtml(rec, Object.assign({ inAuthorizedRoom: inRoom }, ctx || {}));
+    m.style.display = "flex";
+    return m;
+  }
+
+  function closeMedicalInspectModal() {
+    const m = doc && doc.getElementById("azMedicalInspectModal");
+    if (!m || m.style.display === "none") return false;
+    m.style.display = "none";
+    return true;
+  }
+
+  function ensureGuarnicaoModalDom() {
+    if (!doc) return null;
+    let modal = doc.getElementById("azGuarnicaoRosterModal");
+    if (!modal) {
+      modal = doc.createElement("div");
+      modal.id = "azGuarnicaoRosterModal";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100091;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.innerHTML = [
+        '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
+          '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
+            '<div>',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">CACHE OFFLINE &amp; SINCRONIZACAO</div>',
+              '<div style="font-size:12.5px;font-weight:900;color:#FFFFFF;">Operadores Recorrentes / Guarnicao</div>',
+            '</div>',
+            '<button type="button" id="azGuarnicaoCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
+          '</div>',
+          '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">',
+            '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">CADASTRAR INTEGRANTE RECORRENTE (OFFLINE)</div>',
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+                '<input id="azGrAddName" type="text" placeholder="Indicativo (ex: SGT SILVA)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+                '<input id="azGrAddUnit" type="text" placeholder="BPM / Cia" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+              '</div>',
+              '<div style="display:grid;grid-template-columns:120px 1fr;gap:6px;">',
+                '<select id="azGrAddBlood" style="min-height:44px;padding:0 8px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+                  '<option value="NI">ABO: NI</option><option value="O+">O+</option><option value="O-">O-</option>',
+                  '<option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option>',
+                '</select>',
+                '<input id="azGrAddAllergy" type="text" placeholder="Alergias / Condicoes" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+              '</div>',
+              '<button type="button" id="azGrAddBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Adicionar na Guarnicao</button>',
+            '</div>',
+            '<div id="azGuarnicaoModalList" style="display:flex;flex-direction:column;gap:8px;"></div>',
+          '</div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(modal);
+      doc.getElementById("azGuarnicaoCloseBtn").addEventListener("click", closeGuarnicaoModal);
+      doc.getElementById("azGrAddBtn").addEventListener("click", function () {
+        const name = doc.getElementById("azGrAddName").value.trim();
+        if (!name) return;
+        upsertRecurrentOperator({
+          indicativo: name,
+          unitBpmCia: doc.getElementById("azGrAddUnit").value.trim(),
+          bloodType: doc.getElementById("azGrAddBlood").value,
+          allergies: doc.getElementById("azGrAddAllergy").value.trim(),
+          authorizedGuarnicao: true,
+          shareMedicalMode: "guarnicao"
+        });
+        doc.getElementById("azGrAddName").value = "";
+        doc.getElementById("azGrAddUnit").value = "";
+        doc.getElementById("azGrAddAllergy").value = "";
+        renderGuarnicaoModalList();
+      });
+    }
+    return modal;
+  }
+
+  function renderGuarnicaoModalList() {
+    const box = doc && doc.getElementById("azGuarnicaoModalList");
+    if (!box) return;
+    const list = readRecurrentRoster();
+    if (list.length === 0) {
+      box.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;font-size:11px;color:#9CA3AF;text-align:center;">Nenhum operador recorrente salvo ainda.</div>';
+      return;
+    }
+    box.innerHTML = "";
+    list.forEach(function (op) {
+      const card = doc.createElement("div");
+      card.style.cssText = "background:#161616;border:1px solid " + (op.emergency ? "#EF4444" : "#3A362C") + ";border-radius:10px;padding:10px;";
+      card.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div>' +
+            '<div style="font-size:12px;font-weight:900;color:#FFFFFF;">' + escapeHtml(op.indicativo) + '</div>' +
+            '<div style="font-size:10px;color:#C5A869;">' + escapeHtml(op.unitBpmCia || "Unidade nao informada") + '</div>' +
+          '</div>' +
+          '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">Ficha Medica</button>' +
+        '</div>' +
+        buildMedicalCardHtml(op, { inAuthorizedRoom: Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) });
+      card.querySelector(".az-gr-inspect-btn").addEventListener("click", function () {
+        openOperatorMedicalModal(op);
+      });
+      box.appendChild(card);
+    });
+  }
+
+  function renderRecurrentRosterLists() {
+    if (!doc) return;
+    const dockBox = doc.getElementById("azGuarnicaoRecurrentList");
+    if (dockBox) {
+      const list = readRecurrentRoster().slice(0, 8);
+      if (list.length === 0) {
+        dockBox.innerHTML = '<div style="font-size:8.5px;color:#78746A;">Nenhum operador recorrente salvo.</div>';
+      } else {
+        dockBox.innerHTML = list.map(function (op) {
+          return '<button type="button" class="az-member-row" data-gr-uid="' + escapeHtml(op.uid) + '" style="width:100%;text-align:left;background:#161616;cursor:pointer;border-color:' + (op.emergency ? "#EF4444" : "#C5A869") + ';"><span>' + escapeHtml(op.indicativo) + '</span><span style="color:#C5A869;">' + escapeHtml(op.bloodType || "NI") + '</span></button>';
+        }).join("");
+        dockBox.querySelectorAll("[data-gr-uid]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openOperatorMedicalModal(btn.getAttribute("data-gr-uid"));
+          });
+        });
+      }
+    }
+    renderGuarnicaoModalList();
+  }
+
+  function openGuarnicaoRosterModal() {
+    const m = ensureGuarnicaoModalDom();
+    if (!m) return null;
+    renderGuarnicaoModalList();
+    m.style.display = "flex";
+    return m;
+  }
+
+  function closeGuarnicaoModal() {
+    const m = doc && doc.getElementById("azGuarnicaoRosterModal");
+    if (!m || m.style.display === "none") return false;
+    m.style.display = "none";
+    return true;
+  }
+
+  function closeAnyModalOnBack() {
+    if (closeMedicalInspectModal()) return true;
+    if (closeGuarnicaoModal()) return true;
+    if (closeAccountModal()) return true;
+    return false;
+  }
+
+  if (doc) {
+    const bootInit = function () {
+      hydrateFromIdbIfNewer().then(function () {
+        mirrorProfileToSubmodules(getAccount());
+        renderRecurrentRosterLists();
+        if (getAccount().loggedIn) ensureAccountSyncTransport();
+      });
+    };
+    if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", bootInit);
+    else bootInit();
+  }
+
+  global.AzOperatorAccount = {
+    ROLE_META: ROLE_META,
+    getAccount: getAccount,
+    getProfile: getProfile,
+    getDeviceRole: getDeviceRole,
+    getDeviceRoleInfo: getDeviceRoleInfo,
+    setDeviceRole: setDeviceRole,
+    registerOrLogin: registerOrLogin,
+    saveProfile: saveProfile,
+    logoutAccountKeepCache: logoutAccountKeepCache,
+    readRecurrentRoster: readRecurrentRoster,
+    upsertRecurrentOperator: upsertRecurrentOperator,
+    removeRecurrentOperator: removeRecurrentOperator,
+    canViewMedicalData: canViewMedicalData,
+    buildMedicalCardHtml: buildMedicalCardHtml,
+    openAccountModal: openAccountModal,
+    closeAccountModal: closeAccountModal,
+    openGuarnicaoRosterModal: openGuarnicaoRosterModal,
+    closeGuarnicaoModal: closeGuarnicaoModal,
+    openOperatorMedicalModal: openOperatorMedicalModal,
+    closeMedicalInspectModal: closeMedicalInspectModal,
+    closeAnyModalOnBack: closeAnyModalOnBack,
+    buildSyncBundle: buildSyncBundle,
+    applyIncomingSyncBundle: applyIncomingSyncBundle,
+    encodeSyncBundle: encodeSyncBundle,
+    decodeSyncBundle: decodeSyncBundle,
+    pushAccountSyncSnapshot: pushAccountSyncSnapshot,
+    onOcrHistoryUpdated: function () {
+      if (!applyingRemoteSync && getAccount().loggedIn) scheduleMultiDeviceSyncPush();
+    },
+    syncAccountUiAll: syncAccountUiAll,
+    renderRecurrentRosterLists: renderRecurrentRosterLists
+  };
+})(typeof window !== "undefined" ? window : globalThis);

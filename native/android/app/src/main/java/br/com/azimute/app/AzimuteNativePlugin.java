@@ -723,6 +723,22 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void reportWatchSafetyAlert(PluginCall call) {
+        String kind = call.getString("kind", "fall");
+        int bpm = call.getInt("bpm", -1);
+        int stillnessSec = call.getInt("stillnessSec", 0);
+        boolean immediate = call.getBoolean("immediate", false);
+        JSObject ev = new JSObject();
+        ev.put("source", "watch_plugin");
+        ev.put("kind", "immobilization".equalsIgnoreCase(kind) ? "immobilization" : "fall");
+        ev.put("bpm", bpm);
+        ev.put("stillnessSec", stillnessSec);
+        ev.put("immediate", immediate);
+        notifyListeners("watchSafetyAlert", ev);
+        call.resolve(ev);
+    }
+
+    @PluginMethod
     public void openExternalNavigation(PluginCall call) {
         Double latObj = call.getDouble("lat");
         Double lonObj = call.getDouble("lon");

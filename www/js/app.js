@@ -103,6 +103,13 @@
                         if (typeof window.AzSafety.bindUi === 'function') window.AzSafety.bindUi();
                         if (typeof window.AzSafety.syncStealthUiBadges === 'function') window.AzSafety.syncStealthUiBadges();
                     }
+                    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
+                        window.AzOperatorAccount.syncAccountUiAll();
+                    }
+                } else if (viewId === 'saude') {
+                    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
+                        window.AzOperatorAccount.syncAccountUiAll();
+                    }
                 } else if (viewId === 'configuracoes') {
                     if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();
                     if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
@@ -112,6 +119,7 @@
                     if (window.AzVoiceTactical && typeof window.AzVoiceTactical.bindUi === 'function') window.AzVoiceTactical.bindUi();
                     if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.bindAiConfigUi === 'function') window.AzNexoOrchestrator.bindAiConfigUi();
                     if (window.AzShakeAction && typeof window.AzShakeAction.bindUi === 'function') window.AzShakeAction.bindUi();
+                    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
                     if (window.AzSafety && typeof window.AzSafety.syncSafetyConfigInputs === 'function') window.AzSafety.syncSafetyConfigInputs();
                     if (window.AzPmtiles && typeof window.AzPmtiles.bindUi === 'function') window.AzPmtiles.bindUi();
                     if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
@@ -2004,7 +2012,9 @@
                 boxEl.classList.remove('hidden');
                 if (lblEl) lblEl.textContent = 'Fechar';
                 if (icoEl) icoEl.style.transform = 'rotate(180deg)';
-                if (resolvedKey === 'nav_emergencia' && window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') {
+                if (resolvedKey === 'conta_medica' && window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
+                    window.AzOperatorAccount.syncAccountUiAll();
+                } else if (resolvedKey === 'nav_emergencia' && window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') {
                     window.AzShakeAction.syncUi();
                 } else if (resolvedKey === 'nexo_voz') {
                     const aiPanel = document.getElementById('nexoAiConfigPanel');
@@ -2036,7 +2046,7 @@
         };
 
         window.closeAllAjustesSectionBoxes = function() {
-            ['nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].forEach(secKey => {
+            ['conta_medica', 'nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].forEach(secKey => {
                 window.toggleAjustesSectionBox(secKey, false);
             });
         };
@@ -2786,7 +2796,11 @@
 
         window.azExecuteDataCleanup = async function(scope) {
             const stEl = document.getElementById('azCleanStatusTxt');
-            const authPreserve = new Set(['azimute_auth', 'azimute_saved_user', 'azimute_pin_hash_v3', 'azimute_tenant_profile', 'azimute_remember']);
+            const authPreserve = new Set([
+                'azimute_auth', 'azimute_saved_user', 'azimute_pin_hash_v3', 'azimute_tenant_profile', 'azimute_remember',
+                'az_operator_account_v1', 'az_operator_device_role_v1', 'az_recurrent_roster_v1', 'az_acct_sync_secret_v1',
+                'az_emergency_cfg_v1', 'az_stealth_rec_cfg_v1'
+            ]);
             const setStatus = (txt) => {
                 if (stEl) stEl.textContent = txt;
                 if (typeof showToast === 'function') showToast(txt);
@@ -3814,6 +3828,9 @@
             if (waModal && waModal.style.display === 'flex') {
                 const closeWa = document.getElementById('azCloseWaGroupBtn');
                 if (closeWa) closeWa.click(); else waModal.style.display = 'none';
+                return true;
+            }
+            if (window.AzOperatorAccount && typeof window.AzOperatorAccount.closeAnyModalOnBack === 'function' && window.AzOperatorAccount.closeAnyModalOnBack()) {
                 return true;
             }
             const bigQthModal = document.getElementById('azBigQthModal');

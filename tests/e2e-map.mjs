@@ -1725,6 +1725,7 @@ try {
       window.azSetMapQualityMode?.('auto');
       perfToggleLiveOk = initPerf && offOk && onOk;
     }
+    await window.toggleAjustesSectionBox?.('conta_medica', true);
     await window.toggleAjustesSectionBox?.('nav_emergencia', true);
     await new Promise(r => setTimeout(r, 30));
     const ajustesContrastControlsOk = Boolean(
@@ -1732,16 +1733,23 @@ try {
       document.getElementById('btnContrast-tactical_gray') &&
       !document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb') &&
+      document.getElementById('azCfgAcctIdInput') &&
+      document.getElementById('azCfgDeviceRoleSelect') &&
+      document.getElementById('azCfgMedBloodSelect') &&
       document.getElementById('azEmergContactsInput') &&
       document.getElementById('azEmergAutoDialSelect') &&
       document.getElementById('azStealthCustomKwInput') &&
       document.getElementById('azStealthAutoDndChk') &&
+      document.getElementById('azWatchFallChk') &&
+      (document.getElementById('azCfgAcctConnectBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
+      (document.getElementById('azTestWatchAlertBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azStealthDndPermBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azSafetyPermsBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       Array.from(document.querySelectorAll('#azShakeModeSelect option')).some(o => o.value === 'emergency_protocol') &&
       perfToggleLiveOk &&
       (document.getElementById('azAjustesTopLockQthBtn')?.getBoundingClientRect()?.height || 0) >= 44
     );
+    await window.toggleAjustesSectionBox?.('conta_medica', false);
     await window.toggleAjustesSectionBox?.('nav_emergencia', false);
 
     // Verify Unidades: 2a RPM Acessar single-line + 1a RPM opens battalions & closed company accordions + NEXO prompt width
@@ -1804,23 +1812,85 @@ try {
     };
     const mapHudNoOverlapOk = orbeRemovedFromMapOk && cfgPlusBtnOk && scrollDownMovedOk && mapHudNoOverlapDiag.d_o && mapHudNoOverlapDiag.d_c && mapHudNoOverlapDiag.o_c && mapHudNoOverlapDiag.d_s && mapHudNoOverlapDiag.s_c && mapHudNoOverlapDiag.s_o;
 
-    // Verify Big QTH modal, Emergency Protocol (voice/manual), Stealth Recording metadata, Companion Web URL & Red Flashing Marker
+    // Verify Big QTH modal, Account (Colete/Bolso) + Medical Privacy Rule, Watch Alert Countdown, Emergency SMS+Token, Companion Web URL & Red Flashing Marker
+    const acctReg = await window.AzOperatorAccount?.registerOrLogin?.({
+      accountId: 'sgt_e2e',
+      syncPass: 'E2E2026',
+      deviceRole: 'bolso',
+      profile: {
+        indicativo: 'SGT E2E',
+        unitBpmCia: '1o BPM - 6a Cia',
+        bloodType: 'O+',
+        allergies: 'Penicilina',
+        medicalConditions: 'Hipertensao leve',
+        emergencyContacts: ['+5531988887777'],
+        shareMedicalMode: 'guarnicao'
+      }
+    });
+    const dockBadgeBolsoOk = (document.getElementById('azDockDeviceRoleBadge')?.textContent || '').includes('BOLSO');
+    window.AzOperatorAccount?.setDeviceRole?.('colete');
+    const dockBadgeColeteOk = (document.getElementById('azDockDeviceRoleBadge')?.textContent || '').includes('COLETE');
+
+    // Watch Alert cancellable countdown banner
+    await window.AzSafety?.handleWatchAlert?.({ kind: 'immobilization', countdownMs: 8000, force: true });
+    const watchBannerOpenOk = document.getElementById('azWatchCountdownBanner')?.style?.display === 'flex';
+    document.getElementById('azWatchCancelBtn')?.click();
+    const watchBannerCancelOk = document.getElementById('azWatchCountdownBanner')?.style?.display === 'none';
+
     const bigQthBtn = document.getElementById('azOpenBigQthBtn');
     bigQthBtn?.click();
     await new Promise(r => setTimeout(r, 30));
     const bigQthOpenedOk = document.getElementById('azBigQthModal')?.style?.display === 'flex';
     const bigQthBackClosedOk = Boolean(window.azHandleAndroidBack?.()) && document.getElementById('azBigQthModal')?.style?.display === 'none';
 
-    const emRes = await window.AzSafety?.triggerEmergency?.({ source: 'e2e', keyword: 'PRIORIDADE' });
+    const emRes = await window.AzSafety?.triggerEmergency?.({ source: 'watch_fall', keyword: 'PRIORIDADE' });
     await new Promise(r => setTimeout(r, 40));
-    const emergActiveOk = Boolean(emRes?.ok && window.AzSafety?.isEmergencyActive?.() && document.getElementById('azBigQthModal')?.style?.display === 'flex');
+    const emergActiveOk = Boolean(
+      emRes?.ok &&
+      emRes?.viewerToken &&
+      Array.isArray(emRes?.contactsUsed) && emRes.contactsUsed.includes('+5531988887777') &&
+      String(emRes?.smsText || '').includes('Sangue O+') &&
+      String(emRes?.smsText || '').includes('Penicilina') &&
+      String(emRes?.smsText || '').includes('Sentido') &&
+      window.AzSafety?.isEmergencyActive?.() &&
+      document.getElementById('azBigQthModal')?.style?.display === 'flex'
+    );
     const stealthAutoStartedOk = Boolean(window.AzSafety?.isStealthRecordingActive?.());
     await window.AzSafety?.stopEmergency?.();
     window.AzSafety?.closeEnlargedQthOverlay?.();
     const emergStoppedOk = Boolean(!window.AzSafety?.isEmergencyActive?.() && !window.AzSafety?.isStealthRecordingActive?.());
 
+    // Medical Privacy rule inside Inspector: restricted outside emergency, released on emergency
+    const privMate = {
+      uid: 'u_priv_e2e',
+      qra: 'CB PRIV',
+      colorId: 'ciano',
+      lat: -19.9191,
+      lng: -43.9386,
+      heading: 0,
+      status: 'EM PATRULHA',
+      emergency: false,
+      unitBpmCia: '1o BPM',
+      shareMedicalMode: 'emergencia_only',
+      medicalSummary: { bloodType: 'AB-', allergies: 'Sulfa', medicalConditions: 'Diabetico' },
+      ts: Date.now(),
+      staticSince: Date.now(),
+      markers: []
+    };
+    if (window.AzTac?.tac?.teammates) window.AzTac.tac.teammates['u_priv_e2e'] = privMate;
+    window.AzTac?.openMateInspector?.(privMate);
+    const inspPrivTxt = document.getElementById('azMateInspectBody')?.textContent || '';
+    const medPrivHiddenOk = !inspPrivTxt.includes('AB-') && !inspPrivTxt.includes('Sulfa') && inspPrivTxt.includes('protegida');
+    privMate.emergency = true;
+    window.AzTac?.openMateInspector?.(privMate);
+    const inspEmergTxt = document.getElementById('azMateInspectBody')?.textContent || '';
+    const medEmergUnlockedOk = inspEmergTxt.includes('AB-') && inspEmergTxt.includes('Sulfa');
+    document.getElementById('azCloseMateInspectBtn')?.click();
+    if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_priv_e2e'];
+
+    const expiredOk = window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&exp=' + (Date.now() - 900000)) === false;
     const compOk = Boolean(
-      window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&target=BRAVO&uid=u_sos_e2e&lat=-19.9191&lng=-43.9386&bat=37&qth=Av%20Brasil,%20500&suburb=Funcionarios&bpm=1o%20BPM')
+      window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&vt=VTOK1&exp=' + (Date.now() + 3600000) + '&target=BRAVO&uid=u_sos_e2e&lat=-19.9191&lng=-43.9386&bat=37&qth=Av%20Brasil,%20500&dir=Sentido%20Norte%20(015%20deg)&suburb=Funcionarios&bpm=1o%20BPM&bt=O%2B&alg=Dipirona&med=Asma')
     );
     await new Promise(r => setTimeout(r, 40));
     const compPanelTxt = document.getElementById('azEmergencyCompanionPanel')?.textContent || '';
@@ -1829,7 +1899,28 @@ try {
     document.getElementById('azCompCloseBtn')?.click();
     if (mateRec?.markers) mateRec.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
     if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_sos_e2e'];
-    const safetyProtocolE2eOk = bigQthOpenedOk && bigQthBackClosedOk && emergActiveOk && stealthAutoStartedOk && emergStoppedOk && compOk && compPanelTxt.includes('37%') && compPanelTxt.includes('Av Brasil, 500') && redMarkerOk;
+    await window.AzOperatorAccount?.logoutAccountKeepCache?.();
+    const safetyProtocolDiag = {
+      acctReg: Boolean(acctReg?.ok),
+      dockBadgeBolsoOk,
+      dockBadgeColeteOk,
+      watchBannerOpenOk,
+      watchBannerCancelOk,
+      bigQthOpenedOk,
+      bigQthBackClosedOk,
+      emergActiveOk,
+      stealthAutoStartedOk,
+      emergStoppedOk,
+      medPrivHiddenOk,
+      medEmergUnlockedOk,
+      expiredOk,
+      compOk,
+      compBat: compPanelTxt.includes('37%'),
+      compQth: compPanelTxt.includes('Av Brasil, 500'),
+      compMed: compPanelTxt.includes('Dipirona'),
+      redMarkerOk
+    };
+    const safetyProtocolE2eOk = Object.values(safetyProtocolDiag).every(Boolean);
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
@@ -1867,6 +1958,7 @@ try {
       mapHudNoOverlapOk,
       mapHudNoOverlapDiag,
       safetyProtocolE2eOk,
+      safetyProtocolDiag,
       allViewsSweepOk,
       viewSweepAnomalies
     };

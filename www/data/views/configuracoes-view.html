@@ -14,6 +14,65 @@
                     <button type="button" id="azAjustesTopLockQthBtn" onclick="window.azOpenLockScreenQthConfig && window.azOpenLockScreenQthConfig()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Tela Bloqueada</button>
                 </div>
 
+                <!-- BLOCO 0: CADASTRO UNICO (COLETE + BOLSO), SINCRONIZACAO & FICHA MEDICA APH -->
+                <div class="bg-[#161616] rounded-xl border border-[#C5A869]/60 overflow-hidden">
+                    <button type="button" onclick="toggleAjustesSectionBox('conta_medica')" id="btnToggleAjustesSec-conta_medica" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
+                            <i data-lucide="user-check" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                            <span>0. Conta do Operador, Colete/Bolso &amp; Ficha Medica</span>
+                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="azCfgAcctStatusBadge" class="text-[10px] font-mono font-bold text-[#C5A869]">MODO LOCAL • COLETE (OP)</span>
+                            <span id="lblAjustesSec-conta_medica" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
+                            <i data-lucide="chevron-down" id="icoAjustesSec-conta_medica" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="boxAjustesSec-conta_medica" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
+                        <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold">A. Cadastro Unico &amp; Papel deste Aparelho (Colete + Bolso)</span>
+                                <button type="button" id="azCfgOpenAcctModalBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869] text-[10.5px] font-mono font-bold uppercase cursor-pointer">Abrir Painel Completo</button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input id="azCfgAcctIdInput" type="text" placeholder="Conta (Indicativo / Email)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
+                                <input id="azCfgAcctPassInput" type="password" placeholder="Senha Sincronizacao" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
+                                <select id="azCfgDeviceRoleSelect" onchange="window.AzOperatorAccount && window.AzOperatorAccount.setDeviceRole(this.value)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-bold rounded-xl border border-[#C5A869] focus:outline-none cursor-pointer">
+                                    <option value="colete">SUPORTE COLETE (OPERACIONAL)</option>
+                                    <option value="bolso">BOLSO / APOIO (CONSULTA)</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" id="azCfgAcctConnectBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.registerOrLogin({ accountId: document.getElementById('azCfgAcctIdInput')?.value, syncPass: document.getElementById('azCfgAcctPassInput')?.value, deviceRole: document.getElementById('azCfgDeviceRoleSelect')?.value })" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#C5A869] text-[#010101] border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Entrar / Sincronizar Conta</button>
+                                <button type="button" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] text-white border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Guarnicao / Recorrentes</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-2.5">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">B. Ficha Medica &amp; Identificacao (APH / M.A.R.C.H)</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <input id="azCfgMedIndicativoInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ indicativo: this.value })" placeholder="Indicativo / Nome de Guerra" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                                <input id="azCfgMedUnitInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ unitBpmCia: this.value })" placeholder="Unidade (BPM / Cia)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                                <select id="azCfgMedBloodSelect" onchange="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ bloodType: this.value })" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border cursor-pointer">
+                                    <option value="NI">Tipo Sanguineo: NI</option>
+                                    <option value="O+">O+</option><option value="O-">O-</option>
+                                    <option value="A+">A+</option><option value="A-">A-</option>
+                                    <option value="B+">B+</option><option value="B-">B-</option>
+                                    <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input id="azCfgMedAllergiesInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ allergies: this.value })" placeholder="Alergias (ex: Dipirona, Penicilina)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                                <input id="azCfgMedCondInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ medicalConditions: this.value })" placeholder="Condicoes Medicas / Uso Continuo" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                            </div>
+                            <select id="azCfgMedPrivacySelect" onchange="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ shareMedicalMode: this.value })" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border cursor-pointer">
+                                <option value="guarnicao">Privacidade: Visivel na Guarnicao Autorizada + Emergencia</option>
+                                <option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- BLOCO 1: NAVEGACAO, HOSPITAL ALVO & EMERGENCIA (SACUDIR 3X) -->
                 <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
                     <button type="button" onclick="toggleAjustesSectionBox('nav_emergencia')" id="btnToggleAjustesSec-nav_emergencia" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
@@ -115,8 +174,19 @@
                                         <input id="azEmergPriorityDialInput" type="tel" oninput="window.AzSafety && window.AzSafety.saveEmergencyConfig({ priorityDialNumber: this.value })" placeholder="Ex: 190 ou +5531..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
                                     </div>
                                 </div>
+                                <label for="azWatchFallChk" class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white text-xs font-bold block">Alerta de Queda / Imobilizacao (Relogio / Wearable)</strong>
+                                        <span class="text-[11px] text-gray-400 block">Ao receber sinal do relogio, inicia contagem regressiva cancelavel e dispara PRIORIDADE + SMS + Web.</span>
+                                    </div>
+                                    <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                        <input type="checkbox" id="azWatchFallChk" onchange="window.AzSafety && window.AzSafety.saveWatchMonitorConfig({ enabled: this.checked })" class="sr-only peer" checked>
+                                        <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                    </span>
+                                </label>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" id="azSafetyPermsBtn" onclick="window.AzSafety && window.AzSafety.requestSafetyPermissions()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-bold uppercase cursor-pointer">Autorizar SMS / Camera / Mic</button>
+                                    <button type="button" id="azTestWatchAlertBtn" onclick="window.AzSafety && window.AzSafety.handleWatchAlert({ kind: 'fall', countdownMs: 8000, force: true })" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-white border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Testar Alerta Relogio</button>
                                     <button type="button" onclick="window.AzSafety && window.AzSafety.triggerEmergency({ source: 'config' })" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#7F1D1D] text-white border border-[#EF4444] text-[11px] font-mono font-extrabold uppercase cursor-pointer">Acionar Socorro Agora</button>
                                 </div>
                             </div>
