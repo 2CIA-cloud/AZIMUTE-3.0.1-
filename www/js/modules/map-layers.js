@@ -6500,8 +6500,11 @@
           medicalSummary: mergedMed
         }, { inAuthorizedRoom: Boolean(tac.roomCode), isEmergency: Boolean(mate.emergency) })
       : "";
+    const hasProxInSense = Boolean(mate.sentidoVia && mate.proxBairro && mate.sentidoVia.toLowerCase().includes(String(mate.proxBairro).toLowerCase()));
+    const mateSense = [mate.sentidoVia, (!hasProxInSense && mate.proxBairro) ? ("Próx. " + mate.proxBairro) : ""].filter(Boolean).join(" • ");
     body.innerHTML =
       `Status: <strong style="color:${stCol};">${mateStatus}</strong><br>` +
+      (mateSense ? `Desloc.: <strong style="color:#C5A869;">${mateSense}</strong><br>` : "") +
       (unitTxt && unitTxt !== "--" ? `Unidade: <strong>${unitTxt}</strong><br>` : "") +
       (roleTxt ? `Aparelho: <strong>${roleTxt}</strong><br>` : "") +
       `Distância: <strong>${distStr}</strong><br>` +
@@ -6836,7 +6839,20 @@
           if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
           if (typeof syncSinglePttMode === "function") syncSinglePttMode();
           if (tac.myPos) {
-            broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(), emergency: Boolean(tac.emergencyActive) });
+            const mRefInit = typeof window.azRefreshMovementReferenceUi === "function" ? window.azRefreshMovementReferenceUi() : window.azLatestMovementRef;
+            broadcastPacket({
+              kind: "pos",
+              lat: tac.myPos.lat,
+              lng: tac.myPos.lng,
+              colorId: tac.myColorId,
+              batteryPct: tac.myBatteryPct,
+              status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(),
+              emergency: Boolean(tac.emergencyActive),
+              sentidoVia: (mRefInit && mRefInit.sentidoVia) || "",
+              proxBairro: (mRefInit && mRefInit.proxBairro) || "",
+              moveHeadingDeg: (mRefInit && typeof mRefInit.bearingDeg === "number") ? mRefInit.bearingDeg : null,
+              moving: Boolean(mRefInit && mRefInit.moving)
+            });
           }
           if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
             const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
@@ -7032,6 +7048,9 @@
         medicalSummary: pkt.medicalSummary || (prev ? prev.medicalSummary : null),
         qth: pkt.qth || (prev ? prev.qth : ""),
         sentidoVia: pkt.sentidoVia || (prev ? prev.sentidoVia : ""),
+        proxBairro: pkt.proxBairro || (prev ? prev.proxBairro : ""),
+        moveHeadingDeg: typeof pkt.moveHeadingDeg === "number" ? pkt.moveHeadingDeg : (prev ? prev.moveHeadingDeg : null),
+        moving: typeof pkt.moving === "boolean" ? pkt.moving : Boolean(prev && prev.moving),
         suburb: pkt.suburb || (prev ? prev.suburb : ""),
         staticSince: staticSince,
         batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (prev ? prev.batteryPct : null),
@@ -7238,6 +7257,9 @@
       if (pkt.unitBpmCia || pkt.bpmCia) mRec.unitBpmCia = pkt.unitBpmCia || pkt.bpmCia;
       if (pkt.qth) mRec.qth = pkt.qth;
       if (pkt.sentidoVia) mRec.sentidoVia = pkt.sentidoVia;
+      if (pkt.proxBairro) mRec.proxBairro = pkt.proxBairro;
+      if (typeof pkt.moveHeadingDeg === "number") mRec.moveHeadingDeg = pkt.moveHeadingDeg;
+      if (typeof pkt.moving === "boolean") mRec.moving = pkt.moving;
       if (pkt.suburb) mRec.suburb = pkt.suburb;
       if (pkt.medicalSummary) mRec.medicalSummary = pkt.medicalSummary;
       if (!tac.matePassivePegadas[pkt.uid]) {
@@ -7600,6 +7622,9 @@
       _hudDomCache.lastStreetText = qthStreet;
       streetEl.textContent = qthStreet;
     }
+    if (typeof window.azRefreshMovementReferenceUi === "function") {
+      window.azRefreshMovementReferenceUi();
+    }
     if (vis && visChanged) {
       if (typeof window.azSyncExpandedViewportVars === "function") window.azSyncExpandedViewportVars();
       if (window.azGeoMap && typeof window.azGeoMap.resize === "function") {
@@ -7724,6 +7749,9 @@
       window.azUpdateSelfStatusBadge(myEffStatus, tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
     renderOnlineMembersList();
+    const mRefLive = typeof window.azRefreshMovementReferenceUi === "function"
+      ? window.azRefreshMovementReferenceUi()
+      : (window.azLatestMovementRef || null);
     if (tac.roomCode) {
       let idPayload = {};
       if (window.AzOperatorAccount && typeof window.AzOperatorAccount.getProfile === "function") {
@@ -7742,7 +7770,19 @@
           } : null
         };
       }
-      broadcastPacket(Object.assign({ kind: "pos", lat: lat, lng: lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus, emergency: Boolean(tac.emergencyActive) }, idPayload));
+      broadcastPacket(Object.assign({
+        kind: "pos",
+        lat: lat,
+        lng: lng,
+        colorId: tac.myColorId,
+        batteryPct: tac.myBatteryPct,
+        status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus,
+        emergency: Boolean(tac.emergencyActive),
+        sentidoVia: (mRefLive && mRefLive.sentidoVia) || "",
+        proxBairro: (mRefLive && mRefLive.proxBairro) || "",
+        moveHeadingDeg: (mRefLive && typeof mRefLive.bearingDeg === "number") ? mRefLive.bearingDeg : null,
+        moving: Boolean(mRefLive && mRefLive.moving)
+      }, idPayload));
     }
   }
 

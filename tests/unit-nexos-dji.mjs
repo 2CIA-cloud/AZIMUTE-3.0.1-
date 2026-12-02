@@ -2081,6 +2081,52 @@ mockGamepads = [];
 if (mmListeners.gamepaddisconnected) mmListeners.gamepaddisconnected();
 assert.strictEqual(simMockEls.get('rpasSimUsbStatusBadge').textContent, 'BT / USB / TOQUE');
 
+// Sentido de deslocamento filtrado + proximidade de bairro + NEXO ("SENTIDO" / "ONDE ESTOU")
+const ct = sandbox.AzContracts.createCourseTracker({ minSpeedMps: 1.15, minStepDistM: 6 });
+const ctStop0 = ct.update({ lat: -19.9248, lng: -43.9632, accuracy: 8, speed: 0.2, ts: 10000 });
+assert.strictEqual(ctStop0.moving, false, 'Baixa velocidade deve permanecer sem sentido');
+const ctLock = ct.update({ lat: -19.92478, lng: -43.96318, accuracy: 10, speed: 1.5, stationaryLocked: true, ts: 12000 });
+assert.strictEqual(ctLock.moving, false, 'stationaryLocked deve suprimir oscilacao falsa');
+
+// Deslocamento do Prado rumo Leste-Nordeste (Centro) seguido de conversao para Norte
+ct.reset();
+const m0 = ct.update({ lat: -19.9248, lng: -43.9632, accuracy: 6, speed: 6.5, ts: 20000 });
+assert.strictEqual(m0.moving, false);
+const m1 = ct.update({ lat: -19.9245, lng: -43.9620, accuracy: 6, speed: 8.5, ts: 35000 });
+assert.strictEqual(m1.moving, true, 'Trecho > 6m a 8.5 m/s deve ativar sentido');
+assert(m1.bearingDeg >= 60 && m1.bearingDeg <= 90, 'Esperado rumo Leste/ENE para Centro, obtido: ' + m1.bearingDeg);
+const mTurn = ct.update({ lat: -19.9235, lng: -43.9620, accuracy: 6, speed: 9.0, ts: 47000 });
+assert(mTurn.moving && Math.abs(sandbox.AzContracts.shortestAngleDiffDeg(mTurn.bearingDeg, 0)) < 55, 'Conversao para Norte deve responder rapidamente em cruzamentos: ' + mTurn.bearingDeg);
+
+const movRef = sandbox.AzContracts.evaluateMovementReference(m1, {
+  street: 'Av. Amazonas, 2400',
+  suburb: 'Prado',
+  city: 'Belo Horizonte'
+});
+assert.strictEqual(movRef.moving, true);
+assert(movRef.courseSummary.includes('SENTIDO '), 'Esperado SENTIDO em courseSummary: ' + movRef.courseSummary);
+assert(movRef.courseSummary.includes('PROX. '), 'Esperado PROX. bairro distinto em courseSummary: ' + movRef.courseSummary);
+assert(movRef.fullReference.startsWith('Av. Amazonas, 2400 • SENTIDO '), 'fullReference fora do padrao: ' + movRef.fullReference);
+assert(!movRef.proxBairro || sandbox.AzContracts.normalizeSearchText(movRef.proxBairro) !== 'prado', 'Bairro proximo deve excluir o bairro atual');
+
+sandbox.AzRuntime.gps.resetFilter();
+const baseRtTs = Date.now() - 25000;
+sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9248, longitude: -43.9632, accuracy: 5, speed: 8.0, timestamp: baseRtTs });
+const rtMoveFix = sandbox.AzRuntime.gps.pushExternalFix({ latitude: -19.9245, longitude: -43.9620, accuracy: 5, speed: 8.5, timestamp: baseRtTs + 15000 });
+assert.strictEqual(rtMoveFix.courseMoving, true, 'AzRuntime.gps deve atualizar courseMoving ao deslocar');
+assert(sandbox.AzRuntime.gps.getCourseState().moving, 'getCourseState() deve refletir deslocamento ativo');
+
+sandbox.azimuteLastStreet = 'Av. Amazonas, 2400';
+sandbox.azimuteCurrentSuburb = 'Prado';
+sandbox.azimuteCurrentCity = 'Belo Horizonte';
+const nexoSentido = await sandbox.AzNexoOrchestrator.interpretAndExecute('sentido');
+assert.strictEqual(nexoSentido.intent, 'live_qth', 'Comando SENTIDO nao deve colidir com deslocamento rodoviario');
+assert(nexoSentido.replyText.includes('Av. Amazonas, 2400') && /SENTIDO/i.test(nexoSentido.replyText) && nexoSentido.confirmed.some(c => c.includes('Prox. bairro:')), 'Resposta SENTIDO incompleta: ' + nexoSentido.replyText);
+const nexoOnde = await sandbox.AzNexoOrchestrator.interpretAndExecute('onde estou');
+assert.strictEqual(nexoOnde.intent, 'live_qth');
+assert(nexoOnde.replyText.includes('Av. Amazonas, 2400') && /SENTIDO/i.test(nexoOnde.replyText));
+sandbox.AzRuntime.gps.resetFilter();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2105,5 +2151,6 @@ console.log(JSON.stringify({
   safetyEmergencyWebSms: 'PASS',
   qthNumberUnification: 'PASS',
   droneSimulatorUnit: 'PASS',
+  movementCourseUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

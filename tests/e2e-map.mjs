@@ -2039,6 +2039,128 @@ try {
     if (prevQthCache === null) localStorage.removeItem('azimute_last_valid_qth_v1');
     else localStorage.setItem('azimute_last_valid_qth_v1', prevQthCache);
 
+    // Sentido de deslocamento + proximidade de bairro no HUD, tela inicial, overlay, equipe, web/SMS e NEXO
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 60));
+    window.azApplyResolvedQthUi?.({
+      road: 'Av. Amazonas',
+      resolvedNumber: '2400',
+      numberKind: 'exact',
+      suburb: 'Prado',
+      city: 'Belo Horizonte',
+      qthSource: 'local',
+      lat: -19.9248,
+      lon: -43.9632,
+      acc: 5
+    });
+    window.AzRuntime?.gps?.resetFilter?.();
+    const mvBaseTs = Date.now() - 25000;
+    window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9248, longitude: -43.9632, accuracy: 5, speed: 8.0, timestamp: mvBaseTs });
+    await new Promise(r => setTimeout(r, 25));
+    window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9245, longitude: -43.9620, accuracy: 5, speed: 8.5, timestamp: mvBaseTs + 15000 });
+    await new Promise(r => setTimeout(r, 40));
+    window.azRefreshMovementReferenceUi?.();
+    const mvCourseState = window.AzRuntime?.gps?.getCourseState?.();
+    const mvHudBox = document.getElementById('azMicroTelemetryHud');
+    const mvHudCourseEl = document.getElementById('azHudCourseLine');
+    const mvHomeCourseEl = document.getElementById('statusBarCourseLine');
+    const mvDetCourseEl = document.getElementById('hudCurrentCourseLine');
+    const mvHudText = mvHudCourseEl?.textContent?.trim() || '';
+    const mvHomeText = mvHomeCourseEl?.textContent?.trim() || '';
+    const mvDetText = mvDetCourseEl?.textContent?.trim() || '';
+    const mvStreetKeepOk = document.getElementById('statusBarQth')?.textContent?.trim() === 'Av. Amazonas, 2400 • Prado - Belo Horizonte'
+      && document.getElementById('azHudStreetLine')?.textContent?.trim() === 'Av. Amazonas, 2400 • Prado - Belo Horizonte';
+    const mvMovingHudOk = Boolean(
+      mvCourseState?.moving &&
+      mvHudBox?.classList?.contains('has-course') &&
+      mvHudText.includes('SENTIDO ') &&
+      mvHudText.includes('PROX. ') &&
+      mvHomeText === mvHudText &&
+      !mvHomeCourseEl?.classList?.contains('hidden') &&
+      mvDetText === mvHudText &&
+      mvStreetKeepOk
+    );
+
+    window.AzSafety?.showEnlargedQthOverlay?.();
+    await new Promise(r => setTimeout(r, 25));
+    const mvBigQthTxt = document.getElementById('azBigQthCourseText')?.textContent?.trim() || '';
+    const mvBigQthOk = mvBigQthTxt === mvHudText && mvBigQthTxt.includes('SENTIDO ');
+    window.AzSafety?.closeEnlargedQthOverlay?.();
+
+    const mvEmUrl = window.AzSafety?.buildEmergencyWebUrl?.({
+      room: 'SOSMV',
+      pass: '1234',
+      qra: 'ALFA01',
+      login: 'ALFA_E2E',
+      qth: 'Av. Amazonas, 2400',
+      sentidoVia: window.azLatestMovementRef?.sentidoVia || '',
+      proxBairro: window.azLatestMovementRef?.proxBairro || '',
+      lat: -19.9242,
+      lng: -43.9600,
+      batteryPct: 68,
+      token: 'TMV1'
+    }) || '';
+    const mvEmSms = window.AzSafety?.buildEmergencySmsText?.({
+      qra: 'ALFA01',
+      login: 'ALFA_E2E',
+      qth: 'Av. Amazonas, 2400',
+      sentidoVia: window.azLatestMovementRef?.sentidoVia || '',
+      proxBairro: window.azLatestMovementRef?.proxBairro || '',
+      suburb: 'Prado',
+      lat: -19.9242,
+      lng: -43.9600,
+      webUrl: mvEmUrl,
+      room: 'SOSMV',
+      pass: '1234'
+    }) || '';
+    const mvWebSmsOk = mvEmUrl.includes('dir=') && mvEmUrl.includes('prox=') && mvEmSms.includes('Sentido ') && mvEmSms.includes('Prox.');
+
+    await window.AzTac?.handleIncomingPacket?.({
+      kind: 'pos',
+      uid: 'u_course_e2e',
+      qra: 'BRAVO-02',
+      lat: -19.9240,
+      lng: -43.9585,
+      sentidoVia: 'Sentido Leste / Centro (078 deg) • Prox. Barro Preto',
+      proxBairro: 'Barro Preto',
+      moving: true,
+      batteryPct: 71
+    });
+    const mvMate = window.AzTac?.tac?.teammates?.['u_course_e2e'];
+    if (mvMate) window.AzTac?.openMateInspector?.(mvMate);
+    await new Promise(r => setTimeout(r, 20));
+    const mvMateBodyTxt = document.getElementById('azMateInspectBody')?.textContent || '';
+    const mvMateInspectorOk = Boolean(mvMate && mvMateBodyTxt.includes('Desloc.:') && mvMateBodyTxt.includes('Sentido Leste / Centro') && mvMateBodyTxt.includes('Barro Preto') && !mvMateBodyTxt.includes('Prox. Barro Preto • Próx. Barro Preto'));
+    document.getElementById('azMateInspectModal')?.classList?.remove('is-open');
+    if (mvMate?.markers) mvMate.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
+    if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_course_e2e'];
+
+    const mvNexoRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('sentido');
+    const mvNexoOk = Boolean(mvNexoRes && mvNexoRes.intent === 'live_qth' && mvNexoRes.replyText?.includes('Av. Amazonas, 2400') && /SENTIDO/i.test(mvNexoRes.replyText || ''));
+
+    // Stationary fix must suppress HUD/home direction flicker while keeping detail proximity
+    window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9245, longitude: -43.9620, accuracy: 8, speed: 0.1, timestamp: mvBaseTs + 20000 });
+    await new Promise(r => setTimeout(r, 35));
+    window.azRefreshMovementReferenceUi?.();
+    const mvStopSuppressedOk = Boolean(
+      !mvHudBox?.classList?.contains('has-course') &&
+      mvHudCourseEl?.style?.display === 'none' &&
+      mvHomeCourseEl?.classList?.contains('hidden') &&
+      (mvDetCourseEl?.textContent || '').includes('Proximo ao bairro')
+    );
+    window.AzRuntime?.gps?.resetFilter?.();
+
+    const movementCourseDiag = {
+      mvMovingHudOk,
+      mvBigQthOk,
+      mvWebSmsOk,
+      mvMateInspectorOk,
+      mvNexoOk,
+      mvStopSuppressedOk,
+      mvHudText
+    };
+    const movementCourseE2eOk = Boolean(mvMovingHudOk && mvBigQthOk && mvWebSmsOk && mvMateInspectorOk && mvNexoOk && mvStopSuppressedOk);
+
     const safetyProtocolDiag = {
       acctReg: Boolean(acctReg?.ok),
       dockBadgeBolsoOk,
@@ -2108,6 +2230,8 @@ try {
       unitsAndNexoOk,
       mapHudNoOverlapOk,
       mapHudNoOverlapDiag,
+      movementCourseE2eOk,
+      movementCourseDiag,
       safetyProtocolE2eOk,
       safetyProtocolDiag,
       allViewsSweepOk,
@@ -2128,6 +2252,7 @@ try {
     portraitCheck.ajustesContrastControlsOk &&
     portraitCheck.unitsAndNexoOk &&
     portraitCheck.mapHudNoOverlapOk &&
+    portraitCheck.movementCourseE2eOk &&
     portraitCheck.safetyProtocolE2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
@@ -2224,6 +2349,22 @@ try {
     window.AzTacticalKeyboard?.close?.(true);
     if (nInp) nInp.value = '';
 
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 60));
+    window.azRefreshMovementReferenceUi?.({ moving: true, bearingDeg: 78, speedKmh: 30, lat: -19.9242, lng: -43.9600 });
+    await new Promise(r => setTimeout(r, 30));
+    const landCourseHud = document.getElementById('azMicroTelemetryHud');
+    const landCourseLine = document.getElementById('azHudCourseLine');
+    const landCourseRect = landCourseHud ? landCourseHud.getBoundingClientRect() : null;
+    const landCourseHudOk = Boolean(
+      landCourseHud?.classList?.contains('has-course') &&
+      (landCourseLine?.textContent || '').includes('SENTIDO ') &&
+      landCourseRect &&
+      landCourseRect.right <= window.innerWidth + 2 &&
+      landCourseRect.bottom <= window.innerHeight + 2
+    );
+    window.azRefreshMovementReferenceUi?.({ moving: false, bearingDeg: null, speedKmh: 0, lat: -19.9242, lng: -43.9600 });
+
     await window.AzFullscreenManager?.enter?.();
     await new Promise(r => setTimeout(r, 80));
     window.showView('regioes');
@@ -2241,6 +2382,7 @@ try {
       landscapeBlueFabOk,
       landscapeKbOk,
       landscapeKbDiag,
+      landCourseHudOk,
       landFsExitClearOk
     };
   })()`);
@@ -2250,6 +2392,7 @@ try {
     landscapeCheck.nexoHudFitsLandscape &&
     landscapeCheck.landscapeBlueFabOk &&
     landscapeCheck.landscapeKbOk &&
+    landscapeCheck.landCourseHudOk &&
     landscapeCheck.landFsExitClearOk,
     'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
   );

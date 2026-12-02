@@ -321,11 +321,371 @@
     return [(l2 * 180) / Math.PI, (p2 * 180) / Math.PI];
   }
 
+  const CARDINAL_DIRS = Object.freeze([
+    { full: "Norte", abbr: "N" },
+    { full: "Nordeste", abbr: "NE" },
+    { full: "Leste", abbr: "L" },
+    { full: "Sudeste", abbr: "SE" },
+    { full: "Sul", abbr: "S" },
+    { full: "Sudoeste", abbr: "SO" },
+    { full: "Oeste", abbr: "O" },
+    { full: "Noroeste", abbr: "NO" }
+  ]);
+
+  const AZ_LOCALITY_ANCHORS = Object.freeze([
+    { nome: "Centro", cidade: "Belo Horizonte", hub: true, bpm: "1o BPM", lat: -19.9191, lon: -43.9386 },
+    { nome: "Savassi", cidade: "Belo Horizonte", hub: true, bpm: "1o BPM", lat: -19.9369, lon: -43.9344 },
+    { nome: "Funcionarios", cidade: "Belo Horizonte", hub: false, bpm: "1o BPM", lat: -19.9325, lon: -43.9305 },
+    { nome: "Barro Preto", cidade: "Belo Horizonte", hub: false, bpm: "1o BPM", lat: -19.9235, lon: -43.9495 },
+    { nome: "Lourdes", cidade: "Belo Horizonte", hub: false, bpm: "1o BPM", lat: -19.9312, lon: -43.9412 },
+    { nome: "Carlos Prates", cidade: "Belo Horizonte", hub: false, bpm: "1o BPM", lat: -19.9135, lon: -43.9615 },
+    { nome: "Floresta", cidade: "Belo Horizonte", hub: false, bpm: "1o BPM", lat: -19.9148, lon: -43.9278 },
+    { nome: "Prado", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9248, lon: -43.9632 },
+    { nome: "Gutierrez", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9355, lon: -43.9565 },
+    { nome: "Calafate", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9212, lon: -43.9725 },
+    { nome: "Barroca", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9318, lon: -43.9668 },
+    { nome: "Grajau", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9415, lon: -43.9635 },
+    { nome: "Nova Suissa", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9412, lon: -43.9742 },
+    { nome: "Morro das Pedras", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9478, lon: -43.9648 },
+    { nome: "Santa Lucia", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9562, lon: -43.9415 },
+    { nome: "Santo Antonio", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9425, lon: -43.9412 },
+    { nome: "Serra", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9395, lon: -43.9145 },
+    { nome: "Mangabeiras", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9515, lon: -43.9112 },
+    { nome: "Belvedere", cidade: "Belo Horizonte", hub: true, bpm: "22o BPM", lat: -19.9748, lon: -43.9445 },
+    { nome: "Santa Efigenia", cidade: "Belo Horizonte", hub: false, bpm: "22o BPM", lat: -19.9242, lon: -43.9228 },
+    { nome: "Santa Tereza", cidade: "Belo Horizonte", hub: false, bpm: "16o BPM", lat: -19.9083, lon: -43.9178 },
+    { nome: "Horto", cidade: "Belo Horizonte", hub: false, bpm: "16o BPM", lat: -19.9055, lon: -43.9035 },
+    { nome: "Cidade Nova", cidade: "Belo Horizonte", hub: false, bpm: "16o BPM", lat: -19.8878, lon: -43.9278 },
+    { nome: "Sagrada Familia", cidade: "Belo Horizonte", hub: false, bpm: "16o BPM", lat: -19.8992, lon: -43.9212 },
+    { nome: "Gameleira", cidade: "Belo Horizonte", hub: true, bpm: "5o BPM", lat: -19.9320, lon: -43.9930 },
+    { nome: "Padre Eustaquio", cidade: "Belo Horizonte", hub: false, bpm: "5o BPM", lat: -19.9098, lon: -43.9792 },
+    { nome: "Coracao Eucaristico", cidade: "Belo Horizonte", hub: false, bpm: "5o BPM", lat: -19.9228, lon: -43.9922 },
+    { nome: "California / Arena MRV", cidade: "Belo Horizonte", hub: false, bpm: "5o BPM", lat: -19.9299, lon: -44.0148 },
+    { nome: "Betania", cidade: "Belo Horizonte", hub: false, bpm: "5o BPM", lat: -19.9598, lon: -43.9892 },
+    { nome: "Buritis", cidade: "Belo Horizonte", hub: false, bpm: "5o BPM", lat: -19.9695, lon: -43.9678 },
+    { nome: "Caicara", cidade: "Belo Horizonte", hub: false, bpm: "34o BPM", lat: -19.8875, lon: -43.9722 },
+    { nome: "Pampulha / Mineirao", cidade: "Belo Horizonte", hub: true, bpm: "34o BPM", lat: -19.8658, lon: -43.9711 },
+    { nome: "Castelo", cidade: "Belo Horizonte", hub: false, bpm: "34o BPM", lat: -19.8842, lon: -43.9985 },
+    { nome: "Alipio de Melo", cidade: "Belo Horizonte", hub: false, bpm: "34o BPM", lat: -19.8975, lon: -44.0062 },
+    { nome: "Barreiro", cidade: "Belo Horizonte", hub: true, bpm: "41o BPM", lat: -19.9760, lon: -44.0180 },
+    { nome: "Planalto", cidade: "Belo Horizonte", hub: false, bpm: "13o BPM", lat: -19.8320, lon: -43.9450 },
+    { nome: "Venda Nova", cidade: "Belo Horizonte", hub: true, bpm: "49o BPM", lat: -19.8140, lon: -43.9680 },
+    { nome: "Centro Contagem", cidade: "Contagem", hub: true, bpm: "18o BPM", lat: -19.9162, lon: -44.0809 },
+    { nome: "Eldorado", cidade: "Contagem", hub: true, bpm: "39o BPM", lat: -19.9422, lon: -44.0535 },
+    { nome: "Industrial", cidade: "Contagem", hub: true, bpm: "39o BPM", lat: -19.9540, lon: -44.0320 },
+    { nome: "Riacho das Pedras", cidade: "Contagem", hub: false, bpm: "39o BPM", lat: -19.9522, lon: -44.0695 },
+    { nome: "Ressaca", cidade: "Contagem", hub: false, bpm: "18o BPM", lat: -19.8885, lon: -44.0405 },
+    { nome: "Sao Joaquim", cidade: "Contagem", hub: false, bpm: "18o BPM", lat: -19.8842, lon: -44.0358 },
+    { nome: "Nacional / Ceasa", cidade: "Contagem", hub: false, bpm: "18o BPM", lat: -19.8690, lon: -44.0430 },
+    { nome: "Petrolandia", cidade: "Contagem", hub: false, bpm: "18o BPM", lat: -19.9340, lon: -44.1180 },
+    { nome: "Nova Contagem", cidade: "Contagem", hub: true, bpm: "18o BPM", lat: -19.8350, lon: -44.1480 },
+    { nome: "Betim Centro", cidade: "Betim", hub: true, bpm: "33o BPM", lat: -19.9670, lon: -44.1980 },
+    { nome: "Ribeirao das Neves", cidade: "Ribeirao das Neves", hub: true, bpm: "40o BPM", lat: -19.7670, lon: -44.0860 },
+    { nome: "Ibirite", cidade: "Ibirite", hub: true, bpm: "48o BPM", lat: -20.0210, lon: -44.0580 },
+    { nome: "Santa Luzia", cidade: "Santa Luzia", hub: true, bpm: "35o BPM", lat: -19.7697, lon: -43.8514 },
+    { nome: "Sabara", cidade: "Sabara", hub: true, bpm: "61o BPM", lat: -19.8861, lon: -43.8069 },
+    { nome: "Nova Lima", cidade: "Nova Lima", hub: true, bpm: "1a Cia Ind", lat: -19.9858, lon: -43.8469 }
+  ]);
+
+  function shortestAngleDiffDeg(a, b) {
+    return ((((Number(a) || 0) - (Number(b) || 0)) % 360) + 540) % 360 - 180;
+  }
+
+  function bearingToCardinal(deg, prevIdx) {
+    const b = ((Number(deg) || 0) % 360 + 360) % 360;
+    let idx = Math.round(b / 45) % 8;
+    if (typeof prevIdx === "number" && prevIdx >= 0 && prevIdx < 8 && idx !== prevIdx) {
+      const prevCenter = prevIdx * 45;
+      if (Math.abs(shortestAngleDiffDeg(b, prevCenter)) < 28.5) {
+        idx = prevIdx;
+      }
+    }
+    return {
+      idx: idx,
+      full: CARDINAL_DIRS[idx].full,
+      abbr: CARDINAL_DIRS[idx].abbr
+    };
+  }
+
+  function createCourseTracker(options) {
+    const cfg = options && typeof options === "object" ? options : {};
+    const minSpeedMps = Number.isFinite(Number(cfg.minSpeedMps)) ? Number(cfg.minSpeedMps) : 1.15;
+    const minStepDistM = Number.isFinite(Number(cfg.minStepDistM)) ? Number(cfg.minStepDistM) : 6.0;
+    const maxAccuracyM = Number.isFinite(Number(cfg.maxAccuracyM)) ? Number(cfg.maxAccuracyM) : 65.0;
+    const steadyAlpha = Number.isFinite(Number(cfg.steadyAlpha)) ? Number(cfg.steadyAlpha) : 0.34;
+    const turnAlpha = Number.isFinite(Number(cfg.turnAlpha)) ? Number(cfg.turnAlpha) : 0.68;
+    const maxSamples = 12;
+
+    let samples = [];
+    let sinVec = 0;
+    let cosVec = 1;
+    let hasSmoothed = false;
+    let smoothedBearing = null;
+    let lastCardinalIdx = null;
+    let state = {
+      moving: false,
+      bearingDeg: null,
+      cardinal: "",
+      cardinalAbbr: "",
+      speedMps: 0,
+      speedKmh: 0,
+      lat: null,
+      lng: null,
+      ts: 0
+    };
+
+    function reset() {
+      samples = [];
+      sinVec = 0;
+      cosVec = 1;
+      hasSmoothed = false;
+      smoothedBearing = null;
+      lastCardinalIdx = null;
+      state = { moving: false, bearingDeg: null, cardinal: "", cardinalAbbr: "", speedMps: 0, speedKmh: 0, lat: null, lng: null, ts: 0 };
+    }
+
+    function update(rawFix) {
+      if (!rawFix || typeof rawFix !== "object") return Object.assign({}, state);
+      const lat = Number(rawFix.lat !== undefined ? rawFix.lat : rawFix.latitude);
+      const lng = Number(rawFix.lng !== undefined ? rawFix.lng : (rawFix.lon !== undefined ? rawFix.lon : rawFix.longitude));
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return Object.assign({}, state);
+      if (rawFix.rejectedSpike) return Object.assign({}, state);
+
+      const now = Number.isFinite(Number(rawFix.ts)) ? Number(rawFix.ts) : Date.now();
+      const acc = Number.isFinite(Number(rawFix.accuracy)) ? Number(rawFix.accuracy) : 18;
+      const explicitSpeed = (typeof rawFix.speed === "number" && !Number.isNaN(rawFix.speed) && rawFix.speed >= 0) ? rawFix.speed : null;
+      const chipHeading = (typeof rawFix.heading === "number" && !Number.isNaN(rawFix.heading) && rawFix.heading >= 0 && rawFix.heading <= 360)
+        ? ((rawFix.heading % 360 + 360) % 360)
+        : null;
+
+      if (rawFix.stationaryLocked || rawFix.suppressCourse || (explicitSpeed !== null && explicitSpeed < minSpeedMps && !rawFix.moved)) {
+        state = {
+          moving: false,
+          bearingDeg: null,
+          cardinal: "",
+          cardinalAbbr: "",
+          speedMps: 0,
+          speedKmh: 0,
+          lat: lat,
+          lng: lng,
+          ts: now
+        };
+        if (samples.length === 0 || haversineMeters(samples[samples.length - 1].lat, samples[samples.length - 1].lng, lat, lng) <= 25) {
+          samples.push({ lat: lat, lng: lng, ts: now });
+          if (samples.length > maxSamples) samples.shift();
+        }
+        return Object.assign({}, state);
+      }
+
+      if (acc > maxAccuracyM && samples.length > 0) {
+        const jumpM = haversineMeters(samples[samples.length - 1].lat, samples[samples.length - 1].lng, lat, lng);
+        if (jumpM < 20) return Object.assign({}, state);
+      }
+
+      // Escolhe ancora recente estavel (preferencia por trecho entre 8m e 35m nos ultimos 25s)
+      let anchor = null;
+      let anchorDist = 0;
+      for (let i = samples.length - 1; i >= 0; i--) {
+        const s = samples[i];
+        if ((now - s.ts) > 25000) break;
+        const d = haversineMeters(s.lat, s.lng, lat, lng);
+        if (d >= minStepDistM) {
+          anchor = s;
+          anchorDist = d;
+          if (d >= 10) break;
+        }
+      }
+
+      samples.push({ lat: lat, lng: lng, ts: now });
+      if (samples.length > maxSamples) samples.shift();
+
+      let confirmedMoving = false;
+      let speedMps = explicitSpeed !== null ? explicitSpeed : 0;
+      let instBearing = null;
+
+      if (anchor) {
+        const dtSec = Math.max(0.25, (now - anchor.ts) / 1000);
+        const pathSpeed = anchorDist / dtSec;
+        if (explicitSpeed === null) speedMps = pathSpeed;
+        if (speedMps >= minSpeedMps && pathSpeed <= 50) {
+          confirmedMoving = true;
+          const pathBearing = calcBearingDeg(anchor.lat, anchor.lon !== undefined ? anchor.lon : anchor.lng, lat, lng);
+          if (chipHeading !== null && speedMps >= 3.5 && Math.abs(shortestAngleDiffDeg(pathBearing, chipHeading)) <= 65) {
+            const pRad = (pathBearing * Math.PI) / 180;
+            const cRad = (chipHeading * Math.PI) / 180;
+            instBearing = ((Math.atan2(0.68 * Math.sin(pRad) + 0.32 * Math.sin(cRad), 0.68 * Math.cos(pRad) + 0.32 * Math.cos(cRad)) * 180) / Math.PI + 360) % 360;
+          } else {
+            instBearing = pathBearing;
+          }
+        }
+      } else if (explicitSpeed !== null && explicitSpeed >= minSpeedMps && chipHeading !== null) {
+        confirmedMoving = true;
+        instBearing = chipHeading;
+      }
+
+      if (!confirmedMoving || instBearing === null) {
+        state = {
+          moving: false,
+          bearingDeg: null,
+          cardinal: "",
+          cardinalAbbr: "",
+          speedMps: speedMps < minSpeedMps ? 0 : Number(speedMps.toFixed(1)),
+          speedKmh: speedMps < minSpeedMps ? 0 : Math.round(speedMps * 3.6),
+          lat: lat,
+          lng: lng,
+          ts: now
+        };
+        return Object.assign({}, state);
+      }
+
+      // Suavizacao circular adaptativa (firma em reta e acompanha rapido em curvas/cruzamentos)
+      const rad = (instBearing * Math.PI) / 180;
+      if (!hasSmoothed || smoothedBearing === null) {
+        sinVec = Math.sin(rad);
+        cosVec = Math.cos(rad);
+        hasSmoothed = true;
+      } else {
+        const turnDelta = Math.abs(shortestAngleDiffDeg(instBearing, smoothedBearing));
+        const alpha = turnDelta >= 35 ? turnAlpha : steadyAlpha;
+        sinVec = (1 - alpha) * sinVec + alpha * Math.sin(rad);
+        cosVec = (1 - alpha) * cosVec + alpha * Math.cos(rad);
+      }
+      smoothedBearing = ((Math.atan2(sinVec, cosVec) * 180) / Math.PI + 360) % 360;
+      const card = bearingToCardinal(smoothedBearing, lastCardinalIdx);
+      lastCardinalIdx = card.idx;
+
+      state = {
+        moving: true,
+        bearingDeg: Math.round(smoothedBearing) % 360,
+        cardinal: card.full,
+        cardinalAbbr: card.abbr,
+        speedMps: Number(speedMps.toFixed(1)),
+        speedKmh: Math.round(speedMps * 3.6),
+        lat: lat,
+        lng: lng,
+        ts: now
+      };
+      return Object.assign({}, state);
+    }
+
+    return {
+      update: update,
+      reset: reset,
+      getState: function () { return Object.assign({}, state); }
+    };
+  }
+
+  function evaluateMovementReference(courseState, ctx) {
+    const cs = courseState && typeof courseState === "object" ? courseState : {};
+    const c = ctx && typeof ctx === "object" ? ctx : {};
+    const lat = Number(cs.lat !== undefined ? cs.lat : c.lat);
+    const lng = Number(cs.lng !== undefined ? cs.lng : (c.lng !== undefined ? c.lng : c.lon));
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    const moving = Boolean(cs.moving && Number.isFinite(Number(cs.bearingDeg)));
+    const bearingDeg = moving ? (Math.round(Number(cs.bearingDeg)) % 360 + 360) % 360 : null;
+    const card = bearingDeg !== null ? bearingToCardinal(bearingDeg) : null;
+    const curSubNorm = normalizeSearchText(c.suburb || "");
+
+    const refs = AZ_LOCALITY_ANCHORS.slice();
+    if (Array.isArray(c.extraRefs)) {
+      c.extraRefs.forEach(function (r) {
+        if (r && r.nome && Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lon !== undefined ? r.lon : r.lng))) {
+          refs.push({
+            nome: String(r.nome).trim(),
+            cidade: String(r.cidade || ""),
+            hub: Boolean(r.hub),
+            lat: Number(r.lat),
+            lon: Number(r.lon !== undefined ? r.lon : r.lng)
+          });
+        }
+      });
+    }
+
+    let directionTarget = "";
+    let directionScore = -1;
+    let proxBairro = "";
+    let bestProxDist = Infinity;
+
+    if (hasCoords) {
+      const scoredNeighbors = [];
+      for (let i = 0; i < refs.length; i++) {
+        const ref = refs[i];
+        const normName = normalizeSearchText(ref.nome);
+        if (curSubNorm && normName && (normName === curSubNorm || normName.indexOf(curSubNorm + " ") === 0 || curSubNorm.indexOf(normName + " ") === 0)) {
+          continue;
+        }
+        const dKm = haversineMeters(lat, lng, ref.lat, ref.lon) / 1000;
+        if (dKm < 0.25 || dKm > 20) continue;
+        const az = calcBearingDeg(lat, lng, ref.lat, ref.lon);
+        const angDiff = bearingDeg !== null ? Math.abs(shortestAngleDiffDeg(bearingDeg, az)) : 90;
+
+        if (dKm <= 4.5) {
+          // Proximidade de bairro: prioriza bairro imediatamente adiante ou na vizinhanca imediata
+          const weightDist = (bearingDeg !== null && angDiff <= 85) ? dKm * 0.72 : dKm;
+          scoredNeighbors.push({ nome: ref.nome, dKm: dKm, angDiff: angDiff, scoreDist: weightDist });
+        }
+
+        if (moving && bearingDeg !== null && angDiff <= 50 && dKm >= 0.6 && dKm <= 16) {
+          const alignFactor = Math.max(0, 1 - angDiff / 55);
+          const distSweetSpot = dKm >= 1.0 && dKm <= 7.5 ? 1.15 : (dKm < 1.0 ? 0.9 : 0.75);
+          const hubBoost = ref.hub ? 1.35 : 1.0;
+          const sc = alignFactor * distSweetSpot * hubBoost;
+          if (sc > directionScore) {
+            directionScore = sc;
+            directionTarget = ref.nome;
+          }
+        }
+      }
+      scoredNeighbors.sort(function (a, b) { return a.scoreDist - b.scoreDist; });
+      if (scoredNeighbors.length > 0) {
+        const distinct = scoredNeighbors.find(function (x) {
+          return normalizeSearchText(x.nome) !== normalizeSearchText(directionTarget);
+        });
+        const picked = distinct || scoredNeighbors[0];
+        proxBairro = picked.nome;
+        bestProxDist = picked.dKm;
+      }
+    }
+
+    const streetClean = sanitizeQthPart(c.street || c.road || "").replace(/^QTH:\s*/i, "").trim();
+    const cardinalLabel = card ? card.full : "";
+    const cardinalAbbr = card ? card.abbr : "";
+    const bStr = bearingDeg !== null ? (String(bearingDeg).padStart(3, "0") + " deg") : "";
+    const bDegSym = bearingDeg !== null ? (String(bearingDeg).padStart(3, "0") + "°") : "";
+    const refDirUpper = directionTarget
+      ? (directionTarget.toUpperCase() + (bDegSym ? (" (" + bDegSym + ")") : ""))
+      : (cardinalLabel ? (cardinalLabel.toUpperCase() + (bDegSym ? (" (" + bDegSym + ")") : "")) : "");
+
+    const proxSameAsDir = normalizeSearchText(proxBairro) && normalizeSearchText(proxBairro) === normalizeSearchText(directionTarget);
+    const sensePart = (moving && refDirUpper) ? ("SENTIDO " + refDirUpper) : "";
+    const proxPart = (proxBairro && !proxSameAsDir) ? ("PROX. " + proxBairro.toUpperCase()) : "";
+    const courseSummary = [sensePart, proxPart].filter(Boolean).join(" • ");
+    const fullReference = [streetClean, sensePart, proxPart].filter(Boolean).join(" • ");
+    const sentidoVia = (moving && cardinalLabel)
+      ? ("Sentido " + cardinalLabel + (directionTarget ? (" / " + directionTarget) : "") + " (" + bStr + ")" + (proxBairro && !proxSameAsDir ? (" • Prox. " + proxBairro) : ""))
+      : (proxBairro ? ("Estacionario • Prox. " + proxBairro) : "");
+
+    return {
+      moving: moving,
+      bearingDeg: bearingDeg,
+      cardinal: cardinalLabel,
+      cardinalAbbr: cardinalAbbr,
+      speedKmh: Number(cs.speedKmh || 0),
+      directionTarget: directionTarget || cardinalLabel,
+      proxBairro: proxBairro,
+      proxDistKm: Number.isFinite(bestProxDist) ? Math.round(bestProxDist * 10) / 10 : null,
+      courseSummary: courseSummary,
+      fullReference: fullReference || streetClean,
+      sentidoVia: sentidoVia
+    };
+  }
+
   const contractsApi = {
     version: "3.1.0",
     TOPICS: TOPICS,
     MISSION_MODES: MISSION_MODES,
     TENANT_PROFILES: TENANT_PROFILES,
+    AZ_LOCALITY_ANCHORS: AZ_LOCALITY_ANCHORS,
     createTrustedDatum: createTrustedDatum,
     isDatumValid: isDatumValid,
     formatQthText: formatQthText,
@@ -335,6 +695,10 @@
     normalizeSearchText: normalizeSearchText,
     haversineMeters: haversineMeters,
     calcBearingDeg: calcBearingDeg,
+    shortestAngleDiffDeg: shortestAngleDiffDeg,
+    bearingToCardinal: bearingToCardinal,
+    createCourseTracker: createCourseTracker,
+    evaluateMovementReference: evaluateMovementReference,
     projectPoint: projectPoint,
     pointToSegmentClosest: pointToSegmentClosest,
     pickHouseNumberFromOverpass: pickHouseNumberFromOverpass,

@@ -336,22 +336,37 @@
       : (Array.isArray(tac.myTrailCoords) ? tac.myTrailCoords.map(function (c) { return [c[1], c[0], Date.now()]; }) : []);
     const trail = normalizeTrailArray(rawTrail);
 
-    // Calcula sentido da via (rumo cardeal + azimute) via rumo GPS, ultimo deslocamento ou bussola
-    let headingDeg = null;
-    if (fix && Number.isFinite(Number(fix.heading)) && Number(fix.heading) >= 0) {
+    // Calcula sentido de deslocamento filtrado e proximidade de bairro via AzContracts
+    const rtCourse = (global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getCourseState === "function")
+      ? global.AzRuntime.gps.getCourseState()
+      : null;
+    let headingDeg = (rtCourse && rtCourse.moving && Number.isFinite(Number(rtCourse.bearingDeg))) ? Number(rtCourse.bearingDeg) : null;
+    let isCourseMoving = Boolean(rtCourse && rtCourse.moving);
+    if (headingDeg === null && fix && fix.moved !== false && !fix.stationaryLocked && !fix.suppressCourse && Number.isFinite(Number(fix.heading)) && Number(fix.heading) >= 0) {
       headingDeg = Math.round(Number(fix.heading)) % 360;
-    } else if (trail.length >= 2 && global.AzTac && typeof global.AzTac.calcDistAndBearing === "function") {
+      isCourseMoving = !Number.isFinite(Number(fix.speed)) || Number(fix.speed) >= 1.15;
+    } else if (headingDeg === null && trail.length >= 2 && global.AzTac && typeof global.AzTac.calcDistAndBearing === "function") {
       const pPrev = extractTrailLatLng(trail[trail.length - 2]);
       const pCur = extractTrailLatLng(trail[trail.length - 1]);
       if (pPrev && pCur) {
         const db = global.AzTac.calcDistAndBearing(pPrev.lat, pPrev.lng, pCur.lat, pCur.lng);
-        if (db && db.dist >= 3 && Number.isFinite(db.bearing)) headingDeg = Math.round(db.bearing) % 360;
+        if (db && db.dist >= 6 && Number.isFinite(db.bearing)) {
+          headingDeg = Math.round(db.bearing) % 360;
+          isCourseMoving = true;
+        }
       }
     }
+    const mvRef = (global.AzContracts && typeof global.AzContracts.evaluateMovementReference === "function")
+      ? global.AzContracts.evaluateMovementReference({ moving: isCourseMoving && headingDeg !== null, bearingDeg: headingDeg, lat: lat, lng: lng }, { street: qth, suburb: suburb })
+      : null;
     const cardinalDirs = ["Norte", "Nordeste", "Leste", "Sudeste", "Sul", "Sudoeste", "Oeste", "Noroeste"];
-    const sentidoVia = headingDeg !== null
-      ? ("Sentido " + cardinalDirs[Math.round(((headingDeg % 360) / 45)) % 8] + " (" + String(headingDeg).padStart(3, "0") + " deg)")
-      : "Sentido da via em apuracao";
+    const sentidoVia = (mvRef && mvRef.sentidoVia)
+      ? mvRef.sentidoVia
+      : (headingDeg !== null
+          ? ("Sentido " + cardinalDirs[Math.round(((headingDeg % 360) / 45)) % 8] + " (" + String(headingDeg).padStart(3, "0") + " deg)")
+          : "Sentido da via em apuracao");
+    const proxBairro = (mvRef && mvRef.proxBairro) ? mvRef.proxBairro : "";
+    const courseSummary = (mvRef && mvRef.courseSummary) ? mvRef.courseSummary : "";
 
     const acctProf = (global.AzOperatorAccount && typeof global.AzOperatorAccount.getProfile === "function")
       ? global.AzOperatorAccount.getProfile()
@@ -391,6 +406,8 @@
       lng: lng !== null ? Number(lng.toFixed(6)) : null,
       qth: qth,
       sentidoVia: sentidoVia,
+      proxBairro: proxBairro,
+      courseSummary: courseSummary,
       headingDeg: headingDeg,
       suburb: suburb || "--",
       bpmCia: unitBpmCia,
@@ -470,7 +487,8 @@
     if (p.lng !== null && p.lng !== undefined) qs.set("lng", String(p.lng));
     if (typeof p.batteryPct === "number") qs.set("bat", String(p.batteryPct));
     if (p.qth) qs.set("qth", String(p.qth).slice(0, 120));
-    if (p.sentidoVia) qs.set("dir", String(p.sentidoVia).slice(0, 60));
+    if (p.sentidoVia) qs.set("dir", String(p.sentidoVia).slice(0, 75));
+    if (p.proxBairro) qs.set("prox", String(p.proxBairro).slice(0, 48));
     if (p.suburb) qs.set("suburb", String(p.suburb).slice(0, 80));
     if (p.bpmCia) qs.set("bpm", String(p.bpmCia).slice(0, 60));
     if (p.localFeatures) qs.set("feat", String(p.localFeatures).slice(0, 100));
@@ -490,6 +508,7 @@
     const coordStr = (info.lat !== null && info.lng !== null) ? (info.lat + "," + info.lng) : "GPS_PENDENTE";
     const locParts = [info.qth || "Endereco em apuracao"];
     if (info.sentidoVia) locParts.push(info.sentidoVia);
+    if (info.proxBairro && String(info.sentidoVia || "").indexOf(info.proxBairro) < 0) locParts.push("Prox. " + info.proxBairro);
     if (info.localFeatures) locParts.push(info.localFeatures);
     if (info.suburb && info.suburb !== "--") locParts.push(info.suburb);
     if (info.bpmCia && info.bpmCia !== "--") locParts.push(info.bpmCia);
@@ -800,6 +819,7 @@
       batteryPct: snap.batteryPct,
       qth: snap.qth,
       sentidoVia: snap.sentidoVia,
+      proxBairro: snap.proxBairro,
       suburb: snap.suburb,
       bpmCia: snap.bpmCia,
       localFeatures: snap.localFeatures,
@@ -813,6 +833,7 @@
       login: emergLogin,
       qth: snap.qth,
       sentidoVia: snap.sentidoVia,
+      proxBairro: snap.proxBairro,
       suburb: snap.suburb,
       bpmCia: snap.bpmCia,
       localFeatures: snap.localFeatures,
@@ -886,6 +907,7 @@
         batteryPct: cur.batteryPct,
         qth: cur.qth,
         sentidoVia: cur.sentidoVia,
+        proxBairro: cur.proxBairro || "",
         suburb: cur.suburb,
         bpmCia: cur.bpmCia,
         unitBpmCia: cur.bpmCia,
@@ -990,6 +1012,7 @@
           '<div style="font-size:11px;font-weight:900;color:#C5A869;text-transform:uppercase;letter-spacing:0.8px;">ENDERECO ATUAL EM ALTO CONTRASTE</div>',
           '<div id="azBigQthStreetText" style="font-size:clamp(24px,6vw,40px);font-weight:900;line-height:1.18;color:#FFFFFF;word-break:break-word;">Sincronizando endereco...</div>',
           '<div id="azBigQthSuburbText" style="font-size:clamp(15px,3.6vw,22px);font-weight:800;color:#C5A869;word-break:break-word;">Bairro • Municipio</div>',
+          '<div id="azBigQthCourseText" style="display:none;font-size:clamp(15px,3.8vw,22px);font-weight:900;color:#C5A869;word-break:break-word;"></div>',
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding-top:10px;border-top:1px solid #2A2820;">',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
               '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">COORDENADAS GPS</div>',
@@ -1067,7 +1090,13 @@
         ? ("Sala: " + (emergencySession && emergencySession.roomCode ? emergencySession.roomCode : "--") + (stealthRecordingActive ? " • Gravacao discreta ativa" : ""))
         : ("QRA: " + snap.qra + " • Toque em Fechar para retornar ao mapa");
     }
-    if (st) st.textContent = (snap.qth || "--") + (snap.sentidoVia ? (" • " + snap.sentidoVia) : "");
+    if (st) st.textContent = snap.qth || "--";
+    const bigCourse = doc.getElementById("azBigQthCourseText");
+    if (bigCourse) {
+      const courseDisp = snap.courseSummary || snap.sentidoVia || (snap.proxBairro ? ("PROX. " + snap.proxBairro.toUpperCase()) : "");
+      bigCourse.textContent = courseDisp;
+      bigCourse.style.display = courseDisp ? "block" : "none";
+    }
     if (sub) {
       const medResume = snap.bloodType && snap.bloodType !== "NI"
         ? (" | Sangue " + snap.bloodType + (snap.allergies ? (" | Alerg: " + snap.allergies) : ""))
@@ -1211,6 +1240,9 @@
     if (featEl) {
       const parts = [];
       if (companionState.sentidoVia) parts.push(companionState.sentidoVia);
+      if (companionState.proxBairro && String(companionState.sentidoVia || "").indexOf(companionState.proxBairro) < 0) {
+        parts.push("Prox. bairro: " + companionState.proxBairro);
+      }
       if (companionState.localFeatures) parts.push(companionState.localFeatures);
       if (companionState.suburb && companionState.suburb !== "--") parts.push("Bairro/Cidade: " + companionState.suburb);
       if (companionState.bpmCia && companionState.bpmCia !== "--") parts.push("Unidade/Setor: " + companionState.bpmCia);
@@ -1256,6 +1288,7 @@
         if (typeof mate.batteryPct === "number") companionState.batteryPct = mate.batteryPct;
         if (mate.qth) companionState.qth = mate.qth;
         if (mate.sentidoVia) companionState.sentidoVia = mate.sentidoVia;
+        if (mate.proxBairro || (pkt && pkt.proxBairro)) companionState.proxBairro = mate.proxBairro || pkt.proxBairro;
         if (mate.suburb) companionState.suburb = mate.suburb;
         if (mate.bpmCia || mate.unitBpmCia) companionState.bpmCia = mate.unitBpmCia || mate.bpmCia;
         if (pkt && pkt.localFeatures) companionState.localFeatures = pkt.localFeatures;
@@ -1277,6 +1310,7 @@
           batteryPct: mate.batteryPct,
           qth: mate.qth || "",
           sentidoVia: mate.sentidoVia || "",
+          proxBairro: mate.proxBairro || (pkt && pkt.proxBairro) || "",
           suburb: mate.suburb || "",
           bpmCia: mate.unitBpmCia || mate.bpmCia || "",
           localFeatures: (pkt && pkt.localFeatures) || "",
@@ -1310,6 +1344,7 @@
 
       const allowLiveComp = !(global.navigator && global.navigator.webdriver);
       const qthDir = params.get("dir") || "";
+      const proxParam = params.get("prox") || "";
       const featParam = params.get("feat") || "";
       const bt = params.get("bt") || "NI";
       const alg = params.get("alg") || "";
@@ -1337,6 +1372,7 @@
         batteryPct: Number.isFinite(bat) ? bat : null,
         qth: qth,
         sentidoVia: qthDir,
+        proxBairro: proxParam,
         suburb: suburb,
         bpmCia: bpmCia,
         localFeatures: featParam,
@@ -1364,6 +1400,7 @@
             batteryPct: Number.isFinite(bat) ? bat : null,
             qth: qth,
             sentidoVia: qthDir,
+            proxBairro: proxParam,
             suburb: suburb,
             bpmCia: bpmCia,
             unitBpmCia: bpmCia,

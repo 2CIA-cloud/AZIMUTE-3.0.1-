@@ -102,6 +102,7 @@
                 <div id="statusBarQthBox" onclick="showView('gps')" class="flex-1 min-w-0 font-mono text-xs text-gray-200 cursor-pointer hover:text-pmmg-khaki transition-colors whitespace-normal break-words leading-snug" title="Abrir detalhes do Mapa">
                     <span class="font-bold text-pmmg-khaki">QTH:</span>
                     <span id="statusBarQth" class="font-semibold text-white ml-1">--</span>
+                    <div id="statusBarCourseLine" class="hidden font-mono text-[10px] font-bold text-[#C5A869] mt-0.5 truncate"></div>
                 </div>
             </div>
 
@@ -739,6 +740,7 @@
                         <div class="space-y-1">
                             <h3 id="hudCurrentStreet" class="text-xl sm:text-2xl font-extrabold text-white leading-tight">Sincronizando via satélite...</h3>
                             <p id="hudCurrentSuburb" class="text-xs sm:text-sm text-gray-300">Bairro • Município</p>
+                            <p id="hudCurrentCourseLine" class="hidden text-xs font-mono font-bold text-[#C5A869]"></p>
                         </div>
 
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-pmmg-border/60">
@@ -1883,6 +1885,7 @@
                 <span class="text-xs font-extrabold uppercase text-pmmg-khaki tracking-wider block">1. Fale no Rádio (Logradouro / QTH Atual com Número Aproximado):</span>
                 <div id="sosBigStreet" class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">Sincronizando GPS...</div>
                 <div id="sosBigSuburb" class="text-sm sm:text-base font-bold text-gray-300 pt-1">--</div>
+                <div id="sosBigCourse" class="hidden text-sm sm:text-base font-mono font-extrabold text-[#C5A869] pt-1"></div>
             </div>
 
             <div class="bg-pmmg-dark border-2 border-pmmg-gold rounded-2xl p-4 sm:p-5 space-y-1 shadow-2xl">
@@ -1937,6 +1940,7 @@
   <div id="azMicroTelemetryHud" title="QTH e Rede">
     <div class="az-hud-line-top" id="azHudUnitNetLine">Aguardando GPS</div>
     <div class="az-hud-line-sub" id="azHudStreetLine">Localizando via...</div>
+    <div class="az-hud-line-course" id="azHudCourseLine" style="display:none;"></div>
   </div>
   <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo">+</button>
   <button type="button" class="az-hud-glass-btn" id="azWhatsappGroupOpenBtn" title="Grupo da Equipe (Chat, Fotos e PTT)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:var(--az-theme-accent, #C5A869) !important;">

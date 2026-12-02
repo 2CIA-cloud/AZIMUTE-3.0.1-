@@ -875,6 +875,11 @@
                 altitude: pos.coords.altitude,
                 speed: spd,
                 heading: hdg,
+                stationaryLocked: Boolean(pos.coords.stationaryLocked),
+                courseMoving: Boolean(pos.coords.courseMoving),
+                courseBearingDeg: pos.coords.courseBearingDeg != null ? pos.coords.courseBearingDeg : null,
+                courseCardinal: pos.coords.courseCardinal || '',
+                courseSpeedKmh: pos.coords.courseSpeedKmh || 0,
                 ts: pos.coords.ts || Date.now()
             };
             if (typeof window.azimuteOnMainGpsFix === 'function' && typeof pos.coords.seq !== 'number') {
@@ -902,6 +907,7 @@
             }
 
             updateOfflineProximityData(lat, lon, acc);
+            if (typeof window.azRefreshMovementReferenceUi === 'function') window.azRefreshMovementReferenceUi();
 
             // Leitura instantânea local via malha vetorial MapLibre (0ms) + geocodificação progressiva em 2 fases
             const now = Date.now();
@@ -1218,6 +1224,7 @@
             if (elSosSub) elSosSub.textContent = subText;
 
             updateOfflineProximityData(lat, lon, acc);
+            if (typeof window.azRefreshMovementReferenceUi === 'function') window.azRefreshMovementReferenceUi();
 
             const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
             if (rCiaBpmBadge && typeof formatCiaBatalhaoHeaderLabel === 'function') {
@@ -1239,6 +1246,79 @@
                 timestamp: timeStr
             });
         }
+        function refreshMovementReferenceUi(courseOverride) {
+            if (!window.AzContracts || typeof window.AzContracts.evaluateMovementReference !== 'function') return null;
+            const rtGps = window.AzRuntime && window.AzRuntime.gps ? window.AzRuntime.gps : null;
+            const cur = window.azimuteCurrentGps || (rtGps && rtGps.getLastFix ? rtGps.getLastFix() : null);
+            const rtCourse = (rtGps && typeof rtGps.getCourseState === 'function') ? rtGps.getCourseState() : null;
+            const cs = courseOverride || rtCourse || (cur ? {
+                moving: Boolean(cur.courseMoving),
+                bearingDeg: cur.courseBearingDeg,
+                speedKmh: cur.courseSpeedKmh || 0,
+                lat: cur.lat,
+                lng: cur.lng
+            } : {
+                moving: false,
+                bearingDeg: null,
+                speedKmh: 0,
+                lat: azimuteLastGeoLat,
+                lng: azimuteLastGeoLon
+            });
+            const validStreet = (typeof azimuteLastStreet === 'string' && azimuteLastStreet && !/Sincronizando/i.test(azimuteLastStreet)) ? azimuteLastStreet : '';
+            const ref = window.AzContracts.evaluateMovementReference(cs, {
+                street: validStreet,
+                suburb: typeof azimuteCurrentSuburb === 'string' ? azimuteCurrentSuburb : '',
+                city: typeof azimuteCurrentCity === 'string' ? azimuteCurrentCity : '',
+                extraRefs: typeof AZIMUTE_UNIDADES_POLICIAIS !== 'undefined' ? AZIMUTE_UNIDADES_POLICIAIS : null
+            });
+            window.azLatestMovementRef = ref;
+
+            const showMoving = Boolean(ref && ref.moving && ref.courseSummary);
+            const hudBox = document.getElementById('azMicroTelemetryHud');
+            const hudCourseEl = document.getElementById('azHudCourseLine');
+            if (hudCourseEl) {
+                hudCourseEl.textContent = showMoving ? ref.courseSummary : '';
+                hudCourseEl.style.display = showMoving ? 'block' : 'none';
+            }
+            if (hudBox) {
+                hudBox.classList.toggle('has-course', showMoving);
+            }
+
+            const sbCourseEl = document.getElementById('statusBarCourseLine');
+            if (sbCourseEl) {
+                sbCourseEl.textContent = showMoving ? ref.courseSummary : '';
+                sbCourseEl.classList.toggle('hidden', !showMoving);
+            }
+
+            const detCourseEl = document.getElementById('hudCurrentCourseLine');
+            if (detCourseEl) {
+                const detTxt = showMoving
+                    ? ref.courseSummary
+                    : (ref && ref.proxBairro ? ('Proximo ao bairro ' + ref.proxBairro) : '');
+                detCourseEl.textContent = detTxt;
+                detCourseEl.classList.toggle('hidden', !detTxt);
+            }
+
+            const sosCourseEl = document.getElementById('sosBigCourse');
+            if (sosCourseEl) {
+                const sosTxt = showMoving
+                    ? ref.courseSummary
+                    : (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : '');
+                sosCourseEl.textContent = sosTxt;
+                sosCourseEl.classList.toggle('hidden', !sosTxt);
+            }
+
+            const bigQthCourse = document.getElementById('azBigQthCourseText');
+            if (bigQthCourse) {
+                const bTxt = showMoving
+                    ? ref.courseSummary
+                    : (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : '');
+                bigQthCourse.textContent = bTxt;
+                bigQthCourse.style.display = bTxt ? 'block' : 'none';
+            }
+            return ref;
+        }
+        window.azRefreshMovementReferenceUi = refreshMovementReferenceUi;
         window.azApplyResolvedQthUi = applyResolvedQthUi;
 
         if (!window._azNativeQthListenerBound) {

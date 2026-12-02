@@ -101,6 +101,7 @@
   let nativeWatchActive = false;
   let lastNativeFixAtMs = 0;
   let runtimeKalmanFilter = null;
+  let runtimeCourseTracker = null;
 
   function getRuntimeKalman() {
     if (runtimeKalmanFilter) return runtimeKalmanFilter;
@@ -112,6 +113,17 @@
       });
     }
     return runtimeKalmanFilter;
+  }
+
+  function getCourseTracker() {
+    if (runtimeCourseTracker) return runtimeCourseTracker;
+    if (global.AzContracts && typeof global.AzContracts.createCourseTracker === "function") {
+      runtimeCourseTracker = global.AzContracts.createCourseTracker({
+        minSpeedMps: 1.15,
+        minStepDistM: 6.0
+      });
+    }
+    return runtimeCourseTracker;
   }
 
   function normalizeFix(coords, sourceTag) {
@@ -189,6 +201,17 @@
       }
     }
 
+    const ct = getCourseTracker();
+    if (ct && typeof ct.update === "function") {
+      const cState = ct.update(fix);
+      if (cState) {
+        fix.courseMoving = Boolean(cState.moving);
+        fix.courseBearingDeg = cState.bearingDeg;
+        fix.courseCardinal = cState.cardinal;
+        fix.courseSpeedKmh = cState.speedKmh;
+      }
+    }
+
     lastFix = fix;
     global.azimuteCurrentGps = {
       seq: fix.seq,
@@ -205,6 +228,10 @@
       altitude: fix.altitude,
       speed: fix.speed,
       heading: fix.heading,
+      courseMoving: Boolean(fix.courseMoving),
+      courseBearingDeg: fix.courseBearingDeg != null ? fix.courseBearingDeg : null,
+      courseCardinal: fix.courseCardinal || "",
+      courseSpeedKmh: fix.courseSpeedKmh || 0,
       source: fix.source,
       ts: fix.ts
     };
@@ -429,7 +456,14 @@
       requestImmediateFix: requestImmediateFix,
       pushExternalFix: function (coords, src) { return handleFix(coords, src || "external"); },
       setNativeWatchActive: setNativeWatchActive,
-      resetFilter: function () { if (runtimeKalmanFilter && typeof runtimeKalmanFilter.reset === "function") runtimeKalmanFilter.reset(); },
+      resetFilter: function () {
+        if (runtimeKalmanFilter && typeof runtimeKalmanFilter.reset === "function") runtimeKalmanFilter.reset();
+        if (runtimeCourseTracker && typeof runtimeCourseTracker.reset === "function") runtimeCourseTracker.reset();
+      },
+      getCourseState: function () {
+        const ct = getCourseTracker();
+        return ct && typeof ct.getState === "function" ? ct.getState() : null;
+      },
       getLastFix: function () { return lastFix ? Object.assign({}, lastFix) : null; },
       subscribe: function (fn) {
         if (lastFix) {

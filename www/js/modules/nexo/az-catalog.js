@@ -397,8 +397,8 @@
       ].join("\n"));
     }
 
-    if (!aphQuery && (blocks.length > 0 || /\b(qth|onde estou|localizacao|gps|hospital|unidade|area|rede|emergencia)\b/.test(q)) && env && env.qth && env.qth.street && env.qth.street !== "--") {
-      blocks.push("TELEMETRIA ATUAL: QTH " + env.qth.street + " | Rede " + (env.qth.area || "--") + " | Hospital " + (env.qth.hospital || "--"));
+    if (!aphQuery && (blocks.length > 0 || /\b(qth|onde estou|sentido|rumo|localizacao|gps|hospital|unidade|area|rede|emergencia)\b/.test(q)) && env && env.qth && env.qth.street && env.qth.street !== "--") {
+      blocks.push("TELEMETRIA ATUAL: QTH " + env.qth.street + (env.qth.courseSummary ? (" | " + env.qth.courseSummary) : "") + " | Rede " + (env.qth.area || "--") + " | Hospital " + (env.qth.hospital || "--"));
     }
 
     return blocks.join("\n\n");

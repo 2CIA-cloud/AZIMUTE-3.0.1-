@@ -208,13 +208,39 @@
     return { lat: -19.9191, lon: -43.9386, hasLive: false, stale: true };
   }
 
-  function readLiveQthSummary() {
+  function readLiveQthSummary(pos) {
     const doc = global.document;
-    if (!doc) return { street: "--", area: "--", hospital: "--" };
-    const st = (doc.getElementById("statusBarQth") && doc.getElementById("statusBarQth").textContent) || "--";
-    const rede = (doc.getElementById("statusBarRedeText") && doc.getElementById("statusBarRedeText").textContent) || "--";
-    const hosp = (doc.getElementById("homeClosestHospitalCardName") && doc.getElementById("homeClosestHospitalCardName").textContent) || "--";
-    return { street: st.trim(), area: rede.trim(), hospital: hosp.trim() };
+    const trustedDisplay = global.azLatestTrustedQth && global.azLatestTrustedQth.value && (global.azLatestTrustedQth.value.displayText || global.azLatestTrustedQth.value.fullAddress);
+    const stDom = (doc && doc.getElementById("statusBarQth") && doc.getElementById("statusBarQth").textContent) || "";
+    const st = (stDom && stDom.trim() && stDom.trim() !== "--" && !/Sincronizando/i.test(stDom))
+      ? stDom
+      : (trustedDisplay || (typeof global.azimuteLastStreet === "string" && global.azimuteLastStreet) || "--");
+    const rede = (doc && doc.getElementById("statusBarRedeText") && doc.getElementById("statusBarRedeText").textContent) || "--";
+    const hosp = (doc && doc.getElementById("homeClosestHospitalCardName") && doc.getElementById("homeClosestHospitalCardName").textContent) || "--";
+    const courseElTxt = (doc && doc.getElementById("azHudCourseLine") && doc.getElementById("azHudCourseLine").textContent) || "";
+    let mvRef = global.azLatestMovementRef || null;
+    if (!mvRef && global.AzContracts && typeof global.AzContracts.evaluateMovementReference === "function") {
+      const rtCourse = (global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getCourseState === "function")
+        ? global.AzRuntime.gps.getCourseState()
+        : null;
+      const cs = rtCourse || (pos && typeof pos.lat === "number" ? { moving: false, bearingDeg: null, lat: pos.lat, lng: pos.lon } : null);
+      if (cs) {
+        mvRef = global.AzContracts.evaluateMovementReference(cs, {
+          street: st !== "--" ? st.split(" • ")[0] : "",
+          suburb: typeof global.azimuteCurrentSuburb === "string" ? global.azimuteCurrentSuburb : ""
+        });
+      }
+    }
+    return {
+      street: st.trim(),
+      area: rede.trim(),
+      hospital: hosp.trim(),
+      moving: Boolean(mvRef && mvRef.moving),
+      bearingDeg: mvRef && typeof mvRef.bearingDeg === "number" ? mvRef.bearingDeg : null,
+      sentidoVia: (mvRef && mvRef.sentidoVia) || "",
+      proxBairro: (mvRef && mvRef.proxBairro) || "",
+      courseSummary: courseElTxt.trim() || (mvRef && mvRef.courseSummary) || ""
+    };
   }
 
   function extractDestinationCity(rawQuery) {
@@ -538,7 +564,7 @@
     const q = norm(prompt);
     const online = typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
     const pos = readLivePosition();
-    const liveQth = readLiveQthSummary();
+    const liveQth = readLiveQthSummary(pos);
 
     const result = {
       id: "nx_" + Date.now().toString(36),
@@ -619,6 +645,30 @@
         });
         return result;
       }
+    }
+
+    const isExplicitSentidoOrQth = /\b(onde\s+estou|meu\s+qth|qual\s+(?:o\s+|meu\s+)?sentido|sentido(?:\s+de)?\s+deslocamento|meu\s+rumo|qual\s+direcao|proximo\s+bairro)\b/.test(q) || q === "sentido";
+    if (isExplicitSentidoOrQth && !/\b(?:para|pra)\s+[a-z]{3,}/.test(q)) {
+      result.intent = "live_qth";
+      result.title = "QTH & Sentido de Deslocamento (Offline)";
+      result.providerLabel = "MODO LOCAL";
+      const coordTxt = (typeof pos.lat === "number" && typeof pos.lon === "number")
+        ? (pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5))
+        : "GPS sincronizando";
+      const senseLine = liveQth.courseSummary || liveQth.sentidoVia || "Parado / sem deslocamento ativo";
+      result.confirmed = [
+        "QTH: " + liveQth.street,
+        "Sentido: " + senseLine,
+        liveQth.proxBairro ? ("Prox. bairro: " + liveQth.proxBairro) : ("Area/Rede: " + liveQth.area),
+        "Coords: " + coordTxt
+      ];
+      const spokenSense = liveQth.moving && liveQth.courseSummary
+        ? (" | " + liveQth.courseSummary.replace(/\(\s*0*(\d+)°\s*\)/g, "azimute $1 graus").replace(/\bPROX\./g, "proximo ao bairro"))
+        : (liveQth.proxBairro ? (" | Parado, proximo ao bairro " + liveQth.proxBairro) : "");
+      result.replyText = "QTH atual: " + liveQth.street + spokenSense + " | Area: " + liveQth.area + ".";
+      result.actions.push({ label: "Abrir Mapa", toolId: "gps" });
+      result.actions.push({ label: "Rota Hospital", actionId: "rota_hospital", toolId: "saude" });
+      return result;
     }
 
     if (/viaj|viagem|desloc|ir para|ir pra|rota para|estrada|pedagi|combustiv/.test(q)) {
@@ -816,21 +866,23 @@
       return result;
     }
 
-    // Skill offline: Posicao atual / QTH / Rua / Bairro / Rede GPS local
-    if (/\b(onde\s+estou|meu\s+qth|qual\s+(?:a\s+|o\s+)?(?:rua|bairro|via|local|area|rede|unidade|setor)|localizacao\s+atual|posicao\s+atual|coordenada)\b/.test(q)) {
+    // Skill offline: Posicao atual / QTH / Rua / Bairro / Rede GPS local / Sentido
+    if (/\b(onde\s+estou|meu\s+qth|sentido|rumo|proximo\s+bairro|qual\s+(?:a\s+|o\s+)?(?:rua|bairro|via|local|area|rede|unidade|setor)|localizacao\s+atual|posicao\s+atual|coordenada)\b/.test(q)) {
       result.intent = "live_qth";
       result.title = "QTH & Setor Atual (Offline)";
       result.providerLabel = "MODO LOCAL";
       const coordTxt = (typeof pos.lat === "number" && typeof pos.lon === "number")
         ? (pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5))
         : "GPS sincronizando";
+      const senseLine = liveQth.courseSummary || liveQth.sentidoVia || "Estacionario";
       result.confirmed = [
         "QTH: " + liveQth.street,
+        "Sentido: " + senseLine,
         "Area/Rede: " + liveQth.area,
         "Hospital Ref.: " + liveQth.hospital,
         "Coords: " + coordTxt
       ];
-      result.replyText = "QTH atual: " + liveQth.street + " | Area: " + liveQth.area + " | Hospital mais proximo: " + liveQth.hospital + ".";
+      result.replyText = "QTH atual: " + liveQth.street + (liveQth.courseSummary ? (" | " + liveQth.courseSummary) : "") + " | Area: " + liveQth.area + " | Hospital mais proximo: " + liveQth.hospital + ".";
       result.actions.push({ label: "Abrir Mapa", toolId: "gps" });
       result.actions.push({ label: "Rota Hospital", actionId: "rota_hospital", toolId: "saude" });
       return result;
@@ -896,7 +948,7 @@
     const params = opts || {};
     const prompt = String(rawInput || "").trim();
     const pos = readLivePosition();
-    const liveQth = readLiveQthSummary();
+    const liveQth = readLiveQthSummary(pos);
     const online = typeof global.navigator === "undefined" ? true : global.navigator.onLine !== false;
 
     if (prompt && isShortAckOrGreeting(prompt)) {
