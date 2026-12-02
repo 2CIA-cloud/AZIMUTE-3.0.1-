@@ -2301,7 +2301,7 @@
     const q = normalizeDirectSpeech(rawTranscript);
     if (!q || q.length < 3 || q.length > 72) return false;
     return /^(?:abrir\s+(?:a\s+|o\s+|as?\s+|os?\s+)?|ir\s+para\s+(?:a\s+|o\s+|as?\s+|os?\s+)?|entrar\s+(?:no|na|em)\s+|mostrar\s+(?:a\s+|o\s+|as?\s+|os?\s+)?)?(?:(?:aba\s+)?(?:aph|saude|hospitais))$/.test(q) ||
-      /^(?:abrir|ir\s+para|mostrar)\s+(?:a\s+|o\s+|as?\s+|os?\s+)?(?:(?:aba\s+)?(?:mapa|gps|inicio|home|ferramentas|funcoes|atalhos|unidades|batalhoes|nexo|scanner|drones|rpas|estadios|arenas|ajustes|configuracoes|camera(?:\s*(?:no|do)?\s*aph)?|1a\s*rpm|2a\s*rpm|3a\s*rpm|especializadas|18\s*(?:o\s*)?bpm))$/.test(q) ||
+      /^(?:abrir|ir\s+para|mostrar)\s+(?:a\s+|o\s+|as?\s+|os?\s+)?(?:(?:aba\s+)?(?:mapa|gps|inicio|home|ferramentas|funcoes|atalhos|unidades|batalhoes|nexo|scanner|drones|rpas|estadios|arenas|ajustes|configuracoes|camera(?:\s*(?:no|do)?\s*aph)?|1a\s*rpm|2a\s*rpm|3a\s*rpm|especializadas|(?:1|5|18|34|41|49)\s*(?:o\s*)?bpm))$/.test(q) ||
       /^(?:(?:iniciar|aplicar|ligar|comecar|ativar|tempo|status|encerrar|finalizar|pausar|parar|zerar|resetar)\s+(?:o\s+)?)?torniquete(?:\s+(?:aplicado|iniciado|encerrado|(?:no\s+|na\s+)?(?:braco|perna|msd|mse|mid|mie)\s*(?:direit[oa]|esquerd[oa])?))?$/.test(q) ||
       /^(?:torniquete\s+(?:aplicado|iniciado|encerrado))$/.test(q) ||
       /^(?:m\.?a\.?r\.?c\.?h\.?|march|guiar\s*m\.?a\.?r\.?c\.?h\.?|guiar\s*march|proximo\s*(?:passo|march)|(?:etapa|letra|passo)\s+[march])$/.test(q) ||

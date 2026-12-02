@@ -103,8 +103,11 @@
             // 5º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
             { bpm: "5º BPM", cia: "10ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Conjunto Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Salgado Filho", "Betânia", "Cabana", "Cabana do Pai Tomás", "Estrela do Oriente", "Palmeiras", "Cinquentenário", "Vista Alegre", "Vila Oeste", "Conjunto Pongelupe", "Oeste"] },
             { bpm: "5º BPM", cia: "126ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Estoril", "Buritis", "Buritis A", "Buritis B", "Havaí", "Havai", "Estrela Dalva", "Olhos d'Água", "Olhos d Agua", "Pilar", "Ventosa", "Jardim América A", "Jardim América B"] },
-            // 1º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "1º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Floresta", "Boa Viagem"] },
+            // 1º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
+            { bpm: "1º BPM", cia: "3ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Área Hospitalar", "Area Hospitalar", "Funcionários", "Funcionarios", "Floresta"] },
+            { bpm: "1º BPM", cia: "4ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Savassi", "Boa Viagem", "Lourdes"] },
+            { bpm: "1º BPM", cia: "5ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Barro Preto", "Santo Agostinho", "Assembleia"] },
+            { bpm: "1º BPM", cia: "6ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Hipercentro", "Terminal Rodoviário", "Praça Sete", "Mercado Central"] },
             // 16º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "16º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Santa Tereza", "Horto", "Horto Florestal", "Sagrada Família", "Cidade Nova", "Silveira", "Nova Floresta", "União", "Bairro da Graça", "Colégio Batista", "Renascença", "São Geraldo", "Boa Vista", "Casa Branca", "Santa Inês"] },
             // 34º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
@@ -112,12 +115,14 @@
             { bpm: "34º BPM", cia: "9ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Carlos Prates", "Coração Eucarístico", "Coracao Eucaristico", "Caiçara", "Caiçaras", "Caicara", "Caicaras", "Padre Eustáquio", "Padre Eustaquio", "João Pinheiro", "Joao Pinheiro", "Jardim Montanhês", "Jardim Montanhes", "Praça São Vicente", "Praca Sao Vicente", "Praça Geraldo Torres", "Praca Geraldo Torres", "Três Pontas", "Tres Pontas", "Dom Cabral"] },
             { bpm: "34º BPM", cia: "17ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Santa Terezinha", "Ouro Preto", "Bandeirantes", "Pampulha", "São Luiz", "Sao Luiz", "São Luís", "Sao Luis", "Julita Nogueira Soares", "Conceição do Mato Dentro", "Conceicao do Mato Dentro", "Confisco", "Paquetá", "Paqueta", "Jardim Alvorada", "São Francisco", "Sao Francisco", "Mineirão", "Mineirao", "Parque Ecológico", "Parque Ecologico", "Aeroporto", "Engenho Nogueira", "Braúnas", "Braunas", "Garças", "Garcas", "Trevo"] },
             { bpm: "34º BPM", cia: "21ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Pedreira Prado Lopes", "PPL", "Pedreira Prado Lopes (PPL)", "Ermelinda", "Aparecida", "Lagoinha", "Pinheiros", "Vila dos Pinheiros", "Sumaré", "Sumare", "Sunare", "Santo André", "Santo Andre", "Bonfim", "Bom Jesus", "Pedro II", "Nova Esperança", "Nova Esperanca", "São Cristóvão", "Sao Cristovao", "Indaiá", "Indaia"] },
-            // 41º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "41º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Barreiro", "Barreiro de Baixo", "Barreiro de Cima", "Cardoso", "Diamante", "Milionários", "Lindéia", "Tirol", "Teixeira Dias", "Vila Pinho", "Vale do Jatobá", "Bonsucesso", "Olaria", "Santa Helena"] },
+            // 41º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
+            { bpm: "41º BPM", cia: "11ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Barreiro", "Barreiro de Baixo", "Barreiro de Cima", "Cardoso", "Diamante", "Vila Cemig", "Bairro das Indústrias", "Olaria", "Marieta I", "Bonsucesso", "Araguaia", "Flávio de Oliveira", "Alta Tensão", "Santa Margarida", "Átila de Paiva", "Flávio Marques Lisboa", "Teixeira Dias", "Milionários", "Novo das Indústrias", "Santa Helena", "Miramar"] },
+            { bpm: "41º BPM", cia: "12ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Vila Pinho", "Vale do Jatobá", "Tirol", "Lindéia", "Lindeia", "Independência", "Itaipu", "Vila Batik", "Conjunto Jatobá", "CDI Jatobá", "João Paulo II", "Mangueiras", "Ernesto Nascimento", "Petrópolis", "Santa Cecília", "Jardim do Vale", "Jatobá", "Regina", "Marilândia"] },
             // 13º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "13º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 13º BPM", bairros: ["Planalto", "Guarani", "Tupi", "Aarão Reis", "Floramar", "Heliópolis", "Jaqueline", "Jardim Guanabara", "Providência", "São Bernardo", "Vila Clóris"] },
-            // 49º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "49º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM", bairros: ["Venda Nova", "Céu Azul", "Copacabana", "Jardim dos Comerciários", "Justinópolis", "Letícia", "Mantiqueira", "Piratininga", "Rio Branco", "Santa Mônica", "São João Batista", "Serra Verde"] },
+            // 49º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
+            { bpm: "49º BPM", cia: "14ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM", bairros: ["Venda Nova", "Jardim dos Comerciários", "Jardim Comerciários", "Letícia", "Leticia", "Serra Verde", "Mantiqueira", "Cenáculo", "Cenaculo", "São João Batista", "Rio Branco", "Piratininga"] },
+            { bpm: "49º BPM", cia: "15ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM", bairros: ["Jardim Leblon", "Céu Azul", "Ceu Azul", "Santa Amélia", "Santa Amelia", "Santa Mônica", "Santa Monica", "Enseada das Garças", "Copacabana"] },
             // 18º BPM (Contagem - 2ª RPM)
             { bpm: "18º BPM", cia: "133ª Cia", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Centro", "Sede", "Fonte Grande", "Nossa Senhora do Carmo", "Bernardo Monteiro", "Alvorada", "Camilo Alves", "Santa Helena", "Colonial", "Praia", "Três Barras"] },
             { bpm: "18º BPM", cia: "131ª Cia", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Ressaca", "Laguna", "Cabral", "Arpoador", "São Joaquim", "Candida Ferreira", "Guanabara", "Colorado", "Oitis", "Morada Nova"] },
@@ -1677,13 +1682,19 @@
         function switch18Tab(subId) { switchBattalionTab('18', subId); }
         function switch34Tab(subId) { switchBattalionTab('34', subId); }
         function switch5Tab(subId) { switchBattalionTab('5', subId); }
+        function switch1Tab(subId) { switchBattalionTab('1', subId); }
+        function switch41Tab(subId) { switchBattalionTab('41', subId); }
+        function switch49Tab(subId) { switchBattalionTab('49', subId); }
         window.switch18Tab = switch18Tab;
         window.switch34Tab = switch34Tab;
         window.switch5Tab = switch5Tab;
+        window.switch1Tab = switch1Tab;
+        window.switch41Tab = switch41Tab;
+        window.switch49Tab = switch49Tab;
 
         function openBattalionPlaceholder(name, region, address) {
             const targetNorm = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (targetNorm === '18bpm' || targetNorm === '34bpm' || targetNorm === '5bpm') {
+            if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(targetNorm)) {
                 if (typeof window.showView === 'function') window.showView(targetNorm);
                 return;
             }
@@ -1743,9 +1754,15 @@
         function filter18BpmContent() { filterBattalionContent('18'); }
         function filter34BpmContent() { filterBattalionContent('34'); }
         function filter5BpmContent() { filterBattalionContent('5'); }
+        function filter1BpmContent() { filterBattalionContent('1'); }
+        function filter41BpmContent() { filterBattalionContent('41'); }
+        function filter49BpmContent() { filterBattalionContent('49'); }
         window.filter18BpmContent = filter18BpmContent;
         window.filter34BpmContent = filter34BpmContent;
         window.filter5BpmContent = filter5BpmContent;
+        window.filter1BpmContent = filter1BpmContent;
+        window.filter41BpmContent = filter41BpmContent;
+        window.filter49BpmContent = filter49BpmContent;
 
         function toggleBattalionCiaAccordion(unitNum, ciaKey) {
             const num = String(unitNum || '18');
@@ -1777,6 +1794,9 @@
         window.toggle18CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('18', ciaKey); };
         window.toggle34CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('34', ciaKey); };
         window.toggle5CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('5', ciaKey); };
+        window.toggle1CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('1', ciaKey); };
+        window.toggle41CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('41', ciaKey); };
+        window.toggle49CiaAccordion = function(ciaKey) { toggleBattalionCiaAccordion('49', ciaKey); };
 
         window.toggleDrawerCiaAccordion = function(drawerId) {
             const body = document.getElementById('drawerCiaBody-' + drawerId);
@@ -1889,9 +1909,15 @@
         function clear18Search() { clearBattalionSearch('18'); }
         function clear34Search() { clearBattalionSearch('34'); }
         function clear5Search() { clearBattalionSearch('5'); }
+        function clear1Search() { clearBattalionSearch('1'); }
+        function clear41Search() { clearBattalionSearch('41'); }
+        function clear49Search() { clearBattalionSearch('49'); }
         window.clear18Search = clear18Search;
         window.clear34Search = clear34Search;
         window.clear5Search = clear5Search;
+        window.clear1Search = clear1Search;
+        window.clear41Search = clear41Search;
+        window.clear49Search = clear49Search;
 
 
         let AZIMUTE_DB = null;
@@ -2341,13 +2367,90 @@
                 ]
             },
             {
-                nome: "1º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 1º BPM",
-                endereco_sede: "Praça Floriano Peixoto, s/n - Santa Efigênia, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Central / 1º BPM", setor: "Centro / Savassi / Funcionários / Barro Preto", endereco: "Praça Floriano Peixoto, s/n - Santa Efigênia", telefone: "190", bairros: ["Centro", "Savassi", "Funcionários", "Lourdes", "Barro Preto", "Floresta", "Boa Viagem"], vias: ["Av. Afonso Pena", "Av. Amazonas", "Av. do Contorno", "Av. Cristiano Machado", "Av. Bias Fortes"] }],
-                apoio_abastecimento: [{ nome: "Sede 1º BPM", endereco: "Praça Floriano Peixoto, s/n - Santa Efigênia, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Praca+Floriano+Peixoto+Santa+Efigenia+BH" }],
-                divisas: "5º BPM (Oeste) • 16º BPM (Leste) • 22º BPM (Centro-Sul) • 34º BPM (Noroeste)",
-                saude_delegacias: [{ tipo: "Saúde / Trauma", nome: "Hospital João XXIII", endereco: "Av. Prof. Alfredo Balena, 400 - Santa Efigênia", telefone: "(31) 3239-9200" }, { tipo: "Delegacia / CEFLAN", nome: "CEFLAN Centro / Barreiro", endereco: "Rua Tupis, 149 - Centro, BH", telefone: "197" }],
-                contatos: [{ setor: "COPOM / 1ª RPM", telefone: "190" }]
+                nome: "1º BPM",
+                cidade: "Belo Horizonte",
+                regiao: "1ª RPM • Região Central",
+                rede_radio: "REDE: 1ª RPM / 1º BPM",
+                endereco_sede: "Praça Marechal Floriano Peixoto, s/n - Santa Efigênia, Belo Horizonte - MG • CEP 30150-360",
+                telefone_sou: "(31) 3307-0312 / (31) 3307-0319",
+                companhias: [
+                    {
+                        nome: "1ª Cia Tático Móvel",
+                        setor: "Recobrimento Tático • Área do 1º BPM",
+                        endereco: "Praça Marechal Floriano Peixoto, s/n - Santa Efigênia (Quartel do 1º BPM)",
+                        telefone: "(31) 3307-0317 / (31) 3307-0335",
+                        bairros: ["Hipercentro", "Área Hospitalar", "Toda área do 1º BPM"],
+                        vias: ["Av. do Contorno", "Av. Afonso Pena", "Av. Amazonas"]
+                    },
+                    {
+                        nome: "3ª Cia PM",
+                        setor: "Área Hospitalar / Funcionários / Floresta / Eixo Leste Central",
+                        endereco: "Praça Marechal Floriano Peixoto, s/n - Santa Efigênia (ref. Rua dos Timbiras, 536 - Funcionários)",
+                        telefone: "(31) 3307-0364 / (31) 3222-6962",
+                        bairros: ["Área Hospitalar", "Funcionários", "Floresta", "Santa Efigênia", "Centro (setor leste)"],
+                        vias: ["Av. Brasil", "Av. Francisco Sales", "Av. Carandaí", "Av. Bernardo Monteiro", "Av. Prof. Alfredo Balena"]
+                    },
+                    {
+                        nome: "4ª Cia PM",
+                        setor: "Savassi / Boa Viagem / Lourdes / Circuito Liberdade",
+                        endereco: "Rua da Bahia, 1.201 - Centro, Belo Horizonte - MG",
+                        telefone: "(31) 3214-3451 / (31) 3214-3452 / (31) 3226-6613",
+                        bairros: ["Savassi", "Boa Viagem", "Lourdes", "Centro (setor sul)", "Funcionários (setor oeste/sul)"],
+                        vias: ["Av. Afonso Pena", "Av. Álvares Cabral", "Av. João Pinheiro", "Av. Cristóvão Colombo", "Av. Getúlio Vargas", "Av. Bias Fortes"]
+                    },
+                    {
+                        nome: "5ª Cia PM",
+                        setor: "Barro Preto / Assembleia / Santo Agostinho",
+                        endereco: "Rua dos Guajajaras, 1.353 - Santo Agostinho, Belo Horizonte - MG",
+                        telefone: "(31) 3271-5023 / (31) 3295-6080",
+                        bairros: ["Barro Preto", "Santo Agostinho", "Assembleia", "Lourdes (setor oeste)", "Centro (setor oeste)"],
+                        vias: ["Av. Augusto de Lima", "Av. Barbacena", "Av. Amazonas", "Av. Álvares Cabral", "Av. Olegário Maciel", "Av. do Contorno"]
+                    },
+                    {
+                        nome: "6ª Cia PM",
+                        setor: "Hipercentro / Terminal Rodoviário / Praça Sete / Mercado Central",
+                        endereco: "Rua dos Carijós, 758 - Centro, Belo Horizonte - MG",
+                        telefone: "(31) 3201-8988 / (31) 3271-8166",
+                        bairros: ["Centro", "Hipercentro", "Terminal Rodoviário", "Praça Sete", "Mercado Central"],
+                        vias: ["Av. Afonso Pena", "Av. Amazonas", "Av. Paraná", "Av. Santos Dumont", "Av. Oiapoque", "Av. Tereza Cristina"]
+                    }
+                ],
+                apoio_abastecimento: [
+                    { nome: "1º Batalhão de Bombeiros — Abastecimento", endereco: "Rua Piauí, 1815 - Funcionários, Belo Horizonte - MG • CEP 30150-321", maps_url: "https://www.google.com/maps/search/?api=1&query=Rua+Piaui+1815+Funcionarios+Belo+Horizonte+MG" },
+                    { nome: "BSCs 1º BPM (Área Hospitalar, Savassi, Lourdes, Assembleia, Barro Preto, Rodoviária, Praça Sete, Mercado Central)", endereco: "Pontos estratégicos no perímetro da Av. do Contorno, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Praca+Sete+de+Setembro+Belo+Horizonte+MG" }
+                ],
+                divisas: "5º BPM (Oeste/Sudoeste) • 16º BPM (Nordeste/Leste) • 22º BPM (Sul/Sudeste) • 34º BPM (Noroeste)",
+                saude_delegacias: [
+                    { tipo: "DEPLAN 1 (CEFLAN 1)", nome: "Central de Flagrantes 1", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
+                    { tipo: "DEAM (Plantão 24h)", nome: "Delegacia de Atendimento à Mulher", endereco: "Av. Barbacena, 288 - Barro Preto, BH", telefone: "(31) 3330-5752" },
+                    { tipo: "DOPCAD / CIA-BH", nome: "Adolescente Infrator", endereco: "Av. Afonso Pena, 2.300 - Funcionários, BH", telefone: "(31) 3277-4689" },
+                    { tipo: "Trauma 24h", nome: "Hospital João XXIII (HPS)", endereco: "Av. Prof. Alfredo Balena, 400 - Santa Efigênia", telefone: "(31) 3239-9300" },
+                    { tipo: "Militar 24h", nome: "Hospital da Polícia Militar (HPM)", endereco: "Av. do Contorno, 2.787 - Santa Efigênia", telefone: "(31) 3071-5200" }
+                ],
+                contatos: [
+                    { setor: "1º BPM — Sede / Recepção", telefone: "(31) 3307-0312" },
+                    { setor: "1º BPM — Sede (Linha 2)", telefone: "(31) 3307-0319" },
+                    { setor: "1ª Cia Tático Móvel", telefone: "(31) 3307-0317" },
+                    { setor: "1ª Cia Tático Móvel (Linha 2)", telefone: "(31) 3307-0335" },
+                    { setor: "3ª Cia PM (Área Hospitalar)", telefone: "(31) 3307-0364" },
+                    { setor: "3ª Cia PM (Linha 2)", telefone: "(31) 3222-6962" },
+                    { setor: "4ª Cia PM (Savassi / Lourdes)", telefone: "(31) 3214-3451" },
+                    { setor: "4ª Cia PM (Linha 2)", telefone: "(31) 3214-3452" },
+                    { setor: "4ª Cia PM (Linha 3)", telefone: "(31) 3226-6613" },
+                    { setor: "5ª Cia PM (Barro Preto / Sto. Agostinho)", telefone: "(31) 3271-5023" },
+                    { setor: "5ª Cia PM (Linha 2)", telefone: "(31) 3295-6080" },
+                    { setor: "6ª Cia PM (Hipercentro)", telefone: "(31) 3201-8988" },
+                    { setor: "6ª Cia PM (Linha 2)", telefone: "(31) 3271-8166" },
+                    { setor: "DEPLAN 1 — Central de Flagrantes 1", telefone: "(31) 3429-9300" },
+                    { setor: "DEAM — Plantão 24h", telefone: "(31) 3330-5752" },
+                    { setor: "DOPCAD / CIA-BH", telefone: "(31) 3277-4689" },
+                    { setor: "1º Batalhão de Bombeiros — Abastecimento", telefone: "(31) 3289-8069" },
+                    { setor: "Hospital João XXIII (HPS)", telefone: "(31) 3239-9300" },
+                    { setor: "Hospital da Polícia Militar (HPM)", telefone: "(31) 3071-5200" },
+                    { setor: "Pronto-Socorro Mater Dei Contorno", telefone: "(31) 3339-9000" },
+                    { setor: "Hospital Felício Rocho", telefone: "(31) 3514-7000" },
+                    { setor: "UPA Centro-Sul", telefone: "(31) 3277-7700" }
+                ]
             },
             {
                 nome: "5º BPM",
@@ -2425,13 +2528,74 @@
                 contatos: [{ setor: "COPOM / 16º BPM", telefone: "190" }]
             },
             {
-                nome: "41º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 41º BPM",
-                endereco_sede: "Avenida Afonso Vaz de Melo, 650 - Barreiro, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Barreiro / 41º BPM", setor: "Barreiro / Cardoso / Tirol / Jatobá", endereco: "Av. Afonso Vaz de Melo, 650 - Barreiro", telefone: "190", bairros: ["Barreiro", "Cardoso", "Diamante", "Milionários", "Lindéia", "Tirol", "Teixeira Dias", "Vila Pinho", "Vale do Jatobá", "Bonsucesso", "Olaria", "Santa Helena"], vias: ["Av. Afonso Vaz de Melo", "Av. Olinto Meireles", "Av. Sinfrônio Brochado", "Anel Rodoviário"] }],
-                apoio_abastecimento: [{ nome: "Sede 41º BPM", endereco: "Av. Afonso Vaz de Melo, 650 - Barreiro, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Afonso+Vaz+de+Melo+650+Barreiro+BH" }],
-                divisas: "5º BPM (Oeste) • 22º BPM (Centro-Sul) • 39º BPM (Contagem) • 48º BPM (Ibirité)",
-                saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Barreiro / Hospital Metropolitano", endereco: "Av. Sinfrônio Brochado, 1170 - Barreiro", telefone: "192" }],
-                contatos: [{ setor: "COPOM / 41º BPM", telefone: "190" }]
+                nome: "41º BPM",
+                cidade: "Belo Horizonte",
+                regiao: "1ª RPM • Regional Barreiro",
+                rede_radio: "REDE: 1ª RPM / 41º BPM",
+                endereco_sede: "Avenida Afonso Vaz de Melo, 650 - Barreiro, Belo Horizonte - MG • CEP 30640-070",
+                telefone_sou: "(31) 3307-0870 / (31) 3307-0880 / (31) 3307-0878",
+                companhias: [
+                    {
+                        nome: "11ª Cia PM",
+                        setor: "Teixeira Dias / Diamante / Cardoso / Barreiro / Via do Minério",
+                        endereco: "Rua Joaquim Anacleto da Conceição, 23 - Teixeira Dias, Belo Horizonte - MG",
+                        telefone: "(31) 3036-1254 / (31) 3371-1045",
+                        bairros: ["Cardoso", "Diamante", "Vila Cemig", "Bairro das Indústrias", "Barreiro", "Olaria", "Marieta I", "Bonsucesso", "Araguaia", "Flávio de Oliveira", "Alta Tensão", "Santa Margarida", "Átila de Paiva", "Flávio Marques Lisboa", "Teixeira Dias", "Milionários", "Novo das Indústrias", "Santa Helena", "Miramar"],
+                        vias: ["Av. Afonso Vaz de Melo", "Av. Sinfrônio Brochado", "Av. Visconde de Ibituruna", "Av. Olinto Meireles", "Av. Tereza Cristina", "Av. Waldyr Soeiro Emrich", "Av. Dep. Álvaro Antônio (Via do Minério)", "Av. Joaquim de Oliveira"]
+                    },
+                    {
+                        nome: "12ª Cia PM",
+                        setor: "Vale do Jatobá / Tirol / Lindéia / Petrópolis / Independência",
+                        endereco: "Avenida Senador Levindo Coelho, 2136 - Vale do Jatobá, Belo Horizonte - MG",
+                        telefone: "(31) 3385-5139",
+                        bairros: ["Vila Pinho", "Vale do Jatobá", "Tirol", "Lindéia", "Independência", "Itaipu", "Vila Batik", "Conjunto Jatobá", "CDI Jatobá", "João Paulo II", "Mangueiras", "Ernesto Nascimento", "Petrópolis", "Santa Cecília", "Jardim do Vale", "Jatobá", "Regina", "Marilândia"],
+                        vias: ["Av. Senador Levindo Coelho", "Av. Djalma Vieira Cristo", "Av. Menelick de Carvalho"]
+                    },
+                    {
+                        nome: "96ª Cia Tático Móvel",
+                        setor: "Recobrimento Tático • Eixo Regina e Lindéia",
+                        endereco: "Rua Geraldo Starling, 199 - Regina (ref. Sede Av. Afonso Vaz de Melo, 650 - Barreiro)",
+                        telefone: "(31) 3307-0867 / (31) 3307-0878",
+                        bairros: ["Regina", "Lindéia", "Toda área do 41º BPM"],
+                        vias: ["Av. Afonso Vaz de Melo", "Av. Djalma Vieira Cristo", "Av. Olinto Meireles"]
+                    }
+                ],
+                apoio_abastecimento: [
+                    { nome: "Sede 41º BPM (Abastecimento / Referência)", endereco: "Av. Afonso Vaz de Melo, 650 - Barreiro, Belo Horizonte - MG • CEP 30640-070", maps_url: "https://maps.app.goo.gl/SwdtwB7PK8jaREov6" },
+                    { nome: "BSCs Móveis 41º BPM (Estação Barreiro, Praça Cristo Redentor, Estação Diamante, Via do Minério, Vale do Jatobá, Lindéia)", endereco: "Pontos estratégicos da Regional Barreiro, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Estacao+BHBus+Barreiro+Belo+Horizonte+MG" }
+                ],
+                divisas: "5º BPM (Norte/Nordeste) • 22º BPM (Leste) • 39º BPM (Contagem) • 48º BPM (Ibirité/Brumadinho) • 1ª Cia PM Ind (Nova Lima)",
+                saude_delegacias: [
+                    { tipo: "DEPLAN 3 • Flagrantes", nome: "Delegacia Regional de Polícia Civil — Barreiro", endereco: "Av. Sinfrônio Brochado, 940 - Barreiro, BH", telefone: "(31) 3389-4200" },
+                    { tipo: "Saúde / UPA", nome: "UPA Barreiro / Hospital Metropolitano", endereco: "Av. Sinfrônio Brochado, 1170 - Barreiro", telefone: "192" }
+                ],
+                contatos: [
+                    { setor: "41º BPM — Sede (Linha Principal)", telefone: "(31) 3307-0870" },
+                    { setor: "41º BPM — Sede / P/5 (Linha 2)", telefone: "(31) 3307-0880" },
+                    { setor: "Gabinete do Comandante (GAB CMT)", telefone: "(31) 3307-0851" },
+                    { setor: "PCS — Recepção", telefone: "(31) 3307-0850" },
+                    { setor: "11ª Cia PM (Teixeira Dias)", telefone: "(31) 3036-1254" },
+                    { setor: "11ª Cia PM / SOF", telefone: "(31) 3371-1045" },
+                    { setor: "12ª Cia PM (Vale do Jatobá)", telefone: "(31) 3385-5139" },
+                    { setor: "96ª Cia Tático Móvel", telefone: "(31) 3307-0867" },
+                    { setor: "96ª Cia TM — SOU", telefone: "(31) 3307-0878" },
+                    { setor: "96ª Cia TM — Sala de Audiências", telefone: "(31) 3307-0877" },
+                    { setor: "96ª Cia TM — Guarda da Unidade", telefone: "(31) 3307-0869" },
+                    { setor: "Almoxarifado — Estoque", telefone: "(31) 3307-0858" },
+                    { setor: "EM — Gabinete SCMT", telefone: "(31) 3307-0874" },
+                    { setor: "NJD — Justiça e Disciplina", telefone: "(31) 3307-0883" },
+                    { setor: "NJD — Cartório do 41º BPM", telefone: "(31) 3307-0886" },
+                    { setor: "P/2 — Chefe", telefone: "(31) 3307-0852" },
+                    { setor: "P/2 — Analista", telefone: "(31) 3307-0862" },
+                    { setor: "P/2 — Central de Inteligência", telefone: "(31) 3307-0868" },
+                    { setor: "P/3 — Operações", telefone: "(31) 3307-0864" },
+                    { setor: "P/3 — Geoprocessamento", telefone: "(31) 3307-0881" },
+                    { setor: "SADM — RH Protocolo", telefone: "(31) 3307-0860" },
+                    { setor: "SADM — RH", telefone: "(31) 3307-0861" },
+                    { setor: "SADM — Informática", telefone: "(31) 3307-0876" },
+                    { setor: "SAT", telefone: "(31) 3307-0888" },
+                    { setor: "DEPLAN 3 — Delegacia Regional Barreiro", telefone: "(31) 3389-4200" }
+                ]
             },
             {
                 nome: "13º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 13º BPM",
@@ -2443,13 +2607,71 @@
                 contatos: [{ setor: "COPOM / 13º BPM", telefone: "190" }]
             },
             {
-                nome: "49º BPM", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Capital", rede_radio: "REDE: 1ª RPM / 49º BPM",
-                endereco_sede: "Avenida Érico Veríssimo, 561 - Venda Nova, Belo Horizonte/MG", telefone_sou: "COPOM 190 / 1ª RPM",
-                companhias: [{ nome: "Área Venda Nova / 49º BPM", setor: "Venda Nova / Céu Azul / Justinópolis / Serra Verde", endereco: "Av. Érico Veríssimo, 561 - Venda Nova", telefone: "190", bairros: ["Venda Nova", "Céu Azul", "Copacabana", "Jardim dos Comerciários", "Letícia", "Mantiqueira", "Piratininga", "Rio Branco", "Santa Mônica", "São João Batista", "Serra Verde"], vias: ["Av. Vilarinho", "Av. Padre Pedro Pinto", "Av. Pedro I", "MG-010"] }],
-                apoio_abastecimento: [{ nome: "Sede 49º BPM", endereco: "Av. Érico Veríssimo, 561 - Venda Nova, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Erico+Verissimo+561+Venda+Nova+BH" }],
-                divisas: "13º BPM (Norte) • 34º BPM (Pampulha) • 40º BPM (Ribeirão das Neves) • 36º BPM (Vespasiano)",
-                saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Venda Nova", endereco: "Rua Padre Pedro Pinto, 175 - Venda Nova", telefone: "192" }],
-                contatos: [{ setor: "COPOM / 49º BPM", telefone: "190" }]
+                nome: "49º BPM",
+                cidade: "Belo Horizonte",
+                regiao: "1ª RPM • Venda Nova e Pampulha",
+                rede_radio: "REDE: 1ª RPM / 49º BPM",
+                endereco_sede: "Avenida Érico Veríssimo, 561 - São João Batista (Venda Nova), Belo Horizonte - MG • CEP 31520-000",
+                telefone_sou: "(31) 3408-4867 / (31) 3408-4850 / (31) 3408-4868",
+                companhias: [
+                    {
+                        nome: "14ª Cia PM",
+                        setor: "Venda Nova / Vilarinho / Mantiqueira / Serra Verde",
+                        endereco: "Avenida Vilarinho, 1551 - Venda Nova, Belo Horizonte - MG • CEP 31610-070",
+                        telefone: "(31) 3451-0315",
+                        bairros: ["Venda Nova", "Jardim dos Comerciários", "Letícia", "Serra Verde", "Mantiqueira", "Cenáculo"],
+                        vias: ["Av. Vilarinho", "Rua Padre Pedro Pinto", "Av. Civilização", "Av. Liège", "Av. Elias Antônio Issa", "Rod. Papa João Paulo II (MG-010)"]
+                    },
+                    {
+                        nome: "15ª Cia PM",
+                        setor: "Céu Azul / Enseada das Garças / Santa Terezinha / Copacabana",
+                        endereco: "Rua Maria Regina de Jesus, 759 - Enseada das Garças / Céu Azul, Belo Horizonte - MG • CEP 31545-140",
+                        telefone: "(31) 3494-3061",
+                        bairros: ["Jardim Leblon", "Céu Azul", "Santa Amélia", "Santa Mônica", "Enseada das Garças", "Copacabana"],
+                        vias: ["Av. Portugal", "Rua Radialista Romeu Lazaroti", "Rua Antônio José dos Santos", "Av. Heráclito Mourão de Miranda", "Rua Conceição do Mato Dentro", "Av. Otacílio Negrão de Lima"]
+                    },
+                    {
+                        nome: "228ª Cia Tático Móvel",
+                        setor: "Recobrimento Tático • São João Batista / Santa Mônica / Dom Pedro I",
+                        endereco: "Avenida Érico Veríssimo, 561 - São João Batista, Belo Horizonte - MG • CEP 31520-000",
+                        telefone: "(31) 3451-0315 / (31) 3408-4867",
+                        bairros: ["São João Batista", "Rio Branco", "Toda área do 49º BPM"],
+                        vias: ["Av. Érico Veríssimo", "Av. Dom Pedro I", "Av. Dr. Álvaro Camargos", "Av. João Samaha"]
+                    }
+                ],
+                apoio_abastecimento: [
+                    { nome: "Abastecimento Álcool — 13º BPM", endereco: "Av. Dr. Cristiano Guimarães, 2300 - Planalto, Belo Horizonte - MG", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Doutor+Cristiano+Guimaraes+2300+Planalto+Belo+Horizonte+MG" },
+                    { nome: "Abastecimento Diesel — GER Santa Luzia (3ª RPM)", endereco: "Av. Frimisa, 1335 - Recanto Flamboyant, Santa Luzia - MG • CEP 33045-205", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Frimisa+1335+Recanto+Flamboyant+Santa+Luzia+MG" }
+                ],
+                divisas: "13º BPM (Sudeste/Leste) • 34º BPM (Sul) • 18º BPM (Contagem) • 40º BPM (Ribeirão das Neves) • 36º BPM (Vespasiano) • 35º BPM (Santa Luzia)",
+                saude_delegacias: [
+                    { tipo: "DEPLAN / Plantão 24h", nome: "3ª Delegacia Regional de Polícia Civil de Venda Nova (Nova Sede)", endereco: "Av. Expedicionário Benvindo Belém de Lima, 104 - São Luiz (Pampulha), BH • CEP 31310-040", telefone: "197" },
+                    { tipo: "Distrital (8h30-18h30)", nome: "3ª Delegacia de Polícia Civil (Pampulha / Venda Nova)", endereco: "Av. Otacílio Negrão de Lima, 640 - São Luiz, BH", telefone: "(31) 3257-7128" },
+                    { tipo: "Distrital (8h-18h)", nome: "4ª Delegacia de Polícia Civil de Venda Nova", endereco: "Av. Joaquim Clemente, 478 - Floramar, BH", telefone: "(31) 3257-7116" },
+                    { tipo: "Saúde / UPA", nome: "UPA Venda Nova", endereco: "Rua Padre Pedro Pinto, 175 - Venda Nova, BH", telefone: "192" }
+                ],
+                contatos: [
+                    { setor: "49º BPM — Sede / P/5", telefone: "(31) 3408-4867" },
+                    { setor: "PABX do 49º BPM", telefone: "(31) 3408-4850" },
+                    { setor: "Gabinete — Comandante", telefone: "(31) 3408-4851" },
+                    { setor: "Gabinete — Subcomandante", telefone: "(31) 3408-4857" },
+                    { setor: "14ª Cia PM / 228ª Cia TM / AISP 9 / Cartório", telefone: "(31) 3451-0315" },
+                    { setor: "15ª Cia PM (Céu Azul)", telefone: "(31) 3494-3061" },
+                    { setor: "NJD — Justiça e Disciplina", telefone: "(31) 3408-4863" },
+                    { setor: "P/2 — Chefe", telefone: "(31) 3408-4861" },
+                    { setor: "P/2 — Inteligência", telefone: "(31) 3408-4852" },
+                    { setor: "P/2 — Plantão", telefone: "(31) 3408-4860" },
+                    { setor: "P/3 — Operações", telefone: "(31) 3408-4874" },
+                    { setor: "SADM — AET", telefone: "(31) 3408-4865" },
+                    { setor: "SADM — Logística", telefone: "(31) 3408-4858" },
+                    { setor: "SADM — Administração", telefone: "(31) 3408-4873" },
+                    { setor: "SADM — Fax", telefone: "(31) 3408-4866" },
+                    { setor: "SAT", telefone: "(31) 3408-4862" },
+                    { setor: "Secretaria", telefone: "(31) 3408-4872" },
+                    { setor: "SOU — Videomonitoramento", telefone: "(31) 3408-4868" },
+                    { setor: "3ª Delegacia de Polícia Civil (Pampulha)", telefone: "(31) 3257-7128" },
+                    { setor: "4ª Delegacia de Polícia Civil de Venda Nova", telefone: "(31) 3257-7116" }
+                ]
             },
             {
                 nome: "BPRTRAN", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Especializada Trânsito", rede_radio: "REDE: 1ª RPM / BPRTRAN",
@@ -2480,7 +2702,8 @@
                 localStorage.removeItem('azimute_unified_units_cache_v1');
                 localStorage.removeItem('azimute_unified_units_cache_v2');
                 localStorage.removeItem('azimute_unified_units_cache_v3');
-                const cached = localStorage.getItem('azimute_unified_units_cache_v4');
+                localStorage.removeItem('azimute_unified_units_cache_v4');
+                const cached = localStorage.getItem('azimute_unified_units_cache_v5');
                 if (cached) {
                     const arr = JSON.parse(cached);
                     if (Array.isArray(arr)) arr.forEach(u => mergedUnits.set(u.nome.toLowerCase(), u));
@@ -2537,7 +2760,7 @@
                 updateOfflineProximityData(azimuteLastGeoLat, azimuteLastGeoLon, null);
             }
             try {
-                localStorage.setItem('azimute_unified_units_cache_v4', JSON.stringify(finalList));
+                localStorage.setItem('azimute_unified_units_cache_v5', JSON.stringify(finalList));
             } catch (e) {}
         }
 
@@ -2573,7 +2796,7 @@
         const originalOpenPlaceholder = window.openBattalionPlaceholder;
         window.openBattalionPlaceholder = async function(unitName, city, address) {
             const directNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (directNorm === '18bpm' || directNorm === '34bpm' || directNorm === '5bpm') {
+            if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(directNorm)) {
                 if (typeof window.showView === 'function') window.showView(directNorm);
                 return;
             }

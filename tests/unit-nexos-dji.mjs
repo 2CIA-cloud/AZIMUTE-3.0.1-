@@ -2475,7 +2475,7 @@ const rows5Count = (contatos5Section.match(/<tr\b/g) || []).length;
 assert(rows5Count >= 20, `5bpm contatos must have header + 20 unique rows, got ${rows5Count}`);
 
 const swContent5 = fs.readFileSync(path.join(wwwDir, 'sw.js'), 'utf8');
-assert(swContent5.includes('azimute-app-shell-v7.39') && swContent5.includes('./data/views/5bpm-view.html'), 'sw.js must precache 5bpm-view.html on v7.39');
+assert(/azimute-app-shell-v7\.(39|[4-9]\d)/.test(swContent5) && swContent5.includes('./data/views/5bpm-view.html'), 'sw.js must precache 5bpm-view.html on v7.39+');
 const rpm1Html5 = fs.readFileSync(path.join(wwwDir, 'data/views/rpm1-view.html'), 'utf8');
 assert(rpm1Html5.includes("data-rpm1-bpm=\"5º BPM\"") && rpm1Html5.includes("showView('5bpm')"), 'rpm1-view must route 5o BPM card to showView(5bpm)');
 const html18Bpm5 = fs.readFileSync(path.join(wwwDir, 'data/views/18bpm-view.html'), 'utf8');
@@ -2533,6 +2533,45 @@ assert(/id="boxAtalhosSafetyBody"[^>]*class="hidden/.test(atalhosHtml5) && /id="
 const aphHtml5 = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-view.html'), 'utf8');
 assert(/id="aphProntuarioBody"[^>]*class="hidden/.test(aphHtml5) && /id="aphTacticalAssistBody"[^>]*class="hidden/.test(aphHtml5), 'APH main boxes must start closed');
 
+// ==================== 17. 1o, 41o E 49o BPM STANDARDIZATION ====================
+const batchSpecs = [
+  { num: '1', name: '1º BPM', ciaCount: 5, cias: ['ciaBody-1-tm', 'ciaBody-1-3', 'ciaBody-1-4', 'ciaBody-1-5', 'ciaBody-1-6'], minRows: 22, bairro: 'Savassi', expCia: '4ª Cia' },
+  { num: '41', name: '41º BPM', ciaCount: 3, cias: ['ciaBody-41-11', 'ciaBody-41-12', 'ciaBody-41-96tm'], minRows: 25, bairro: 'Teixeira Dias', expCia: '11ª Cia' },
+  { num: '49', name: '49º BPM', ciaCount: 3, cias: ['ciaBody-49-14', 'ciaBody-49-15', 'ciaBody-49-228tm'], minRows: 20, bairro: 'Mantiqueira', expCia: '14ª Cia' }
+];
+assert(swContent5.includes('azimute-app-shell-v7.40'), 'sw.js must bump cache to v7.40 for 1/41/49 BPM');
+for (const sp of batchSpecs) {
+  const vf = `${sp.num}bpm-view.html`;
+  const h = fs.readFileSync(path.join(wwwDir, 'data/views', vf), 'utf8');
+  ['cias', 'apoio', 'divisas', 'orgaos', 'contatos', 'rascunho'].forEach(t => {
+    assert(h.includes(`id="tab-${sp.num}-${t}"`), `${vf} must expose tab-${sp.num}-${t}`);
+  });
+  sp.cias.forEach(cid => {
+    assert(new RegExp(`id="${cid}"[^>]*class="[^"]*\\bhidden\\b`).test(h), `${vf} ${cid} must start collapsed`);
+  });
+  assert(!/[\u{1F300}-\u{1FAFF}]/u.test(h), `${vf} must contain zero emojis`);
+  ['Aberto ·', 'Fechado ·', 'Rich media', 'Você gostaria'].forEach(n => {
+    assert(!h.includes(n), `${vf} must not contain PDF clutter "${n}"`);
+  });
+  assert(swContent5.includes(`./data/views/${vf}`), `sw.js must precache ${vf}`);
+  assert(idxHtml5.includes(`id="view-${sp.num}bpm"`), `index.html must include #view-${sp.num}bpm`);
+  assert(rpm1Html5.includes(`data-rpm1-bpm="${sp.name}"`) && rpm1Html5.includes(`showView('${sp.num}bpm')`), `rpm1-view must link ${sp.name}`);
+  assert(pcSidebar5.includes(`showView('${sp.num}bpm')`), `pc-sidebar must link ${sp.name}`);
+  const dbU = tuDb.all.find(u => u.nome === sp.name);
+  assert(dbU && dbU.isSummaryOnly === false && dbU.companhias.length === sp.ciaCount, `AZIMUTE_DB ${sp.name} must have ${sp.ciaCount} companhias and isSummaryOnly=false`);
+  const dupT = dbU.contatos.reduce((m, c) => {
+    const k = String(c.telefone || '').trim();
+    if (k) m[k] = (m[k] || 0) + 1;
+    return m;
+  }, {});
+  assert(Object.values(dupT).every(v => v === 1), `${sp.name} AZIMUTE_DB contatos must have zero duplicates`);
+  const jur = tuSandbox.resolveTerritorialJurisdiction(sp.bairro, 'Belo Horizonte');
+  assert.strictEqual(jur.battalion, sp.name);
+  assert.strictEqual(jur.cia, sp.expCia);
+  const orch = await sandbox.AzNexoOrchestrator.interpretAndExecute(`abrir ${sp.num} bpm`, { silent: true });
+  assert(orch.intent === 'ui_nav' && (orch.confirmed || []).some(c => String(c).includes(`${sp.num}bpm`)), `NEXO must route "abrir ${sp.num} bpm"`);
+}
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2563,5 +2602,6 @@ console.log(JSON.stringify({
   auditoriaCampoAndImeiUnit: 'PASS',
   bpm34StandardizationUnit: 'PASS',
   bpm5StandardizationAndUiUnit: 'PASS',
+  bpm1_41_49StandardizationUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

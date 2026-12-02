@@ -1883,7 +1883,7 @@ try {
     document.querySelector('#view-regioes [onclick*="rpm1"]')?.click();
     await new Promise(r => setTimeout(r, 120));
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('rpm1');
-    const b1Btn = document.querySelector('#view-rpm1 [data-rpm1-bpm="1º BPM"]');
+    const b1Btn = document.querySelector('#view-rpm1 [data-rpm1-bpm="22º BPM"]');
     if (b1Btn) b1Btn.click();
     await new Promise(r => setTimeout(r, 160));
     const sk1Title = document.getElementById('skeletonTitle')?.textContent || '';
@@ -1893,7 +1893,7 @@ try {
     window.showView('nexo');
     await new Promise(r => setTimeout(r, 40));
     const nexoInpW = document.getElementById('nexoCentralPromptInput')?.getBoundingClientRect()?.width || 0;
-    const unitsAndNexoOk = rpmAcessarRange === 1 && sk1Title.includes('1º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
+    const unitsAndNexoOk = rpmAcessarRange === 1 && sk1Title.includes('22º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
 
     // Verify ORBE button removed from map, '+' config button replaces gear, Scroll-down button works cleanly & zero bottom control overlap
     window.showView('gps');
@@ -2559,6 +2559,40 @@ try {
       bpm5OverflowOk
     );
 
+    // Verifica 1o, 41o e 49o BPM E2E (6 abas, Cias fechadas, busca, voz e overflow)
+    let bpmBatchOk = true;
+    for (const [num, ciaKey, searchTerm, showCard, hideCard] of [
+      ['1', '1-4', 'Savassi', '1-4', '1-6'],
+      ['41', '41-11', 'Tirol', '41-12', '41-11'],
+      ['49', '49-14', 'Mantiqueira', '49-14', '49-15']
+    ]) {
+      window.showView(num + 'bpm');
+      if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule(num + 'bpm');
+      await new Promise(r => setTimeout(r, 40));
+      const vw = document.getElementById('view-' + num + 'bpm');
+      const body = document.getElementById('ciaBody-' + ciaKey);
+      const closed0 = Boolean(body?.classList.contains('hidden'));
+      window['toggle' + num + 'CiaAccordion']?.(ciaKey);
+      const opened1 = Boolean(body && !body.classList.contains('hidden'));
+      window['toggle' + num + 'CiaAccordion']?.(ciaKey);
+      const inp = document.getElementById('internalSearch' + num);
+      let sOk = false;
+      if (inp) {
+        inp.value = searchTerm;
+        window['filter' + num + 'BpmContent']?.();
+        sOk = Boolean(
+          !document.querySelector('[data-cia-card="' + showCard + '"]')?.classList.contains('hidden') &&
+          document.querySelector('[data-cia-card="' + hideCard + '"]')?.classList.contains('hidden')
+        );
+        window['clear' + num + 'Search']?.();
+      }
+      const nRes = await window.AzNexoOrchestrator?.interpretAndExecute?.('abrir ' + num + ' bpm', { silent: true });
+      const ovOk = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      if (!(vw && !vw.classList.contains('hidden') && vw.querySelectorAll('button[id^="tab-' + num + '-"]').length === 6 && closed0 && opened1 && sOk && nRes?.intent === 'ui_nav' && ovOk)) {
+        bpmBatchOk = false;
+      }
+    }
+
     const atalhosCardsOk = Boolean(
       document.getElementById('atalhosSafetyModuleCard') &&
       document.getElementById('atalhosAccountModuleCard') &&
@@ -2567,7 +2601,8 @@ try {
       safetyBtnHeightOk &&
       aphClosedDefaultOk &&
       ajustesUiOk &&
-      bpm5E2eOk
+      bpm5E2eOk &&
+      bpmBatchOk
     );
     window.toggleApoioCategoryBox?.('abordagem');
     const luhnCheckUi = window.AzPhotoNumbers?.syncQuickImeiUi?.('490154203237518');

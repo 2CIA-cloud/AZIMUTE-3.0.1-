@@ -1,0 +1,720 @@
+<!-- CABECALHO DO 49º BPM NO PADRAO VISUAL E ESTRUTURAL DO 18º BPM, 34º BPM E 5º BPM -->
+            <div class="space-y-2 border-b border-pmmg-border pb-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <h2 class="text-xl sm:text-2xl font-military text-pmmg-khaki uppercase leading-none">49º BATALHÃO DE POLÍCIA MILITAR (49º BPM)</h2>
+                            <span class="bg-pmmg-khakiBadge text-pmmg-khaki text-xs px-2.5 py-0.5 rounded font-bold font-mono border border-pmmg-khaki/40">REDE: 1ª RPM / 49º BPM</span>
+                        </div>
+                        <p class="text-xs text-gray-400 flex items-center gap-1 flex-wrap">
+                            1ª RPM (Venda Nova e parte da Pampulha • BH) • Sede: Av. Érico Veríssimo, 561 - São João Batista (Venda Nova), Belo Horizonte/MG • CEP 31520-000
+                            <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+561+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline font-semibold inline-flex items-center gap-0.5 ml-1">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Abrir no Maps
+                            </a>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- CAMPO DE PESQUISA INTERNA DO 49º BPM E CIAS -->
+                <div id="internal49SearchBoxWrapper" class="relative pt-1">
+                    <div class="bg-[#161616] p-2.5 rounded-xl border border-[#C5A869] flex flex-col sm:flex-row items-center justify-between gap-2">
+                        <div class="relative flex-1 w-full">
+                            <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
+                            <input
+                                type="text"
+                                id="internalSearch49"
+                                placeholder="Buscar rua, bairro, cia ou ramal do 49º BPM..."
+                                class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-lg border border-pmmg-border text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-khaki font-mono"
+                                onkeyup="debouncedFilter49AndSync(this.value);"
+                            >
+                            <button type="button" id="clear49SearchBtn" onclick="clear49Search(); clearUnitsLocalSearch('internalSearch49', 'internal49GlobalDropdown');" class="hidden w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <div id="internal49Stats" class="text-xs text-pmmg-khaki font-medium hidden shrink-0">
+                            <span id="internal49StatsText">0 resultados</span>
+                        </div>
+                    </div>
+                    <div id="internal49GlobalDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-[#C5A869] rounded-xl shadow-2xl max-h-[60vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                </div>
+            </div>
+
+            <!-- TECLAS NAVEGAVEIS DO 49º BPM (MESMO PADRAO DO 18º, 34º E 5º BPM) -->
+            <div class="bg-pmmg-card/90 border border-pmmg-border rounded-xl p-2 overflow-x-auto">
+                <div class="subtabs-bar flex items-center gap-2 text-xs min-w-max">
+                    <button type="button" onclick="switch49Tab('cias')" id="tab-49-cias" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold flex items-center gap-1.5">
+                        <i data-lucide="shield" class="w-4 h-4 shrink-0"></i> <span>Companhias (CIAs)</span>
+                    </button>
+                    <button type="button" onclick="switch49Tab('apoio')" id="tab-49-apoio" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="fuel" class="w-4 h-4 shrink-0"></i> <span>Apoio &amp; BSCs</span>
+                    </button>
+                    <button type="button" onclick="switch49Tab('divisas')" id="tab-49-divisas" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="map" class="w-4 h-4 shrink-0"></i> <span>Divisas &amp; Corredores</span>
+                    </button>
+                    <button type="button" onclick="switch49Tab('orgaos')" id="tab-49-orgaos" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i> <span>Delegacias &amp; Saúde</span>
+                    </button>
+                    <button type="button" onclick="switch49Tab('contatos')" id="tab-49-contatos" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="book-user" class="w-4 h-4 shrink-0"></i> <span>Contatos / Ramais</span>
+                    </button>
+                    <button type="button" onclick="switch49Tab('rascunho')" id="tab-49-rascunho" class="nav-49-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
+                        <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i> <span>Bloco de Notas</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 1: COMPANHIAS ================= -->
+            <div id="sub49-cias" class="sub49-content space-y-4">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div class="bg-pmmg-card p-3.5 rounded-xl tactical-border flex justify-between items-start shadow-md gap-2">
+                        <div class="min-w-0">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/40 uppercase">Sede / P/5 • 49º BPM</span>
+                            <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none mt-1">TEL 49º BPM</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">Av. Érico Veríssimo, 561 - São João Batista • PABX: (31) 3408-4850</p>
+                            <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                                <span class="text-base sm:text-lg font-mono text-white font-bold">(31) 3408-4867</span>
+                                <button type="button" onclick="copyToClipboard('(31) 3408-4867')" class="text-gray-400 hover:text-pmmg-khaki" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="tel:03134084867" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar TEL 49º BPM"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                            <button type="button" onclick="copyToClipboard('(31) 3408-4867')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                            <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+561+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Google Maps"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                        </div>
+                    </div>
+
+                    <div class="bg-pmmg-card p-3.5 rounded-xl tactical-border flex justify-between items-start shadow-md gap-2">
+                        <div class="min-w-0">
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/40 uppercase">Recobrimento Tático • 49º BPM</span>
+                            <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none mt-1">228ª CIA TM</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">Sede do 49º BPM • Telefone compartilhado com a 14ª Cia PM / AISP 9</p>
+                            <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                                <span class="text-base sm:text-lg font-mono text-white font-bold">(31) 3451-0315</span>
+                                <button type="button" onclick="copyToClipboard('(31) 3451-0315')" class="text-gray-400 hover:text-pmmg-khaki" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="tel:03134510315" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border" title="Ligar 228ª CIA TM"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                            <button type="button" onclick="copyToClipboard('(31) 3451-0315')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Copiar Telefone"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                            <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+561+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border" title="Google Maps"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GRADE DE COMPANHIAS (ACORDEOES FECHADOS POR PADRAO) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                    <!-- 14ª CIA PM -->
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="49-14">
+                        <div onclick="toggle49CiaAccordion('49-14')" id="ciaHdr-49-14" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
+                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">14ª CIA PM</h4>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Venda Nova • Vilarinho • Mantiqueira • Serra Verde</p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03134510315" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 14ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3451-0315')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Vilarinho+1551+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle49CiaAccordion('49-14')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-49-14" class="w-4 h-4 transition-transform duration-200"></i></button>
+                            </div>
+                        </div>
+                        <div id="ciaBody-49-14" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
+                            <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede:</strong> Av. Vilarinho, 1551 - Venda Nova, Belo Horizonte - MG • CEP 31610-070</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
+                                <span class="font-mono text-xs text-white font-bold">14ª Cia PM / AISP 9: (31) 3451-0315</span>
+                                <span class="flex items-center gap-1.5"><a href="tel:03134510315" class="text-[10px] text-pmmg-khaki underline font-bold">Ligar</a></span>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block mb-1.5">Bairros Cobertos (Toque p/ Maps):</span>
+                                <div class="flex flex-wrap gap-1 text-[11px] font-medium">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Venda Nova</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Jardim+dos+Comerciarios+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Jardim dos Comerciários</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Leticia+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Letícia</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Serra+Verde+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Serra Verde</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Mantiqueira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Mantiqueira</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Cenaculo+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Cenáculo</a>
+                                </div>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block mb-1.5">Pontos de Referência (Toque p/ Maps):</span>
+                                <div class="flex flex-wrap gap-1 text-[11px] font-medium">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Padre+Pedro+Pinto+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Centro Comercial de Venda Nova</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Estacao+Vilarinho+Shopping+Estacao+BH+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Estação Vilarinho / Shopping Estação BH</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Elias+Antonio+Issa+Mantiqueira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Eixo Mantiqueira / Serra Verde</a>
+                                </div>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-gold block mb-1.5">Corredores / Vias Principais:</span>
+                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Av+Vilarinho+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Vilarinho</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Padre+Pedro+Pinto+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Rua Padre Pedro Pinto</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Civilizacao+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Civilização</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Liege+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Liège</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Elias+Antonio+Issa+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Elias Antônio Issa</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rodovia+Papa+Joao+Paulo+II+MG+010+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Rod. Papa João Paulo II (MG-010)</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 15ª CIA PM -->
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="49-15">
+                        <div onclick="toggle49CiaAccordion('49-15')" id="ciaHdr-49-15" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
+                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">15ª CIA PM</h4>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Céu Azul • Enseada das Garças • Santa Terezinha • Copacabana</p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03134943061" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 15ª CIA PM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3494-3061')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Maria+Regina+de+Jesus+759+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle49CiaAccordion('49-15')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-49-15" class="w-4 h-4 transition-transform duration-200"></i></button>
+                            </div>
+                        </div>
+                        <div id="ciaBody-49-15" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
+                            <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede:</strong> Rua Maria Regina de Jesus, 759 - Enseada das Garças / Céu Azul, Belo Horizonte - MG • CEP 31545-140</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
+                                <span class="font-mono text-xs text-white font-bold">15ª Cia PM: (31) 3494-3061</span>
+                                <span class="flex items-center gap-1.5"><a href="tel:03134943061" class="text-[10px] text-pmmg-khaki underline font-bold">Ligar</a></span>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block mb-1.5">Bairros Cobertos (Toque p/ Maps):</span>
+                                <div class="flex flex-wrap gap-1 text-[11px] font-medium">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Jardim+Leblon+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Jardim Leblon</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Céu Azul</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Santa+Amelia+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Santa Amélia</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Santa+Monica+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Santa Mônica</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Enseada+das+Garcas+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Enseada das Garças</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Copacabana+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Copacabana</a>
+                                    <button type="button" onclick="toggleCiaMoreBairros('49-15')" id="btnMoreBairros-49-15" class="px-2 py-0.5 rounded bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-gold/40 text-[10px] font-bold hover:bg-pmmg-khaki hover:text-pmmg-black transition-colors cursor-pointer">Ver mais (1)</button>
+                                </div>
+                                <div id="moreBairros-49-15" class="hidden flex-wrap gap-1 text-[11px] font-medium mt-1.5 pt-1.5 border-t border-pmmg-border/50">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Santa+Terezinha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Santa Terezinha (divisa 34º BPM)</a>
+                                </div>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block mb-1.5">Pontos de Referência (Toque p/ Maps):</span>
+                                <div class="flex flex-wrap gap-1 text-[11px] font-medium">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Radialista+Romeu+Lazaroti+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Centro Comercial do Céu Azul</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Conceicao+do+Mato+Dentro+Santa+Terezinha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Centro Comercial do Santa Terezinha</a>
+                                </div>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-gold block mb-1.5">Corredores / Vias Principais:</span>
+                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Portugal+Copacabana+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Portugal (trecho Norte / Copacabana)</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Radialista+Romeu+Lazaroti+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Rua Radialista Romeu Lazaroti</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Antonio+Jose+dos+Santos+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Rua Antônio José dos Santos</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Heraclito+Mourao+de+Miranda+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Heráclito Mourão de Miranda (trecho Norte)</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Conceicao+do+Mato+Dentro+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Rua Conceição do Mato Dentro</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Otacilio+Negrao+de+Lima+Enseada+das+Garcas+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Otacílio Negrão de Lima (Enseada das Garças)</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 228ª CIA TÁTICO MÓVEL / SEDE -->
+                    <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="49-228tm">
+                        <div onclick="toggle49CiaAccordion('49-228tm')" id="ciaHdr-49-228tm" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                            <div class="min-w-0">
+                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-gold uppercase leading-none">228ª CIA TÁTICO MÓVEL / SEDE</h4>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Recobrimento Tático • Eixo São João Batista, Santa Mônica e Dom Pedro I</p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                <a href="tel:03134510315" class="p-2 bg-pmmg-dark text-pmmg-gold border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 228ª CIA TÁTICO MÓVEL / SEDE"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3451-0315')" class="p-2 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Copiar Telefone"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+561+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Abrir Mapa"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></a>
+                                <button type="button" onclick="toggle49CiaAccordion('49-228tm')" class="px-2 py-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoCia-49-228tm" class="w-4 h-4 transition-transform duration-200"></i></button>
+                            </div>
+                        </div>
+                        <div id="ciaBody-49-228tm" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
+                            <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede:</strong> Av. Érico Veríssimo, 561 - São João Batista (Venda Nova), Belo Horizonte - MG • CEP 31520-000</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
+                                <span class="font-mono text-xs text-white font-bold">228ª Cia TM: (31) 3451-0315</span>
+                                <span class="flex items-center gap-1.5"><span class="text-[10px] text-gray-400">compartilhado com 14ª Cia</span><a href="tel:03134510315" class="text-[10px] text-pmmg-khaki underline font-bold">Ligar</a></span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
+                                <span class="font-mono text-xs text-white font-bold">Sede / P/5: (31) 3408-4867</span>
+                                <span class="flex items-center gap-1.5"><a href="tel:03134084867" class="text-[10px] text-pmmg-khaki underline font-bold">Ligar</a></span>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki block mb-1.5">Eixo da Sede (Toque p/ Maps):</span>
+                                <div class="flex flex-wrap gap-1 text-[11px] font-medium">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">São João Batista</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Bairro+Rio+Branco+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-khaki hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border transition-colors">Rio Branco</a>
+                                </div>
+                            </div>
+                            <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[10px] font-bold uppercase text-pmmg-gold block mb-1.5">Corredores / Vias Principais:</span>
+                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono">
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Érico Veríssimo</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Dom+Pedro+I+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Dom Pedro I (trecho Venda Nova)</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Doutor+Alvaro+Camargos+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Dr. Álvaro Camargos</a>
+                                    <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Joao+Samaha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. João Samaha</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 2: ABASTECIMENTO & BASES COMUNITARIAS (BSC) ================= -->
+            <div id="sub49-apoio" class="sub49-content hidden space-y-6">
+
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="fuel" class="text-pmmg-gold w-5 h-5"></i>
+                            <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Abastecimento</h3>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                    <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/30">Álcool • 13º BPM</span>
+                            <h4 class="text-lg font-bold text-white mt-1">Abastecimento de álcool no 13º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-0.5">Av. Dr. Cristiano Guimarães, 2300 - Planalto, Belo Horizonte - MG</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Doutor+Cristiano+Guimaraes+2300+Planalto+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 rounded-lg text-xs font-extrabold uppercase flex items-center gap-1.5 shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Ver no Maps</span></a>
+                        </div>
+                    </div>
+                    <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/30">Diesel • GER Santa Luzia</span>
+                            <h4 class="text-lg font-bold text-white mt-1">Abastecimento de diesel no GER (3ª Região PM)</h4>
+                            <p class="text-xs text-gray-300 mt-0.5">Av. Frimisa, 1335 - Recanto Flamboyant, Santa Luzia - MG • CEP 33045-205</p>
+                            <p class="text-[11px] text-gray-400 mt-0.5">Mesmo endereço da sede da 3ª Região da PMMG (GER vinculado à 3ª Companhia Independente).</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Frimisa+1335+Recanto+Flamboyant+Santa+Luzia+MG" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 rounded-lg text-xs font-extrabold uppercase flex items-center gap-1.5 shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Ver no Maps</span></a>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="shield-check" class="text-pmmg-khaki w-5 h-5"></i>
+                            <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Bases de Segurança Comunitária (BSC)</h3>
+                        </div>
+                        <span class="text-[11px] font-mono text-gray-400">Emergências: 190</span>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mb-3">As viaturas tipo van das BSCs operam diariamente nos pontos de referência abaixo (perfil oficial do 49º BPM). O posicionamento pode sofrer remanejamento temporário durante operações especiais.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
+                            <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
+                                <span class="font-bold text-sm text-pmmg-khaki">BSC • 14ª Cia PM</span>
+                                <span class="text-[10px] bg-pmmg-dark text-pmmg-gold px-2 py-0.5 rounded border border-pmmg-gold/30 uppercase">BSC Móvel</span>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border flex items-center justify-between gap-2">
+                                <div>
+                                    <strong class="text-white text-xs block">Centro Comercial de Venda Nova</strong>
+                                    <p class="text-[11px] text-gray-400">Rua Padre Pedro Pinto (imediações da Praça do Santuário de Santo Antônio / corredor bancário)</p>
+                                </div>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Padre+Pedro+Pinto+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-card text-pmmg-khaki border border-pmmg-border rounded hover:bg-pmmg-border flex items-center gap-1 text-xs font-bold shrink-0"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa</a>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border flex items-center justify-between gap-2">
+                                <div>
+                                    <strong class="text-white text-xs block">Estação Vilarinho / Shopping Estação BH</strong>
+                                    <p class="text-[11px] text-gray-400">Av. Vilarinho (entrada da estação de integração, cruzamento com Av. Cristiano Machado)</p>
+                                </div>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Estacao+Vilarinho+Shopping+Estacao+BH+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-card text-pmmg-khaki border border-pmmg-border rounded hover:bg-pmmg-border flex items-center gap-1 text-xs font-bold shrink-0"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa</a>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border flex items-center justify-between gap-2">
+                                <div>
+                                    <strong class="text-white text-xs block">Eixo Mantiqueira / Serra Verde</strong>
+                                    <p class="text-[11px] text-gray-400">Av. Elias Antônio Issa (região comercial central do bairro Mantiqueira)</p>
+                                </div>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Elias+Antonio+Issa+Mantiqueira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-card text-pmmg-khaki border border-pmmg-border rounded hover:bg-pmmg-border flex items-center gap-1 text-xs font-bold shrink-0"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa</a>
+                            </div>
+                        </div>
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
+                            <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
+                                <span class="font-bold text-sm text-pmmg-khaki">BSC • 15ª Cia PM</span>
+                                <span class="text-[10px] bg-pmmg-dark text-pmmg-gold px-2 py-0.5 rounded border border-pmmg-gold/30 uppercase">BSC Móvel</span>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border flex items-center justify-between gap-2">
+                                <div>
+                                    <strong class="text-white text-xs block">Centro Comercial do Céu Azul</strong>
+                                    <p class="text-[11px] text-gray-400">Rua Radialista Romeu Lazaroti (próximo à Av. Portugal)</p>
+                                </div>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Radialista+Romeu+Lazaroti+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-card text-pmmg-khaki border border-pmmg-border rounded hover:bg-pmmg-border flex items-center gap-1 text-xs font-bold shrink-0"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa</a>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border flex items-center justify-between gap-2">
+                                <div>
+                                    <strong class="text-white text-xs block">Centro Comercial do Santa Terezinha</strong>
+                                    <p class="text-[11px] text-gray-400">Rua Conceição do Mato Dentro / região comercial principal do bairro</p>
+                                </div>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Conceicao+do+Mato+Dentro+Santa+Terezinha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-card text-pmmg-khaki border border-pmmg-border rounded hover:bg-pmmg-border flex items-center gap-1 text-xs font-bold shrink-0"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Mapa</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 3: DIVISAS TERRITORIAIS & CORREDORES ================= -->
+            <div id="sub49-divisas" class="sub49-content hidden space-y-6">
+
+                <div>
+                    <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
+                        <i data-lucide="git-branch" class="text-pmmg-khaki w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">6 Batalhões Vizinhos (Divisa Direta com o 49º BPM)</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div onclick="openBattalionPlaceholder('13º BPM', 'Belo Horizonte', 'Avenida Doutor Cristiano Guimarães, 2300 - Planalto')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Sudeste e Leste • 1ª RPM (BH)</span>
+                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">13º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Rio Branco, Santa Mônica, Copacabana, Minas Caixa, Serra Verde e Canaã (49º BPM) com Santa Amélia, Itapoã, Planalto, Juliana e Jaqueline (13º BPM). Sede: Avenida Doutor Cristiano Guimarães, 2300 - Planalto.</p>
+                            <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 13º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+
+                        <div onclick="showView('34bpm')" class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-pmmg-gold font-bold uppercase block">Divisa Sul • 1ª RPM (BH)</span>
+                            <h4 class="text-2xl font-military text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">34º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Santa Terezinha, Céu Azul e Enseada das Garças (49º BPM) com Trevo, Garças, Braúnas e Bandeirantes (34º BPM). Sede: Av. Américo Vespúcio, 2391 - Caiçaras.</p>
+                            <span class="text-[11px] text-pmmg-gold underline font-bold mt-3 inline-flex items-center gap-1">Abrir 34º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+
+                        <div onclick="showView('18bpm')" class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-pmmg-gold font-bold uppercase block">Divisa Sudoeste • Contagem • 2ª RPM</span>
+                            <h4 class="text-2xl font-military text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">18º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Santa Terezinha e Céu Azul (49º BPM) com Nacional e Xangri-lá em Contagem. Sede: Rua do Registro, 1655 - Petrolândia, Contagem.</p>
+                            <span class="text-[11px] text-pmmg-gold underline font-bold mt-3 inline-flex items-center gap-1">Abrir 18º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+
+                        <div onclick="openBattalionPlaceholder('40º BPM', 'Ribeirão das Neves', 'Rodovia LMG-806, km 07 - Fazenda Lages, Ribeirão das Neves')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Oeste e Noroeste • Ribeirão das Neves • 2ª RPM</span>
+                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">40º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Extensa fronteira com Justinópolis: Céu Azul, Jardim dos Comerciários, Mantiqueira, Lagoinha e Nova York (49º BPM). Sede: Rodovia LMG-806, km 07 - Fazenda Lages, Ribeirão das Neves.</p>
+                            <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 40º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+
+                        <div onclick="openBattalionPlaceholder('36º BPM', 'Vespasiano', 'Rua São Paulo, 295 - Célvia, Vespasiano')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Norte • Vespasiano • 3ª RPM</span>
+                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">36º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Extremo norte de Venda Nova (Nova York, Parque São Pedro, Serra Verde e Cidade Administrativa) com Nova Pampulha, Morro Alto e Célvia em Vespasiano. Sede: Rua São Paulo, 295 - Célvia, Vespasiano.</p>
+                            <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 36º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+
+                        <div onclick="openBattalionPlaceholder('35º BPM', 'Santa Luzia', 'Avenida Frimisa, 1335 - Fazenda Carreira Comprida, Santa Luzia')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Nordeste • Santa Luzia • 3ª RPM</span>
+                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">35º BPM</h4>
+                            <p class="text-xs text-gray-300 mt-1">Cidade Administrativa / Serra Verde e Parque São Pedro (49º BPM) com o distrito de São Benedito e o bairro Palmital em Santa Luzia. Sede: Avenida Frimisa, 1335 - Fazenda Carreira Comprida, Santa Luzia.</p>
+                            <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 35º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-3 leading-snug">Dois batalhões na capital (1ª RPM) e quatro na Região Metropolitana (2ª e 3ª RPM).</p>
+                </div>
+
+                <div>
+                    <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
+                        <i data-lucide="route" class="text-pmmg-gold w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Principais Corredores Divididos por Eixo</h3>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
+                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Central de Venda Nova e Vilarinho (14ª Cia)</h4>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Vilarinho</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Vilarinho+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Principal arterial e de integração (Estação Vilarinho / Shopping Estação BH), até a divisa com Ribeirão das Neves.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Rua Padre Pedro Pinto</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Padre+Pedro+Pinto+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Maior corredor comercial, bancário e de serviços de Venda Nova, do centro histórico a Mantiqueira e à divisa municipal.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Civilização e Av. Liège</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Civilizacao+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Ligação entre Vilarinho, Parque São Pedro e a divisa com Santa Luzia e Vespasiano.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Elias Antônio Issa</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Elias+Antonio+Issa+Mantiqueira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Principal via comercial e de acesso ao bairro Mantiqueira.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Rod. Papa João Paulo II (MG-010)</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Rodovia+Papa+Joao+Paulo+II+MG+010+Serra+Verde+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Trânsito rápido no limite leste do batalhão, no entorno da Cidade Administrativa / Serra Verde.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
+                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo São João Batista, Santa Mônica e Dom Pedro I (Sede)</h4>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Érico Veríssimo</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Erico+Verissimo+Sao+Joao+Batista+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Atravessa São João Batista, Santa Mônica e Rio Branco; abriga a sede do 49º BPM.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Dom Pedro I (Venda Nova / São João Batista)</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Dom+Pedro+I+Venda+Nova+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Corredor exclusivo do MOVE entre a Pampulha e a Estação Vilarinho.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Dr. Álvaro Camargos</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Doutor+Alvaro+Camargos+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Via comercial que corta São João Batista e Santa Mônica.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. João Samaha</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Joao+Samaha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Ligação entre São João Batista, Copacabana e Jardim Leblon.</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
+                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Céu Azul, Santa Terezinha e Pampulha Norte (15ª Cia)</h4>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Portugal (trecho Norte / Copacabana)</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Portugal+Copacabana+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Entra na área do batalhão por Copacabana e Santa Amélia.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Rua Radialista Romeu Lazaroti e Rua Antônio José dos Santos</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Radialista+Romeu+Lazaroti+Ceu+Azul+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Corredores comerciais e de transporte coletivo do Céu Azul.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Heráclito Mourão de Miranda e Rua Conceição do Mato Dentro</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Heraclito+Mourao+de+Miranda+Santa+Terezinha+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Acesso e comércio de Santa Terezinha, na divisa com a área do 34º BPM.</p>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
+                                <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Otacílio Negrão de Lima (Enseada das Garças / Braúnas)</strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Otacilio+Negrao+de+Lima+Enseada+das+Garcas+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
+                                <p class="text-[11px] text-gray-400">Margeia o norte da Lagoa da Pampulha; sede da 15ª Cia PM.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 4: DELEGACIAS & SAUDE ================= -->
+            <div id="sub49-orgaos" class="sub49-content hidden space-y-6">
+
+                <div>
+                    <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
+                        <i data-lucide="landmark" class="text-pmmg-gold w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Polícia Civil (3ª Regional Venda Nova / Delegacias de Apoio)</h3>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 md:col-span-2 flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/40">DEPLAN / CEFLAN • Plantão 24h</span>
+                                <h4 class="text-base font-bold text-white mt-1">3ª Delegacia Regional de Polícia Civil de Venda Nova (Nova Sede)</h4>
+                                <p class="text-xs text-gray-300 mt-0.5">Av. Expedicionário Benvindo Belém de Lima, 104 - São Luiz (Pampulha), Belo Horizonte - MG • CEP 31310-040</p>
+                                <p class="text-[11px] text-gray-400 mt-1">Substituiu o antigo endereço da Av. Portugal, 2170. Plantão 24h para flagrantes e ocorrências urgentes; atendimento administrativo em horário comercial.</p>
+                            </div>
+                            <div class="flex flex-col gap-1.5 shrink-0">
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Expedicionario+Benvindo+Belem+de+Lima+104+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark border border-pmmg-border text-pmmg-khaki rounded hover:bg-pmmg-border" title="Maps"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/40">Horário comercial • 8h30 às 18h30</span>
+                                <h4 class="text-base font-bold text-white mt-1">3ª Delegacia de Polícia Civil (Pampulha / Venda Nova)</h4>
+                                <p class="text-xs text-gray-300 mt-0.5">Av. Otacílio Negrão de Lima, 640 - São Luiz, Belo Horizonte - MG • CEP 31270-802</p>
+                                <p class="text-sm text-pmmg-khaki font-mono font-bold mt-1">(31) 3257-7128</p>
+                                <p class="text-[11px] text-gray-400 mt-1">Segunda a sexta. Inquéritos, oitivas e procedimentos investigativos da orla e entorno.</p>
+                            </div>
+                            <div class="flex flex-col gap-1.5 shrink-0">
+                                <a href="tel:03132577128" class="p-2 bg-pmmg-khaki text-pmmg-black rounded font-bold" title="Ligar"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3257-7128')" class="p-2 bg-pmmg-dark border border-pmmg-border text-gray-300 rounded" title="Copiar"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Otacilio+Negrao+de+Lima+640+Sao+Luiz+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark border border-pmmg-border text-pmmg-khaki rounded hover:bg-pmmg-border" title="Maps"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/40">Horário comercial • 8h às 18h</span>
+                                <h4 class="text-base font-bold text-white mt-1">4ª Delegacia de Polícia Civil de Venda Nova</h4>
+                                <p class="text-xs text-gray-300 mt-0.5">Av. Joaquim Clemente, 478 - Floramar, Belo Horizonte - MG • CEP 31840-340</p>
+                                <p class="text-sm text-pmmg-khaki font-mono font-bold mt-1">(31) 3257-7116</p>
+                                <p class="text-[11px] text-gray-400 mt-1">Segunda a sexta. Ocorrências investigativas e administrativas do eixo Floramar, Planalto e Venda Nova.</p>
+                            </div>
+                            <div class="flex flex-col gap-1.5 shrink-0">
+                                <a href="tel:03132577116" class="p-2 bg-pmmg-khaki text-pmmg-black rounded font-bold" title="Ligar"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <button type="button" onclick="copyToClipboard('(31) 3257-7116')" class="p-2 bg-pmmg-dark border border-pmmg-border text-gray-300 rounded" title="Copiar"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=Avenida+Joaquim+Clemente+478+Floramar+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark border border-pmmg-border text-pmmg-khaki rounded hover:bg-pmmg-border" title="Maps"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-3 leading-snug">Para registros simples (perda de documentos, furtos sem violência, acidentes sem vítimas), o boletim pode ser feito pela Delegacia Virtual de Minas Gerais.</p>
+                </div>
+
+                <div>
+                    <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
+                        <i data-lucide="heart-pulse" class="text-pmmg-khaki w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Saúde &amp; Pronto-Atendimento (Venda Nova)</h3>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded">UPA 24H</span>
+                                <h4 class="text-base font-bold text-white mt-1">UPA Venda Nova</h4>
+                                <p class="text-xs text-gray-400">Rua Padre Pedro Pinto, 175 - Venda Nova</p>
+                                <p class="text-xs text-pmmg-khaki font-mono font-bold mt-0.5">192</p>
+                            </div>
+                            <div class="flex gap-1.5 shrink-0">
+                                <a href="tel:192" class="p-2 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded hover:bg-pmmg-border" title="Ligar"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                                <a href="https://www.google.com/maps/search/?api=1&amp;query=UPA+Venda+Nova+Rua+Padre+Pedro+Pinto+175+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="p-2 bg-pmmg-dark border border-pmmg-border text-pmmg-khaki rounded" title="Mapa"><i data-lucide="map-pin" class="w-4 h-4"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 5: CONTATOS E RAMAIS (SEM DUPLICIDADES) ================= -->
+            <div id="sub49-contatos" class="sub49-content hidden space-y-4">
+                <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="book-user" class="text-pmmg-khaki w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Contatos &amp; Ramais Úteis do 49º BPM</h3>
+                    </div>
+                    <span class="text-[11px] font-mono text-gray-400">20 ramais únicos conferidos</span>
+                </div>
+
+                <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-pmmg-dark border-b border-pmmg-border text-gray-400 uppercase text-[10px]">
+                                    <th class="p-3">Setor / Companhia</th>
+                                    <th class="p-3">Telefone</th>
+                                    <th class="p-3 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-pmmg-border font-mono">
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">49º BPM — Sede / P/5</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4867</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084867" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4867')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">PABX do 49º BPM</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4850</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084850" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4850')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">Gabinete — Comandante do 49º BPM</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4851</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084851" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4851')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">Gabinete — Subcomandante</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4857</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084857" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4857')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">14ª Cia PM / 228ª Cia TM / AISP 9 / Cartório (compartilhado)</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3451-0315</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134510315" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3451-0315')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">15ª Cia PM (Céu Azul)</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3494-3061</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134943061" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3494-3061')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">NJD — Justiça e Disciplina</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4863</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084863" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4863')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">P/2 — Chefe</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4861</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084861" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4861')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">P/2 — Inteligência</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4852</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084852" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4852')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">P/2 — Plantão</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4860</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084860" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4860')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">P/3 — Operações</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4874</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084874" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4874')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SADM — AET</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4865</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084865" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4865')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SADM — Logística</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4858</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084858" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4858')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SADM — Administração</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4873</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084873" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4873')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SADM — Fax</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4866</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084866" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4866')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SAT</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4862</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084862" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4862')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">Secretaria</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4872</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084872" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4872')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">SOU — Videomonitoramento</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3408-4868</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03134084868" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3408-4868')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">3ª Delegacia de Polícia Civil (Pampulha)</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3257-7128</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03132577128" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3257-7128')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                                <tr class="hover:bg-pmmg-dark/50">
+                                    <td class="p-3 text-white font-sans font-semibold">4ª Delegacia de Polícia Civil de Venda Nova</td>
+                                    <td class="p-3 text-pmmg-khaki font-bold">(31) 3257-7116</td>
+                                    <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03132577116" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 3257-7116')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= SUB-SECAO 6: BLOCO DE NOTAS DO 49º BPM ================= -->
+            <div id="sub49-rascunho" class="sub49-content hidden space-y-4">
+                <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-text" class="text-pmmg-khaki w-5 h-5"></i>
+                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Rascunho Rápido (49º BPM)</h3>
+                    </div>
+                    <span class="text-xs text-gray-400">Salvo no dispositivo</span>
+                </div>
+
+                <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-3">
+                    <textarea
+                        id="notepad49"
+                        rows="8"
+                        placeholder="Anote aqui placas de veículos, nomes de envolvidos, QTH ou dados de ocorrência na área do 49º BPM..."
+                        class="w-full p-3 bg-[#161616] border border-pmmg-border rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-pmmg-khaki font-mono"
+                        oninput="save49NotepadContent()"
+                    ></textarea>
+
+                    <div class="flex justify-between items-center text-xs">
+                        <span id="saveStatus49" class="text-gray-400 italic">Nenhuma anotação.</span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copy49NotepadContent()" class="px-3 py-1.5 bg-pmmg-khaki text-pmmg-black font-bold rounded hover:bg-pmmg-khakiHover flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>Copiar
+                            </button>
+                            <button type="button" onclick="clear49NotepadContent()" class="px-3 py-1.5 bg-pmmg-khakiBadge text-pmmg-khaki border border-pmmg-khaki/40 rounded hover:bg-red-900/50 flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>Limpar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
