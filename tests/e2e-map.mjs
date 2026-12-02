@@ -1405,16 +1405,24 @@ try {
     const fsContainerRect = document.getElementById('mainContainer')?.getBoundingClientRect();
     const hdrFsBeforeRect = hdrContrastRect;
     const hdrFsActiveRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 40));
+    const nexoTopRect = document.querySelector('#view-nexo > div')?.getBoundingClientRect();
     window.showView('regioes');
     await new Promise(r => setTimeout(r, 60));
-    const fsExitBtnRect = document.getElementById('azGlobalFsExitBtn')?.getBoundingClientRect();
+    const regRect = document.getElementById('view-regioes')?.getBoundingClientRect();
+    const fsExitBtnEl = document.getElementById('azGlobalFsExitBtn');
+    const fsExitHidden = !fsExitBtnEl || getComputedStyle(fsExitBtnEl).display === 'none';
+    const regPadRight = parseFloat(getComputedStyle(document.getElementById('mainContainer')).paddingRight || '0');
     await window.AzFullscreenManager?.exit?.();
     const fullscreenUnifiedOk = Boolean(
       fsActiveHome &&
       fsContainerRect && fsContainerRect.width >= window.innerWidth - 8 &&
       hdrFsBeforeRect && hdrFsBeforeRect.width >= 44 && hdrFsBeforeRect.height >= 44 &&
       hdrFsActiveRect && hdrFsActiveRect.width >= 44 && hdrFsActiveRect.height >= 44 &&
-      fsExitBtnRect && fsExitBtnRect.width >= 44 && fsExitBtnRect.height >= 44 &&
+      fsExitHidden && regPadRight < 40 &&
+      nexoTopRect && nexoTopRect.top <= 24 &&
+      regRect && regRect.top <= 24 &&
       !document.body.classList.contains('is-fullscreen')
     );
 
@@ -1480,8 +1488,53 @@ try {
       document.getElementById('btnContrast-tactical_gray') &&
       !document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb') &&
-      perfToggleLiveOk
+      perfToggleLiveOk &&
+      (document.getElementById('azAjustesTopLockQthBtn')?.getBoundingClientRect()?.height || 0) >= 44
     );
+
+    // Verify Unidades: 2a RPM Acessar single-line + 1a RPM opens battalions & closed company accordions + NEXO prompt width
+    window.showView('regioes');
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('regioes');
+    await new Promise(r => setTimeout(r, 60));
+    const rpm2AcessarSpan = Array.from(document.querySelectorAll('#view-regioes span')).find(s => /^Acessar/i.test((s.textContent || '').trim()));
+    const rpmAcessarRange = rpm2AcessarSpan ? (() => { const r = document.createRange(); r.selectNodeContents(rpm2AcessarSpan.firstChild || rpm2AcessarSpan); return r.getClientRects().length; })() : 99;
+    document.querySelector('#view-regioes [onclick*="rpm1"]')?.click();
+    await new Promise(r => setTimeout(r, 120));
+    if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('rpm1');
+    const b1Btn = document.querySelector('#view-rpm1 [data-rpm1-bpm="1º BPM"]');
+    if (b1Btn) b1Btn.click();
+    await new Promise(r => setTimeout(r, 160));
+    const sk1Title = document.getElementById('skeletonTitle')?.textContent || '';
+    const skCiaClosed = Boolean(document.getElementById('drawerCiaBody-drawer_0')?.classList.contains('hidden'));
+    window.toggleDrawerCiaAccordion?.('drawer_0');
+    const skCiaOpened = Boolean(!document.getElementById('drawerCiaBody-drawer_0')?.classList.contains('hidden'));
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 40));
+    const nexoInpW = document.getElementById('nexoCentralPromptInput')?.getBoundingClientRect()?.width || 0;
+    const unitsAndNexoOk = rpmAcessarRange === 1 && sk1Title.includes('1º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
+
+    // Verify Map ORBE modal button & zero bottom control overlap
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 120));
+    document.getElementById('azHudOrbeBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const orbeOpenOk = Boolean(document.getElementById('azOrbeHudModal')?.classList.contains('is-open'));
+    document.getElementById('azOrbeModalCloseBtn')?.click();
+    const drawerBtnR = document.getElementById('azGeoDrawerToggle')?.getBoundingClientRect();
+    const orbBtnR = (document.getElementById('azNexoOrbBtn') || document.getElementById('azNexoCopilotWidget'))?.getBoundingClientRect();
+    const centerFabR = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
+    const rectsDisjoint = (a, b) => !a || !b || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+    const toBox = (r) => r ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } : null;
+    const mapHudNoOverlapDiag = {
+      orbeOpenOk,
+      drawerBtnR: toBox(drawerBtnR),
+      orbBtnR: toBox(orbBtnR),
+      centerFabR: toBox(centerFabR),
+      d_o: rectsDisjoint(drawerBtnR, orbBtnR),
+      d_c: rectsDisjoint(drawerBtnR, centerFabR),
+      o_c: rectsDisjoint(orbBtnR, centerFabR)
+    };
+    const mapHudNoOverlapOk = orbeOpenOk && mapHudNoOverlapDiag.d_o && mapHudNoOverlapDiag.d_c && mapHudNoOverlapDiag.o_c;
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
@@ -1513,6 +1566,9 @@ try {
       playerBridgeOk,
       playerBridgeDiag,
       ajustesContrastControlsOk,
+      unitsAndNexoOk,
+      mapHudNoOverlapOk,
+      mapHudNoOverlapDiag,
       allViewsSweepOk,
       viewSweepAnomalies
     };
@@ -1528,6 +1584,8 @@ try {
     portraitCheck.expandedBlueFabOk &&
     portraitCheck.playerBridgeOk &&
     portraitCheck.ajustesContrastControlsOk &&
+    portraitCheck.unitsAndNexoOk &&
+    portraitCheck.mapHudNoOverlapOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );
@@ -1628,7 +1686,8 @@ try {
     await new Promise(r => setTimeout(r, 80));
     const mainC = document.getElementById('mainContainer');
     const mainPadRight = mainC ? parseFloat(getComputedStyle(mainC).paddingRight || '0') : 0;
-    const landFsExitClearOk = mainPadRight >= 60;
+    const landExitEl = document.getElementById('azGlobalFsExitBtn');
+    const landFsExitClearOk = mainPadRight < 40 && (!landExitEl || getComputedStyle(landExitEl).display === 'none');
     await window.AzFullscreenManager?.exit?.();
 
     return {

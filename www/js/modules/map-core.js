@@ -264,15 +264,15 @@ function initAzimuteGeo() {
     zoom: 13,
     bearing: 0,
     pitch: 0,
-    maxPitch: 65,
+    maxPitch: 58,
     antialias: false,
     fadeDuration: 0,
     refreshExpiredTiles: false,
     collectResourceTiming: false,
     renderWorldCopies: false,
-    cancelPendingTileRequestsWhileZooming: isMobileGpu,
-    maxTileCacheSize: isNativeApk ? 180 : (isMobileGpu ? 220 : 450),
-    maxTileCacheZoomLevels: isMobileGpu ? 4 : 6,
+    cancelPendingTileRequestsWhileZooming: false,
+    maxTileCacheSize: isNativeApk ? 520 : (isMobileGpu ? 520 : 720),
+    maxTileCacheZoomLevels: 6,
     preserveDrawingBuffer: false,
     trackResize: true,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
@@ -372,7 +372,7 @@ function initAzimuteGeo() {
     tiltBadge.addEventListener("click", (e) => {
       e.stopPropagation();
       const satOn = Boolean(getTacState().satMode);
-      const target3dPitch = isAdaptiveEcoActive(satOn) ? 48 : 56;
+      const target3dPitch = isAdaptiveEcoActive(satOn) ? 46 : 52;
       const nextPitch = map.getPitch() >= 20 ? 0 : target3dPitch;
       userTouchPauseUntil = Date.now() + 1200;
       if (nextPitch >= 20) {
@@ -387,6 +387,76 @@ function initAzimuteGeo() {
   }
   map.on("pitch", syncTiltBadgeUi);
   map.on("pitchend", syncTiltBadgeUi);
+
+  // Pré-carregamento direcional de tiles à frente da câmera / deslocamento (reduz tela branca ao avançar)
+  const _azPrefetchedTiles = new Set();
+  let _azLastPrefetchMs = 0;
+  let _azPrefetchTimer = 0;
+  function getActiveVectorTileTemplates() {
+    const out = [];
+    try {
+      const caches = map.style && map.style.sourceCaches;
+      if (caches) {
+        Object.keys(caches).forEach((k) => {
+          const sc = caches[k];
+          const src = sc && (sc._source || sc.getSource?.());
+          if (src && Array.isArray(src.tiles) && src.tiles.length && !/pmtiles/i.test(String(src.tiles[0]))) {
+            out.push(String(src.tiles[0]));
+          }
+        });
+      }
+    } catch (_) {}
+    return out;
+  }
+  function latLngToSlippy(lat, lng, z) {
+    const n = Math.pow(2, z);
+    const x = Math.floor(((lng + 180) / 360) * n);
+    const latRad = (lat * Math.PI) / 180;
+    const y = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+    return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)), z };
+  }
+  function prefetchForwardTiles() {
+    if (document.hidden || (navigator && navigator.onLine === false)) return;
+    if (!isNativeApk && /^http:\/\/127\.0\.0\.1:/i.test(window.location.href || "")) return;
+    if (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps") return;
+    if (!isStyleReady(map)) return;
+    const now = Date.now();
+    if (now - _azLastPrefetchMs < 1600) return;
+    const tpls = getActiveVectorTileTemplates();
+    if (!tpls.length) return;
+    _azLastPrefetchMs = now;
+    const c = map.getCenter();
+    const z = Math.min(15, Math.max(12, Math.floor(map.getZoom())));
+    const brgDeg = Number.isFinite(map.getBearing()) ? map.getBearing() : stableHeading;
+    const brgRad = ((brgDeg || 0) * Math.PI) / 180;
+    const stepMeters = (map.getPitch() >= 20 || lastSpeed >= 4) ? 580 : 340;
+    const dLat = (Math.cos(brgRad) * stepMeters) / 111320;
+    const dLng = (Math.sin(brgRad) * stepMeters) / (111320 * Math.max(0.25, Math.cos((c.lat * Math.PI) / 180)));
+    const ahead = latLngToSlippy(c.lat + dLat, c.lng + dLng, z);
+    const candidates = [
+      ahead,
+      { x: ahead.x + (Math.sin(brgRad) >= 0 ? 1 : -1), y: ahead.y, z },
+      { x: Math.floor(ahead.x / 2), y: Math.floor(ahead.y / 2), z: Math.max(10, z - 1) }
+    ];
+    let queued = 0;
+    for (let i = 0; i < candidates.length && queued < 3; i++) {
+      const tk = candidates[i];
+      const key = `${tk.z}/${tk.x}/${tk.y}`;
+      if (_azPrefetchedTiles.has(key)) continue;
+      if (_azPrefetchedTiles.size > 420) _azPrefetchedTiles.clear();
+      _azPrefetchedTiles.add(key);
+      const url = tpls[0].replace("{z}", tk.z).replace("{x}", tk.x).replace("{y}", tk.y);
+      if (!/^https?:\/\//i.test(url) || /127\.0\.0\.1|localhost/i.test(url)) continue;
+      queued++;
+      try { fetch(url, { mode: "cors" }).catch(() => {}); } catch (_) {}
+    }
+  }
+  function scheduleForwardTilePrefetch() {
+    if (_azPrefetchTimer) clearTimeout(_azPrefetchTimer);
+    _azPrefetchTimer = setTimeout(prefetchForwardTiles, 240);
+  }
+  map.on("moveend", scheduleForwardTilePrefetch);
+  map.on("idle", scheduleForwardTilePrefetch);
 
   function safeMapResize() {
     if (!mapEl || mapEl.clientWidth <= 0 || mapEl.clientHeight <= 0) return;
@@ -2115,26 +2185,57 @@ function initAzimuteGeo() {
       </div>
     `;
 
-    const hudStreetEl = document.getElementById("hudCurrentStreet");
-    if (hudStreetEl) {
-      const innerCard = hudStreetEl.closest(".rounded-xl");
-      if (innerCard) {
-        const btnGrid = innerCard.querySelector(".grid");
-        if (btnGrid) {
-          innerCard.insertBefore(card, btnGrid);
-        } else {
-          innerCard.appendChild(card);
+    const orbeSlot = document.getElementById("azOrbeHudSlot");
+    if (orbeSlot) {
+      orbeSlot.appendChild(card);
+    } else {
+      const hudStreetEl = document.getElementById("hudCurrentStreet");
+      if (hudStreetEl) {
+        const innerCard = hudStreetEl.closest(".rounded-xl");
+        if (innerCard) {
+          const btnGrid = innerCard.querySelector(".grid");
+          if (btnGrid) innerCard.insertBefore(card, btnGrid);
+          else innerCard.appendChild(card);
         }
-        bindOrbeRecenterButton();
-        drawOrbeVectorAndRing();
-        return;
+      } else {
+        const geoModule = document.getElementById("az-geo-module");
+        if (geoModule && geoModule.parentElement) geoModule.parentElement.insertBefore(card, geoModule);
       }
     }
 
-    const geoModule = document.getElementById("az-geo-module");
-    if (geoModule && geoModule.parentElement) {
-      geoModule.parentElement.insertBefore(card, geoModule);
+    const orbeBtn = document.getElementById("azHudOrbeBtn");
+    const orbeModal = document.getElementById("azOrbeHudModal");
+    const orbeCloseBtn = document.getElementById("azOrbeModalCloseBtn");
+    window.azOpenOrbeModal = function (forceState) {
+      if (!orbeModal) return false;
+      const next = typeof forceState === "boolean" ? forceState : !orbeModal.classList.contains("is-open");
+      orbeModal.classList.toggle("is-open", next);
+      if (orbeBtn) orbeBtn.classList.toggle("is-active", next);
+      if (next) {
+        const k9Pop = document.getElementById("azK9Popover");
+        if (k9Pop) k9Pop.classList.remove("is-open");
+        if (layersBox) layersBox.classList.remove("is-open");
+        try { requestCompassPermissionIfNeeded(); } catch (_) {}
+        if (lastPos) try { fetchNearbyStreets(lastPos[0], lastPos[1], true); } catch (_) {}
+        drawOrbeVectorAndRing();
+      }
+      return next;
+    };
+    if (orbeBtn && !orbeBtn._azBound) {
+      orbeBtn._azBound = true;
+      orbeBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        window.azOpenOrbeModal();
+      });
     }
+    if (orbeCloseBtn && !orbeCloseBtn._azBound) {
+      orbeCloseBtn._azBound = true;
+      orbeCloseBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        window.azOpenOrbeModal(false);
+      });
+    }
+
     bindOrbeRecenterButton();
     drawOrbeVectorAndRing();
   }

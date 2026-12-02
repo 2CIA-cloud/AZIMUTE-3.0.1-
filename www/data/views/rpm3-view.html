@@ -1,7 +1,7 @@
 <div class="space-y-2">
                 <div id="rpm3SearchBoxWrapper" class="relative">
                     <i data-lucide="search" class="absolute left-3 top-2.5 w-3.5 h-3.5 text-pmmg-khaki pointer-events-none"></i>
-                    <input type="text" id="rpm3SearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full pl-8 pr-7 py-2 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-pmmg-khaki/60 focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')">
+                    <input type="text" id="rpm3SearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia ou BPM..." class="w-full min-h-[44px] pl-9 pr-12 py-2 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-pmmg-khaki/60 text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'rpm3SearchDropdown')">
                     <button type="button" onclick="clearUnitsLocalSearch('rpm3SearchInput', 'rpm3SearchDropdown')" class="absolute right-2.5 top-2 text-gray-400 hover:text-pmmg-khaki p-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                     <div id="rpm3SearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-pmmg-khaki/70 rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
                 </div>

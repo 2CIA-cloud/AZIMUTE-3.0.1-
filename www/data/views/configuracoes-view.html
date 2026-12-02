@@ -5,6 +5,15 @@
 
             <div id="configuracoesMainContainer" class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
 
+                <!-- ACESSO DIRETO NO TOPO: TELA BLOQUEADA & QTH AO VIVO -->
+                <div id="azAjustesLockQthTopCard" class="bg-[#0D0D0D] rounded-xl border border-[#C5A869] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="min-w-0 flex-1">
+                        <strong class="text-white text-xs sm:text-sm font-bold block">Notificacao na Tela Bloqueada (QTH ao Vivo)</strong>
+                        <span class="text-[11px] text-gray-300 block mt-0.5">Configure a notificacao fixa com QTH/Batalhao e bloqueio de alertas externos na tela bloqueada.</span>
+                    </div>
+                    <button type="button" id="azAjustesTopLockQthBtn" onclick="window.azOpenLockScreenQthConfig && window.azOpenLockScreenQthConfig()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Tela Bloqueada</button>
+                </div>
+
                 <!-- BLOCO 1: NAVEGACAO, HOSPITAL ALVO & EMERGENCIA (SACUDIR 3X) -->
                 <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
                     <button type="button" onclick="toggleAjustesSectionBox('nav_emergencia')" id="btnToggleAjustesSec-nav_emergencia" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">

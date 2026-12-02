@@ -82,6 +82,12 @@
                 if (viewId === 'estadios') {
                     if (typeof window.azLoadDroneNotes === 'function') window.azLoadDroneNotes();
                     if (typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
+                } else if (viewId === 'regioes') {
+                    if (typeof window.azimuteLoadViewModule === 'function') {
+                        ['rpm1', 'rpm2', 'rpm3', 'especializadas', 'skeleton'].forEach(v => {
+                            window.azimuteLoadViewModule(v).catch(() => {});
+                        });
+                    }
                 } else if (viewId === '18bpm') {
                     if (document.getElementById('notepad18') && typeof loadNotepadContent === 'function') loadNotepadContent();
                     if (typeof switch18Tab === 'function') switch18Tab('cias');
@@ -2973,6 +2979,11 @@
             window.applyAzimuteUiSettings();
             const s = getAzimuteUiSettings();
             window.setLayoutMode(s.manualMode || 'app', false);
+            try {
+                if (localStorage.getItem('az_immersive_fullscreen_v1') !== '0' && window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.isNative === 'function' && window.AzNexos.native.isNative()) {
+                    azimuteImmersiveMode = true;
+                }
+            } catch (_) {}
             updateAzimuteFullscreenClock();
             syncFullscreenButtonsUi();
         });
@@ -3567,6 +3578,7 @@
                     }
                     if (window.azimuteCurrentViewId !== viewId) return;
                     if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
+                    else if (viewId === 'rpm1' && typeof window.azSyncRpm1BattalionCards === 'function') window.azSyncRpm1BattalionCards();
                     else if (viewId === 'estadios' && typeof backToEstadiosLobby === 'function') backToEstadiosLobby();
                 }).catch(() => {});
             }
@@ -4974,6 +4986,24 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     syncSystemUiPreferences();
   };
 
+  window.azOpenLockScreenQthConfig = function () {
+    const btn = document.getElementById("azOpenLockQthDialogBtn");
+    if (btn) {
+      try { btn.click(); return true; } catch (_) {}
+    }
+    const dlg = document.getElementById("azLockQthDialog");
+    if (dlg) {
+      try {
+        if (typeof dlg.showModal === "function") {
+          if (!dlg.open) dlg.showModal();
+        } else {
+          dlg.setAttribute("open", "open");
+        }
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  };
   window.azSyncSystemUiPreferences = syncSystemUiPreferences;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => setTimeout(syncSystemUiPreferences, 200));

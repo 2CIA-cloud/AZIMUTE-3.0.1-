@@ -1,7 +1,7 @@
 <div class="space-y-2">
                 <div id="espSearchBoxWrapper" class="relative">
                     <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
-                    <input type="text" id="espSearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia, batalhão, telefone..." class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')">
+                    <input type="text" id="espSearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia ou BPM..." class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'espSearchDropdown')">
                     <button type="button" onclick="clearUnitsLocalSearch('espSearchInput', 'espSearchDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
                     <div id="espSearchDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-[#C5A869] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
                 </div>

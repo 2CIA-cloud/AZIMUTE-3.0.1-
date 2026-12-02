@@ -7411,9 +7411,7 @@
     const unitEl = _hudDomCache.unitLine || (_hudDomCache.unitLine = document.getElementById("azHudUnitNetLine"));
     const streetEl = _hudDomCache.streetLine || (_hudDomCache.streetLine = document.getElementById("azHudStreetLine"));
     const redeBtnText = (redeEl?.textContent || "").trim() || "Aguardando GPS";
-    const nowDt = new Date();
-    const dtCompact = nowDt.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + nowDt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    const nextUnit = (tac.roomCode ? `${redeBtnText} • TURNO ${tac.roomCode}` : redeBtnText) + " • " + dtCompact;
+    const nextUnit = tac.roomCode ? `${redeBtnText} • ${tac.roomCode}` : redeBtnText;
     if (unitEl && _hudDomCache.lastUnitText !== nextUnit) {
       _hudDomCache.lastUnitText = nextUnit;
       unitEl.textContent = nextUnit;

@@ -20,7 +20,7 @@
         }
         body.mode-app,
         body.mode-grid {
-            padding-top: env(safe-area-inset-top, 0px);
+            padding-top: 0;
             padding-left: env(safe-area-inset-left, 0px);
             padding-right: env(safe-area-inset-right, 0px);
         }
@@ -286,23 +286,17 @@
         body.is-fullscreen .app-main-container {
             max-width: 100% !important;
             width: 100% !important;
-            min-height: 100dvh !important;
-            padding-top: max(0.25rem, env(safe-area-inset-top, 0px)) !important;
+            min-height: calc(100dvh - 58px) !important;
+            padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
             padding-left: max(0.6rem, env(safe-area-inset-left, 0px)) !important;
             padding-right: max(0.6rem, env(safe-area-inset-right, 0px)) !important;
         }
-        /* Em Tela Cheia nas abas sem cabecalho superior (exceto Mapa tela cheia), reserva recuo lateral para #azGlobalFsExitBtn */
-        body.is-fullscreen:not(.has-home-header):not(.az-map-fullscreen):not(.az-map-expanded) .app-main-container {
-            padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)) !important;
-            padding-right: calc(64px + env(safe-area-inset-right, 0px)) !important;
+        body.is-fullscreen.has-home-header .app-main-container {
+            padding-top: 0.45rem !important;
         }
-        @media (orientation: landscape) and (max-height: 540px) {
-            body.is-fullscreen:not(.has-home-header):not(.az-map-fullscreen):not(.az-map-expanded) .app-main-container {
-                padding-right: calc(68px + env(safe-area-inset-right, 0px)) !important;
-            }
-        }
-        body.is-fullscreen.az-map-fullscreen:not(.az-map-expanded) #azTopHudSlot {
-            right: calc(60px + env(safe-area-inset-right, 0px)) !important;
+        /* Sem recuo artificial de 64px nem botao duplicado sobre paineis e mapa */
+        body:not(.has-home-header):not(.az-map-fullscreen) .app-main-container {
+            padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
         }
         body.is-fullscreen #mainTopHeader > div {
             padding-top: 0.3rem !important;
@@ -311,42 +305,6 @@
         }
         #azGlobalFsExitBtn {
             display: none !important;
-        }
-        body.is-fullscreen:not(.has-home-header):not(.az-map-expanded) #azGlobalFsExitBtn {
-            display: inline-flex !important;
-            position: fixed !important;
-            top: calc(10px + env(safe-area-inset-top, 0px)) !important;
-            right: calc(10px + env(safe-area-inset-right, 0px)) !important;
-            z-index: 100068 !important;
-            min-width: 44px !important;
-            min-height: 44px !important;
-            width: 44px !important;
-            height: 44px !important;
-            border-radius: 10px !important;
-            background: #0D0D0D !important;
-            color: #C5A869 !important;
-            border: 1.5px solid #C5A869 !important;
-            align-items: center !important;
-            justify-content: center !important;
-            cursor: pointer !important;
-        }
-        body.is-fullscreen.az-map-expanded #azGlobalFsExitBtn {
-            display: inline-flex !important;
-            position: fixed !important;
-            bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
-            right: calc(12px + env(safe-area-inset-right, 0px)) !important;
-            z-index: 100047 !important;
-            min-width: 44px !important;
-            min-height: 44px !important;
-            width: 44px !important;
-            height: 44px !important;
-            border-radius: 10px !important;
-            background: #0D0D0D !important;
-            color: #C5A869 !important;
-            border: 1.5px solid #C5A869 !important;
-            align-items: center !important;
-            justify-content: center !important;
-            cursor: pointer !important;
         }
         .hidden:not(.sm\:inline):not(.lg\:flex) {
             display: none !important;
@@ -506,59 +464,38 @@
             min-width: 0;
         }
 
-        /* ESPAÇAMENTO SEGURO NO MODO INSTALADO (PWA STANDALONE) PARA NUNCA CORTAR O NOME DA PÁGINA NO TOPO */
+        /* ESPAÇAMENTO LIMPO E ÚNICO DE SAFE-AREA (SEM FAIXA PRETA DUPLA NO TOPO) */
         header#mainTopHeader {
             padding-top: env(safe-area-inset-top, 0px);
         }
         main#mainContainer {
-            padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+            padding-top: max(6px, env(safe-area-inset-top, 0px));
         }
         body.has-home-header main#mainContainer {
-            padding-top: 0.75rem;
+            padding-top: 0.45rem;
         }
         @media (display-mode: standalone) {
             body {
-                padding-top: max(12px, env(safe-area-inset-top, 12px));
+                padding-top: 0;
             }
             header#mainTopHeader {
-                padding-top: max(12px, env(safe-area-inset-top, 12px)) !important;
+                padding-top: env(safe-area-inset-top, 0px) !important;
             }
             main#mainContainer {
-                padding-top: max(16px, calc(0.75rem + env(safe-area-inset-top, 12px))) !important;
+                padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
             }
             body.has-home-header main#mainContainer {
-                padding-top: 0.75rem !important;
-            }
-            main#mainContainer > section[id^="view-"] > div:first-child {
-                display: flex !important;
-                align-items: center !important;
-                min-height: 2rem !important;
-                padding-top: 0.35rem !important;
-                padding-bottom: 0.25rem !important;
-                overflow: visible !important;
-            }
-            main#mainContainer > section[id^="view-"] > div:first-child span {
-                display: inline-block !important;
-                line-height: 1.35 !important;
-                overflow: visible !important;
+                padding-top: 0.45rem !important;
             }
         }
         body.pwa-standalone header#mainTopHeader {
-            padding-top: max(12px, env(safe-area-inset-top, 12px)) !important;
+            padding-top: env(safe-area-inset-top, 0px) !important;
         }
         body.pwa-standalone main#mainContainer {
-            padding-top: max(16px, calc(0.75rem + env(safe-area-inset-top, 12px))) !important;
+            padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
         }
         body.pwa-standalone.has-home-header main#mainContainer {
-            padding-top: 0.75rem !important;
-        }
-        body.pwa-standalone main#mainContainer > section[id^="view-"] > div:first-child {
-            display: flex !important;
-            align-items: center !important;
-            min-height: 2rem !important;
-            padding-top: 0.35rem !important;
-            padding-bottom: 0.25rem !important;
-            overflow: visible !important;
+            padding-top: 0.45rem !important;
         }
 
   #azDedicatedCenterBtn {
@@ -722,6 +659,74 @@
     display: block !important;
     visibility: visible !important;
   }
+  body.az-map-fullscreen #azOrbeHudModal {
+    display: none;
+  }
+  body.az-map-fullscreen #azOrbeHudModal.is-open,
+  #azOrbeHudModal.is-open {
+    display: block !important;
+    position: fixed !important;
+    top: calc(var(--az-top-hud-safe, 58px) + 6px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(350px, calc(100vw - 24px)) !important;
+    max-height: 70dvh !important;
+    overflow-y: auto !important;
+    z-index: 100056 !important;
+    background: #0D0D0D !important;
+    border: 1.5px solid #C5A869 !important;
+    border-radius: 12px !important;
+    padding: 10px !important;
+  }
+  #azOrbeHudModal .az-quad-inline-card {
+    margin: 0 !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  #azGeoLeftOverlayCol #azHudOrbeBtn {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 9px !important;
+    border: 1px solid #C5A869 !important;
+    background: #0D0D0D !important;
+    color: #C5A869 !important;
+  }
+  #azGeoLeftOverlayCol #azHudOrbeBtn.is-active {
+    background: #C5A869 !important;
+    color: #0D0D0D !important;
+  }
+  /* Toast / banner de status voz no mapa sempre no topo seguro sem colidir com controles inferiores */
+  body.az-map-fullscreen #toast {
+    top: calc(var(--az-top-hud-safe, 58px) + 6px) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    width: max-content !important;
+    max-width: min(320px, calc(100vw - 24px)) !important;
+    z-index: 100062 !important;
+    background: #161616 !important;
+    color: #F2F0EA !important;
+    border: 1.5px solid #C5A869 !important;
+    padding: 7px 12px !important;
+    font-size: 11px !important;
+  }
+  /* Posicionamento limpo sem colisão: Botão circular NEXO acima da barra inferior/Ferramentas */
+  body.az-map-fullscreen:not(.az-map-expanded) #azNexoCopilotWidget {
+    left: calc(10px + env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    width: fit-content !important;
+    bottom: calc(var(--az-bnav-h, 58px) + 72px) !important;
+    z-index: 100046 !important;
+  }
+  body.az-map-expanded #azNexoCopilotWidget {
+    left: calc(10px + env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    width: fit-content !important;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 100046 !important;
+  }
+
   body.az-map-fullscreen #azGeoLeftOverlayCol,
   body.az-map-expanded #azGeoLeftOverlayCol {
     position: fixed !important;
@@ -850,10 +855,10 @@
   #azTopHudShell > * { pointer-events: auto; }
   @media (max-width: 480px) {
     #azTopHudShell { gap: 3px; }
-    #azTopHudShell .az-hud-glass-btn { width: 31px !important; height: 34px !important; }
-    #azTopHudShell .az-hud-glass-btn svg { width: 15px; height: 15px; }
-    #azWhatsappGroupOpenBtn { padding: 0 6px !important; font-size: 9px !important; }
-    #azMicroTelemetryHud { padding: 2px 6px; height: 34px; }
+    #azTopHudShell .az-hud-glass-btn { width: 30px !important; height: 34px !important; }
+    #azTopHudShell .az-hud-glass-btn svg { width: 14px; height: 14px; }
+    #azWhatsappGroupOpenBtn { width: auto !important; padding: 0 5px !important; font-size: 9px !important; }
+    #azMicroTelemetryHud { flex: 1 1 150px; min-width: 140px; padding: 2px 6px; height: 34px; }
     .az-hud-line-top { font-size: 8.5px; }
     .az-hud-line-sub { font-size: 10px; }
   }
@@ -1040,9 +1045,11 @@
     #azGeoLeftOverlayCol #azHudSearchToggleBtn,
     #azGeoLeftOverlayCol #azSatToggleBtn,
     #azGeoLeftOverlayCol #azGeoPlusFiltersBtn,
+    #azGeoLeftOverlayCol #azHudOrbeBtn,
     #azLockMapDrawBtn {
       width: 32px !important;
-      height: 32px !important;
+      height: 30px !important;
+      font-size: 9px !important;
     }
     #azGeoLeftOverlayCol #azHudSearchToggleBtn svg,
     #azGeoLeftOverlayCol #azSatToggleBtn svg,

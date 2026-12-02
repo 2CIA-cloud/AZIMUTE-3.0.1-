@@ -1950,6 +1950,15 @@
                 contatos: [{ setor: "COPOM / 49º BPM", telefone: "190" }]
             },
             {
+                nome: "BPRTRAN", isSummaryOnly: true, cidade: "Belo Horizonte", regiao: "1ª RPM • Especializada Trânsito", rede_radio: "REDE: 1ª RPM / BPRTRAN",
+                endereco_sede: "Avenida Amazonas, 6227 - Gameleira, Belo Horizonte/MG", telefone_sou: "COPOM 190 / BPTran",
+                companhias: [{ nome: "Bat. Polícia de Trânsito (BPRTRAN)", setor: "Corredores Viários / Fiscalização e Sinistros BH", endereco: "Avenida Amazonas, 6227 - Gameleira", telefone: "190", bairros: ["Gameleira", "Centro", "Pampulha", "Barreiro", "Venda Nova", "Cidade Nova", "Savassi"], vias: ["Anel Rodoviário", "Av. Amazonas", "Av. Cristiano Machado", "Av. Antônio Carlos", "Av. Afonso Pena", "Via Expressa"] }],
+                apoio_abastecimento: [{ nome: "Sede BPRTRAN / Gameleira", endereco: "Avenida Amazonas, 6227 - Gameleira, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+6227+Gameleira+BH" }],
+                divisas: "Atuação em toda malha viária urbana de Belo Horizonte em apoio aos batalhões da 1ª RPM",
+                saude_delegacias: [{ tipo: "Delegacia / DETRAN", nome: "DETRAN-MG / Plantão Acidentes", endereco: "Av. João Pinheiro, 417 - Centro, BH", telefone: "190" }],
+                contatos: [{ setor: "COPOM / BPRTRAN", telefone: "190" }]
+            },
+            {
                 nome: "39º BPM", cidade: "Contagem", regiao: "2ª RPM • RMBH", rede_radio: "REDE: 2ª RPM / 39º BPM",
                 endereco_sede: "Rua Tiradentes, 2750 - Industrial, Contagem/MG", telefone_sou: "2ª RPM / Contagem",
                 companhias: [{ nome: "Área Industrial / Eldorado", setor: "Industrial / Eldorado / Riacho das Pedras", endereco: "Rua Tiradentes, 2750 - Industrial, Contagem", telefone: "190", bairros: ["Eldorado", "Industrial", "Riacho das Pedras", "Novo Riacho", "Inconfidentes", "Água Branca", "Cidade Industrial", "Amazonas", "Bandeirantes", "Flamengo", "Monte Castelo", "Parque São João", "Santa Cruz Industrial"], vias: ["Av. João César de Oliveira", "Av. Cardeal Eugênio Pacelli", "Via Expressa", "BR-381"] }],
@@ -2059,14 +2068,20 @@
         // Sobrescreve openBattalionPlaceholder para abrir qualquer Batalhão com seus dados reais
         const originalOpenPlaceholder = window.openBattalionPlaceholder;
         window.openBattalionPlaceholder = async function(unitName, city, address) {
+            if (typeof window.azimuteLoadViewModule === 'function') {
+                try { await window.azimuteLoadViewModule('skeleton'); } catch (_) {}
+            }
             if (!AZIMUTE_DB || !AZIMUTE_DB.all || AZIMUTE_DB.all.length === 0) {
                 await loadExternalDadosJson();
             }
             let foundUnit = null;
             if (AZIMUTE_DB && Array.isArray(AZIMUTE_DB.all)) {
-                const targetNorm = unitName.toLowerCase().replace(/[^a-z0-9]/g, '');
-                foundUnit = AZIMUTE_DB.all.find(u => u.nome.toLowerCase().replace(/[^a-z0-9]/g, '') === targetNorm)
-                    || AZIMUTE_DB.all.find(u => u.nome.toLowerCase().includes(unitName.toLowerCase()));
+                const targetNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const aliasNorm = targetNorm === 'bptran' ? 'bprtran' : (targetNorm === 'bprtran' ? 'bptran' : targetNorm);
+                foundUnit = AZIMUTE_DB.all.find(u => {
+                    const n = String(u.nome || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    return n === targetNorm || n === aliasNorm;
+                }) || AZIMUTE_DB.all.find(u => String(u.nome || '').toLowerCase().includes(String(unitName || '').toLowerCase()));
             }
 
             currentDrawerUnit = foundUnit || {
@@ -2084,14 +2099,28 @@
                 contatos: [{ setor: 'SOU', telefone: 'Em cadastramento' }, { setor: 'INTELIGÊNCIA - ' + unitName, telefone: 'Em cadastramento' }]
             };
 
-            document.getElementById('skeletonTitle').textContent = currentDrawerUnit.nome + ' • ' + currentDrawerUnit.cidade;
-            document.getElementById('skeletonSubtitle').textContent = 'Sede: ' + currentDrawerUnit.endereco_sede;
-            document.getElementById('skeletonRadioBadge').textContent = currentDrawerUnit.rede_radio || ('REDE: ' + currentDrawerUnit.nome);
-            document.getElementById('skeletonStatusBadge').textContent = currentDrawerUnit.status || 'Área pronta para receber os dados';
-            document.getElementById('skeletonMapsBtn').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(currentDrawerUnit.endereco_sede + ' ' + currentDrawerUnit.cidade);
+            const elTitle = document.getElementById('skeletonTitle');
+            const elSub = document.getElementById('skeletonSubtitle');
+            const elRadio = document.getElementById('skeletonRadioBadge');
+            const elStatus = document.getElementById('skeletonStatusBadge');
+            const elMaps = document.getElementById('skeletonMapsBtn');
+            if (elTitle) elTitle.textContent = currentDrawerUnit.nome + ' • ' + currentDrawerUnit.cidade;
+            if (elSub) elSub.textContent = 'Sede: ' + currentDrawerUnit.endereco_sede;
+            if (elRadio) elRadio.textContent = currentDrawerUnit.rede_radio || ('REDE: ' + currentDrawerUnit.nome);
+            if (elStatus) elStatus.textContent = currentDrawerUnit.status || 'Área pronta para receber os dados';
+            if (elMaps) elMaps.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(currentDrawerUnit.endereco_sede + ' ' + currentDrawerUnit.cidade);
+
+            const activeBadge = document.getElementById('activeUnitBadge');
+            const activeName = document.getElementById('activeUnitName');
+            if (activeBadge) activeBadge.classList.remove('hidden');
+            if (activeName) activeName.textContent = currentDrawerUnit.nome;
 
             showView('skeleton');
             switchDrawerTab('cias');
+            const skSec = document.getElementById('view-skeleton');
+            if (skSec && typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+                try { lucide.createIcons({ root: skSec }); } catch (_) {}
+            }
         };
 
         window.switchDrawerTab = function switchDrawerTab(tab) {

@@ -11,8 +11,8 @@
                         type="text"
                         id="unidadesSearchInput"
                         autocomplete="off"
-                        placeholder="Buscar rua, bairro, cia, batalhão, telefone..."
-                        class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all"
+                        placeholder="Buscar rua, bairro, cia ou BPM..."
+                        class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-gold transition-all"
                         oninput="debouncedSyncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
                         onfocus="syncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
                     >
@@ -43,9 +43,9 @@
                             <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase font-bold tracking-wide leading-none pt-0.5">1ª RPM • Belo Horizonte</h3>
                             <p class="text-xs text-gray-400">1º, 5º, 13º, 16º, 22º, 34º, 41º, 49º BPM e BPTran</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-khaki">
-                            <span>9 Unidades</span>
-                            <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
+                            <span class="min-w-0 truncate">9 Unidades</span>
+                            <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
 
@@ -59,9 +59,9 @@
                             <h3 class="text-lg sm:text-xl font-military text-pmmg-gold uppercase font-bold tracking-wide leading-none pt-0.5">2ª RPM • Região Metropolitana</h3>
                             <p class="text-xs text-gray-400">18º BPM (Completo), 33º, 39º, 40º, 48º, 66º BPM, 6ª e 7ª Cia Ind</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-gold">
-                            <span>8 Unidades • 18º BPM Ativo</span>
-                            <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-gold">
+                            <span class="min-w-0 truncate">8 Unidades • 18º BPM</span>
+                            <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
 
@@ -75,9 +75,9 @@
                             <h3 class="text-lg sm:text-xl font-military text-white uppercase font-bold tracking-wide leading-none pt-0.5">3ª RPM • Vetor Norte / Leste</h3>
                             <p class="text-xs text-gray-400">Santa Luzia, Vespasiano, Lagoa Santa, Sabará e entorno</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-khaki">
-                            <span>Área pronta para receber os dados</span>
-                            <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
+                            <span class="min-w-0 truncate">Área pronta para dados</span>
+                            <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
                 </div>
@@ -95,9 +95,9 @@
                         <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase font-bold tracking-wide leading-none pt-0.5">Especializadas</h3>
                         <p class="text-xs text-gray-400">GER, ROTAM, BOPE, Choque, ROCCA, BEPE, BPGd, MAmb, BPMRv e RCAT</p>
                     </div>
-                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-khaki">
-                        <span>10 Unidades</span>
-                        <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
+                        <span class="min-w-0 truncate">10 Unidades</span>
+                        <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                     </div>
                 </div>
 
@@ -111,9 +111,9 @@
                         <h3 class="text-lg sm:text-xl font-military text-white uppercase font-bold tracking-wide leading-none pt-0.5">Estádios &amp; Arenas</h3>
                         <p class="text-xs text-gray-400">Mineirão (34º BPM), Arena MRV e Independência com mapas em tela cheia</p>
                     </div>
-                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center text-xs font-bold text-pmmg-gold">
-                        <span>3 Arenas Offline</span>
-                        <span class="flex items-center gap-1">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-gold">
+                        <span class="min-w-0 truncate">3 Arenas Offline</span>
+                        <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                     </div>
                 </div>
             </div>

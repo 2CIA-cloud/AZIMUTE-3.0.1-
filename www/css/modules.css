@@ -189,7 +189,7 @@
       min-height: 220px;
       border: 1px solid var(--geo-border);
       border-radius: 8px;
-      background: #121519;
+      background: #0D0D0D !important;
       overflow: hidden;
       margin-bottom: 8px;
       touch-action: none;
@@ -203,11 +203,14 @@
       }
     }
 
-    #azGeoMap {
+    #azGeoMap,
+    #azGeoMap .maplibregl-map,
+    #azGeoMap .maplibregl-canvas {
       width: 100%;
       height: 100%;
       z-index: 1;
       touch-action: none;
+      background-color: #0D0D0D !important;
       transition: none !important;
     }
 
