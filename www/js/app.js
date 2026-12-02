@@ -99,6 +99,10 @@
                         const btn = document.getElementById('btnOpenNotebookLmManutencao');
                         if (savedManutUrl && btn) btn.href = savedManutUrl;
                     } catch (_) {}
+                    if (window.AzSafety) {
+                        if (typeof window.AzSafety.bindUi === 'function') window.AzSafety.bindUi();
+                        if (typeof window.AzSafety.syncStealthUiBadges === 'function') window.AzSafety.syncStealthUiBadges();
+                    }
                 } else if (viewId === 'configuracoes') {
                     if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();
                     if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
@@ -108,6 +112,7 @@
                     if (window.AzVoiceTactical && typeof window.AzVoiceTactical.bindUi === 'function') window.AzVoiceTactical.bindUi();
                     if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.bindAiConfigUi === 'function') window.AzNexoOrchestrator.bindAiConfigUi();
                     if (window.AzShakeAction && typeof window.AzShakeAction.bindUi === 'function') window.AzShakeAction.bindUi();
+                    if (window.AzSafety && typeof window.AzSafety.syncSafetyConfigInputs === 'function') window.AzSafety.syncSafetyConfigInputs();
                     if (window.AzPmtiles && typeof window.AzPmtiles.bindUi === 'function') window.AzPmtiles.bindUi();
                     if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
                     if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
@@ -3181,7 +3186,7 @@
             },
             {
                 id: 'foto_numeros',
-                label: 'Scanner Tático',
+                label: 'Scanner',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();",
@@ -3811,6 +3816,16 @@
                 if (closeWa) closeWa.click(); else waModal.style.display = 'none';
                 return true;
             }
+            const bigQthModal = document.getElementById('azBigQthModal');
+            if (bigQthModal && bigQthModal.style.display === 'flex' && window.AzSafety && typeof window.AzSafety.closeEnlargedQthOverlay === 'function') {
+                window.AzSafety.closeEnlargedQthOverlay();
+                return true;
+            }
+            const stealthRecModal = document.getElementById('azStealthRecListModal');
+            if (stealthRecModal && stealthRecModal.style.display === 'flex') {
+                stealthRecModal.style.display = 'none';
+                return true;
+            }
             if (window.AzExternalViewer && typeof window.AzExternalViewer.closeAnyModalOnBack === 'function' && window.AzExternalViewer.closeAnyModalOnBack()) {
                 return true;
             }
@@ -4199,10 +4214,10 @@
                 execute: () => { showView('18bpm'); switch18Tab('apoio'); }
             });
             index.push({
-                title: 'Scanner Tático (Digitalizador Offline CNH, RG, CPF, IMEI)',
+                title: 'Scanner (Digitalizador Offline CNH, RG, CPF, IMEI)',
                 category: 'Funções • Digitalização Offline',
                 badgeColor: 'bg-[#161616] text-[#C5A869] border-[#C5A869]',
-                keywords: 'scanner tatico digitalizador foto numero numeros extrair copiar ocr cnh rg nome mae pai filiacao imei cpf chassi placa serial celular camera galeria',
+                keywords: 'scanner digitalizador foto numero numeros extrair copiar ocr cnh rg nome mae pai filiacao imei cpf chassi placa serial celular camera galeria nitidez',
                 snippet: 'Digitalizar CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi para copiar com 1 toque.',
                 execute: () => { if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal(); }
             });

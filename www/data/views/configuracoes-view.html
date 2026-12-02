@@ -73,6 +73,7 @@
                                         <option value="unit">Rota para Unidade / Batalhao mais proximo</option>
                                         <option value="qth_announce">Falar e Copiar QTH atual em voz alta</option>
                                         <option value="emergency_pin">Marcar Pin de Apoio Urgente no QTH</option>
+                                        <option value="emergency_protocol">Protocolo de Emergencia Completo (Prioridade / Socorro)</option>
                                         <option value="off">Desativado</option>
                                     </select>
                                 </div>
@@ -88,6 +89,65 @@
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                                 <button type="button" id="azShakeTestBtn" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[#C5A869] text-xs font-mono font-extrabold uppercase tracking-wider cursor-pointer">Testar Gesto 3x Agora</button>
                                 <button type="button" onclick="if (window.AzShakeAction) window.AzShakeAction.requestPermission();" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-border text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Permitir Sensor</button>
+                            </div>
+
+                            <!-- PROTOCOLO DE EMERGENCIA (PRIORIDADE / SOCORRO) -->
+                            <div class="border-t border-pmmg-border pt-3 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <strong class="text-white text-xs font-bold uppercase tracking-wider">Protocolo de Emergencia (PRIORIDADE / SOCORRO)</strong>
+                                    <span class="text-[10px] font-mono font-bold uppercase text-[#EF4444]">SMS + EQUIPE + WEB</span>
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azEmergContactsInput" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Contatos de Emergencia (SMS separados por virgula)</label>
+                                    <input id="azEmergContactsInput" type="text" oninput="window.AzSafety && window.AzSafety.saveEmergencyConfig({ contacts: this.value })" placeholder="Ex: +5531999999999, +5531888888888" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div class="space-y-1">
+                                        <label for="azEmergAutoDialSelect" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Discagem Opcional na Emergencia</label>
+                                        <select id="azEmergAutoDialSelect" onchange="window.AzSafety && window.AzSafety.saveEmergencyConfig({ autoDialMode: this.value })" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold cursor-pointer">
+                                            <option value="off">Nao discar automaticamente (Padrao)</option>
+                                            <option value="190">Discar 190 automaticamente</option>
+                                            <option value="priority">Discar contato prioritario</option>
+                                        </select>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <label for="azEmergPriorityDialInput" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Numero Prioritario (se selecionado)</label>
+                                        <input id="azEmergPriorityDialInput" type="tel" oninput="window.AzSafety && window.AzSafety.saveEmergencyConfig({ priorityDialNumber: this.value })" placeholder="Ex: 190 ou +5531..." class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="azSafetyPermsBtn" onclick="window.AzSafety && window.AzSafety.requestSafetyPermissions()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-bold uppercase cursor-pointer">Autorizar SMS / Camera / Mic</button>
+                                    <button type="button" onclick="window.AzSafety && window.AzSafety.triggerEmergency({ source: 'config' })" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#7F1D1D] text-white border border-[#EF4444] text-[11px] font-mono font-extrabold uppercase cursor-pointer">Acionar Socorro Agora</button>
+                                </div>
+                            </div>
+
+                            <!-- GRAVACAO DISCRETA POR VOZ -->
+                            <div class="border-t border-pmmg-border pt-3 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <strong class="text-white text-xs font-bold uppercase tracking-wider">Gravacao Discreta por Voz</strong>
+                                    <span class="text-[10px] font-mono font-bold uppercase text-[#C5A869]">SEM SOM / SEM FLASH</span>
+                                </div>
+                                <p class="text-[11px] text-gray-400">
+                                    Gatilhos fixos sempre ativos: FILMA e GRAVA. 1 vibracao curta inicia, 2 vibracoes encerram. Salva data, hora, QTH e GPS.
+                                </p>
+                                <div class="space-y-1">
+                                    <label for="azStealthCustomKwInput" class="text-[11px] font-bold uppercase text-pmmg-khaki block">Palavra-chave Principal (Padrao: PEDRAO)</label>
+                                    <input id="azStealthCustomKwInput" type="text" oninput="window.AzSafety && window.AzSafety.saveRecordingConfig({ customKeyword: this.value })" placeholder="PEDRAO" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono font-bold uppercase rounded-xl border border-pmmg-border focus:outline-none focus:border-pmmg-gold" />
+                                </div>
+                                <label for="azStealthAutoDndChk" class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
+                                    <div>
+                                        <strong class="text-white text-xs font-bold block">Silenciar notificacoes automaticamente (Nao Perturbe)</strong>
+                                        <span class="text-[11px] text-gray-400 block">Ativa ao gravar e restaura ao encerrar sem travar se nao autorizado.</span>
+                                    </div>
+                                    <span class="relative inline-flex items-center shrink-0 cursor-pointer">
+                                        <input type="checkbox" id="azStealthAutoDndChk" onchange="window.AzSafety && window.AzSafety.saveRecordingConfig({ autoDnd: this.checked })" class="sr-only peer">
+                                        <span class="w-11 h-6 bg-[#26231c] border border-pmmg-border rounded-full peer peer-checked:bg-[#C5A869] peer-checked:border-[#C5A869] transition-all after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white peer-checked:after:bg-[#0D0D0D] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                                    </span>
+                                </label>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="azStealthDndPermBtn" onclick="window.AzSafety && window.AzSafety.openNotificationPolicySettings()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869] text-[11px] font-mono font-bold uppercase cursor-pointer">Autorizar Nao Perturbe</button>
+                                    <button type="button" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] text-white border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer">Registros Discretos</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -206,7 +266,7 @@
                             <div>
                                 <strong class="text-white text-xs sm:text-sm font-bold block">Ativar por Palavra de Despertar ("NEXO" / "AZMU")</strong>
                                 <span class="text-[11px] text-gray-400 block mt-0.5">
-                                    Escuta leve quando o NEXO nao esta falando e o PTT nao esta pressionado.
+                                    Escuta leve para comandos ("NEXO"/"AZMU"), emergencia ("PRIORIDADE"/"SOCORRO") e gravacao discreta ("PEDRAO"/"FILMA"/"GRAVA").
                                 </span>
                             </div>
                             <span class="relative inline-flex items-center shrink-0 cursor-pointer">

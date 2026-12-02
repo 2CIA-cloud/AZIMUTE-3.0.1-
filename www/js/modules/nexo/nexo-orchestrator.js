@@ -1624,6 +1624,13 @@
     const cleanTxt = String(text || "").trim();
     if (!cleanTxt && !params.audioBlob) return null;
 
+    if (cleanTxt && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function") {
+      const sHandled = global.AzSafety.handleVoiceTranscriptIfSafety(cleanTxt, { source: params.source || "nexo_prompt" });
+      if (sHandled && sHandled.handled) {
+        return { ok: true, intent: "safety_" + sHandled.kind, silent: true, transientOnly: true };
+      }
+    }
+
     // 0ms optimistic render in chat feed AND in headless HUD when active
     const pendingId = "nx_pending_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
     const pendingItem = {

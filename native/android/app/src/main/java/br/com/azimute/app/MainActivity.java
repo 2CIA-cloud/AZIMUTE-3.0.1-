@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     public static final String NATIVE_PREFS = "az_native_ui_prefs";
     public static final String KEY_IMMERSIVE = "immersive_fullscreen";
     public static final String KEY_BLOCK_NOTIFS = "block_external_notifs";
+    public static final String KEY_RECORDING_DND = "recording_dnd_active";
     public static final String KEY_SAVED_FILTER = "saved_interruption_filter";
 
     private MediaSession pttMediaSession;
@@ -129,6 +130,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_RECORDING_DND, false)
+            .apply();
         restoreInterruptionFilterIfApplied();
         if (pttMediaSession != null) {
             try {
@@ -263,8 +268,24 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private void syncExternalNotificationPolicyFromPrefs() {
+    public boolean setRecordingDndActive(boolean active) {
+        getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_RECORDING_DND, active)
+            .apply();
+        if (active) {
+            return applyExternalNotificationPolicy(true);
+        }
         if (isBlockExternalNotificationsEnabled()) {
+            return applyExternalNotificationPolicy(true);
+        }
+        return applyExternalNotificationPolicy(false);
+    }
+
+    private void syncExternalNotificationPolicyFromPrefs() {
+        SharedPreferences sp = getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE);
+        boolean recDnd = sp.getBoolean(KEY_RECORDING_DND, false);
+        if (isBlockExternalNotificationsEnabled() || recDnd) {
             applyExternalNotificationPolicy(true);
         } else {
             restoreInterruptionFilterIfApplied();

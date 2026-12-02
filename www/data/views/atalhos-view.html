@@ -45,19 +45,47 @@
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
             </button>
 
-            <!-- SCANNER TÁTICO (DIGITALIZADOR OPERACIONAL OFFLINE) -->
+            <!-- SCANNER (DIGITALIZADOR OFFLINE DE DOCUMENTOS E CODIGOS) -->
             <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
                 <div class="flex items-center gap-3">
                     <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                     </div>
                     <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Scanner Tático</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Digitalizar CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi para copiar em 1 toque</p>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Scanner</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Digitalizar documentos (CNH, RG, CPF, Nome, Mãe, Pai), IMEI, Placa e Chassi para copiar em 1 toque</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
             </button>
+
+            <!-- CONTROLE DIRETO: EMERGENCIA (PRIORIDADE / SOCORRO) E GRAVACAO DISCRETA -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-[#161616] border border-[#EF4444]/60 rounded-2xl p-4 shadow-xl flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm sm:text-base font-military text-white uppercase tracking-wide">Emergencia (Prioridade / Socorro)</h3>
+                            <span class="text-[10px] font-mono font-extrabold text-[#EF4444] uppercase">SOS + SMS + WEB</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mt-1">Alerta equipe com marcador vermelho piscante, envia QTH/GPS por SMS com link Web, inicia gravacao discreta e amplia o QTH.</p>
+                    </div>
+                    <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#EF4444] text-white font-mono text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-all">Acionar Emergencia (Socorro)</button>
+                </div>
+
+                <div class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl p-4 shadow-xl flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm sm:text-base font-military text-white uppercase tracking-wide">Gravacao Discreta</h3>
+                            <span id="azManualStealthRecStatus" class="text-[10px] font-mono font-bold text-gray-400 uppercase">AGUARDANDO GATILHO OU TOQUE</span>
+                        </div>
+                        <p class="text-[11px] text-gray-400 mt-1">Voz ("PEDRAO", "FILMA", "GRAVA") ou toque manual. Sem som, sem flash, DND automatico e salva com QTH/GPS.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="azManualStealthRecBtn" onclick="window.AzSafety && (window.AzSafety.isStealthRecordingActive() ? window.AzSafety.stopStealthRecording() : window.AzSafety.startStealthRecording({ source: 'atalhos' }))" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] font-mono text-[11px] font-extrabold uppercase cursor-pointer">Iniciar Gravacao Discreta</button>
+                        <button type="button" id="azStealthRecListBtn" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0D0D0D] text-white border border-pmmg-border font-mono text-[11px] font-bold uppercase cursor-pointer">Registros Salvos</button>
+                    </div>
+                </div>
+            </div>
 
             <!-- GAVETA 1 — "ABORDAGEM E MONITORAMENTO" (FECHADA POR PADRÃO) -->
             <!-- CONVERSOR DE RÁDIO MOTOROLA ↔ BAOFENG (100% OFFLINE) -->

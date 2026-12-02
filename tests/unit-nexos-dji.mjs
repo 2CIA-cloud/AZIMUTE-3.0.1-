@@ -64,6 +64,7 @@ const sandbox = {
   Blob,
   FormData,
   URL,
+  URLSearchParams,
   crypto: webcrypto,
   azCustomGunzip: buf => new Uint8Array(zlib.gunzipSync(Buffer.from(buf))),
   setTimeout,
@@ -77,7 +78,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/safety/emergency-stealth.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -1810,6 +1811,73 @@ const ocrUnitRes = sandbox.AzPhotoNumbers.extractNumbersFromImageData({ width: i
 assert(Array.isArray(ocrUnitRes) && ocrUnitRes.length >= 1, 'Expected OCR unit extraction from synthetic image data');
 assert.strictEqual(ocrUnitRes[0].digits, synthDigits, 'Expected exact 15-digit IMEI extraction from synthetic bitmap');
 assert.strictEqual(ocrUnitRes[0].tag, 'IMEI (15d)');
+
+// RG verde 10 digitos com REGISTRO / GERAL empilhado + numero a direita + Filiacao (sem confundir com CNH)
+const rgSpatialCards = sandbox.AzPhotoNumbers.parseOperationalDocument([
+  { text: 'REGISTRO', left: 10, top: 18, width: 68, height: 12 },
+  { text: 'GERAL', left: 10, top: 32, width: 46, height: 12 },
+  { text: '6007014944', left: 95, top: 22, width: 104, height: 16 },
+  { text: 'NOME', left: 10, top: 52, width: 42, height: 10 },
+  { text: 'ADÃO ADELMO RODRIGUES', left: 10, top: 64, width: 196, height: 15 },
+  { text: 'FILIAÇÃO', left: 10, top: 86, width: 64, height: 10 },
+  { text: 'OZY RODRIGUES', left: 10, top: 98, width: 130, height: 13 },
+  { text: 'CATARINA BRAZIL RODRIGUES', left: 10, top: 114, width: 210, height: 13 },
+  { text: 'CPF', left: 10, top: 150, width: 32, height: 10 },
+  { text: '529.982.247-25', left: 10, top: 164, width: 118, height: 15 }
+], [], []);
+const rgByType = Object.fromEntries(rgSpatialCards.map(c => [c.type, c.value]));
+assert.strictEqual(rgByType.rg, '6007014944', 'Expected 10-digit RG extracted from stacked REGISTRO/GERAL');
+assert.strictEqual(rgByType.cnh_reg, undefined, '10-digit RG must NEVER be misclassified as 11-digit CNH');
+assert.strictEqual(rgByType.nome, 'ADÃO ADELMO RODRIGUES');
+assert.strictEqual(rgByType.nome_pai, 'OZY RODRIGUES');
+assert.strictEqual(rgByType.nome_mae, 'CATARINA BRAZIL RODRIGUES');
+assert.strictEqual(rgByType.cpf, '529.982.247-25');
+
+// AzSafety: Gatilhos de Emergencia ("PRIORIDADE"/"SOCORRO") e Gravacao Discreta ("PEDRAO" custom + fixos "FILMA"/"GRAVA")
+assert(sandbox.AzSafety, 'AzSafety module should load');
+assert.deepStrictEqual(
+  sandbox.AzSafety.detectSafetyVoiceCommand('Prioridade agora na avenida')?.kind,
+  'emergency'
+);
+assert.deepStrictEqual(
+  sandbox.AzSafety.detectSafetyVoiceCommand('Socorro equipe no local')?.keyword,
+  'SOCORRO'
+);
+assert.strictEqual(
+  sandbox.AzSafety.detectSafetyVoiceCommand('Pedrao comeca agora')?.keyword,
+  'PEDRAO'
+);
+sandbox.AzSafety.saveRecordingConfig({ customKeyword: 'ALFA REC' });
+assert.strictEqual(sandbox.AzSafety.detectSafetyVoiceCommand('Alfa Rec iniciar')?.keyword, 'ALFA REC');
+assert.strictEqual(sandbox.AzSafety.detectSafetyVoiceCommand('Filma essa abordagem')?.keyword, 'FILMA');
+assert.strictEqual(sandbox.AzSafety.detectSafetyVoiceCommand('Grava tudo agora')?.keyword, 'GRAVA');
+sandbox.AzSafety.saveRecordingConfig({ customKeyword: 'PEDRÃO' });
+
+const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
+  room: 'SOS88',
+  pass: 'EM1234',
+  token: 'TK99',
+  qra: 'CB SILVA',
+  lat: -19.9191,
+  lng: -43.9386,
+  batteryPct: 54,
+  qth: 'Av Afonso Pena, 1200',
+  suburb: 'Centro',
+  bpmCia: '1o BPM'
+});
+assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('bat=54'), 'Emergency web URL must carry room and telemetry');
+const emSms = sandbox.AzSafety.buildEmergencySmsText({
+  qra: 'CB SILVA',
+  qth: 'Av Afonso Pena, 1200',
+  suburb: 'Centro',
+  bpmCia: '1o BPM',
+  lat: -19.9191,
+  lng: -43.9386,
+  webUrl: emUrl,
+  room: 'SOS88',
+  pass: 'EM1234'
+});
+assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Av Afonso Pena, 1200') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
 delete sandbox.document;
 
 console.log(JSON.stringify({
@@ -1830,5 +1898,7 @@ console.log(JSON.stringify({
   exifFallback: { lat: +parsedExifOnly.lat.toFixed(6), lng: +parsedExifOnly.lng.toFixed(6), absAltM: parsedExifOnly.absAltM },
   externalViewerPerSitePref: 'PASS',
   photoNumbersOcrUnit: ocrUnitRes[0].digits,
+  rg10DigitUnit: rgByType.rg,
+  safetyEmergencyWebSms: 'PASS',
   status: 'PASS'
 }, null, 2));

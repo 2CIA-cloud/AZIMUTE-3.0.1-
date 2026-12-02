@@ -1151,6 +1151,10 @@
               if (ev && ev.isFinal) {
                 gotFinal = true;
                 done(function () {
+                  const sHandled = latestTxt && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function"
+                    ? global.AzSafety.handleVoiceTranscriptIfSafety(latestTxt, { source: "voice" })
+                    : null;
+                  if (sHandled && sHandled.handled) return;
                   if (latestTxt && typeof callbacks.onResult === "function") callbacks.onResult(latestTxt);
                   else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
                 });
@@ -1160,6 +1164,10 @@
               if (!gotFinal && ev && (ev.state === "error" || ev.state === "ended")) {
                 gotFinal = true;
                 done(function () {
+                  const sHandled = latestTxt && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function"
+                    ? global.AzSafety.handleVoiceTranscriptIfSafety(latestTxt, { source: "voice" })
+                    : null;
+                  if (sHandled && sHandled.handled) return;
                   if (latestTxt && typeof callbacks.onResult === "function") callbacks.onResult(latestTxt);
                   else if (typeof callbacks.onError === "function") callbacks.onError("Nenhuma fala detectada.");
                 });
@@ -1203,6 +1211,10 @@
         try {
           gotResult = true;
           const transcript = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+          const sHandled = transcript && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function"
+            ? global.AzSafety.handleVoiceTranscriptIfSafety(transcript, { source: "voice" })
+            : null;
+          if (sHandled && sHandled.handled) return;
           if (typeof callbacks.onResult === "function") callbacks.onResult(transcript);
         } catch (_) {}
       };
@@ -2015,6 +2027,13 @@
             for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
               const res = ev.results[i];
               const tr = res && res[0] ? String(res[0].transcript || "").trim() : "";
+              const sHandled = tr && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function"
+                ? global.AzSafety.handleVoiceTranscriptIfSafety(tr, { source: "voice" })
+                : null;
+              if (sHandled && sHandled.handled) {
+                if (sHandled.kind === "emergency") stopWakeWordWatcher();
+                break;
+              }
               const hit = matchWakeWordCommand(tr);
               if (!hit) continue;
               if (!res.isFinal && !hit.command) continue;
@@ -2069,6 +2088,13 @@
         if (typeof nativePlug.addListener === "function") {
           listeners.push(nativePlug.addListener("nativeSpeechResult", function (ev) {
             const tr = ev && ev.transcript ? String(ev.transcript).trim() : "";
+            const sHandled = tr && global.AzSafety && typeof global.AzSafety.handleVoiceTranscriptIfSafety === "function"
+              ? global.AzSafety.handleVoiceTranscriptIfSafety(tr, { source: "voice" })
+              : null;
+            if (sHandled && sHandled.handled) {
+              if (sHandled.kind === "emergency") clearNativeWake();
+              return;
+            }
             const hit = matchWakeWordCommand(tr);
             if (hit && (ev.isFinal || hit.command)) {
               const now = Date.now();

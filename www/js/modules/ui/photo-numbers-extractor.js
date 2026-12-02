@@ -1,4 +1,4 @@
-/* AZIMUTE — Scanner Tático (Digitalizador Operacional Offline: CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi VIN) */
+/* AZIMUTE — Scanner Offline (Documentos CNH, RG, CPF, Nome, Mãe, Pai, IMEI, Placa e Chassi VIN) */
 (function initAzPhotoNumbersExtractor(global) {
   "use strict";
 
@@ -13,6 +13,10 @@
   let liveStream = null;
   let liveLoopTimer = null;
   let lastExtractedState = null;
+  let pristineDocCanvas = null;
+  let scannerSharpPct = 55;
+  let scannerHighContrast = false;
+  let tesseractWorkerPromise = null;
 
   const MINI_5X7 = {
     "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
@@ -362,8 +366,8 @@
     };
   }
 
-  function trySplitMergedDigits(bin, w, b) {
-    if (b.bw < b.bh * 0.88 || b.bw < 14) return null;
+  function splitWideBoxByValleys(bin, w, b, depth) {
+    if (depth >= 3 || b.bw < Math.max(12, b.bh * 0.92)) return null;
     const colSum = new Int32Array(b.bw);
     for (let x = 0; x < b.bw; x++) {
       let cnt = 0;
@@ -372,8 +376,9 @@
       }
       colSum[x] = cnt;
     }
-    const startX = Math.max(3, Math.floor(b.bw * 0.25));
-    const endX = Math.min(b.bw - 4, Math.ceil(b.bw * 0.75));
+    const startX = Math.max(3, Math.floor(b.bw * 0.18));
+    const endX = Math.min(b.bw - 4, Math.ceil(b.bw * 0.82));
+    if (endX <= startX) return null;
     let bestSplit = -1;
     let minVal = b.bh + 1;
     const mid = b.bw * 0.5;
@@ -383,29 +388,41 @@
         bestSplit = x;
       }
     }
-    if (bestSplit < 3 || minVal > Math.max(2, Math.floor(b.bh * 0.28))) return null;
+    const maxValley = Math.max(2, Math.floor(b.bh * 0.34));
+    if (bestSplit < 3 || minVal > maxValley) return null;
 
-    const extractCrop = function (x0, x1) {
+    const makeSubBox = function (x0, x1) {
       const cw = x1 - x0;
-      if (cw < 3) return null;
-      const crop = new Uint8Array(cw * b.bh);
-      for (let y = 0; y < b.bh; y++) {
-        for (let x = 0; x < cw; x++) {
-          crop[y * cw + x] = bin[(b.minY + y) * w + (b.minX + x0 + x)];
+      return { minX: b.minX + x0, minY: b.minY, maxX: b.minX + x1 - 1, maxY: b.maxY, bw: cw, bh: b.bh, area: Math.max(6, Math.round(b.area * (cw / Math.max(1, b.bw)))) };
+    };
+    const leftBox = makeSubBox(0, bestSplit);
+    const rightBox = makeSubBox(bestSplit, b.bw);
+    if (leftBox.bw < 3 || rightBox.bw < 3) return null;
+
+    const evalPart = function (sub) {
+      if (sub.bw > sub.bh * 1.05 && depth + 1 < 3) {
+        const subSplit = splitWideBoxByValleys(bin, w, sub, depth + 1);
+        if (subSplit) return subSplit;
+      }
+      const crop = new Uint8Array(sub.bw * sub.bh);
+      for (let y = 0; y < sub.bh; y++) {
+        for (let x = 0; x < sub.bw; x++) {
+          crop[y * sub.bw + x] = bin[(sub.minY + y) * w + (sub.minX + x)];
         }
       }
-      return {
-        box: { minX: b.minX + x0, minY: b.minY, maxX: b.minX + x1 - 1, maxY: b.maxY, bw: cw, bh: b.bh, area: b.area * 0.5 },
-        cls: classifyGlyph(crop, cw, b.bh)
-      };
+      return [{ box: sub, cls: classifyGlyph(crop, sub.bw, sub.bh) }];
     };
 
-    const leftPart = extractCrop(0, bestSplit);
-    const rightPart = extractCrop(bestSplit, b.bw);
-    if (leftPart && rightPart && leftPart.cls.isDigit && rightPart.cls.isDigit && leftPart.cls.score >= 0.38 && rightPart.cls.score >= 0.38) {
-      return [leftPart, rightPart];
-    }
+    const leftItems = evalPart(leftBox);
+    const rightItems = evalPart(rightBox);
+    const allItems = leftItems.concat(rightItems);
+    const validCount = allItems.filter(function (it) { return it.cls && it.cls.score >= 0.37 && it.cls.label !== "?"; }).length;
+    if (validCount >= allItems.length * 0.6) return allItems;
     return null;
+  }
+
+  function trySplitMergedDigits(bin, w, b) {
+    return splitWideBoxByValleys(bin, w, b, 0);
   }
 
   /* ==================== A) QUALIDADE DE IMAGEM, CERTEZA % & ORIENTAÇÕES DINÂMICAS ==================== */
@@ -591,9 +608,9 @@
         }
         const bw = maxX - minX + 1;
         const bh = maxY - minY + 1;
-        if (bh >= 8 && bw >= 3 && bh <= maxBoxH && bw <= maxBoxW && area >= 10) {
+        if (bh >= 6 && bw >= 2 && bh <= maxBoxH && bw <= maxBoxW && area >= 7) {
           const fill = area / (bw * bh);
-          if (fill >= 0.08 && fill <= 0.94 && (bw / bh) <= 2.4 && (bh / bw) <= 7.0) {
+          if (fill >= 0.08 && fill <= 0.94 && (bw / bh) <= 4.5 && (bh / bw) <= 7.0) {
             boxes.push({ minX: minX, minY: minY, maxX: maxX, maxY: maxY, bw: bw, bh: bh, area: area });
           }
         }
@@ -640,7 +657,7 @@
         const b = ln.items[k];
         const splitPair = trySplitMergedDigits(bin, w, b);
         if (splitPair) {
-          classified.push(splitPair[0], splitPair[1]);
+          for (let spI = 0; spI < splitPair.length; spI++) classified.push(splitPair[spI]);
           continue;
         }
         const crop = new Uint8Array(b.bw * b.bh);
@@ -1069,8 +1086,31 @@
       });
     };
 
-    const hasCnhContext = /\b(?:CNH|HABILITACAO|SENATRAN|DETRAN|PERMISSAO|CAT\.?\s*HAB|N\.?\s*REGISTRO|VAL\.?|FILIACAO)\b/.test(fullFold);
-    const hasDocContext = hasCnhContext || /\b(?:CPF|RG|IDENTIDADE|REGISTRO\s+GERAL|SSP|PCMG|IFP|SDS|FILIACAO|MAE|PAI|NASCIMENTO)\b/.test(fullFold);
+    const hasCnhContext = /\b(?:CNH|HABILITACAO|SENATRAN|DETRAN|PERMISSAO|CAT\.?\s*HAB|N[°º.]?\s*REGISTRO)\b/.test(fullFold);
+    const hasRgDocCue = /\b(?:REGISTRO\s+GERAL|CARTEIRA\s+DE\s+IDENTIDADE|NATURALIDADE|DOC\.?\s*ORIGEM|DATA\s+DE\s+EXPEDICAO|SSP|PCMG|IGP|IFP)\b/.test(fullFold);
+    const hasDocContext = hasCnhContext || hasRgDocCue || /\b(?:CPF|RG|IDENTIDADE|FILIA[CÇG]AO|MAE|PAI|NASCIMENTO)\b/.test(fullFold);
+
+    const repairNumericNoise = function (str) {
+      return String(str || "")
+        .replace(/[OQ]/gi, "0")
+        .replace(/[IL|]/gi, "1")
+        .replace(/[S]/gi, "5")
+        .replace(/[B]/gi, "8")
+        .replace(/[Z]/gi, "2")
+        .replace(/[G]/gi, "6");
+    };
+
+    const findSameRowRightLines = function (anchorObj, maxCount) {
+      if (!anchorObj || !anchorObj.hasBox) return [];
+      const aCy = anchorObj.top + anchorObj.height * 0.5;
+      const tolY = Math.max(12, anchorObj.height * 0.95);
+      const maxX = anchorObj.right + Math.max(220, anchorObj.width * 2.5);
+      return lineObjs.filter(function (c) {
+        if (c.idx === anchorObj.idx) return false;
+        const cCy = c.top + c.height * 0.5;
+        return Math.abs(cCy - aCy) <= tolY && c.left > anchorObj.left + 8 && c.left <= maxX;
+      }).sort(function (a, b) { return a.left - b.left; }).slice(0, maxCount || 2);
+    };
 
     const findBelowOrNextLines = function (anchorObj, maxLines) {
       const out = [];
@@ -1106,6 +1146,11 @@
         const afterFold = (m[1] || o.fold.slice((m.index || 0) + m[0].length)).trim();
         const sameTry = extractor(afterFold, o.text, o);
         if (sameTry) return { value: sameTry, anchor: o, nextObjs: findBelowOrNextLines(o, 2) };
+        const rightSibs = findSameRowRightLines(o, 2);
+        for (let r = 0; r < rightSibs.length; r++) {
+          const rTry = extractor(rightSibs[r].fold, rightSibs[r].text, rightSibs[r]);
+          if (rTry) return { value: rTry, anchor: o, matchedObj: rightSibs[r], nextObjs: findBelowOrNextLines(rightSibs[r], 1) };
+        }
         const below = findBelowOrNextLines(o, 2);
         for (let b = 0; b < below.length; b++) {
           const bTry = extractor(below[b].fold, below[b].text, below[b]);
@@ -1202,16 +1247,24 @@
       }
     });
 
-    // ==================== 3. CPF vs CNH (ambos tem 11 digitos!) ====================
-    const cnhFound = findInlineOrNext(/\b(?:(?:\d+\s+)?N[°º.]?\s*REGISTRO|REGISTRO(?:\s+CNH)?|CNH)\b(?![\s\w]*GERAL)/, function (foldTxt) {
-      const m = foldTxt.match(/\b(\d{9,11})\b/);
-      return m ? m[1] : "";
+    // ==================== 3. CPF vs CNH vs RG (CNH = 11 digitos; RG = 7 a 10 digitos/X) ====================
+    const cnhFound = findInlineOrNext(/\b(?:(?:\d+\s+)?N[°º.]?\s*REGISTRO|REGISTRO(?:\s+CNH)?|CNH)\b(?![\s\w]*GERAL)/, function (foldTxt, _rawTxt, targetObj) {
+      const m = repairNumericNoise(foldTxt).match(/\b(\d{11})\b/);
+      if (m) return m[1];
+      if (!hasRgDocCue && !(targetObj && /\bGERAL\b/.test(targetObj.fold))) {
+        const mAlt = repairNumericNoise(foldTxt).match(/\b(\d{9,11})\b/);
+        return mAlt ? mAlt[1] : "";
+      }
+      return "";
     });
     if (cnhFound && cnhFound.value) {
-      const cnhD = cnhFound.value;
-      const cnhMathOk = cnhD.length === 11 ? isValidCnh(cnhD) : null;
-      pushCard("cnh_reg", "CNH (Registro)", cnhD, cnhMathOk ? "CNH VALIDA (MOD-11)" : "CNH REGISTRO", cnhMathOk === false ? null : true);
-      claimDigits(cnhD);
+      const nextFollowsGeral = cnhFound.anchor && lineObjs[cnhFound.anchor.idx + 1] && /\bGERAL\b/.test(lineObjs[cnhFound.anchor.idx + 1].fold);
+      if (!nextFollowsGeral) {
+        const cnhD = cnhFound.value;
+        const cnhMathOk = cnhD.length === 11 ? isValidCnh(cnhD) : null;
+        pushCard("cnh_reg", "CNH (Registro)", cnhD, cnhMathOk ? "CNH VALIDA (MOD-11)" : "CNH REGISTRO", cnhMathOk === false ? null : true);
+        claimDigits(cnhD);
+      }
     }
 
     const dottedCpfs = fullFold.match(/\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]\d{2}\b/g) || [];
@@ -1223,15 +1276,16 @@
         claimDigits(d);
       }
     });
-    const cpfLabeled = findInlineOrNext(/\bCPF\b(?:\s*\/\s*CNPJ)?/, function (foldTxt) {
-      const m = foldTxt.match(/\b(\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}|\d{11})\b/);
+    const cpfLabeled = findInlineOrNext(/\bC\.?P\.?F\.?\b(?:\s*\/\s*CNPJ)?/, function (foldTxt) {
+      const cleaned = repairNumericNoise(foldTxt);
+      const m = cleaned.match(/\b(\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}|\d{11})\b/);
       return m ? m[1].replace(/\D/g, "") : "";
     });
     if (cpfLabeled && cpfLabeled.value && cpfLabeled.value.length === 11 && !claimedDigits.has(cpfLabeled.value)) {
       const d = cpfLabeled.value;
       const ok = isValidCpf(d);
       const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
-      pushCard("cpf", "CPF", fmt, ok ? "CPF VALIDO" : "CPF (REVISAR)", ok, { digits: d });
+      pushCard("cpf", "CPF", fmt, ok ? "CPF VALIDO" : "CPF (CONFIRA DIGITOS)", ok, { digits: d });
       claimDigits(d);
     }
     numCandidates.forEach(function (d) {
@@ -1253,16 +1307,23 @@
     const extractRgParts = function (rawTextSeg, hasExplicitLabel) {
       const cleaned = normFold(rawTextSeg)
         .replace(/^(?:(?:\d+[A-Z]?\s+)?DOC\.?\s*IDENTIDADE|IDENTIDADE|CARTEIRA\s+DE\s+IDENTIDADE|REGISTRO\s+GERAL|ORGAO\s*EMISSOR|ORG\.?\s*EMISSOR|EMISSOR|UF|RG)\b[\s:/-]*/g, "")
+        .replace(/^[\s:/-]+/, "")
         .trim();
-      if (/^\d{3}\.\d{3}\.\d{3}-\d{2}/.test(cleaned)) return null;
-      const mgMatch = cleaned.match(/\b(M[G][-\s]?\d{1,2}[.\s]?\d{3}[.\s]?\d{3}(?:[-\s]?[0-9X])?)\b/);
+      if (!cleaned || /^\d{3}\.\d{3}\.\d{3}-\d{2}/.test(cleaned)) return null;
+      const ufPre = cleaned.match(/^((?:MG|SP|RJ|RS|BA|PR|SC|PE|CE|GO|PA|MA|PB|RN|ES|PI|AL|MT|MS|SE|TO|RO|AC|AP|RR|DF)[-\s]*)(.*)$/);
+      const prefixUf = ufPre ? (ufPre[1].replace(/[-\s]+$/, "") + (/\d/.test(ufPre[2] || "") ? "-" : "")) : "";
+      const bodyStr = (ufPre ? ufPre[2] : cleaned).replace(/[OQILSBZ0-9]{5,}/g, function (tok) {
+        return /\d/.test(tok) ? repairNumericNoise(tok) : tok;
+      });
+      const targetStr = prefixUf ? (prefixUf.replace(/-$/, "") + "-" + bodyStr) : bodyStr;
+      const mgMatch = targetStr.match(/\b(M[G][-\s]?\d{1,2}[.\s]?\d{3}[.\s]?\d{3}(?:[-\s]?[0-9X])?)\b/);
       if (mgMatch) {
         const num = mgMatch[1].replace(/\s+/g, "").toUpperCase();
-        const tail = cleaned.slice((mgMatch.index || 0) + mgMatch[1].length).trim();
+        const tail = targetStr.slice((mgMatch.index || 0) + mgMatch[1].length).trim();
         const org = tail.match(/^((?:SSP|PCMG|PC|IFP|SDS|SESP|DETRAN|IGP|IIRGD|DGPC|DIC|[A-Z]{2})(?:\s+[A-Z]{2})?)\b/);
         return { value: num, issuer: org ? org[1] : "" };
       }
-      const stdMatch = cleaned.match(/^((?:[A-Z]{1,3}[-\s]?)?\d{1,3}(?:[.\s-]?\d{3}){1,3}(?:[-\s]?[0-9X])?|\d{6,10}[0-9X]?)\b(?:\s+([A-Z]{2,6}(?:\s+[A-Z]{2})?))?/);
+      const stdMatch = targetStr.match(/^((?:[A-Z]{1,3}[-\s]?)?\d{1,3}(?:[.\s-]?\d{3}){1,3}(?:[-\s]?[0-9X])?|\d{6,10}[0-9X]?)\b(?:\s+([A-Z]{2,6}(?:\s+[A-Z]{2})?))?/);
       if (stdMatch && stdMatch[1]) {
         const val = stdMatch[1].replace(/\s+/g, "");
         const dOnly = val.replace(/\D/g, "");
@@ -1275,9 +1336,9 @@
       return null;
     };
 
-    const rgLabeled = findInlineOrNext(/\b(?:RG|DOC\.?\s*IDENTIDADE|IDENTIDADE|REGISTRO\s+GERAL)\b/, function (foldTxt, rawTxt) {
+    const rgLabeled = findInlineOrNext(/\b(?:RG|DOC\.?\s*IDENTIDADE|IDENTIDADE|REGISTRO\s+GERAL|GERAL)\b/, function (foldTxt, rawTxt) {
       if (/^\s*(?:\/\s*ORG|EMISSOR|UF\s*$)/.test(foldTxt)) return "";
-      const p = extractRgParts(rawTxt, true) || extractRgParts(foldTxt, true);
+      const p = extractRgParts(foldTxt, true) || extractRgParts(rawTxt, true);
       return p ? (p.value + (p.issuer ? "||" + p.issuer : "")) : "";
     });
     if (rgLabeled && rgLabeled.value) {
@@ -1487,14 +1548,88 @@
     const h = imgData.height;
     const data = imgData.data;
     const gray = new Uint8Array(w * h);
+    const inkGray = new Uint8Array(w * h);
     let gMin = 255, gMax = 0;
+    let tintHits = 0;
     for (let i = 0, p = 0; i < data.length; i += 4, p++) {
-      const lv = (77 * data[i] + 150 * data[i + 1] + 29 * data[i + 2]) >> 8;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lv = (77 * r + 150 * g + 29 * b) >> 8;
       gray[p] = lv;
+      const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      if (mx - mn > 18) tintHits++;
+      // Atenua fundo colorido/esverdeado (guiloche RG/CNH) preservando tinta escura impressa
+      inkGray[p] = Math.min(255, Math.round(mn * 0.45 + ((r + b) * 0.5) * 0.30 + lv * 0.25));
       if (lv < gMin) gMin = lv;
       if (lv > gMax) gMax = lv;
     }
-    return { gray: gray, gMin: gMin, gMax: gMax };
+    return { gray: gray, inkGray: inkGray, hasTint: tintHits > (w * h * 0.12), gMin: gMin, gMax: gMax };
+  }
+
+  function applyUnsharpMaskGray(src, w, h, amount) {
+    if (!src || w < 12 || h < 12 || !(amount > 0)) return src;
+    const out = new Uint8Array(w * h);
+    const k = Math.min(1.9, Math.max(0.1, amount));
+    for (let x = 0; x < w; x++) {
+      out[x] = src[x];
+      out[(h - 1) * w + x] = src[(h - 1) * w + x];
+    }
+    for (let y = 1; y < h - 1; y++) {
+      const r = y * w;
+      out[r] = src[r];
+      out[r + w - 1] = src[r + w - 1];
+      for (let x = 1; x < w - 1; x++) {
+        const c = src[r + x];
+        const blur = (src[r + x - 1] + src[r + x + 1] + src[r - w + x] + src[r + w + x]) * 0.25;
+        const val = c + k * (c - blur);
+        out[r + x] = val < 0 ? 0 : (val > 255 ? 255 : Math.round(val));
+      }
+    }
+    return out;
+  }
+
+  function runDualPolarityAnalysis(grayBuf, w, h, gMin, gMax) {
+    let scanGray = grayBuf;
+    const rawSpan = gMax - gMin;
+    if (rawSpan > 16 && rawSpan < 185) {
+      scanGray = new Uint8Array(w * h);
+      const scaleF = 255 / rawSpan;
+      for (let p = 0; p < grayBuf.length; p++) {
+        scanGray[p] = Math.min(255, Math.max(0, Math.round((grayBuf[p] - gMin) * scaleF)));
+      }
+    }
+    if (rawSpan >= 35) {
+      scanGray = applyUnsharpMaskGray(scanGray, w, h, 0.55);
+    }
+
+    const integral = new Int32Array((w + 1) * (h + 1));
+    for (let y = 1; y <= h; y++) {
+      let rowSum = 0;
+      const gOff = (y - 1) * w;
+      const curRow = y * (w + 1);
+      const prevRow = (y - 1) * (w + 1);
+      for (let x = 1; x <= w; x++) {
+        rowSum += scanGray[gOff + (x - 1)];
+        integral[curRow + x] = integral[prevRow + x] + rowSum;
+      }
+    }
+
+    const contrastRange = rawSpan >= 35 ? 255 : Math.max(40, rawSpan);
+    const adaptiveMargin = Math.max(13, Math.min(42, Math.round(contrastRange * 0.15)));
+    const radius = Math.max(12, Math.min(34, Math.round(Math.min(w, h) * 0.055)));
+
+    const darkRes = runPolarityScan(scanGray, w, h, integral, radius, false, adaptiveMargin);
+    const lightRes = runPolarityScan(scanGray, w, h, integral, radius, true, adaptiveMargin);
+    const lightScore = scorePolaritySignal(lightRes);
+    const darkScore = scorePolaritySignal(darkRes);
+    const useLight = lightScore > darkScore * 1.05;
+    return {
+      darkRes: darkRes,
+      lightRes: lightRes,
+      bestLines: useLight ? lightRes.textLines : darkRes.textLines,
+      confs: useLight ? lightRes.allGlyphConfs : darkRes.allGlyphConfs,
+      score: Math.max(lightScore, darkScore)
+    };
   }
 
   function extractNumbersFromStringList(linesList) {
@@ -1536,41 +1671,22 @@
     const h = imgData.height;
     const gs = buildGrayscaleBuffer(imgData);
     const gray = gs.gray;
-    const gMin = gs.gMin;
-    const gMax = gs.gMax;
 
-    // Alongamento linear leve em cenas com baixo contraste/sombra sem distorcer alto contraste
-    let scanGray = gray;
-    const rawSpan = gMax - gMin;
-    if (rawSpan > 16 && rawSpan < 180) {
-      scanGray = new Uint8Array(w * h);
-      const scaleF = 255 / rawSpan;
-      for (let p = 0; p < gray.length; p++) {
-        scanGray[p] = Math.min(255, Math.max(0, Math.round((gray[p] - gMin) * scaleF)));
+    let pass = runDualPolarityAnalysis(gray, w, h, gs.gMin, gs.gMax);
+    if (gs.hasTint && pass.score < 22) {
+      let iMin = 255, iMax = 0;
+      for (let i = 0; i < gs.inkGray.length; i++) {
+        if (gs.inkGray[i] < iMin) iMin = gs.inkGray[i];
+        if (gs.inkGray[i] > iMax) iMax = gs.inkGray[i];
+      }
+      const inkPass = runDualPolarityAnalysis(gs.inkGray, w, h, iMin, iMax);
+      if (inkPass.score > pass.score * 1.08) {
+        pass = inkPass;
       }
     }
-
-    const integral = new Int32Array((w + 1) * (h + 1));
-    for (let y = 1; y <= h; y++) {
-      let rowSum = 0;
-      const gOff = (y - 1) * w;
-      const curRow = y * (w + 1);
-      const prevRow = (y - 1) * (w + 1);
-      for (let x = 1; x <= w; x++) {
-        rowSum += scanGray[gOff + (x - 1)];
-        integral[curRow + x] = integral[prevRow + x] + rowSum;
-      }
-    }
-
-    const contrastRange = scanGray === gray ? Math.max(40, rawSpan) : 255;
-    const adaptiveMargin = Math.max(14, Math.min(44, Math.round(contrastRange * 0.16)));
-    const radius = Math.max(12, Math.min(34, Math.round(Math.min(w, h) * 0.055)));
-
-    const darkRes = runPolarityScan(scanGray, w, h, integral, radius, false, adaptiveMargin);
-    const lightRes = runPolarityScan(scanGray, w, h, integral, radius, true, adaptiveMargin);
 
     const dedup = new Map();
-    const combined = darkRes.foundNumbers.concat(lightRes.foundNumbers);
+    const combined = pass.darkRes.foundNumbers.concat(pass.lightRes.foundNumbers);
     for (let i = 0; i < combined.length; i++) {
       const item = combined[i];
       const existing = dedup.get(item.digits);
@@ -1590,13 +1706,9 @@
       return b.confidence - a.confidence;
     });
 
-    // Seleciona a polaridade com melhor sinal alfanumerico coerente (evita ruido claro vencer tinta preta no papel)
-    const lightScore = scorePolaritySignal(lightRes);
-    const darkScore = scorePolaritySignal(darkRes);
-    const useLight = lightScore > darkScore * 1.05;
-    const bestLines = useLight ? lightRes.textLines : darkRes.textLines;
+    const bestLines = pass.bestLines;
     const rawText = bestLines.map(function (l) { return l.text; }).join("\n");
-    const confs = useLight ? lightRes.allGlyphConfs : darkRes.allGlyphConfs;
+    const confs = pass.confs;
     const avgCharConf = confs.length > 0 ? confs.reduce(function (s, v) { return s + v; }, 0) / confs.length : 0;
 
     const quality = analyzeImageQuality(gray, w, h, avgCharConf);
@@ -1692,6 +1804,220 @@
     }
   }
 
+  function autoCropDocumentRoiCanvas(cv) {
+    if (!cv || !doc || typeof doc.createElement !== "function" || cv.width < 160 || cv.height < 120) return false;
+    try {
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return false;
+      const w = cv.width, h = cv.height;
+      const img = ctx.getImageData(0, 0, w, h).data;
+      const rowMean = new Float32Array(h);
+      const colMean = new Float32Array(w);
+      let stepX = Math.max(1, Math.floor(w / 120));
+      let stepY = Math.max(1, Math.floor(h / 120));
+      let sxCount = 0;
+      for (let x = 0; x < w; x += stepX) sxCount++;
+      for (let y = 0; y < h; y++) {
+        let s = 0;
+        const off = y * w;
+        for (let x = 0; x < w; x += stepX) {
+          const i = (off + x) * 4;
+          s += (77 * img[i] + 150 * img[i + 1] + 29 * img[i + 2]) >> 8;
+        }
+        rowMean[y] = s / Math.max(1, sxCount);
+      }
+      let syCount = 0;
+      for (let y = 0; y < h; y += stepY) syCount++;
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let y = 0; y < h; y += stepY) {
+          const i = (y * w + x) * 4;
+          s += (77 * img[i] + 150 * img[i + 1] + 29 * img[i + 2]) >> 8;
+        }
+        colMean[x] = s / Math.max(1, syCount);
+      }
+
+      let x0 = 0, x1 = w - 1, y0 = 0, y1 = h - 1;
+      while (x0 < w * 0.4 && colMean[x0] < 36) x0++;
+      while (x1 > w * 0.6 && colMean[x1] < 36) x1--;
+      while (y0 < h * 0.4 && rowMean[y0] < 36) y0++;
+      while (y1 > h * 0.6 && rowMean[y1] < 36) y1--;
+
+      const cw = x1 - x0 + 1;
+      const ch = y1 - y0 + 1;
+      const marginTrimmed = x0 > w * 0.08 || x1 < w * 0.92 || y0 > h * 0.08 || y1 < h * 0.92;
+      if (!marginTrimmed || cw < 90 || ch < 60 || (cw * ch) >= w * h * 0.85 || (cw * ch) < w * h * 0.06) return false;
+
+      const padX = Math.round(cw * 0.03);
+      const padY = Math.round(ch * 0.03);
+      const sx = Math.max(0, x0 - padX);
+      const sy = Math.max(0, y0 - padY);
+      const ex = Math.min(w, x1 + 1 + padX);
+      const ey = Math.min(h, y1 + 1 + padY);
+      const sw = ex - sx;
+      const sh = ey - sy;
+
+      // Redimensiona documento recortado para leitura nitida (alvo 1280px na maior aresta)
+      const targetMax = 1280;
+      const outScale = Math.min(2.6, Math.max(1, targetMax / Math.max(sw, sh)));
+      const dw = Math.round(sw * outScale);
+      const dh = Math.round(sh * outScale);
+
+      const tmp = doc.createElement("canvas");
+      tmp.width = dw;
+      tmp.height = dh;
+      const tCtx = tmp.getContext("2d", { willReadFrequently: true });
+      if (!tCtx) return false;
+      tCtx.imageSmoothingEnabled = true;
+      tCtx.imageSmoothingQuality = "high";
+      tCtx.drawImage(cv, sx, sy, sw, sh, 0, 0, dw, dh);
+
+      cv.width = dw;
+      cv.height = dh;
+      ctx.drawImage(tmp, 0, 0);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyImageEnhancementOnCanvas(srcCanvas, dstCanvas, sharpPct, highContrast) {
+    if (!srcCanvas || !dstCanvas) return false;
+    try {
+      const w = srcCanvas.width, h = srcCanvas.height;
+      if (w < 16 || h < 16) return false;
+      dstCanvas.width = w;
+      dstCanvas.height = h;
+      const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+      const dCtx = dstCanvas.getContext("2d", { willReadFrequently: true });
+      if (!sCtx || !dCtx) return false;
+      const srcImg = sCtx.getImageData(0, 0, w, h);
+      const src = srcImg.data;
+      const outImg = dCtx.createImageData(w, h);
+      const out = outImg.data;
+
+      // Mede amplitude rapida antes de realcar para nao distorcer cenas escuras uniformes
+      let mn = 255, mx = 0;
+      for (let i = 0; i < src.length; i += 32) {
+        const l = (77 * src[i] + 150 * src[i + 1] + 29 * src[i + 2]) >> 8;
+        if (l < mn) mn = l;
+        if (l > mx) mx = l;
+      }
+      if (mx - mn < 32 && !highContrast) {
+        out.set(src);
+        dCtx.putImageData(outImg, 0, 0);
+        return true;
+      }
+
+      const k = Math.max(0, Math.min(2.2, (Number(sharpPct || 0) / 50) * 0.75));
+      const stride = w * 4;
+      const contrastStretch = highContrast ? (255 / Math.max(40, mx - mn)) : 1.0;
+
+      for (let y = 0; y < h; y++) {
+        const up = Math.max(0, y - 1);
+        const dn = Math.min(h - 1, y + 1);
+        for (let x = 0; x < w; x++) {
+          const lf = Math.max(0, x - 1);
+          const rt = Math.min(w - 1, x + 1);
+          const idx = y * stride + x * 4;
+          const idxU = up * stride + x * 4;
+          const idxD = dn * stride + x * 4;
+          const idxL = y * stride + lf * 4;
+          const idxR = y * stride + rt * 4;
+          for (let c = 0; c < 3; c++) {
+            const center = src[idx + c];
+            const blur = (src[idxU + c] + src[idxD + c] + src[idxL + c] + src[idxR + c]) * 0.25;
+            let val = center + k * (center - blur);
+            if (highContrast) {
+              val = (val - mn) * contrastStretch;
+            }
+            out[idx + c] = val < 0 ? 0 : (val > 255 ? 255 : Math.round(val));
+          }
+          if (highContrast) {
+            const r = out[idx], g = out[idx + 1], b = out[idx + 2];
+            const minCh = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            const ink = Math.round(minCh * 0.50 + ((r + b) * 0.5) * 0.30 + ((77 * r + 150 * g + 29 * b) >> 8) * 0.20);
+            out[idx] = out[idx + 1] = out[idx + 2] = ink < 0 ? 0 : (ink > 255 ? 255 : ink);
+          }
+          out[idx + 3] = src[idx + 3];
+        }
+      }
+      dCtx.putImageData(outImg, 0, 0);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function tryWebTesseractOcr(canvas) {
+    try {
+      if (!global || !doc || (global.navigator && global.navigator.webdriver) || (global.navigator && global.navigator.onLine === false)) return null;
+      const host = (global.location && global.location.hostname) || "";
+      if (/^(127\.0\.0\.1|localhost)$/i.test(host)) return null;
+      const loadTess = function () {
+        if (global.Tesseract && typeof global.Tesseract.createWorker === "function") return Promise.resolve(global.Tesseract);
+        if (tesseractWorkerPromise) return tesseractWorkerPromise;
+        tesseractWorkerPromise = new Promise(function (resolve) {
+          const s = doc.createElement("script");
+          s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+          s.async = true;
+          s.onload = function () { resolve(global.Tesseract || null); };
+          s.onerror = function () { tesseractWorkerPromise = null; resolve(null); };
+          doc.head.appendChild(s);
+        });
+        return tesseractWorkerPromise;
+      };
+      const Tess = await loadTess();
+      if (!Tess || typeof Tess.createWorker !== "function") return null;
+
+      // Gera copia ampliada e limpa para leitura de texto impresso em desktop/web
+      const maxE = Math.max(canvas.width, canvas.height);
+      const scaleUp = maxE < 1400 ? Math.min(2.2, 1450 / Math.max(1, maxE)) : 1;
+      const tmp = doc.createElement("canvas");
+      tmp.width = Math.round(canvas.width * scaleUp);
+      tmp.height = Math.round(canvas.height * scaleUp);
+      const tCtx = tmp.getContext("2d", { willReadFrequently: true });
+      tCtx.imageSmoothingEnabled = true;
+      tCtx.imageSmoothingQuality = "high";
+      tCtx.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+
+      const worker = await Tess.createWorker("por");
+      try {
+        const ret = await worker.recognize(tmp);
+        const data = ret && ret.data;
+        if (!data) return null;
+        const lines = [];
+        if (Array.isArray(data.lines) && data.lines.length > 0) {
+          data.lines.forEach(function (ln) {
+            const t = String(ln && ln.text || "").trim();
+            if (!t) return;
+            const bb = ln.bbox || {};
+            lines.push({
+              text: t,
+              left: Math.round(bb.x0 || 0),
+              top: Math.round(bb.y0 || 0),
+              right: Math.round(bb.x1 || 100),
+              bottom: Math.round(bb.y1 || 20),
+              width: Math.max(10, Math.round((bb.x1 || 100) - (bb.x0 || 0))),
+              height: Math.max(10, Math.round((bb.y1 || 20) - (bb.y0 || 0))),
+              confidence: Math.max(0, Math.min(1, Number(ln.confidence || 80) / 100))
+            });
+          });
+        }
+        return {
+          engine: "tesseract_web",
+          lines: lines,
+          text: String(data.text || "").trim(),
+          avgConfidence: Math.max(0, Math.min(1, Number(data.confidence || 75) / 100))
+        };
+      } finally {
+        try { await worker.terminate(); } catch (_) {}
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function extractFullFromCanvas(canvas) {
     if (!canvas) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -1764,8 +2090,8 @@
       };
     }
 
-    const scaled = getScaledImageDataForJsOcr(canvas, 820);
-    const analysis = analyzeImageFull(scaled.imgData);
+    const scaled = getScaledImageDataForJsOcr(canvas, 920);
+    let analysis = analyzeImageFull(scaled.imgData);
     if (scaled.scale !== 1 && Array.isArray(analysis.numbers)) {
       const inv = 1 / scaled.scale;
       analysis.numbers.forEach(function (n) {
@@ -1778,6 +2104,37 @@
           };
         }
       });
+    }
+
+    // 3) Quando em navegador Web online (sem ML Kit nativo), reforca leitura de nomes e RG/CNH com Tesseract WASM sob demanda
+    if ((analysis.cards.length < 4 || analysis.textLines.length < 3) &&
+        !(global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative && global.Capacitor.Plugins.AzimuteNative.recognizeDocumentText)) {
+      const webNeural = await tryWebTesseractOcr(canvas);
+      if (webNeural && (webNeural.lines.length > 0 || webNeural.text)) {
+        const mergedLines = webNeural.lines.length > 0 ? webNeural.lines : String(webNeural.text || "").split(/\r?\n/);
+        const neuralNums = extractNumbersFromStringList(mergedLines);
+        neuralNums.forEach(function (nn) {
+          if (!analysis.numbers.some(function (x) { return x.digits === nn.digits; })) {
+            analysis.numbers.push(nn);
+          }
+        });
+        const neuralCards = parseOperationalDocument(mergedLines, analysis.numbers, barcodeStrings);
+        if (neuralCards.length >= analysis.cards.length) {
+          const qScaled = getScaledImageDataForJsOcr(canvas, 320);
+          const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
+          const nQuality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, webNeural.avgConfidence);
+          analysis = {
+            numbers: analysis.numbers,
+            cards: neuralCards,
+            textLines: mergedLines,
+            rawText: webNeural.text || mergedLines.map(function (l) { return typeof l === "string" ? l : (l.text || ""); }).join("\n"),
+            certaintyPct: nQuality.certaintyPct,
+            hints: nQuality.hints,
+            quality: nQuality,
+            engine: webNeural.engine
+          };
+        }
+      }
     }
 
     if (barcodeStrings.length > 0) {
@@ -2299,6 +2656,33 @@
     if (wrap) wrap.style.display = "none";
   }
 
+  function snapshotPristineCanvas(cv) {
+    if (!cv || !doc || typeof doc.createElement !== "function" || cv.width < 16 || cv.height < 16) return;
+    if (!pristineDocCanvas) pristineDocCanvas = doc.createElement("canvas");
+    pristineDocCanvas.width = cv.width;
+    pristineDocCanvas.height = cv.height;
+    const pCtx = pristineDocCanvas.getContext("2d", { willReadFrequently: true });
+    if (pCtx) pCtx.drawImage(cv, 0, 0);
+  }
+
+  async function reprocessWithEnhancement(sharpPct, highContrast) {
+    const cv = doc && doc.getElementById("azPhotoNumCanvas");
+    if (!cv || !pristineDocCanvas) return [];
+    scannerSharpPct = Math.max(0, Math.min(100, Number(sharpPct || 0)));
+    scannerHighContrast = Boolean(highContrast);
+    const valLbl = doc.getElementById("azScannerSharpVal");
+    const rng = doc.getElementById("azScannerSharpRange");
+    const hcBtn = doc.getElementById("azScannerContrastBtn");
+    if (valLbl) valLbl.textContent = Math.round(scannerSharpPct) + "%";
+    if (rng && Number(rng.value) !== Math.round(scannerSharpPct)) rng.value = String(Math.round(scannerSharpPct));
+    if (hcBtn) {
+      hcBtn.style.background = scannerHighContrast ? "#C5A869" : "#161616";
+      hcBtn.style.color = scannerHighContrast ? "#010101" : "#C5A869";
+    }
+    applyImageEnhancementOnCanvas(pristineDocCanvas, cv, scannerSharpPct, scannerHighContrast);
+    return runCanvasAnalysisPipeline(cv);
+  }
+
   async function captureFromLiveCamera() {
     if (!doc) return [];
     const video = doc.getElementById("azPhotoNumLiveVideo");
@@ -2307,11 +2691,14 @@
     if (!video || video.readyState < 2 || !cv) return [];
     const nw = video.videoWidth || 960;
     const nh = video.videoHeight || 720;
-    const sc = Math.min(1, 1280 / Math.max(nw, nh));
+    const sc = Math.min(1, 1440 / Math.max(nw, nh));
     cv.width = Math.max(64, Math.round(nw * sc));
     cv.height = Math.max(64, Math.round(nh * sc));
     const ctx = cv.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(video, 0, 0, cv.width, cv.height);
+    autoCropDocumentRoiCanvas(cv);
+    snapshotPristineCanvas(cv);
+    applyImageEnhancementOnCanvas(pristineDocCanvas, cv, scannerSharpPct, scannerHighContrast);
     if (cvWrap) cvWrap.style.display = "block";
     stopLiveCamera();
     return runCanvasAnalysisPipeline(cv);
@@ -2344,7 +2731,7 @@
     stopLiveCamera();
     switchTab("scan");
     if (statusEl) {
-      statusEl.textContent = "Digitalizando documento (ML offline, nitidez e validadores)...";
+      statusEl.textContent = "Digitalizando documento (recorte automático, nitidez e leitura)...";
       statusEl.style.color = "#C5A869";
     }
     if (modal.style.display === "none") openModal();
@@ -2366,7 +2753,7 @@
           const nh = img.naturalHeight || img.height || 300;
           let scale = 1;
           const maxDim = Math.max(nw, nh);
-          if (maxDim > 1280) scale = 1280 / maxDim;
+          if (maxDim > 1480) scale = 1480 / maxDim;
           else if (maxDim < 280) scale = Math.min(2.5, 420 / Math.max(1, maxDim));
 
           const dw = Math.max(32, Math.round(nw * scale));
@@ -2374,7 +2761,12 @@
           cv.width = dw;
           cv.height = dh;
           const ctx = cv.getContext("2d", { willReadFrequently: true });
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, dw, dh);
+          autoCropDocumentRoiCanvas(cv);
+          snapshotPristineCanvas(cv);
+          applyImageEnhancementOnCanvas(pristineDocCanvas, cv, scannerSharpPct, scannerHighContrast);
           if (cvWrap) cvWrap.style.display = "block";
 
           const resNums = await runCanvasAnalysisPipeline(cv);
@@ -2433,10 +2825,20 @@
         '<div style="width:100%;max-width:580px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
             '<div style="min-width:0;">',
-              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Digitalizador Operacional Offline</div>',
-              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:14px;font-weight:900;color:#FFFFFF;">Scanner Tático</h3>',
+              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Digitalização Offline • Documentos & Códigos</div>',
+              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:15px;font-weight:900;color:#FFFFFF;">Scanner</h3>',
             '</div>',
-            '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
+            '<div style="display:flex;gap:6px;align-items:center;">',
+              '<button type="button" id="azScannerDocGuideBtn" style="min-height:44px;padding:0 9px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Guia Doc.</button>',
+              '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
+            '</div>',
+          '</div>',
+          '<div id="azScannerDocGuideBox" style="display:none;background:#0D0D0D;border-bottom:1px solid #2A2820;padding:8px 12px;font-size:10.5px;color:#D6D3C9;line-height:1.45;">',
+            '<strong style="color:#C5A869;">Guia Rápido de Documentos Brasileiros:</strong><br>',
+            '• <strong>RG</strong>: 7 a 10 dígitos (+ dígito X/0-9). No RG verde fica no topo esquerdo (Registro Geral) e na CNH em 4c.<br>',
+            '• <strong>CPF</strong>: 11 dígitos (XXX.XXX.XXX-XX, Módulo 11). Fica na base esquerda do RG ou em 4d na CNH.<br>',
+            '• <strong>CNH</strong>: Registro em vermelho sempre com 11 dígitos abaixo de "5 Nº REGISTRO".<br>',
+            '• <strong>IMEI</strong>: 15 dígitos (Luhn, tela *#06#) • <strong>Placa</strong>: 7 chars • <strong>Chassi VIN</strong>: 17 chars sem I/O/Q.',
           '</div>',
           '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">',
             '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
@@ -2462,7 +2864,13 @@
               '<div id="azPhotoNumLiveHintsBox" style="display:none;flex-wrap:wrap;gap:5px;margin-top:6px;"></div>',
             '</div>',
             '<div id="azPhotoNumPreviewWrap" style="display:none;background:#010101;border:1px solid #2A2820;border-radius:10px;padding:6px;text-align:center;">',
-              '<canvas id="azPhotoNumCanvas" style="max-width:100%;max-height:175px;object-fit:contain;border-radius:6px;margin:0 auto;"></canvas>',
+              '<canvas id="azPhotoNumCanvas" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;margin:0 auto;"></canvas>',
+              '<div id="azScannerEnhanceBar" style="margin-top:8px;background:#0D0D0D;border:1px solid #2A2820;border-radius:8px;padding:6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">',
+                '<label for="azScannerSharpRange" style="font-size:10px;font-weight:800;color:#C5A869;">NITIDEZ <span id="azScannerSharpVal">55%</span></label>',
+                '<input type="range" id="azScannerSharpRange" min="0" max="100" step="5" value="55" style="flex:1;min-width:90px;accent-color:#C5A869;cursor:pointer;">',
+                '<button type="button" id="azScannerSharpPlusBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;">Nitidez +</button>',
+                '<button type="button" id="azScannerContrastBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Contraste</button>',
+              '</div>',
             '</div>',
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
               '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
@@ -2499,6 +2907,19 @@
       doc.body.appendChild(modal);
 
       doc.getElementById("azPhotoNumCloseBtn").addEventListener("click", closeModal);
+      doc.getElementById("azScannerDocGuideBtn").addEventListener("click", function () {
+        const gBox = doc.getElementById("azScannerDocGuideBox");
+        if (gBox) gBox.style.display = gBox.style.display === "block" ? "none" : "block";
+      });
+      doc.getElementById("azScannerSharpRange").addEventListener("change", function () {
+        reprocessWithEnhancement(Number(this.value), scannerHighContrast);
+      });
+      doc.getElementById("azScannerSharpPlusBtn").addEventListener("click", function () {
+        reprocessWithEnhancement(Math.min(100, (scannerSharpPct || 55) + 25), scannerHighContrast);
+      });
+      doc.getElementById("azScannerContrastBtn").addEventListener("click", function () {
+        reprocessWithEnhancement(scannerSharpPct, !scannerHighContrast);
+      });
       modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
       doc.getElementById("azPhotoNumTabScan").addEventListener("click", function () { switchTab("scan"); });
       doc.getElementById("azPhotoNumTabHist").addEventListener("click", function () { switchTab("hist"); });
@@ -2557,6 +2978,9 @@
 
   function clearResults() {
     lastExtractedState = null;
+    pristineDocCanvas = null;
+    scannerSharpPct = 55;
+    scannerHighContrast = false;
     stopLiveCamera();
     if (!doc) return;
     const cvWrap = doc.getElementById("azPhotoNumPreviewWrap");
@@ -2569,6 +2993,12 @@
     if (obs) obs.value = "";
     if (rawEdit) rawEdit.value = "";
     if (rawWrap) rawWrap.style.display = "none";
+    const sVal = doc.getElementById("azScannerSharpVal");
+    const sRng = doc.getElementById("azScannerSharpRange");
+    const hcBtn = doc.getElementById("azScannerContrastBtn");
+    if (sVal) sVal.textContent = "55%";
+    if (sRng) sRng.value = "55";
+    if (hcBtn) { hcBtn.style.background = "#161616"; hcBtn.style.color = "#C5A869"; }
     if (activeObjectUrl) {
       try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
       activeObjectUrl = null;
@@ -2616,6 +3046,9 @@
     captureFromLiveCamera: captureFromLiveCamera,
     processFile: processFile,
     clearResults: clearResults,
+    reprocessWithEnhancement: reprocessWithEnhancement,
+    autoCropDocumentRoiCanvas: autoCropDocumentRoiCanvas,
+    applyImageEnhancementOnCanvas: applyImageEnhancementOnCanvas,
     extractNumbersFromImageData: extractNumbersFromImageData,
     extractNumbersFromCanvas: extractNumbersFromCanvas,
     extractFullFromCanvas: extractFullFromCanvas,

@@ -3056,6 +3056,35 @@
     0% { transform: scale(0.65); opacity: var(--sig-opacity, 0.85); }
     100% { transform: scale(2.1); opacity: 0; }
   }
+  @keyframes azEmergencyFlash {
+    0%, 100% {
+      transform: scale(1);
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.95));
+      opacity: 1;
+    }
+    50% {
+      transform: scale(1.18);
+      filter: drop-shadow(0 0 18px rgba(255, 59, 48, 1));
+      opacity: 0.72;
+    }
+  }
+  .az-tac-pin.is-emergency-alert .az-mate-arrow-svg path {
+    fill: #ef4444 !important;
+    stroke: #ffffff !important;
+  }
+  .az-tac-pin.is-emergency-alert .az-mate-arrow-wrap {
+    animation: azEmergencyFlash 0.7s infinite ease-in-out;
+  }
+  .az-tac-pin.is-emergency-alert .az-tac-pin-badge,
+  .az-tac-pin.is-emergency-alert .az-mate-status-pill {
+    background: #991b1b !important;
+    border-color: #ef4444 !important;
+    color: #ffffff !important;
+  }
+  .az-tac-pin.is-emergency-alert .az-sig-wave {
+    border-color: #ef4444 !important;
+    animation-duration: 0.85s !important;
+  }
   .az-tac-pin.is-ghost { opacity: 0.55; filter: grayscale(1); }
   .az-tac-pin.is-gpe .az-tac-pin-badge { box-shadow: none; }
   .az-tac-pin.is-photo-pin .az-tac-pin-badge { box-shadow: none; }

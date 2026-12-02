@@ -1530,15 +1530,33 @@ try {
     window.AzExternalViewer?.closeRedirectPrompt?.();
     window.AzExternalViewer?.clearSitePref?.('site-a.aztest');
 
-    // Operational Scanner Tatico + Native ML Kit bridge + Certainty % + Dynamic Hints (<90%) + Nome/Mae/Pai/CPF/RG/CNH/VIN/IMEI + History
+    // Scanner (zero Tatico/Operacional) + Nitidez/Contraste + Guia Documentos + Native ML Kit bridge + Certainty % + Dynamic Hints (<90%) + Nome/Mae/Pai/CPF/RG/CNH/VIN/IMEI + History
     window.showView('atalhos');
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
     await new Promise(r => setTimeout(r, 50));
     const photoBtn = document.getElementById('azFuncoesPhotoNumbersBtn');
-    const scannerRenamedOk = Boolean(photoBtn && /Scanner Tático/i.test(photoBtn.textContent || ''));
+    const photoBtnTxt = (photoBtn?.textContent || '').trim();
+    const scannerRenamedOk = Boolean(photoBtn && /^Scanner\\b/i.test(photoBtnTxt) && !/(t[aá]tic|operacional)/i.test(photoBtnTxt));
+    const manualSafetyBtnsOk = Boolean(
+      (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
+      (document.getElementById('azManualStealthRecBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
+      (document.getElementById('azStealthRecListBtn')?.getBoundingClientRect()?.height || 0) >= 44
+    );
     photoBtn?.click();
     await new Promise(r => setTimeout(r, 40));
-    const modalRenamedOk = /Scanner Tático/i.test(document.getElementById('azPhotoNumModalTitle')?.textContent || '');
+    const modalTitleTxt = (document.getElementById('azPhotoNumModalTitle')?.textContent || '').trim();
+    const modalFullTxt = document.getElementById('azPhotoNumbersModal')?.textContent || '';
+    const scannerEnhanceOk = Boolean(
+      document.getElementById('azScannerEnhanceBar') &&
+      document.getElementById('azScannerSharpRange') &&
+      document.getElementById('azScannerSharpPlusBtn') &&
+      document.getElementById('azScannerContrastBtn') &&
+      document.getElementById('azScannerDocGuideBtn')
+    );
+    document.getElementById('azScannerDocGuideBtn')?.click();
+    const guideTxt = document.getElementById('azScannerDocGuideBox')?.textContent || '';
+    const scannerGuideOk = guideTxt.includes('CNH') && guideTxt.includes('RG') && guideTxt.includes('CPF') && guideTxt.includes('IMEI');
+    const modalRenamedOk = Boolean(/^Scanner$/i.test(modalTitleTxt) && !/(t[aá]tic|operacional)/i.test(modalFullTxt) && scannerEnhanceOk && scannerGuideOk);
 
     // Dark low-contrast canvas triggers certainty < 90% and guidance pills
     const dimCanvas = document.createElement('canvas');
@@ -1643,6 +1661,7 @@ try {
     const photoNumbersDiag = {
       photoBtn: Boolean(photoBtn),
       scannerRenamedOk,
+      manualSafetyBtnsOk,
       modalRenamedOk,
       civilSplitOk,
       mlKitBridgeOk,
@@ -1659,7 +1678,7 @@ try {
       navRestoredAfterCollapseOk
     };
     const photoNumbersOk = Boolean(
-      photoBtn && scannerRenamedOk && modalRenamedOk && civilSplitOk && mlKitBridgeOk &&
+      photoBtn && scannerRenamedOk && manualSafetyBtnsOk && modalRenamedOk && civilSplitOk && mlKitBridgeOk &&
       viewerOpenedOk && viewerMovedOk && viewerMinimizedOk && viewerMaximizedOk &&
       redirectNoticeOk && siteIsolationOk && dimHintsOk &&
       Array.isArray(extractedList) &&
@@ -1706,14 +1725,24 @@ try {
       window.azSetMapQualityMode?.('auto');
       perfToggleLiveOk = initPerf && offOk && onOk;
     }
+    await window.toggleAjustesSectionBox?.('nav_emergencia', true);
+    await new Promise(r => setTimeout(r, 30));
     const ajustesContrastControlsOk = Boolean(
       document.getElementById('btnContrast-pure_black') &&
       document.getElementById('btnContrast-tactical_gray') &&
       !document.getElementById('btnContrast-negative_gray') &&
       document.getElementById('chkLandscapeTacticalKb') &&
+      document.getElementById('azEmergContactsInput') &&
+      document.getElementById('azEmergAutoDialSelect') &&
+      document.getElementById('azStealthCustomKwInput') &&
+      document.getElementById('azStealthAutoDndChk') &&
+      (document.getElementById('azStealthDndPermBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
+      (document.getElementById('azSafetyPermsBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
+      Array.from(document.querySelectorAll('#azShakeModeSelect option')).some(o => o.value === 'emergency_protocol') &&
       perfToggleLiveOk &&
       (document.getElementById('azAjustesTopLockQthBtn')?.getBoundingClientRect()?.height || 0) >= 44
     );
+    await window.toggleAjustesSectionBox?.('nav_emergencia', false);
 
     // Verify Unidades: 2a RPM Acessar single-line + 1a RPM opens battalions & closed company accordions + NEXO prompt width
     window.showView('regioes');
@@ -1774,6 +1803,33 @@ try {
       s_o: rectsDisjoint(scrollBtnR, orbBtnR)
     };
     const mapHudNoOverlapOk = orbeRemovedFromMapOk && cfgPlusBtnOk && scrollDownMovedOk && mapHudNoOverlapDiag.d_o && mapHudNoOverlapDiag.d_c && mapHudNoOverlapDiag.o_c && mapHudNoOverlapDiag.d_s && mapHudNoOverlapDiag.s_c && mapHudNoOverlapDiag.s_o;
+
+    // Verify Big QTH modal, Emergency Protocol (voice/manual), Stealth Recording metadata, Companion Web URL & Red Flashing Marker
+    const bigQthBtn = document.getElementById('azOpenBigQthBtn');
+    bigQthBtn?.click();
+    await new Promise(r => setTimeout(r, 30));
+    const bigQthOpenedOk = document.getElementById('azBigQthModal')?.style?.display === 'flex';
+    const bigQthBackClosedOk = Boolean(window.azHandleAndroidBack?.()) && document.getElementById('azBigQthModal')?.style?.display === 'none';
+
+    const emRes = await window.AzSafety?.triggerEmergency?.({ source: 'e2e', keyword: 'PRIORIDADE' });
+    await new Promise(r => setTimeout(r, 40));
+    const emergActiveOk = Boolean(emRes?.ok && window.AzSafety?.isEmergencyActive?.() && document.getElementById('azBigQthModal')?.style?.display === 'flex');
+    const stealthAutoStartedOk = Boolean(window.AzSafety?.isStealthRecordingActive?.());
+    await window.AzSafety?.stopEmergency?.();
+    window.AzSafety?.closeEnlargedQthOverlay?.();
+    const emergStoppedOk = Boolean(!window.AzSafety?.isEmergencyActive?.() && !window.AzSafety?.isStealthRecordingActive?.());
+
+    const compOk = Boolean(
+      window.AzSafety?.checkCompanionUrlBoot?.('?emerg=1&room=SOS99&pass=EM99&target=BRAVO&uid=u_sos_e2e&lat=-19.9191&lng=-43.9386&bat=37&qth=Av%20Brasil,%20500&suburb=Funcionarios&bpm=1o%20BPM')
+    );
+    await new Promise(r => setTimeout(r, 40));
+    const compPanelTxt = document.getElementById('azEmergencyCompanionPanel')?.textContent || '';
+    const mateRec = window.AzTac?.tac?.teammates?.['u_sos_e2e'];
+    const redMarkerOk = Boolean(mateRec?.emergency && mateRec?.markers?.some(m => m.el?.classList?.contains('is-emergency-alert')));
+    document.getElementById('azCompCloseBtn')?.click();
+    if (mateRec?.markers) mateRec.markers.forEach(m => { try { m.marker?.remove?.(); } catch (_) {} });
+    if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_sos_e2e'];
+    const safetyProtocolE2eOk = bigQthOpenedOk && bigQthBackClosedOk && emergActiveOk && stealthAutoStartedOk && emergStoppedOk && compOk && compPanelTxt.includes('37%') && compPanelTxt.includes('Av Brasil, 500') && redMarkerOk;
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {
@@ -1810,6 +1866,7 @@ try {
       unitsAndNexoOk,
       mapHudNoOverlapOk,
       mapHudNoOverlapDiag,
+      safetyProtocolE2eOk,
       allViewsSweepOk,
       viewSweepAnomalies
     };
@@ -1828,6 +1885,7 @@ try {
     portraitCheck.ajustesContrastControlsOk &&
     portraitCheck.unitsAndNexoOk &&
     portraitCheck.mapHudNoOverlapOk &&
+    portraitCheck.safetyProtocolE2eOk &&
     portraitCheck.allViewsSweepOk,
     'Portrait layout or Parte 2 E2E failed 390x844: ' + JSON.stringify(portraitCheck)
   );

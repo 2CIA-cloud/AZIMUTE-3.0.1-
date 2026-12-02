@@ -741,9 +741,12 @@
                             <p id="hudCurrentSuburb" class="text-xs sm:text-sm text-gray-300">Bairro • Município</p>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-pmmg-border/60">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-pmmg-border/60">
                             <button type="button" onclick="copyCurrentQth()" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer">
                                 <i data-lucide="copy" class="w-4 h-4"></i> <span>Copiar QTH</span>
+                            </button>
+                            <button type="button" id="azOpenBigQthBtn" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-white border border-[#C5A869]/70 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer uppercase tracking-wide">
+                                <i data-lucide="maximize-2" class="w-4 h-4 text-[#C5A869]"></i> <span>Ampliar QTH</span>
                             </button>
                             <button type="button" id="azOpenLockQthDialogBtn" class="min-h-[44px] py-2.5 px-3 bg-pmmg-dark hover:bg-pmmg-border text-emerald-400 border border-emerald-500/50 font-extrabold rounded-xl text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer">
                                 <i data-lucide="lock" class="w-4 h-4"></i> <span>Tela Bloqueada</span>
@@ -2400,7 +2403,7 @@
     </button>
     <button type="button" class="az-grid-tile" id="azGridPhotoNumTile" data-grid-act="photo_numbers_tool">
       <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="12" y1="9" x2="12" y2="17"/></svg>
-      Scanner Tático
+      Scanner
     </button>
     <button type="button" class="az-grid-tile" id="azGridSim3dTile" data-grid-act="sim_3d_tool">
       <svg viewBox="0 0 24 24"><polygon points="12 2 22 7.5 22 16.5 12 22 2 16.5 2 7.5 12 2"/><polyline points="12 22 12 12"/><polyline points="22 7.5 12 12 2 7.5"/></svg>
@@ -3945,6 +3948,7 @@
     <script defer src="./js/modules/ui/tactical-landscape-kb.js"></script>
     <script defer src="./js/modules/ui/external-web-viewer.js"></script>
     <script defer src="./js/modules/ui/photo-numbers-extractor.js"></script>
+    <script defer src="./js/modules/safety/emergency-stealth.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {
         if (window._azDronesModPromise) return window._azDronesModPromise;

@@ -1,0 +1,1239 @@
+/* AZIMUTE — Protocolo de Emergência (PRIORIDADE/SOCORRO), Gravação Discreta (PEDRÃO/FILMA/GRAVA), Visor QTH Ampliado e Acompanhamento Web */
+(function initAzSafetyModule(global) {
+  "use strict";
+
+  const doc = global.document;
+  const EMERG_CFG_KEY = "az_emergency_cfg_v1";
+  const STEALTH_CFG_KEY = "az_stealth_rec_cfg_v1";
+  const STEALTH_REC_STORE_ID = "az_stealth_recordings_v1";
+  const DEFAULT_WEB_BASE_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/";
+  const FIXED_RECORDING_WORDS = ["FILMA", "FILMAR", "GRAVA", "GRAVAR"];
+
+  let emergencyActive = false;
+  let emergencyTimer = null;
+  let emergencySession = null;
+  let stealthRecordingActive = false;
+  let stealthStartedByEmergency = false;
+  let stealthStream = null;
+  let stealthRecorder = null;
+  let stealthChunks = [];
+  let stealthRecordMeta = null;
+  let companionState = null;
+
+  function normFold(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase();
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c;
+    });
+  }
+
+  function formatNowParts() {
+    const d = new Date();
+    const p2 = function (n) { return String(n).padStart(2, "0"); };
+    return {
+      ts: d.getTime(),
+      dateStr: p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear(),
+      timeStr: p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds())
+    };
+  }
+
+  function getEmergencyConfig() {
+    const defaults = {
+      contacts: [],
+      autoDialMode: "off",
+      priorityDialNumber: "",
+      baseUrl: DEFAULT_WEB_BASE_URL
+    };
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(EMERG_CFG_KEY);
+      if (!raw) return defaults;
+      const p = JSON.parse(raw);
+      const list = Array.isArray(p && p.contacts)
+        ? p.contacts.map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); }).filter(function (c) { return c.length >= 3; })
+        : [];
+      const dialMode = (p && (p.autoDialMode === "190" || p.autoDialMode === "priority_contact")) ? p.autoDialMode : "off";
+      return {
+        contacts: list,
+        autoDialMode: dialMode,
+        priorityDialNumber: String((p && p.priorityDialNumber) || "").replace(/[^\d+*#]/g, ""),
+        baseUrl: String((p && p.baseUrl) || DEFAULT_WEB_BASE_URL).trim() || DEFAULT_WEB_BASE_URL
+      };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  function saveEmergencyConfig(nextCfg) {
+    const cur = getEmergencyConfig();
+    const src = nextCfg || {};
+    let contacts = cur.contacts;
+    if (typeof src.contactsText === "string") {
+      contacts = src.contactsText.split(/[,;\n\r]+/)
+        .map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); })
+        .filter(function (c) { return c.length >= 3; });
+    } else if (Array.isArray(src.contacts)) {
+      contacts = src.contacts
+        .map(function (c) { return String(c || "").replace(/[^\d+]/g, "").trim(); })
+        .filter(function (c) { return c.length >= 3; });
+    }
+    const dialMode = (src.autoDialMode === "190" || src.autoDialMode === "priority_contact" || src.autoDialMode === "off")
+      ? src.autoDialMode : cur.autoDialMode;
+    const saved = {
+      contacts: contacts,
+      autoDialMode: dialMode,
+      priorityDialNumber: src.priorityDialNumber !== undefined ? String(src.priorityDialNumber || "").replace(/[^\d+*#]/g, "") : cur.priorityDialNumber,
+      baseUrl: String(src.baseUrl || cur.baseUrl || DEFAULT_WEB_BASE_URL).trim() || DEFAULT_WEB_BASE_URL
+    };
+    try {
+      if (global.localStorage) global.localStorage.setItem(EMERG_CFG_KEY, JSON.stringify(saved));
+    } catch (_) {}
+    syncSafetyConfigInputs();
+    return saved;
+  }
+
+  function getRecordingConfig() {
+    const defaults = {
+      customKeyword: "PEDRÃO",
+      autoDnd: true
+    };
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(STEALTH_CFG_KEY);
+      if (!raw) return defaults;
+      const p = JSON.parse(raw);
+      const kw = String((p && p.customKeyword) || "").trim();
+      return {
+        customKeyword: kw.length >= 3 ? kw : "PEDRÃO",
+        autoDnd: p && typeof p.autoDnd === "boolean" ? p.autoDnd : true
+      };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  function saveRecordingConfig(nextCfg) {
+    const cur = getRecordingConfig();
+    const src = nextCfg || {};
+    let kw = src.customKeyword !== undefined ? String(src.customKeyword || "").trim() : cur.customKeyword;
+    if (kw.length < 3) kw = "PEDRÃO";
+    const saved = {
+      customKeyword: kw,
+      autoDnd: src.autoDnd !== undefined ? Boolean(src.autoDnd) : cur.autoDnd
+    };
+    try {
+      if (global.localStorage) global.localStorage.setItem(STEALTH_CFG_KEY, JSON.stringify(saved));
+    } catch (_) {}
+    syncSafetyConfigInputs();
+    return saved;
+  }
+
+  function escapeRegex(s) {
+    return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function detectSafetyVoiceCommand(rawTranscript) {
+    const folded = normFold(rawTranscript);
+    if (!folded) return null;
+
+    // 1. Gatilhos inalteráveis de emergência: PRIORIDADE / SOCORRO
+    const mEmerg = folded.match(/\b(PRIORIDADE|SOCORRO)\b/);
+    if (mEmerg) {
+      return { kind: "emergency", keyword: mEmerg[1], transcript: String(rawTranscript || "").trim() };
+    }
+
+    // 2. Gatilhos de gravação discreta: palavra customizada (padrão PEDRÃO/PEDRAO) + fixos inalteráveis FILMA / GRAVA
+    const cfg = getRecordingConfig();
+    const customFold = normFold(cfg.customKeyword || "PEDRÃO");
+    const words = [customFold, "PEDRAO"].concat(FIXED_RECORDING_WORDS).filter(Boolean);
+    const uniqueWords = Array.from(new Set(words)).map(escapeRegex);
+    const recRe = new RegExp("\\b(" + uniqueWords.join("|") + ")\\b");
+    const mRec = folded.match(recRe);
+    if (mRec) {
+      return { kind: "stealth_rec", keyword: mRec[1], transcript: String(rawTranscript || "").trim() };
+    }
+    return null;
+  }
+
+  let lastVoiceSafetyTriggerAt = 0;
+
+  function handleVoiceTranscriptIfSafety(rawTranscript, opts) {
+    const hit = detectSafetyVoiceCommand(rawTranscript);
+    if (!hit) return null;
+    const now = Date.now();
+    if (now - lastVoiceSafetyTriggerAt < 2600) {
+      return { handled: true, debounced: true, kind: hit.kind, keyword: hit.keyword };
+    }
+    lastVoiceSafetyTriggerAt = now;
+    const src = (opts && opts.source) || "voice";
+    if (hit.kind === "emergency") {
+      triggerEmergency({ source: src, keyword: hit.keyword }).catch(function () {});
+      return { handled: true, kind: "emergency", keyword: hit.keyword };
+    }
+    if (hit.kind === "stealth_rec") {
+      handleVoiceRecordingTrigger({ keyword: hit.keyword, source: src }).catch(function () {});
+      return { handled: true, kind: "stealth_rec", keyword: hit.keyword };
+    }
+    return null;
+  }
+
+  function runHapticPattern(patternArr) {
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.vibratePulse === "function") {
+      try {
+        nat.vibratePulse({ pattern: patternArr });
+        return;
+      } catch (_) {}
+    }
+    try {
+      if (global.navigator && typeof global.navigator.vibrate === "function") {
+        global.navigator.vibrate(patternArr);
+      }
+    } catch (_) {}
+  }
+
+  function gatherCurrentTelemetrySnapshot() {
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
+    const fix = global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getLastFix === "function"
+      ? global.AzRuntime.gps.getLastFix() : null;
+
+    let lat = null, lng = null;
+    if (tac.myPos && Number.isFinite(Number(tac.myPos.lat)) && Number.isFinite(Number(tac.myPos.lng))) {
+      lat = Number(tac.myPos.lat);
+      lng = Number(tac.myPos.lng);
+    } else if (fix && Number.isFinite(Number(fix.lat)) && Number.isFinite(Number(fix.lng))) {
+      lat = Number(fix.lat);
+      lng = Number(fix.lng);
+    } else if (Number.isFinite(Number(global.azimuteLastGeoLat)) && Number.isFinite(Number(global.azimuteLastGeoLon))) {
+      lat = Number(global.azimuteLastGeoLat);
+      lng = Number(global.azimuteLastGeoLon);
+    }
+
+    const streetEl = doc && doc.getElementById("hudCurrentStreet");
+    const suburbEl = doc && doc.getElementById("hudCurrentSuburb");
+    const bpmEl = doc && doc.getElementById("hudLocationCiaBpmBadge");
+    const qthBarEl = doc && doc.getElementById("statusBarQth");
+    const gridQth = doc && doc.getElementById("gridCenterQth");
+    const gridSub = doc && doc.getElementById("gridCenterSuburb");
+    const gridRede = doc && doc.getElementById("gridTelemetryRede");
+
+    let qth = streetEl ? streetEl.textContent.trim() : "";
+    if (!qth || /Sincronizando|Aguardando/i.test(qth)) {
+      if (tac.resolvedAddress) qth = tac.resolvedAddress;
+      else if (gridQth && !/Aguardando/i.test(gridQth.textContent)) qth = gridQth.textContent.trim();
+      else if (qthBarEl && qthBarEl.textContent.trim() !== "--") qth = qthBarEl.textContent.trim();
+      else qth = "Localizacao em sincronizacao";
+    }
+
+    let suburb = suburbEl ? suburbEl.textContent.trim() : "";
+    if ((!suburb || /^Bairro/i.test(suburb)) && gridSub && gridSub.textContent.trim()) {
+      suburb = gridSub.textContent.trim();
+    }
+
+    let bpmCia = bpmEl ? bpmEl.textContent.trim() : "";
+    if ((!bpmCia || /Aguardando/i.test(bpmCia)) && gridRede && !/Aguardando/i.test(gridRede.textContent)) {
+      bpmCia = gridRede.textContent.trim();
+    }
+
+    const batPct = typeof tac.myBatteryPct === "number" ? tac.myBatteryPct : null;
+    const trail = Array.isArray(tac.myPassivePegadas) ? tac.myPassivePegadas.slice(-40) : [];
+    return {
+      uid: tac.myId || "az_user",
+      qra: tac.myQra || "INTEGRANTE",
+      lat: lat !== null ? Number(lat.toFixed(6)) : null,
+      lng: lng !== null ? Number(lng.toFixed(6)) : null,
+      qth: qth,
+      suburb: suburb || "--",
+      bpmCia: bpmCia || "--",
+      batteryPct: batPct,
+      trail: trail
+    };
+  }
+
+  async function refreshBatteryNow() {
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.getSafetyCapabilities === "function") {
+      try {
+        const cap = await nat.getSafetyCapabilities();
+        if (cap && typeof cap.batteryPct === "number" && cap.batteryPct >= 0 && tac) {
+          tac.myBatteryPct = cap.batteryPct;
+          return cap.batteryPct;
+        }
+      } catch (_) {}
+    }
+    try {
+      if (global.navigator && typeof global.navigator.getBattery === "function") {
+        const b = await global.navigator.getBattery();
+        const pct = Math.round((b.level || 0) * 100);
+        if (tac) tac.myBatteryPct = pct;
+        return pct;
+      }
+    } catch (_) {}
+    return tac && typeof tac.myBatteryPct === "number" ? tac.myBatteryPct : null;
+  }
+
+  function randomCode(len) {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let out = "";
+    for (let i = 0; i < len; i++) {
+      out += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return out;
+  }
+
+  function buildEmergencyWebUrl(params) {
+    const p = params || {};
+    const cfg = getEmergencyConfig();
+    const base = String(cfg.baseUrl || DEFAULT_WEB_BASE_URL).replace(/#.*$/, "");
+    const sep = base.indexOf("?") >= 0 ? "&" : "?";
+    const qs = new URLSearchParams();
+    qs.set("emerg", "1");
+    if (p.room) qs.set("room", String(p.room));
+    if (p.pass) qs.set("pass", String(p.pass));
+    if (p.token) qs.set("token", String(p.token));
+    if (p.qra) qs.set("target", String(p.qra));
+    if (p.uid) qs.set("uid", String(p.uid));
+    if (p.lat !== null && p.lat !== undefined) qs.set("lat", String(p.lat));
+    if (p.lng !== null && p.lng !== undefined) qs.set("lng", String(p.lng));
+    if (typeof p.batteryPct === "number") qs.set("bat", String(p.batteryPct));
+    if (p.qth) qs.set("qth", String(p.qth).slice(0, 120));
+    if (p.suburb) qs.set("suburb", String(p.suburb).slice(0, 80));
+    if (p.bpmCia) qs.set("bpm", String(p.bpmCia).slice(0, 60));
+    return base + sep + qs.toString();
+  }
+
+  function buildEmergencySmsText(info) {
+    const coordStr = (info.lat !== null && info.lng !== null) ? (info.lat + "," + info.lng) : "GPS_PENDENTE";
+    const locParts = [info.qth || "Endereco em apuracao"];
+    if (info.suburb && info.suburb !== "--") locParts.push(info.suburb);
+    if (info.bpmCia && info.bpmCia !== "--") locParts.push(info.bpmCia);
+    return (
+      "SOCORRO URGENTE (" + (info.qra || "AZIMUTE") + "). " +
+      "Local: " + locParts.join(" - ") + ". " +
+      "GPS: " + coordStr + ". " +
+      "AZIMUTE Web: " + info.webUrl + " | Sala: " + info.room + " | Acesso: " + info.pass
+    );
+  }
+
+  async function dispatchEmergencySms(contacts, smsText) {
+    if (!Array.isArray(contacts) || contacts.length === 0) {
+      return { ok: false, method: "no_contacts", sentCount: 0 };
+    }
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.sendEmergencySms === "function") {
+      try {
+        return await nat.sendEmergencySms({ contacts: contacts, message: smsText });
+      } catch (_) {}
+    }
+    // Em navegador Web/PWA apenas registra payload e URI smsto para envio assistido sem bloquear popup
+    return {
+      ok: true,
+      method: "web_prepared",
+      sentCount: contacts.length,
+      smsUri: "smsto:" + contacts.join(";") + "?body=" + encodeURIComponent(smsText)
+    };
+  }
+
+  async function triggerAutoDialIfConfigured(cfg) {
+    if (!cfg || cfg.autoDialMode === "off") return null;
+    const dialNum = cfg.autoDialMode === "190"
+      ? "190"
+      : (cfg.priorityDialNumber || (cfg.contacts && cfg.contacts[0]) || "");
+    if (!dialNum) return null;
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.dialEmergencyNumber === "function") {
+      try {
+        return await nat.dialEmergencyNumber({ number: dialNum });
+      } catch (_) {}
+    }
+    return { ok: true, method: "tel_uri", number: dialNum, href: "tel:" + dialNum };
+  }
+
+  function loadStoredStealthRecords() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(STEALTH_REC_STORE_ID);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function loadAllStealthRecords() {
+    try {
+      if (global.AzIdb && typeof global.AzIdb.get === "function") {
+        const rec = await global.AzIdb.get("sim_logs", STEALTH_REC_STORE_ID);
+        if (rec && Array.isArray(rec.items) && rec.items.length > 0) return rec.items;
+      }
+    } catch (_) {}
+    return loadStoredStealthRecords();
+  }
+
+  async function persistStealthRecord(entry) {
+    const list = await loadAllStealthRecords();
+    const next = [entry].concat(list.filter(function (x) { return x && x.id !== entry.id; })).slice(0, 25);
+    try {
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        await global.AzIdb.put("sim_logs", { id: STEALTH_REC_STORE_ID, items: next });
+      }
+    } catch (_) {}
+    try {
+      if (global.localStorage) {
+        const lite = next.map(function (it, idx) {
+          return idx < 4 ? it : Object.assign({}, it, { mediaDataUrl: "" });
+        });
+        global.localStorage.setItem(STEALTH_REC_STORE_ID, JSON.stringify(lite));
+      }
+    } catch (_) {}
+    syncStealthUiBadges();
+    return next;
+  }
+
+  function forceTorchOffOnStream(stream) {
+    if (!stream || typeof stream.getVideoTracks !== "function") return;
+    stream.getVideoTracks().forEach(function (track) {
+      try {
+        if (typeof track.applyConstraints === "function") {
+          Promise.resolve(track.applyConstraints({ advanced: [{ torch: false }] })).catch(function () {});
+        }
+      } catch (_) {}
+    });
+  }
+
+  async function startStealthRecording(opts) {
+    if (stealthRecordingActive) {
+      return { ok: true, active: true, alreadyActive: true, record: stealthRecordMeta };
+    }
+    const o = opts || {};
+    const cfg = getRecordingConfig();
+    const dt = formatNowParts();
+    const snap = gatherCurrentTelemetrySnapshot();
+
+    stealthRecordingActive = true;
+    stealthStartedByEmergency = Boolean(o.fromEmergency);
+    stealthChunks = [];
+
+    // 1 pulso curto silencioso ao iniciar (sem som, sem voz)
+    if (!o.suppressHaptic) {
+      runHapticPattern([0, 120]);
+    }
+
+    // Ativa DND automaticamente ao iniciar gravacao sem bloquear se permissao ainda faltar
+    let dndApplied = false;
+    if (cfg.autoDnd) {
+      const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nat && typeof nat.setStealthRecordingDnd === "function") {
+        try {
+          const r = await nat.setStealthRecordingDnd({ active: true });
+          dndApplied = Boolean(r && r.applied);
+        } catch (_) {}
+      }
+    }
+
+    stealthRecordMeta = {
+      id: "rec_" + dt.ts.toString(36) + "_" + Math.floor(Math.random() * 999),
+      startedAt: dt.ts,
+      dateStr: dt.dateStr,
+      timeStr: dt.timeStr,
+      qth: snap.qth,
+      suburb: snap.suburb,
+      lat: snap.lat,
+      lng: snap.lng,
+      triggerKeyword: String(o.trigger || "MANUAL"),
+      torchOff: true,
+      dndApplied: dndApplied,
+      mimeType: "metadata/session",
+      sizeBytes: 0,
+      mediaDataUrl: ""
+    };
+
+    try {
+      if (global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" &&
+          !(global.navigator && global.navigator.webdriver)) {
+        try {
+          stealthStream = await global.navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ torch: false }] },
+            audio: true
+          });
+        } catch (_) {
+          try {
+            stealthStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
+          } catch (_) {
+            stealthStream = null;
+          }
+        }
+        if (stealthStream) {
+          forceTorchOffOnStream(stealthStream);
+          if (typeof global.MediaRecorder === "function") {
+            const prefMime = ["video/webm;codecs=vp8,opus", "video/webm", "audio/webm"].find(function (m) {
+              return !global.MediaRecorder.isTypeSupported || global.MediaRecorder.isTypeSupported(m);
+            }) || "";
+            stealthRecorder = prefMime ? new global.MediaRecorder(stealthStream, { mimeType: prefMime }) : new global.MediaRecorder(stealthStream);
+            stealthRecordMeta.mimeType = stealthRecorder.mimeType || prefMime || "video/webm";
+            stealthRecorder.ondataavailable = function (ev) {
+              if (ev && ev.data && ev.data.size > 0) stealthChunks.push(ev.data);
+            };
+            stealthRecorder.start(2500);
+          }
+        }
+      }
+    } catch (_) {}
+
+    await persistStealthRecord(stealthRecordMeta);
+    syncStealthUiBadges();
+    return { ok: true, active: true, record: stealthRecordMeta };
+  }
+
+  async function stopStealthRecording() {
+    if (!stealthRecordingActive) return { ok: false, active: false };
+    stealthRecordingActive = false;
+    stealthStartedByEmergency = false;
+
+    // 2 pulsos curtos ao encerrar gravacao discreta
+    runHapticPattern([0, 110, 90, 110]);
+
+    let finalBlob = null;
+    if (stealthRecorder && stealthRecorder.state !== "inactive") {
+      await new Promise(function (resolve) {
+        const tm = setTimeout(resolve, 1200);
+        stealthRecorder.onstop = function () {
+          clearTimeout(tm);
+          try {
+            if (stealthChunks.length > 0 && typeof global.Blob === "function") {
+              finalBlob = new global.Blob(stealthChunks, { type: (stealthRecordMeta && stealthRecordMeta.mimeType) || "video/webm" });
+            }
+          } catch (_) {}
+          resolve();
+        };
+        try { stealthRecorder.stop(); } catch (_) { clearTimeout(tm); resolve(); }
+      });
+    }
+    stealthRecorder = null;
+    if (stealthStream) {
+      try { stealthStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+      stealthStream = null;
+    }
+
+    // Restaura filtro DND anterior quando gravacao encerrada
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nat && typeof nat.setStealthRecordingDnd === "function") {
+      try { await nat.setStealthRecordingDnd({ active: false }); } catch (_) {}
+    }
+
+    if (stealthRecordMeta) {
+      const endParts = formatNowParts();
+      stealthRecordMeta.endedAt = endParts.ts;
+      stealthRecordMeta.durationSec = Math.max(1, Math.round((endParts.ts - stealthRecordMeta.startedAt) / 1000));
+      if (finalBlob && finalBlob.size > 0) {
+        stealthRecordMeta.sizeBytes = finalBlob.size;
+        if (finalBlob.size <= 350000 && typeof global.FileReader === "function") {
+          try {
+            stealthRecordMeta.mediaDataUrl = await new Promise(function (res) {
+              const fr = new global.FileReader();
+              fr.onload = function () { res(String(fr.result || "")); };
+              fr.onerror = function () { res(""); };
+              fr.readAsDataURL(finalBlob);
+            });
+          } catch (_) {}
+        }
+      }
+      await persistStealthRecord(stealthRecordMeta);
+    }
+
+    const doneMeta = stealthRecordMeta;
+    stealthChunks = [];
+    syncStealthUiBadges();
+    return { ok: true, active: false, record: doneMeta };
+  }
+
+  let lastRecVoiceAt = 0;
+  async function handleVoiceRecordingTrigger(opts) {
+    const now = Date.now();
+    if (now - lastRecVoiceAt < 2500) return { ok: true, throttled: true, active: stealthRecordingActive };
+    lastRecVoiceAt = now;
+    if (stealthRecordingActive) return stopStealthRecording();
+    return startStealthRecording(opts || { trigger: "VOZ" });
+  }
+
+  async function triggerEmergency(opts) {
+    const o = opts || {};
+    await refreshBatteryNow();
+    const snap = gatherCurrentTelemetrySnapshot();
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
+    const cfg = getEmergencyConfig();
+
+    // Provisiona ou reaproveita sala para transmitir ao vivo e gerar link Web acompanhante
+    let roomCode = (tac && tac.roomCode) ? String(tac.roomCode).trim().toUpperCase() : "";
+    let roomPass = "";
+    try {
+      roomPass = (global.localStorage && global.localStorage.getItem("az_emergency_room_pass_v1")) || "";
+    } catch (_) {}
+    if (!roomCode) {
+      roomCode = "SOS" + randomCode(4);
+      roomPass = "EM" + randomCode(6);
+    } else if (!roomPass) {
+      roomPass = "EM" + randomCode(6);
+      try { if (global.localStorage) global.localStorage.setItem("az_emergency_room_pass_v1", roomPass); } catch (_) {}
+    }
+
+    const myQra = (tac && tac.myQra) ? tac.myQra : ("M" + randomCode(3));
+    const allowLiveConnect = !(global.navigator && global.navigator.webdriver);
+    if (global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function" && (!tac || !tac.roomCode)) {
+      global.AzTac.verifyAndJoinRoom({ qra: myQra, room: roomCode, password: roomPass, connect: allowLiveConnect });
+    } else if (allowLiveConnect && global.AzTac && typeof global.AzTac.connectLiveRoom === "function" && tac && (!tac.ws || tac.ws.readyState !== 1)) {
+      global.AzTac.connectLiveRoom();
+    }
+    try {
+      if (global.localStorage) global.localStorage.setItem("az_emergency_room_pass_v1", roomPass);
+    } catch (_) {}
+
+    const emergToken = randomCode(8);
+    const webUrl = buildEmergencyWebUrl({
+      room: roomCode,
+      pass: roomPass,
+      token: emergToken,
+      qra: myQra,
+      uid: snap.uid,
+      lat: snap.lat,
+      lng: snap.lng,
+      batteryPct: snap.batteryPct,
+      qth: snap.qth,
+      suburb: snap.suburb,
+      bpmCia: snap.bpmCia
+    });
+    const smsText = buildEmergencySmsText({
+      qra: myQra,
+      qth: snap.qth,
+      suburb: snap.suburb,
+      bpmCia: snap.bpmCia,
+      lat: snap.lat !== null ? snap.lat : "-19.916200",
+      lng: snap.lng !== null ? snap.lng : "-44.080900",
+      webUrl: webUrl,
+      room: roomCode,
+      pass: roomPass
+    });
+
+    emergencyActive = true;
+    emergencySession = {
+      startedAt: Date.now(),
+      keyword: o.keyword || "EMERGENCIA",
+      roomCode: roomCode,
+      roomPass: roomPass,
+      token: emergToken,
+      webUrl: webUrl,
+      smsText: smsText,
+      smsResult: null,
+      dialResult: null
+    };
+
+    if (tac) {
+      tac.emergencyActive = true;
+      tac.myManualStatus = "EMERGÊNCIA";
+      if (typeof global.azUpdateSelfStatusBadge === "function") {
+        global.azUpdateSelfStatusBadge("EMERGÊNCIA", "#EF4444");
+      }
+    }
+
+    const pushEmergencyPackets = function () {
+      if (!emergencyActive || !global.AzTac || typeof global.AzTac.broadcastPacket !== "function") return;
+      const cur = gatherCurrentTelemetrySnapshot();
+      if (cur.lat !== null && cur.lng !== null) {
+        global.AzTac.broadcastPacket({
+          kind: "pos",
+          lat: cur.lat,
+          lng: cur.lng,
+          colorId: (tac && tac.myColorId) || "vermelho",
+          batteryPct: cur.batteryPct,
+          status: "EMERGÊNCIA",
+          emergency: true,
+          qth: cur.qth,
+          suburb: cur.suburb,
+          bpmCia: cur.bpmCia
+        });
+      }
+      global.AzTac.broadcastPacket({
+        kind: "emergency_sos",
+        active: true,
+        lat: cur.lat,
+        lng: cur.lng,
+        batteryPct: cur.batteryPct,
+        qth: cur.qth,
+        suburb: cur.suburb,
+        bpmCia: cur.bpmCia,
+        trail: cur.trail,
+        emergToken: emergToken,
+        startedAt: emergencySession ? emergencySession.startedAt : Date.now()
+      });
+    };
+
+    pushEmergencyPackets();
+    if (typeof global.azSendWaBridgeMessage === "function") {
+      try {
+        global.azSendWaBridgeMessage("[EMERGÊNCIA / SOCORRO] " + myQra + " em " + snap.qth + " (" + snap.suburb + ")", snap.lat, snap.lng);
+      } catch (_) {}
+    }
+
+    if (emergencyTimer) clearInterval(emergencyTimer);
+    emergencyTimer = setInterval(async function () {
+      if (!emergencyActive) return;
+      await refreshBatteryNow();
+      pushEmergencyPackets();
+      syncBigQthOverlayContent();
+    }, 5000);
+
+    // Vibracao forte + gravacao discreta sem flash e sem voz
+    runHapticPattern([0, 280, 110, 280, 110, 340]);
+    await startStealthRecording({ trigger: "EMERGENCIA", fromEmergency: true, suppressHaptic: true });
+
+    // Disparo/preparo de SMS para contatos cadastrados + discagem opcional
+    const smsResult = await dispatchEmergencySms(cfg.contacts, smsText);
+    if (emergencySession) emergencySession.smsResult = smsResult;
+    const dialResult = await triggerAutoDialIfConfigured(cfg);
+    if (emergencySession) emergencySession.dialResult = dialResult;
+
+    // Exibe endereco ampliado de alto contraste imediatamente na tela
+    showEnlargedQthOverlay({ emergencyMode: true });
+    syncStealthUiBadges();
+    return Object.assign({ ok: true, active: true, smsText: smsText, webUrl: webUrl }, emergencySession);
+  }
+
+  async function stopEmergency() {
+    emergencyActive = false;
+    if (emergencyTimer) {
+      clearInterval(emergencyTimer);
+      emergencyTimer = null;
+    }
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
+    if (tac) {
+      tac.emergencyActive = false;
+      tac.myManualStatus = "EM PATRULHA";
+      if (typeof global.azUpdateSelfStatusBadge === "function") {
+        global.azUpdateSelfStatusBadge("EM PATRULHA", (global.AzTac && global.AzTac.getColorHex) ? global.AzTac.getColorHex(tac.myColorId) : "#C5A869");
+      }
+      if (global.AzTac && typeof global.AzTac.broadcastPacket === "function") {
+        global.AzTac.broadcastPacket({ kind: "emergency_sos", active: false });
+        if (tac.myPos) {
+          global.AzTac.broadcastPacket({
+            kind: "pos",
+            lat: tac.myPos.lat,
+            lng: tac.myPos.lng,
+            colorId: tac.myColorId,
+            batteryPct: tac.myBatteryPct,
+            status: "EM PATRULHA",
+            emergency: false
+          });
+        }
+      }
+    }
+    if (stealthRecordingActive && stealthStartedByEmergency) {
+      await stopStealthRecording();
+    }
+    syncBigQthOverlayContent();
+    syncStealthUiBadges();
+    return { ok: true, active: false };
+  }
+
+  function ensureBigQthOverlayDom() {
+    if (!doc) return null;
+    let modal = doc.getElementById("azBigQthModal");
+    if (!modal) {
+      modal = doc.createElement("div");
+      modal.id = "azBigQthModal";
+      modal.setAttribute("role", "dialog");
+      modal.setAttribute("aria-modal", "true");
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100095;background:#010101;padding:14px;flex-direction:column;justify-content:space-between;gap:12px;font-family:'JetBrains Mono',ui-monospace,monospace;color:#FFFFFF;overflow-y:auto;";
+      modal.innerHTML = [
+        '<div id="azBigQthTopBanner" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">',
+          '<div>',
+            '<div id="azBigQthModeTag" style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.6px;text-transform:uppercase;">LEITURA DE ENDERECO ATUAL (QTH)</div>',
+            '<div id="azBigQthMetaLine" style="font-size:11px;color:#D1D5DB;margin-top:2px;">--</div>',
+          '</div>',
+          '<button type="button" id="azBigQthCloseBtn" style="min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">Fechar</button>',
+        '</div>',
+        '<div id="azBigQthCardBody" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:18px 16px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;">',
+          '<div style="font-size:11px;font-weight:900;color:#C5A869;text-transform:uppercase;letter-spacing:0.8px;">ENDERECO ATUAL EM ALTO CONTRASTE</div>',
+          '<div id="azBigQthStreetText" style="font-size:clamp(24px,6vw,40px);font-weight:900;line-height:1.18;color:#FFFFFF;word-break:break-word;">Sincronizando endereco...</div>',
+          '<div id="azBigQthSuburbText" style="font-size:clamp(15px,3.6vw,22px);font-weight:800;color:#C5A869;word-break:break-word;">Bairro • Municipio</div>',
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding-top:10px;border-top:1px solid #2A2820;">',
+            '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">COORDENADAS GPS</div>',
+              '<div id="azBigQthCoordsText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
+            '</div>',
+            '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">UNIDADE / CIA</div>',
+              '<div id="azBigQthBpmText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
+            '</div>',
+            '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
+              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">BATERIA & ESTADO</div>',
+              '<div id="azBigQthBatText" style="font-size:13px;font-weight:900;color:#4ADE80;margin-top:2px;">--</div>',
+            '</div>',
+          '</div>',
+          '<div id="azBigQthEmergLinkBox" style="display:none;background:#161616;border:1px solid #EF4444;border-radius:10px;padding:10px;gap:6px;flex-direction:column;">',
+            '<div style="font-size:10px;font-weight:900;color:#FCA5A5;">LINK AZIMUTE WEB / ACOMPANHAMENTO & SMS</div>',
+            '<div id="azBigQthWebInfo" style="font-size:11px;color:#F2F0EA;word-break:break-all;">--</div>',
+          '</div>',
+        '</div>',
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">',
+          '<button type="button" id="azBigQthCopyBtn" style="flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Copiar Endereco</button>',
+          '<button type="button" id="azBigQthCopyLinkBtn" style="display:none;flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Copiar Link SOS</button>',
+          '<button type="button" id="azBigQthStopEmergBtn" style="display:none;flex:1;min-width:160px;min-height:48px;padding:0 14px;border-radius:10px;background:#EF4444;border:1.5px solid #EF4444;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">Encerrar Emergencia</button>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(modal);
+
+      doc.getElementById("azBigQthCloseBtn").addEventListener("click", closeEnlargedQthOverlay);
+      doc.getElementById("azBigQthCopyBtn").addEventListener("click", function () {
+        const s = gatherCurrentTelemetrySnapshot();
+        const txt = s.qth + " • " + s.suburb + " (" + s.lat + ", " + s.lng + ")";
+        try { global.navigator.clipboard.writeText(txt); } catch (_) {}
+        if (typeof global.showToast === "function") global.showToast("Endereco QTH copiado.");
+      });
+      doc.getElementById("azBigQthCopyLinkBtn").addEventListener("click", function () {
+        if (emergencySession && emergencySession.webUrl) {
+          try { global.navigator.clipboard.writeText(emergencySession.smsText); } catch (_) {}
+          if (typeof global.showToast === "function") global.showToast("Mensagem SOS e link Web copiados.");
+        }
+      });
+      doc.getElementById("azBigQthStopEmergBtn").addEventListener("click", function () {
+        stopEmergency();
+      });
+    }
+    return modal;
+  }
+
+  function syncBigQthOverlayContent() {
+    if (!doc) return;
+    const modal = doc.getElementById("azBigQthModal");
+    if (!modal || modal.style.display === "none") return;
+    const snap = gatherCurrentTelemetrySnapshot();
+    const banner = doc.getElementById("azBigQthTopBanner");
+    const cardBody = doc.getElementById("azBigQthCardBody");
+    const tag = doc.getElementById("azBigQthModeTag");
+    const meta = doc.getElementById("azBigQthMetaLine");
+    const st = doc.getElementById("azBigQthStreetText");
+    const sub = doc.getElementById("azBigQthSuburbText");
+    const coords = doc.getElementById("azBigQthCoordsText");
+    const bpm = doc.getElementById("azBigQthBpmText");
+    const bat = doc.getElementById("azBigQthBatText");
+    const linkBox = doc.getElementById("azBigQthEmergLinkBox");
+    const webInfo = doc.getElementById("azBigQthWebInfo");
+    const copyLinkBtn = doc.getElementById("azBigQthCopyLinkBtn");
+    const stopBtn = doc.getElementById("azBigQthStopEmergBtn");
+
+    if (banner) banner.style.borderColor = emergencyActive ? "#EF4444" : "#C5A869";
+    if (cardBody) cardBody.style.borderColor = emergencyActive ? "#EF4444" : "#C5A869";
+    if (tag) {
+      tag.textContent = emergencyActive ? "PROTOCOLO DE EMERGENCIA ATIVO • APOIO ACIONADO" : "ENDERECO AMPLIADO (LEITURA RAPIDA QTH)";
+      tag.style.color = emergencyActive ? "#EF4444" : "#C5A869";
+    }
+    if (meta) {
+      meta.textContent = emergencyActive
+        ? ("Sala: " + (emergencySession && emergencySession.roomCode ? emergencySession.roomCode : "--") + (stealthRecordingActive ? " • Gravacao discreta ativa" : ""))
+        : ("QRA: " + snap.qra + " • Toque em Fechar para retornar ao mapa");
+    }
+    if (st) st.textContent = snap.qth || "--";
+    if (sub) sub.textContent = snap.suburb || "--";
+    if (coords) coords.textContent = (snap.lat !== null && snap.lng !== null) ? (snap.lat + ", " + snap.lng) : "GPS --";
+    if (bpm) bpm.textContent = snap.bpmCia || "--";
+    if (bat) {
+      const bStr = typeof snap.batteryPct === "number" ? (snap.batteryPct + "%") : "--%";
+      bat.textContent = bStr + (emergencyActive ? " • SOS" : " • NORMAL");
+      bat.style.color = emergencyActive ? "#FCA5A5" : "#4ADE80";
+    }
+    if (linkBox) linkBox.style.display = emergencyActive ? "flex" : "none";
+    if (copyLinkBtn) copyLinkBtn.style.display = emergencyActive ? "inline-flex" : "none";
+    if (stopBtn) stopBtn.style.display = emergencyActive ? "inline-flex" : "none";
+    if (webInfo && emergencyActive && emergencySession) {
+      const smsStat = emergencySession.smsResult ? emergencySession.smsResult.method : "pendente";
+      webInfo.textContent = "Sala: " + emergencySession.roomCode + " | Acesso: " + emergencySession.roomPass + " | SMS: " + smsStat + " | " + emergencySession.webUrl;
+    }
+  }
+
+  function showEnlargedQthOverlay(opts) {
+    const modal = ensureBigQthOverlayDom();
+    if (!modal) return null;
+    if (opts && opts.emergencyMode) emergencyActive = true;
+    modal.style.display = "flex";
+    syncBigQthOverlayContent();
+    return modal;
+  }
+
+  function closeEnlargedQthOverlay() {
+    const modal = doc && doc.getElementById("azBigQthModal");
+    if (!modal || modal.style.display === "none") return false;
+    modal.style.display = "none";
+    return true;
+  }
+
+  function ensureCompanionPanelDom() {
+    if (!doc) return null;
+    let panel = doc.getElementById("azEmergencyCompanionPanel");
+    if (!panel) {
+      panel = doc.createElement("div");
+      panel.id = "azEmergencyCompanionPanel";
+      panel.style.cssText = "position:fixed;left:10px;right:10px;bottom:68px;max-width:520px;margin:0 auto;z-index:100072;background:#0D0D0D;border:2px solid #EF4444;border-radius:14px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',ui-monospace,monospace;box-shadow:0 14px 34px rgba(0,0,0,0.95);display:none;flex-direction:column;gap:8px;";
+      panel.innerHTML = [
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #3A2020;padding-bottom:6px;">',
+          '<div>',
+            '<div style="font-size:10px;font-weight:900;color:#EF4444;text-transform:uppercase;">ACOMPANHAMENTO EM TEMPO REAL (SOS)</div>',
+            '<div id="azCompTargetTitle" style="font-size:13px;font-weight:900;color:#FFFFFF;">--</div>',
+          '</div>',
+          '<div style="display:flex;gap:6px;">',
+            '<button type="button" id="azCompCenterBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#EF4444;border:1px solid #EF4444;color:#FFFFFF;font-size:10.5px;font-weight:900;cursor:pointer;">Centralizar</button>',
+            '<button type="button" id="azCompCloseBtn" style="min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#D1D5DB;font-weight:900;cursor:pointer;">X</button>',
+          '</div>',
+        '</div>',
+        '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">',
+          '<div style="min-width:0;">',
+            '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">LOCALIZACAO ATUAL</div>',
+            '<div id="azCompLocText" style="font-size:12px;font-weight:800;color:#FFFFFF;word-break:break-word;">--</div>',
+            '<div id="azCompCoordsText" style="font-size:10px;color:#9CA3AF;">--</div>',
+          '</div>',
+          '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:6px 10px;text-align:center;">',
+            '<div style="font-size:9px;color:#C5A869;font-weight:800;">BATERIA</div>',
+            '<div id="azCompBatVal" style="font-size:14px;font-weight:900;color:#4ADE80;">--%</div>',
+          '</div>',
+        '</div>',
+        '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
+          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">CARACTERISTICAS DO LOCAL &amp; UNIDADE</div>',
+          '<div id="azCompFeaturesText" style="font-size:10.5px;color:#E5E7EB;margin-top:2px;">--</div>',
+        '</div>',
+        '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
+          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">RASTRO DOS ULTIMOS PASSOS</div>',
+          '<div id="azCompTrailText" style="font-size:10.5px;color:#D6D3C9;margin-top:2px;max-height:56px;overflow-y:auto;">--</div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(panel);
+      doc.getElementById("azCompCloseBtn").addEventListener("click", function () {
+        panel.style.display = "none";
+      });
+      doc.getElementById("azCompCenterBtn").addEventListener("click", function () {
+        if (companionState && Number.isFinite(companionState.lat) && Number.isFinite(companionState.lng) && global.AzTac && typeof global.AzTac.getActiveMap === "function") {
+          const m = global.AzTac.getActiveMap();
+          if (m && typeof m.flyTo === "function") m.flyTo({ center: [companionState.lng, companionState.lat], zoom: 17 });
+        }
+      });
+    }
+    return panel;
+  }
+
+  function findNearbyLocalReferences(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !global.AzTac || typeof global.AzTac.calcDistAndBearing !== "function") {
+      return "";
+    }
+    const hints = [];
+    try {
+      const units = global.AZIMUTE_UNIDADES_ALL || (global.AzUnits && global.AzUnits.getAll ? global.AzUnits.getAll() : null);
+      if (Array.isArray(units) && units.length > 0) {
+        let bestU = null, bestD = 1e9;
+        for (let i = 0; i < units.length; i++) {
+          const u = units[i];
+          if (u && Number.isFinite(Number(u.lat)) && Number.isFinite(Number(u.lng))) {
+            const d = global.AzTac.calcDistAndBearing(lat, lng, Number(u.lat), Number(u.lng)).dist;
+            if (d < bestD) { bestD = d; bestU = u; }
+          }
+        }
+        if (bestU) hints.push("Ref. unidade proxima: " + (bestU.sigla || bestU.nome || "Unidade") + " (" + (bestD / 1000).toFixed(1) + " km)");
+      }
+    } catch (_) {}
+    return hints.join(" | ");
+  }
+
+  function renderCompanionPanel() {
+    if (!companionState || !doc) return;
+    const panel = ensureCompanionPanelDom();
+    if (!panel) return;
+    panel.style.display = "flex";
+    const tEl = doc.getElementById("azCompTargetTitle");
+    const locEl = doc.getElementById("azCompLocText");
+    const coordsEl = doc.getElementById("azCompCoordsText");
+    const batEl = doc.getElementById("azCompBatVal");
+    const featEl = doc.getElementById("azCompFeaturesText");
+    const trEl = doc.getElementById("azCompTrailText");
+
+    if (tEl) tEl.textContent = (companionState.qra || "INTEGRANTE") + " • SALA " + (companionState.room || "--");
+    if (locEl) locEl.textContent = companionState.qth || "Sincronizando endereco...";
+    if (coordsEl) {
+      coordsEl.textContent = (Number.isFinite(companionState.lat) && Number.isFinite(companionState.lng))
+        ? (companionState.lat.toFixed(6) + ", " + companionState.lng.toFixed(6))
+        : "Aguardando GPS...";
+    }
+    if (batEl) {
+      const b = companionState.batteryPct;
+      batEl.textContent = typeof b === "number" ? (b + "%") : "--%";
+      batEl.style.color = typeof b === "number" ? (b <= 20 ? "#EF4444" : (b <= 50 ? "#F59E0B" : "#4ADE80")) : "#C5A869";
+    }
+    if (featEl) {
+      const parts = [];
+      if (companionState.suburb && companionState.suburb !== "--") parts.push("Bairro/Cidade: " + companionState.suburb);
+      if (companionState.bpmCia && companionState.bpmCia !== "--") parts.push("Setor: " + companionState.bpmCia);
+      const near = findNearbyLocalReferences(companionState.lat, companionState.lng);
+      if (near) parts.push(near);
+      featEl.textContent = parts.length > 0 ? parts.join(" • ") : "Monitorando caracteristicas do setor...";
+    }
+    if (trEl) {
+      const pts = Array.isArray(companionState.trail) ? companionState.trail : [];
+      if (pts.length === 0) {
+        trEl.textContent = "Aguardando registro dos ultimos passos GPS...";
+      } else {
+        const last3 = pts.slice(-3).reverse().map(function (pt, idx) {
+          const lt = Array.isArray(pt) ? Number(pt[1]) : Number(pt.lat);
+          const lg = Array.isArray(pt) ? Number(pt[0]) : Number(pt.lng);
+          return "#" + (pts.length - idx) + ": " + (Number.isFinite(lt) ? lt.toFixed(5) : "--") + ", " + (Number.isFinite(lg) ? lg.toFixed(5) : "--");
+        });
+        trEl.textContent = pts.length + " ponto(s) no rastro recente | " + last3.join(" -> ");
+      }
+    }
+  }
+
+  function onTeammateTelemetryUpdated(mate) {
+    if (!mate) return;
+    if (mate.emergency || /EMERG[EÊ]NCIA|SOCORRO|PRIORIDADE/i.test(String(mate.status || ""))) {
+      const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : null;
+      const peg = tac && tac.matePassivePegadas && tac.matePassivePegadas[mate.uid];
+      const pts = (peg && Array.isArray(peg.points)) ? peg.points : (Array.isArray(mate.trail) ? mate.trail : []);
+      if (companionState && (!companionState.uid || companionState.uid === mate.uid || companionState.qra === mate.qra)) {
+        companionState.uid = mate.uid;
+        companionState.lat = mate.lat;
+        companionState.lng = mate.lng;
+        if (typeof mate.batteryPct === "number") companionState.batteryPct = mate.batteryPct;
+        if (mate.qth) companionState.qth = mate.qth;
+        if (mate.suburb) companionState.suburb = mate.suburb;
+        if (mate.bpmCia) companionState.bpmCia = mate.bpmCia;
+        if (pts.length > 0) companionState.trail = pts;
+        renderCompanionPanel();
+      } else if (!companionState && mate.emergency) {
+        // Abre painel resumido tambem para colegas na mesma sala caso usuario queira acompanhar rapidamente
+        companionState = {
+          uid: mate.uid,
+          qra: mate.qra,
+          room: tac ? tac.roomCode : "",
+          lat: mate.lat,
+          lng: mate.lng,
+          batteryPct: mate.batteryPct,
+          qth: mate.qth || "",
+          suburb: mate.suburb || "",
+          bpmCia: mate.bpmCia || "",
+          trail: pts
+        };
+        renderCompanionPanel();
+      }
+    }
+  }
+
+  function checkCompanionUrlBoot(customSearch) {
+    try {
+      const qsStr = typeof customSearch === "string" ? customSearch : ((global.location && global.location.search) || "");
+      if (!qsStr || qsStr.indexOf("emerg=1") < 0) return false;
+      const params = new URLSearchParams(qsStr);
+      if (params.get("emerg") !== "1") return false;
+      const room = String(params.get("room") || "").trim().toUpperCase();
+      const pass = String(params.get("pass") || "").trim();
+      const target = String(params.get("target") || "INTEGRANTE").trim().toUpperCase();
+      const uid = String(params.get("uid") || "sos_" + target).trim();
+      const lat = Number(params.get("lat"));
+      const lng = Number(params.get("lng"));
+      const bat = params.has("bat") ? Number(params.get("bat")) : null;
+      const qth = params.get("qth") || "";
+      const suburb = params.get("suburb") || "";
+      const bpmCia = params.get("bpm") || "";
+
+      companionState = {
+        uid: uid,
+        qra: target,
+        room: room,
+        lat: Number.isFinite(lat) ? lat : null,
+        lng: Number.isFinite(lng) ? lng : null,
+        batteryPct: Number.isFinite(bat) ? bat : null,
+        qth: qth,
+        suburb: suburb,
+        bpmCia: bpmCia,
+        trail: (Number.isFinite(lat) && Number.isFinite(lng)) ? [[lng, lat]] : []
+      };
+
+      const allowLiveComp = !(global.navigator && global.navigator.webdriver);
+      if (room && pass && global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function") {
+        global.AzTac.verifyAndJoinRoom({ qra: "ACOMP-" + randomCode(3), room: room, password: pass, connect: allowLiveComp });
+      }
+      if (global.AzTac && global.AzTac.tac) {
+        const tac = global.AzTac.tac;
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          tac.teammates[uid] = {
+            uid: uid,
+            qra: target,
+            colorId: "vermelho",
+            lat: lat,
+            lng: lng,
+            heading: 0,
+            status: "EMERGÊNCIA",
+            emergency: true,
+            batteryPct: Number.isFinite(bat) ? bat : null,
+            qth: qth,
+            suburb: suburb,
+            bpmCia: bpmCia,
+            ts: Date.now(),
+            staticSince: Date.now(),
+            markers: []
+          };
+          tac.matePassivePegadas[uid] = { qra: target, colorId: "vermelho", points: [[lng, lat]] };
+          tac.visiblePegadasUids[uid] = true;
+          if (typeof global.AzTac.renderMateOnMap === "function" && Array.isArray(tac.maps)) {
+            tac.maps.forEach(function (m) {
+              global.AzTac.renderMateOnMap(tac.teammates[uid], m);
+              if (typeof m.jumpTo === "function") m.jumpTo({ center: [lng, lat], zoom: 16 });
+            });
+          }
+        }
+      }
+      if (typeof global.showView === "function" && doc) {
+        global.showView("gps");
+      }
+      renderCompanionPanel();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function syncStealthUiBadges() {
+    if (!doc) return;
+    const recBtn = doc.getElementById("azManualStealthRecBtn");
+    const recStatus = doc.getElementById("azManualStealthRecStatus");
+    if (recBtn) {
+      recBtn.textContent = stealthRecordingActive ? "Encerrar Gravacao Discreta" : "Iniciar Gravacao Discreta";
+      recBtn.style.borderColor = stealthRecordingActive ? "#EF4444" : "#C5A869";
+      recBtn.style.color = stealthRecordingActive ? "#FCA5A5" : "#C5A869";
+    }
+    if (recStatus) {
+      recStatus.textContent = stealthRecordingActive ? "GRAVACAO ATIVA (SEM FLASH / SEM SOM)" : "AGUARDANDO GATILHO OU TOQUE";
+      recStatus.style.color = stealthRecordingActive ? "#EF4444" : "#9CA3AF";
+    }
+    const emBtn = doc.getElementById("azManualEmergencyBtn");
+    if (emBtn) {
+      emBtn.textContent = emergencyActive ? "Encerrar Emergencia Ativa" : "Acionar Emergencia (Socorro)";
+      emBtn.style.background = emergencyActive ? "#7F1D1D" : "#EF4444";
+    }
+  }
+
+  function syncSafetyConfigInputs() {
+    if (!doc) return;
+    const eCfg = getEmergencyConfig();
+    const rCfg = getRecordingConfig();
+    const cInp = doc.getElementById("azEmergContactsInput");
+    const dSel = doc.getElementById("azEmergAutoDialSelect");
+    const pInp = doc.getElementById("azEmergPriorityDialInput");
+    const kInp = doc.getElementById("azStealthCustomKwInput");
+    const dndChk = doc.getElementById("azStealthAutoDndChk");
+    if (cInp) cInp.value = eCfg.contacts.join(", ");
+    if (dSel) dSel.value = eCfg.autoDialMode;
+    if (pInp) pInp.value = eCfg.priorityDialNumber;
+    if (kInp) kInp.value = rCfg.customKeyword;
+    if (dndChk) dndChk.checked = Boolean(rCfg.autoDnd);
+  }
+
+  async function openStealthRecordsModal() {
+    if (!doc) return;
+    let modal = doc.getElementById("azStealthRecListModal");
+    if (!modal) {
+      modal = doc.createElement("div");
+      modal.id = "azStealthRecListModal";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100086;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:12px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.innerHTML = [
+        '<div style="width:100%;max-width:520px;max-height:85dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
+          '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;">',
+            '<strong style="font-size:13px;color:#C5A869;">REGISTROS DE GRAVACAO DISCRETA</strong>',
+            '<button type="button" id="azStealthRecListCloseBtn" style="min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
+          '</div>',
+          '<div id="azStealthRecListBody" style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;"></div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(modal);
+      doc.getElementById("azStealthRecListCloseBtn").addEventListener("click", function () { modal.style.display = "none"; });
+    }
+    const body = doc.getElementById("azStealthRecListBody");
+    const items = await loadAllStealthRecords();
+    if (body) {
+      body.innerHTML = items.length === 0
+        ? '<div style="padding:14px;text-align:center;color:#9CA3AF;font-size:11px;">Nenhum registro de gravacao salvo ainda.</div>'
+        : items.map(function (it) {
+            return (
+              '<div style="background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:4px;">' +
+                '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;color:#C5A869;">' +
+                  '<span>' + escapeHtml(it.dateStr + " • " + it.timeStr) + '</span>' +
+                  '<span>' + escapeHtml(it.triggerKeyword || "MANUAL") + '</span>' +
+                '</div>' +
+                '<div style="font-size:11px;color:#FFFFFF;">' + escapeHtml(it.qth || "--") + '</div>' +
+                '<div style="font-size:10px;color:#9CA3AF;">GPS: ' + escapeHtml((it.lat !== null && it.lng !== null) ? (it.lat + ", " + it.lng) : "--") + ' | DND: ' + (it.dndApplied ? "Ativo" : "N/A") + (it.durationSec ? (" | " + it.durationSec + "s") : "") + '</div>' +
+              '</div>'
+            );
+          }).join("");
+    }
+    modal.style.display = "flex";
+  }
+
+  function bindUi() {
+    syncSafetyConfigInputs();
+    syncStealthUiBadges();
+    const bigQthBtn = doc && doc.getElementById("azOpenBigQthBtn");
+    if (bigQthBtn && !bigQthBtn._azBound) {
+      bigQthBtn._azBound = true;
+      bigQthBtn.addEventListener("click", function () { showEnlargedQthOverlay({ emergencyMode: emergencyActive }); });
+    }
+  }
+
+  if (doc) {
+    if (doc.readyState === "loading") {
+      doc.addEventListener("DOMContentLoaded", function () {
+        bindUi();
+        setTimeout(checkCompanionUrlBoot, 180);
+      });
+    } else {
+      bindUi();
+      setTimeout(checkCompanionUrlBoot, 180);
+    }
+  }
+
+  global.AzSafety = {
+    getEmergencyConfig: getEmergencyConfig,
+    saveEmergencyConfig: saveEmergencyConfig,
+    getRecordingConfig: getRecordingConfig,
+    saveRecordingConfig: saveRecordingConfig,
+    detectSafetyVoiceCommand: detectSafetyVoiceCommand,
+    handleVoiceTranscriptIfSafety: handleVoiceTranscriptIfSafety,
+    triggerEmergency: triggerEmergency,
+    stopEmergency: stopEmergency,
+    isEmergencyActive: function () { return emergencyActive; },
+    startStealthRecording: startStealthRecording,
+    stopStealthRecording: stopStealthRecording,
+    handleVoiceRecordingTrigger: handleVoiceRecordingTrigger,
+    isStealthRecordingActive: function () { return stealthRecordingActive; },
+    loadAllStealthRecords: loadAllStealthRecords,
+    showEnlargedQthOverlay: showEnlargedQthOverlay,
+    closeEnlargedQthOverlay: closeEnlargedQthOverlay,
+    buildEmergencyWebUrl: buildEmergencyWebUrl,
+    buildEmergencySmsText: buildEmergencySmsText,
+    checkCompanionUrlBoot: checkCompanionUrlBoot,
+    onTeammateTelemetryUpdated: onTeammateTelemetryUpdated,
+    getCompanionState: function () { return companionState; },
+    openStealthRecordsModal: openStealthRecordsModal,
+    syncSafetyConfigInputs: syncSafetyConfigInputs,
+    syncStealthUiBadges: syncStealthUiBadges,
+    openNotificationPolicySettings: function () {
+      const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nat && typeof nat.openNotificationPolicySettings === "function") return nat.openNotificationPolicySettings();
+      return Promise.resolve({ ok: false });
+    },
+    requestSafetyPermissions: function () {
+      const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nat && typeof nat.requestSafetyPermissions === "function") return nat.requestSafetyPermissions();
+      return Promise.resolve({ ok: false });
+    }
+  };
+})(typeof window !== "undefined" ? window : globalThis);

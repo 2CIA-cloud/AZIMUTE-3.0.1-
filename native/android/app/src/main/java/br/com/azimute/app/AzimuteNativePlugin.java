@@ -10,16 +10,21 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.telephony.SmsManager;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
@@ -59,7 +64,10 @@ import java.util.concurrent.TimeUnit;
     permissions = {
         @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
         @Permission(alias = "microphone", strings = { "android.permission.RECORD_AUDIO" }),
-        @Permission(alias = "location", strings = { "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" })
+        @Permission(alias = "camera", strings = { "android.permission.CAMERA" }),
+        @Permission(alias = "location", strings = { "android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION" }),
+        @Permission(alias = "sms", strings = { "android.permission.SEND_SMS" }),
+        @Permission(alias = "phone", strings = { "android.permission.CALL_PHONE" })
     }
 )
 public class AzimuteNativePlugin extends Plugin {
@@ -504,6 +512,213 @@ public class AzimuteNativePlugin extends Plugin {
         ret.put("permissionRequired", false);
         ret.put("policyGranted", policyGranted);
         ret.put("active", enabled && applied);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setStealthRecordingDnd(PluginCall call) {
+        boolean active = call.getBoolean("active", false);
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean policyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && nm.isNotificationPolicyAccessGranted();
+        boolean applied = false;
+        if (policyGranted && getActivity() instanceof MainActivity) {
+            applied = ((MainActivity) getActivity()).setRecordingDndActive(active);
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("policyGranted", policyGranted);
+        ret.put("applied", applied);
+        ret.put("active", active && applied);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationPolicySettings(PluginCall call) {
+        boolean opened = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+                opened = true;
+            } catch (Exception ignored) {}
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", opened);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getSafetyCapabilities(PluginCall call) {
+        NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean policyGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm != null && nm.isNotificationPolicyAccessGranted();
+        BatteryManager bm = (BatteryManager) getContext().getSystemService(Context.BATTERY_SERVICE);
+        int batPct = -1;
+        if (bm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            batPct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        }
+        JSObject ret = new JSObject();
+        ret.put("policyGranted", policyGranted);
+        ret.put("smsGranted", getPermissionState("sms") == PermissionState.GRANTED);
+        ret.put("phoneGranted", getPermissionState("phone") == PermissionState.GRANTED);
+        ret.put("cameraGranted", getPermissionState("camera") == PermissionState.GRANTED);
+        ret.put("micGranted", getPermissionState("microphone") == PermissionState.GRANTED);
+        ret.put("batteryPct", batPct >= 0 && batPct <= 100 ? batPct : -1);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestSafetyPermissions(PluginCall call) {
+        requestPermissionForAliases(new String[] { "sms", "phone", "camera", "microphone", "location" }, call, "safetyPermsCallback");
+    }
+
+    @PermissionCallback
+    private void safetyPermsCallback(PluginCall call) {
+        if (call == null) return;
+        getSafetyCapabilities(call);
+    }
+
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void vibratePulse(PluginCall call) {
+        JSArray patArr = call.getArray("pattern");
+        long[] timings;
+        if (patArr != null && patArr.length() > 0) {
+            timings = new long[patArr.length()];
+            for (int i = 0; i < patArr.length(); i++) {
+                try {
+                    timings[i] = Math.max(0L, patArr.getLong(i));
+                } catch (Exception e) {
+                    timings[i] = 100L;
+                }
+            }
+        } else {
+            timings = new long[] { 0L, 120L };
+        }
+        boolean ok = false;
+        try {
+            Vibrator vib = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) vib = vm.getDefaultVibrator();
+            } else {
+                vib = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vib != null && vib.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    vib.vibrate(VibrationEffect.createWaveform(timings, -1));
+                } else {
+                    vib.vibrate(timings, -1);
+                }
+                ok = true;
+            }
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void sendEmergencySms(PluginCall call) {
+        JSArray contacts = call.getArray("contacts");
+        String message = call.getString("message", "").trim();
+        if (message.isEmpty() || contacts == null || contacts.length() == 0) {
+            JSObject bad = new JSObject();
+            bad.put("ok", false);
+            bad.put("method", "none");
+            bad.put("reason", "missing_contacts_or_message");
+            call.resolve(bad);
+            return;
+        }
+        List<String> validNumbers = new ArrayList<>();
+        for (int i = 0; i < contacts.length(); i++) {
+            try {
+                String raw = String.valueOf(contacts.get(i)).replaceAll("[^+0-9]", "");
+                if (raw.length() >= 3) validNumbers.add(raw);
+            } catch (Exception ignored) {}
+        }
+        if (validNumbers.isEmpty()) {
+            JSObject bad = new JSObject();
+            bad.put("ok", false);
+            bad.put("method", "none");
+            bad.put("reason", "no_valid_numbers");
+            call.resolve(bad);
+            return;
+        }
+
+        if (getPermissionState("sms") == PermissionState.GRANTED) {
+            try {
+                SmsManager smsMgr = Build.VERSION.SDK_INT >= 31
+                    ? getContext().getSystemService(SmsManager.class)
+                    : SmsManager.getDefault();
+                if (smsMgr != null) {
+                    ArrayList<String> parts = smsMgr.divideMessage(message);
+                    int sentCount = 0;
+                    for (String dest : validNumbers) {
+                        smsMgr.sendMultipartTextMessage(dest, null, parts, null, null);
+                        sentCount++;
+                    }
+                    JSObject ok = new JSObject();
+                    ok.put("ok", sentCount > 0);
+                    ok.put("method", "direct_sms");
+                    ok.put("sentCount", sentCount);
+                    call.resolve(ok);
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        // Fallback seguro: abre compositor SMS com todos os contatos e texto pronto
+        boolean composerOpened = false;
+        try {
+            StringBuilder joined = new StringBuilder();
+            for (int i = 0; i < validNumbers.size(); i++) {
+                if (i > 0) joined.append(';');
+                joined.append(validNumbers.get(i));
+            }
+            Intent smsIntent = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + joined));
+            smsIntent.putExtra("sms_body", message);
+            smsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(smsIntent);
+            composerOpened = true;
+        } catch (Throwable ignored) {}
+
+        JSObject ret = new JSObject();
+        ret.put("ok", composerOpened);
+        ret.put("method", composerOpened ? "sms_composer" : "failed");
+        ret.put("sentCount", 0);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void dialEmergencyNumber(PluginCall call) {
+        String num = call.getString("number", "190").replaceAll("[^+0-9*#]", "");
+        if (num.isEmpty()) num = "190";
+        boolean dialed = false;
+        String method = "none";
+        try {
+            if (getPermissionState("phone") == PermissionState.GRANTED) {
+                Intent callInt = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + num));
+                callInt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(callInt);
+                dialed = true;
+                method = "direct_call";
+            }
+        } catch (Throwable ignored) {}
+        if (!dialed) {
+            try {
+                Intent dialInt = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num));
+                dialInt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(dialInt);
+                dialed = true;
+                method = "dialer";
+            } catch (Throwable ignored) {}
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", dialed);
+        ret.put("method", method);
+        ret.put("number", num);
         call.resolve(ret);
     }
 

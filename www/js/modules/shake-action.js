@@ -10,7 +10,7 @@
   const CFG_KEY = "az_shake_action_v1";
   const HOSP_PREF_KEY = "az_hosp_pref_v1";
   const NAV_APP_MODE_KEY = "az_nav_app_mode_v1";
-  const VALID_MODES = ["hospital", "unit", "qth_announce", "emergency_pin", "off"];
+  const VALID_MODES = ["hospital", "unit", "qth_announce", "emergency_pin", "emergency_protocol", "off"];
 
   const MIN_PEAK_GAP_MS = 140;
   const MAX_TRIPLE_WINDOW_MS = 1500;
@@ -223,6 +223,12 @@
       }
       notifyOperator("Gesto 3x: Pin de apoio urgente marcado no QTH", true);
       return { ok: true, executed: true, mode: "emergency_pin", coords: coords, source: sourceTag || "motion" };
+    }
+    if (mode === "emergency_protocol") {
+      if (global.AzSafety && typeof global.AzSafety.triggerEmergency === "function") {
+        global.AzSafety.triggerEmergency({ source: "shake", keyword: "PRIORIDADE" }).catch(() => {});
+      }
+      return { ok: true, executed: true, mode: "emergency_protocol", coords: coords, source: sourceTag || "motion" };
     }
     return { ok: false, executed: false, reason: "unknown_mode" };
   }

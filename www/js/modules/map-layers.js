@@ -6399,18 +6399,22 @@
   function renderMateOnMap(mate, mapInst) {
     if (!mapInst || !window.maplibregl) return;
     removeGhostForUid(mate.uid);
-    const hex = getColorHex(mate.colorId);
+    const hex = mate.emergency ? "#EF4444" : getColorHex(mate.colorId);
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
     const sig = getSignalVisuals(mate);
-    const effStatus = isLatLngInGrgHome(mate.lat, mate.lng) ? "DENTRO DO LOCAL" : (mate.status || "EM PATRULHA");
-    const showPill = effStatus && effStatus !== "EM PATRULHA";
+    const baseStatus = mate.emergency ? "PRIORIDADE SOCORRO" : (mate.status || "EM PATRULHA");
+    const effStatus = isLatLngInGrgHome(mate.lat, mate.lng) && !mate.emergency ? "DENTRO DO LOCAL" : baseStatus;
+    const showPill = Boolean(mate.emergency || (effStatus && effStatus !== "EM PATRULHA"));
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     if (ex) {
       ex.marker.setLngLat([mate.lng, mate.lat]);
+      ex.el.classList.toggle("is-emergency-alert", Boolean(mate.emergency));
+      ex.el.style.setProperty("--pin-color", hex);
+      ex.el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
       ex.el.style.setProperty("--mate-heading", `${heading}deg`);
-      ex.el.style.setProperty("--sig-color", sig.color);
-      ex.el.style.setProperty("--sig-opacity", sig.opacity);
-      ex.el.style.setProperty("--sig-speed", sig.speed);
+      ex.el.style.setProperty("--sig-color", mate.emergency ? "#EF4444" : sig.color);
+      ex.el.style.setProperty("--sig-opacity", mate.emergency ? "0.98" : sig.opacity);
+      ex.el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
       const pillEl = ex.el.querySelector(".az-mate-status-pill");
       if (pillEl) {
         pillEl.textContent = effStatus;
@@ -6419,13 +6423,13 @@
       return;
     }
     const el = document.createElement("div");
-    el.className = "az-tac-pin";
+    el.className = mate.emergency ? "az-tac-pin is-emergency-alert" : "az-tac-pin";
     el.style.setProperty("--pin-color", hex);
     el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
     el.style.setProperty("--mate-heading", `${heading}deg`);
-    el.style.setProperty("--sig-color", sig.color);
-    el.style.setProperty("--sig-opacity", sig.opacity);
-    el.style.setProperty("--sig-speed", sig.speed);
+    el.style.setProperty("--sig-color", mate.emergency ? "#EF4444" : sig.color);
+    el.style.setProperty("--sig-opacity", mate.emergency ? "0.98" : sig.opacity);
+    el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
     el.innerHTML =
       `<div class="az-tac-pin-badge">${mate.qra}<span class="az-mate-status-pill" style="display:${showPill ? "block" : "none"};">${effStatus}</span></div>` +
       `<div class="az-mate-arrow-wrap">` +
@@ -6957,12 +6961,17 @@
         lat: pkt.lat,
         lng: pkt.lng,
         heading: heading,
-        status: pkt.status || (prev && prev.status) || "EM PATRULHA",
+        status: pkt.emergency ? "PRIORIDADE SOCORRO" : (pkt.status || (prev && prev.status) || "EM PATRULHA"),
+        emergency: typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency),
+        emergencyTs: pkt.emergency ? Date.now() : (prev ? prev.emergencyTs : 0),
         staticSince: staticSince,
         batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (prev ? prev.batteryPct : null),
         ts: Date.now(),
         markers: prev ? prev.markers : []
       };
+      if (window.AzSafety && typeof window.AzSafety.onTeammateTelemetryUpdated === "function") {
+        window.AzSafety.onTeammateTelemetryUpdated(tac.teammates[pkt.uid], pkt);
+      }
       tac.maps.forEach(function (m) { renderMateOnMap(tac.teammates[pkt.uid], m); });
       if (!tac.matePassivePegadas[pkt.uid]) {
         tac.matePassivePegadas[pkt.uid] = { qra: pkt.qra, colorId: pkt.colorId || "ciano", points: [] };
@@ -7115,6 +7124,27 @@
     } else if (pkt.kind === "run") {
       vibratePattern([180, 90, 180]);
       showToast(`ALERTA: ${pkt.qra} EM DESLOCAMENTO RÁPIDO (≥7 km/h)`, 3800);
+    } else if (pkt.kind === "emergency_sos") {
+      vibratePattern([240, 80, 240, 80, 320]);
+      if (tac.teammates[pkt.uid]) {
+        tac.teammates[pkt.uid].emergency = pkt.active !== false;
+        tac.teammates[pkt.uid].status = pkt.active !== false ? "PRIORIDADE SOCORRO" : "EM PATRULHA";
+        if (typeof pkt.lat === "number" && typeof pkt.lng === "number") {
+          tac.teammates[pkt.uid].lat = pkt.lat;
+          tac.teammates[pkt.uid].lng = pkt.lng;
+        }
+        if (typeof pkt.batteryPct === "number") tac.teammates[pkt.uid].batteryPct = pkt.batteryPct;
+        tac.teammates[pkt.uid].ts = Date.now();
+        renderMateAllMaps(tac.teammates[pkt.uid]);
+      }
+      if (window.AzSafety && typeof window.AzSafety.onTeammateTelemetryUpdated === "function") {
+        window.AzSafety.onTeammateTelemetryUpdated(tac.teammates[pkt.uid] || pkt, pkt);
+      }
+      renderOnlineMembersList();
+      if (pkt.active !== false) {
+        const batTxt = typeof pkt.batteryPct === "number" ? ` • Bat ${pkt.batteryPct}%` : "";
+        showToast(`PRIORIDADE SOCORRO: ${pkt.qra || "EQUIPE"}${pkt.qth ? " (" + pkt.qth + ")" : ""}${batTxt}`, 6500, true);
+      }
     } else if (pkt.kind === "pin" && pkt.pin) {
       upsertTacticalPin(pkt.pin, true);
     } else if (pkt.kind === "wasp_sync" && pkt.item) {
@@ -7527,7 +7557,7 @@
     }
     renderOnlineMembersList();
     if (tac.roomCode) {
-      broadcastPacket({ kind: "pos", lat: lat, lng: lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: myEffStatus });
+      broadcastPacket({ kind: "pos", lat: lat, lng: lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus, emergency: Boolean(tac.emergencyActive) });
     }
   }
 
