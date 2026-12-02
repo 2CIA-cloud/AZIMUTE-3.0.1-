@@ -2118,7 +2118,7 @@
     const tile = document.getElementById("azGridGrgTile");
     if (tile) tile.classList.toggle("is-on", Boolean(cfg));
     if (typeof window.azUpdateSelfStatusBadge === "function") {
-      window.azUpdateSelfStatusBadge(getEffectiveMyStatus(), getColorHex(tac.myColorId));
+      window.azUpdateSelfStatusBadge(tac.emergencyActive ? "PRIORIDADE SOS" : getEffectiveMyStatus(), tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
   }
   window.azimuteRefreshTacticalThemeColors = function () {
@@ -6470,16 +6470,34 @@
     }
 
     document.getElementById("azMateInspectTitle").textContent = `OPERADOR • ${mate.qra}` + (mate.emergency ? " [SOCORRO]" : "");
+    const liveMed = (mate.medicalSummary && typeof mate.medicalSummary === "object") ? mate.medicalSummary : {};
+    let cachedOp = null;
+    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.readRecurrentRoster === "function") {
+      try {
+        const qNorm = String(mate.qra || "").trim().toUpperCase();
+        cachedOp = window.AzOperatorAccount.readRecurrentRoster().find(function (op) {
+          return op && (op.uid === mate.uid || String(op.indicativo || "").trim().toUpperCase() === qNorm);
+        }) || null;
+      } catch (_) {}
+    }
+    const mergedMed = {
+      bloodType: (liveMed.bloodType && liveMed.bloodType !== "NI") ? liveMed.bloodType : ((cachedOp && cachedOp.bloodType) || "NI"),
+      allergies: liveMed.allergies || (cachedOp && cachedOp.allergies) || "",
+      medicalConditions: liveMed.medicalConditions || (cachedOp && cachedOp.medicalConditions) || "",
+      emergencyContacts: (Array.isArray(liveMed.emergencyContacts) && liveMed.emergencyContacts.length > 0)
+        ? liveMed.emergencyContacts
+        : ((cachedOp && Array.isArray(cachedOp.emergencyContacts)) ? cachedOp.emergencyContacts : [])
+    };
     const medHtml = (window.AzOperatorAccount && typeof window.AzOperatorAccount.buildMedicalCardHtml === "function")
       ? window.AzOperatorAccount.buildMedicalCardHtml({
           uid: mate.uid,
           indicativo: mate.qra,
-          unitBpmCia: mate.unitBpmCia || mate.bpmCia || "",
-          deviceRole: mate.deviceRole || "",
-          shareMedicalMode: mate.shareMedicalMode || "guarnicao",
+          unitBpmCia: mate.unitBpmCia || mate.bpmCia || (cachedOp && cachedOp.unitBpmCia) || "",
+          deviceRole: mate.deviceRole || (cachedOp && cachedOp.deviceRole) || "",
+          shareMedicalMode: mate.shareMedicalMode || (cachedOp && cachedOp.shareMedicalMode) || "guarnicao",
           authorizedGuarnicao: true,
           emergency: Boolean(mate.emergency),
-          medicalSummary: mate.medicalSummary || {}
+          medicalSummary: mergedMed
         }, { inAuthorizedRoom: Boolean(tac.roomCode), isEmergency: Boolean(mate.emergency) })
       : "";
     body.innerHTML =
@@ -6654,14 +6672,23 @@
     if (!list) return;
     if (mates.length === 0) {
       list.innerHTML = isLocalOnlineInRoom()
-        ? `<div class="az-member-row" style="border-color:${getColorHex(tac.myColorId)};"><span>${tac.myQra || "VOCÊ"} (VOCÊ)</span><span>ONLINE</span></div>`
+        ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId)};"><span>${tac.myQra || "VOCÊ"} (VOCÊ)</span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : "FICHA"}</span></div>`
         : `<div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>`;
+      const selfRow = list.querySelector("#azSelfRosterRow");
+      if (selfRow) {
+        selfRow.addEventListener("click", function () {
+          if (window.AzOperatorAccount && typeof window.AzOperatorAccount.openAccountModal === "function") {
+            window.AzOperatorAccount.openAccountModal();
+          }
+        });
+      }
       return;
     }
     list.innerHTML = mates.map(function (m) {
       const distBadge = tac.myPos ? formatDistance(calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng).dist) : "";
       const bat = typeof m.batteryPct === "number" ? `BAT ${m.batteryPct}%` : "";
-      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="border-color:${getColorHex(m.colorId)};"><span>${m.qra}</span><span>${distBadge} ${bat}</span></div>`;
+      const sosTag = m.emergency ? `<strong style="color:#EF4444;">SOS </strong>` : "";
+      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency ? "#EF4444" : getColorHex(m.colorId)};"><span>${sosTag}${m.qra}</span><span>${distBadge} ${bat}</span></div>`;
     }).join("");
     list.querySelectorAll("[data-inspect-uid]").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -6809,7 +6836,7 @@
           if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
           if (typeof syncSinglePttMode === "function") syncSinglePttMode();
           if (tac.myPos) {
-            broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: getEffectiveMyStatus() });
+            broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(), emergency: Boolean(tac.emergencyActive) });
           }
           if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
             const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
@@ -7692,9 +7719,9 @@
     updateBloodhoundVector();
     checkGeofenceProximityAlerts();
     if (typeof followDroneTargetNow === "function" && tac.droneMode && !tac.droneFreeFlight && tac.droneFollowUid === "__SELF__") followDroneTargetNow(false);
-    const myEffStatus = getEffectiveMyStatus();
+    const myEffStatus = tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus();
     if (typeof window.azUpdateSelfStatusBadge === "function") {
-      window.azUpdateSelfStatusBadge(myEffStatus, getColorHex(tac.myColorId));
+      window.azUpdateSelfStatusBadge(myEffStatus, tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
     renderOnlineMembersList();
     if (tac.roomCode) {
@@ -9036,9 +9063,9 @@
     const clean = (stText || "EM PATRULHA").trim().toUpperCase();
     tac.myManualStatus = clean;
     localStorage.setItem("az_tac_my_status", clean);
-    const eff = getEffectiveMyStatus();
+    const eff = tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus();
     if (typeof window.azUpdateSelfStatusBadge === "function") {
-      window.azUpdateSelfStatusBadge(eff, getColorHex(tac.myColorId));
+      window.azUpdateSelfStatusBadge(eff, tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
     if (tac.roomCode) broadcastPacket({ kind: "status_update", status: eff });
     showToast(`Seu status: ${eff}`);

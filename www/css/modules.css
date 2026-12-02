@@ -3179,6 +3179,19 @@
   .az-smooth-marker.is-ping-burst .az-smooth-pulse {
     animation-duration: 0.75s;
   }
+  .az-smooth-marker.is-emergency-alert .az-smooth-svg {
+    animation: azEmergencyFlash 0.7s infinite ease-in-out;
+  }
+  .az-smooth-marker.is-emergency-alert .az-smooth-pulse {
+    background: rgba(239, 68, 68, 0.34) !important;
+    border-color: #ef4444 !important;
+    animation-duration: 0.75s;
+  }
+  .az-smooth-marker.is-emergency-alert .az-self-status-badge {
+    background: #991b1b !important;
+    border-color: #ef4444 !important;
+    color: #ffffff !important;
+  }
   .az-smooth-svg {
     position: relative;
     z-index: 2;

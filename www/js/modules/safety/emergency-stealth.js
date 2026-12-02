@@ -359,6 +359,31 @@
     const indicativo = (acctProf && acctProf.indicativo) || tac.myQra || "INTEGRANTE";
     const unitBpmCia = (acctProf && acctProf.unitBpmCia) || bpmCia || "--";
 
+    // Caracteristicas do local e movimentacao (para envio no SOS e acompanhamento Web)
+    const featList = [];
+    const spdMps = fix && Number.isFinite(Number(fix.speed)) ? Number(fix.speed) : 0;
+    featList.push(spdMps >= 1.8 ? ("Desloc. " + Math.round(spdMps * 3.6) + " km/h") : "Ponto estatico");
+    if (lat !== null && lng !== null && global.AzTac && typeof global.AzTac.calcDistAndBearing === "function") {
+      try {
+        const traces = Array.isArray(tac.terrainTraces) ? tac.terrainTraces : [];
+        const nearKinds = [];
+        for (let i = 0; i < traces.length; i++) {
+          const tr = traces[i];
+          const c0 = tr && Array.isArray(tr.coords) && tr.coords[0];
+          if (c0 && c0.length >= 2) {
+            const d = global.AzTac.calcDistAndBearing(lat, lng, Number(c0[1]), Number(c0[0])).dist;
+            if (d <= 220 && tr.kind) nearKinds.push(String(tr.kind).toUpperCase());
+          }
+        }
+        if (nearKinds.length > 0) featList.push("Terreno: " + Array.from(new Set(nearKinds)).slice(0, 3).join("/"));
+      } catch (_) {}
+      try {
+        const nearU = findNearbyLocalReferences(lat, lng);
+        if (nearU) featList.push(nearU);
+      } catch (_) {}
+    }
+    const localFeatures = featList.join(" • ");
+
     return {
       uid: tac.myId || "az_user",
       qra: indicativo,
@@ -369,6 +394,7 @@
       headingDeg: headingDeg,
       suburb: suburb || "--",
       bpmCia: unitBpmCia,
+      localFeatures: localFeatures,
       bloodType: (acctProf && acctProf.bloodType) || "NI",
       allergies: (acctProf && acctProf.allergies) || "",
       medicalConditions: (acctProf && acctProf.medicalConditions) || "",
@@ -447,6 +473,7 @@
     if (p.sentidoVia) qs.set("dir", String(p.sentidoVia).slice(0, 60));
     if (p.suburb) qs.set("suburb", String(p.suburb).slice(0, 80));
     if (p.bpmCia) qs.set("bpm", String(p.bpmCia).slice(0, 60));
+    if (p.localFeatures) qs.set("feat", String(p.localFeatures).slice(0, 100));
     if (p.bloodType && p.bloodType !== "NI") qs.set("bt", String(p.bloodType).slice(0, 8));
     if (p.allergies) qs.set("alg", String(p.allergies).slice(0, 80));
     if (p.medicalConditions) qs.set("med", String(p.medicalConditions).slice(0, 90));
@@ -463,6 +490,7 @@
     const coordStr = (info.lat !== null && info.lng !== null) ? (info.lat + "," + info.lng) : "GPS_PENDENTE";
     const locParts = [info.qth || "Endereco em apuracao"];
     if (info.sentidoVia) locParts.push(info.sentidoVia);
+    if (info.localFeatures) locParts.push(info.localFeatures);
     if (info.suburb && info.suburb !== "--") locParts.push(info.suburb);
     if (info.bpmCia && info.bpmCia !== "--") locParts.push(info.bpmCia);
     const btStr = info.bloodType && info.bloodType !== "NI" ? ("Sangue " + info.bloodType) : "Sangue NI";
@@ -774,6 +802,7 @@
       sentidoVia: snap.sentidoVia,
       suburb: snap.suburb,
       bpmCia: snap.bpmCia,
+      localFeatures: snap.localFeatures,
       bloodType: snap.bloodType,
       allergies: snap.allergies,
       medicalConditions: snap.medicalConditions,
@@ -786,6 +815,7 @@
       sentidoVia: snap.sentidoVia,
       suburb: snap.suburb,
       bpmCia: snap.bpmCia,
+      localFeatures: snap.localFeatures,
       bloodType: snap.bloodType,
       allergies: snap.allergies,
       medicalConditions: snap.medicalConditions,
@@ -859,6 +889,7 @@
         suburb: cur.suburb,
         bpmCia: cur.bpmCia,
         unitBpmCia: cur.bpmCia,
+        localFeatures: cur.localFeatures || "",
         medicalSummary: {
           bloodType: cur.bloodType,
           allergies: cur.allergies,
@@ -1180,10 +1211,11 @@
     if (featEl) {
       const parts = [];
       if (companionState.sentidoVia) parts.push(companionState.sentidoVia);
+      if (companionState.localFeatures) parts.push(companionState.localFeatures);
       if (companionState.suburb && companionState.suburb !== "--") parts.push("Bairro/Cidade: " + companionState.suburb);
       if (companionState.bpmCia && companionState.bpmCia !== "--") parts.push("Unidade/Setor: " + companionState.bpmCia);
       const near = findNearbyLocalReferences(companionState.lat, companionState.lng);
-      if (near) parts.push(near);
+      if (near && !String(companionState.localFeatures || "").includes(near)) parts.push(near);
       featEl.textContent = parts.length > 0 ? parts.join(" • ") : "Monitorando caracteristicas do setor...";
     }
     const medTextEl = doc.getElementById("azCompMedText");
@@ -1226,6 +1258,7 @@
         if (mate.sentidoVia) companionState.sentidoVia = mate.sentidoVia;
         if (mate.suburb) companionState.suburb = mate.suburb;
         if (mate.bpmCia || mate.unitBpmCia) companionState.bpmCia = mate.unitBpmCia || mate.bpmCia;
+        if (pkt && pkt.localFeatures) companionState.localFeatures = pkt.localFeatures;
         if (ms.bloodType && ms.bloodType !== "NI") companionState.bloodType = ms.bloodType;
         if (ms.allergies) companionState.allergies = ms.allergies;
         if (ms.medicalConditions) companionState.medicalConditions = ms.medicalConditions;
@@ -1246,6 +1279,7 @@
           sentidoVia: mate.sentidoVia || "",
           suburb: mate.suburb || "",
           bpmCia: mate.unitBpmCia || mate.bpmCia || "",
+          localFeatures: (pkt && pkt.localFeatures) || "",
           bloodType: ms.bloodType || "NI",
           allergies: ms.allergies || "",
           medicalConditions: ms.medicalConditions || "",
@@ -1276,6 +1310,7 @@
 
       const allowLiveComp = !(global.navigator && global.navigator.webdriver);
       const qthDir = params.get("dir") || "";
+      const featParam = params.get("feat") || "";
       const bt = params.get("bt") || "NI";
       const alg = params.get("alg") || "";
       const med = params.get("med") || "";
@@ -1304,6 +1339,7 @@
         sentidoVia: qthDir,
         suburb: suburb,
         bpmCia: bpmCia,
+        localFeatures: featParam,
         bloodType: bt,
         allergies: alg,
         medicalConditions: med,

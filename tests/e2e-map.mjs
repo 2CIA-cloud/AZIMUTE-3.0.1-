@@ -1865,6 +1865,9 @@ try {
 
     const emRes = await window.AzSafety?.triggerEmergency?.({ source: 'watch_fall', keyword: 'PRIORIDADE' });
     await new Promise(r => setTimeout(r, 40));
+    const selfMarkerEl = document.querySelector('.az-smooth-marker');
+    const selfRedMarkerOn = Boolean(selfMarkerEl?.classList?.contains('is-emergency-alert') && document.getElementById('azSelfStatusMapBadge')?.textContent === 'PRIORIDADE SOS');
+    const localFeatOk = String(emRes?.webUrl || '').includes('feat=');
     const emergActiveOk = Boolean(
       emRes?.ok &&
       emRes?.viewerToken &&
@@ -1878,7 +1881,33 @@ try {
     const stealthAutoStartedOk = Boolean(window.AzSafety?.isStealthRecordingActive?.());
     await window.AzSafety?.stopEmergency?.();
     window.AzSafety?.closeEnlargedQthOverlay?.();
+    const selfRedMarkerOk = Boolean(selfRedMarkerOn && !selfMarkerEl?.classList?.contains('is-emergency-alert'));
     const emergStoppedOk = Boolean(!window.AzSafety?.isEmergencyActive?.() && !window.AzSafety?.isStealthRecordingActive?.());
+
+    // Offline cache fallback merge: cached recurrent operator enriches teammate inspector when live telemetry omits medicalSummary
+    window.AzOperatorAccount?.upsertRecurrentOperator?.({
+      uid: 'u_off_e2e',
+      indicativo: 'SD OFF',
+      unitBpmCia: '22o BPM',
+      bloodType: 'B+',
+      allergies: 'Iodo',
+      medicalConditions: 'Hipertensao',
+      authorizedGuarnicao: true,
+      shareMedicalMode: 'guarnicao'
+    }, { skipSync: true });
+    const offMate = { uid: 'u_off_e2e', qra: 'SD OFF', colorId: 'verde', lat: -19.9191, lng: -43.9386, heading: 0, status: 'EM PATRULHA', emergency: false, markers: [] };
+    if (window.AzTac?.tac?.teammates) window.AzTac.tac.teammates['u_off_e2e'] = offMate;
+    window.AzTac?.openMateInspector?.(offMate);
+    const inspOffTxt = document.getElementById('azMateInspectBody')?.textContent || '';
+    const offlineMedMergeOk = inspOffTxt.includes('B+') && inspOffTxt.includes('Iodo') && inspOffTxt.includes('Hipertensao');
+    document.getElementById('azCloseMateInspectBtn')?.click();
+    if (window.AzTac?.tac?.teammates) delete window.AzTac.tac.teammates['u_off_e2e'];
+    window.AzOperatorAccount?.removeRecurrentOperator?.('u_off_e2e');
+
+    await window.azimuteLoadViewModule?.('configuracoes');
+    window.AzOperatorAccount?.syncAccountUiAll?.();
+    const cfgContactsSyncOk = String(document.getElementById('azCfgMedContactsInput')?.value || '').includes('+5531988887777');
+    const prioModalBridgeOk = Boolean(document.getElementById('prioritySosTriggerSafetyBtn'));
 
     // Medical Privacy rule inside Inspector: restricted outside emergency, released on emergency
     const privMate = {
@@ -2032,6 +2061,11 @@ try {
       compTrailUrlOk,
       compLiveTrailOk,
       redMarkerOk,
+      selfRedMarkerOk,
+      localFeatOk,
+      offlineMedMergeOk,
+      cfgContactsSyncOk,
+      prioModalBridgeOk,
       qthWithNumOk,
       qthNoNumOk,
       qthNativeBridgeOk,

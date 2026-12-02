@@ -3508,6 +3508,7 @@
     isValidCnh: isValidCnh,
     saveCurrentRecord: saveCurrentRecord,
     loadOcrHistory: loadOcrHistory,
+    refreshHistoryUi: renderHistoryList,
     deleteHistoryRecord: deleteHistoryRecord,
     copyNumberToClipboard: copyNumberToClipboard
   };

@@ -1909,6 +1909,9 @@
                 <a id="sosBtnHospitalRoute" href="https://www.google.com/maps/search/?api=1&query=Hospital+Pronto+Socorro" target="_blank" class="min-h-[44px] w-full py-3.5 px-4 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold text-sm sm:text-base rounded-xl flex items-center justify-center gap-2 shadow-lg uppercase tracking-wide">
                      ABRIR ROTA DE EMERGÊNCIA NO MAPA AGORA
                 </a>
+                <button type="button" id="prioritySosTriggerSafetyBtn" onclick="closePrioritySosModal(); window.AzSafety && window.AzSafety.triggerEmergency({ source: 'modo_prioridade', keyword: 'PRIORIDADE' });" class="min-h-[44px] w-full py-3.5 px-4 bg-[#EF4444] hover:bg-red-700 text-white border border-red-400 font-mono font-extrabold text-xs sm:text-sm rounded-xl flex items-center justify-center uppercase tracking-wider cursor-pointer">
+                     DISPARAR SMS + EQUIPE + AZIMUTE WEB
+                </button>
             </div>
 
             <button onclick="closePrioritySosModal()" class="min-h-[44px] w-full py-3.5 bg-pmmg-card hover:bg-pmmg-border text-white font-extrabold text-sm sm:text-base rounded-xl border border-pmmg-khaki/50 uppercase tracking-wider">

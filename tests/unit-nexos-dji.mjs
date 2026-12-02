@@ -1991,6 +1991,7 @@ const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
   batteryPct: 54,
   qth: 'Av Afonso Pena, 1200',
   sentidoVia: 'Sentido Norte (015 deg)',
+  localFeatures: 'Desloc. 12 km/h • Terreno: BECO/ESCADA',
   suburb: 'Centro',
   bpmCia: '18o BPM - 131a Cia',
   bloodType: 'O+',
@@ -1998,12 +1999,13 @@ const emUrl = sandbox.AzSafety.buildEmergencyWebUrl({
   medicalConditions: 'Asma leve',
   trail: [[-19.9188, -43.9382, 1000], [-19.9191, -43.9386, 2000]]
 });
-assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('login=SGT_SILVA_PM') && emUrl.includes('vt=') && emUrl.includes('exp=') && emUrl.includes('bat=54') && emUrl.includes('tr='), 'Emergency web URL must carry room, login, trail, viewer token and telemetry');
+assert(emUrl.includes('emerg=1') && emUrl.includes('room=SOS88') && emUrl.includes('login=SGT_SILVA_PM') && emUrl.includes('vt=') && emUrl.includes('exp=') && emUrl.includes('bat=54') && emUrl.includes('tr=') && emUrl.includes('feat='), 'Emergency web URL must carry room, login, feat, trail, viewer token and telemetry');
 const emSms = sandbox.AzSafety.buildEmergencySmsText({
   qra: 'SGT SILVA',
   login: 'SGT_SILVA_PM',
   qth: 'Av Afonso Pena, 1200',
   sentidoVia: 'Sentido Norte (015 deg)',
+  localFeatures: 'Desloc. 12 km/h',
   suburb: 'Centro',
   bpmCia: '18o BPM - 131a Cia',
   bloodType: 'O+',
@@ -2016,7 +2018,7 @@ const emSms = sandbox.AzSafety.buildEmergencySmsText({
   pass: 'EM1234',
   token: 'VT123'
 });
-assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Login: SGT_SILVA_PM') && emSms.includes('Sentido Norte') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
+assert(emSms.includes('SOCORRO URGENTE') && emSms.includes('Login: SGT_SILVA_PM') && emSms.includes('Sentido Norte') && emSms.includes('Desloc. 12 km/h') && emSms.includes('Sangue O+') && emSms.includes('Dipirona') && emSms.includes('Sala: SOS88') && emSms.includes('emerg=1'), 'Emergency SMS payload malformed: ' + emSms);
 delete sandbox.document;
 
 // Simulador de Drone: contratos de HUD limpa, L1/R1 gimbal, 4 cenarios e launcher RPAS BT/USB/Toque

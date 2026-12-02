@@ -1013,14 +1013,23 @@ function initAzimuteGeo() {
 
   window.azUpdateSelfStatusBadge = function (label, colHex) {
     const b = document.getElementById("azSelfStatusMapBadge");
+    const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
+    const isEmergency = tacEm || /EMERG[EÊ]NCIA|PRIORIDADE|SOCORRO/i.test(String(label || "")) || String(colHex || "").toUpperCase() === "#EF4444";
+    if (gpsArrowEl) {
+      gpsArrowEl.classList.toggle("is-emergency-alert", isEmergency);
+    }
+    const visualCol = isEmergency ? "#EF4444" : (arrowColor || colHex || "#3B82F6");
+    if (gpsArrowPoly) gpsArrowPoly.setAttribute("fill", visualCol);
+    if (radarArrowSvg) radarArrowSvg.setAttribute("fill", visualCol);
+    applyPulseVisualColor(visualCol);
     if (!b) return;
-    if (!label || label === "EM PATRULHA") {
+    if (!label || (label === "EM PATRULHA" && !isEmergency)) {
       b.style.display = "none";
       b.textContent = "";
       return;
     }
-    b.textContent = label;
-    b.style.borderColor = colHex || "#C5A869";
+    b.textContent = isEmergency ? "PRIORIDADE SOS" : label;
+    b.style.borderColor = isEmergency ? "#EF4444" : (colHex || "#C5A869");
     b.style.display = "inline-block";
   };
 

@@ -2014,8 +2014,9 @@
                 if (icoEl) icoEl.style.transform = 'rotate(180deg)';
                 if (resolvedKey === 'conta_medica' && window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
                     window.AzOperatorAccount.syncAccountUiAll();
-                } else if (resolvedKey === 'nav_emergencia' && window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') {
-                    window.AzShakeAction.syncUi();
+                } else if (resolvedKey === 'nav_emergencia') {
+                    if (window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') window.AzShakeAction.syncUi();
+                    if (window.AzSafety && typeof window.AzSafety.syncSafetyConfigInputs === 'function') window.AzSafety.syncSafetyConfigInputs();
                 } else if (resolvedKey === 'nexo_voz') {
                     const aiPanel = document.getElementById('nexoAiConfigPanel');
                     if (aiPanel) aiPanel.classList.toggle('hidden', false);

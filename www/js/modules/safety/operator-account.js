@@ -573,6 +573,9 @@
       if (global.AzIdb && typeof global.AzIdb.put === "function") {
         await global.AzIdb.put("sim_logs", { id: OCR_HISTORY_KEY, items: merged });
       }
+      if (global.AzPhotoNumbers && typeof global.AzPhotoNumbers.refreshHistoryUi === "function") {
+        global.AzPhotoNumbers.refreshHistoryUi(merged);
+      }
     } catch (_) {}
     return merged;
   }
@@ -625,10 +628,10 @@
         await persistAccountBundle(mergedAcc, { skipBroadcast: true });
       }
       if (bundle.emergencyCfg && global.AzSafety && typeof global.AzSafety.saveEmergencyConfig === "function") {
-        global.AzSafety.saveEmergencyConfig(bundle.emergencyCfg);
+        global.AzSafety.saveEmergencyConfig(bundle.emergencyCfg, { skipAccountMirror: true });
       }
       if (bundle.recordingCfg && global.AzSafety && typeof global.AzSafety.saveRecordingConfig === "function") {
-        global.AzSafety.saveRecordingConfig(bundle.recordingCfg);
+        global.AzSafety.saveRecordingConfig(bundle.recordingCfg, { skipAccountMirror: true });
       }
       if (Array.isArray(bundle.recurrentRoster)) {
         mergeRecurrentRosterItems(bundle.recurrentRoster, { skipSync: true });
@@ -926,6 +929,7 @@
       ["azCfgMedBloodSelect", p.bloodType],
       ["azCfgMedAllergiesInput", p.allergies],
       ["azCfgMedCondInput", p.medicalConditions],
+      ["azCfgMedContactsInput", p.emergencyContacts.join(", ")],
       ["azCfgMedPrivacySelect", p.shareMedicalMode]
     ];
     pairs.forEach(function (kv) {
@@ -933,13 +937,14 @@
       if (el && doc.activeElement !== el) el.value = kv[1] || "";
     });
 
+    const devCount = acc.devices && typeof acc.devices === "object" ? Object.keys(acc.devices).length : 0;
     const dockBadge = doc.getElementById("azDockDeviceRoleBadge");
     if (dockBadge) {
-      dockBadge.textContent = roleInfo.shortLabel + (p.bloodType && p.bloodType !== "NI" ? (" • " + p.bloodType) : "");
+      dockBadge.textContent = roleInfo.shortLabel + (p.bloodType && p.bloodType !== "NI" ? (" • " + p.bloodType) : "") + (devCount > 1 ? (" • " + devCount + " AP.") : "");
     }
     const cfgBadge = doc.getElementById("azCfgAcctStatusBadge");
     if (cfgBadge) {
-      cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "MODO LOCAL") + " • " + roleInfo.shortLabel;
+      cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "MODO LOCAL") + " • " + roleInfo.shortLabel + (devCount > 1 ? (" (" + devCount + " AP.)") : "");
     }
   }
 
