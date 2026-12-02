@@ -1587,12 +1587,29 @@ try {
     const extractedList = await window.AzPhotoNumbers?.processFile?.(new File([pngBlob], 'imei.png', { type: 'image/png' }));
 
     const rawBox = document.getElementById('azPhotoNumRawTextEdit');
+    const rawCollapsedDefaultOk = document.getElementById('azPhotoNumRawBody')?.style?.display === 'none';
+    if (rawBox) {
+      rawBox.value = 'REGISTRO GERAL: MG-15.432.198 SSP MG\\nDATA DE EXPEDICAO: 09/08/2010\\nADAO ADELMO RODRIGUES\\nFILIACAO\\nOZY RODRIGUES\\nCATARINA BRAZIL RODRIGUES\\nDATA DE NASCIMENTO: 01/01/1952\\nCPF: 52998224725\\n14320 01011952';
+      document.getElementById('azPhotoNumReparseBtn')?.click();
+    }
+    const rgDocBannerOk = (document.getElementById('azScannerDocTypeVal')?.textContent || '').trim() === 'RG';
+    const rgListTxt = document.getElementById('azPhotoNumList')?.textContent || '';
+    const rgCleanNoJunkOk = rgDocBannerOk &&
+      rgListTxt.includes('ADAO ADELMO RODRIGUES') &&
+      rgListTxt.includes('01/01/1952') &&
+      rgListTxt.includes('09/08/2010') &&
+      !rgListTxt.includes('Chassi') &&
+      !rgListTxt.includes('Placa') &&
+      !rgListTxt.includes('CEP / TEL') &&
+      !rgListTxt.includes('TEL / DOC') &&
+      !rgListTxt.includes('NUMERO (');
+
     if (rawBox) {
       rawBox.value = 'NOME: OPERADOR ALFA\\nNOME DA MAE: MARIA ALFA\\nNOME DO PAI: JOAO ALFA\\nRG: 18492031\\nCPF: 52998224725\\nREGISTRO: 04829103890\\nPLACA: BRA2E19\\nCHASSI: 9BWZZZ377VT0O425I\\nIMEI: 358912047651238';
       document.getElementById('azPhotoNumReparseBtn')?.click();
     }
     const cardSummaryTxt = document.getElementById('azPhotoNumList')?.textContent || '';
-    const civilSplitOk = cardSummaryTxt.includes('Nome da Mãe') && cardSummaryTxt.includes('MARIA ALFA') && cardSummaryTxt.includes('Nome do Pai') && cardSummaryTxt.includes('JOAO ALFA') && cardSummaryTxt.includes('04829103890') && cardSummaryTxt.includes('529.982.247-25');
+    const civilSplitOk = rawCollapsedDefaultOk && rgCleanNoJunkOk && cardSummaryTxt.includes('Nome da Mãe') && cardSummaryTxt.includes('MARIA ALFA') && cardSummaryTxt.includes('Nome do Pai') && cardSummaryTxt.includes('JOAO ALFA') && cardSummaryTxt.includes('04829103890') && cardSummaryTxt.includes('529.982.247-25');
     const copyBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-photo-num-copy-btn'));
     const copyBtnH = copyBtns[0] ? Math.round(copyBtns[0].getBoundingClientRect().height) : 0;
     if (copyBtns[0]) copyBtns[0].click();
@@ -1663,6 +1680,9 @@ try {
       scannerRenamedOk,
       manualSafetyBtnsOk,
       modalRenamedOk,
+      rgDocBannerOk,
+      rgCleanNoJunkOk,
+      rawCollapsedDefaultOk,
       civilSplitOk,
       mlKitBridgeOk,
       viewerOpenedOk,

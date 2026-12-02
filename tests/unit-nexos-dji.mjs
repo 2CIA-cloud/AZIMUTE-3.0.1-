@@ -1855,6 +1855,74 @@ assert.strictEqual(rgByType.nome_pai, 'OZY RODRIGUES');
 assert.strictEqual(rgByType.nome_mae, 'CATARINA BRAZIL RODRIGUES');
 assert.strictEqual(rgByType.cpf, '529.982.247-25');
 
+// Reformulacao Scanner: RG real completo nao pode gerar Chassi/Placa/IMEI nem caixas CEP/TEL/NUMERO; separa Nascimento vs Expedicao; detecta tipo visualmente
+assert.strictEqual(rgSpatialCards.docClassification?.docType, 'RG');
+assert.strictEqual(rgByType.placa, undefined, 'RG must never invent Placa');
+assert.strictEqual(rgByType.chassi, undefined, 'RG must never invent Chassi VIN');
+assert.strictEqual(rgByType.imei, undefined, 'RG must never invent IMEI');
+assert.strictEqual(rgByType.numero, undefined, 'RG must never emit loose CEP/TEL/NUMERO cards');
+
+const rgNoiseFree = sandbox.AzPhotoNumbers.parseOperationalDocument([
+  { text: 'VALIDA EM TODO O TERRITORIO NACIONAL', left: 30, top: 10, width: 280, height: 12 },
+  { text: 'REGISTRO GERAL 6007014944', left: 10, top: 28, width: 180, height: 14 },
+  { text: 'DATA DE EXPEDICAO', left: 260, top: 24, width: 120, height: 10 },
+  { text: '09/08/2010', left: 260, top: 36, width: 90, height: 14 },
+  { text: 'ADAO ADELMO RODRIGUES', left: 10, top: 56, width: 210, height: 15 },
+  { text: 'FILIACAO', left: 10, top: 76, width: 65, height: 10 },
+  { text: 'OZY RODRIGUES', left: 10, top: 88, width: 120, height: 13 },
+  { text: 'CATARINA BRAZIL RODRIGUES', left: 10, top: 103, width: 210, height: 13 },
+  { text: 'DATA DE NASCIMENTO', left: 250, top: 112, width: 130, height: 10 },
+  { text: '01/01/1952', left: 250, top: 124, width: 90, height: 14 },
+  { text: 'DOC ORIGEM C NASC 14320 GUAIBA RS ZONA IV A11 FL 34', left: 10, top: 138, width: 220, height: 12 },
+  { text: 'LEI N 7116 DE 290883 RO0R1G0 LEIN7116DE290883X', left: 10, top: 162, width: 230, height: 12 }
+], [{ digits: '14320' }, { digits: '71162908' }, { digits: '01011952' }], []);
+const rgNfMap = Object.fromEntries(rgNoiseFree.map(c => [c.type, c.value]));
+assert.strictEqual(rgNoiseFree.docClassification?.docType, 'RG');
+assert.strictEqual(rgNfMap.nome, 'ADAO ADELMO RODRIGUES', 'Prominent RG name must extract cleanly even without NOME label');
+assert.strictEqual(rgNfMap.nasc, '01/01/1952');
+assert.strictEqual(rgNfMap.expedicao, '09/08/2010');
+assert.strictEqual(rgNfMap.placa, undefined);
+assert.strictEqual(rgNfMap.chassi, undefined);
+assert.strictEqual(rgNfMap.imei, undefined);
+assert.strictEqual(rgNfMap.numero, undefined);
+
+// Palavras de 7 letras ou 1 digito espúrio nunca viram placa
+assert.strictEqual(sandbox.AzPhotoNumbers.normalizePlateCandidate('RODRIGO'), null);
+assert.strictEqual(sandbox.AzPhotoNumbers.normalizePlateCandidate('CARL0S1'), null);
+
+// Assinaturas visuais fisicas: RG papel-moeda verde, Placa Mercosul (faixa azul topo), Placa Cinza metalica
+const greenRgBuf = new Uint8ClampedArray(120 * 80 * 4);
+for (let i = 0; i < greenRgBuf.length; i += 4) { greenRgBuf[i] = 136; greenRgBuf[i + 1] = 176; greenRgBuf[i + 2] = 142; greenRgBuf[i + 3] = 255; }
+assert.strictEqual(sandbox.AzPhotoNumbers.analyzeVisualTargetSignatures({ width: 120, height: 80, data: greenRgBuf }).isGreenPaperTint, true);
+
+const mercBuf = new Uint8ClampedArray(180 * 60 * 4);
+for (let y = 0; y < 60; y++) {
+  for (let x = 0; x < 180; x++) {
+    const o = (y * 180 + x) * 4;
+    if (y < 16) { mercBuf[o] = 14; mercBuf[o + 1] = 56; mercBuf[o + 2] = 168; }
+    else { mercBuf[o] = 242; mercBuf[o + 1] = 242; mercBuf[o + 2] = 242; }
+    mercBuf[o + 3] = 255;
+  }
+}
+assert.strictEqual(sandbox.AzPhotoNumbers.analyzeVisualTargetSignatures({ width: 180, height: 60, data: mercBuf }).hasMercosulBlueBand, true);
+
+const grayPlateBuf = new Uint8ClampedArray(180 * 60 * 4);
+for (let i = 0; i < grayPlateBuf.length; i += 4) { grayPlateBuf[i] = 136; grayPlateBuf[i + 1] = 136; grayPlateBuf[i + 2] = 136; grayPlateBuf[i + 3] = 255; }
+assert.strictEqual(sandbox.AzPhotoNumbers.analyzeVisualTargetSignatures({ width: 180, height: 60, data: grayPlateBuf }).hasGrayMetallicPlateTone, true);
+
+// Placa com reflexo nao instrui "Remova o documento do plastico"
+const plateGlare = sandbox.AzPhotoNumbers.analyzeImageQuality(glareGray, 120, 80, 0.45, { hasMercosulBlueBand: true, isPlateTarget: true });
+assert.strictEqual(plateGlare.hints.includes('Remova o documento do plástico'), false);
+
+// CIN, Titulo de Eleitor e OAB
+assert.strictEqual(sandbox.AzPhotoNumbers.classifyDocumentStructure(['CARTEIRA DE IDENTIDADE NACIONAL', 'CPF 529.982.247-25']).docType, 'CIN');
+const titCards = sandbox.AzPhotoNumbers.parseOperationalDocument(['JUSTICA ELEITORAL', 'TITULO DE ELEITOR', 'INSCRICAO: 1234 5678 9012'], [], []);
+assert.strictEqual(titCards.docClassification?.docType, 'TITULO_ELEITOR');
+assert.strictEqual(titCards.find(c => c.type === 'titulo_eleitor')?.value, '123456789012');
+const oabCards = sandbox.AzPhotoNumbers.parseOperationalDocument(['ORDEM DOS ADVOGADOS DO BRASIL', 'OAB/MG 142.890', 'NOME: MARCOS VIEIRA'], [], []);
+assert.strictEqual(oabCards.docClassification?.docType, 'OAB');
+assert.strictEqual(oabCards.find(c => c.type === 'oab')?.value, 'MG 142.890');
+
 // AzSafety: Gatilhos de Emergencia ("PRIORIDADE"/"SOCORRO") e Gravacao Discreta ("PEDRAO" custom + fixos "FILMA"/"GRAVA")
 assert(sandbox.AzSafety, 'AzSafety module should load');
 assert.deepStrictEqual(
@@ -1970,6 +2038,7 @@ console.log(JSON.stringify({
   externalViewerPerSitePref: 'PASS',
   photoNumbersOcrUnit: ocrUnitRes[0].digits,
   rg10DigitUnit: rgByType.rg,
+  scannerDomainRulesUnit: 'PASS',
   operatorAccountSync: 'PASS',
   safetyEmergencyWebSms: 'PASS',
   qthNumberUnification: 'PASS',

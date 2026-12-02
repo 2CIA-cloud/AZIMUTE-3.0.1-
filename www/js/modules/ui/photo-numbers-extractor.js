@@ -425,8 +425,78 @@
     return splitWideBoxByValleys(bin, w, b, 0);
   }
 
-  /* ==================== A) QUALIDADE DE IMAGEM, CERTEZA % & ORIENTAÇÕES DINÂMICAS ==================== */
-  function analyzeImageQuality(gray, w, h, avgCharConf) {
+  /* ==================== A) QUALIDADE DE IMAGEM, ASSINATURA VISUAL & CERTEZA % ==================== */
+  function analyzeVisualTargetSignatures(imgData) {
+    const empty = {
+      isGreenPaperTint: false,
+      hasMercosulBlueBand: false,
+      hasGrayMetallicPlateTone: false,
+      isScreenLcd: false,
+      isVehicleAspect: false,
+      greenRatio: 0,
+      blueHeaderRatio: 0,
+      grayPlateRatio: 0
+    };
+    if (!imgData || !imgData.data || !imgData.width || !imgData.height) return empty;
+    const w = imgData.width;
+    const h = imgData.height;
+    const data = imgData.data;
+    const stepX = Math.max(1, Math.floor(w / 120));
+    const stepY = Math.max(1, Math.floor(h / 120));
+    const topBandY = Math.floor(h * 0.36);
+
+    let samples = 0;
+    let topSamples = 0;
+    let greenHits = 0;
+    let blueTopHits = 0;
+    let grayPlateHits = 0;
+    let brightWhiteHits = 0;
+
+    for (let y = Math.floor(h * 0.04); y < Math.ceil(h * 0.96); y += stepY) {
+      const inTopBand = y <= topBandY;
+      for (let x = Math.floor(w * 0.04); x < Math.ceil(w * 0.96); x += stepX) {
+        const i = (y * w + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        const lum = (77 * r + 150 * g + 29 * b) >> 8;
+        samples++;
+        if (inTopBand) topSamples++;
+
+        if ((g - r) >= 7 && (g - b) >= 6 && lum >= 70 && lum <= 228) {
+          greenHits++;
+        }
+        if (inTopBand && (b - r) >= 26 && (b - g) >= 8 && b >= 85 && r <= 125) {
+          blueTopHits++;
+        }
+        if ((mx - mn) <= 18 && lum >= 78 && lum <= 188) {
+          grayPlateHits++;
+        }
+        if ((mx - mn) <= 20 && lum >= 195) {
+          brightWhiteHits++;
+        }
+      }
+    }
+
+    const greenRatio = greenHits / Math.max(1, samples);
+    const blueHeaderRatio = blueTopHits / Math.max(1, topSamples);
+    const grayPlateRatio = grayPlateHits / Math.max(1, samples);
+    const whiteRatio = brightWhiteHits / Math.max(1, samples);
+    const isVehicleAspect = (w / Math.max(1, h)) >= 1.75;
+
+    return {
+      isGreenPaperTint: greenRatio >= 0.14,
+      hasMercosulBlueBand: blueHeaderRatio >= 0.045 && (whiteRatio >= 0.12 || isVehicleAspect),
+      hasGrayMetallicPlateTone: grayPlateRatio >= 0.42 && greenRatio < 0.08 && isVehicleAspect,
+      isScreenLcd: false,
+      isVehicleAspect: isVehicleAspect,
+      greenRatio: Number(greenRatio.toFixed(3)),
+      blueHeaderRatio: Number(blueHeaderRatio.toFixed(3)),
+      grayPlateRatio: Number(grayPlateRatio.toFixed(3))
+    };
+  }
+
+  function analyzeImageQuality(gray, w, h, avgCharConf, visualSig) {
     if (!gray || w < 16 || h < 16) {
       return {
         certaintyPct: 0,
@@ -463,11 +533,11 @@
         lapSum += lap;
         lapSamples++;
 
-        // Reflexo especular sobre plastico: brilho saturado (>= 240) com transicao forte ou mancha especular
+        // Reflexo especular localizado (plastico/vidro): pico saturado com baixo gradiente interno
         if (v >= 242 && lap <= 18) {
           glareHits++;
         }
-        // Ruido pontual de sujeira/mancha isolada no fundo
+        // Ruido/sujeira granulada isolada sobre chapa ou documento
         const nAvg = (gray[row + x - 2] + gray[row + x + 2] + gray[(y - 2) * w + x] + gray[(y + 2) * w + x]) * 0.25;
         if (Math.abs(v - nAvg) > 22 && Math.abs(v - nAvg) < 55 && lap > 45) {
           clutterHits++;
@@ -489,22 +559,34 @@
     const glareRatio = glareHits / Math.max(1, samples);
     const clutterRatio = clutterHits / Math.max(1, samples);
 
+    const vSig = visualSig || {};
+    const isSyntheticCrisp = contrastSpread >= 180 && glareRatio < 0.85 && sharpness >= 4.0;
+    const looksLikeDigitalScreen = Boolean(
+      vSig.isScreenLcd ||
+      (!vSig.isGreenPaperTint && !vSig.hasMercosulBlueBand && !vSig.hasGrayMetallicPlateTone &&
+       glareRatio >= 0.45 && contrastSpread >= 175 && sharpness >= 7.5 && clutterRatio < 0.04)
+    );
+    const isPlateLikeTarget = Boolean(vSig.hasMercosulBlueBand || vSig.hasGrayMetallicPlateTone || vSig.isPlateTarget);
+
     const hints = [];
-    // Detecta cena subexposta / sem contraste ("Ilumine melhor"), sem penalizar captura OLED branca nítida sobre fundo escuro
+    // Subexposicao, sombra forte ou falta de contraste
     if ((meanLum < 56 && contrastSpread < 135) || contrastSpread < 52) {
       hints.push("Ilumine melhor");
     }
-    // Detecta imagem borrada / sem foco ("Foque")
-    const isSyntheticCrisp = contrastSpread >= 180 && glareRatio < 0.85 && sharpness >= 4.0;
+    // Falta de foco / desfoque de movimento
     if (sharpness < 7.5 && !isSyntheticCrisp) {
       hints.push("Foque");
     }
-    // Detecta brilho especular tipico de documento no plastico ("Remova o documento do plástico")
-    const hasPlasticGlare = glareRatio >= 0.045 && glareRatio < 0.65 && meanLum < 215 && contrastSpread < 245;
-    if (hasPlasticGlare) {
-      hints.push("Remova o documento do plástico");
+    // Reflexo especular sobre plastico de documento fisico (RG/CNH plastificada); em placa/tela LCD orienta iluminacao/angulo
+    const hasGlareSpot = glareRatio >= 0.045 && glareRatio < 0.65 && meanLum < 215 && contrastSpread < 245;
+    if (hasGlareSpot) {
+      if (isPlateLikeTarget || looksLikeDigitalScreen) {
+        hints.push("Ilumine melhor");
+      } else {
+        hints.push("Remova o documento do plástico");
+      }
     }
-    // Detecta poeira, manchas ou sujeira granulada sobre caractere ("Limpe a superfície")
+    // Poeira, barro, manchas ou sujeira sobre documento ou chapa veicular
     if (clutterRatio >= 0.06) {
       hints.push("Limpe a superfície");
     }
@@ -512,7 +594,7 @@
     const lumScore = meanLum < 38 ? 0.45 : (meanLum > 235 && contrastSpread < 80 ? 0.55 : 1.0);
     const contrastScore = Math.min(1, contrastSpread / 145);
     const sharpScore = isSyntheticCrisp ? 1.0 : Math.min(1, sharpness / 13.5);
-    const glarePenalty = hasPlasticGlare ? Math.min(0.28, glareRatio * 1.4) : 0;
+    const glarePenalty = hasGlareSpot ? Math.min(0.28, glareRatio * 1.4) : 0;
     const clutterPenalty = clutterRatio >= 0.06 ? Math.min(0.26, clutterRatio * 1.35) : 0;
 
     const visualBase = Math.max(0, Math.min(1,
@@ -536,6 +618,7 @@
     return {
       certaintyPct: pct,
       hints: Array.from(new Set(hints)),
+      looksLikeDigitalScreen: looksLikeDigitalScreen,
       metrics: {
         meanLum: Math.round(meanLum),
         contrastSpread: Math.round(contrastSpread),
@@ -670,30 +753,63 @@
         classified.push({ box: b, cls: cls });
       }
 
-      // 1) Monta linha textual completa (letras + digitos) para parsers estruturados (CNH, RG, Nome, Placa, Chassi)
-      let lineStr = "";
-      let lineConfSum = 0;
-      const lineChars = [];
+      // 1) Monta segmentos textuais espaciais (separando colunas esquerda/direita em RG e CNH)
+      let segText = "";
+      let segConfSum = 0;
+      let segCount = 0;
+      let segChars = [];
+      let segBounds = null;
+      const colGapThreshold = Math.max(ln.avgH * 2.35, 22);
+
+      const flushTextSeg = function () {
+        const cleanSeg = segText.trim();
+        if (cleanSeg && segBounds && segCount >= 2) {
+          textLines.push({
+            text: cleanSeg,
+            avgConf: Number((segConfSum / Math.max(1, segCount)).toFixed(3)),
+            chars: segChars,
+            left: segBounds.minX,
+            top: segBounds.minY,
+            right: segBounds.maxX + 1,
+            bottom: segBounds.maxY + 1,
+            width: Math.max(4, segBounds.maxX - segBounds.minX + 1),
+            height: Math.max(4, segBounds.maxY - segBounds.minY + 1),
+            cy: (segBounds.minY + segBounds.maxY) * 0.5
+          });
+        }
+        segText = "";
+        segConfSum = 0;
+        segCount = 0;
+        segChars = [];
+        segBounds = null;
+      };
+
       for (let k = 0; k < classified.length; k++) {
         const it = classified[k];
         if (k > 0) {
           const gap = it.box.minX - (classified[k - 1].box.maxX + 1);
-          if (gap > ln.avgH * 0.44) lineStr += " ";
+          if (gap > colGapThreshold) {
+            flushTextSeg();
+          } else if (gap > ln.avgH * 0.42 && segText) {
+            segText += " ";
+          }
         }
         const ch = it.cls.label || "?";
-        lineStr += ch;
-        lineConfSum += it.cls.score || 0;
+        segText += ch;
+        segConfSum += it.cls.score || 0;
+        segCount++;
         allGlyphConfs.push(it.cls.score || 0);
-        lineChars.push({ ch: ch, score: it.cls.score || 0, alt: it.cls.alt || "", rawAlpha: it.cls.rawAlpha || "" });
+        segChars.push({ ch: ch, score: it.cls.score || 0, alt: it.cls.alt || "", rawAlpha: it.cls.rawAlpha || "" });
+        if (!segBounds) {
+          segBounds = { minX: it.box.minX, minY: it.box.minY, maxX: it.box.maxX, maxY: it.box.maxY };
+        } else {
+          if (it.box.minX < segBounds.minX) segBounds.minX = it.box.minX;
+          if (it.box.minY < segBounds.minY) segBounds.minY = it.box.minY;
+          if (it.box.maxX > segBounds.maxX) segBounds.maxX = it.box.maxX;
+          if (it.box.maxY > segBounds.maxY) segBounds.maxY = it.box.maxY;
+        }
       }
-      if (lineStr.trim()) {
-        textLines.push({
-          text: lineStr.trim(),
-          avgConf: Number((lineConfSum / Math.max(1, classified.length)).toFixed(3)),
-          chars: lineChars,
-          cy: ln.avgCy
-        });
-      }
+      flushTextSeg();
 
       // 2) Sequencias numericas contiguas puras
       let curDigits = "";
@@ -857,8 +973,12 @@
     if (cleaned.length < 16 || cleaned.length > 18) return null;
     const vinSrc = cleaned.length > 17 ? cleaned.slice(0, 17) : cleaned.padEnd(17, "?");
     if (/[A-Z]{10,}/.test(vinSrc) && !/\d/.test(vinSrc)) return null;
+    if (/^(?:REGIS|EXPED|NASCI|FILIA|CNASC|DOCUM|VALID|CARTE|SERPR|DETRA|SENAT|DENAT|LEIN7|PORTA|PORTO|IDENT|BRASI|NATUR|MUNIC)/.test(vinSrc)) return null;
     const hasDigitsAndLetters = /\d/.test(vinSrc) && /[A-HJ-NPR-Z]/.test(vinSrc.replace(/[IOQ]/g, ""));
     if (!hasDigitsAndLetters) return null;
+    const digitCount = (vinSrc.match(/\d/g) || []).length;
+    if (digitCount < 2 && !/[?*]/.test(vinSrc)) return null;
+    if (!/[\d?*]/.test(vinSrc.slice(11))) return null;
 
     const positions = [];
     const baseChars = [];
@@ -959,7 +1079,7 @@
     };
   }
 
-  function normalizePlateCandidate(token) {
+  function normalizePlateCandidate(token, opts) {
     const raw = String(token || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (raw.length !== 7) return null;
     if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(raw)) {
@@ -968,29 +1088,52 @@
     if (/^[A-Z]{3}[0-9]{4}$/.test(raw)) {
       return { plate: raw.slice(0, 3) + "-" + raw.slice(3), rawDigits: raw, format: "ANTIGA", uncertain: false };
     }
+    // Exige >= 2 digitos genuinos no token para impedir que palavras/nomes comuns de 7 letras virem placa
+    const rawDigitCount = (raw.match(/\d/g) || []).length;
+    const hasPlateCue = Boolean(opts && opts.explicitPlateCue);
+    if (rawDigitCount < 2 && !(hasPlateCue && rawDigitCount >= 1)) return null;
+    const prefixDigitCount = (raw.slice(0, 3).match(/\d/g) || []).length;
+    if (prefixDigitCount > 1) return null;
+
     const toAlpha = function (c) {
       return ({ "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z", "4": "A", "6": "G" })[c] || c;
     };
     const toDigit = function (c) {
       return ({ "O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "S": "5", "B": "8", "Z": "2", "G": "6", "A": "4" })[c] || c;
     };
-    // Tenta Mercosul LLLNLNN
+    // Tenta Mercosul LLLNLNN (ex.: BR42E19 -> BRA2E19), exigindo maioria de digitos reais nos slots numericos
     const mArr = [
       toAlpha(raw[0]), toAlpha(raw[1]), toAlpha(raw[2]),
       toDigit(raw[3]), toAlpha(raw[4]), toDigit(raw[5]), toDigit(raw[6])
     ];
     const mStr = mArr.join("");
     if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(mStr)) {
-      return { plate: mStr, format: "MERCOSUL", uncertain: mStr !== raw };
+      const mSlotDigits = (/\d/.test(raw[3]) ? 1 : 0) + (/\d/.test(raw[5]) ? 1 : 0) + (/\d/.test(raw[6]) ? 1 : 0);
+      let mDiffs = 0;
+      for (let i = 0; i < 7; i++) {
+        if (mStr[i] !== raw[i]) mDiffs++;
+      }
+      if ((mSlotDigits >= 2 && mDiffs <= 2) || (hasPlateCue && mSlotDigits >= 1 && mDiffs <= 3)) {
+        return { plate: mStr, format: "MERCOSUL", uncertain: mStr !== raw };
+      }
     }
-    // Tenta antiga LLLNNNN
-    const aArr = [
-      toAlpha(raw[0]), toAlpha(raw[1]), toAlpha(raw[2]),
-      toDigit(raw[3]), toDigit(raw[4]), toDigit(raw[5]), toDigit(raw[6])
-    ];
-    const aStr = aArr.join("");
-    if (/^[A-Z]{3}[0-9]{4}$/.test(aStr)) {
-      return { plate: aStr.slice(0, 3) + "-" + aStr.slice(3), rawDigits: aStr, format: "ANTIGA", uncertain: aStr !== raw };
+    // Tenta antiga LLLNNNN (sem pista explicita, exige >= 3 dos 4 digitos finais genuinos)
+    const tailDigitCount = (raw.slice(3).match(/\d/g) || []).length;
+    if (tailDigitCount >= 3 || (hasPlateCue && tailDigitCount >= 2)) {
+      const aArr = [
+        toAlpha(raw[0]), toAlpha(raw[1]), toAlpha(raw[2]),
+        toDigit(raw[3]), toDigit(raw[4]), toDigit(raw[5]), toDigit(raw[6])
+      ];
+      const aStr = aArr.join("");
+      if (/^[A-Z]{3}[0-9]{4}$/.test(aStr)) {
+        let aDiffs = 0;
+        for (let i = 0; i < 7; i++) {
+          if (aStr[i] !== raw[i]) aDiffs++;
+        }
+        if ((tailDigitCount >= 3 && aDiffs <= 2) || (hasPlateCue && tailDigitCount >= 2 && aDiffs <= 3)) {
+          return { plate: aStr.slice(0, 3) + "-" + aStr.slice(3), rawDigits: aStr, format: "ANTIGA", uncertain: aStr !== raw };
+        }
+      }
     }
     return null;
   }
@@ -1028,13 +1171,137 @@
     if (/^(?:\d+\s*(?:E|AND)?\s*\d*\s+)?(?:NOME(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?|FILIACAO|MAE|PAI|GENITORA?)$/.test(uf)) {
       return "";
     }
-    if (/(?:^|\b)(FILIAC[A-Z]*|ASSINAT[A-Z]*|DOC\.?\s*IDENT[A-Z]*|IDENTIDAD[A-Z]*|CPF|REGISTR[A-Z]*|VALID[A-Z]*|CATEG[A-Z]*|NASC[A-Z]*|PERMISS[A-Z]*|HABILIT[A-Z]*|OBSERV[A-Z]*|REPUBLICA|MINISTERIO|SENATRAN|DETRAN|TRANSPORTES|CARTEIRA|PROIBIDO|NAME|SURNAME|FILIATION)(?:\b|$)/.test(uf)) {
+    if (/(?:^|\b)(FILIAC[A-Z]*|ASSINAT[A-Z]*|DOC\.?\s*IDENT[A-Z]*|IDENTIDAD[A-Z]*|CPF|REGISTR[A-Z]*|VALID[A-Z]*|CATEG[A-Z]*|NASC[A-Z]*|EXPED[A-Z]*|EMISS[A-Z]*|ORIGEM|NATURALID[A-Z]*|PERMISS[A-Z]*|HABILIT[A-Z]*|OBSERV[A-Z]*|REPUBLICA|FEDERATIV[A-Z]*|MINISTERIO|SENATRAN|DETRAN|DENATRAN|TRANSPORTES|CARTEIRA|TERRITORI[A-Z]*|DIRETOR|SECRETARI[A-Z]*|SEGURANCA|INSTITUT[A-Z]*|PROIBIDO|ELEITOR[A-Z]*|JUSTICA|MATRICUL[A-Z]*|NAME|SURNAME|FILIATION|CERTIDAO|GOVERNO|ESTADUAL)(?:\b|$)/.test(uf)) {
       return "";
     }
     return /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}/i.test(s) ? s : "";
   }
 
-  function parseOperationalDocument(rawTextOrLines, rawNumbers, barcodeValues) {
+  function classifyDocumentStructure(rawTextOrLines, visualSig) {
+    const rawLineList = Array.isArray(rawTextOrLines)
+      ? rawTextOrLines
+      : String(rawTextOrLines || "").split(/\r?\n/);
+    const fullFold = rawLineList.map(function (it) {
+      const t = typeof it === "string" ? it : (it && it.text ? it.text : "");
+      return normFold(t);
+    }).filter(Boolean).join("\n");
+    const vSig = visualSig || {};
+
+    const hasCnhCue = /\b(?:CARTEIRA\s+NACIONAL\s+DE\s+HABILITACAO|CNH|SENATRAN|DENATRAN|PERMISSAO|CAT\.?\s*HAB|N[°º.]?\s*REGISTRO|1[ªa.]?\s*HABILITACAO)\b/.test(fullFold);
+    const hasCinCue = /\b(?:CARTEIRA\s+DE\s+IDENTIDADE\s+NACIONAL|REGISTRO\s+CIVIL\s+NACIONAL|\bCIN\b)\b/.test(fullFold);
+    const hasRgExplicit = /\b(?:REGISTRO\s+GERAL|CARTEIRA\s+DE\s+IDENTIDADE|VALIDA\s+EM\s+TODO|DOC\.?\s*ORIGEM|NATURALIDADE|DATA\s+DE\s+EXPEDICAO|SSP|PCMG|IGP|IFP|SDS|INSTITUTO\s+DE\s+IDENTIFICACAO)\b/.test(fullFold) ||
+      (/\bRG\b/.test(fullFold) && !hasCinCue);
+    const hasTituloCue = /\b(?:TITULO\s+(?:DE\s+)?ELEITOR|TITULO\s+ELEITORAL|JUSTICA\s+ELEITORAL|INSCRICAO\s+ELEITORAL)\b/.test(fullFold);
+    const hasOabCue = /\b(?:ORDEM\s+DOS\s+ADVOGADOS|\bOAB\b)\b/.test(fullFold);
+    const hasFuncionalCue = /\b(?:CARTEIRA\s+FUNCIONAL|IDENTIDADE\s+FUNCIONAL|POLICIA\s+(?:MILITAR|CIVIL|FEDERAL|RODOVIARIA|PENAL)|CORPO\s+DE\s+BOMBEIROS|GUARDA\s+(?:CIVIL|MUNICIPAL))\b/.test(fullFold);
+    const hasCertidaoCue = /\b(?:CERTIDAO\s+DE\s+(?:NASCIMENTO|CASAMENTO|OBITO)|REGISTRO\s+CIVIL\s+DAS\s+PESSOAS|OFICIAL\s+DO\s+REGISTRO)\b/.test(fullFold);
+    const hasCpfDocCue = /\b(?:CADASTRO\s+DE\s+PESSOAS\s+FISICAS|RECEITA\s+FEDERAL|COMPROVANTE\s+DE\s+SITUACAO\s+CADASTRAL)\b/.test(fullFold);
+
+    const hasImeiCue = /\bIMEI(?:\s*[12])?\b/.test(fullFold);
+    const hasPlateCue = /\b(?:PLACA|CRLV|RENAVAM|VEICULO)\b/.test(fullFold);
+    const hasVinCue = /\b(?:CHASSI|VIN|RENAVAM)\b/.test(fullFold);
+    const hasCivilFieldsCue = /\b(?:FILIACAO|NOME\s+DA\s+MAE|NOME\s+DO\s+PAI|\bNOME\b|\bCPF\b|\bNASCIMENTO\b)\b/.test(fullFold);
+    const isGreenRgVisual = Boolean(vSig.isGreenPaperTint && (hasCivilFieldsCue || hasRgExplicit) && !hasCnhCue && !hasCinCue);
+
+    const isCivilIdentity = Boolean(
+      hasCnhCue || hasCinCue || hasRgExplicit || isGreenRgVisual ||
+      hasTituloCue || hasOabCue || hasFuncionalCue || hasCertidaoCue || hasCpfDocCue ||
+      (/\b(?:FILIACAO|NOME\s+DA\s+MAE|NOME\s+DO\s+PAI)\b/.test(fullFold) && !hasPlateCue && !hasVinCue)
+    );
+
+    let docType = "GENERICO";
+    let docLabel = "Documento / Codigo";
+    if (hasCnhCue) {
+      const isDigCnh = Boolean(vSig.isScreenLcd || /\b(?:CNH\s+DIGITAL|SERPRO|CARTEIRA\s+DIGITAL|QR\s*CODE\s*SERPRO)\b/.test(fullFold));
+      docType = isDigCnh ? "CNH_DIGITAL" : "CNH";
+      docLabel = isDigCnh ? "CNH Digital" : "CNH";
+    } else if (hasCinCue) {
+      docType = "CIN";
+      docLabel = "CIN (Identidade Nacional)";
+    } else if (hasRgExplicit || isGreenRgVisual) {
+      docType = "RG";
+      docLabel = "RG";
+    } else if (hasTituloCue) {
+      docType = "TITULO_ELEITOR";
+      docLabel = "Título de Eleitor";
+    } else if (hasOabCue) {
+      docType = "OAB";
+      docLabel = "Carteira OAB";
+    } else if (hasFuncionalCue) {
+      docType = "FUNCIONAL";
+      docLabel = "Carteira Funcional";
+    } else if (hasCertidaoCue) {
+      docType = "CERTIDAO";
+      docLabel = "Certidão";
+    } else if (hasCpfDocCue || (/\bCPF\b/.test(fullFold) && !hasPlateCue && !hasVinCue && !hasImeiCue)) {
+      docType = "CPF";
+      docLabel = "CPF";
+    } else if (hasPlateCue || vSig.hasMercosulBlueBand || vSig.hasGrayMetallicPlateTone) {
+      docType = vSig.hasMercosulBlueBand ? "PLACA_MERCOSUL" : (vSig.hasGrayMetallicPlateTone ? "PLACA_CINZA" : "PLACA");
+      docLabel = vSig.hasMercosulBlueBand ? "Placa Mercosul" : (vSig.hasGrayMetallicPlateTone ? "Placa Cinza" : "Placa Veicular");
+    } else if (hasVinCue) {
+      docType = "CHASSI";
+      docLabel = "Chassi (VIN 17c)";
+    } else if (hasImeiCue) {
+      docType = "IMEI";
+      docLabel = "IMEI";
+    }
+
+    return {
+      docType: docType,
+      docLabel: docLabel,
+      isCivilIdentity: isCivilIdentity,
+      isRg: docType === "RG",
+      isCin: docType === "CIN",
+      isCnh: docType === "CNH" || docType === "CNH_DIGITAL",
+      isPlateTarget: docType.indexOf("PLACA") === 0 || Boolean(vSig.hasMercosulBlueBand || vSig.hasGrayMetallicPlateTone),
+      hasImeiCue: hasImeiCue,
+      hasPlateCue: hasPlateCue,
+      hasVinCue: hasVinCue,
+      visualSig: vSig
+    };
+  }
+
+  function finalizeIdentifiedDocType(docCls, cards) {
+    if (!cards || cards.length === 0) return docCls;
+    const types = new Set(cards.map(function (c) { return c.type; }));
+    const plateCard = cards.find(function (c) { return c.type === "placa"; });
+
+    if (docCls.docType === "GENERICO" || docCls.docType === "PLACA") {
+      if (types.has("cnh_reg") || types.has("cnh_cat")) {
+        return Object.assign({}, docCls, { docType: "CNH", docLabel: "CNH", isCivilIdentity: true });
+      }
+      if (types.has("rg") && !types.has("cnh_reg")) {
+        return Object.assign({}, docCls, { docType: "RG", docLabel: "RG", isCivilIdentity: true });
+      }
+      if (types.has("placa") && !types.has("nome") && !types.has("rg") && !types.has("cpf")) {
+        const isMerc = plateCard && /MERCOSUL/i.test(plateCard.label || plateCard.badge || "");
+        return Object.assign({}, docCls, {
+          docType: isMerc ? "PLACA_MERCOSUL" : "PLACA_CINZA",
+          docLabel: isMerc ? "Placa Mercosul" : "Placa Cinza",
+          isPlateTarget: true
+        });
+      }
+      if (types.has("chassi") && !types.has("rg") && !types.has("cpf")) {
+        return Object.assign({}, docCls, { docType: "CHASSI", docLabel: "Chassi (VIN 17c)" });
+      }
+      if (types.has("imei") && !types.has("rg") && !types.has("cpf")) {
+        return Object.assign({}, docCls, { docType: "IMEI", docLabel: "IMEI" });
+      }
+      if (types.has("cpf") && cards.length <= 2) {
+        return Object.assign({}, docCls, { docType: "CPF", docLabel: "CPF", isCivilIdentity: true });
+      }
+    } else if (docCls.docType === "PLACA" && plateCard) {
+      const isMerc = /MERCOSUL/i.test(plateCard.label || plateCard.badge || "");
+      return Object.assign({}, docCls, {
+        docType: isMerc ? "PLACA_MERCOSUL" : "PLACA_CINZA",
+        docLabel: isMerc ? "Placa Mercosul" : "Placa Cinza"
+      });
+    }
+    return docCls;
+  }
+
+  function parseOperationalDocument(rawTextOrLines, rawNumbers, barcodeValues, visualSig) {
     const rawLineList = Array.isArray(rawTextOrLines)
       ? rawTextOrLines
       : String(rawTextOrLines || "").split(/\r?\n/);
@@ -1061,6 +1328,7 @@
 
     const linesArr = lineObjs.map(function (o) { return o.text.toUpperCase(); });
     const fullFold = lineObjs.map(function (o) { return o.fold; }).join("\n");
+    const docClsInitial = classifyDocumentStructure(lineObjs, visualSig);
     const cards = [];
     const seenKeys = new Set();
     const claimedDigits = new Set();
@@ -1086,9 +1354,9 @@
       });
     };
 
-    const hasCnhContext = /\b(?:CNH|HABILITACAO|SENATRAN|DETRAN|PERMISSAO|CAT\.?\s*HAB|N[°º.]?\s*REGISTRO)\b/.test(fullFold);
-    const hasRgDocCue = /\b(?:REGISTRO\s+GERAL|CARTEIRA\s+DE\s+IDENTIDADE|NATURALIDADE|DOC\.?\s*ORIGEM|DATA\s+DE\s+EXPEDICAO|SSP|PCMG|IGP|IFP)\b/.test(fullFold);
-    const hasDocContext = hasCnhContext || hasRgDocCue || /\b(?:CPF|RG|IDENTIDADE|FILIA[CÇG]AO|MAE|PAI|NASCIMENTO)\b/.test(fullFold);
+    const hasCnhContext = docClsInitial.isCnh || /\b(?:CNH|HABILITACAO|SENATRAN|DENATRAN|PERMISSAO|CAT\.?\s*HAB|N[°º.]?\s*REGISTRO)\b/.test(fullFold);
+    const hasRgDocCue = docClsInitial.isRg || /\b(?:REGISTRO\s+GERAL|CARTEIRA\s+DE\s+IDENTIDADE|NATURALIDADE|DOC\.?\s*ORIGEM|DATA\s+DE\s+EXPEDICAO|SSP|PCMG|IGP|IFP)\b/.test(fullFold);
+    const hasDocContext = docClsInitial.isCivilIdentity || hasCnhContext || hasRgDocCue || /\b(?:CPF|RG|IDENTIDADE|FILIA[CÇG]AO|MAE|PAI|NASCIMENTO)\b/.test(fullFold);
 
     const repairNumericNoise = function (str) {
       return String(str || "")
@@ -1164,19 +1432,19 @@
       return null;
     };
 
-    // ==================== 1. IMEI (15 digitos contiguo ou agrupado com tracos/espacos/barras + Luhn) ====================
+    // ==================== 1. IMEI (apenas aparelho / rotulo IMEI explicito — nunca inventa em doc civil) ====================
     const numCandidates = new Set(Array.isArray(rawNumbers) ? rawNumbers.map(function (x) { return String(x.digits || ""); }) : []);
     const imeiLabelHits = new Set();
     lineObjs.forEach(function (o, idx) {
-      const hasImeiCue = /\bIMEI(?:\s*[12])?\b/.test(o.fold) || (idx > 0 && /\bIMEI(?:\s*[12])?\b/.test(lineObjs[idx - 1].fold));
+      const hasImeiCueLine = /\bIMEI(?:\s*[12])?\b/.test(o.fold) || (idx > 0 && /\bIMEI(?:\s*[12])?\b/.test(lineObjs[idx - 1].fold));
       const grouped = o.fold.match(/\b\d{2,15}(?:[\s./-]+\d{1,6}){0,5}\b/g) || [];
       grouped.forEach(function (tok) {
         let dg = tok.replace(/\D/g, "");
         if (dg.length === 17 && /\/\d{2}$/.test(tok.trim())) dg = dg.slice(0, 15);
         if (dg.length === 15) {
           numCandidates.add(dg);
-          if (hasImeiCue) imeiLabelHits.add(dg);
-        } else if (dg.length === 14 && hasImeiCue) {
+          if (hasImeiCueLine) imeiLabelHits.add(dg);
+        } else if (dg.length === 14 && hasImeiCueLine) {
           numCandidates.add(dg);
           imeiLabelHits.add(dg);
         }
@@ -1188,64 +1456,78 @@
       m.forEach(function (n) { numCandidates.add(n); });
     });
 
+    const allowImeiExtraction = !docClsInitial.isCivilIdentity || docClsInitial.hasImeiCue || imeiLabelHits.size > 0;
     let imeiIdx = 0;
-    numCandidates.forEach(function (d) {
-      if (d.length === 15) {
-        const luhnOk = isValidLuhnImei(d);
-        if (luhnOk || imeiLabelHits.has(d)) {
-          imeiIdx++;
-          const slotLabel = imeiLabelHits.size > 1 ? ("IMEI " + imeiIdx) : "IMEI (15 digitos)";
-          pushCard("imei", slotLabel, d, luhnOk ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE", luhnOk);
-          claimDigits(d);
-        }
-      }
-    });
-
-    // ==================== 2. CHASSI VIN (17c) & PLACA VEICULAR ====================
-    const vinTokens = new Set();
-    linesArr.forEach(function (ln) {
-      const cleaned = ln.replace(/[^A-Z0-9?*\s-]/g, " ").trim();
-      cleaned.split(/\s+/).forEach(function (tk) {
-        const compact = tk.replace(/[^A-Z0-9?*]/g, "");
-        if (compact.length >= 16 && compact.length <= 18 && /[A-Z]/.test(compact) && /\d/.test(compact)) {
-          vinTokens.add(compact);
-        }
-      });
-      const joined = cleaned.replace(/[^A-Z0-9?*]/g, "");
-      if (joined.length >= 17 && joined.length <= 24) {
-        const mVin = joined.match(/[A-Z0-9?*]{17}/);
-        if (mVin && /[A-Z]/.test(mVin[0]) && /\d/.test(mVin[0])) vinTokens.add(mVin[0]);
-      }
-    });
-    vinTokens.forEach(function (vtk) {
-      const rec = reconstructVinCandidates(vtk);
-      if (rec) {
-        pushCard(
-          "chassi",
-          "Chassi (VIN 17c)",
-          rec.vin,
-          rec.checkDigitValid
-            ? (rec.uncertainCount > 0 ? "VIN RECONSTRUIDO (ISO OK)" : "VIN VALIDO (ISO 3779)")
-            : ("RECONSTRUCAO (" + rec.uncertainCount + " ambig.)"),
-          rec.checkDigitValid,
-          rec
-        );
-        claimDigits(rec.vin);
-      }
-    });
-
-    linesArr.forEach(function (ln) {
-      const parts = ln.replace(/[^A-Z0-9-]/g, " ").trim().split(/\s+/);
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i].replace(/-/g, "");
-        if (p.length === 7 && !vinTokens.has(p)) {
-          const pl = normalizePlateCandidate(p);
-          if (pl) {
-            pushCard("placa", "Placa (" + pl.format + ")", pl.plate, pl.uncertain ? "NORMALIZADA" : "PLACA OK", true);
+    if (allowImeiExtraction) {
+      numCandidates.forEach(function (d) {
+        if (d.length === 15) {
+          const luhnOk = isValidLuhnImei(d);
+          if (luhnOk || imeiLabelHits.has(d)) {
+            imeiIdx++;
+            const slotLabel = imeiLabelHits.size > 1 ? ("IMEI " + imeiIdx) : "IMEI (15 digitos)";
+            pushCard("imei", slotLabel, d, luhnOk ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE", luhnOk);
+            claimDigits(d);
           }
         }
-      }
-    });
+      });
+    }
+
+    // ==================== 2. CHASSI VIN (17c) & PLACA VEICULAR (proibido inventar em RG/CNH sem rotulo) ====================
+    const allowVinExtraction = !docClsInitial.isCivilIdentity || docClsInitial.hasVinCue;
+    const vinTokens = new Set();
+    if (allowVinExtraction) {
+      lineObjs.forEach(function (o) {
+        const ln = o.text.toUpperCase();
+        if (docClsInitial.isCivilIdentity && !/\b(?:CHASSI|VIN|RENAVAM)\b/.test(o.fold)) return;
+        const cleaned = ln.replace(/[^A-Z0-9?*\s-]/g, " ").trim();
+        cleaned.split(/\s+/).forEach(function (tk) {
+          const compact = tk.replace(/[^A-Z0-9?*]/g, "");
+          if (compact.length >= 16 && compact.length <= 18 && /[A-Z]/.test(compact) && /\d/.test(compact)) {
+            vinTokens.add(compact);
+          }
+        });
+        const joined = cleaned.replace(/[^A-Z0-9?*]/g, "");
+        if (joined.length >= 17 && joined.length <= 24) {
+          const mVin = joined.match(/[A-Z0-9?*]{17}/);
+          if (mVin && /[A-Z]/.test(mVin[0]) && /\d/.test(mVin[0])) vinTokens.add(mVin[0]);
+        }
+      });
+      vinTokens.forEach(function (vtk) {
+        const rec = reconstructVinCandidates(vtk);
+        if (rec) {
+          pushCard(
+            "chassi",
+            "Chassi (VIN 17c)",
+            rec.vin,
+            rec.checkDigitValid
+              ? (rec.uncertainCount > 0 ? "VIN RECONSTRUIDO (ISO OK)" : "VIN VALIDO (ISO 3779)")
+              : ("RECONSTRUCAO (" + rec.uncertainCount + " ambig.)"),
+            rec.checkDigitValid,
+            rec
+          );
+          claimDigits(rec.vin);
+        }
+      });
+    }
+
+    const allowPlateExtraction = !docClsInitial.isCivilIdentity || docClsInitial.hasPlateCue;
+    if (allowPlateExtraction) {
+      lineObjs.forEach(function (o) {
+        const lineHasPlateCue = /\b(?:PLACA|MERCOSUL|VEICULO|CARRO|MOTO)\b/.test(o.fold);
+        if (docClsInitial.isCivilIdentity && !lineHasPlateCue) return;
+        const parts = o.text.toUpperCase().replace(/[^A-Z0-9-]/g, " ").trim().split(/\s+/);
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i].replace(/-/g, "");
+          if (p.length === 7 && !vinTokens.has(p)) {
+            const pl = normalizePlateCandidate(p, { explicitPlateCue: lineHasPlateCue || docClsInitial.isPlateTarget });
+            if (pl) {
+              const pLbl = pl.format === "MERCOSUL" ? "Placa Mercosul" : "Placa Cinza (Antiga)";
+              pushCard("placa", pLbl, pl.plate, pl.uncertain ? "NORMALIZADA" : pl.format, true);
+            }
+          }
+        }
+      });
+    }
 
     // ==================== 3. CPF vs CNH vs RG (CNH = 11 digitos; RG = 7 a 10 digitos/X) ====================
     const cnhFound = findInlineOrNext(/\b(?:(?:\d+\s+)?N[°º.]?\s*REGISTRO|REGISTRO(?:\s+CNH)?|CNH)\b(?![\s\w]*GERAL)/, function (foldTxt, _rawTxt, targetObj) {
@@ -1297,13 +1579,13 @@
         const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
         pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
         claimDigits(d);
-      } else if (cnhOk && !cpfOk && (hasCnhContext || !isCell)) {
+      } else if (cnhOk && !cpfOk && (hasCnhContext || (!isCell && !docClsInitial.isRg))) {
         pushCard("cnh_reg", "CNH (Registro)", d, "CNH VALIDA (MOD-11)", true);
         claimDigits(d);
       }
     });
 
-    // ==================== 4. RG / DOCUMENTO DE IDENTIDADE ====================
+    // ==================== 4. RG / CIN / OUTROS DOCUMENTOS IDENTIFICADOS ====================
     const extractRgParts = function (rawTextSeg, hasExplicitLabel) {
       const cleaned = normFold(rawTextSeg)
         .replace(/^(?:(?:\d+[A-Z]?\s+)?DOC\.?\s*IDENTIDADE|IDENTIDADE|CARTEIRA\s+DE\s+IDENTIDADE|REGISTRO\s+GERAL|ORGAO\s*EMISSOR|ORG\.?\s*EMISSOR|EMISSOR|UF|RG)\b[\s:/-]*/g, "")
@@ -1345,7 +1627,7 @@
       const parts = rgLabeled.value.split("||");
       pushCard("rg", "RG", parts[0], parts[1] ? ("RG • " + parts[1]) : "DOCUMENTO", true);
       claimDigits(parts[0]);
-    } else {
+    } else if (!docClsInitial.isCin) {
       for (let i = 0; i < lineObjs.length; i++) {
         const p = extractRgParts(lineObjs[i].fold, false);
         if (p && (hasDocContext || /^MG|[.-]/.test(p.value))) {
@@ -1353,6 +1635,43 @@
           claimDigits(p.value);
           break;
         }
+      }
+    }
+
+    // Documentos especificos extras (Titulo Eleitor, OAB, Carteira Funcional, Certidao)
+    if (docClsInitial.docType === "TITULO_ELEITOR") {
+      const titFound = findInlineOrNext(/\b(?:INSCRICAO|TITULO(?:\s+DE\s+ELEITOR)?|NUMERO)\b/, function (foldTxt) {
+        const m = repairNumericNoise(foldTxt).match(/\b(\d{4}[\s.-]?\d{4}[\s.-]?\d{4}|\d{12})\b/);
+        return m ? m[1].replace(/\D/g, "") : "";
+      }) || (function () {
+        const m = fullFold.match(/\b(\d{4}\s*\d{4}\s*\d{4})\b/);
+        return m ? { value: m[1].replace(/\D/g, "") } : null;
+      })();
+      if (titFound && titFound.value && titFound.value.length === 12) {
+        pushCard("titulo_eleitor", "Título de Eleitor", titFound.value, "TITULO ELEITORAL", true);
+        claimDigits(titFound.value);
+      }
+    } else if (docClsInitial.docType === "OAB") {
+      const oabM = fullFold.match(/\bOAB(?:[-\s/]*([A-Z]{2}))?\s*[:\-]?\s*(\d{3,7}(?:[.\-]\d{3})?)\b/);
+      if (oabM) {
+        const oabVal = (oabM[1] ? (oabM[1] + " ") : "") + oabM[2].replace(/\s+/g, "");
+        pushCard("oab", "Inscrição OAB", oabVal, "OAB", true);
+        claimDigits(oabM[2]);
+      }
+    } else if (docClsInitial.docType === "FUNCIONAL") {
+      const funcFound = findInlineOrNext(/\b(?:MATRICULA|MASP|RGPM|FUNCIONAL|RE|SIAPE)\b/, function (foldTxt) {
+        const m = foldTxt.match(/\b([A-Z0-9.\-]{5,14})\b/);
+        return (m && /\d/.test(m[1])) ? m[1] : "";
+      });
+      if (funcFound && funcFound.value) {
+        pushCard("funcional", "Matrícula Funcional", funcFound.value, "FUNCIONAL", true);
+        claimDigits(funcFound.value);
+      }
+    } else if (docClsInitial.docType === "CERTIDAO") {
+      const matM = fullFold.replace(/\s+/g, "").match(/\d{30,32}/);
+      if (matM) {
+        pushCard("certidao", "Matrícula Certidão", matM[0], "REGISTRO CIVIL", true);
+        claimDigits(matM[0]);
       }
     }
 
@@ -1384,9 +1703,6 @@
         break;
       }
     }
-    if (nomeFound) {
-      pushCard("nome", "Nome", nomeFound, "IDENTIFICACAO", null);
-    }
 
     const grabParentExplicit = function (reLabel, siblingStopRe) {
       for (let i = 0; i < lineObjs.length; i++) {
@@ -1406,47 +1722,67 @@
       }
       return "";
     };
-    const maeFound = grabParentExplicit(/\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b.*$/i);
-    const paiFound = grabParentExplicit(/\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b.*$/i);
-
-    if (maeFound) pushCard("nome_mae", "Nome da Mãe", maeFound, "MAE / FILIACAO", null);
-    if (paiFound) pushCard("nome_pai", "Nome do Pai", paiFound, "PAI / FILIACAO", null);
+    let maeFound = grabParentExplicit(/\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b.*$/i);
+    let paiFound = grabParentExplicit(/\b(?:NOME\s+DO\s+PAI|FILIACAO\s+PATERNA|GENITOR|PAI)\b/, /\s*(?:[|/•]+\s*)?\b(?:NOME\s+DA\s+MAE|FILIACAO\s+MATERNA|GENITORA|MAE)\b.*$/i);
+    const parentCollected = [];
 
     if (!maeFound && !paiFound) {
       for (let i = 0; i < lineObjs.length; i++) {
         const o = lineObjs[i];
         if (!/\bFILIACAO\b/.test(o.fold)) continue;
-        const collected = [];
         const inlineTail = stripAfterFoldLabel(o.text, /^.*?\bFILIACAO(?:\s*\/\s*FILIATION.*?)?\s*[:\-]?\s*/);
         const firstCand = cleanPersonNameValue(inlineTail);
-        if (firstCand) collected.push(firstCand);
+        if (firstCand) parentCollected.push(firstCand);
 
         const below = findBelowOrNextLines(o, 3);
         for (let b = 0; b < below.length; b++) {
           const bObj = below[b];
-          if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL)\b/.test(bObj.fold)) break;
+          if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL|NATURAL)\b/.test(bObj.fold)) break;
           const bCand = cleanPersonNameValue(bObj.text);
-          if (bCand && collected.indexOf(bCand) < 0) collected.push(bCand);
+          if (bCand && parentCollected.indexOf(bCand) < 0) parentCollected.push(bCand);
         }
-        if (collected.length < 2) {
+        if (parentCollected.length < 2) {
           for (let j = i + 1; j <= Math.min(i + 2, lineObjs.length - 1); j++) {
-            if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL)\b/.test(lineObjs[j].fold)) break;
+            if (/\b(?:DOC|IDENT|RG|CPF|CAT|VAL|NASC|REGISTRO|DATA|OBS|LOCAL|NATURAL)\b/.test(lineObjs[j].fold)) break;
             const sCand = cleanPersonNameValue(lineObjs[j].text);
-            if (sCand && collected.indexOf(sCand) < 0) collected.push(sCand);
+            if (sCand && parentCollected.indexOf(sCand) < 0) parentCollected.push(sCand);
           }
-        }
-
-        if (collected.length >= 2) {
-          pushCard("nome_pai", "Nome do Pai", collected[0], "FILIACAO 1", null);
-          pushCard("nome_mae", "Nome da Mãe", collected[1], "FILIACAO 2", null);
-        } else if (collected.length === 1) {
-          pushCard("filiacao", "Filiação", collected[0], "FILIACAO", null);
         }
         break;
       }
     }
 
-    // ==================== 6. CATEGORIA CNH, VALIDADE & NASCIMENTO ====================
+    // Em RG tradicional sem rotulo "NOME" legivel, busca nome em destaque na metade superior acima da filiacao
+    if (!nomeFound && (docClsInitial.isRg || docClsInitial.isCin || docClsInitial.isCnh)) {
+      const filIdx = lineObjs.findIndex(function (x) { return /\bFILIACAO\b/.test(x.fold); });
+      const searchLimit = filIdx > 0 ? filIdx : Math.ceil(lineObjs.length * 0.65);
+      for (let i = 0; i < searchLimit; i++) {
+        const o = lineObjs[i];
+        if (/\b(?:REGISTRO|GERAL|TERRITORIO|REPUBLICA|ESTAD|INSTITUTO|POLICIA|CARTEIRA|SECRETARIA|DETRAN|SENATRAN)\b/.test(o.fold)) continue;
+        const c = cleanPersonNameValue(o.text);
+        if (c && c.split(/\s+/).length >= 2 && c.split(/\s+/).length <= 6 && c !== maeFound && c !== paiFound && parentCollected.indexOf(c) < 0) {
+          nomeFound = c;
+          break;
+        }
+      }
+    }
+
+    if (nomeFound) {
+      pushCard("nome", "Nome", nomeFound, "TITULAR", null);
+    }
+    if (maeFound) pushCard("nome_mae", "Nome da Mãe", maeFound, "MAE / FILIACAO", null);
+    if (paiFound) pushCard("nome_pai", "Nome do Pai", paiFound, "PAI / FILIACAO", null);
+    if (!maeFound && !paiFound) {
+      if (parentCollected.length >= 2) {
+        pushCard("nome_pai", "Nome do Pai", parentCollected[0], "FILIACAO 1", null);
+        pushCard("nome_mae", "Nome da Mãe", parentCollected[1], "FILIACAO 2", null);
+      } else if (parentCollected.length === 1) {
+        // Quando ha apenas um nome na filiacao no RG tradicional, registra sem presumir pai
+        pushCard("filiacao", "Filiação", parentCollected[0], "FILIACAO", null);
+      }
+    }
+
+    // ==================== 6. CATEGORIA CNH, VALIDADE, NASCIMENTO & EXPEDICAO (DISTINTAS) ====================
     const catFound = findInlineOrNext(/\bCAT(?:EGORIA)?(?:\s*HAB)?\b/, function (foldTxt) {
       const m = foldTxt.match(/\b([ABCE]{1,2}|ACC)\b/);
       return m ? m[1] : "";
@@ -1464,47 +1800,72 @@
       claimDigits(valFound.value);
     }
 
-    const nascFound = findInlineOrNext(/\b(?:DATA\s+(?:DE\s+)?NASCIMENTO|NASCIMENTO|NASC)\b/, function (foldTxt) {
+    const nascFound = findInlineOrNext(/\b(?:DATA\s+(?:DE\s+)?NASCIMENTO|NASCIMENTO|NASC\.?)\b/, function (foldTxt, _rawTxt, targetObj) {
+      if (targetObj && /\b(?:EXPEDICAO|EMISSAO|VALIDADE)\b/.test(targetObj.fold) && !/\bNASC/.test(targetObj.fold)) return "";
       const m = foldTxt.match(/\b(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
       return m ? m[1] : "";
     });
     if (nascFound && nascFound.value) {
-      pushCard("nasc", "Data Nascimento", nascFound.value, "IDENTIFICACAO", null);
+      pushCard("nasc", "Data de Nascimento", nascFound.value, "NASCIMENTO", null);
       claimDigits(nascFound.value);
     }
 
-    // ==================== 7. NUMEROS EXTRAS CLASSIFICADOS ====================
+    const expFound = findInlineOrNext(/\b(?:DATA\s+(?:DE\s+)?(?:EXPEDICAO|EMISSAO)|EXPEDICAO|EMISSAO)\b/, function (foldTxt, _rawTxt, targetObj) {
+      if (targetObj && /\bNASCIMENTO\b/.test(targetObj.fold) && !/\b(?:EXPED|EMISS)/.test(targetObj.fold)) return "";
+      const m = foldTxt.match(/\b(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
+      return m ? m[1] : "";
+    });
+    if (expFound && expFound.value && (!nascFound || expFound.value !== nascFound.value)) {
+      pushCard("expedicao", "Data de Expedição", expFound.value, "EXPEDICAO", null);
+      claimDigits(expFound.value);
+    }
+
+    // ==================== 7. IDENTIFICADORES EXTRA VALIDOS (SEM CAIXAS SOLTAS CEP/TEL/NUMERO) ====================
     numCandidates.forEach(function (d) {
       if (d.length < 4 || claimedDigits.has(d)) return;
       if (cards.some(function (c) { return c.value.replace(/\D/g, "") === d; })) return;
-      if (d.length === 15) {
-        pushCard("imei", "IMEI (15 digitos)", d, isValidLuhnImei(d) ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE", isValidLuhnImei(d));
+      if (d.length === 15 && allowImeiExtraction && isValidLuhnImei(d)) {
+        pushCard("imei", "IMEI (15 digitos)", d, "IMEI VALIDO (LUHN OK)", true);
+        claimDigits(d);
         return;
       }
       if (d.length === 11 && isValidCpf(d) && !looksLikeBrCell(d)) {
         const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
         pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
+        claimDigits(d);
         return;
       }
-      if (d.length === 11 && isValidCnh(d) && !looksLikeBrCell(d)) {
+      if (d.length === 11 && isValidCnh(d) && !looksLikeBrCell(d) && (hasCnhContext || !docClsInitial.isRg)) {
         pushCard("cnh_reg", "CNH (Registro)", d, "CNH VALIDA (MOD-11)", true);
+        claimDigits(d);
         return;
       }
-      let tag = "NUMERO (" + d.length + "d)";
-      if (d.length === 11) tag = looksLikeBrCell(d) ? "CELULAR (11d)" : "DOC / NUM (11d)";
-      else if (d.length === 10) tag = "TEL / DOC (10d)";
-      else if (d.length === 8) tag = hasDocContext ? "DOC / NUM (8d)" : "CEP / TEL (8d)";
-      pushCard("numero", tag, d, "", null);
+      // Telefone apenas com rotulo explicito fora de documento de identidade
+      if (!docClsInitial.isCivilIdentity && (d.length === 10 || d.length === 11)) {
+        const hasPhoneCue = lineObjs.some(function (o) {
+          return /\b(?:TEL|TELEFONE|FONE|CEL|CELULAR|CONTATO)\b/.test(o.fold) && o.fold.replace(/\D/g, "").includes(d);
+        });
+        if (hasPhoneCue) {
+          pushCard("telefone", "Telefone", d, "CONTATO", null);
+          claimDigits(d);
+        }
+      }
     });
 
     const orderRank = {
       nome: 1, nome_mae: 2, nome_pai: 3, filiacao: 4,
-      cpf: 5, rg: 6, cnh_reg: 7, cnh_cat: 8, cnh_val: 9, nasc: 10,
-      imei: 11, placa: 12, chassi: 13, numero: 20
+      cpf: 5, rg: 6, cnh_reg: 7, cnh_cat: 8, cnh_val: 9, nasc: 10, expedicao: 11,
+      titulo_eleitor: 12, oab: 13, funcional: 14, certidao: 15,
+      placa: 16, imei: 17, chassi: 18, telefone: 19
     };
     cards.sort(function (a, b) {
-      return (orderRank[a.type] || 15) - (orderRank[b.type] || 15);
+      return (orderRank[a.type] || 20) - (orderRank[b.type] || 20);
     });
+
+    const finalCls = finalizeIdentifiedDocType(docClsInitial, cards);
+    try {
+      Object.defineProperty(cards, "docClassification", { value: finalCls, enumerable: false, configurable: true });
+    } catch (_) {}
 
     return cards;
   }
@@ -1515,10 +1876,8 @@
     if (len === 14) return "CNPJ / REG (14d)";
     if (len === 11 && isValidCpf(digits) && !looksLikeBrCell(digits)) return "CPF VALIDO (11d)";
     if (len === 11 && isValidCnh(digits) && !looksLikeBrCell(digits)) return "CNH (11d • MOD-11)";
-    if (len === 11) return "CEL / DOC (11d)";
-    if (len === 10) return "TEL / DOC (10d)";
-    if (len >= 8 && len <= 9) return "RG / DOC (" + len + "d)";
-    return "NUMERO (" + len + "d)";
+    if (len >= 8 && len <= 10) return "DOC / REG (" + len + "d)";
+    return "CODIGO (" + len + "d)";
   }
 
   function extractNumbersFromImageData(imgData) {
@@ -1663,30 +2022,9 @@
     return out;
   }
 
-  function analyzeImageFull(imgData) {
-    if (!imgData || !imgData.data || !imgData.width || !imgData.height) {
-      return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: ["Ilumine melhor", "Foque"], quality: null };
-    }
-    const w = imgData.width;
-    const h = imgData.height;
-    const gs = buildGrayscaleBuffer(imgData);
-    const gray = gs.gray;
-
-    let pass = runDualPolarityAnalysis(gray, w, h, gs.gMin, gs.gMax);
-    if (gs.hasTint && pass.score < 22) {
-      let iMin = 255, iMax = 0;
-      for (let i = 0; i < gs.inkGray.length; i++) {
-        if (gs.inkGray[i] < iMin) iMin = gs.inkGray[i];
-        if (gs.inkGray[i] > iMax) iMax = gs.inkGray[i];
-      }
-      const inkPass = runDualPolarityAnalysis(gs.inkGray, w, h, iMin, iMax);
-      if (inkPass.score > pass.score * 1.08) {
-        pass = inkPass;
-      }
-    }
-
+  function buildResultPackageFromPass(passRes, visualSig) {
     const dedup = new Map();
-    const combined = pass.darkRes.foundNumbers.concat(pass.lightRes.foundNumbers);
+    const combined = passRes.darkRes.foundNumbers.concat(passRes.lightRes.foundNumbers);
     for (let i = 0; i < combined.length; i++) {
       const item = combined[i];
       const existing = dedup.get(item.digits);
@@ -1700,28 +2038,73 @@
         });
       }
     }
-
     const numbers = Array.from(dedup.values()).sort(function (a, b) {
       if (b.digits.length !== a.digits.length) return b.digits.length - a.digits.length;
       return b.confidence - a.confidence;
     });
-
-    const bestLines = pass.bestLines;
+    const bestLines = passRes.bestLines;
     const rawText = bestLines.map(function (l) { return l.text; }).join("\n");
-    const confs = pass.confs;
-    const avgCharConf = confs.length > 0 ? confs.reduce(function (s, v) { return s + v; }, 0) / confs.length : 0;
-
-    const quality = analyzeImageQuality(gray, w, h, avgCharConf);
-    const cards = parseOperationalDocument(bestLines, numbers, []);
-
+    const cards = parseOperationalDocument(bestLines, numbers, [], visualSig);
     return {
       numbers: numbers,
       cards: cards,
       textLines: bestLines,
       rawText: rawText,
+      confs: passRes.confs,
+      score: passRes.score + (cards.length * 10)
+    };
+  }
+
+  function analyzeImageFull(imgData) {
+    if (!imgData || !imgData.data || !imgData.width || !imgData.height) {
+      return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: ["Ilumine melhor", "Foque"], quality: null, docClassification: null };
+    }
+    const w = imgData.width;
+    const h = imgData.height;
+    const visualSig = analyzeVisualTargetSignatures(imgData);
+    const gs = buildGrayscaleBuffer(imgData);
+    const gray = gs.gray;
+
+    let bestPass = runDualPolarityAnalysis(gray, w, h, gs.gMin, gs.gMax);
+    let bestPkg = buildResultPackageFromPass(bestPass, visualSig);
+
+    // Em RG verde / CNH com fundo colorido, testa tambem buffer com supressao de cor (inkGray) e escolhe o mais rico
+    if (gs.hasTint || visualSig.isGreenPaperTint) {
+      let iMin = 255, iMax = 0;
+      for (let i = 0; i < gs.inkGray.length; i++) {
+        if (gs.inkGray[i] < iMin) iMin = gs.inkGray[i];
+        if (gs.inkGray[i] > iMax) iMax = gs.inkGray[i];
+      }
+      const inkPass = runDualPolarityAnalysis(gs.inkGray, w, h, iMin, iMax);
+      const inkPkg = buildResultPackageFromPass(inkPass, visualSig);
+      if (inkPkg.cards.length > bestPkg.cards.length ||
+          (inkPkg.cards.length === bestPkg.cards.length && inkPkg.score > bestPkg.score * 1.04)) {
+        bestPass = inkPass;
+        bestPkg = inkPkg;
+      }
+    }
+
+    const avgCharConf = bestPkg.confs.length > 0
+      ? bestPkg.confs.reduce(function (s, v) { return s + v; }, 0) / bestPkg.confs.length
+      : 0;
+    const docCls = bestPkg.cards.docClassification || classifyDocumentStructure(bestPkg.textLines, visualSig);
+    const qualitySig = Object.assign({}, visualSig, { isPlateTarget: docCls.isPlateTarget });
+    const quality = analyzeImageQuality(gray, w, h, avgCharConf, qualitySig);
+    if (quality.looksLikeDigitalScreen && docCls.docType === "CNH") {
+      docCls.docType = "CNH_DIGITAL";
+      docCls.docLabel = "CNH Digital";
+    }
+
+    return {
+      numbers: bestPkg.numbers,
+      cards: bestPkg.cards,
+      textLines: bestPkg.textLines,
+      rawText: bestPkg.rawText,
       certaintyPct: quality.certaintyPct,
       hints: quality.hints,
       quality: quality,
+      visualSig: qualitySig,
+      docClassification: docCls,
       engine: "js_fallback"
     };
   }
@@ -2019,16 +2402,17 @@
   }
 
   async function extractFullFromCanvas(canvas) {
-    if (!canvas) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
+    if (!canvas) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [], docClassification: null };
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
+    if (!ctx) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [], docClassification: null };
+
+    const sigScaled = getScaledImageDataForJsOcr(canvas, 320);
+    const visualSig = analyzeVisualTargetSignatures(sigScaled.imgData);
 
     // 1) Motor neural nativo offline Android (Google ML Kit v2): instantaneo e alta precisao em CNH, RG, IMEI e placas
     const mlRes = await tryNativeMlKitOcr(canvas);
     if (mlRes) {
-      const qScaled = getScaledImageDataForJsOcr(canvas, 320);
-      const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
-      const quality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, mlRes.avgConfidence);
+      const qGray = buildGrayscaleBuffer(sigScaled.imgData).gray;
       const numbers = extractNumbersFromStringList(mlRes.lines);
       (mlRes.barcodes || []).forEach(function (bc) {
         (String(bc || "").match(/\d{4,17}/g) || []).forEach(function (num) {
@@ -2037,7 +2421,14 @@
           }
         });
       });
-      const cards = parseOperationalDocument(mlRes.lines.length > 0 ? mlRes.lines : mlRes.text, numbers, mlRes.barcodes);
+      const cards = parseOperationalDocument(mlRes.lines.length > 0 ? mlRes.lines : mlRes.text, numbers, mlRes.barcodes, visualSig);
+      const docCls = cards.docClassification || classifyDocumentStructure(mlRes.lines.length > 0 ? mlRes.lines : mlRes.text, visualSig);
+      const qualitySig = Object.assign({}, visualSig, { isPlateTarget: docCls.isPlateTarget });
+      const quality = analyzeImageQuality(qGray, sigScaled.imgData.width, sigScaled.imgData.height, mlRes.avgConfidence, qualitySig);
+      if (quality.looksLikeDigitalScreen && docCls.docType === "CNH") {
+        docCls.docType = "CNH_DIGITAL";
+        docCls.docLabel = "CNH Digital";
+      }
       return {
         numbers: numbers,
         cards: cards,
@@ -2046,11 +2437,13 @@
         certaintyPct: quality.certaintyPct,
         hints: quality.hints,
         quality: quality,
+        visualSig: qualitySig,
+        docClassification: docCls,
         engine: mlRes.engine
       };
     }
 
-    // 2) Fallback Web/PWA/Browser: Web BarcodeDetector + TextDetector + motor JS otimizado em <= 820px
+    // 2) Fallback Web/PWA/Browser: Web BarcodeDetector + TextDetector + motor JS otimizado
     const barcodeStrings = [];
     if (typeof global.BarcodeDetector === "function") {
       try {
@@ -2067,9 +2460,7 @@
 
     const webTd = await tryWebTextDetector(canvas);
     if (webTd && webTd.lines.length > 0) {
-      const qScaled = getScaledImageDataForJsOcr(canvas, 320);
-      const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
-      const quality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, webTd.avgConfidence);
+      const qGray = buildGrayscaleBuffer(sigScaled.imgData).gray;
       const numbers = extractNumbersFromStringList(webTd.lines);
       barcodeStrings.forEach(function (raw) {
         (raw.match(/\d{4,}/g) || []).forEach(function (num) {
@@ -2078,19 +2469,25 @@
           }
         });
       });
+      const tdCards = parseOperationalDocument(webTd.lines, numbers, barcodeStrings, visualSig);
+      const tdCls = tdCards.docClassification || classifyDocumentStructure(webTd.lines, visualSig);
+      const tdQualitySig = Object.assign({}, visualSig, { isPlateTarget: tdCls.isPlateTarget });
+      const quality = analyzeImageQuality(qGray, sigScaled.imgData.width, sigScaled.imgData.height, webTd.avgConfidence, tdQualitySig);
       return {
         numbers: numbers,
-        cards: parseOperationalDocument(webTd.lines, numbers, barcodeStrings),
+        cards: tdCards,
         textLines: webTd.lines,
         rawText: webTd.text,
         certaintyPct: quality.certaintyPct,
         hints: quality.hints,
         quality: quality,
+        visualSig: tdQualitySig,
+        docClassification: tdCls,
         engine: webTd.engine
       };
     }
 
-    const scaled = getScaledImageDataForJsOcr(canvas, 920);
+    const scaled = getScaledImageDataForJsOcr(canvas, 1180);
     let analysis = analyzeImageFull(scaled.imgData);
     if (scaled.scale !== 1 && Array.isArray(analysis.numbers)) {
       const inv = 1 / scaled.scale;
@@ -2107,7 +2504,8 @@
     }
 
     // 3) Quando em navegador Web online (sem ML Kit nativo), reforca leitura de nomes e RG/CNH com Tesseract WASM sob demanda
-    if ((analysis.cards.length < 4 || analysis.textLines.length < 3) &&
+    const hasCoreCivilField = analysis.cards.some(function (c) { return c.type === "nome" || c.type === "cpf" || c.type === "rg" || c.type === "cnh_reg" || c.type === "placa"; });
+    if ((!hasCoreCivilField || analysis.cards.length < 4 || analysis.textLines.length < 3) &&
         !(global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative && global.Capacitor.Plugins.AzimuteNative.recognizeDocumentText)) {
       const webNeural = await tryWebTesseractOcr(canvas);
       if (webNeural && (webNeural.lines.length > 0 || webNeural.text)) {
@@ -2118,11 +2516,12 @@
             analysis.numbers.push(nn);
           }
         });
-        const neuralCards = parseOperationalDocument(mergedLines, analysis.numbers, barcodeStrings);
+        const neuralCards = parseOperationalDocument(mergedLines, analysis.numbers, barcodeStrings, visualSig);
         if (neuralCards.length >= analysis.cards.length) {
-          const qScaled = getScaledImageDataForJsOcr(canvas, 320);
-          const qGray = buildGrayscaleBuffer(qScaled.imgData).gray;
-          const nQuality = analyzeImageQuality(qGray, qScaled.imgData.width, qScaled.imgData.height, webNeural.avgConfidence);
+          const qGray = buildGrayscaleBuffer(sigScaled.imgData).gray;
+          const nCls = neuralCards.docClassification || classifyDocumentStructure(mergedLines, visualSig);
+          const nQualSig = Object.assign({}, visualSig, { isPlateTarget: nCls.isPlateTarget });
+          const nQuality = analyzeImageQuality(qGray, sigScaled.imgData.width, sigScaled.imgData.height, webNeural.avgConfidence, nQualSig);
           analysis = {
             numbers: analysis.numbers,
             cards: neuralCards,
@@ -2131,6 +2530,8 @@
             certaintyPct: nQuality.certaintyPct,
             hints: nQuality.hints,
             quality: nQuality,
+            visualSig: nQualSig,
+            docClassification: nCls,
             engine: webNeural.engine
           };
         }
@@ -2151,7 +2552,8 @@
           }
         });
       });
-      analysis.cards = parseOperationalDocument(analysis.textLines, analysis.numbers, barcodeStrings);
+      analysis.cards = parseOperationalDocument(analysis.textLines, analysis.numbers, barcodeStrings, visualSig);
+      analysis.docClassification = analysis.cards.docClassification || analysis.docClassification;
     }
     return analysis;
   }
@@ -2283,6 +2685,8 @@
         lat: geo.lat,
         lng: geo.lng,
         coordsText: geo.coordsText,
+        docType: (cur.docClassification && cur.docClassification.docType) || "",
+        docLabel: (cur.docClassification && cur.docClassification.docLabel) || "",
         certaintyPct: Number(cur.certaintyPct || 0),
         hints: Array.isArray(cur.hints) ? cur.hints.slice() : [],
         cards: Array.isArray(cur.cards) ? cur.cards.slice() : [],
@@ -2395,30 +2799,46 @@
     const copyAllBtn = doc.getElementById("azPhotoNumCopyAllBtn");
     const rawEdit = doc.getElementById("azPhotoNumRawTextEdit");
     const rawWrap = doc.getElementById("azPhotoNumRawWrap");
+    const docBar = doc.getElementById("azScannerDocTypeBar");
+    const docValEl = doc.getElementById("azScannerDocTypeVal");
     if (!listEl) return;
 
     const cards = (analysis && Array.isArray(analysis.cards)) ? analysis.cards : [];
     const numbers = (analysis && Array.isArray(analysis.numbers)) ? analysis.numbers : [];
+    const docCls = (analysis && (analysis.docClassification || cards.docClassification)) || null;
 
     updateCertaintyUi(analysis ? analysis.certaintyPct : 0, analysis ? analysis.hints : [], "azPhotoNum");
+
+    if (docBar && docValEl) {
+      if (analysis && docCls && docCls.docLabel && (cards.length > 0 || docCls.docType !== "GENERICO")) {
+        docBar.style.display = "flex";
+        docValEl.textContent = docCls.docLabel.toUpperCase();
+      } else {
+        docBar.style.display = "none";
+        docValEl.textContent = "--";
+      }
+    }
 
     if (rawEdit && analysis && typeof analysis.rawText === "string" && rawEdit !== doc.activeElement) {
       rawEdit.value = analysis.rawText;
     }
     if (rawWrap) rawWrap.style.display = analysis ? "block" : "none";
 
-    if (cards.length === 0 && numbers.length === 0) {
+    if (cards.length === 0) {
       if (statusEl) {
-        statusEl.textContent = "Nenhum codigo ou campo identificado. Ajuste iluminação/foco ou edite manualmente.";
+        statusEl.textContent = numbers.length > 0
+          ? "Nenhum documento ou identificador valido confirmado. Ajuste enquadramento ou texto lido."
+          : "Nenhum codigo ou campo valido identificado. Ajuste iluminacao/foco ou confira abaixo.";
         statusEl.style.color = "#FCA5A5";
       }
       if (copyAllBtn) copyAllBtn.style.display = "none";
-      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (IMEI, Placa, Chassi VIN, CPF, RG, CNH).</div>';
+      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>';
       return;
     }
 
     if (statusEl) {
-      statusEl.textContent = cards.length + " campo(s)/numero(s) pronto(s) para copiar.";
+      const prefix = (docCls && docCls.docLabel && docCls.docType !== "GENERICO") ? (docCls.docLabel + " • ") : "";
+      statusEl.textContent = prefix + cards.length + " campo(s) valido(s) para copiar.";
       statusEl.style.color = "#4ADE80";
     }
     if (copyAllBtn) copyAllBtn.style.display = cards.length > 1 ? "inline-flex" : "none";
@@ -2539,7 +2959,7 @@
       meta.style.cssText = "min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;";
       meta.innerHTML = [
         '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
-          '<strong style="font-size:11px;color:#C5A869;">' + (rec.dateStr || "--") + " • " + (rec.timeStr || "--") + "</strong>",
+          '<strong style="font-size:11px;color:#C5A869;">' + (rec.docLabel ? (escapeHtml(rec.docLabel.toUpperCase()) + " • ") : "") + (rec.dateStr || "--") + " • " + (rec.timeStr || "--") + "</strong>",
           '<span style="font-size:10px;font-weight:800;color:' + ((rec.certaintyPct || 0) >= 90 ? "#4ADE80" : "#C5A869") + ';">CERTEZA ' + (rec.certaintyPct || 0) + '%</span>',
         '</div>',
         '<div style="font-size:10.5px;color:#F2F0EA;word-break:break-word;">' + escapeHtml(rec.qth || "--") + "</div>",
@@ -2837,11 +3257,11 @@
             '</div>',
           '</div>',
           '<div id="azScannerDocGuideBox" style="display:none;background:#0D0D0D;border-bottom:1px solid #2A2820;padding:8px 12px;font-size:10.5px;color:#D6D3C9;line-height:1.45;">',
-            '<strong style="color:#C5A869;">Guia Rápido de Documentos Brasileiros:</strong><br>',
-            '• <strong>RG</strong>: 7 a 10 dígitos (+ dígito X/0-9). No RG verde fica no topo esquerdo (Registro Geral) e na CNH em 4c.<br>',
-            '• <strong>CPF</strong>: 11 dígitos (XXX.XXX.XXX-XX, Módulo 11). Fica na base esquerda do RG ou em 4d na CNH.<br>',
-            '• <strong>CNH</strong>: Registro em vermelho sempre com 11 dígitos abaixo de "5 Nº REGISTRO".<br>',
-            '• <strong>IMEI</strong>: 15 dígitos (Luhn, tela *#06#) • <strong>Placa</strong>: 7 chars • <strong>Chassi VIN</strong>: 17 chars sem I/O/Q.',
+            '<strong style="color:#C5A869;">Guia Rapido de Identificacao:</strong><br>',
+            '• <strong>RG (verde papel)</strong>: Titular em destaque no topo, filiacao abaixo e datas separadas (Nascimento x Expedicao). Se plastificado der reflexo, retire do plastico.<br>',
+            '• <strong>CIN / CNH / CNH Digital</strong>: CPF, Registro CNH (11 digitos), Categoria e Validade. Na tela do celular evite reflexo direto no vidro.<br>',
+            '• <strong>Placas</strong>: Cinza antiga (LLL-NNNN com tarja superior) e Mercosul (LLLNLNN com faixa azul no topo).<br>',
+            '• <strong>IMEI &amp; Chassi</strong>: IMEI 15 digitos (Luhn); Chassi VIN 17 caracteres sem I/O/Q.',
           '</div>',
           '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">',
             '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
@@ -2886,15 +3306,21 @@
               '</div>',
             '</div>',
             '<div id="azPhotoNumHintsBox" style="display:none;flex-wrap:wrap;gap:6px;"></div>',
-            '<div id="azPhotoNumList" style="display:flex;flex-direction:column;gap:8px;">',
-              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (IMEI, Placa, Chassi VIN, CPF, RG, CNH).</div>',
+            '<div id="azScannerDocTypeBar" style="display:none;background:#0D0D0D;border:1px solid #C5A869;border-radius:9px;padding:7px 10px;align-items:center;justify-content:space-between;gap:8px;">',
+              '<span style="font-size:10px;font-weight:800;color:#B0ACA1;text-transform:uppercase;">Identificado</span>',
+              '<strong id="azScannerDocTypeVal" style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.4px;">--</strong>',
             '</div>',
-            '<div id="azPhotoNumRawWrap" style="display:none;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px;">',
-              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">',
-                '<span style="font-size:9.5px;color:#9A968B;font-weight:800;text-transform:uppercase;">Texto lido / Conferencia manual</span>',
+            '<div id="azPhotoNumList" style="display:flex;flex-direction:column;gap:8px;">',
+              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>',
+            '</div>',
+            '<div id="azPhotoNumRawWrap" style="display:none;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:6px 8px;">',
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">',
+                '<button type="button" id="azPhotoNumRawToggleBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:10px;font-weight:800;cursor:pointer;">Ver texto lido (opcional)</button>',
                 '<button type="button" id="azPhotoNumReparseBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Reanalisar</button>',
               '</div>',
-              '<textarea id="azPhotoNumRawTextEdit" rows="2" style="width:100%;background:#161616;opacity:1;color:#F2F0EA;border:1px solid #3A362C;border-radius:8px;padding:6px 8px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+              '<div id="azPhotoNumRawBody" style="display:none;margin-top:6px;">',
+                '<textarea id="azPhotoNumRawTextEdit" rows="2" style="width:100%;background:#161616;opacity:1;color:#F2F0EA;border:1px solid #3A362C;border-radius:8px;padding:6px 8px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+              '</div>',
             '</div>',
             '<div style="background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
               '<label for="azPhotoNumObsInput" style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Observacoes</label>',
@@ -2937,11 +3363,20 @@
       camInp.addEventListener("change", function () { if (this.files && this.files[0]) processFile(this.files[0]); this.value = ""; });
       galInp.addEventListener("change", function () { if (this.files && this.files[0]) processFile(this.files[0]); this.value = ""; });
 
+      doc.getElementById("azPhotoNumRawToggleBtn").addEventListener("click", function () {
+        const rb = doc.getElementById("azPhotoNumRawBody");
+        if (!rb) return;
+        const show = rb.style.display === "none";
+        rb.style.display = show ? "block" : "none";
+        this.textContent = show ? "Ocultar texto lido" : "Ver texto lido (opcional)";
+      });
+
       doc.getElementById("azPhotoNumReparseBtn").addEventListener("click", function () {
         const txt = doc.getElementById("azPhotoNumRawTextEdit").value || "";
         const base = lastExtractedState || { certaintyPct: 92, hints: [], numbers: [], rawText: txt };
         base.rawText = txt;
-        base.cards = parseOperationalDocument(txt, base.numbers, []);
+        base.cards = parseOperationalDocument(txt, base.numbers, [], base.visualSig || null);
+        base.docClassification = base.cards.docClassification || classifyDocumentStructure(txt, base.visualSig || null);
         lastExtractedState = base;
         renderStructuredCards(base);
       });
@@ -2991,11 +3426,17 @@
     const obs = doc.getElementById("azPhotoNumObsInput");
     const rawEdit = doc.getElementById("azPhotoNumRawTextEdit");
     const rawWrap = doc.getElementById("azPhotoNumRawWrap");
+    const rawBody = doc.getElementById("azPhotoNumRawBody");
+    const rawToggleBtn = doc.getElementById("azPhotoNumRawToggleBtn");
+    const docBar = doc.getElementById("azScannerDocTypeBar");
     if (cvWrap) cvWrap.style.display = "none";
     if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
     if (obs) obs.value = "";
     if (rawEdit) rawEdit.value = "";
     if (rawWrap) rawWrap.style.display = "none";
+    if (rawBody) rawBody.style.display = "none";
+    if (rawToggleBtn) rawToggleBtn.textContent = "Ver texto lido (opcional)";
+    if (docBar) docBar.style.display = "none";
     const sVal = doc.getElementById("azScannerSharpVal");
     const sRng = doc.getElementById("azScannerSharpRange");
     const hcBtn = doc.getElementById("azScannerContrastBtn");
@@ -3057,6 +3498,8 @@
     extractFullFromCanvas: extractFullFromCanvas,
     analyzeImageFull: analyzeImageFull,
     analyzeImageQuality: analyzeImageQuality,
+    analyzeVisualTargetSignatures: analyzeVisualTargetSignatures,
+    classifyDocumentStructure: classifyDocumentStructure,
     parseOperationalDocument: parseOperationalDocument,
     reconstructVinCandidates: reconstructVinCandidates,
     normalizePlateCandidate: normalizePlateCandidate,
