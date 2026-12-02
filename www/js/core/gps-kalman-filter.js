@@ -37,6 +37,8 @@
     let varianceM2 = 100;
     let lastTs = 0;
     let lastAcc = 999;
+    let lastForwardVec = null;
+    let reversalConfirmCount = 0;
 
     function reset() {
       anchor = null;
@@ -48,6 +50,8 @@
       varianceM2 = 100;
       lastTs = 0;
       lastAcc = 999;
+      lastForwardVec = null;
+      reversalConfirmCount = 0;
     }
 
     function processFix(fix) {
@@ -102,8 +106,12 @@
       const lowSpeed = speedMps !== null ? (speedMps < minSpeedMps) : (estSpeedMps < minSpeedMps);
       const noisyHighAcc = rawAcc > highAccGateM && distM < Math.max(minMoveM, rawAcc * 0.55);
       const withinDeadband = distM < minMoveM;
+      const effSpeedMps = speedMps !== null ? speedMps : estSpeedMps;
+      // Filtro anti-oscilacao a pe: suprime zigue-zague dentro da margem de erro GNSS em baixa velocidade
+      const walkNoiseFloorM = Math.max(minMoveM, Math.min(10.5, rawAcc * 0.42));
+      const walkingJitter = !accuracySignificantlyImproved && effSpeedMps < 1.9 && rawAcc >= 14 && distM < walkNoiseFloorM;
 
-      if (!force && !accuracySignificantlyImproved && lowSpeed && (withinDeadband || noisyHighAcc)) {
+      if (!force && !accuracySignificantlyImproved && ((lowSpeed && (withinDeadband || noisyHighAcc)) || walkingJitter)) {
         velLat = 0;
         velLon = 0;
         lastTs = now;
@@ -119,22 +127,55 @@
         };
       }
 
-      // Movimento confirmado ou jump: Kalman 2D com convergencia rapida (teleporte > 600m ou force reseta estado)
+      // Protecao contra recuo falso ("andar de re") por ruido GNSS em baixa velocidade
+      if (!force && !accuracySignificantlyImproved && effSpeedMps < 2.6 && lastForwardVec && distM < Math.max(12, rawAcc * 0.78)) {
+        const cosChk = Math.max(0.2, Math.cos((anchor.lat * Math.PI) / 180));
+        const dN = (fix.lat - anchor.lat) * DEG_LAT_METERS;
+        const dE = (fix.lon - anchor.lon) * DEG_LAT_METERS * cosChk;
+        const mag = Math.hypot(dN, dE);
+        if (mag > 0.5) {
+          const dot = (dN / mag) * lastForwardVec.n + (dE / mag) * lastForwardVec.e;
+          if (dot < -0.55) {
+            reversalConfirmCount += 1;
+            if (reversalConfirmCount < 2) {
+              velLat = 0;
+              velLon = 0;
+              lastTs = now;
+              return {
+                lat: anchor.lat,
+                lon: anchor.lon,
+                moved: false,
+                stationaryLocked: true,
+                suppressCourse: true,
+                rejectedSpike: false,
+                distanceFromAnchorM: distM,
+                accuracy: lastAcc
+              };
+            }
+          } else {
+            reversalConfirmCount = 0;
+          }
+        }
+      } else if (distM >= Math.max(12, rawAcc * 0.78) || force) {
+        reversalConfirmCount = 0;
+      }
+
+      // Movimento confirmado ou jump: Kalman 2D com convergencia rapida e zero overshoot a pe
       const prevOutLat = kalmanLat;
       const prevOutLon = kalmanLon;
-      const effSpeedMps = speedMps !== null ? speedMps : estSpeedMps;
       let outLat = fix.lat;
       let outLon = fix.lon;
       if (!force && distM < 600) {
         const cosPred = Math.max(0.2, Math.cos((kalmanLat * Math.PI) / 180));
-        if (dtSec <= 6 && distM < 85 && effSpeedMps >= 1.2 && (velLat !== 0 || velLon !== 0)) {
+        // Extrapolacao de velocidade apenas em viatura (>= 2.4 m/s ~ 8.6 km/h); a pe evita zigue-zague/overshoot
+        if (dtSec <= 5 && distM < 85 && effSpeedMps >= 2.4 && (velLat !== 0 || velLon !== 0)) {
           kalmanLat = kalmanLat + velLat * dtSec;
           kalmanLon = kalmanLon + velLon * dtSec;
         }
         const moveStepM = Math.max(distM, effSpeedMps * dtSec);
-        const qPerSec = effSpeedMps >= 2.2
+        const qPerSec = effSpeedMps >= 2.4
           ? Math.max(20.0, (moveStepM * moveStepM * 0.9) / dtSec)
-          : (effSpeedMps >= 1.2 ? Math.max(6.0, (moveStepM * moveStepM * 0.45) / dtSec) : 1.8);
+          : (effSpeedMps >= 0.8 ? Math.max(8.0, (moveStepM * moveStepM * 0.55) / dtSec) : 3.2);
         varianceM2 = varianceM2 + qPerSec * dtSec;
         const measVar = Math.max(6, Math.min(2500, rawAcc * rawAcc));
         let gain = varianceM2 / (varianceM2 + measVar);
@@ -142,16 +183,19 @@
           gain = Math.max(gain, 0.94);
         } else if (effSpeedMps >= 6.0 && rawAcc <= 28) {
           gain = Math.max(gain, 0.85);
-        } else if (effSpeedMps >= 2.2 && rawAcc <= 35) {
+        } else if (effSpeedMps >= 2.4 && rawAcc <= 35) {
           gain = Math.max(gain, 0.72);
+        } else if (distM >= minMoveM && rawAcc <= 16) {
+          gain = Math.max(gain, 0.58);
+        } else if (distM >= minMoveM && rawAcc <= 30) {
+          gain = Math.max(gain, 0.44);
         }
         kalmanLat = kalmanLat + gain * (fix.lat - kalmanLat);
         kalmanLon = kalmanLon + gain * (fix.lon - kalmanLon);
         varianceM2 = (1 - gain) * varianceM2;
         outLat = kalmanLat;
         outLon = kalmanLon;
-        if (distM >= 85) {
-          // Jump / re-fix resets momentum instead of injecting synthetic supersonic velocity
+        if (distM >= 85 || effSpeedMps < 2.2) {
           velLat = 0;
           velLon = 0;
         } else if (dtSec >= 0.25 && dtSec <= 8) {
@@ -178,7 +222,13 @@
       }
 
       const cosLat = Math.max(0.2, Math.cos((outLat * Math.PI) / 180));
-      const kalmanMovedM = Math.hypot((outLat - anchor.lat) * DEG_LAT_METERS, (outLon - anchor.lon) * DEG_LAT_METERS * cosLat);
+      const stepN = (outLat - anchor.lat) * DEG_LAT_METERS;
+      const stepE = (outLon - anchor.lon) * DEG_LAT_METERS * cosLat;
+      const kalmanMovedM = Math.hypot(stepN, stepE);
+      if (kalmanMovedM >= Math.max(3.5, minMoveM * 0.7)) {
+        lastForwardVec = { n: stepN / kalmanMovedM, e: stepE / kalmanMovedM };
+        reversalConfirmCount = 0;
+      }
       anchor = { lat: outLat, lon: outLon };
       if (rawAcc <= highAccGateM) provisionalAnchor = false;
       lastTs = now;

@@ -810,13 +810,15 @@ function initAzimuteGeo() {
 
   function pushSmoothedCompass(newDeg) {
     compassSamples.push(newDeg);
-    if (compassSamples.length > 10) compassSamples.shift();
+    if (compassSamples.length > 8) compassSamples.shift();
     let sinSum = 0;
     let cosSum = 0;
+    let w = 1;
     compassSamples.forEach((d) => {
       const r = (d * Math.PI) / 180;
-      sinSum += Math.sin(r);
-      cosSum += Math.cos(r);
+      sinSum += Math.sin(r) * w;
+      cosSum += Math.cos(r) * w;
+      w *= 1.25;
     });
     return normalizeAngle((Math.atan2(sinSum, cosSum) * 180) / Math.PI);
   }
@@ -840,7 +842,8 @@ function initAzimuteGeo() {
     }
     const clean = normalizeAngle(headingDeg);
     const diffFromLast = Math.abs(shortestAngleDiff(lastMapBearingApplied, clean));
-    if (!forceInstant && diffFromLast < 14) return;
+    const minBearingStep = isMovingCourseActive() ? 9 : 16;
+    if (!forceInstant && diffFromLast < minBearingStep) return;
 
     lastMapBearingApplied = clean;
     const camTgt = getTacState().cameraFocusTarget;
@@ -851,7 +854,7 @@ function initAzimuteGeo() {
     } else {
       const easeRot = {
         bearing: clean,
-        duration: 420,
+        duration: isMovingCourseActive() ? 320 : 420,
         essential: true,
         easing: (t) => 1 - Math.pow(1 - t, 3)
       };
@@ -866,29 +869,40 @@ function initAzimuteGeo() {
   }
 
   function isMovingCourseActive() {
-    const recentlyMoved = Date.now() - lastMoveTimestamp < 2500 && computedGpsCourse !== null;
-    const recentSpeed = Date.now() - lastGpsSpeedTimestamp < 4500;
+    const recentlyMoved = Date.now() - lastMoveTimestamp < 8000 && computedGpsCourse !== null;
+    const recentSpeed = Date.now() - lastGpsSpeedTimestamp < 6000;
     const hasSpeed =
       recentSpeed &&
-      lastSpeed >= 1.2 &&
-      (computedGpsCourse !== null || (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading)));
+      lastSpeed >= 1.15 &&
+      (computedGpsCourse !== null || (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading) && lastSpeed >= 3.2));
     return recentlyMoved || hasSpeed;
   }
 
   function getTargetHeading(preferCompassOnFoot) {
     const compassVal = normalizeAngle(rawCompassHeading + getNativeScreenAngle() + getActiveCalibrationOffset());
-    if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && hasCompassReading && lastSpeed < 2.8) {
+    const compassReliable = hasCompassReading && hasAbsoluteCompass;
+    if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && compassReliable && lastSpeed < 2.2) {
       return compassVal;
     }
     if (isMovingCourseActive()) {
-      if (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading) && lastSpeed >= 1.4) {
-        return normalizeAngle(lastGpsHeading);
-      }
       if (computedGpsCourse !== null) {
+        if (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading) && lastSpeed >= 3.2) {
+          const dChip = Math.abs(shortestAngleDiff(computedGpsCourse, lastGpsHeading));
+          if (dChip <= 65) {
+            return normalizeAngle(computedGpsCourse + shortestAngleDiff(computedGpsCourse, lastGpsHeading) * 0.3);
+          }
+        }
         return normalizeAngle(computedGpsCourse);
       }
+      if (typeof lastGpsHeading === "number" && !Number.isNaN(lastGpsHeading) && lastSpeed >= 3.2) {
+        return normalizeAngle(lastGpsHeading);
+      }
     }
-    return compassVal;
+    // Parado: so gira com bussola absoluta real; sem norte magnetico real, mantem rumo estavel sem girar/inverter
+    if (compassReliable) {
+      return compassVal;
+    }
+    return stableHeading;
   }
 
   let lastHeadingRenderMs = 0;
@@ -911,11 +925,11 @@ function initAzimuteGeo() {
     const moving = isMovingCourseActive();
     const target = getTargetHeading();
     const diff = shortestAngleDiff(stableHeading, target);
-    const deadzone = moving ? 3 : 4;
+    const deadzone = moving ? 3 : 6;
 
     if (forceSnap || Math.abs(diff) >= deadzone) {
       lastHeadingRenderMs = nowHeadingMs;
-      const factor = forceSnap ? 1 : moving ? 0.55 : 0.4;
+      const factor = forceSnap ? 1 : moving ? 0.48 : 0.28;
       stableHeading = normalizeAngle(stableHeading + diff * factor);
       if (headingUpMode) {
         applyMapHeadingUp(stableHeading, !!forceSnap);
@@ -1141,8 +1155,8 @@ function initAzimuteGeo() {
         const movingCruise = Boolean(isMovingMotion) && distKm <= 0.08;
         animUseLinearEasing = movingCruise;
         animPosDuration = movingCruise
-          ? Math.min(1250, Math.max(380, Math.round(lastFixIntervalMs * 1.06)))
-          : (distKm > 0.03 ? 650 : 480);
+          ? Math.min(760, Math.max(220, Math.round(lastFixIntervalMs * 0.88)))
+          : (distKm > 0.03 ? 460 : 320);
       }
     }
 
@@ -4444,6 +4458,7 @@ function initAzimuteGeo() {
 
     let incomingHeading = null;
     if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
       hasAbsoluteCompass = true;
       incomingHeading = normalizeAngle(e.webkitCompassHeading);
     } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
@@ -5269,48 +5284,50 @@ function initAzimuteGeo() {
       lastSpeed = suppressCourse ? 0 : speed;
       if (!suppressCourse) lastGpsSpeedTimestamp = Date.now();
     }
-    if (typeof heading === "number" && !Number.isNaN(heading) && !suppressCourse) {
+    if (typeof heading === "number" && !Number.isNaN(heading) && !suppressCourse && typeof lastSpeed === "number" && lastSpeed >= 3.2) {
       lastGpsHeading = heading;
+    } else if (suppressCourse || (typeof lastSpeed === "number" && lastSpeed < 1.2)) {
+      lastGpsHeading = null;
     }
 
     if (!suppressCourse && (!accuracy || accuracy <= 65)) {
-      if (!prevTrackPos) {
+      if (coords.courseMoving && typeof coords.courseBearingDeg === "number" && !Number.isNaN(coords.courseBearingDeg)) {
+        computedGpsCourse = normalizeAngle(coords.courseBearingDeg);
+        prevTrackPos = [latitude, longitude];
+        lastMoveTimestamp = Date.now();
+      } else if (!prevTrackPos) {
         prevTrackPos = [latitude, longitude];
       } else {
         const movedKm = calcDistanceKm(prevTrackPos[0], prevTrackPos[1], latitude, longitude);
-        if (movedKm >= 0.008) {
-          computedGpsCourse = calcBearingDeg(prevTrackPos[0], prevTrackPos[1], latitude, longitude);
+        if (movedKm >= 0.01) {
+          const candidateBrg = calcBearingDeg(prevTrackPos[0], prevTrackPos[1], latitude, longitude);
+          const flipDiff = computedGpsCourse !== null ? Math.abs(shortestAngleDiff(computedGpsCourse, candidateBrg)) : 0;
+          const isSuspiciousBacktrack = computedGpsCourse !== null && flipDiff >= 125 && movedKm < 0.018 && lastSpeed < 3.2;
+          if (!isSuspiciousBacktrack) {
+            computedGpsCourse = computedGpsCourse !== null
+              ? normalizeAngle(computedGpsCourse + shortestAngleDiff(computedGpsCourse, candidateBrg) * (flipDiff >= 35 ? 0.65 : 0.38))
+              : candidateBrg;
+            lastMoveTimestamp = Date.now();
+          }
           prevTrackPos = [latitude, longitude];
-          lastMoveTimestamp = Date.now();
         }
       }
     }
 
-    const isCruiseMotion = !suppressCourse && ((typeof lastSpeed === "number" && lastSpeed >= 1.2) || isMovingCourseActive());
+    const isCruiseMotion = !suppressCourse && ((typeof lastSpeed === "number" && lastSpeed >= 1.15) || isMovingCourseActive());
     setFluidMarkerTarget(latitude, longitude, isCruiseMotion);
 
     if (radarMap && isRadarHudVisible() && (isNavigationStarted || activeRouteDest)) {
       radarMap.easeTo({ center: [longitude, latitude], duration: animPosDuration, easing: (t) => t });
     }
 
-    const modeTag = isMovingCourseActive() ? "Rumo GPS" : "Bússola";
+    const modeTag = isMovingCourseActive() ? "Rumo GPS" : (hasAbsoluteCompass ? "Bússola" : "Estável");
     const srcLabel = fromMainEngine ? "GPS AZIMUTE" : `GPS ±${Math.round(accuracy || 0)}m`;
     if (statusEl) {
       statusEl.textContent = `${srcLabel} • ${modeTag}`;
     }
 
     refreshStabilizedHeading(false);
-    updateTurnByTurnProgress();
-    checkOffRouteAndRecalculate();
-    if (typeof window.azimuteOnOperatorMoved === "function") {
-      window.azimuteOnOperatorMoved(latitude, longitude, lastSpeed);
-    }
-
-    if (fromMainEngine || !accuracy || accuracy <= 150) {
-      fetchNearbyStreets(latitude, longitude, false);
-    } else {
-      recomputeQuadranteSectors(false);
-    }
 
     const camTarget = getTacState().cameraFocusTarget;
     if (firstGpsFix) {
@@ -5323,39 +5340,71 @@ function initAzimuteGeo() {
       const curB = map.getBearing ? map.getBearing() : 0;
       const camDistKm = curC ? calcDistanceKm(curC.lat, curC.lng, latitude, longitude) : 1;
       const camBearDiff = headingUpMode ? Math.abs(shortestAngleDiff(curB, stableHeading)) : 0;
-      if (!isNavigationStarted && isMobileGpu && camDistKm < 0.004 && camBearDiff < 3.5 && Date.now() >= centerZoomFloorUntil) {
-        return;
-      }
-      const camDur = animUseLinearEasing ? Math.min(1200, animPosDuration) : 480;
-      const camEase = animUseLinearEasing ? ((t) => t) : ((t) => 1 - Math.pow(1 - t, 2));
-      if (isNavigationStarted) {
-        const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
-        const navBearing = getActiveRouteBearing(latitude, longitude);
-        map.easeTo({
-          center: [longitude, latitude],
-          zoom: 17.5,
-          bearing: navBearing,
-          pitch: 60,
-          padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
-          duration: camDur,
-          essential: true,
-          easing: camEase
-        });
+      if (!isNavigationStarted && isMobileGpu && camDistKm < 0.003 && camBearDiff < 3.5 && Date.now() >= centerZoomFloorUntil) {
+        // Sem necessidade de mover camera para micro-variacao
       } else {
-        const easeOpts = {
-          center: [longitude, latitude],
-          duration: camDur,
-          essential: true,
-          easing: camEase
-        };
-        if (Date.now() < centerZoomFloorUntil) {
-          easeOpts.zoom = Math.max(map.getZoom(), centerZoomFloorVal);
+        const camDur = animUseLinearEasing ? Math.min(720, animPosDuration) : 360;
+        const camEase = animUseLinearEasing ? ((t) => t) : ((t) => 1 - Math.pow(1 - t, 2));
+        if (isNavigationStarted) {
+          const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
+          const navBearing = getActiveRouteBearing(latitude, longitude);
+          map.easeTo({
+            center: [longitude, latitude],
+            zoom: 17.5,
+            bearing: navBearing,
+            pitch: 60,
+            padding: { top: navPadTop, bottom: 20, left: 0, right: 0 },
+            duration: camDur,
+            essential: true,
+            easing: camEase
+          });
+        } else {
+          const easeOpts = {
+            center: [longitude, latitude],
+            duration: camDur,
+            essential: true,
+            easing: camEase
+          };
+          if (Date.now() < centerZoomFloorUntil) {
+            easeOpts.zoom = Math.max(map.getZoom(), centerZoomFloorVal);
+          }
+          if (headingUpMode && (hasAbsoluteCompass || isMovingCourseActive())) {
+            easeOpts.bearing = stableHeading;
+          }
+          map.easeTo(easeOpts, { azInternalRotate: true });
         }
-        if (headingUpMode && (hasCompassReading || isMovingCourseActive())) {
-          easeOpts.bearing = stableHeading;
-        }
-        map.easeTo(easeOpts, { azInternalRotate: true });
       }
+    }
+
+    // Desacopla tarefas pesadas (geocodificacao reversa, camadas vetoriais, rota, QTH) do frame do marcador
+    scheduleHeavyGpsSideEffects(latitude, longitude, lastSpeed, accuracy, fromMainEngine);
+  }
+
+  let heavyGpsPendingPayload = null;
+  let heavyGpsTimer = null;
+  function scheduleHeavyGpsSideEffects(lat, lng, spd, acc, fromMain) {
+    heavyGpsPendingPayload = { lat, lng, spd, acc, fromMain };
+    if (heavyGpsTimer) return;
+    const flush = () => {
+      heavyGpsTimer = null;
+      const p = heavyGpsPendingPayload;
+      heavyGpsPendingPayload = null;
+      if (!p) return;
+      try { updateTurnByTurnProgress(); } catch (_) {}
+      try { checkOffRouteAndRecalculate(); } catch (_) {}
+      if (typeof window.azimuteOnOperatorMoved === "function") {
+        try { window.azimuteOnOperatorMoved(p.lat, p.lng, p.spd); } catch (_) {}
+      }
+      if (p.fromMain || !p.acc || p.acc <= 150) {
+        try { fetchNearbyStreets(p.lat, p.lng, false); } catch (_) {}
+      } else {
+        try { recomputeQuadranteSectors(false); } catch (_) {}
+      }
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      heavyGpsTimer = window.requestIdleCallback(flush, { timeout: 220 });
+    } else {
+      heavyGpsTimer = setTimeout(flush, 16);
     }
   }
 
@@ -5401,7 +5450,7 @@ function initAzimuteGeo() {
           }, 5000);
         }
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
     );
   }
   startMainGeoWatch();

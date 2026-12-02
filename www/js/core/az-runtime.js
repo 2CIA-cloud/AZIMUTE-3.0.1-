@@ -278,7 +278,7 @@
           emit("gps:error", err || { message: "Geolocation watch error" });
           scheduleGpsRetry();
         },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
       );
       return true;
     } catch (err) {
@@ -314,7 +314,7 @@
         emit("gps:error", err);
         if (typeof onErr === "function") onErr(err);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 1500 }
     );
   }
 
@@ -338,11 +338,12 @@
 
   function onOrientationEvent(e, fromAbsoluteEvent) {
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (now - lastCompassTickMs < 50) return;
+    if (now - lastCompassTickMs < 40) return;
     if (!e) return;
 
     let rawHeading = null;
     if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
       hasAbsoluteCompass = true;
       rawHeading = normalizeDeg(e.webkitCompassHeading);
     } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {

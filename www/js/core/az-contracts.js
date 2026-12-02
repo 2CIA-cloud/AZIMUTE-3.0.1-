@@ -422,6 +422,7 @@
     let hasSmoothed = false;
     let smoothedBearing = null;
     let lastCardinalIdx = null;
+    let pendingReversalCount = 0;
     let state = {
       moving: false,
       bearingDeg: null,
@@ -441,6 +442,7 @@
       hasSmoothed = false;
       smoothedBearing = null;
       lastCardinalIdx = null;
+      pendingReversalCount = 0;
       state = { moving: false, bearingDeg: null, cardinal: "", cardinalAbbr: "", speedMps: 0, speedKmh: 0, lat: null, lng: null, ts: 0 };
     }
 
@@ -538,17 +540,24 @@
         return Object.assign({}, state);
       }
 
-      // Suavizacao circular adaptativa (firma em reta e acompanha rapido em curvas/cruzamentos)
+      // Suavizacao circular adaptativa (firma em reta, acompanha em curvas e bloqueia inversao falsa de 180 graus por ruido GNSS)
       const rad = (instBearing * Math.PI) / 180;
       if (!hasSmoothed || smoothedBearing === null) {
         sinVec = Math.sin(rad);
         cosVec = Math.cos(rad);
         hasSmoothed = true;
+        pendingReversalCount = 0;
       } else {
         const turnDelta = Math.abs(shortestAngleDiffDeg(instBearing, smoothedBearing));
-        const alpha = turnDelta >= 35 ? turnAlpha : steadyAlpha;
-        sinVec = (1 - alpha) * sinVec + alpha * Math.sin(rad);
-        cosVec = (1 - alpha) * cosVec + alpha * Math.cos(rad);
+        const isSuspiciousFlip = turnDelta >= 125 && speedMps < 3.5 && anchorDist < Math.max(16, acc * 0.85);
+        if (isSuspiciousFlip && pendingReversalCount < 1) {
+          pendingReversalCount += 1;
+        } else {
+          pendingReversalCount = 0;
+          const alpha = turnDelta >= 35 ? turnAlpha : steadyAlpha;
+          sinVec = (1 - alpha) * sinVec + alpha * Math.sin(rad);
+          cosVec = (1 - alpha) * cosVec + alpha * Math.cos(rad);
+        }
       }
       smoothedBearing = ((Math.atan2(sinVec, cosVec) * 180) / Math.PI + 360) % 360;
       const card = bearingToCardinal(smoothedBearing, lastCardinalIdx);

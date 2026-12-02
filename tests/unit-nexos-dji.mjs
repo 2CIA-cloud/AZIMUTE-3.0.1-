@@ -2539,7 +2539,7 @@ const batchSpecs = [
   { num: '41', name: '41º BPM', ciaCount: 3, cias: ['ciaBody-41-11', 'ciaBody-41-12', 'ciaBody-41-96tm'], minRows: 25, bairro: 'Teixeira Dias', expCia: '11ª Cia' },
   { num: '49', name: '49º BPM', ciaCount: 3, cias: ['ciaBody-49-14', 'ciaBody-49-15', 'ciaBody-49-228tm'], minRows: 20, bairro: 'Mantiqueira', expCia: '14ª Cia' }
 ];
-assert(swContent5.includes('azimute-app-shell-v7.40'), 'sw.js must bump cache to v7.40 for 1/41/49 BPM');
+assert(/azimute-app-shell-v7\.(4[0-9]|[5-9]\d)/.test(swContent5), 'sw.js must bump cache to v7.40+ for 1/41/49 BPM');
 for (const sp of batchSpecs) {
   const vf = `${sp.num}bpm-view.html`;
   const h = fs.readFileSync(path.join(wwwDir, 'data/views', vf), 'utf8');
@@ -2572,6 +2572,36 @@ for (const sp of batchSpecs) {
   assert(orch.intent === 'ui_nav' && (orch.confirmed || []).some(c => String(c).includes(`${sp.num}bpm`)), `NEXO must route "abrir ${sp.num} bpm"`);
 }
 
+// ==================== 18. WALKING ANTI-JITTER, NO-REVERSE & LIGHTWEIGHT MAP UPDATE ====================
+const kfWalk = sandbox.AzGpsFilter.createStationaryKalmanFilter({ minMoveM: 5.0, minSpeedKmh: 1.2, highAccGateM: 20.0 });
+const w0 = kfWalk.processFix({ lat: -19.92000, lon: -43.93800, accuracy: 12, speed: 1.2, ts: 1000 });
+assert.strictEqual(w0.moved, true);
+// Real walking step ~10m north (accuracy 12m) must converge swiftly without lag
+const w1 = kfWalk.processFix({ lat: -19.91991, lon: -43.93800, accuracy: 12, speed: 1.3, ts: 9000 });
+assert.strictEqual(w1.moved, true);
+assert(w1.lat > -19.91996, 'Walking Kalman must advance promptly on real step');
+// Lateral GNSS jitter (6m east with accuracy 20m at walking speed) must stay anchored
+const wJitter = kfWalk.processFix({ lat: w1.lat, lon: w1.lon + 0.000055, accuracy: 20, speed: 1.1, ts: 12000 });
+assert.strictEqual(wJitter.moved, false, 'Walking lateral GNSS noise inside accuracy margin must not zigzag');
+assert.strictEqual(wJitter.suppressCourse, true);
+// Single backtrack spike (~7m south while walking north) must NOT reverse marker
+const wBack = kfWalk.processFix({ lat: w1.lat - 0.000063, lon: w1.lon, accuracy: 12, speed: 1.3, ts: 15000 });
+assert.strictEqual(wBack.moved, false, 'Single GNSS backtrack spike must not make marker walk backwards');
+assert.strictEqual(wBack.suppressCourse, true);
+
+// CourseTracker must resist single 180-deg flip while walking north
+const ctWalk = sandbox.AzContracts.createCourseTracker({ minSpeedMps: 1.15, minStepDistM: 6.0 });
+ctWalk.update({ lat: -19.92000, lng: -43.93800, accuracy: 10, speed: 1.4, ts: 1000, moved: true });
+ctWalk.update({ lat: -19.91990, lng: -43.93800, accuracy: 10, speed: 1.4, ts: 8000, moved: true });
+const cNorth = ctWalk.update({ lat: -19.91980, lng: -43.93800, accuracy: 10, speed: 1.4, ts: 15000, moved: true });
+assert(cNorth.moving && (cNorth.bearingDeg <= 20 || cNorth.bearingDeg >= 340), 'CourseTracker must lock northward heading');
+const cFlipOnce = ctWalk.update({ lat: -19.91988, lng: -43.93800, accuracy: 14, speed: 1.3, ts: 20000, moved: true });
+assert(cFlipOnce.bearingDeg <= 25 || cFlipOnce.bearingDeg >= 335, 'Single short backtrack must not invert course 180 deg');
+
+const mapCoreSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/map-core.js'), 'utf8');
+assert(mapCoreSrc.includes('scheduleHeavyGpsSideEffects') && mapCoreSrc.includes('maximumAge: 1000'), 'map-core.js must decouple heavy GPS side effects and use short maximumAge');
+assert(swContent5.includes('azimute-app-shell-v7.41'), 'sw.js must bump cache to v7.41');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2603,5 +2633,6 @@ console.log(JSON.stringify({
   bpm34StandardizationUnit: 'PASS',
   bpm5StandardizationAndUiUnit: 'PASS',
   bpm1_41_49StandardizationUnit: 'PASS',
+  walkingAntiJitterAndNoReverseUnit: 'PASS',
   status: 'PASS'
 }, null, 2));
