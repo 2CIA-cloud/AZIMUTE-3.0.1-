@@ -30,7 +30,9 @@ import com.getcapacitor.annotation.PermissionCallback;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -573,8 +575,8 @@ public class AzimuteNativePlugin extends Plugin {
                 for (int hop = 0; hop < 4; hop++) {
                     HttpURLConnection conn = (HttpURLConnection) new URL(curUrl).openConnection();
                     conn.setInstanceFollowRedirects(false);
-                    conn.setConnectTimeout(2000);
-                    conn.setReadTimeout(2000);
+                    conn.setConnectTimeout(1500);
+                    conn.setReadTimeout(1500);
                     conn.setRequestMethod(hop == 0 ? "HEAD" : "GET");
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
                     int code = conn.getResponseCode();
@@ -582,38 +584,47 @@ public class AzimuteNativePlugin extends Plugin {
                         conn.disconnect();
                         conn = (HttpURLConnection) new URL(curUrl).openConnection();
                         conn.setInstanceFollowRedirects(false);
-                        conn.setConnectTimeout(2000);
-                        conn.setReadTimeout(2000);
+                        conn.setConnectTimeout(1500);
+                        conn.setReadTimeout(1500);
                         conn.setRequestMethod("GET");
                         conn.setRequestProperty("Range", "bytes=0-0");
                         code = conn.getResponseCode();
                     }
                     String loc = conn.getHeaderField("Location");
-                    String xfo = conn.getHeaderField("X-Frame-Options");
-                    String csp = conn.getHeaderField("Content-Security-Policy");
+                    Map<String, List<String>> hdrs = conn.getHeaderFields();
                     conn.disconnect();
 
-                    if (xfo != null) {
-                        String lx = xfo.trim().toLowerCase(Locale.US);
-                        if (lx.contains("deny") || lx.contains("sameorigin") || lx.contains("allow-from")) {
-                            blocked = true;
-                            reason = "x-frame-options:" + lx;
-                            break;
-                        }
-                    }
-                    if (csp != null) {
-                        String lc = csp.toLowerCase(Locale.US);
-                        int idx = lc.indexOf("frame-ancestors");
-                        if (idx >= 0) {
-                            int semi = lc.indexOf(';', idx);
-                            String dir = (semi > idx ? lc.substring(idx, semi) : lc.substring(idx)).trim();
-                            if (!dir.contains("*")) {
-                                blocked = true;
-                                reason = "csp-frame-ancestors";
-                                break;
+                    if (hdrs != null) {
+                        for (Map.Entry<String, List<String>> e : hdrs.entrySet()) {
+                            String hName = e.getKey();
+                            if (hName == null || e.getValue() == null) continue;
+                            String hn = hName.trim().toLowerCase(Locale.US);
+                            for (String hVal : e.getValue()) {
+                                if (hVal == null) continue;
+                                String hv = hVal.trim().toLowerCase(Locale.US);
+                                if ("x-frame-options".equals(hn)) {
+                                    if (hv.contains("deny") || hv.contains("sameorigin") || hv.contains("allow-from")) {
+                                        blocked = true;
+                                        reason = "x-frame-options:" + hv;
+                                        break;
+                                    }
+                                } else if ("content-security-policy".equals(hn)) {
+                                    int idx = hv.indexOf("frame-ancestors");
+                                    if (idx >= 0) {
+                                        int semi = hv.indexOf(';', idx);
+                                        String dir = (semi > idx ? hv.substring(idx, semi) : hv.substring(idx)).trim();
+                                        if (!dir.contains("*")) {
+                                            blocked = true;
+                                            reason = "csp-frame-ancestors";
+                                            break;
+                                        }
+                                    }
+                                }
                             }
+                            if (blocked) break;
                         }
                     }
+                    if (blocked) break;
                     if (code >= 300 && code < 400 && loc != null && !loc.isEmpty()) {
                         curUrl = new URL(new URL(curUrl), loc).toString();
                         continue;

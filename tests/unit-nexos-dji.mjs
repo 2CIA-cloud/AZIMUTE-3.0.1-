@@ -1673,6 +1673,58 @@ assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('https://api-sso.si
 assert.deepStrictEqual(sandbox.AzExternalViewer.listSavedRedirectSites(), ['portalbnmp.cnj.jus.br']);
 sandbox.AzExternalViewer.clearSitePref('portalbnmp.cnj.jus.br');
 assert.strictEqual(sandbox.AzExternalViewer.isAlwaysRedirect('portalbnmp.cnj.jus.br'), false);
+assert.strictEqual(sandbox.AzExternalViewer.isKnownFrameBlockedSite('www.consultaaparelhoimpedido.com.br'.replace(/^www\./, '')), true);
+assert.strictEqual(sandbox.AzExternalViewer.isKnownFrameBlockedSite('portalbnmp.cnj.jus.br'), true);
+
+// 24) Validador IMEI Luhn, Placa Mercosul/Antiga, Reconstrucao VIN 17c, Parser Civil/CNH e Certeza/Orientacao < 90%
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidLuhnImei('490154203237518'), true);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidLuhnImei('490154203237519'), false);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidCpf('52998224725'), true);
+assert.strictEqual(sandbox.AzPhotoNumbers.isValidCpf('11111111111'), false);
+
+const vinRec = sandbox.AzPhotoNumbers.reconstructVinCandidates('9BWZZZ377VT0O425I');
+assert(vinRec && vinRec.vin.length === 17 && vinRec.uncertainCount >= 2, 'VIN reconstruction must normalize O/I and flag uncertain chars');
+assert.strictEqual(vinRec.vin, '9BWZZZ377VT004251');
+
+const plM = sandbox.AzPhotoNumbers.normalizePlateCandidate('BR42E19');
+assert(plM && plM.plate === 'BRA2E19' && plM.format === 'MERCOSUL');
+const plA = sandbox.AzPhotoNumbers.normalizePlateCandidate('ABC1234');
+assert(plA && plA.plate === 'ABC-1234' && plA.format === 'ANTIGA');
+
+const parsedDocCards = sandbox.AzPhotoNumbers.parseOperationalDocument([
+  'NOME: CARLOS ALMEIDA',
+  'FILIACAO: JOSE ALMEIDA',
+  'RG: 12345678',
+  'CPF: 529.982.247-25',
+  'REGISTRO: 01234567890',
+  'CATEGORIA: AB',
+  'VALIDADE: 15/10/2030',
+  'NASCIMENTO: 02/03/1990',
+  'PLACA BRA2E19',
+  'IMEI 490154203237518',
+  'CHASSI 9BWZZZ377VT0O425I'
+], [], []);
+const cardTypes = new Set(parsedDocCards.map(c => c.type));
+assert(['nome', 'filiacao', 'rg', 'cpf', 'cnh_reg', 'cnh_cat', 'cnh_val', 'nasc', 'placa', 'imei', 'chassi'].every(t => cardTypes.has(t)), 'Expected full structured civil/CNH/plate/IMEI/VIN extraction: ' + JSON.stringify(parsedDocCards));
+
+// Qualidade de imagem baixa certeza (< 90%) aciona orientacoes contextuais ("Ilumine melhor", "Foque", "Remova o documento do plástico", "Limpe a superfície")
+const darkGray = new Uint8Array(120 * 80).fill(28);
+const darkQ = sandbox.AzPhotoNumbers.analyzeImageQuality(darkGray, 120, 80, 0.35);
+assert(darkQ.certaintyPct < 90 && darkQ.hints.includes('Ilumine melhor') && darkQ.hints.includes('Foque'), 'Expected dark/blur image <90% with Ilumine melhor and Foque: ' + JSON.stringify(darkQ));
+
+const glareGray = new Uint8Array(120 * 80).fill(80);
+for (let y = 10; y < 40; y++) {
+  for (let x = 20; x < 70; x++) glareGray[y * 120 + x] = 250;
+}
+const glareQ = sandbox.AzPhotoNumbers.analyzeImageQuality(glareGray, 120, 80, 0.45);
+assert(glareQ.certaintyPct < 90 && glareQ.hints.includes('Remova o documento do plástico'), 'Expected glare blob to trigger plastic reflection hint: ' + JSON.stringify(glareQ));
+
+const clutterGray = new Uint8Array(120 * 80).fill(180);
+for (let y = 10; y < 70; y += 3) {
+  for (let x = 10; x < 110; x += 3) clutterGray[y * 120 + x] = (x + y) % 2 === 0 ? 140 : 220;
+}
+const clutterQ = sandbox.AzPhotoNumbers.analyzeImageQuality(clutterGray, 120, 80, 0.4);
+assert(clutterQ.certaintyPct < 90 && clutterQ.hints.includes('Limpe a superfície'), 'Expected noisy speckle image to trigger Limpe a superficie: ' + JSON.stringify(clutterQ));
 
 // Sintetiza bitmap RGBA de digitos 5x7 em escala 4x ("358912047651238") e valida extracao offline pura
 const TEST_BITMAPS = {

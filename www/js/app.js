@@ -3431,7 +3431,7 @@
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
             if (viewId !== 'gps') {
-                document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting');
+                document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting', 'az-gps-scrolled-down');
                 const expBtn = document.getElementById('azExpandMapScreenBtn');
                 if (expBtn) {
                     if (typeof window.azSyncExpandMapButtonUi === 'function') window.azSyncExpandMapButtonUi(expBtn, false);

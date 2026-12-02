@@ -9429,22 +9429,45 @@
     showToast("Desconectado da sala de equipe. Seus dados locais foram preservados.");
   });
 
-  // ================= ROLAGEM LATERAL NA GEOLOCALIZAÇÃO =================
+  // ================= ROLAGEM DISCRETA NA GEOLOCALIZAÇÃO (DESCER / SUBIR) =================
   let azGeoScrolledDown = false;
+  function syncGeoScrollUi() {
+    const isMap = isMapTabVisible() && !document.body.classList.contains("az-map-expanded");
+    const scrolled = isMap && (window.scrollY || window.pageYOffset || 0) > 60;
+    azGeoScrolledDown = scrolled;
+    document.body.classList.toggle("az-gps-scrolled-down", scrolled);
+    const svg = document.getElementById("azMapScrollDownSvg");
+    const sBtn = document.getElementById("azMapScrollDownBtn");
+    if (svg) {
+      svg.innerHTML = scrolled ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>';
+    }
+    if (sBtn) {
+      sBtn.title = scrolled ? "Voltar ao Mapa" : "Rolar para Tela Bloqueada e painéis abaixo do mapa";
+      sBtn.setAttribute("aria-label", sBtn.title);
+    }
+  }
+  window.addEventListener("scroll", syncGeoScrollUi, { passive: true });
+
   window.toggleAzGeoQuickScroll = function () {
     const icon = document.getElementById("azGeoQuickScrollIcon");
     const lbl = document.getElementById("azGeoQuickScrollLbl");
-    if (!azGeoScrolledDown) {
-      const target = document.getElementById("localWeatherSummaryCard") || document.getElementById("azimuteLiveGpsHud");
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!azGeoScrolledDown && (window.scrollY || 0) <= 60) {
+      const target = document.getElementById("azOpenLockQthDialogBtn") || document.getElementById("azimuteLiveGpsHud") || document.getElementById("localWeatherSummaryCard");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
       azGeoScrolledDown = true;
+      document.body.classList.add("az-gps-scrolled-down");
       if (icon) icon.setAttribute("data-lucide", "chevrons-up");
       if (lbl) lbl.textContent = "Subir";
     } else {
       window.scrollTo({ top: 0, behavior: "smooth" });
       azGeoScrolledDown = false;
+      document.body.classList.remove("az-gps-scrolled-down");
       if (icon) icon.setAttribute("data-lucide", "chevrons-down");
       if (lbl) lbl.textContent = "Descer";
+    }
+    const svg = document.getElementById("azMapScrollDownSvg");
+    if (svg) {
+      svg.innerHTML = azGeoScrolledDown ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>';
     }
     if (typeof lucide !== "undefined") lucide.createIcons();
   };
@@ -9465,6 +9488,8 @@
     document.body.classList.toggle("az-map-fullscreen", expanded || isMapTabVisible());
     syncExpandMapButtonUi(this, expanded);
     if (expanded) {
+      document.body.classList.remove("az-gps-scrolled-down");
+      if ((window.scrollY || 0) > 0) window.scrollTo(0, 0);
       const geoBody = document.getElementById("azGeoDrawerBody");
       const geoBtn = document.getElementById("azGeoDrawerToggle");
       const geoArr = document.getElementById("azGeoDrawerArrow");

@@ -271,8 +271,8 @@ function initAzimuteGeo() {
     collectResourceTiming: false,
     renderWorldCopies: false,
     cancelPendingTileRequestsWhileZooming: false,
-    maxTileCacheSize: isNativeApk ? 520 : (isMobileGpu ? 520 : 720),
-    maxTileCacheZoomLevels: 6,
+    maxTileCacheSize: isNativeApk ? 680 : (isMobileGpu ? 680 : 960),
+    maxTileCacheZoomLevels: 7,
     preserveDrawingBuffer: false,
     trackResize: true,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
@@ -322,7 +322,7 @@ function initAzimuteGeo() {
         map.setStyle({
           version: 8,
           sources: {},
-          layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#16181D" } }]
+          layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
         });
       } catch (_) {}
     }
@@ -421,7 +421,7 @@ function initAzimuteGeo() {
     if (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps") return;
     if (!isStyleReady(map)) return;
     const now = Date.now();
-    if (now - _azLastPrefetchMs < 1600) return;
+    if (now - _azLastPrefetchMs < 900) return;
     const tpls = getActiveVectorTileTemplates();
     if (!tpls.length) return;
     _azLastPrefetchMs = now;
@@ -429,21 +429,25 @@ function initAzimuteGeo() {
     const z = Math.min(15, Math.max(12, Math.floor(map.getZoom())));
     const brgDeg = Number.isFinite(map.getBearing()) ? map.getBearing() : stableHeading;
     const brgRad = ((brgDeg || 0) * Math.PI) / 180;
-    const stepMeters = (map.getPitch() >= 20 || lastSpeed >= 4) ? 580 : 340;
-    const dLat = (Math.cos(brgRad) * stepMeters) / 111320;
-    const dLng = (Math.sin(brgRad) * stepMeters) / (111320 * Math.max(0.25, Math.cos((c.lat * Math.PI) / 180)));
-    const ahead = latLngToSlippy(c.lat + dLat, c.lng + dLng, z);
-    const candidates = [
-      ahead,
-      { x: ahead.x + (Math.sin(brgRad) >= 0 ? 1 : -1), y: ahead.y, z },
-      { x: Math.floor(ahead.x / 2), y: Math.floor(ahead.y / 2), z: Math.max(10, z - 1) }
-    ];
+    const stepMeters = (map.getPitch() >= 20 || lastSpeed >= 4) ? 580 : 360;
+    const cosLat = Math.max(0.25, Math.cos((c.lat * Math.PI) / 180));
+    const projTile = function (distM, angleRad, zoomLvl) {
+      const dLat = (Math.cos(angleRad) * distM) / 111320;
+      const dLng = (Math.sin(angleRad) * distM) / (111320 * cosLat);
+      return latLngToSlippy(c.lat + dLat, c.lng + dLng, zoomLvl);
+    };
+    const ahead = projTile(stepMeters, brgRad, z);
+    const farAhead = projTile(stepMeters * 1.8, brgRad, z);
+    const flankL = projTile(stepMeters * 1.15, brgRad - 0.45, z);
+    const flankR = projTile(stepMeters * 1.15, brgRad + 0.45, z);
+    const parentTile = { x: Math.floor(ahead.x / 2), y: Math.floor(ahead.y / 2), z: Math.max(10, z - 1) };
+    const candidates = [ahead, farAhead, flankL, flankR, parentTile];
     let queued = 0;
-    for (let i = 0; i < candidates.length && queued < 3; i++) {
+    for (let i = 0; i < candidates.length && queued < 5; i++) {
       const tk = candidates[i];
       const key = `${tk.z}/${tk.x}/${tk.y}`;
       if (_azPrefetchedTiles.has(key)) continue;
-      if (_azPrefetchedTiles.size > 420) _azPrefetchedTiles.clear();
+      if (_azPrefetchedTiles.size > 560) _azPrefetchedTiles.clear();
       _azPrefetchedTiles.add(key);
       const url = tpls[0].replace("{z}", tk.z).replace("{x}", tk.x).replace("{y}", tk.y);
       if (!/^https?:\/\//i.test(url) || /127\.0\.0\.1|localhost/i.test(url)) continue;
@@ -453,8 +457,15 @@ function initAzimuteGeo() {
   }
   function scheduleForwardTilePrefetch() {
     if (_azPrefetchTimer) clearTimeout(_azPrefetchTimer);
-    _azPrefetchTimer = setTimeout(prefetchForwardTiles, 240);
+    const exec = function () {
+      if (typeof requestIdleCallback === "function") {
+        try { requestIdleCallback(prefetchForwardTiles, { timeout: 350 }); return; } catch (_) {}
+      }
+      prefetchForwardTiles();
+    };
+    _azPrefetchTimer = setTimeout(exec, 180);
   }
+  map.on("move", scheduleForwardTilePrefetch);
   map.on("moveend", scheduleForwardTilePrefetch);
   map.on("idle", scheduleForwardTilePrefetch);
 

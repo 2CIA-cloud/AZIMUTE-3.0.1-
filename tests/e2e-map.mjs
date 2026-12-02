@@ -1468,30 +1468,48 @@ try {
     await new Promise(r => setTimeout(r, 80));
     const navRestoredAfterCollapseOk = getComputedStyle(document.getElementById('mobileBottomNav')).display !== 'none';
 
-    // Test safe local routes without triggering unresolvable DNS/XFO console errors in iframe:
-    // Use same-origin /test-viewer/embed-ok.html, /test-viewer/xfo-deny.html (pre-probed by HEAD before iframe src), and domain isolation via forceRedirectNotice / local routes
+    // Draggable + Minimizable + Maximizable web viewer & per-site blocked redirect notice (IMEI / BNMP) & Operational Photo OCR + History
     window.__azExtOpenLog = [];
     window.__azNativeWindowOpen = (u) => { window.__azExtOpenLog.push(u); return null; };
-    await window.AzExternalViewer?.openUrl?.('/test-viewer/embed-ok.html', { title: 'TESTE INTERNO' });
+    await window.AzExternalViewer?.openUrl?.('/test-viewer/embed-ok.html', { title: 'REDS TESTE' });
     await new Promise(r => setTimeout(r, 100));
     const viewerModal = document.getElementById('azInternalWebViewerModal');
-    const viewerOpenedOk = Boolean(viewerModal && viewerModal.style.display === 'flex');
+    const viewerCard = document.getElementById('azWebViewerCard');
+    const viewerOpenedOk = Boolean(viewerModal && viewerModal.style.display === 'block' && getComputedStyle(viewerModal).pointerEvents === 'none');
+    const beforeDragR = viewerCard?.getBoundingClientRect();
+    const headEl = document.getElementById('azWebViewerHead');
+    if (headEl && beforeDragR) {
+      headEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 30, clientY: beforeDragR.top + 15, pointerId: 1 }));
+      headEl.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 55, clientY: beforeDragR.top + 42, pointerId: 1 }));
+      headEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 }));
+    }
+    const afterDragR = viewerCard?.getBoundingClientRect();
+    const viewerMovedOk = Boolean(beforeDragR && afterDragR && (Math.abs(afterDragR.left - beforeDragR.left) >= 10 || Math.abs(afterDragR.top - beforeDragR.top) >= 10));
+
+    document.getElementById('azWebViewerMinBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const minCardH = viewerCard?.getBoundingClientRect()?.height || 999;
+    const viewerMinimizedOk = Boolean(viewerModal?.classList.contains('is-minimized') && minCardH <= 72);
+    document.getElementById('azWebViewerMinBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+
     document.getElementById('azWebViewerMaxBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
-    const viewerMaxRect = document.getElementById('azWebViewerCard')?.getBoundingClientRect();
+    const viewerMaxRect = viewerCard?.getBoundingClientRect();
     const viewerMaximizedOk = Boolean(
       viewerModal?.classList.contains('is-maximized') &&
       viewerMaxRect && viewerMaxRect.width >= window.innerWidth - 4 && viewerMaxRect.height >= window.innerHeight - 4
     );
     document.getElementById('azWebViewerCloseBtn')?.click();
 
-    await window.AzExternalViewer?.openUrl?.('/test-viewer/xfo-deny.html', { title: 'PORTAL BLOQUEADO' });
-    await new Promise(r => setTimeout(r, 120));
+    await window.AzExternalViewer?.openUrl?.('https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624', { title: 'CONSULTAR IMEI' });
+    await new Promise(r => setTimeout(r, 80));
     const redirectModal = document.getElementById('azRedirectNoticeModal');
     const redirectNoticeOk = Boolean(
       redirectModal && redirectModal.style.display === 'flex' &&
       (redirectModal.textContent || '').includes('Você será redirecionado') &&
-      (redirectModal.textContent || '').includes('Sempre redirecionar')
+      (redirectModal.textContent || '').includes('Sempre redirecionar') &&
+      document.getElementById('azInternalWebViewerModal')?.style.display !== 'block'
     );
     document.getElementById('azRedirectCancelBtn')?.click();
 
@@ -1502,7 +1520,6 @@ try {
     document.getElementById('azRedirectConfirmBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
     const rA2 = await window.AzExternalViewer?.openUrl?.('https://www.site-a.aztest/outra', { title: 'SITE A2' });
-    // Test second domain opens notice without skipping or triggering network DNS lookup
     const rB = await window.AzExternalViewer?.openUrl?.('https://site-b.aztest/bnmp', { title: 'SITE B', forceRedirectNotice: true });
     const siteIsolationOk = Boolean(
       window.__azExtOpenLog.length === 2 &&
@@ -1513,13 +1530,30 @@ try {
     window.AzExternalViewer?.closeRedirectPrompt?.();
     window.AzExternalViewer?.clearSitePref?.('site-a.aztest');
 
-    // Photo -> Copyable Numbers (in Funções + real synthetic canvas PNG extraction + Copy)
+    // Operational Photo OCR + Certainty % + Dynamic Hints (<90%) + VIN/CNH/Obs/History with Geo QTH
     window.showView('atalhos');
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('atalhos');
     await new Promise(r => setTimeout(r, 50));
     const photoBtn = document.getElementById('azFuncoesPhotoNumbersBtn');
     photoBtn?.click();
     await new Promise(r => setTimeout(r, 40));
+
+    // Dark low-contrast canvas triggers certainty < 90% and guidance pills
+    const dimCanvas = document.createElement('canvas');
+    dimCanvas.width = 240; dimCanvas.height = 90;
+    const dCtx = dimCanvas.getContext('2d');
+    dCtx.fillStyle = '#181818';
+    dCtx.fillRect(0, 0, 240, 90);
+    dCtx.fillStyle = '#2A2A2A';
+    dCtx.font = '600 18px sans-serif';
+    dCtx.fillText('12345', 30, 50);
+    const dimBlob = await new Promise(res => dimCanvas.toBlob(res, 'image/png'));
+    await window.AzPhotoNumbers?.processFile?.(new File([dimBlob], 'dim.png', { type: 'image/png' }));
+    const dimCertText = document.getElementById('azPhotoNumCertBadge')?.textContent || '';
+    const dimHintsText = document.getElementById('azPhotoNumHintsBox')?.textContent || '';
+    const dimHintsOk = /CERTEZA \\d+%/.test(dimCertText) && Number((dimCertText.match(/\\d+/) || [100])[0]) < 90 && dimHintsText.includes('Ilumine melhor');
+
+    // Clear crisp canvas extraction + structured reparse + Save History
     const pCanvas = document.createElement('canvas');
     pCanvas.width = 560; pCanvas.height = 140;
     const pCtx = pCanvas.getContext('2d');
@@ -1531,26 +1565,52 @@ try {
     pCtx.fillText('TEL 31998765432', 24, 108);
     const pngBlob = await new Promise(res => pCanvas.toBlob(res, 'image/png'));
     const extractedList = await window.AzPhotoNumbers?.processFile?.(new File([pngBlob], 'imei.png', { type: 'image/png' }));
+
+    const rawBox = document.getElementById('azPhotoNumRawTextEdit');
+    if (rawBox) {
+      rawBox.value = 'NOME: OPERADOR ALFA\\nCPF: 52998224725\\nPLACA: BRA2E19\\nCHASSI: 9BWZZZ377VT0O425I\\nIMEI: 358912047651238';
+      document.getElementById('azPhotoNumReparseBtn')?.click();
+    }
     const copyBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-photo-num-copy-btn'));
     const copyBtnH = copyBtns[0] ? Math.round(copyBtns[0].getBoundingClientRect().height) : 0;
     if (copyBtns[0]) copyBtns[0].click();
+
+    const obsInp = document.getElementById('azPhotoNumObsInput');
+    if (obsInp) obsInp.value = 'Abordagem setor norte viatura PMMG';
+    document.getElementById('azPhotoNumSaveBtn')?.click();
+    document.getElementById('azPhotoNumTabHist')?.click();
+    let histTxt = '';
+    for (let _hi = 0; _hi < 15; _hi++) {
+      await new Promise(r => setTimeout(r, 40));
+      histTxt = document.getElementById('azPhotoNumHistoryList')?.textContent || '';
+      if (histTxt.includes('Abordagem setor norte viatura PMMG') && histTxt.includes('9BWZZZ377VT004251')) break;
+    }
+    const historySavedOk = histTxt.includes('Abordagem setor norte viatura PMMG') && histTxt.includes('9BWZZZ377VT004251');
+    const histList = await window.AzPhotoNumbers?.loadOcrHistory?.();
+    if (Array.isArray(histList) && histList[0]?.id) await window.AzPhotoNumbers?.deleteHistoryRecord?.(histList[0].id);
     window.AzPhotoNumbers?.closeModal?.();
+
     const photoNumbersDiag = {
       photoBtn: Boolean(photoBtn),
       viewerOpenedOk,
+      viewerMovedOk,
+      viewerMinimizedOk,
       viewerMaximizedOk,
       redirectNoticeOk,
       siteIsolationOk,
+      dimHintsOk,
       extractedDigits: Array.isArray(extractedList) ? extractedList.map(x => x.digits) : [],
       copyBtnH,
+      historySavedOk,
       navRestoredAfterCollapseOk
     };
     const photoNumbersOk = Boolean(
       photoBtn &&
-      viewerOpenedOk && viewerMaximizedOk && redirectNoticeOk && siteIsolationOk &&
+      viewerOpenedOk && viewerMovedOk && viewerMinimizedOk && viewerMaximizedOk &&
+      redirectNoticeOk && siteIsolationOk && dimHintsOk &&
       Array.isArray(extractedList) &&
       extractedList.some(x => x.digits === '358912047651238') &&
-      copyBtnH >= 44 &&
+      copyBtnH >= 44 && historySavedOk &&
       navRestoredAfterCollapseOk
     );
 
@@ -1622,28 +1682,44 @@ try {
     const nexoInpW = document.getElementById('nexoCentralPromptInput')?.getBoundingClientRect()?.width || 0;
     const unitsAndNexoOk = rpmAcessarRange === 1 && sk1Title.includes('1º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
 
-    // Verify Map ORBE modal button & zero bottom control overlap
+    // Verify ORBE button removed from map, '+' config button replaces gear, Scroll-down button works cleanly & zero bottom control overlap
     window.showView('gps');
     await new Promise(r => setTimeout(r, 120));
-    document.getElementById('azHudOrbeBtn')?.click();
-    await new Promise(r => setTimeout(r, 40));
-    const orbeOpenOk = Boolean(document.getElementById('azOrbeHudModal')?.classList.contains('is-open'));
-    document.getElementById('azOrbeModalCloseBtn')?.click();
+    const orbeRemovedFromMapOk = Boolean(!document.getElementById('azHudOrbeBtn') && !document.getElementById('azMapQuickOrbeBtn'));
+    const cfgBtnEl = document.getElementById('azGeoCfgToggleBtn');
+    const cfgPlusBtnOk = Boolean(cfgBtnEl && (cfgBtnEl.textContent || '').includes('+') && !(cfgBtnEl.innerHTML || '').includes('19.4 15'));
     const drawerBtnR = document.getElementById('azGeoDrawerToggle')?.getBoundingClientRect();
+    const scrollBtnR = document.getElementById('azMapScrollDownBtn')?.getBoundingClientRect();
     const orbBtnR = (document.getElementById('azNexoOrbBtn') || document.getElementById('azNexoCopilotWidget'))?.getBoundingClientRect();
     const centerFabR = document.getElementById('azGeoCenterFab')?.getBoundingClientRect();
     const rectsDisjoint = (a, b) => !a || !b || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
     const toBox = (r) => r ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } : null;
+
+    // Test discrete scroll-down button reaches below-the-fold Lockscreen controls cleanly and restores back to top
+    window.scrollTo(0, 0);
+    await new Promise(r => setTimeout(r, 40));
+    document.getElementById('azMapScrollDownBtn')?.click();
+    await new Promise(r => setTimeout(r, 450));
+    const scrollDownMovedOk = (window.scrollY || 0) > 80 && document.body.classList.contains('az-gps-scrolled-down');
+    document.getElementById('azMapScrollDownBtn')?.click();
+    await new Promise(r => setTimeout(r, 450));
+    window.scrollTo(0, 0);
     const mapHudNoOverlapDiag = {
-      orbeOpenOk,
+      orbeRemovedFromMapOk,
+      cfgPlusBtnOk,
+      scrollDownMovedOk,
       drawerBtnR: toBox(drawerBtnR),
+      scrollBtnR: toBox(scrollBtnR),
       orbBtnR: toBox(orbBtnR),
       centerFabR: toBox(centerFabR),
       d_o: rectsDisjoint(drawerBtnR, orbBtnR),
       d_c: rectsDisjoint(drawerBtnR, centerFabR),
-      o_c: rectsDisjoint(orbBtnR, centerFabR)
+      o_c: rectsDisjoint(orbBtnR, centerFabR),
+      d_s: rectsDisjoint(drawerBtnR, scrollBtnR),
+      s_c: rectsDisjoint(scrollBtnR, centerFabR),
+      s_o: rectsDisjoint(scrollBtnR, orbBtnR)
     };
-    const mapHudNoOverlapOk = orbeOpenOk && mapHudNoOverlapDiag.d_o && mapHudNoOverlapDiag.d_c && mapHudNoOverlapDiag.o_c;
+    const mapHudNoOverlapOk = orbeRemovedFromMapOk && cfgPlusBtnOk && scrollDownMovedOk && mapHudNoOverlapDiag.d_o && mapHudNoOverlapDiag.d_c && mapHudNoOverlapDiag.o_c && mapHudNoOverlapDiag.d_s && mapHudNoOverlapDiag.s_c && mapHudNoOverlapDiag.s_o;
     const allViewIds = ['home','gps','unidades','regioes','saude','operacional','legislacao','drones','radio','deslocamento','nexo','estadios','configuracoes'];
     const viewSweepAnomalies = [];
     for (const vid of allViewIds) {

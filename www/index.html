@@ -377,16 +377,8 @@
           <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
         </button>
         <button type="button" class="az-hud-glass-btn" id="azGeoPlusFiltersBtn" aria-label="Filtros de Camadas" title="Filtros do Mapa" style="font-size:18px;font-weight:900;color:#C5A869 !important;">+</button>
-        <button type="button" class="az-hud-glass-btn" id="azHudOrbeBtn" aria-label="Abrir ORBE 360" title="ORBE 360° • Altimetria e Vias" style="font-size:10px;font-weight:900;color:#C5A869 !important;">ORBE</button>
       </div>
-      <div id="azOrbeHudModal" class="az-orbe-hud-modal" role="dialog" aria-label="ORBE 360 Graus">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid #28271F;">
-          <span style="font-size:10.5px;font-weight:900;color:#C5A869;letter-spacing:0.5px;">ORBE 360° • PERCEPÇÃO DE SETOR</span>
-          <button type="button" id="azOrbeModalCloseBtn" aria-label="Fechar ORBE" class="az-k9-mini-btn" style="min-width:44px;min-height:44px;">✕</button>
-        </div>
-        <div id="azOrbeHudSlot"></div>
-      </div>
-      <button type="button" id="azGeoLockBadge" class="az-geo-lock-badge" title="Travar rumo do mapa e do Orbe ao manusear o celular">
+      <button type="button" id="azGeoLockBadge" class="az-geo-lock-badge" title="Travar rumo do mapa ao manusear o celular">
         <span>RUMO LIVRE</span>
       </button>
       <button type="button" id="azGeoNorthBadge" class="az-geo-compass-badge" title="Alinhar Norte para cima">N</button>
@@ -497,10 +489,12 @@
     <span>FERRAMENTAS</span>
     <span id="azGeoDrawerArrow">ABRIR +</span>
   </button>
+  <button type="button" id="azMapScrollDownBtn" aria-label="Descer para controles abaixo do mapa" title="Rolar para Tela Bloqueada e painéis" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
+    <svg id="azMapScrollDownSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+  </button>
 
   <div id="azGeoDrawerBody" class="az-geo-drawer-body">
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-      <button type="button" id="azMapQuickOrbeBtn" onclick="window.azOpenOrbeModal && window.azOpenOrbeModal(true)" class="az-geo-btn subtle" style="flex:1;min-height:44px;border-color:#C5A869;color:#C5A869;">ORBE 360°</button>
       <button type="button" id="azMapQuickLockQthBtn" onclick="window.azOpenLockScreenQthConfig && window.azOpenLockScreenQthConfig()" class="az-geo-btn subtle" style="flex:1;min-height:44px;border-color:#4ADE80;color:#4ADE80;">Tela Bloqueada</button>
     </div>
     <div id="azExternalRadioWrap" class="mb-2">
@@ -567,11 +561,8 @@
     <div class="az-geo-actions">
       <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
       <button type="button" id="azGeoMunToggleBtn" class="az-geo-btn subtle">Municípios</button>
-      <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Calibrar Bússola / ORBE" title="Calibrar Bússola / ORBE" style="padding:0 10px;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
+      <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Mais ajustes do mapa" title="Ajustes do mapa" style="padding:0 10px;background:#0D0D0D;border-color:#C5A869;color:#C5A869;">
+        <span aria-hidden="true" style="font-size:17px;font-weight:900;line-height:1;color:#C5A869;">+</span>
       </button>
     </div>
 

@@ -1,16 +1,20 @@
-/* AZIMUTE — Extrator Offline de Números Copiáveis por Foto (IMEI, CPF, Serial, Telefone, Placa/Chassi) */
+/* AZIMUTE — Leitor Operacional por Foto Offline (Documentos, Placa, IMEI Luhn, Chassi VIN, Certeza % e Histórico Geo) */
 (function initAzPhotoNumbersExtractor(global) {
   "use strict";
 
   const doc = global.document;
   const TEMPLATE_W = 16;
   const TEMPLATE_H = 24;
+  const HISTORY_ID = "az_photo_ocr_history_v1";
+  const MAX_HISTORY_ITEMS = 40;
+
   let cachedTemplates = null;
   let activeObjectUrl = null;
-  let lastExtractedItems = [];
+  let liveStream = null;
+  let liveLoopTimer = null;
+  let lastExtractedState = null;
 
-  // Fallback compact bitmap 5x7 para ambientes headless/Node sem canvas DOM
-  const MINI_5X7_DIGITS = {
+  const MINI_5X7 = {
     "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
     "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
     "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
@@ -20,44 +24,52 @@
     "6": ["00110", "01000", "10000", "11110", "10001", "10001", "01110"],
     "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
     "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"]
+    "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+    "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
+    "D": ["11100", "10010", "10001", "10001", "10001", "10010", "11100"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    "G": ["01110", "10001", "10000", "10111", "10001", "10001", "01111"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "I": ["01110", "00100", "00100", "00100", "00100", "00100", "01110"],
+    "J": ["00111", "00010", "00010", "00010", "10010", "10010", "01100"],
+    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    "L": ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+    "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+    "Q": ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "V": ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+    "W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
+    "X": ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"]
   };
 
   function computeGlyphFeatures(bin) {
     const w = TEMPLATE_W;
     const h = TEMPLATE_H;
     let total = 0;
-    let topHalf = 0;
-    let botHalf = 0;
-    let topRow = 0;
-    let midRow = 0;
-    let botRow = 0;
-    let leftCol = 0;
-    let rightCol = 0;
-    const zones = new Float32Array(12); // 3x4 grid
-
+    const zones = new Float32Array(12);
     for (let y = 0; y < h; y++) {
       const zy = Math.min(3, Math.floor((y * 4) / h));
       for (let x = 0; x < w; x++) {
-        const v = bin[y * w + x];
-        if (!v) continue;
+        if (!bin[y * w + x]) continue;
         total++;
-        if (y < h / 2) topHalf++;
-        else botHalf++;
-        if (y < 4) topRow++;
-        if (y >= 9 && y <= 14) midRow++;
-        if (y >= h - 4) botRow++;
-        if (x < 4) leftCol++;
-        if (x >= w - 4) rightCol++;
         const zx = Math.min(2, Math.floor((x * 3) / w));
         zones[zy * 3 + zx] += 1;
       }
     }
-
     const zoneArea = (w / 3) * (h / 4);
     for (let i = 0; i < 12; i++) zones[i] = zones[i] / zoneArea;
 
-    // Contagem exata de buracos internos fechados via BFS no grid 18x26 com borda branca
     const pw = w + 2;
     const ph = h + 2;
     const vis = new Uint8Array(pw * ph);
@@ -82,8 +94,8 @@
           const nx = np % pw;
           const ny = Math.floor(np / pw);
           if (Math.abs(nx - cx) + Math.abs(ny - cy) !== 1) continue;
-          const isForeground = nx > 0 && nx < pw - 1 && ny > 0 && ny < ph - 1 && bin[(ny - 1) * w + (nx - 1)] === 1;
-          if (!isForeground) {
+          const fg = nx > 0 && nx < pw - 1 && ny > 0 && ny < ph - 1 && bin[(ny - 1) * w + (nx - 1)] === 1;
+          if (!fg) {
             vis[np] = 1;
             q[tail++] = np;
           }
@@ -92,15 +104,14 @@
       return { cnt: cnt, avgY: cnt > 0 ? sumY / cnt / h : 0.5 };
     };
 
-    flood(0, 0); // Preenche fundo externo conectado às bordas
-
+    flood(0, 0);
     const holes = [];
     for (let y = 1; y < ph - 1; y++) {
       for (let x = 1; x < pw - 1; x++) {
         const p = y * pw + x;
         if (!vis[p] && bin[(y - 1) * w + (x - 1)] === 0) {
-          const hInfo = flood(x, y);
-          if (hInfo.cnt >= 4) holes.push(hInfo);
+          const info = flood(x, y);
+          if (info.cnt >= 4) holes.push(info);
         }
       }
     }
@@ -109,13 +120,6 @@
       bin: bin,
       zones: zones,
       totalRatio: total / (w * h),
-      topRatio: topHalf / Math.max(1, total),
-      botRatio: botHalf / Math.max(1, total),
-      topRowNorm: topRow / (w * 4),
-      midRowNorm: midRow / (w * 6),
-      botRowNorm: botRow / (w * 4),
-      leftColNorm: leftCol / (4 * h),
-      rightColNorm: rightCol / (4 * h),
       holeCount: holes.length,
       holeAvgY: holes.length === 1 ? holes[0].avgY : (holes.length > 1 ? 0.5 : -1)
     };
@@ -146,7 +150,8 @@
     if (cachedTemplates) return cachedTemplates;
     const list = [];
     const digits = "0123456789";
-    const distractors = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const sampleSet = digits + alpha;
 
     if (doc && typeof doc.createElement === "function") {
       const cv = doc.createElement("canvas");
@@ -161,7 +166,6 @@
           "700 30px 'JetBrains Mono', monospace",
           "600 28px Roboto, Arial, sans-serif"
         ];
-        const sampleSet = digits + distractors;
         for (let f = 0; f < fonts.length; f++) {
           for (let cIdx = 0; cIdx < sampleSet.length; cIdx++) {
             const ch = sampleSet[cIdx];
@@ -193,12 +197,11 @@
                   crop[y * bw + x] = id[((minY + y) * 48 + (minX + x)) * 4] > 110 ? 1 : 0;
                 }
               }
-              const norm = resizeBinaryBox(crop, bw, bh);
               list.push({
                 label: ch,
                 isDigit: cIdx < 10,
                 aspect: bw / bh,
-                feat: computeGlyphFeatures(norm)
+                feat: computeGlyphFeatures(resizeBinaryBox(crop, bw, bh))
               });
             }
           }
@@ -206,10 +209,10 @@
       }
     }
 
-    // Adiciona templates canonicos 5x7 sempre para robustez extra (especialmente em ambientes Node / pixel art)
-    for (let d = 0; d < 10; d++) {
-      const ch = String(d);
-      const rows = MINI_5X7_DIGITS[ch];
+    for (let cIdx = 0; cIdx < sampleSet.length; cIdx++) {
+      const ch = sampleSet[cIdx];
+      const rows = MINI_5X7[ch];
+      if (!rows) continue;
       const crop = new Uint8Array(5 * 7);
       for (let y = 0; y < 7; y++) {
         for (let x = 0; x < 5; x++) {
@@ -218,7 +221,7 @@
       }
       list.push({
         label: ch,
-        isDigit: true,
+        isDigit: cIdx < 10,
         aspect: 5 / 7,
         feat: computeGlyphFeatures(resizeBinaryBox(crop, 5, 7))
       });
@@ -240,13 +243,9 @@
       }
     }
     const iou = union > 0 ? inter / union : 0;
-
     let zoneErr = 0;
-    for (let i = 0; i < 12; i++) {
-      zoneErr += Math.abs(gFeat.zones[i] - tFeat.zones[i]);
-    }
+    for (let i = 0; i < 12; i++) zoneErr += Math.abs(gFeat.zones[i] - tFeat.zones[i]);
     const zoneSim = Math.max(0, 1 - zoneErr / 6);
-
     const aspectDiff = Math.abs(gAspect - tpl.aspect);
     const aspectPenalty = aspectDiff > 0.35 ? Math.min(0.35, (aspectDiff - 0.35) * 0.45) : 0;
 
@@ -261,45 +260,64 @@
     } else if (Math.abs(gFeat.holeCount - tFeat.holeCount) >= 1) {
       topoBonus -= 0.14;
     }
-
     return iou * 0.58 + zoneSim * 0.32 + topoBonus - aspectPenalty;
   }
 
   function classifyGlyph(crop, bw, bh) {
     const aspect = bw / Math.max(1, bh);
     if (aspect < 0.07 || aspect > 1.35) {
-      return { label: "?", isDigit: false, score: 0 };
+      return { label: "?", isDigit: false, rawIsDigit: false, score: 0, alt: "" };
     }
     const norm = resizeBinaryBox(crop, bw, bh);
     const feat = computeGlyphFeatures(norm);
     if (feat.totalRatio < 0.12 || feat.totalRatio > 0.90) {
-      return { label: "?", isDigit: false, score: 0 };
+      return { label: "?", isDigit: false, rawIsDigit: false, score: 0, alt: "" };
     }
     const templates = buildTemplates();
     let bestDigit = { label: "?", score: -1 };
+    let bestAlpha = { label: "?", score: -1 };
     let bestOverall = { label: "?", isDigit: false, score: -1 };
 
     for (let i = 0; i < templates.length; i++) {
       const t = templates[i];
       const sc = scoreGlyphAgainstTemplate(feat, aspect, t);
-      if (t.isDigit && sc > bestDigit.score) {
-        bestDigit = { label: t.label, isDigit: true, score: sc };
-      }
-      if (sc > bestOverall.score) {
-        bestOverall = { label: t.label, isDigit: t.isDigit, score: sc };
-      }
+      if (t.isDigit && sc > bestDigit.score) bestDigit = { label: t.label, isDigit: true, score: sc };
+      if (!t.isDigit && sc > bestAlpha.score) bestAlpha = { label: t.label, isDigit: false, score: sc };
+      if (sc > bestOverall.score) bestOverall = { label: t.label, isDigit: t.isDigit, score: sc };
     }
 
-    // Preserva rawIsDigit para evitar que ultima letra de palavra ('IMEI', 'NO', 'ID') vire digito via desempate
     if (bestOverall.isDigit) {
-      return { label: bestOverall.label, isDigit: true, rawIsDigit: true, score: bestOverall.score };
+      const closeAlpha = bestAlpha.score >= 0.45 && (bestOverall.score - bestAlpha.score) <= 0.10 ? bestAlpha.label : "";
+      return {
+        label: bestOverall.label,
+        isDigit: true,
+        rawIsDigit: true,
+        rawAlpha: bestAlpha.label,
+        alt: closeAlpha,
+        score: bestOverall.score
+      };
     }
     const lookalikeLetters = "OILSBZDQG";
     const maxGap = lookalikeLetters.indexOf(bestOverall.label) >= 0 ? 0.16 : 0.09;
     if (bestDigit.score >= 0.40 && (bestOverall.score - bestDigit.score) <= maxGap) {
-      return { label: bestDigit.label, isDigit: true, rawIsDigit: false, rawLabel: bestOverall.label, score: bestDigit.score };
+      return {
+        label: bestDigit.label,
+        isDigit: true,
+        rawIsDigit: false,
+        rawLabel: bestOverall.label,
+        rawAlpha: bestOverall.label,
+        alt: bestOverall.label,
+        score: bestDigit.score
+      };
     }
-    return { label: bestOverall.label, isDigit: false, rawIsDigit: false, score: bestOverall.score };
+    return {
+      label: bestOverall.label,
+      isDigit: false,
+      rawIsDigit: false,
+      rawAlpha: bestOverall.label,
+      alt: bestDigit.score >= 0.45 ? bestDigit.label : "",
+      score: bestOverall.score
+    };
   }
 
   function trySplitMergedDigits(bin, w, b) {
@@ -348,6 +366,127 @@
     return null;
   }
 
+  /* ==================== A) QUALIDADE DE IMAGEM, CERTEZA % & ORIENTAÇÕES DINÂMICAS ==================== */
+  function analyzeImageQuality(gray, w, h, avgCharConf) {
+    if (!gray || w < 16 || h < 16) {
+      return {
+        certaintyPct: 0,
+        hints: ["Ilumine melhor", "Foque"],
+        metrics: { meanLum: 0, contrastSpread: 0, sharpness: 0, glareRatio: 0, clutterRatio: 0 }
+      };
+    }
+
+    const stepX = Math.max(1, Math.floor(w / 140));
+    const stepY = Math.max(1, Math.floor(h / 140));
+    const hist = new Int32Array(256);
+    let samples = 0;
+    let sumLum = 0;
+    let lapSum = 0;
+    let lapSamples = 0;
+    let glareHits = 0;
+    let clutterHits = 0;
+
+    const x0 = Math.max(2, Math.floor(w * 0.06));
+    const x1 = Math.min(w - 3, Math.ceil(w * 0.94));
+    const y0 = Math.max(2, Math.floor(h * 0.06));
+    const y1 = Math.min(h - 3, Math.ceil(h * 0.94));
+
+    for (let y = y0; y <= y1; y += stepY) {
+      const row = y * w;
+      for (let x = x0; x <= x1; x += stepX) {
+        const v = gray[row + x];
+        hist[v]++;
+        sumLum += v;
+        samples++;
+
+        // Laplaciano discreto para medir nitidez real de bordas e micro-ruido
+        const lap = Math.abs(4 * v - gray[row + x - 1] - gray[row + x + 1] - gray[(y - 1) * w + x] - gray[(y + 1) * w + x]);
+        lapSum += lap;
+        lapSamples++;
+
+        // Reflexo especular sobre plastico: brilho saturado (>= 240) com transicao forte ou mancha especular
+        if (v >= 242 && lap <= 18) {
+          glareHits++;
+        }
+        // Ruido pontual de sujeira/mancha isolada no fundo
+        const nAvg = (gray[row + x - 2] + gray[row + x + 2] + gray[(y - 2) * w + x] + gray[(y + 2) * w + x]) * 0.25;
+        if (Math.abs(v - nAvg) > 22 && Math.abs(v - nAvg) < 55 && lap > 45) {
+          clutterHits++;
+        }
+      }
+    }
+
+    const meanLum = sumLum / Math.max(1, samples);
+    let p10 = 0, p90 = 255, acc = 0;
+    const t10 = samples * 0.10;
+    const t90 = samples * 0.90;
+    for (let b = 0; b < 256; b++) {
+      acc += hist[b];
+      if (acc >= t10 && p10 === 0) p10 = b;
+      if (acc >= t90) { p90 = b; break; }
+    }
+    const contrastSpread = Math.max(0, p90 - p10);
+    const sharpness = lapSum / Math.max(1, lapSamples);
+    const glareRatio = glareHits / Math.max(1, samples);
+    const clutterRatio = clutterHits / Math.max(1, samples);
+
+    const hints = [];
+    // Detecta cena subexposta / sem contraste ("Ilumine melhor"), sem penalizar captura OLED branca nítida sobre fundo escuro
+    if ((meanLum < 56 && contrastSpread < 135) || contrastSpread < 52) {
+      hints.push("Ilumine melhor");
+    }
+    // Detecta imagem borrada / sem foco ("Foque")
+    const isSyntheticCrisp = contrastSpread >= 180 && glareRatio < 0.85 && sharpness >= 4.0;
+    if (sharpness < 7.5 && !isSyntheticCrisp) {
+      hints.push("Foque");
+    }
+    // Detecta brilho especular tipico de documento no plastico ("Remova o documento do plástico")
+    const hasPlasticGlare = glareRatio >= 0.045 && glareRatio < 0.65 && meanLum < 215 && contrastSpread < 245;
+    if (hasPlasticGlare) {
+      hints.push("Remova o documento do plástico");
+    }
+    // Detecta poeira, manchas ou sujeira granulada sobre caractere ("Limpe a superfície")
+    if (clutterRatio >= 0.06) {
+      hints.push("Limpe a superfície");
+    }
+
+    const lumScore = meanLum < 38 ? 0.45 : (meanLum > 235 && contrastSpread < 80 ? 0.55 : 1.0);
+    const contrastScore = Math.min(1, contrastSpread / 145);
+    const sharpScore = isSyntheticCrisp ? 1.0 : Math.min(1, sharpness / 13.5);
+    const glarePenalty = hasPlasticGlare ? Math.min(0.28, glareRatio * 1.4) : 0;
+    const clutterPenalty = clutterRatio >= 0.06 ? Math.min(0.26, clutterRatio * 1.35) : 0;
+
+    const visualBase = Math.max(0, Math.min(1,
+      lumScore * 0.25 + contrastScore * 0.35 + sharpScore * 0.40 - glarePenalty - clutterPenalty
+    ));
+
+    let pct;
+    if (typeof avgCharConf === "number" && avgCharConf > 0) {
+      const charScore = Math.min(1, Math.max(0, (avgCharConf - 0.25) / 0.52));
+      pct = Math.round((visualBase * 0.45 + charScore * 0.55) * 100);
+    } else {
+      pct = Math.round(visualBase * 100);
+    }
+    pct = Math.max(0, Math.min(100, pct));
+
+    if (pct < 90 && hints.length === 0) {
+      if (contrastSpread < 100 || meanLum < 85) hints.push("Ilumine melhor");
+      else hints.push("Foque");
+    }
+
+    return {
+      certaintyPct: pct,
+      hints: Array.from(new Set(hints)),
+      metrics: {
+        meanLum: Math.round(meanLum),
+        contrastSpread: Math.round(contrastSpread),
+        sharpness: Number(sharpness.toFixed(1)),
+        glareRatio: Number(glareRatio.toFixed(3)),
+        clutterRatio: Number(clutterRatio.toFixed(3))
+      }
+    };
+  }
+
   function runPolarityScan(gray, w, h, integral, radius, lightInk, contrastMargin) {
     const bin = new Uint8Array(w * h);
     const margin = Math.max(12, Math.min(48, Number(contrastMargin) || 14));
@@ -384,7 +523,6 @@
         q[tail++] = start;
         visited[start] = 1;
         let minX = x, maxX = x, minY = y, maxY = y, area = 0;
-
         while (head < tail) {
           const p = q[head++];
           const py = Math.floor(p / w);
@@ -394,7 +532,6 @@
           if (px > maxX) maxX = px;
           if (py < minY) minY = py;
           if (py > maxY) maxY = py;
-
           for (let dy = -1; dy <= 1; dy++) {
             const ny = py + dy;
             if (ny < 0 || ny >= h) continue;
@@ -410,7 +547,6 @@
             }
           }
         }
-
         const bw = maxX - minX + 1;
         const bh = maxY - minY + 1;
         if (bh >= 8 && bw >= 3 && bh <= maxBoxH && bw <= maxBoxW && area >= 10) {
@@ -422,9 +558,8 @@
       }
     }
 
-    if (boxes.length === 0) return [];
+    if (boxes.length === 0) return { foundNumbers: [], textLines: [], allGlyphConfs: [] };
 
-    // Agrupa por linhas de texto horizontais
     boxes.sort(function (a, b) { return (a.minY + a.maxY) - (b.minY + b.maxY); });
     const lines = [];
     for (let i = 0; i < boxes.length; i++) {
@@ -450,12 +585,14 @@
     }
 
     const foundNumbers = [];
+    const textLines = [];
+    const allGlyphConfs = [];
+
     for (let li = 0; li < lines.length; li++) {
       const ln = lines[li];
       if (ln.items.length < 3) continue;
       ln.items.sort(function (a, b) { return a.minX - b.minX; });
 
-      // Classifica cada componente da linha (com divisao de digitos unidos por kerning forte)
       const classified = [];
       for (let k = 0; k < ln.items.length; k++) {
         const b = ln.items[k];
@@ -474,7 +611,32 @@
         classified.push({ box: b, cls: cls });
       }
 
-      // Agrupa sequencias numericas contiguas (unindo espacos curtos tipicos de CPF/IMEI/Telefone sem unir palavras)
+      // 1) Monta linha textual completa (letras + digitos) para parsers estruturados (CNH, RG, Nome, Placa, Chassi)
+      let lineStr = "";
+      let lineConfSum = 0;
+      const lineChars = [];
+      for (let k = 0; k < classified.length; k++) {
+        const it = classified[k];
+        if (k > 0) {
+          const gap = it.box.minX - (classified[k - 1].box.maxX + 1);
+          if (gap > ln.avgH * 0.44) lineStr += " ";
+        }
+        const ch = it.cls.label || "?";
+        lineStr += ch;
+        lineConfSum += it.cls.score || 0;
+        allGlyphConfs.push(it.cls.score || 0);
+        lineChars.push({ ch: ch, score: it.cls.score || 0, alt: it.cls.alt || "", rawAlpha: it.cls.rawAlpha || "" });
+      }
+      if (lineStr.trim()) {
+        textLines.push({
+          text: lineStr.trim(),
+          avgConf: Number((lineConfSum / Math.max(1, classified.length)).toFixed(3)),
+          chars: lineChars,
+          cy: ln.avgCy
+        });
+      }
+
+      // 2) Sequencias numericas contiguas puras
       let curDigits = "";
       let curRaw = "";
       let curScoreSum = 0;
@@ -535,31 +697,418 @@
             }
           }
         } else {
-          // Pontuacao ou letra solta: se for traco/ponto pequeno entre blocos numericos, nao quebra CPF/IMEI/Telefone
           const isSmallPunctGap = curBounds && b.bh <= ln.avgH * 0.45 && b.bw <= ln.avgH * 0.65;
-          if (!isSmallPunctGap) {
-            flushSeq();
-          }
+          if (!isSmallPunctGap) flushSeq();
         }
       }
       flushSeq();
     }
 
-    return foundNumbers;
+    return { foundNumbers: foundNumbers, textLines: textLines, allGlyphConfs: allGlyphConfs };
+  }
+
+  /* ==================== B) VALIDADORES & PARSER ESTRUTURADO OPERACIONAL ==================== */
+  function isValidLuhnImei(digits) {
+    const s = String(digits || "").replace(/\D/g, "");
+    if (s.length !== 15) return false;
+    let sum = 0;
+    for (let i = 0; i < 15; i++) {
+      let d = Number(s[i]);
+      if (i % 2 === 1) {
+        d *= 2;
+        if (d > 9) d -= 9;
+      }
+      sum += d;
+    }
+    return sum % 10 === 0;
+  }
+
+  function isValidCpf(digits) {
+    const s = String(digits || "").replace(/\D/g, "");
+    if (s.length !== 11 || /^(\d)\1{10}$/.test(s)) return false;
+    for (let t = 9; t < 11; t++) {
+      let sum = 0;
+      for (let i = 0; i < t; i++) sum += Number(s[i]) * (t + 1 - i);
+      const rem = (sum * 10) % 11;
+      if ((rem === 10 ? 0 : rem) !== Number(s[t])) return false;
+    }
+    return true;
+  }
+
+  const VIN_TRANS = {
+    A: 1, B: 2, C: 3, D: 4, E: 5, F: 6, G: 7, H: 8,
+    J: 1, K: 2, L: 3, M: 4, N: 5, P: 7, R: 9,
+    S: 2, T: 3, U: 4, V: 5, W: 6, X: 7, Y: 8, Z: 9
+  };
+  const VIN_WEIGHTS = [8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2];
+
+  function computeVinCheckDigit(vin17) {
+    if (!vin17 || vin17.length !== 17) return null;
+    let sum = 0;
+    for (let i = 0; i < 17; i++) {
+      if (i === 8) continue;
+      const ch = vin17[i];
+      const val = /\d/.test(ch) ? Number(ch) : VIN_TRANS[ch];
+      if (!Number.isFinite(val)) return null;
+      sum += val * VIN_WEIGHTS[i];
+    }
+    const rem = sum % 11;
+    return rem === 10 ? "X" : String(rem);
+  }
+
+  function isValidVinCheckDigit(vin17) {
+    const expected = computeVinCheckDigit(vin17);
+    return expected !== null && vin17[8] === expected;
+  }
+
+  const VIN_AMBIGUITIES = {
+    "0": ["0"], "O": ["0"], "Q": ["0"], "D": ["D", "0"],
+    "1": ["1"], "I": ["1"], "L": ["L", "1"],
+    "8": ["8", "B"], "B": ["B", "8"],
+    "5": ["5", "S"], "S": ["S", "5"],
+    "2": ["2", "Z"], "Z": ["Z", "2"],
+    "6": ["6", "G"], "G": ["G", "6"]
+  };
+
+  function reconstructVinCandidates(rawToken) {
+    const cleaned = String(rawToken || "").toUpperCase().replace(/[^A-Z0-9?*]/g, "");
+    if (cleaned.length < 16 || cleaned.length > 18) return null;
+    const vinSrc = cleaned.length > 17 ? cleaned.slice(0, 17) : cleaned.padEnd(17, "?");
+    if (/[A-Z]{10,}/.test(vinSrc) && !/\d/.test(vinSrc)) return null;
+    const hasDigitsAndLetters = /\d/.test(vinSrc) && /[A-HJ-NPR-Z]/.test(vinSrc.replace(/[IOQ]/g, ""));
+    if (!hasDigitsAndLetters) return null;
+
+    const positions = [];
+    const baseChars = [];
+    const ambIndices = [];
+    for (let i = 0; i < 17; i++) {
+      let c = vinSrc[i];
+      let uncertain = false;
+      let alts = [];
+      if (c === "O" || c === "Q") {
+        alts = ["0"];
+        c = "0";
+        uncertain = true;
+      } else if (c === "I") {
+        alts = ["1"];
+        c = "1";
+        uncertain = true;
+      } else if (c === "?" || c === "*") {
+        c = "0";
+        alts = i >= 11 ? ["0", "1", "8", "5", "2"] : ["0", "1", "A", "B", "S", "8"];
+        uncertain = true;
+      } else if (VIN_AMBIGUITIES[c] && VIN_AMBIGUITIES[c].length > 1) {
+        alts = VIN_AMBIGUITIES[c].slice();
+        // Padrao VIN: ultimos 6 caracteres sao tipicamente numericos (seq producao); pos 10-17 favorecem digitos para I/O/S/B se ambiguo
+        if (i >= 11 && /\d/.test(alts[alts.length - 1])) {
+          c = alts[alts.length - 1];
+        }
+        uncertain = true;
+      } else {
+        alts = [c];
+      }
+      if (uncertain && alts.length > 1) ambIndices.push(i);
+      baseChars.push(c);
+      positions.push({ index: i, char: c, original: vinSrc[i], uncertain: uncertain, alternatives: alts });
+    }
+
+    const baseVin = baseChars.join("");
+    const suggestions = [];
+    const seen = new Set();
+    const addCandidate = function (candVin, note) {
+      if (candVin.length !== 17 || /[IOQ?*]/.test(candVin) || seen.has(candVin)) return;
+      seen.add(candVin);
+      suggestions.push({
+        vin: candVin,
+        checkDigitValid: isValidVinCheckDigit(candVin),
+        note: note || ""
+      });
+    };
+
+    addCandidate(baseVin, "Principal");
+
+    // Explora combinacoes provaveis ate 3 posicoes ambiguas buscando digito verificador ISO 3779 valido (pos 9)
+    const varyIndices = ambIndices.slice(0, 4);
+    const dfs = function (depth, curArr) {
+      if (suggestions.length >= 16) return;
+      if (depth >= varyIndices.length) {
+        addCandidate(curArr.join(""), "Sugestao VIN");
+        return;
+      }
+      const idx = varyIndices[depth];
+      const alts = positions[idx].alternatives;
+      for (let a = 0; a < alts.length; a++) {
+        curArr[idx] = alts[a];
+        dfs(depth + 1, curArr);
+      }
+    };
+    dfs(0, baseChars.slice());
+
+    // Se digito 9 estiver incerto, ajusta pelo esperado do ISO 3779
+    const expectedPos9 = computeVinCheckDigit(baseVin);
+    if (expectedPos9 && (positions[8].uncertain || baseVin[8] !== expectedPos9)) {
+      const patched = baseChars.slice();
+      patched[8] = expectedPos9;
+      addCandidate(patched.join(""), "Check-digit ISO corrigido");
+    }
+
+    const enforceIsoCheckDigit = /^[1-5]/.test(baseVin) || /[?*]/.test(vinSrc);
+    suggestions.sort(function (a, b) {
+      if (enforceIsoCheckDigit && a.checkDigitValid !== b.checkDigitValid) {
+        return a.checkDigitValid ? -1 : 1;
+      }
+      if (!enforceIsoCheckDigit) {
+        if ((a.note === "Principal") !== (b.note === "Principal")) {
+          return a.note === "Principal" ? -1 : 1;
+        }
+        if (a.checkDigitValid !== b.checkDigitValid) return a.checkDigitValid ? -1 : 1;
+      }
+      return 0;
+    });
+
+    const best = suggestions[0] || { vin: baseVin, checkDigitValid: isValidVinCheckDigit(baseVin), note: "Principal" };
+    return {
+      vin: best.vin,
+      original: vinSrc,
+      checkDigitValid: best.checkDigitValid,
+      uncertainCount: positions.filter(function (p) { return p.uncertain; }).length,
+      positions: positions,
+      suggestions: suggestions.slice(0, 4)
+    };
+  }
+
+  function normalizePlateCandidate(token) {
+    const raw = String(token || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (raw.length !== 7) return null;
+    if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(raw)) {
+      return { plate: raw, format: "MERCOSUL", uncertain: false };
+    }
+    if (/^[A-Z]{3}[0-9]{4}$/.test(raw)) {
+      return { plate: raw.slice(0, 3) + "-" + raw.slice(3), rawDigits: raw, format: "ANTIGA", uncertain: false };
+    }
+    const toAlpha = function (c) {
+      return ({ "0": "O", "1": "I", "5": "S", "8": "B", "2": "Z", "4": "A", "6": "G" })[c] || c;
+    };
+    const toDigit = function (c) {
+      return ({ "O": "0", "Q": "0", "D": "0", "I": "1", "L": "1", "S": "5", "B": "8", "Z": "2", "G": "6", "A": "4" })[c] || c;
+    };
+    // Tenta Mercosul LLLNLNN
+    const mArr = [
+      toAlpha(raw[0]), toAlpha(raw[1]), toAlpha(raw[2]),
+      toDigit(raw[3]), toAlpha(raw[4]), toDigit(raw[5]), toDigit(raw[6])
+    ];
+    const mStr = mArr.join("");
+    if (/^[A-Z]{3}[0-9][A-Z][0-9]{2}$/.test(mStr)) {
+      return { plate: mStr, format: "MERCOSUL", uncertain: mStr !== raw };
+    }
+    // Tenta antiga LLLNNNN
+    const aArr = [
+      toAlpha(raw[0]), toAlpha(raw[1]), toAlpha(raw[2]),
+      toDigit(raw[3]), toDigit(raw[4]), toDigit(raw[5]), toDigit(raw[6])
+    ];
+    const aStr = aArr.join("");
+    if (/^[A-Z]{3}[0-9]{4}$/.test(aStr)) {
+      return { plate: aStr.slice(0, 3) + "-" + aStr.slice(3), rawDigits: aStr, format: "ANTIGA", uncertain: aStr !== raw };
+    }
+    return null;
+  }
+
+  function parseOperationalDocument(rawTextOrLines, rawNumbers, barcodeValues) {
+    const linesArr = Array.isArray(rawTextOrLines)
+      ? rawTextOrLines.map(function (l) { return typeof l === "string" ? l : (l && l.text ? l.text : ""); })
+      : String(rawTextOrLines || "").split(/\r?\n/);
+    const fullText = linesArr.join("\n").toUpperCase();
+    const cards = [];
+    const seenKeys = new Set();
+
+    const pushCard = function (type, label, value, badge, okFlag, extraMeta) {
+      const cleanVal = String(value || "").trim();
+      if (!cleanVal) return;
+      const key = type + "::" + cleanVal;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      cards.push({
+        type: type,
+        label: label,
+        value: cleanVal,
+        badge: badge || "",
+        valid: typeof okFlag === "boolean" ? okFlag : null,
+        meta: extraMeta || null
+      });
+    };
+
+    // 1. IMEI (15 digitos + validacao Luhn)
+    const numCandidates = new Set(Array.isArray(rawNumbers) ? rawNumbers.map(function (x) { return x.digits; }) : []);
+    (fullText.replace(/[^A-Z0-9]/g, " ").match(/\d{14,16}/g) || []).forEach(function (d) { numCandidates.add(d); });
+    (Array.isArray(barcodeValues) ? barcodeValues : []).forEach(function (b) {
+      const m = String(b || "").match(/\d{4,17}/g) || [];
+      m.forEach(function (n) { numCandidates.add(n); });
+    });
+
+    numCandidates.forEach(function (d) {
+      if (d.length === 15) {
+        const luhnOk = isValidLuhnImei(d);
+        pushCard(
+          "imei",
+          "IMEI (15 digitos)",
+          d,
+          luhnOk ? "IMEI VALIDO (LUHN OK)" : "LUHN DIVERGENTE",
+          luhnOk
+        );
+      }
+    });
+
+    // 2. Chassi VIN (17 caracteres com reconstrucao de ambiguos / rasurados)
+    const vinTokens = new Set();
+    linesArr.forEach(function (ln) {
+      const cleaned = ln.replace(/[^A-Z0-9?*\s-]/g, " ").trim();
+      cleaned.split(/\s+/).forEach(function (tk) {
+        const compact = tk.replace(/[^A-Z0-9?*]/g, "");
+        if (compact.length >= 16 && compact.length <= 18 && /[A-Z]/.test(compact) && /\d/.test(compact)) {
+          vinTokens.add(compact);
+        }
+      });
+      // Tenta janela junta caso chassi esteja separado por espacos curtos
+      const joined = cleaned.replace(/[^A-Z0-9?*]/g, "");
+      if (joined.length >= 17 && joined.length <= 24) {
+        const mVin = joined.match(/[A-Z0-9?*]{17}/);
+        if (mVin && /[A-Z]/.test(mVin[0]) && /\d/.test(mVin[0])) vinTokens.add(mVin[0]);
+      }
+    });
+    vinTokens.forEach(function (vtk) {
+      const rec = reconstructVinCandidates(vtk);
+      if (rec) {
+        pushCard(
+          "chassi",
+          "Chassi (VIN 17c)",
+          rec.vin,
+          rec.checkDigitValid
+            ? (rec.uncertainCount > 0 ? "VIN RECONSTRUIDO (ISO OK)" : "VIN VALIDO (ISO 3779)")
+            : ("RECONSTRUCAO (" + rec.uncertainCount + " ambig.)"),
+          rec.checkDigitValid,
+          rec
+        );
+      }
+    });
+
+    // 3. Placa Veicular (Mercosul e Antiga)
+    linesArr.forEach(function (ln) {
+      const parts = ln.replace(/[^A-Z0-9-]/g, " ").trim().split(/\s+/);
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i].replace(/-/g, "");
+        if (p.length === 7 && !vinTokens.has(p)) {
+          const pl = normalizePlateCandidate(p);
+          if (pl) {
+            pushCard("placa", "Placa (" + pl.format + ")", pl.plate, pl.uncertain ? "NORMALIZADA" : "PLACA OK", true);
+          }
+        }
+      }
+    });
+
+    // 4. CPF (validacao mod-11)
+    const cpfMatches = fullText.match(/\b\d{3}[.\s]?\d{3}[.\s]?\d{3}[-\s]?\d{2}\b/g) || [];
+    numCandidates.forEach(function (d) { if (d.length === 11) cpfMatches.push(d); });
+    cpfMatches.forEach(function (rawC) {
+      const d = rawC.replace(/\D/g, "");
+      if (d.length === 11 && isValidCpf(d)) {
+        const fmt = d.slice(0, 3) + "." + d.slice(3, 6) + "." + d.slice(6, 9) + "-" + d.slice(9);
+        pushCard("cpf", "CPF", fmt, "CPF VALIDO", true, { digits: d });
+      }
+    });
+
+    // 5. Campos CNH / Identidade Civil por rotulo e formato
+    const grabAfterLabel = function (regex) {
+      for (let i = 0; i < linesArr.length; i++) {
+        const ln = linesArr[i].trim();
+        const m = ln.match(regex);
+        if (m) {
+          const rest = m[1] ? m[1].trim() : (linesArr[i + 1] ? linesArr[i + 1].trim() : "");
+          if (rest && rest.length >= 2) return rest;
+        }
+      }
+      return "";
+    };
+
+    const nomeVal = grabAfterLabel(/\bNOME(?:\s+COMPLETO)?\s*[:\-]?\s*(.*)$/i);
+    if (nomeVal && !/FILIAC|ASSINAT|PAI|MAE/.test(nomeVal)) {
+      pushCard("nome", "Nome", nomeVal, "IDENTIFICACAO", null);
+    }
+
+    const filiacaoParts = [];
+    for (let i = 0; i < linesArr.length; i++) {
+      const ln = linesArr[i].trim();
+      if (/\b(FILIACAO|FILIAÇÃO|PAI|MAE|MÃE)\b/i.test(ln)) {
+        const tail = ln.replace(/^.*?\b(FILIACAO|FILIAÇÃO|PAI|MAE|MÃE)\b\s*[:\-]?\s*/i, "").trim();
+        if (tail.length >= 3) filiacaoParts.push(tail);
+        if (i + 1 < linesArr.length && /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ\s]{5,}$/.test(linesArr[i + 1].trim()) &&
+            !/\b(CPF|RG|DATA|NASC|VALID|CAT|REGISTRO)\b/.test(linesArr[i + 1])) {
+          filiacaoParts.push(linesArr[i + 1].trim());
+        }
+      }
+    }
+    if (filiacaoParts.length > 0) {
+      pushCard("filiacao", "Filiacao / Pais", Array.from(new Set(filiacaoParts)).join(" / "), "IDENTIFICACAO", null);
+    }
+
+    const rgMatch = fullText.match(/\b(?:RG|DOC\.?\s*IDENTIDADE)\s*[:\-]?\s*([A-Z0-9.\-\/]{5,16})\b/);
+    if (rgMatch && rgMatch[1] && /\d{4,}/.test(rgMatch[1])) {
+      pushCard("rg", "RG", rgMatch[1].trim(), "DOCUMENTO", null);
+    }
+
+    const cnhRegMatch = fullText.match(/\b(?:REGISTRO|N[°º.]?\s*REGISTRO|CNH)\s*[:\-]?\s*(\d{9,11})\b/);
+    if (cnhRegMatch && cnhRegMatch[1]) {
+      pushCard("cnh_reg", "CNH Registro", cnhRegMatch[1], "CNH", true);
+    }
+
+    const catMatch = fullText.match(/\bCAT(?:EGORIA)?(?:\s*HAB)?\s*[:\-]?\s*([ABCE]{1,2}|ACC)\b/);
+    if (catMatch && catMatch[1]) {
+      pushCard("cnh_cat", "Categoria CNH", catMatch[1], "CNH", true);
+    }
+
+    const valMatch = fullText.match(/\bVALIDADE\s*[:\-]?\s*(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
+    if (valMatch && valMatch[1]) {
+      pushCard("cnh_val", "Validade CNH", valMatch[1], "CNH", null);
+    }
+
+    const nascMatch = fullText.match(/\b(?:NASCIMENTO|DATA\s+NASC)\s*[:\-]?\s*(\d{2}[\/.-]\d{2}[\/.-]\d{2,4})\b/);
+    if (nascMatch && nascMatch[1]) {
+      pushCard("nasc", "Data Nascimento", nascMatch[1], "IDENTIFICACAO", null);
+    }
+
+    // 6. Numeros extras brutos nao cobertos acima (telefones, seriais, BO, etc.)
+    numCandidates.forEach(function (d) {
+      if (d.length < 4) return;
+      if (cards.some(function (c) { return c.value.replace(/\D/g, "") === d; })) return;
+      let tag = "NUMERO (" + d.length + "d)";
+      if (d.length === 11) tag = "CELULAR / NUM (11d)";
+      else if (d.length === 10) tag = "TEL / DOC (10d)";
+      else if (d.length === 8) tag = "CEP / TEL (8d)";
+      pushCard("numero", tag, d, "", null);
+    });
+
+    return cards;
   }
 
   function classifyNumberTag(digits) {
     const len = digits.length;
-    if (len === 15) return "IMEI (15d)";
+    if (len === 15) return isValidLuhnImei(digits) ? "IMEI (15d • LUHN OK)" : "IMEI (15d)";
     if (len === 14) return "CNPJ / REG (14d)";
-    if (len === 11) return "CPF / CELULAR (11d)";
+    if (len === 11) return isValidCpf(digits) ? "CPF VALIDO (11d)" : "CPF / CELULAR (11d)";
     if (len === 10) return "TEL / DOC (10d)";
     if (len === 8) return "CEP / TEL (8d)";
-    return "NÚMERO (" + len + "d)";
+    return "NUMERO (" + len + "d)";
   }
 
   function extractNumbersFromImageData(imgData) {
     if (!imgData || !imgData.data || !imgData.width || !imgData.height) return [];
+    const analysis = analyzeImageFull(imgData);
+    return analysis.numbers;
+  }
+
+  function analyzeImageFull(imgData) {
+    if (!imgData || !imgData.data || !imgData.width || !imgData.height) {
+      return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: ["Ilumine melhor", "Foque"], quality: null };
+    }
     const w = imgData.width;
     const h = imgData.height;
     const data = imgData.data;
@@ -573,7 +1122,6 @@
       if (lv > gMax) gMax = lv;
     }
 
-    // Integral image (Uint32 / Float64 para evitar overflow)
     const integral = new Int32Array((w + 1) * (h + 1));
     for (let y = 1; y <= h; y++) {
       let rowSum = 0;
@@ -589,12 +1137,12 @@
     const contrastRange = Math.max(40, gMax - gMin);
     const adaptiveMargin = Math.max(14, Math.min(44, Math.round(contrastRange * 0.16)));
     const radius = Math.max(12, Math.min(34, Math.round(Math.min(w, h) * 0.055)));
-    const darkInkRes = runPolarityScan(gray, w, h, integral, radius, false, adaptiveMargin);
-    const lightInkRes = runPolarityScan(gray, w, h, integral, radius, true, adaptiveMargin);
 
-    // Mescla e escolhe os melhores achados mantendo ordem de leitura
-    const combined = darkInkRes.concat(lightInkRes);
+    const darkRes = runPolarityScan(gray, w, h, integral, radius, false, adaptiveMargin);
+    const lightRes = runPolarityScan(gray, w, h, integral, radius, true, adaptiveMargin);
+
     const dedup = new Map();
+    const combined = darkRes.foundNumbers.concat(lightRes.foundNumbers);
     for (let i = 0; i < combined.length; i++) {
       const item = combined[i];
       const existing = dedup.get(item.digits);
@@ -609,45 +1157,220 @@
       }
     }
 
-    return Array.from(dedup.values()).sort(function (a, b) {
+    const numbers = Array.from(dedup.values()).sort(function (a, b) {
       if (b.digits.length !== a.digits.length) return b.digits.length - a.digits.length;
       return b.confidence - a.confidence;
     });
+
+    // Escolhe linhas da polaridade com maior sinal de texto legivel
+    const bestLines = (lightRes.textLines.length >= darkRes.textLines.length ? lightRes.textLines : darkRes.textLines);
+    const rawText = bestLines.map(function (l) { return l.text; }).join("\n");
+    const confs = (lightRes.allGlyphConfs.length >= darkRes.allGlyphConfs.length ? lightRes.allGlyphConfs : darkRes.allGlyphConfs);
+    const avgCharConf = confs.length > 0 ? confs.reduce(function (s, v) { return s + v; }, 0) / confs.length : 0;
+
+    const quality = analyzeImageQuality(gray, w, h, avgCharConf);
+    const cards = parseOperationalDocument(bestLines, numbers, []);
+
+    return {
+      numbers: numbers,
+      cards: cards,
+      textLines: bestLines,
+      rawText: rawText,
+      certaintyPct: quality.certaintyPct,
+      hints: quality.hints,
+      quality: quality
+    };
   }
 
-  async function extractNumbersFromCanvas(canvas) {
-    if (!canvas) return [];
+  async function extractFullFromCanvas(canvas) {
+    if (!canvas) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return [];
+    if (!ctx) return { numbers: [], cards: [], textLines: [], rawText: "", certaintyPct: 0, hints: [] };
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const list = extractNumbersFromImageData(imgData);
+    const analysis = analyzeImageFull(imgData);
 
-    // Se houver QR Code / Codigo de Barras numerico na mesma imagem via BarcodeDetector
+    const barcodeStrings = [];
     if (typeof global.BarcodeDetector === "function") {
       try {
         const det = new global.BarcodeDetector();
         const codes = await det.detect(canvas);
         if (Array.isArray(codes)) {
           codes.forEach(function (cd) {
-            const raw = String(cd && cd.rawValue || "");
-            const matches = raw.match(/\d{4,}/g) || [];
-            matches.forEach(function (num) {
-              if (!list.some(function (x) { return x.digits === num; })) {
-                list.unshift({
-                  digits: num,
-                  formatted: num,
-                  tag: classifyNumberTag(num) + " • BARCODE",
-                  confidence: 0.99,
-                  rect: null
-                });
-              }
-            });
+            const raw = String(cd && cd.rawValue || "").trim();
+            if (raw) {
+              barcodeStrings.push(raw);
+              (raw.match(/\d{4,}/g) || []).forEach(function (num) {
+                if (!analysis.numbers.some(function (x) { return x.digits === num; })) {
+                  analysis.numbers.unshift({
+                    digits: num,
+                    formatted: num,
+                    tag: classifyNumberTag(num) + " • BARCODE",
+                    confidence: 0.99,
+                    rect: null
+                  });
+                }
+              });
+            }
           });
         }
       } catch (_) {}
     }
 
-    return list;
+    if (barcodeStrings.length > 0) {
+      analysis.cards = parseOperationalDocument(analysis.textLines, analysis.numbers, barcodeStrings);
+    }
+    return analysis;
+  }
+
+  async function extractNumbersFromCanvas(canvas) {
+    const full = await extractFullFromCanvas(canvas);
+    return full.numbers;
+  }
+
+  /* ==================== C) CONTEXTO GEOGRÁFICO & HISTÓRICO OFFLINE ==================== */
+  function captureGeoContextSnapshot() {
+    const now = new Date();
+    const pad2 = function (n) { return String(n).padStart(2, "0"); };
+    const dateStr = pad2(now.getDate()) + "/" + pad2(now.getMonth() + 1) + "/" + now.getFullYear();
+    const timeStr = pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds());
+
+    const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
+    const fix = global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getLastFix === "function"
+      ? global.AzRuntime.gps.getLastFix() : null;
+    const lat = Number.isFinite(Number(tac.myPos && tac.myPos.lat)) ? Number(tac.myPos.lat)
+      : (fix && Number.isFinite(Number(fix.lat)) ? Number(fix.lat) : (Number.isFinite(Number(global.azimuteLastGeoLat)) ? Number(global.azimuteLastGeoLat) : null));
+    const lng = Number.isFinite(Number(tac.myPos && tac.myPos.lng)) ? Number(tac.myPos.lng)
+      : (fix && Number.isFinite(Number(fix.lng)) ? Number(fix.lng) : (Number.isFinite(Number(global.azimuteLastGeoLon)) ? Number(global.azimuteLastGeoLon) : null));
+
+    const streetEl = doc && doc.getElementById("hudCurrentStreet");
+    const suburbEl = doc && doc.getElementById("hudCurrentSuburb");
+    const qthBarEl = doc && doc.getElementById("statusBarQth");
+    const hudLineEl = doc && doc.getElementById("azHudStreetLine");
+    const rawStreet = streetEl ? streetEl.textContent.trim() : "";
+    const rawSuburb = suburbEl ? suburbEl.textContent.trim() : "";
+    let qthText = "";
+    if (rawStreet && !/Sincronizando|Aguardando/i.test(rawStreet)) {
+      qthText = rawStreet + (rawSuburb && !/^Bairro/i.test(rawSuburb) ? " • " + rawSuburb : "");
+    } else if (hudLineEl && hudLineEl.textContent && !/Localizando/i.test(hudLineEl.textContent)) {
+      qthText = hudLineEl.textContent.trim();
+    } else if (qthBarEl && qthBarEl.textContent && qthBarEl.textContent.trim() !== "--") {
+      qthText = qthBarEl.textContent.trim();
+    } else {
+      qthText = "Localizacao em sincronizacao";
+    }
+
+    return {
+      timestamp: now.getTime(),
+      dateStr: dateStr,
+      timeStr: timeStr,
+      qth: qthText,
+      lat: lat !== null ? Number(lat.toFixed(6)) : null,
+      lng: lng !== null ? Number(lng.toFixed(6)) : null,
+      coordsText: (lat !== null && lng !== null) ? (lat.toFixed(6) + ", " + lng.toFixed(6)) : "GPS --"
+    };
+  }
+
+  let historyQueue = Promise.resolve();
+
+  function enqueueHistoryOp(fn) {
+    const next = historyQueue.then(fn, fn);
+    historyQueue = next.catch(function () { return null; });
+    return next;
+  }
+
+  async function loadOcrHistoryRaw() {
+    try {
+      if (global.AzIdb && typeof global.AzIdb.get === "function") {
+        const rec = await global.AzIdb.get("sim_logs", HISTORY_ID);
+        if (rec && Array.isArray(rec.items) && rec.items.length > 0) {
+          return rec.items;
+        }
+      }
+    } catch (_) {}
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(HISTORY_ID);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function loadOcrHistory() {
+    try { await historyQueue; } catch (_) {}
+    return loadOcrHistoryRaw();
+  }
+
+  async function persistOcrHistory(list) {
+    const cleanList = Array.isArray(list) ? list.slice(0, MAX_HISTORY_ITEMS) : [];
+    try {
+      if (global.localStorage) {
+        // Armazena fallback compacto primeiro para leitura imediata e offline sem exceder cota
+        const compactForLs = cleanList.map(function (it, idx) {
+          return idx < 12 ? it : Object.assign({}, it, { photoThumb: "" });
+        });
+        global.localStorage.setItem(HISTORY_ID, JSON.stringify(compactForLs));
+      }
+    } catch (_) {}
+    try {
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        await global.AzIdb.put("sim_logs", { id: HISTORY_ID, items: cleanList });
+      }
+    } catch (_) {}
+    return cleanList;
+  }
+
+  function saveCurrentRecord(customData) {
+    return enqueueHistoryOp(async function () {
+      const cur = customData || lastExtractedState;
+      if (!cur) return null;
+      const obsInput = doc && doc.getElementById("azPhotoNumObsInput");
+      const obsText = obsInput ? obsInput.value.trim() : (cur.observations || "");
+      const geo = cur.geo || captureGeoContextSnapshot();
+
+      const cv = doc && doc.getElementById("azPhotoNumCanvas");
+      let thumbUrl = cur.photoThumb || "";
+      if (!thumbUrl && cv && cv.width > 0 && cv.height > 0 && typeof cv.toDataURL === "function") {
+        try {
+          thumbUrl = cv.toDataURL("image/jpeg", 0.55);
+          if (thumbUrl.length > 65000) thumbUrl = cv.toDataURL("image/jpeg", 0.35);
+        } catch (_) {}
+      }
+
+      const record = {
+        id: "ocr_" + Date.now().toString(36) + "_" + Math.floor(Math.random() * 999),
+        timestamp: geo.timestamp,
+        dateStr: geo.dateStr,
+        timeStr: geo.timeStr,
+        qth: geo.qth,
+        lat: geo.lat,
+        lng: geo.lng,
+        coordsText: geo.coordsText,
+        certaintyPct: Number(cur.certaintyPct || 0),
+        hints: Array.isArray(cur.hints) ? cur.hints.slice() : [],
+        cards: Array.isArray(cur.cards) ? cur.cards.slice() : [],
+        numbers: Array.isArray(cur.numbers) ? cur.numbers.slice() : [],
+        rawText: String(cur.rawText || ""),
+        observations: obsText,
+        photoThumb: thumbUrl
+      };
+
+      const hist = await loadOcrHistoryRaw();
+      hist.unshift(record);
+      await persistOcrHistory(hist);
+      updateHistoryCountBadge(hist.length);
+      return record;
+    });
+  }
+
+  function deleteHistoryRecord(recordId) {
+    return enqueueHistoryOp(async function () {
+      const hist = await loadOcrHistoryRaw();
+      const filtered = hist.filter(function (x) { return x.id !== recordId; });
+      await persistOcrHistory(filtered);
+      updateHistoryCountBadge(filtered.length);
+      return filtered;
+    });
   }
 
   async function copyNumberToClipboard(text, btnEl) {
@@ -686,72 +1409,353 @@
       }, 1400);
     }
     if (typeof global.showToast === "function") {
-      global.showToast("Número copiado: " + val);
+      global.showToast("Copiado: " + val);
     } else if (global.AzTac && typeof global.AzTac.showToast === "function") {
-      global.AzTac.showToast("Número copiado: " + val);
+      global.AzTac.showToast("Copiado: " + val);
     }
     return copied;
   }
 
-  function renderResultsList(items) {
-    lastExtractedItems = Array.isArray(items) ? items : [];
-    const listEl = doc && doc.getElementById("azPhotoNumList");
-    const statusEl = doc && doc.getElementById("azPhotoNumStatus");
-    const copyAllBtn = doc && doc.getElementById("azPhotoNumCopyAllBtn");
+  /* ==================== UI DO MODAL & CÂMERA AO VIVO ==================== */
+  function updateCertaintyUi(certPct, hints, targetPrefix) {
+    if (!doc) return;
+    const badge = doc.getElementById(targetPrefix + "CertBadge");
+    const bar = doc.getElementById(targetPrefix + "HintsBox");
+    const pct = Math.max(0, Math.min(100, Math.round(Number(certPct) || 0)));
+    if (badge) {
+      badge.textContent = "CERTEZA " + pct + "%";
+      if (pct >= 90) {
+        badge.style.color = "#4ADE80";
+        badge.style.borderColor = "#4ADE80";
+      } else if (pct >= 70) {
+        badge.style.color = "#C5A869";
+        badge.style.borderColor = "#C5A869";
+      } else {
+        badge.style.color = "#FCA5A5";
+        badge.style.borderColor = "#EF4444";
+      }
+    }
+    if (bar) {
+      bar.innerHTML = "";
+      if (pct < 90 && Array.isArray(hints) && hints.length > 0) {
+        bar.style.display = "flex";
+        hints.forEach(function (h) {
+          const pill = doc.createElement("span");
+          pill.style.cssText = "font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:#1A1010;border:1px solid #C5A869;color:#F2F0EA;";
+          pill.textContent = h;
+          bar.appendChild(pill);
+        });
+      } else {
+        bar.style.display = "none";
+      }
+    }
+  }
+
+  function renderStructuredCards(analysis) {
+    if (!doc) return;
+    const listEl = doc.getElementById("azPhotoNumList");
+    const statusEl = doc.getElementById("azPhotoNumStatus");
+    const copyAllBtn = doc.getElementById("azPhotoNumCopyAllBtn");
+    const rawEdit = doc.getElementById("azPhotoNumRawTextEdit");
+    const rawWrap = doc.getElementById("azPhotoNumRawWrap");
     if (!listEl) return;
 
-    if (lastExtractedItems.length === 0) {
+    const cards = (analysis && Array.isArray(analysis.cards)) ? analysis.cards : [];
+    const numbers = (analysis && Array.isArray(analysis.numbers)) ? analysis.numbers : [];
+
+    updateCertaintyUi(analysis ? analysis.certaintyPct : 0, analysis ? analysis.hints : [], "azPhotoNum");
+
+    if (rawEdit && analysis && typeof analysis.rawText === "string" && rawEdit !== doc.activeElement) {
+      rawEdit.value = analysis.rawText;
+    }
+    if (rawWrap) rawWrap.style.display = analysis ? "block" : "none";
+
+    if (cards.length === 0 && numbers.length === 0) {
       if (statusEl) {
-        statusEl.textContent = "Nenhum número nítido identificado nesta imagem. Tente aproximar com boa iluminação.";
+        statusEl.textContent = "Nenhum codigo ou campo identificado. Ajuste iluminação/foco ou edite manualmente.";
         statusEl.style.color = "#FCA5A5";
       }
       if (copyAllBtn) copyAllBtn.style.display = "none";
-      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando foto ou imagem legível (IMEI, CPF, Serial, Placa/Chassi, Telefone).</div>';
+      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (IMEI, Placa, Chassi VIN, CPF, RG, CNH).</div>';
       return;
     }
 
     if (statusEl) {
-      statusEl.textContent = lastExtractedItems.length + " sequência(s) numérica(s) extraída(s) offline.";
+      statusEl.textContent = cards.length + " campo(s)/numero(s) pronto(s) para copiar.";
       statusEl.style.color = "#4ADE80";
     }
-    if (copyAllBtn) {
-      copyAllBtn.style.display = lastExtractedItems.length > 1 ? "inline-flex" : "none";
-    }
+    if (copyAllBtn) copyAllBtn.style.display = cards.length > 1 ? "inline-flex" : "none";
 
     listEl.innerHTML = "";
-    lastExtractedItems.forEach(function (item) {
+    cards.forEach(function (card) {
       const row = doc.createElement("div");
       row.className = "az-photo-num-item";
-      row.style.cssText = "background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;";
+      row.style.cssText = "background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;";
+
+      const topRow = doc.createElement("div");
+      topRow.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;";
 
       const left = doc.createElement("div");
       left.style.cssText = "min-width:0;flex:1;";
 
-      const tagEl = doc.createElement("div");
+      const headMeta = doc.createElement("div");
+      headMeta.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
+
+      const tagEl = doc.createElement("span");
       tagEl.style.cssText = "font-size:9.5px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
-      tagEl.textContent = item.tag || "NÚMERO";
+      tagEl.textContent = card.label || "CAMPO";
+      headMeta.appendChild(tagEl);
 
-      const numEl = doc.createElement("div");
-      numEl.style.cssText = "font-size:15px;font-weight:900;color:#FFFFFF;font-variant-numeric:tabular-nums;word-break:break-all;margin-top:2px;user-select:text;";
-      numEl.textContent = item.digits;
+      if (card.badge) {
+        const bEl = doc.createElement("span");
+        bEl.style.cssText = "font-size:9px;font-weight:800;padding:1px 6px;border-radius:5px;border:1px solid " +
+          (card.valid === true ? "#4ADE80;color:#4ADE80;background:#0B1910;" : (card.valid === false ? "#EF4444;color:#FCA5A5;background:#1A1010;" : "#3A362C;color:#E0E0E0;background:#161616;"));
+        bEl.textContent = card.badge;
+        headMeta.appendChild(bEl);
+      }
 
-      left.appendChild(tagEl);
-      left.appendChild(numEl);
+      const valEl = doc.createElement("div");
+      valEl.style.cssText = "font-size:14.5px;font-weight:900;color:#FFFFFF;font-variant-numeric:tabular-nums;word-break:break-all;margin-top:3px;user-select:text;";
+      if (card.type === "chassi" && card.meta && Array.isArray(card.meta.positions)) {
+        // Destaca caracteres parciais/ambiguos no VIN (0/O, 1/I, 8/B, 5/S)
+        card.meta.positions.forEach(function (pos) {
+          const sp = doc.createElement("span");
+          sp.textContent = pos.char;
+          if (pos.uncertain) {
+            sp.style.cssText = "color:#FBBF24;background:#29200A;border-bottom:2px solid #C5A869;padding:0 1px;margin:0 0.5px;";
+            sp.title = "Caractere ambiguo: " + pos.alternatives.join("/");
+          }
+          valEl.appendChild(sp);
+        });
+      } else {
+        valEl.textContent = card.value;
+      }
+
+      left.appendChild(headMeta);
+      left.appendChild(valEl);
 
       const copyBtn = doc.createElement("button");
       copyBtn.type = "button";
       copyBtn.className = "az-photo-num-copy-btn";
       copyBtn.style.cssText = "min-height:44px;min-width:86px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;flex-shrink:0;";
       copyBtn.textContent = "COPIAR";
-      copyBtn.setAttribute("data-copy-val", item.digits);
+      copyBtn.setAttribute("data-copy-val", card.meta && card.meta.digits ? card.meta.digits : card.value);
       copyBtn.addEventListener("click", function () {
-        copyNumberToClipboard(item.digits, copyBtn);
+        copyNumberToClipboard(card.meta && card.meta.digits ? card.meta.digits : card.value, copyBtn);
       });
 
-      row.appendChild(left);
-      row.appendChild(copyBtn);
+      topRow.appendChild(left);
+      topRow.appendChild(copyBtn);
+      row.appendChild(topRow);
+
+      // Subpainel de sugestoes de reconstrucao para VIN
+      if (card.type === "chassi" && card.meta && Array.isArray(card.meta.suggestions) && card.meta.suggestions.length > 1) {
+        const sugRow = doc.createElement("div");
+        sugRow.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #26231C;padding-top:6px;align-items:center;";
+        const lbl = doc.createElement("span");
+        lbl.style.cssText = "font-size:9px;color:#B0ACA1;";
+        lbl.textContent = "Sugestoes VIN:";
+        sugRow.appendChild(lbl);
+        card.meta.suggestions.slice(1).forEach(function (sug) {
+          const sBtn = doc.createElement("button");
+          sBtn.type = "button";
+          sBtn.style.cssText = "min-height:34px;padding:2px 8px;border-radius:6px;background:#161616;border:1px solid " + (sug.checkDigitValid ? "#4ADE80" : "#3A362C") + ";color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;";
+          sBtn.textContent = sug.vin + (sug.checkDigitValid ? " [ISO OK]" : "");
+          sBtn.addEventListener("click", function () {
+            copyNumberToClipboard(sug.vin, sBtn);
+          });
+          sugRow.appendChild(sBtn);
+        });
+        row.appendChild(sugRow);
+      }
+
       listEl.appendChild(row);
     });
+  }
+
+  function renderHistoryList(items) {
+    if (!doc) return;
+    const box = doc.getElementById("azPhotoNumHistoryList");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!items || items.length === 0) {
+      box.innerHTML = '<div style="padding:14px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Nenhum registro salvo no histórico ainda.</div>';
+      return;
+    }
+
+    items.forEach(function (rec) {
+      const card = doc.createElement("div");
+      card.style.cssText = "background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;";
+
+      const top = doc.createElement("div");
+      top.style.cssText = "display:flex;gap:10px;align-items:flex-start;";
+
+      if (rec.photoThumb) {
+        const img = doc.createElement("img");
+        img.src = rec.photoThumb;
+        img.alt = "Miniatura captura";
+        img.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #3A362C;flex-shrink:0;";
+        top.appendChild(img);
+      }
+
+      const meta = doc.createElement("div");
+      meta.style.cssText = "min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;";
+      meta.innerHTML = [
+        '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
+          '<strong style="font-size:11px;color:#C5A869;">' + (rec.dateStr || "--") + " • " + (rec.timeStr || "--") + "</strong>",
+          '<span style="font-size:10px;font-weight:800;color:' + ((rec.certaintyPct || 0) >= 90 ? "#4ADE80" : "#C5A869") + ';">CERTEZA ' + (rec.certaintyPct || 0) + '%</span>',
+        '</div>',
+        '<div style="font-size:10.5px;color:#F2F0EA;word-break:break-word;">' + escapeHtml(rec.qth || "--") + "</div>",
+        '<div style="font-size:9.5px;color:#9A968B;">GPS: ' + escapeHtml(rec.coordsText || "--") + "</div>"
+      ].join("");
+      top.appendChild(meta);
+      card.appendChild(top);
+
+      if (rec.observations) {
+        const obs = doc.createElement("div");
+        obs.style.cssText = "background:#161616;border:1px solid #2A2820;border-radius:7px;padding:6px 8px;font-size:10.5px;color:#D6D3C9;";
+        obs.textContent = "Obs: " + rec.observations;
+        card.appendChild(obs);
+      }
+
+      const valsWrap = doc.createElement("div");
+      valsWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;";
+      const itemsToCopy = (rec.cards && rec.cards.length ? rec.cards : (rec.numbers || []).map(function (n) { return { label: n.tag, value: n.digits }; }));
+      itemsToCopy.forEach(function (c) {
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.style.cssText = "min-height:38px;padding:4px 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;";
+        b.textContent = (c.label || "COD") + ": " + c.value + " [COPIAR]";
+        b.addEventListener("click", function () { copyNumberToClipboard(c.value, b); });
+        valsWrap.appendChild(b);
+      });
+      if (itemsToCopy.length > 0) card.appendChild(valsWrap);
+
+      const foot = doc.createElement("div");
+      foot.style.cssText = "display:flex;justify-content:flex-end;";
+      const delBtn = doc.createElement("button");
+      delBtn.type = "button";
+      delBtn.style.cssText = "min-height:38px;padding:0 10px;border-radius:7px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:800;cursor:pointer;";
+      delBtn.textContent = "Excluir";
+      delBtn.addEventListener("click", async function () {
+        const nextList = await deleteHistoryRecord(rec.id);
+        renderHistoryList(nextList);
+      });
+      foot.appendChild(delBtn);
+      card.appendChild(foot);
+
+      box.appendChild(card);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c;
+    });
+  }
+
+  function updateHistoryCountBadge(count) {
+    const btn = doc && doc.getElementById("azPhotoNumTabHist");
+    if (btn) btn.textContent = "Histórico (" + Number(count || 0) + ")";
+  }
+
+  async function startLiveCamera() {
+    if (!doc) return false;
+    const wrap = doc.getElementById("azPhotoNumLiveWrap");
+    const video = doc.getElementById("azPhotoNumLiveVideo");
+    const statusEl = doc.getElementById("azPhotoNumStatus");
+    if (!global.navigator || !global.navigator.mediaDevices || !global.navigator.mediaDevices.getUserMedia) {
+      if (statusEl) {
+        statusEl.textContent = "Câmera ao vivo indisponível neste navegador — use Tirar Foto ou Selecionar Foto.";
+        statusEl.style.color = "#C5A869";
+      }
+      return false;
+    }
+    try {
+      stopLiveCamera();
+      liveStream = await global.navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      if (video) {
+        video.srcObject = liveStream;
+        await video.play();
+      }
+      if (wrap) wrap.style.display = "block";
+      const probeCv = doc.createElement("canvas");
+      const probeCtx = probeCv.getContext("2d", { willReadFrequently: true });
+      liveLoopTimer = setInterval(function () {
+        if (!video || video.readyState < 2 || !probeCtx) return;
+        const vw = Math.min(360, video.videoWidth || 360);
+        const vh = Math.max(80, Math.round((video.videoHeight || 240) * (vw / Math.max(1, video.videoWidth || 360))));
+        probeCv.width = vw;
+        probeCv.height = vh;
+        probeCtx.drawImage(video, 0, 0, vw, vh);
+        const imgData = probeCtx.getImageData(0, 0, vw, vh);
+        const gray = new Uint8Array(vw * vh);
+        for (let i = 0, p = 0; i < imgData.data.length; i += 4, p++) {
+          gray[p] = (77 * imgData.data[i] + 150 * imgData.data[i + 1] + 29 * imgData.data[i + 2]) >> 8;
+        }
+        const q = analyzeImageQuality(gray, vw, vh, null);
+        updateCertaintyUi(q.certaintyPct, q.hints, "azPhotoNumLive");
+      }, 450);
+      return true;
+    } catch (_) {
+      stopLiveCamera();
+      if (statusEl) {
+        statusEl.textContent = "Permissão de câmera recusada ou indisponível — use Tirar/Selecionar Foto.";
+        statusEl.style.color = "#C5A869";
+      }
+      return false;
+    }
+  }
+
+  function stopLiveCamera() {
+    if (liveLoopTimer) {
+      clearInterval(liveLoopTimer);
+      liveLoopTimer = null;
+    }
+    if (liveStream) {
+      try {
+        liveStream.getTracks().forEach(function (t) { t.stop(); });
+      } catch (_) {}
+      liveStream = null;
+    }
+    const wrap = doc && doc.getElementById("azPhotoNumLiveWrap");
+    if (wrap) wrap.style.display = "none";
+  }
+
+  async function captureFromLiveCamera() {
+    if (!doc) return [];
+    const video = doc.getElementById("azPhotoNumLiveVideo");
+    const cv = doc.getElementById("azPhotoNumCanvas");
+    const cvWrap = doc.getElementById("azPhotoNumPreviewWrap");
+    if (!video || video.readyState < 2 || !cv) return [];
+    const nw = video.videoWidth || 960;
+    const nh = video.videoHeight || 720;
+    const sc = Math.min(1, 1280 / Math.max(nw, nh));
+    cv.width = Math.max(64, Math.round(nw * sc));
+    cv.height = Math.max(64, Math.round(nh * sc));
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, cv.width, cv.height);
+    if (cvWrap) cvWrap.style.display = "block";
+    stopLiveCamera();
+    return runCanvasAnalysisPipeline(cv);
+  }
+
+  async function runCanvasAnalysisPipeline(cv) {
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const full = await extractFullFromCanvas(cv);
+    if (full.numbers.length > 0 && ctx) {
+      ctx.strokeStyle = "#C5A869";
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(cv.width, cv.height) * 0.005));
+      full.numbers.forEach(function (r) {
+        if (r.rect) {
+          ctx.strokeRect(Math.max(0, r.rect.x - 3), Math.max(0, r.rect.y - 3), r.rect.w + 6, r.rect.h + 6);
+        }
+      });
+    }
+    full.geo = captureGeoContextSnapshot();
+    lastExtractedState = full;
+    renderStructuredCards(full);
+    return full.numbers;
   }
 
   async function processFile(file) {
@@ -760,8 +1764,10 @@
     const statusEl = doc.getElementById("azPhotoNumStatus");
     const cv = doc.getElementById("azPhotoNumCanvas");
     const cvWrap = doc.getElementById("azPhotoNumPreviewWrap");
+    stopLiveCamera();
+    switchTab("scan");
     if (statusEl) {
-      statusEl.textContent = "Analisando foto offline...";
+      statusEl.textContent = "Analisando foto offline (nitidez, texto e validadores)...";
       statusEl.style.color = "#C5A869";
     }
     if (modal.style.display === "none") openModal();
@@ -793,25 +1799,9 @@
           ctx.drawImage(img, 0, 0, dw, dh);
           if (cvWrap) cvWrap.style.display = "block";
 
-          const results = await extractNumbersFromCanvas(cv);
-          // Destaca regioes numericas encontradas sobre o preview
-          if (results.length > 0) {
-            ctx.strokeStyle = "#C5A869";
-            ctx.lineWidth = Math.max(2, Math.round(Math.min(dw, dh) * 0.005));
-            results.forEach(function (r) {
-              if (r.rect) {
-                ctx.strokeRect(
-                  Math.max(0, r.rect.x - 3),
-                  Math.max(0, r.rect.y - 3),
-                  r.rect.w + 6,
-                  r.rect.h + 6
-                );
-              }
-            });
-          }
-          renderResultsList(results);
-          resolve(results);
-        } catch (err) {
+          const resNums = await runCanvasAnalysisPipeline(cv);
+          resolve(resNums);
+        } catch (_) {
           if (statusEl) {
             statusEl.textContent = "Falha ao processar imagem.";
             statusEl.style.color = "#FCA5A5";
@@ -830,6 +1820,28 @@
     });
   }
 
+  function switchTab(tabName) {
+    if (!doc) return;
+    const scanPane = doc.getElementById("azPhotoNumScanPane");
+    const histPane = doc.getElementById("azPhotoNumHistPane");
+    const btnScan = doc.getElementById("azPhotoNumTabScan");
+    const btnHist = doc.getElementById("azPhotoNumTabHist");
+    const isHist = tabName === "hist";
+    if (scanPane) scanPane.style.display = isHist ? "none" : "flex";
+    if (histPane) histPane.style.display = isHist ? "flex" : "none";
+    if (btnScan) {
+      btnScan.style.background = isHist ? "#0D0D0D" : "#C5A869";
+      btnScan.style.color = isHist ? "#F2F0EA" : "#010101";
+    }
+    if (btnHist) {
+      btnHist.style.background = isHist ? "#C5A869" : "#0D0D0D";
+      btnHist.style.color = isHist ? "#010101" : "#F2F0EA";
+    }
+    if (isHist) {
+      loadOcrHistory().then(renderHistoryList);
+    }
+  }
+
   function ensureModalDom() {
     let modal = doc.getElementById("azPhotoNumbersModal");
     if (!modal) {
@@ -838,102 +1850,177 @@
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       modal.setAttribute("aria-labelledby", "azPhotoNumModalTitle");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100082;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:12px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100082;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
-        '<div style="width:100%;max-width:540px;max-height:90dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
-          '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
-            '<div>',
-              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Leitura Offline por Foto</div>',
-              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:14px;font-weight:900;color:#FFFFFF;">Foto -> Números Copiáveis</h3>',
+        '<div style="width:100%;max-width:580px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
+          '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
+            '<div style="min-width:0;">',
+              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Leitor Operacional Offline</div>',
+              '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:14px;font-weight:900;color:#FFFFFF;">Foto -> Dados & Números Copiáveis</h3>',
             '</div>',
             '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
-          '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">',
+          '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">',
+            '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
+            '<button type="button" id="azPhotoNumTabHist" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:11px;font-weight:800;cursor:pointer;">Histórico (0)</button>',
+          '</div>',
+          '<div id="azPhotoNumScanPane" style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">',
             '<input type="file" id="azPhotoNumCameraInput" accept="image/*" capture="environment" style="display:none;">',
             '<input type="file" id="azPhotoNumGalleryInput" accept="image/*" style="display:none;">',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
-              '<button type="button" id="azPhotoNumCameraBtn" style="min-height:46px;padding:0 10px;border-radius:10px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;">',
-                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
-                '<span>Tirar Foto</span>',
-              '</button>',
-              '<button type="button" id="azPhotoNumGalleryBtn" style="min-height:46px;padding:0 10px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;">',
-                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
-                '<span>Selecionar Foto</span>',
-              '</button>',
+            '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">',
+              '<button type="button" id="azPhotoNumLiveCamBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">Câmera ao Vivo</button>',
+              '<button type="button" id="azPhotoNumCameraBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:10.5px;font-weight:900;cursor:pointer;">Tirar Foto</button>',
+              '<button type="button" id="azPhotoNumGalleryBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:10.5px;font-weight:900;cursor:pointer;">Selecionar Foto</button>',
+            '</div>',
+            '<div id="azPhotoNumLiveWrap" style="display:none;background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:8px;flex-direction:column;gap:8px;">',
+              '<video id="azPhotoNumLiveVideo" playsinline autoplay muted style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;background:#000;"></video>',
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;">',
+                '<span id="azPhotoNumLiveCertBadge" style="font-size:11px;font-weight:900;padding:4px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;">CERTEZA --%</span>',
+                '<div style="display:flex;gap:6px;">',
+                  '<button type="button" id="azPhotoNumLiveStopBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Parar</button>',
+                  '<button type="button" id="azPhotoNumLiveCaptureBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Capturar</button>',
+                '</div>',
+              '</div>',
+              '<div id="azPhotoNumLiveHintsBox" style="display:none;flex-wrap:wrap;gap:5px;margin-top:6px;"></div>',
             '</div>',
             '<div id="azPhotoNumPreviewWrap" style="display:none;background:#010101;border:1px solid #2A2820;border-radius:10px;padding:6px;text-align:center;">',
-              '<canvas id="azPhotoNumCanvas" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:6px;margin:0 auto;"></canvas>',
+              '<canvas id="azPhotoNumCanvas" style="max-width:100%;max-height:175px;object-fit:contain;border-radius:6px;margin:0 auto;"></canvas>',
             '</div>',
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
-              '<span id="azPhotoNumStatus" style="font-size:10.5px;color:#B0ACA1;font-weight:700;">Tire ou selecione uma foto contendo números (IMEI, CPF, Serial, Placa).</span>',
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
+                '<span id="azPhotoNumCertBadge" style="font-size:11px;font-weight:900;padding:4px 9px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;">CERTEZA --%</span>',
+                '<span id="azPhotoNumStatus" style="font-size:10.5px;color:#B0ACA1;font-weight:700;">Tire ou selecione uma foto (CNH, RG, Placa, Chassi VIN, IMEI).</span>',
+              '</div>',
               '<div style="display:flex;gap:6px;">',
                 '<button type="button" id="azPhotoNumCopyAllBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;align-items:center;">Copiar Todos</button>',
                 '<button type="button" id="azPhotoNumClearBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Limpar</button>',
               '</div>',
             '</div>',
+            '<div id="azPhotoNumHintsBox" style="display:none;flex-wrap:wrap;gap:6px;"></div>',
             '<div id="azPhotoNumList" style="display:flex;flex-direction:column;gap:8px;">',
-              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando foto ou imagem legível (IMEI, CPF, Serial, Placa/Chassi, Telefone).</div>',
+              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (IMEI, Placa, Chassi VIN, CPF, RG, CNH).</div>',
             '</div>',
+            '<div id="azPhotoNumRawWrap" style="display:none;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px;">',
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">',
+                '<span style="font-size:9.5px;color:#9A968B;font-weight:800;text-transform:uppercase;">Texto lido / Conferencia manual</span>',
+                '<button type="button" id="azPhotoNumReparseBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Reanalisar</button>',
+              '</div>',
+              '<textarea id="azPhotoNumRawTextEdit" rows="2" style="width:100%;background:#161616;opacity:1;color:#F2F0EA;border:1px solid #3A362C;border-radius:8px;padding:6px 8px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+            '</div>',
+            '<div style="background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
+              '<label for="azPhotoNumObsInput" style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Observacoes</label>',
+              '<textarea id="azPhotoNumObsInput" rows="2" placeholder="Anotacoes da abordagem / conferência (chassi, placa, proprietario...)" style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;font-size:11.5px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+              '<button type="button" id="azPhotoNumSaveBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Salvar</button>',
+            '</div>',
+          '</div>',
+          '<div id="azPhotoNumHistPane" style="display:none;padding:12px;overflow-y:auto;flex-direction:column;gap:8px;flex:1;">',
+            '<div id="azPhotoNumHistoryList" style="display:flex;flex-direction:column;gap:8px;"></div>',
           '</div>',
         '</div>'
       ].join("");
       doc.body.appendChild(modal);
 
       doc.getElementById("azPhotoNumCloseBtn").addEventListener("click", closeModal);
-      modal.addEventListener("click", function (ev) {
-        if (ev.target === modal) closeModal();
-      });
+      modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
+      doc.getElementById("azPhotoNumTabScan").addEventListener("click", function () { switchTab("scan"); });
+      doc.getElementById("azPhotoNumTabHist").addEventListener("click", function () { switchTab("hist"); });
 
       const camInp = doc.getElementById("azPhotoNumCameraInput");
       const galInp = doc.getElementById("azPhotoNumGalleryInput");
+      doc.getElementById("azPhotoNumLiveCamBtn").addEventListener("click", startLiveCamera);
+      doc.getElementById("azPhotoNumLiveStopBtn").addEventListener("click", stopLiveCamera);
+      doc.getElementById("azPhotoNumLiveCaptureBtn").addEventListener("click", captureFromLiveCamera);
       doc.getElementById("azPhotoNumCameraBtn").addEventListener("click", function () { camInp.click(); });
       doc.getElementById("azPhotoNumGalleryBtn").addEventListener("click", function () { galInp.click(); });
-      camInp.addEventListener("change", function () {
-        if (this.files && this.files[0]) processFile(this.files[0]);
-        this.value = "";
+      camInp.addEventListener("change", function () { if (this.files && this.files[0]) processFile(this.files[0]); this.value = ""; });
+      galInp.addEventListener("change", function () { if (this.files && this.files[0]) processFile(this.files[0]); this.value = ""; });
+
+      doc.getElementById("azPhotoNumReparseBtn").addEventListener("click", function () {
+        const txt = doc.getElementById("azPhotoNumRawTextEdit").value || "";
+        const base = lastExtractedState || { certaintyPct: 92, hints: [], numbers: [], rawText: txt };
+        base.rawText = txt;
+        base.cards = parseOperationalDocument(txt, base.numbers, []);
+        lastExtractedState = base;
+        renderStructuredCards(base);
       });
-      galInp.addEventListener("change", function () {
-        if (this.files && this.files[0]) processFile(this.files[0]);
-        this.value = "";
-      });
+
       doc.getElementById("azPhotoNumCopyAllBtn").addEventListener("click", function () {
-        if (!lastExtractedItems.length) return;
-        const txt = lastExtractedItems.map(function (it) { return it.digits; }).join("\n");
+        const list = lastExtractedState && lastExtractedState.cards ? lastExtractedState.cards : [];
+        if (!list.length) return;
+        const txt = list.map(function (c) { return (c.label || "") + ": " + c.value; }).join("\n");
         copyNumberToClipboard(txt, this);
       });
+
+      doc.getElementById("azPhotoNumSaveBtn").addEventListener("click", async function () {
+        const rawTxt = doc.getElementById("azPhotoNumRawTextEdit").value || "";
+        const obsTxt = doc.getElementById("azPhotoNumObsInput").value || "";
+        if (!lastExtractedState && !rawTxt.trim() && !obsTxt.trim()) {
+          if (typeof global.showToast === "function") global.showToast("Capture uma foto ou preencha uma observacao antes de salvar.");
+          return;
+        }
+        const payload = lastExtractedState || {
+          certaintyPct: 100,
+          hints: [],
+          cards: parseOperationalDocument(rawTxt, [], []),
+          numbers: [],
+          rawText: rawTxt
+        };
+        const saved = await saveCurrentRecord(payload);
+        if (saved && typeof global.showToast === "function") {
+          global.showToast("Registro salvo com QTH e horario.");
+        }
+      });
+
       doc.getElementById("azPhotoNumClearBtn").addEventListener("click", clearResults);
+      loadOcrHistory().then(function (arr) { updateHistoryCountBadge(arr.length); });
     }
     return modal;
   }
 
   function clearResults() {
-    lastExtractedItems = [];
+    lastExtractedState = null;
+    stopLiveCamera();
     if (!doc) return;
     const cvWrap = doc.getElementById("azPhotoNumPreviewWrap");
     const cv = doc.getElementById("azPhotoNumCanvas");
+    const obs = doc.getElementById("azPhotoNumObsInput");
+    const rawEdit = doc.getElementById("azPhotoNumRawTextEdit");
+    const rawWrap = doc.getElementById("azPhotoNumRawWrap");
     if (cvWrap) cvWrap.style.display = "none";
     if (cv) cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
+    if (obs) obs.value = "";
+    if (rawEdit) rawEdit.value = "";
+    if (rawWrap) rawWrap.style.display = "none";
     if (activeObjectUrl) {
       try { URL.revokeObjectURL(activeObjectUrl); } catch (_) {}
       activeObjectUrl = null;
     }
-    renderResultsList([]);
+    updateCertaintyUi(0, [], "azPhotoNum");
+    const certBadge = doc.getElementById("azPhotoNumCertBadge");
+    if (certBadge) {
+      certBadge.textContent = "CERTEZA --%";
+      certBadge.style.color = "#C5A869";
+      certBadge.style.borderColor = "#3A362C";
+    }
+    renderStructuredCards(null);
     const statusEl = doc.getElementById("azPhotoNumStatus");
     if (statusEl) {
-      statusEl.textContent = "Tire ou selecione uma foto contendo números (IMEI, CPF, Serial, Placa).";
+      statusEl.textContent = "Tire ou selecione uma foto (CNH, RG, Placa, Chassi VIN, IMEI).";
       statusEl.style.color = "#B0ACA1";
     }
   }
 
   function openModal() {
-    if (!doc) return;
+    if (!doc) return null;
     const modal = ensureModalDom();
     modal.style.display = "flex";
     modal.classList.add("is-open");
+    loadOcrHistory().then(function (arr) { updateHistoryCountBadge(arr.length); });
     return modal;
   }
 
   function closeModal() {
+    stopLiveCamera();
     if (!doc) return false;
     const modal = doc.getElementById("azPhotoNumbersModal");
     if (!modal || modal.style.display === "none") return false;
@@ -945,10 +2032,25 @@
   const api = {
     openModal: openModal,
     closeModal: closeModal,
+    switchTab: switchTab,
+    startLiveCamera: startLiveCamera,
+    stopLiveCamera: stopLiveCamera,
+    captureFromLiveCamera: captureFromLiveCamera,
     processFile: processFile,
     clearResults: clearResults,
     extractNumbersFromImageData: extractNumbersFromImageData,
     extractNumbersFromCanvas: extractNumbersFromCanvas,
+    extractFullFromCanvas: extractFullFromCanvas,
+    analyzeImageFull: analyzeImageFull,
+    analyzeImageQuality: analyzeImageQuality,
+    parseOperationalDocument: parseOperationalDocument,
+    reconstructVinCandidates: reconstructVinCandidates,
+    normalizePlateCandidate: normalizePlateCandidate,
+    isValidLuhnImei: isValidLuhnImei,
+    isValidCpf: isValidCpf,
+    saveCurrentRecord: saveCurrentRecord,
+    loadOcrHistory: loadOcrHistory,
+    deleteHistoryRecord: deleteHistoryRecord,
     copyNumberToClipboard: copyNumberToClipboard
   };
 

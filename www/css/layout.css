@@ -501,10 +501,30 @@
     visibility: hidden !important;
   }
 
-  /* 2. Mapa em Tela Cheia por Padrão (ocupando 100% da área útil respeitando barra inferior + Modo Expandido 100dvh) */
-  html body.az-map-fullscreen,
-  html body.az-map-fullscreen.pwa-standalone,
-  html body.az-map-fullscreen.mode-grid {
+  /* 2. Mapa em Tela Cheia por Padrão (com rolagem abaixo da dobra p/ Tela Bloqueada + Modo Expandido 100dvh sem rodapé) */
+  html:has(body.az-map-fullscreen),
+  html:has(body.az-map-expanded) {
+    scrollbar-width: none !important;
+  }
+  html:has(body.az-map-fullscreen)::-webkit-scrollbar,
+  html:has(body.az-map-expanded)::-webkit-scrollbar {
+    width: 0 !important;
+    height: 0 !important;
+  }
+  html body.az-map-fullscreen:not(.az-map-expanded),
+  html body.az-map-fullscreen.pwa-standalone:not(.az-map-expanded),
+  html body.az-map-fullscreen.mode-grid:not(.az-map-expanded) {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: var(--az-vv-h, 100dvh) !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+  html body.az-map-expanded,
+  html body.az-map-expanded.pwa-standalone,
+  html body.az-map-expanded.mode-grid {
     margin: 0 !important;
     padding: 0 !important;
     height: var(--az-vv-h, 100dvh) !important;
@@ -530,10 +550,19 @@
     border: none !important;
     border-radius: 0 !important;
     background: #010101 !important;
-    overflow: hidden !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;
+  }
+  html body.az-map-fullscreen:not(.az-map-expanded) #az-geo-module {
+    padding-bottom: calc(var(--az-bnav-h, 58px) + 20px) !important;
+  }
+  html body.az-map-expanded #view-gps,
+  html body.az-map-expanded #view-gps.app-screen-animate,
+  html body.az-map-expanded #az-geo-module {
+    overflow: hidden !important;
   }
   html body.az-map-fullscreen:not(.az-map-expanded) #mobileBottomNav {
     position: fixed !important;
@@ -675,41 +704,50 @@
     display: block !important;
     visibility: visible !important;
   }
-  body.az-map-fullscreen #azOrbeHudModal {
+  /* Botao discreto de rolagem para baixo/cima no mapa + ocultacao limpa da HUD ao rolar para baixo */
+  #azMapScrollDownBtn {
     display: none;
   }
-  body.az-map-fullscreen #azOrbeHudModal.is-open,
-  #azOrbeHudModal.is-open {
-    display: block !important;
+  body.az-map-fullscreen:not(.az-map-expanded) #azMapScrollDownBtn {
     position: fixed !important;
-    top: calc(var(--az-top-hud-safe, 58px) + 6px) !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    width: min(350px, calc(100vw - 24px)) !important;
-    max-height: 70dvh !important;
-    overflow-y: auto !important;
-    z-index: 100056 !important;
-    background: #0D0D0D !important;
-    border: 1.5px solid #C5A869 !important;
-    border-radius: 12px !important;
-    padding: 10px !important;
-  }
-  #azOrbeHudModal .az-quad-inline-card {
-    margin: 0 !important;
-    border: none !important;
-    padding: 0 !important;
-  }
-  #azGeoLeftOverlayCol #azHudOrbeBtn {
+    left: calc(184px + env(safe-area-inset-left, 0px)) !important;
+    bottom: calc(var(--az-bnav-h, 58px) + 12px) !important;
+    z-index: 100053 !important;
     width: 44px !important;
+    min-width: 44px !important;
     height: 44px !important;
-    border-radius: 9px !important;
-    border: 1px solid #C5A869 !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background: #0D0D0D !important;
     color: #C5A869 !important;
+    border: 1.5px solid #C5A869 !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer;
   }
-  #azGeoLeftOverlayCol #azHudOrbeBtn.is-active {
-    background: #C5A869 !important;
-    color: #0D0D0D !important;
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azMapScrollDownBtn {
+    left: auto !important;
+    right: calc(12px + env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(var(--az-bnav-h, 58px) + 12px) !important;
+    width: auto !important;
+    padding: 0 12px !important;
+    gap: 6px !important;
+  }
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoDrawerToggle,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azTopHudSlot,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoLeftOverlayCol,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoLockBadge,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoNorthBadge,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoTiltBadge,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azK9HudBtn,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azK9Popover,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoCenterFab,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azDroneCenterFab {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
   /* Toast / banner de status voz no mapa sempre no topo seguro sem colidir com controles inferiores */
   body.az-map-fullscreen #toast {
@@ -1061,7 +1099,6 @@
     #azGeoLeftOverlayCol #azHudSearchToggleBtn,
     #azGeoLeftOverlayCol #azSatToggleBtn,
     #azGeoLeftOverlayCol #azGeoPlusFiltersBtn,
-    #azGeoLeftOverlayCol #azHudOrbeBtn,
     #azLockMapDrawBtn {
       width: 32px !important;
       height: 30px !important;
