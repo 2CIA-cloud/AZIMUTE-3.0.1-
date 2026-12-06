@@ -742,6 +742,286 @@
       " Regra critica do torniquete: 5 a 7 cm acima da lesao, nunca afrouxar em campo (se persistir, 2o torniquete acima do 1o). Juncionais: empacotamento e pressao direta por 3 a 5 minutos.";
   }
 
+  const AZ_SCOPED_STREET_OVERRIDES = Object.freeze([
+    Object.freeze({
+      id: "bh_ppl_beco_arauto",
+      matchRe: /\bbeco\s+arauj?o\b/i,
+      canonicalRoad: "Beco Arauto",
+      originalAlias: "Beco Araujo",
+      queryTriggerRe: /\b(?:beco\s+)?arauto\b/i,
+      aliasQuery: "Beco Araujo, Belo Horizonte, MG",
+      sectorHints: Object.freeze([
+        "pedreira prado lopes",
+        "prado lopes",
+        "santo andre",
+        "sao cristovao",
+        "sumare",
+        "lagoinha",
+        "ermelinda",
+        "pedro ii",
+        "belo horizonte"
+      ]),
+      bbox: Object.freeze({ minLat: -19.914, maxLat: -19.888, minLng: -43.972, maxLng: -43.936 })
+    })
+  ]);
+
+  const AZ_SEARCH_RETAIL_POI_RE = /\b(?:drogaria|farmacia|supermercado|mercado|mercearia|padaria|restaurante|lanchonete|bar|loja|banco|posto|clinica|consultorio|hospital|shopping|academia|salao|otica|pizzaria|sorveteria|hotel|motel)\b/i;
+  const AZ_SEARCH_STOPWORDS = new Set([
+    "rua", "r", "av", "avenida", "beco", "viela", "travessa", "tv", "alameda", "al",
+    "pr", "praca", "pc", "largo", "rodovia", "estr", "estrada", "br", "mg", "bh",
+    "belo", "horizonte", "minas", "gerais", "brasil", "n", "no", "num", "numero",
+    "de", "da", "do", "dos", "das", "e"
+  ]);
+  const AZ_SEARCH_ROAD_PREFIX_RE = /^(?:rua|r\.?|avenida|av\.?|beco|viela|travessa|tv\.?|alameda|al\.?|praca|pc\.?|largo|rodovia|estrada)\s+/i;
+
+  function isCandidateInsideScopedSector(rule, candidate, contextText) {
+    if (!rule) return false;
+    const rawPoi = normalizeSearchText((candidate && candidate.poiName) || "");
+    const rawRoad = normalizeSearchText((candidate && (candidate.roadName || candidate.title)) || "");
+    if (AZ_SEARCH_RETAIL_POI_RE.test(rawPoi) && !rule.matchRe.test(rawRoad)) {
+      return false;
+    }
+    const lat = Number(candidate && candidate.lat);
+    const lng = Number(candidate && (candidate.lng !== undefined ? candidate.lng : candidate.lon));
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+    if (hasCoords && rule.bbox) {
+      const inBox = lat >= rule.bbox.minLat && lat <= rule.bbox.maxLat && lng >= rule.bbox.minLng && lng <= rule.bbox.maxLng;
+      if (!inBox) return false;
+      const normCtx = normalizeSearchText(contextText || "");
+      if (!normCtx) return true;
+      return rule.sectorHints.some(function (h) { return normCtx.includes(h); }) || inBox;
+    }
+    const normCtx = normalizeSearchText(contextText || "");
+    return Boolean(normCtx && rule.sectorHints.some(function (h) { return normCtx.includes(h); }));
+  }
+
+  /**
+   * Aplica dicionário de logradouro estritamente ao setor correspondente, sem busca reversa.
+   */
+  function applyScopedStreetDictionary(candidate) {
+    if (!candidate || typeof candidate !== "object") return candidate;
+    const out = Object.assign({}, candidate);
+    const roadStr = String(out.roadName || out.shortName || out.title || "");
+    const titleStr = String(out.title || out.shortName || "");
+    const ctxStr = [out.subtitle, out.display_name, out.rawRoad, out.roadName].filter(Boolean).join(" ");
+
+    for (let i = 0; i < AZ_SCOPED_STREET_OVERRIDES.length; i++) {
+      const rule = AZ_SCOPED_STREET_OVERRIDES[i];
+      const matchesRoad = rule.matchRe.test(roadStr) || rule.matchRe.test(titleStr);
+      if (!matchesRoad) continue;
+      if (!isCandidateInsideScopedSector(rule, out, ctxStr)) continue;
+      if (out.roadName) out.roadName = String(out.roadName).replace(rule.matchRe, rule.canonicalRoad);
+      if (out.shortName) out.shortName = String(out.shortName).replace(rule.matchRe, rule.canonicalRoad);
+      if (out.title) out.title = String(out.title).replace(rule.matchRe, rule.canonicalRoad);
+      if (out.display_name && rule.matchRe.test(out.display_name)) {
+        out.display_name = String(out.display_name).replace(rule.matchRe, rule.canonicalRoad);
+      }
+      out.correctedFrom = rule.originalAlias;
+      out.isScopedOverride = true;
+      break;
+    }
+    return out;
+  }
+
+  function buildScopedAddressQueries(rawQuery) {
+    const q = String(rawQuery || "").trim();
+    const qNorm = normalizeSearchText(q);
+    const aliases = [];
+    AZ_SCOPED_STREET_OVERRIDES.forEach(function (rule) {
+      if (rule.queryTriggerRe && rule.queryTriggerRe.test(qNorm) && rule.aliasQuery) {
+        if (!aliases.includes(rule.aliasQuery)) aliases.push(rule.aliasQuery);
+      }
+    });
+    return { primary: q, scopedAliasQueries: aliases };
+  }
+
+  function formatPhotonSearchFeature(feat, fallbackQuery) {
+    const props = (feat && feat.properties) || {};
+    const coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) ? feat.geometry.coordinates : [];
+    const lng = parseFloat(coords[0]);
+    const lat = parseFloat(coords[1]);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+
+    const rawName = String(props.name || "").trim();
+    const rawStreet = String(props.street || "").trim();
+    const number = props.housenumber ? `, ${props.housenumber}` : "";
+    const osmKey = String(props.osm_key || "").toLowerCase();
+    const osmValue = String(props.osm_value || "").toLowerCase();
+
+    const normName = normalizeSearchText(rawName);
+    const normStreet = normalizeSearchText(rawStreet);
+    const hasDistinctStreetAndName = Boolean(rawStreet && rawName && normStreet !== normName);
+    const isPoiFeature = Boolean(
+      hasDistinctStreetAndName &&
+      (/^shop$|^amenity$|^healthcare$|^tourism$|^leisure$|^office$|^craft$|^building$/.test(osmKey) ||
+        !AZ_SEARCH_ROAD_PREFIX_RE.test(normName))
+    );
+
+    const bairro = props.district || props.suburb || props.locality || "";
+    const cidade = props.city || props.county || "";
+    const uf = props.state && String(props.state).toLowerCase().includes("minas gerais") ? "MG" : (props.state || "");
+
+    let title = "";
+    let roadName = rawStreet || rawName;
+    let poiName = "";
+    const subParts = [];
+
+    if (isPoiFeature) {
+      poiName = rawName;
+      title = `${rawName}${number}`;
+      roadName = rawStreet;
+      if (rawStreet) subParts.push(rawStreet);
+    } else {
+      const road = rawStreet || rawName || String(fallbackQuery || "");
+      roadName = road;
+      title = `${road}${number}`;
+    }
+
+    if (bairro) subParts.push(bairro);
+    if (cidade) subParts.push(cidade);
+    if (uf) subParts.push(uf);
+
+    return applyScopedStreetDictionary({
+      title: title,
+      shortName: isPoiFeature ? rawName : roadName,
+      subtitle: subParts.filter(Boolean).join(" — "),
+      roadName: roadName,
+      poiName: poiName,
+      osmCategory: osmKey,
+      osmType: osmValue,
+      lat: lat,
+      lng: lng
+    });
+  }
+
+  function hasWholeWordToken(text, tok) {
+    if (!text || !tok) return false;
+    const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(text);
+  }
+
+  function splitNormalizedWords(text) {
+    return normalizeSearchText(text).split(/[^a-z0-9]+/).filter(Boolean);
+  }
+
+  function scoreAddressCandidate(candidate, rawQuery) {
+    const qNorm = normalizeSearchText(rawQuery);
+    const qAllTokens = splitNormalizedWords(qNorm);
+    const numMatch = qNorm.match(/(?:^|[\s,])(\d{1,5})(?:\s|$)/);
+    const qHouseNum = numMatch ? numMatch[1] : "";
+    const qPrimary = qAllTokens.filter(function (t) {
+      return t.length >= 2 && !AZ_SEARCH_STOPWORDS.has(t) && !/^\d+$/.test(t);
+    });
+    const effectiveTokens = qPrimary.length ? qPrimary : qAllTokens.filter(function (t) { return !/^\d+$/.test(t); });
+    if (!effectiveTokens.length) return candidate && Number.isFinite(Number(candidate.lat)) ? 1000 : 0;
+
+    const qPrefixTokens = qAllTokens.filter(function (t) { return /^(?:rua|av|avenida|beco|viela|travessa|alameda|praca|hospital)$/.test(t); });
+    const titleRaw = String((candidate && (candidate.title || candidate.shortName)) || "");
+    const titleNoNum = titleRaw.replace(/,\s*[0-9A-Za-z-]{1,10}$/, "").trim();
+    const roadNorm = normalizeSearchText((candidate && candidate.roadName) || titleNoNum);
+    const roadCoreNorm = roadNorm.replace(AZ_SEARCH_ROAD_PREFIX_RE, "").trim();
+    const titleNorm = normalizeSearchText(titleNoNum);
+    const fullTitleNorm = normalizeSearchText(titleRaw);
+    const poiNorm = normalizeSearchText((candidate && candidate.poiName) || "");
+    const subNorm = normalizeSearchText((candidate && candidate.subtitle) || "");
+
+    const roadHasAll = effectiveTokens.every(function (t) { return roadNorm.includes(t); });
+    const titleHasAll = effectiveTokens.every(function (t) { return titleNorm.includes(t) || fullTitleNorm.includes(t); });
+    const poiHasAll = Boolean(poiNorm) && effectiveTokens.every(function (t) { return poiNorm.includes(t); });
+    const subHasAll = Boolean(subNorm) && effectiveTokens.every(function (t) { return subNorm.includes(t); });
+    const localMatch = Boolean(candidate && candidate.isLocalDataset && effectiveTokens.every(function (t) {
+      return (titleNorm + " " + subNorm).includes(t);
+    }));
+
+    // Se nenhum campo exibido contem os termos principais (ex.: Drogaria Araujo na Carlos Luz para "Arauto"), descarta falso positivo
+    if (!roadHasAll && !titleHasAll && !poiHasAll && !subHasAll && !localMatch) {
+      return 0;
+    }
+
+    const qCoreNorm = qAllTokens.filter(function (t) { return !AZ_SEARCH_STOPWORDS.has(t) && !/^\d+$/.test(t); }).join(" ");
+    const roadWordsExact = effectiveTokens.every(function (t) { return hasWholeWordToken(roadNorm, t); });
+    const titleWordsExact = effectiveTokens.every(function (t) { return hasWholeWordToken(titleNorm, t); });
+    const isStreetEntity = Boolean(roadNorm) && !poiNorm;
+    let score = 0;
+
+    if (roadHasAll && isStreetEntity) {
+      if (roadNorm === qNorm || (qCoreNorm && roadCoreNorm === qCoreNorm)) {
+        score = 12000;
+      } else if (roadWordsExact) {
+        score = 10000;
+      } else if (roadCoreNorm.startsWith(effectiveTokens[0])) {
+        score = 8200;
+      } else {
+        score = 7200;
+      }
+    } else if (roadHasAll) {
+      score = roadWordsExact ? 8600 : 6800;
+    } else if (titleHasAll && !poiNorm) {
+      score = titleWordsExact ? 9200 : 6600;
+    } else if (localMatch) {
+      score = titleWordsExact ? 6200 : 5200;
+    } else if (poiHasAll || (titleHasAll && poiNorm)) {
+      score = effectiveTokens.every(function (t) { return hasWholeWordToken(poiNorm || titleNorm, t); }) ? 4400 : 3400;
+    } else if (subHasAll) {
+      score = effectiveTokens.every(function (t) { return hasWholeWordToken(subNorm, t); }) ? 2200 : 1400;
+    }
+
+    if (qPrefixTokens.length && roadHasAll) {
+      const normalizedQueryPrefixMatch = qPrefixTokens.some(function (p) {
+        if (p === "av" || p === "avenida") return /\b(?:av|avenida)\b/.test(roadNorm);
+        return hasWholeWordToken(roadNorm, p);
+      });
+      if (normalizedQueryPrefixMatch) score += 600;
+    }
+    if (qHouseNum && fullTitleNorm.includes(qHouseNum)) {
+      score += 250;
+    }
+    return score;
+  }
+
+  function rankAndFilterAddressResults(rawOptions, rawQuery, opts) {
+    const cfg = opts && typeof opts === "object" ? opts : {};
+    const refLat = Number.isFinite(Number(cfg.refLat)) ? Number(cfg.refLat) : -19.9191;
+    const refLng = Number.isFinite(Number(cfg.refLng)) ? Number(cfg.refLng) : -43.9386;
+    const dedupMap = new Map();
+
+    (Array.isArray(rawOptions) ? rawOptions : []).forEach(function (raw) {
+      if (!raw || typeof raw !== "object") return;
+      const lat = Number(raw.lat);
+      const lng = Number(raw.lng !== undefined ? raw.lng : raw.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const opt = applyScopedStreetDictionary(Object.assign({}, raw, { lat: lat, lng: lng }));
+      const score = scoreAddressCandidate(opt, rawQuery);
+      if (score <= 0) return;
+
+      const lineKm = haversineMeters(refLat, refLng, lat, lng) / 1000;
+      opt.relevanceScore = score;
+      opt.lineKm = lineKm;
+      opt.sortKey = lineKm;
+
+      const dedupKey = `${normalizeSearchText(opt.title || opt.shortName || "")}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
+      const prev = dedupMap.get(dedupKey);
+      if (!prev || opt.relevanceScore > prev.relevanceScore || (opt.relevanceScore === prev.relevanceScore && lineKm < prev.lineKm)) {
+        dedupMap.set(dedupKey, opt);
+      }
+    });
+
+    let ranked = Array.from(dedupMap.values());
+    const hasHighMatch = ranked.some(function (it) { return it.relevanceScore >= 6600; });
+    if (hasHighMatch) {
+      ranked = ranked.filter(function (it) { return it.relevanceScore >= 3400; });
+    }
+
+    ranked.sort(function (a, b) {
+      if (b.relevanceScore !== a.relevanceScore) return b.relevanceScore - a.relevanceScore;
+      const distA = typeof a.roadKm === "number" ? a.roadKm : a.lineKm;
+      const distB = typeof b.roadKm === "number" ? b.roadKm : b.lineKm;
+      return distA - distB;
+    });
+    return ranked;
+  }
+
   const contractsApi = {
     version: "3.1.0",
     TOPICS: TOPICS,
@@ -749,6 +1029,7 @@
     TENANT_PROFILES: TENANT_PROFILES,
     AZ_LOCALITY_ANCHORS: AZ_LOCALITY_ANCHORS,
     MARCH_PROTOCOL_STEPS: MARCH_PROTOCOL_STEPS,
+    AZ_SCOPED_STREET_OVERRIDES: AZ_SCOPED_STREET_OVERRIDES,
     getMarchStep: getMarchStep,
     getMarchProtocolSummary: getMarchProtocolSummary,
     createTrustedDatum: createTrustedDatum,
@@ -758,6 +1039,11 @@
     formatUnifiedQthDisplay: formatUnifiedQthDisplay,
     sanitizeHouseNumber: sanitizeHouseNumber,
     normalizeSearchText: normalizeSearchText,
+    applyScopedStreetDictionary: applyScopedStreetDictionary,
+    buildScopedAddressQueries: buildScopedAddressQueries,
+    formatPhotonSearchFeature: formatPhotonSearchFeature,
+    scoreAddressCandidate: scoreAddressCandidate,
+    rankAndFilterAddressResults: rankAndFilterAddressResults,
     haversineMeters: haversineMeters,
     calcBearingDeg: calcBearingDeg,
     shortestAngleDiffDeg: shortestAngleDiffDeg,

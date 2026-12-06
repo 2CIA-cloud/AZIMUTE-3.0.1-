@@ -148,7 +148,7 @@ function initAzimuteGeo() {
   const radarCurrentViaEl = document.getElementById("azRadarCurrentVia");
 
   function getTacState() {
-    return window.azTacState || (window.azTacState = {});
+    return (window.AzTac && window.AzTac.tac) || window.azTacState || (window.azTacState = {});
   }
 
   function isStyleReady(m) {
@@ -851,7 +851,8 @@ function initAzimuteGeo() {
   }
 
   function applyMapHeadingUp(headingDeg, forceInstant) {
-    if (!forceInstant && (Date.now() < userTouchPauseUntil || Date.now() < handlingFreezeUntil || isHeadingManuallyLocked)) {
+    const tacSt = getTacState();
+    if (!forceInstant && (tacSt.droneMode || tacSt._orbitActive || tacSt._searchCameraLock || Date.now() < userTouchPauseUntil || Date.now() < handlingFreezeUntil || isHeadingManuallyLocked)) {
       return;
     }
     const clean = normalizeAngle(headingDeg);
@@ -860,8 +861,8 @@ function initAzimuteGeo() {
     if (!forceInstant && diffFromLast < minBearingStep) return;
 
     lastMapBearingApplied = clean;
-    const camTgt = getTacState().cameraFocusTarget;
-    const shouldKeepOpCenter = (followGps || camTgt === "operator") && camTgt !== "drone" && lastPos && Date.now() >= userTouchPauseUntil;
+    const camTgt = tacSt.cameraFocusTarget;
+    const shouldKeepOpCenter = (followGps || camTgt === "operator") && camTgt !== "drone" && !tacSt._searchCameraLock && !tacSt.droneMode && !tacSt._orbitActive && lastPos && Date.now() >= userTouchPauseUntil;
     if (forceInstant) {
       map.stop();
       map.setBearing(clean, { azInternalRotate: true });
@@ -2582,6 +2583,9 @@ function initAzimuteGeo() {
 
   function setFollowState(enabled) {
     followGps = !!enabled;
+    if (followGps) {
+      getTacState()._searchCameraLock = false;
+    }
     if (followBtn) {
       followBtn.textContent = followGps ? "Ativado" : "Desativado";
       followBtn.classList.toggle("active", followGps);
@@ -2705,15 +2709,28 @@ function initAzimuteGeo() {
   }
 
   window.azimuteGeoShowDest = showDestinationOnMap;
+  window.azimuteShowSearchDestination = showDestinationOnMap;
   function showDestinationOnMap(title, subtitle, lat, lng) {
+    const latNum = Number(lat);
+    const lngNum = Number(lng);
+    if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
+
     firstGpsFix = false;
     isNavigationStarted = false;
     setFollowState(false);
     setHeadingUpState(false);
+    if (typeof window.azimuteSetCameraFocus === "function") {
+      window.azimuteSetCameraFocus("none");
+    }
+    const tState = getTacState();
+    tState._searchCameraLock = true;
+    userTouchPauseUntil = Math.max(userTouchPauseUntil, Date.now() + 86400000);
+
     clearCityHighlight();
+    azClearGeoSearchGeometry();
     hideSearchResults();
 
-    currentDestination = { title, subtitle, lat, lng };
+    currentDestination = { title, subtitle, lat: latNum, lng: lngNum };
     activeRouteDest = null;
     activeRouteSteps = [];
     activeRouteCoords = [];
@@ -2725,38 +2742,38 @@ function initAzimuteGeo() {
       startNavBtn.style.display = "none";
     }
     if (routeNowBtn) routeNowBtn.disabled = !currentTravelMode;
-    if (statusEl) {
-      statusEl.textContent = currentTravelMode
-        ? "Modal " + (currentTravelMode === "pe" ? "A PE" : currentTravelMode === "moto" ? "MOTO" : "CARRO") + " ativo. Toque em GERAR ROTA."
-        : "Selecione A PE ou CARRO e toque em GERAR ROTA.";
-    }
 
     if (destMarker) destMarker.remove();
     const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
-      buildPopupHtml(title, subtitle, lat, lng, null, null)
+      buildPopupHtml(title, subtitle, latNum, lngNum, null, null)
     );
     destMarker = new maplibregl.Marker({ color: "#C5A869" })
-      .setLngLat([lng, lat])
+      .setLngLat([lngNum, latNum])
       .setPopup(popup)
       .addTo(map);
 
     map.resize();
+    map.stop();
+    map.flyTo({ center: [lngNum, latNum], zoom: 16.8, bearing: 0, duration: 550, essential: true });
 
     if (lastPos) {
-      const km = calcDistanceKm(lastPos[0], lastPos[1], lat, lng).toFixed(1);
-      const bounds = new maplibregl.LngLatBounds();
-      bounds.extend([lastPos[1], lastPos[0]]);
-      bounds.extend([lng, lat]);
-      map.fitBounds(bounds, { padding: 50, maxZoom: 16 });
-      targetEl.innerHTML = `Destino: <strong>${title} (${km} km)</strong>`;
-      statusEl.textContent = "Toque em Traçar Rota ou Iniciar";
+      const km = calcDistanceKm(lastPos[0], lastPos[1], latNum, lngNum).toFixed(1);
+      if (targetEl) targetEl.innerHTML = `Destino: <strong>${title} (${km} km)</strong>`;
+      if (statusEl) {
+        statusEl.textContent = currentTravelMode
+          ? `Destino localizado • Modal ${currentTravelMode === "pe" ? "A PE" : currentTravelMode === "moto" ? "MOTO" : "CARRO"}`
+          : "Destino localizado — toque em GERAR ROTA se desejar rota";
+      }
     } else {
-      map.flyTo({ center: [lng, lat], zoom: 16 });
-      targetEl.innerHTML = `Destino: <strong>${title}</strong>`;
-      statusEl.textContent = "Destino localizado";
+      if (targetEl) targetEl.innerHTML = `Destino: <strong>${title}</strong>`;
+      if (statusEl) statusEl.textContent = "Destino localizado";
     }
 
-    destMarker.togglePopup();
+    try {
+      if (destMarker.getPopup && destMarker.getPopup() && !destMarker.getPopup().isOpen()) {
+        destMarker.togglePopup();
+      }
+    } catch (_) {}
     drawOrbeVectorAndRing();
   }
 
@@ -2822,9 +2839,12 @@ function initAzimuteGeo() {
     const tState = getTacState();
     tState.cameraFocusTarget = next;
     if (next === "operator") {
+      tState._searchCameraLock = false;
+      userTouchPauseUntil = 0;
       setFollowState(true);
       tState.droneFollowCamera = false;
     } else if (next === "drone") {
+      tState._searchCameraLock = false;
       setFollowState(false);
       tState.droneFollowCamera = true;
     } else {
@@ -3393,7 +3413,13 @@ function initAzimuteGeo() {
 
   if (followBtn) {
     followBtn.addEventListener("click", () => {
-      setFollowState(!followGps);
+      const nextFollow = !followGps;
+      if (nextFollow) {
+        userTouchPauseUntil = 0;
+        if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("operator");
+      } else {
+        setFollowState(false);
+      }
       if (followGps && lastPos) {
         clearCityHighlight();
         map.resize();
@@ -4152,54 +4178,20 @@ function initAzimuteGeo() {
 
   window.azClearGeoSearchGeometry = function () {
     if (_geoSearchGeomAbort) { try { _geoSearchGeomAbort.abort(); } catch (_) {} _geoSearchGeomAbort = null; }
-    if (map && map.getSource && map.getSource("az-search-geom-src")) {
-      map.getSource("az-search-geom-src").setData({ type: "FeatureCollection", features: [] });
+    if (map && map.getSource) {
+      ["az-search-geom-src", "az-geo-search-line-src", "az-geo-search-poly-src"].forEach(function (sid) {
+        try {
+          if (map.getSource(sid)) map.getSource(sid).setData({ type: "FeatureCollection", features: [] });
+        } catch (_) {}
+      });
     }
   };
 
   window.azShowGeoSearchGeometry = async function (opt) {
     if (!opt) return;
     window.azClearGeoSearchGeometry();
-    let g = opt.geojson || null;
-    if (!g || g.type === "Point") {
-      let timer = null;
-      try {
-        _geoSearchGeomAbort = new AbortController();
-        const abortRef = _geoSearchGeomAbort;
-        timer = setTimeout(function () { try { abortRef.abort(); } catch (_) {} }, 7500);
-        const qStr = [opt.title, opt.subtitle, "Minas Gerais, Brasil"].filter(Boolean).join(", ");
-        const url = `https://nominatim.openstreetmap.org/search?format=json&polygon_geojson=1&limit=5&countrycodes=br&q=${encodeURIComponent(qStr)}`;
-        const res = await fetch(url, { signal: abortRef.signal });
-        if (res.ok) {
-          const arr = await res.json();
-          const hit = Array.isArray(arr) ? arr.find((it) => it && it.geojson && it.geojson.type !== "Point") : null;
-          if (hit) g = hit.geojson;
-        }
-        if ((!g || g.type === "Point") && Number.isFinite(opt.lat) && Number.isFinite(opt.lng) && opt.title) {
-          const safeRoad = String(opt.title).split(",")[0].replace(/"/g, "").trim();
-          if (safeRoad.length >= 3) {
-            const ovQ = `[out:json][timeout:6];way(around:900,${opt.lat},${opt.lng})["name"~"${safeRoad}",i];out geom;`;
-            const ovRes = await fetch("https://overpass-api.de/api/interpreter", {
-              method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-              body: "data=" + encodeURIComponent(ovQ),
-              signal: abortRef.signal
-            });
-            if (ovRes.ok) {
-              const ovJson = await ovRes.json();
-              const lines = (ovJson && Array.isArray(ovJson.elements) ? ovJson.elements : [])
-                .filter((el) => Array.isArray(el.geometry) && el.geometry.length >= 2)
-                .map((el) => el.geometry.map((pt) => [pt.lon, pt.lat]));
-              if (lines.length === 1) g = { type: "LineString", coordinates: lines[0] };
-              else if (lines.length > 1) g = { type: "MultiLineString", coordinates: lines };
-            }
-          }
-        }
-      } catch (_) {} finally {
-        if (timer) clearTimeout(timer);
-      }
-    }
-    if (!g || g.type === "Point" || !map) return;
+    const g = opt.geojson || null;
+    if (!g || !/Polygon/i.test(g.type || "") || !map) return;
     const drawGeom = function () {
       if (!ensureGeoSearchHighlightLayers(map)) {
         map.once("idle", drawGeom);
@@ -4209,20 +4201,14 @@ function initAzimuteGeo() {
         type: "FeatureCollection",
         features: [{ type: "Feature", geometry: g, properties: { title: opt.title || "" } }]
       });
-      try {
-        const b = new maplibregl.LngLatBounds();
-        const walkCoords = function (c) {
-          if (Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number") b.extend(c);
-          else if (Array.isArray(c)) c.forEach(walkCoords);
-        };
-        walkCoords(g.coordinates);
-        if (!b.isEmpty()) map.fitBounds(b, { padding: 52, maxZoom: 17.2, duration: 450 });
-      } catch (_) {}
     };
     drawGeom();
   };
 
   function formatPhotonItem(feat, fallbackQuery) {
+    if (window.AzContracts && typeof window.AzContracts.formatPhotonSearchFeature === "function") {
+      return window.AzContracts.formatPhotonSearchFeature(feat, fallbackQuery);
+    }
     const props = (feat && feat.properties) || {};
     const coords = (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) ? feat.geometry.coordinates : [];
     const lng = parseFloat(coords[0]);
@@ -4238,6 +4224,8 @@ function initAzimuteGeo() {
     return {
       title,
       subtitle: parts.join(" — "),
+      roadName: road,
+      poiName: props.name && props.street && props.name !== props.street ? props.name : "",
       lat,
       lng
     };
@@ -4267,24 +4255,40 @@ function initAzimuteGeo() {
 
   function formatNominatimItem(item, fallbackQuery) {
     const addr = item.address || {};
-    const road = addr.road || addr.pedestrian || addr.footway || addr.path || item.name || fallbackQuery;
+    const rawRoad = addr.road || addr.pedestrian || addr.footway || addr.path || "";
+    const rawName = String(item.name || "").trim();
+    const category = String(item.category || item.class || "").toLowerCase();
+    const osmType = String(item.type || "").toLowerCase();
     const number = addr.house_number ? `, ${addr.house_number}` : "";
-    const title = `${road}${number}`;
+
+    const isPoi = Boolean(
+      rawRoad && rawName &&
+      normalizeSearchText(rawRoad) !== normalizeSearchText(rawName) &&
+      (/^(?:shop|amenity|healthcare|tourism|leisure|office|craft|building)$/.test(category) ||
+        !/^(?:rua|r\.?|avenida|av\.?|beco|viela|travessa|tv\.?|alameda|al\.?|praca|pc\.?)\s+/i.test(normalizeSearchText(rawName)))
+    );
 
     const bairro = addr.suburb || addr.neighbourhood || addr.quarter || addr.residential || "";
     const cidade = addr.city || addr.town || addr.municipality || "";
-    const parts = [bairro, cidade].filter(Boolean);
-    const subtitle = parts.length ? parts.join(" — ") : (item.display_name || "");
+    const subParts = isPoi ? [rawRoad, bairro, cidade].filter(Boolean) : [bairro, cidade].filter(Boolean);
+    const title = isPoi ? `${rawName}${number}` : `${(rawRoad || rawName || fallbackQuery)}${number}`;
+    const subtitle = subParts.length ? subParts.join(" — ") : (item.display_name || "");
 
-    return {
+    const formatted = {
       title,
       subtitle,
+      roadName: rawRoad || rawName || fallbackQuery,
+      poiName: isPoi ? rawName : "",
       lat: parseFloat(item.lat),
       lng: parseFloat(item.lon),
       geojson: item.geojson || null,
-      osmCategory: item.category || item.class || "",
-      osmType: item.type || ""
+      osmCategory: category,
+      osmType: osmType
     };
+    if (window.AzContracts && typeof window.AzContracts.applyScopedStreetDictionary === "function") {
+      return window.AzContracts.applyScopedStreetDictionary(formatted);
+    }
+    return formatted;
   }
 
   function formatDistEtaLabel(km, min, isEstimate) {
@@ -4337,7 +4341,7 @@ function initAzimuteGeo() {
       }
       btn.addEventListener("click", () => {
         showDestinationOnMap(opt.title, opt.subtitle, opt.lat, opt.lng);
-        if (typeof window.azShowGeoSearchGeometry === "function") {
+        if (isAreaHit && typeof window.azShowGeoSearchGeometry === "function") {
           window.azShowGeoSearchGeometry(opt);
         }
       });
@@ -4345,7 +4349,7 @@ function initAzimuteGeo() {
     });
 
     searchResultsEl.classList.add("is-open");
-    statusEl.textContent = `Ordenado por proximidade (${options.length} encontrados)`;
+    statusEl.textContent = `Ordenado por relevância e proximidade (${options.length} encontrados)`;
   }
 
   async function enrichSearchOptionsWithRoadMatrix(options) {
@@ -4373,7 +4377,11 @@ function initAzimuteGeo() {
         }
       });
 
-      options.sort((a, b) => (a.sortKey ?? 9999) - (b.sortKey ?? 9999));
+      options.sort((a, b) => {
+        const relDiff = (b.relevanceScore || 0) - (a.relevanceScore || 0);
+        if (relDiff !== 0) return relDiff;
+        return (a.sortKey ?? 9999) - (b.sortKey ?? 9999);
+      });
       if (searchResultsEl && searchResultsEl.classList.contains("is-open")) {
         renderSearchOptions(options);
       }
@@ -4384,7 +4392,7 @@ function initAzimuteGeo() {
     const q = (searchInput.value || "").trim();
     if (!q) return;
 
-    statusEl.textContent = "Buscando opcoes proximas...";
+    statusEl.textContent = "Buscando opcoes relevantes...";
     hideSearchResults();
     const qNorm = normalizeSearchText(q);
     const rawOptions = [];
@@ -4398,7 +4406,9 @@ function initAzimuteGeo() {
         ) {
           rawOptions.push({
             title: p.name,
+            roadName: p.name,
             subtitle: `[${tag}] ${p.subtitle || ""}`.trim(),
+            isLocalDataset: true,
             lat: p.lat,
             lng: p.lng
           });
@@ -4413,7 +4423,9 @@ function initAzimuteGeo() {
       ) {
         rawOptions.push({
           title: p.name || q,
+          roadName: p.name || q,
           subtitle: p.subtitle || "Ponto AZIMUTE",
+          isLocalDataset: true,
           lat: p.lat,
           lng: p.lng
         });
@@ -4435,13 +4447,23 @@ function initAzimuteGeo() {
       }
     };
 
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=8`;
+    const querySpec = (window.AzContracts && typeof window.AzContracts.buildScopedAddressQueries === "function")
+      ? window.AzContracts.buildScopedAddressQueries(q)
+      : { primary: q, scopedAliasQueries: [] };
+
+    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=10`;
     const fullQuery = qNorm.includes("minas gerais") || qNorm.includes(" mg") ? q : `${q}, Minas Gerais, Brasil`;
-    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&polygon_geojson=1&limit=8&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(fullQuery)}`;
+    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&polygon_geojson=1&limit=10&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(fullQuery)}`;
+
+    const aliasRequests = querySpec.scopedAliasQueries.map((aq) => ({
+      kind: "nom",
+      promise: fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(aq)}`, { headers: { "Accept-Language": "pt-BR" } })
+    }));
 
     const settled = await Promise.allSettled([
       fetchWithTimeout(photonUrl),
-      fetchWithTimeout(nomUrl, { headers: { "Accept-Language": "pt-BR" } })
+      fetchWithTimeout(nomUrl, { headers: { "Accept-Language": "pt-BR" } }),
+      ...aliasRequests.map((r) => r.promise)
     ]);
 
     let networkOk = false;
@@ -4459,10 +4481,19 @@ function initAzimuteGeo() {
         rawOptions.push(formatNominatimItem(item, q));
       });
     }
+    for (let ai = 2; ai < settled.length; ai++) {
+      const aRes = settled[ai];
+      if (aRes && aRes.status === "fulfilled" && Array.isArray(aRes.value)) {
+        networkOk = true;
+        aRes.value.forEach((item) => {
+          rawOptions.push(formatNominatimItem(item, q));
+        });
+      }
+    }
 
     if (!rawOptions.length && !qNorm.includes("belo horizonte") && !qNorm.includes("mg")) {
       try {
-        const fbData = await fetchWithTimeout(`https://photon.komoot.io/api/?q=${encodeURIComponent(q + " Belo Horizonte MG")}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=6`);
+        const fbData = await fetchWithTimeout(`https://photon.komoot.io/api/?q=${encodeURIComponent(q + " Belo Horizonte MG")}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=8`);
         networkOk = true;
         if (fbData && Array.isArray(fbData.features)) {
           fbData.features.forEach((feat) => {
@@ -4479,25 +4510,28 @@ function initAzimuteGeo() {
       return;
     }
 
-    const options = dedupeGeoSearchOptions(rawOptions);
+    const options = (window.AzContracts && typeof window.AzContracts.rankAndFilterAddressResults === "function")
+      ? window.AzContracts.rankAndFilterAddressResults(rawOptions, q, { refLat, refLng })
+      : dedupeGeoSearchOptions(rawOptions);
+
     if (!options.length) {
       statusEl.textContent = "Endereco nao encontrado";
       return;
     }
 
     options.forEach((opt) => {
-      const lineKm = calcDistanceKm(refLat, refLng, opt.lat, opt.lng);
+      const lineKm = typeof opt.lineKm === "number" ? opt.lineKm : calcDistanceKm(refLat, refLng, opt.lat, opt.lng);
       opt.sortKey = lineKm;
       if (lastPos) {
         opt.estKm = lineKm * 1.25;
         opt.estMin = (opt.estKm / 30) * 60;
       }
     });
-    options.sort((a, b) => a.sortKey - b.sortKey);
 
     if (options.length === 1) {
       showDestinationOnMap(options[0].title, options[0].subtitle, options[0].lat, options[0].lng);
-      if (typeof window.azShowGeoSearchGeometry === "function") {
+      const isAreaSingle = Boolean(options[0].geojson && /Polygon/i.test(options[0].geojson.type || ""));
+      if (isAreaSingle && typeof window.azShowGeoSearchGeometry === "function") {
         window.azShowGeoSearchGeometry(options[0]);
       }
     } else {
@@ -5424,13 +5458,15 @@ function initAzimuteGeo() {
 
     refreshStabilizedHeading(false);
 
-    const camTarget = getTacState().cameraFocusTarget;
-    if (firstGpsFix) {
+    const tStateGps = getTacState();
+    const camTarget = tStateGps.cameraFocusTarget;
+    const allowGpsCameraMove = !tStateGps.droneMode && !tStateGps._orbitActive && !tStateGps._searchCameraLock;
+    if (firstGpsFix && allowGpsCameraMove) {
       firstGpsFix = false;
       safeMapResize();
       map.jumpTo({ center: [longitude, latitude], zoom: 17 });
       if (headingUpMode) applyMapHeadingUp(stableHeading, true);
-    } else if ((followGps || camTarget === "operator") && camTarget !== "drone" && Date.now() >= userTouchPauseUntil) {
+    } else if (allowGpsCameraMove && (followGps || camTarget === "operator") && camTarget !== "drone" && Date.now() >= userTouchPauseUntil) {
       const curC = map.getCenter ? map.getCenter() : null;
       const curB = map.getBearing ? map.getBearing() : 0;
       const camDistKm = curC ? calcDistanceKm(curC.lat, curC.lng, latitude, longitude) : 1;

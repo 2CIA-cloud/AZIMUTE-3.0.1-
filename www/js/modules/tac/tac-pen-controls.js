@@ -45,6 +45,15 @@
         setPreferredPenWidth(this.value);
       });
     }
+    onClick("azPenBarUndoBtn", function () {
+      if (typeof Az.undoLastTacticalAction === "function") Az.undoLastTacticalAction();
+    });
+    onClick("azPenBarRedoBtn", function () {
+      if (typeof Az.redoLastTacticalAction === "function") Az.redoLastTacticalAction();
+    });
+    onClick("azPenBarClearBtn", function () {
+      if (typeof Az.clearFreehandStrokes === "function") Az.clearFreehandStrokes();
+    });
     onClick("azPenBarCloseBtn", function () {
       setCanetaMode(false);
       showToast("Caneta finalizada.");

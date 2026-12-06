@@ -235,6 +235,13 @@
     body.az-map-pan-locked #azGeoMap .maplibregl-canvas {
       touch-action: pan-y !important;
     }
+    body.az-pen-drawing #azGeoStage,
+    body.az-pen-drawing #azGeoMap,
+    body.az-pen-drawing #azGeoMap .maplibregl-canvas-container,
+    body.az-pen-drawing #azGeoMap .maplibregl-canvas {
+      touch-action: none !important;
+      cursor: crosshair !important;
+    }
     body:not(.az-map-expanded) #view-gps,
     body:not(.az-map-expanded) #az-geo-module,
     body:not(.az-map-expanded) #azGeoDrawerToggle,

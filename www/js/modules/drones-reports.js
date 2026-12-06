@@ -1197,6 +1197,39 @@
   }
 
   let _orbitWaitUntilTs = 0;
+  let _orbitDragHandler = null;
+  let _orbitRotateHandler = null;
+  let _orbitBoundMap = null;
+  function detachOrbitMapListeners() {
+    if (_orbitBoundMap && typeof _orbitBoundMap.off === "function") {
+      try {
+        if (_orbitDragHandler) _orbitBoundMap.off("dragstart", _orbitDragHandler);
+        if (_orbitRotateHandler) _orbitBoundMap.off("rotatestart", _orbitRotateHandler);
+      } catch (_) {}
+    }
+    _orbitBoundMap = null;
+    _orbitDragHandler = null;
+    _orbitRotateHandler = null;
+  }
+  function attachOrbitMapListeners(m) {
+    detachOrbitMapListeners();
+    if (!m || typeof m.on !== "function") return;
+    _orbitBoundMap = m;
+    _orbitDragHandler = function (ev) {
+      if (ev && ev.originalEvent && tac._orbitActive && !tac._orbitPaused) {
+        pauseMapOrbit();
+        showToast("Órbita pausada ao mover mapa manualmente.");
+      }
+    };
+    _orbitRotateHandler = function (ev) {
+      if (ev && ev.originalEvent && tac._orbitActive && !tac._orbitPaused) {
+        pauseMapOrbit();
+      }
+    };
+    m.on("dragstart", _orbitDragHandler);
+    m.on("rotatestart", _orbitRotateHandler);
+  }
+
   function runOrbitLoop(delayMs) {
     if (tac._orbitRaf) {
       cancelAnimationFrame(tac._orbitRaf);
@@ -1213,7 +1246,7 @@
         tac._orbitRaf = 0;
         return;
       }
-      const dt = Math.min(0.08, Math.max(0, (now - lastTs) / 1000));
+      const dt = Math.min(0.08, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
       if (now >= _orbitWaitUntilTs) {
         const dir = tac._orbitDir === -1 ? -1 : 1;
@@ -1243,9 +1276,11 @@
   function resumeMapOrbit() {
     if (!tac._orbitActive || !tac._orbitCenter) return;
     tac._orbitPaused = false;
+    if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("none");
+    tac._searchCameraLock = false;
     const m = getActiveMap();
     if (m && typeof m.easeTo === "function") {
-      try { m.easeTo({ center: [tac._orbitCenter.lng, tac._orbitCenter.lat], pitch: 58, duration: 220 }); } catch (_) {}
+      try { m.easeTo({ center: [tac._orbitCenter.lng, tac._orbitCenter.lat], pitch: 58, duration: 220, essential: true }); } catch (_) {}
     }
     syncOrbitControlUi();
     runOrbitLoop(230);
@@ -1256,6 +1291,7 @@
       cancelAnimationFrame(tac._orbitRaf);
       tac._orbitRaf = 0;
     }
+    detachOrbitMapListeners();
     const wasActive = Boolean(tac._orbitActive);
     tac._orbitActive = false;
     tac._orbitPaused = false;
@@ -1266,17 +1302,28 @@
     if (wasActive && restorePitch !== false) {
       const m = getActiveMap();
       if (m && typeof m.easeTo === "function") {
-        try { m.easeTo({ pitch: tac._orbitPrevPitch || 0, duration: 420 }); } catch (_) {}
+        try { m.easeTo({ pitch: tac._orbitPrevPitch || 0, duration: 420, essential: true }); } catch (_) {}
       }
     }
   }
 
   function startMapOrbitAround(lng, lat) {
+    scanAndCaptureExistingMaps();
     const m = getActiveMap();
     if (!m || typeof m.jumpTo !== "function") return;
+    let targetLng = Number(lng);
+    let targetLat = Number(lat);
+    if (!Number.isFinite(targetLng) || !Number.isFinite(targetLat)) {
+      const mc = typeof m.getCenter === "function" ? m.getCenter() : null;
+      if (!mc) return;
+      targetLng = mc.lng;
+      targetLat = mc.lat;
+    }
     stopMapOrbit(false);
+    if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("none");
+    tac._searchCameraLock = false;
     tac._orbitPrevPitch = typeof m.getPitch === "function" ? m.getPitch() : 0;
-    tac._orbitCenter = { lng: lng, lat: lat };
+    tac._orbitCenter = { lng: targetLng, lat: targetLat };
     tac._orbitActive = true;
     tac._orbitPaused = false;
     if (tac._orbitDir !== -1 && tac._orbitDir !== 1) tac._orbitDir = 1;
@@ -1285,10 +1332,11 @@
     const pill = document.getElementById("azOrbitStopPill");
     if (pill) pill.classList.add("is-open");
     syncOrbitControlUi();
+    attachOrbitMapListeners(m);
 
     const targetZoom = Math.max(typeof m.getZoom === "function" ? m.getZoom() : 17, 17.5);
     if (typeof m.easeTo === "function") {
-      m.easeTo({ center: [lng, lat], zoom: targetZoom, pitch: 58, duration: 360 });
+      m.easeTo({ center: [targetLng, targetLat], zoom: targetZoom, pitch: 58, duration: 360, essential: true });
     }
     runOrbitLoop(380);
     showToast("Órbita ativa em torno do ponto fixo.");
@@ -1825,7 +1873,7 @@
     const sticks = document.getElementById("azDroneSticksLayer");
     const dType = tac.droneType || "tatico";
     if (tac.droneMode) {
-      ["azDroneHudBar", "azDroneReticle", "azDroneSticksLayer", "azGeoSearchReconBtn", "azDroneCenterFab"].forEach(function (id) {
+      ["azDroneHudBar", "azDroneReticle", "azDroneSticksLayer", "azDroneCenterFab"].forEach(function (id) {
         const el = document.getElementById(id);
         if (el && el.style.display === "none") el.style.display = "";
       });
@@ -2002,6 +2050,9 @@
     const m = getActiveMap();
     if (!m) { showToast("Mapa ainda carregando."); return; }
     if (tac._orbitActive) stopMapOrbit(false);
+    tac._searchCameraLock = false;
+    droneSticks.leftX = 0; droneSticks.leftY = 0;
+    droneSticks.rightX = 0; droneSticks.rightY = 0;
     if (!tac.droneMode) {
       tac.dronePrevPitch = typeof m.getPitch === "function" ? m.getPitch() : 0;
       playDronePowerOnSound();
@@ -2016,6 +2067,12 @@
     const picked = targetUid || (tac.droneType === "escolta" ? "__TEAM_CENTER__" : "__FREE__");
     tac.droneFollowUid = picked;
     tac.droneFreeFlight = tac.droneType === "tatico" && picked === "__FREE__";
+    if (typeof window.azimuteSetCameraFocus === "function") {
+      window.azimuteSetCameraFocus((!tac.droneFreeFlight && tac.droneType !== "recon") ? "drone" : "none");
+    } else {
+      tac.cameraFocusTarget = (!tac.droneFreeFlight && tac.droneType !== "recon") ? "drone" : "none";
+      tac.droneFollowCamera = Boolean(!tac.droneFreeFlight && tac.droneType !== "recon");
+    }
     refreshDroneTargetsSelect();
     renderDroneCustomShortcuts();
     if (typeof startAllyFlyoverMonitor === "function") startAllyFlyoverMonitor();
@@ -2024,15 +2081,15 @@
       if (!tac.droneFreeFlight && tac.droneType !== "recon") {
         const tgt = getDroneFollowTargetObj();
         if (tgt) {
-          m.easeTo({ center: [tgt.lng, tgt.lat], zoom: Math.max(m.getZoom(), 17), pitch: 58, duration: 480 });
+          m.easeTo({ center: [tgt.lng, tgt.lat], zoom: Math.max(m.getZoom(), 17), pitch: 58, duration: 480, essential: true });
         } else {
           showToast(`Alvo sem GPS ainda — assumindo controle Modo 0${droneCfg.flightMode}.`);
           tac.droneFreeFlight = true;
         }
       } else if (initialCoords && typeof initialCoords.lng === "number") {
-        m.easeTo({ center: [initialCoords.lng, initialCoords.lat], zoom: Math.max(m.getZoom(), 17), pitch: 58, duration: 480 });
+        m.easeTo({ center: [initialCoords.lng, initialCoords.lat], zoom: Math.max(m.getZoom(), 17), pitch: 58, duration: 480, essential: true });
       } else if (m.getPitch() < 20) {
-        m.easeTo({ pitch: tac.droneType === "recon" ? 42 : 58, duration: 400 });
+        m.easeTo({ pitch: tac.droneType === "recon" ? 42 : 58, duration: 400, essential: true });
       }
     }
     if (typeof window.updateDroneCraftOnMap === "function" && typeof m.getCenter === "function") {
@@ -2057,6 +2114,12 @@
     if (typeof stopReconFlight === "function") stopReconFlight(true);
     if (typeof window.restoreReconTempLayer === "function") window.restoreReconTempLayer();
     if (typeof stopAllyFlyoverMonitor === "function") stopAllyFlyoverMonitor();
+    if (typeof window.azimuteSetCameraFocus === "function") {
+      window.azimuteSetCameraFocus("none");
+    } else {
+      tac.cameraFocusTarget = "none";
+      tac.droneFollowCamera = false;
+    }
     if (typeof window.azimuteStopDroneStrobe === "function") window.azimuteStopDroneStrobe();
     const sugBox = document.getElementById("azReconAddressSuggestions");
     if (sugBox) sugBox.style.display = "none";
@@ -2915,7 +2978,6 @@
     }
 
     let _lastSearchPolyOpt = null;
-    let _searchLineTimer = 0;
     window.azShowGeoSearchGeometry = function (opt) {
       const m = getActiveMap();
       if (!m || !opt) return;
@@ -2926,17 +2988,10 @@
       if (lineSrc) lineSrc.setData({ type: "FeatureCollection", features: [] });
       if (polySrc) polySrc.setData({ type: "FeatureCollection", features: [] });
       if (reconBtn) reconBtn.style.display = "none";
-      if (_searchLineTimer) { clearTimeout(_searchLineTimer); _searchLineTimer = 0; }
 
       const g = opt.geojson;
       if (!g || !g.type) return;
-      if (g.type === "LineString" || g.type === "MultiLineString") {
-        if (lineSrc) lineSrc.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: g, properties: {} }] });
-        _searchLineTimer = setTimeout(function () {
-          const ls = m.getSource("az-geo-search-line-src");
-          if (ls) ls.setData({ type: "FeatureCollection", features: [] });
-        }, 9000);
-      } else if (g.type === "Polygon" || g.type === "MultiPolygon") {
+      if (g.type === "Polygon" || g.type === "MultiPolygon") {
         if (polySrc) polySrc.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: g, properties: {} }] });
         _lastSearchPolyOpt = opt;
         if (reconBtn) reconBtn.style.display = "inline-flex";
@@ -2944,19 +2999,33 @@
     };
 
     onClick("azGeoSearchReconBtn", function () {
-      if (!_lastSearchPolyOpt || !_lastSearchPolyOpt.geojson) return;
-      const g = _lastSearchPolyOpt.geojson;
       let ring = null;
-      if (g.type === "Polygon" && Array.isArray(g.coordinates[0])) ring = g.coordinates[0];
-      else if (g.type === "MultiPolygon" && g.coordinates[0] && Array.isArray(g.coordinates[0][0])) ring = g.coordinates[0][0];
-      if (!ring || ring.length < 3) return;
+      let destLabel = "Setor";
+      let centerPt = null;
+      if (_lastSearchPolyOpt && _lastSearchPolyOpt.geojson) {
+        const g = _lastSearchPolyOpt.geojson;
+        if (g.type === "Polygon" && Array.isArray(g.coordinates[0])) ring = g.coordinates[0];
+        else if (g.type === "MultiPolygon" && g.coordinates[0] && Array.isArray(g.coordinates[0][0])) ring = g.coordinates[0][0];
+        destLabel = _lastSearchPolyOpt.title || "Bairro";
+        centerPt = { lng: _lastSearchPolyOpt.lng, lat: _lastSearchPolyOpt.lat };
+      } else if (Array.isArray(window._azLastGeoSearchPolygon) && window._azLastGeoSearchPolygon.length >= 3) {
+        ring = window._azLastGeoSearchPolygon;
+        destLabel = window._azLastGeoSearchName || "Bairro";
+      }
+      if (!ring || ring.length < 3) {
+        showToast("Nenhum polígono de bairro selecionado na busca.");
+        return;
+      }
       state.shapeMode = "polygon";
       state.polygonRing = ring;
-      state.destLabel = _lastSearchPolyOpt.title || "Bairro";
-      state.center = { lng: _lastSearchPolyOpt.lng, lat: _lastSearchPolyOpt.lat };
+      state.destLabel = destLabel;
+      if (centerPt) state.center = centerPt;
+      const dInp = document.getElementById("azReconDestInput");
+      if (dInp && state.destLabel) dInp.value = state.destLabel;
       if (!tac.droneMode) openDroneMode("__FREE__", state.center);
       tac.droneType = "recon";
       tac.droneFreeFlight = false;
+      tac._searchCameraLock = false;
       const typeSel = document.getElementById("azDroneTypeSelect");
       if (typeSel) typeSel.value = "recon";
       syncDroneUi();
@@ -4170,38 +4239,97 @@
 
     async function searchReconDestination() {
       const inp = document.getElementById("azReconDestInput");
+      const sugBox = document.getElementById("azReconAddressSuggestions");
+      if (sugBox) sugBox.style.display = "none";
       const q = (inp ? inp.value : "").trim();
       if (!q) { showToast("Digite o nome de um bairro ou setor."); return; }
       if (state.abortCtrl) { try { state.abortCtrl.abort(); } catch (_) {} }
       state.abortCtrl = new AbortController();
       setReconStatus("BUSCANDO...", null);
-      let hit = null;
-      try {
-        const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=3&q=${encodeURIComponent(q + ", Belo Horizonte, MG, Brasil")}`;
-        const r1 = await fetch(nomUrl, { signal: state.abortCtrl.signal });
-        if (r1.ok) {
-          const j1 = await r1.json();
-          if (Array.isArray(j1) && j1[0]) hit = { lat: Number(j1[0].lat), lng: Number(j1[0].lon), label: q };
-        }
-      } catch (_) {}
-      if (!hit) {
-        try {
-          const phUrl = `https://photon.komoot.io/api/?limit=3&lat=-19.9191&lon=-43.9386&q=${encodeURIComponent(q + " Belo Horizonte")}`;
-          const r2 = await fetch(phUrl, { signal: state.abortCtrl.signal });
-          if (r2.ok) {
-            const j2 = await r2.json();
-            const f = j2 && j2.features && j2.features[0];
-            if (f && f.geometry && Array.isArray(f.geometry.coordinates)) {
-              hit = { lng: Number(f.geometry.coordinates[0]), lat: Number(f.geometry.coordinates[1]), label: q };
-            }
-          }
-        } catch (_) {}
+      const refC = (tac.myPos && typeof tac.myPos.lat === "number") ? tac.myPos : { lat: -19.9191, lng: -43.9386 };
+      const qNorm = normalizeStr(q);
+      const querySpec = (window.AzContracts && typeof window.AzContracts.buildScopedAddressQueries === "function")
+        ? window.AzContracts.buildScopedAddressQueries(q)
+        : { primary: q, scopedAliasQueries: [] };
+      const rawCandidates = [];
+
+      const fetchReconJson = async (url, hdrs) => {
+        const res = await fetch(url, { signal: state.abortCtrl.signal, headers: hdrs || undefined });
+        if (!res.ok) return null;
+        return await res.json();
+      };
+
+      const fullQ = qNorm.includes("minas gerais") || qNorm.includes(" mg") ? q : `${q}, Belo Horizonte, MG, Brasil`;
+      const tasks = [
+        fetchReconJson(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(fullQ)}`, { "Accept-Language": "pt-BR" }),
+        fetchReconJson(`https://photon.komoot.io/api/?limit=8&lat=${refC.lat.toFixed(4)}&lon=${refC.lng.toFixed(4)}&q=${encodeURIComponent(q)}`),
+        ...querySpec.scopedAliasQueries.map((aq) =>
+          fetchReconJson(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(aq)}`, { "Accept-Language": "pt-BR" })
+        )
+      ];
+      const settled = await Promise.allSettled(tasks);
+      if (settled[0] && settled[0].status === "fulfilled" && Array.isArray(settled[0].value)) {
+        settled[0].value.forEach(function (it) {
+          const addr = it.address || {};
+          const road = addr.road || addr.pedestrian || addr.footway || addr.path || "";
+          const name = String(it.name || "").trim();
+          const bairro = addr.suburb || addr.neighbourhood || addr.quarter || "";
+          const cidade = addr.city || addr.town || addr.municipality || "";
+          rawCandidates.push({
+            title: road || name || q,
+            roadName: road || name || q,
+            poiName: (road && name && normalizeStr(road) !== normalizeStr(name)) ? name : "",
+            subtitle: [bairro, cidade].filter(Boolean).join(" — "),
+            lat: Number(it.lat),
+            lng: Number(it.lon)
+          });
+        });
       }
-      if (!hit) {
+      if (settled[1] && settled[1].status === "fulfilled" && settled[1].value && Array.isArray(settled[1].value.features)) {
+        settled[1].value.features.forEach(function (f) {
+          if (window.AzContracts && typeof window.AzContracts.formatPhotonSearchFeature === "function") {
+            const fmt = window.AzContracts.formatPhotonSearchFeature(f, q);
+            if (fmt) rawCandidates.push(fmt);
+          } else {
+            const c = f && f.geometry && f.geometry.coordinates;
+            const pr = (f && f.properties) || {};
+            if (c) rawCandidates.push({ title: pr.street || pr.name || q, roadName: pr.street || pr.name || "", poiName: pr.name || "", subtitle: [pr.district || pr.suburb || "", pr.city || ""].filter(Boolean).join(" — "), lng: Number(c[0]), lat: Number(c[1]) });
+          }
+        });
+      }
+      for (let i = 2; i < settled.length; i++) {
+        const stRes = settled[i];
+        if (stRes && stRes.status === "fulfilled" && Array.isArray(stRes.value)) {
+          stRes.value.forEach(function (it) {
+            const addr = it.address || {};
+            const road = addr.road || addr.pedestrian || addr.footway || addr.path || "";
+            const name = String(it.name || "").trim();
+            const bairro = addr.suburb || addr.neighbourhood || addr.quarter || "";
+            const cidade = addr.city || addr.town || addr.municipality || "";
+            rawCandidates.push({
+              title: road || name || q,
+              roadName: road || name || q,
+              poiName: (road && name && normalizeStr(road) !== normalizeStr(name)) ? name : "",
+              subtitle: [bairro, cidade].filter(Boolean).join(" — "),
+              lat: Number(it.lat),
+              lng: Number(it.lon)
+            });
+          });
+        }
+      }
+
+      const ranked = (window.AzContracts && typeof window.AzContracts.rankAndFilterAddressResults === "function")
+        ? window.AzContracts.rankAndFilterAddressResults(rawCandidates, q, { refLat: refC.lat, refLng: refC.lng })
+        : rawCandidates;
+      const topHit = ranked && ranked[0];
+      const hit = topHit ? { lat: Number(topHit.lat), lng: Number(topHit.lng), label: topHit.title || q } : null;
+
+      if (!hit || !Number.isFinite(hit.lat) || !Number.isFinite(hit.lng)) {
         setReconStatus("PRONTO", null);
         showToast("Bairro/Setor não encontrado.");
         return;
       }
+      if (inp) inp.value = hit.label;
       state.destLabel = hit.label;
       state.shapeMode = "circle";
       state.center = { lng: hit.lng, lat: hit.lat };
@@ -4210,7 +4338,7 @@
       drawReconSectorBoundary();
       const m = getActiveMap();
       if (m && typeof m.easeTo === "function") {
-        m.easeTo({ center: [hit.lng, hit.lat], zoom: 15.6, pitch: 42, duration: 500 });
+        m.easeTo({ center: [hit.lng, hit.lat], zoom: 15.6, pitch: 42, duration: 500, essential: true });
       }
       state.pattern = "perim";
       if (tac.droneMode && tac.droneType !== "recon" && typeof startMapOrbitAround === "function") {
@@ -4268,8 +4396,7 @@
         if (window.AzVoiceJarvis && state.criteria?.voz !== false) {
           window.AzVoiceJarvis.speak("Atenção: perímetro divergente do bairro selecionado.", "recon_divergent");
         }
-        const okDiv = window.confirm(`Atenção: o perímetro marcado está próximo de "${divCheck.actual}", mas o bairro digitado foi "${divCheck.typed}". Deseja continuar mesmo assim?`);
-        if (!okDiv) return;
+        showToast(`Aviso: perímetro em "${divCheck.actual}" (busca: "${divCheck.typed}").`);
       }
 
       if (state.abortCtrl) { try { state.abortCtrl.abort(); } catch (_) {} }
@@ -4405,20 +4532,24 @@
       setReconSectorActiveColor(true);
 
       const startPos = (opOrigin && distFromOp > 40) ? opOrigin : (state.waypoints[0] || m.getCenter());
+      state.dronePos = { lng: startPos.lng, lat: startPos.lat };
+      tac._searchCameraLock = false;
+      tac.cameraFocusTarget = "recon";
+      tac.droneFollowCamera = true;
       const pauseBtn = document.getElementById("azReconPauseBtn");
       if (pauseBtn) pauseBtn.textContent = "PAUSAR";
       if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
 
       if (typeof m.easeTo === "function") {
-        m.easeTo({ center: [startPos.lng, startPos.lat], zoom: (state.waypoints[0] && state.waypoints[0].isTransit) ? 16.0 : 16.95, pitch: 42, duration: 350 });
+        m.easeTo({ center: [startPos.lng, startPos.lat], zoom: (state.waypoints[0] && state.waypoints[0].isTransit) ? 16.0 : 16.95, pitch: 42, duration: 350, essential: true });
       }
       if (typeof window.updateDroneCraftOnMap === "function") {
         window.updateDroneCraftOnMap(startPos.lng, startPos.lat, m.getBearing ? m.getBearing() : 0, true);
       }
 
       if (!state.mapDragHandler && typeof m.on === "function") {
-        state.mapDragHandler = function () {
-          if (tac.droneMode && tac.droneType === "recon" && !state.paused) {
+        state.mapDragHandler = function (ev) {
+          if (ev && ev.originalEvent && tac.droneMode && tac.droneType === "recon" && !state.paused) {
             state.paused = true;
             const pb = document.getElementById("azReconPauseBtn");
             if (pb) pb.textContent = "RETOMAR";
@@ -4433,12 +4564,26 @@
       let lastFeatScanTs = 0;
       let lastZoomTarget = 16.75;
       let lastPitchTarget = 40;
+      function getReconRoadQueryLayerIds() {
+        try {
+          const st = typeof m.getStyle === "function" ? m.getStyle() : null;
+          if (!st || !Array.isArray(st.layers)) return undefined;
+          const roadIds = st.layers
+            .filter(function (l) { return l && l.type === "line" && /road|street|highway|transport|path|steps|pedestrian/i.test(l.id || ""); })
+            .map(function (l) { return l.id; });
+          return roadIds.length ? roadIds : undefined;
+        } catch (_) {
+          return undefined;
+        }
+      }
       function tickRecon(now) {
         if (!tac.droneMode || tac.droneType !== "recon") { tac.reconRaf = 0; return; }
         const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
         lastTs = now;
         if (!state.paused && state.waypoints.length > 0 && state.wpIdx < state.waypoints.length) {
-          const c = m.getCenter();
+          const c = (state.dronePos && Number.isFinite(state.dronePos.lat) && Number.isFinite(state.dronePos.lng))
+            ? state.dronePos
+            : (m.getCenter ? m.getCenter() : state.waypoints[state.wpIdx]);
           const wp = state.waypoints[state.wpIdx];
           const info = calcDistAndBearing(c.lat, c.lng, wp.lat, wp.lng);
 
@@ -4463,7 +4608,12 @@
               orbLat = state.inspectCenter.lat + Math.sin(angRad) * radDegLat;
             }
             const clampedHold = (!wp.isTransit && !wp.isRth) ? clampPointInsideSector(orbLng, orbLat) : { lng: orbLng, lat: orbLat };
-            if (typeof m.jumpTo === "function") m.jumpTo({ center: [clampedHold.lng, clampedHold.lat], zoom: nextZ, pitch: nextP, bearing: nextB });
+            state.dronePos = { lng: clampedHold.lng, lat: clampedHold.lat };
+            if (tac.cameraFocusTarget === "recon" && typeof m.jumpTo === "function") {
+              m.jumpTo({ center: [clampedHold.lng, clampedHold.lat], zoom: nextZ, pitch: nextP, bearing: nextB });
+            } else if (tac.cameraFocusTarget === "drone" && typeof m.setCenter === "function") {
+              m.setCenter([clampedHold.lng, clampedHold.lat]);
+            }
             if (typeof window.updateDroneCraftOnMap === "function") window.updateDroneCraftOnMap(clampedHold.lng, clampedHold.lat, nextB, true);
             tac.reconRaf = requestAnimationFrame(tickRecon);
             return;
@@ -4535,6 +4685,7 @@
             nextLng = clamped.lng;
             nextLat = clamped.lat;
           }
+          state.dronePos = { lng: nextLng, lat: nextLat };
 
           const pctLive = state.waypoints.length > 0
             ? Math.min(99, Math.max(1, Math.round((state.wpIdx / state.waypoints.length) * 100)))
@@ -4561,8 +4712,9 @@
             lastFeatScanTs = now;
             try {
               const ptScreen = typeof m.project === "function" ? m.project([nextLng, nextLat]) : null;
-              const vFeats = ptScreen
-                ? m.queryRenderedFeatures([[ptScreen.x - 45, ptScreen.y - 45], [ptScreen.x + 45, ptScreen.y + 45]])
+              const qLayerIds = getReconRoadQueryLayerIds();
+              const vFeats = (ptScreen && qLayerIds)
+                ? m.queryRenderedFeatures([[ptScreen.x - 45, ptScreen.y - 45], [ptScreen.x + 45, ptScreen.y + 45]], { layers: qLayerIds })
                 : [];
               let vChanged = false;
               const a = state.analysis;
@@ -4683,7 +4835,7 @@
             curP = curP + (state.targetPitch - curP) * Math.min(1, dt * 1.8);
           }
 
-          if (tac.cameraFocusTarget !== "operator" && tac.cameraFocusTarget !== "none") {
+          if (tac.cameraFocusTarget === "drone" || tac.cameraFocusTarget === "recon") {
             if (state.manualZoom || Date.now() <= state.manualZoomUntil || tac.cameraFocusTarget === "drone") {
               if (typeof m.setCenter === "function") m.setCenter([nextLng, nextLat]);
             } else if (typeof m.jumpTo === "function") {
@@ -4876,25 +5028,50 @@
       if (!inp || !box || inp._azAcBound) return;
       inp._azAcBound = true;
       let timer = 0;
+      let acAbort = null;
       inp.addEventListener("input", function () {
         clearTimeout(timer);
+        if (acAbort) { try { acAbort.abort(); } catch (_) {} }
         const q = (inp.value || "").trim();
         if (q.length < 3) { box.style.display = "none"; box.innerHTML = ""; return; }
         timer = setTimeout(async function () {
           try {
-            const url = `https://photon.komoot.io/api/?limit=6&lat=-19.9191&lon=-43.9386&q=${encodeURIComponent(q + " Minas Gerais")}`;
-            const res = await fetch(url);
-            if (!res.ok) return;
-            const data = await res.json();
-            const feats = (data && Array.isArray(data.features)) ? data.features : [];
-            if (!feats.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+            acAbort = new AbortController();
+            const refC = (tac.myPos && typeof tac.myPos.lat === "number") ? tac.myPos : { lat: -19.9191, lng: -43.9386 };
+            const qSpec = (window.AzContracts && typeof window.AzContracts.buildScopedAddressQueries === "function")
+              ? window.AzContracts.buildScopedAddressQueries(q)
+              : { primary: q, scopedAliasQueries: [] };
+            const urls = [
+              `https://photon.komoot.io/api/?limit=8&lat=${refC.lat.toFixed(4)}&lon=${refC.lng.toFixed(4)}&q=${encodeURIComponent(q + " Minas Gerais")}`
+            ].concat(qSpec.scopedAliasQueries.map((aq) =>
+              `https://photon.komoot.io/api/?limit=4&lat=${refC.lat.toFixed(4)}&lon=${refC.lng.toFixed(4)}&q=${encodeURIComponent(aq)}`
+            ));
+            const settled = await Promise.allSettled(urls.map(async (u) => {
+              const r = await fetch(u, { signal: acAbort.signal });
+              return r.ok ? await r.json() : null;
+            }));
+            const raw = [];
+            settled.forEach(function (st) {
+              const feats = (st.status === "fulfilled" && st.value && Array.isArray(st.value.features)) ? st.value.features : [];
+              feats.forEach(function (f) {
+                if (window.AzContracts && typeof window.AzContracts.formatPhotonSearchFeature === "function") {
+                  const fmt = window.AzContracts.formatPhotonSearchFeature(f, q);
+                  if (fmt) raw.push(fmt);
+                } else {
+                  const p = f.properties || {};
+                  const coords = f.geometry && f.geometry.coordinates;
+                  if (coords) raw.push({ title: p.street || p.name || q, roadName: p.street || p.name || "", poiName: p.name || "", subtitle: [p.district || p.suburb || "", p.city || ""].filter(Boolean).join(" • "), lng: Number(coords[0]), lat: Number(coords[1]) });
+                }
+              });
+            });
+            const hits = (window.AzContracts && typeof window.AzContracts.rankAndFilterAddressResults === "function")
+              ? window.AzContracts.rankAndFilterAddressResults(raw, q, { refLat: refC.lat, refLng: refC.lng }).slice(0, 6)
+              : raw.slice(0, 6);
+            if (!hits.length) { box.style.display = "none"; box.innerHTML = ""; return; }
             box.innerHTML = "";
-            feats.forEach(function (f) {
-              const p = f.properties || {};
-              const coords = f.geometry && f.geometry.coordinates;
-              if (!coords) return;
-              const title = p.street || p.name || q;
-              const sub = [p.district || p.suburb || "", p.city || ""].filter(Boolean).join(" • ");
+            hits.forEach(function (it) {
+              const title = it.title || q;
+              const sub = it.subtitle || "";
               const btn = document.createElement("button");
               btn.type = "button";
               btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 8px;background:#0D0D0D;color:#FFFFFF;border:none;border-bottom:1px solid #262626;font-size:11px;cursor:pointer;";
@@ -4904,13 +5081,13 @@
                 box.style.display = "none";
                 state.destLabel = title;
                 state.shapeMode = "circle";
-                state.center = { lng: Number(coords[0]), lat: Number(coords[1]) };
+                state.center = { lng: Number(it.lng), lat: Number(it.lat) };
                 state.rectCornerA = null;
                 state.rectCornerB = null;
                 drawReconSectorBoundary();
                 const m = getActiveMap();
                 if (m && typeof m.easeTo === "function") {
-                  m.easeTo({ center: [state.center.lng, state.center.lat], zoom: 16.0, pitch: 42, duration: 450 });
+                  m.easeTo({ center: [state.center.lng, state.center.lat], zoom: 16.0, pitch: 42, duration: 450, essential: true });
                 }
                 setReconStatus("SETOR MARCADO", null);
               });
@@ -5097,47 +5274,33 @@
       }
     });
 
-    onClick("azGeoSearchReconBtn", function () {
-      const poly = window._azLastGeoSearchPolygon;
-      if (!poly || !poly.length) { showToast("Nenhum polígono de bairro selecionado na busca."); return; }
-      const btn = document.getElementById("azGeoSearchReconBtn");
-      if (btn) btn.style.display = "none";
-      if (!tac.droneMode && typeof window.openDroneMode === "function") window.openDroneMode();
-      const typeSelEl = document.getElementById("azDroneTypeSelect");
-      if (typeSelEl && typeSelEl.value !== "recon") {
-        typeSelEl.value = "recon";
-        typeSelEl.dispatchEvent(new Event("change"));
-      }
-      state.shapeMode = "polygon";
-      state.customPolygon = poly;
-      state.destLabel = window._azLastGeoSearchName || state.destLabel;
-      const dInp = document.getElementById("azReconDestInput");
-      if (dInp && state.destLabel) dInp.value = state.destLabel;
-      drawReconSectorBoundary();
-      showToast(`Polígono de "${state.destLabel || "setor"}" carregado no Drone Recon.`);
-    });
-
     const typeSel = document.getElementById("azDroneTypeSelect");
     if (typeSel) {
       typeSel.addEventListener("change", function () {
         const nextType = this.value || "tatico";
         tac.droneType = nextType;
+        tac._searchCameraLock = false;
         if (nextType === "tatico") {
           window.stopReconFlight(true);
           tac.droneFreeFlight = (tac.droneFollowUid === "__FREE__");
+          if (typeof window.azimuteSetCameraFocus === "function") {
+            window.azimuteSetCameraFocus(tac.droneFreeFlight ? "none" : "drone");
+          }
           if (tac.droneFreeFlight) stepDroneFlightLoop();
         } else if (nextType === "escolta") {
           window.stopReconFlight(true);
           if (!tac.droneFollowUid || tac.droneFollowUid === "__FREE__") tac.droneFollowUid = "__TEAM_CENTER__";
           tac.droneFreeFlight = false;
+          if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("drone");
           refreshDroneTargetsSelect();
           followDroneTargetNow(true);
         } else if (nextType === "recon") {
           tac.droneFreeFlight = false;
           if (tac.droneRaf) { cancelAnimationFrame(tac.droneRaf); tac.droneRaf = 0; }
+          if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("none");
           window.initReconSectorAtOrigin();
           const m = getActiveMap();
-          if (m && typeof m.easeTo === "function") m.easeTo({ zoom: 15.8, pitch: 35, duration: 420 });
+          if (m && typeof m.easeTo === "function") m.easeTo({ zoom: 15.8, pitch: 35, duration: 420, essential: true });
         }
         syncDroneUi();
       });
@@ -5628,13 +5791,6 @@
       if (!tac.droneMode) return;
       const isLandscape = window.innerWidth > window.innerHeight && window.innerWidth <= 1024;
       if (document.body) document.body.classList.toggle("az-drone-landscape-fs", isLandscape);
-      try {
-        if (isLandscape && !document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) {
-          document.documentElement.requestFullscreen().catch(function () {});
-        } else if (!isLandscape && document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(function () {});
-        }
-      } catch (_) {}
     }
     window.addEventListener("orientationchange", function () { setTimeout(syncLandscapeFs, 180); });
     window.addEventListener("resize", syncLandscapeFs);

@@ -2729,6 +2729,87 @@ delete sandbox.location;
 const terrSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/territory-units.js'), 'utf8');
 assert(terrSrc.includes('azResolveCoreStyleAssets') && terrSrc.includes('hasWarmCoreCache') && terrSrc.includes('scheduleBootWarmup'), 'Map Aquecer Motor must resolve style/TileJSON/fonts and warm cold cache automatically on boot');
 
+// 29) Auditoria de Busca de Enderecos (Relevancia, Falso Positivo "Arauto" vs "Carlos Luz" e Dicionario Scoped "Beco Araujo -> Beco Arauto")
+assert.strictEqual(typeof sandbox.AzContracts.formatPhotonSearchFeature, 'function', 'AzContracts.formatPhotonSearchFeature must exist');
+assert.strictEqual(typeof sandbox.AzContracts.applyScopedStreetDictionary, 'function', 'AzContracts.applyScopedStreetDictionary must exist');
+assert.strictEqual(typeof sandbox.AzContracts.buildScopedAddressQueries, 'function', 'AzContracts.buildScopedAddressQueries must exist');
+assert.strictEqual(typeof sandbox.AzContracts.rankAndFilterAddressResults, 'function', 'AzContracts.rankAndFilterAddressResults must exist');
+
+// 29a) POI "Drogaria Araujo" na Av. Presidente Carlos Luz NAO deve mascarar a rua como se fosse resultado de "Arauto"
+const poiCarlosLuz = sandbox.AzContracts.formatPhotonSearchFeature({
+  geometry: { coordinates: [-43.9631, -19.8951] },
+  properties: {
+    osm_key: 'shop',
+    osm_value: 'chemist',
+    name: 'Drogaria Araujo',
+    street: 'Avenida Presidente Carlos Luz',
+    district: 'Caiçaras',
+    city: 'Belo Horizonte',
+    state: 'Minas Gerais'
+  }
+}, 'Arauto');
+assert.strictEqual(poiCarlosLuz.title, 'Drogaria Araujo');
+assert.strictEqual(poiCarlosLuz.roadName, 'Avenida Presidente Carlos Luz');
+assert.strictEqual(poiCarlosLuz.isScopedOverride, undefined, 'Dicionario scoped nao deve reescrever comercio Drogaria Araujo');
+
+// 29b) Dicionario Beco Araujo -> Beco Arauto aplica SOMENTE no setor Pedreira Prado Lopes/BH e nunca fora do setor
+const scopedHitInPpl = sandbox.AzContracts.applyScopedStreetDictionary({
+  title: 'Beco Araujo',
+  roadName: 'Beco Araujo',
+  subtitle: 'Pedreira Prado Lopes — Belo Horizonte — MG',
+  lat: -19.8992,
+  lng: -43.9534
+});
+assert.strictEqual(scopedHitInPpl.title, 'Beco Arauto');
+assert.strictEqual(scopedHitInPpl.roadName, 'Beco Arauto');
+assert.strictEqual(scopedHitInPpl.isScopedOverride, true);
+
+const outOfSectorBecoAraujo = sandbox.AzContracts.applyScopedStreetDictionary({
+  title: 'Beco Araujo',
+  roadName: 'Beco Araujo',
+  subtitle: 'Eldorado — Contagem — MG',
+  lat: -19.9391,
+  lng: -44.0852
+});
+assert.strictEqual(outOfSectorBecoAraujo.title, 'Beco Araujo', 'Fora do setor/bbox Beco Araujo deve permanecer inalterado');
+assert.strictEqual(outOfSectorBecoAraujo.isScopedOverride, undefined);
+
+// 29c) Ranking & Filtro: busca "Arauto" exclui falsos positivos "Carlos Luz" / "Dom Pedro II" / "Drogaria Araujo" mesmo mais perto do operador
+const rankedArauto = sandbox.AzContracts.rankAndFilterAddressResults([
+  poiCarlosLuz,
+  {
+    title: 'Avenida Dom Pedro II, 1200',
+    roadName: 'Avenida Dom Pedro II',
+    poiName: 'Drogaria Araujo',
+    subtitle: 'Carlos Prates — Belo Horizonte — MG',
+    lat: -19.9082,
+    lng: -43.9588
+  },
+  {
+    title: 'Beco Araujo',
+    roadName: 'Beco Araujo',
+    subtitle: 'Pedreira Prado Lopes — Belo Horizonte — MG',
+    lat: -19.8992,
+    lng: -43.9534
+  },
+  {
+    title: 'Rua Arauto',
+    roadName: 'Rua Arauto',
+    subtitle: 'Nacional — Contagem — MG',
+    lat: -19.845,
+    lng: -44.015
+  }
+], 'Arauto', { refLat: -19.896, refLng: -43.962 });
+
+assert(rankedArauto.length === 2, 'Falsos positivos sem "Arauto" no nome exibido devem ser filtrados; obtido=' + JSON.stringify(rankedArauto));
+assert.strictEqual(rankedArauto[0].title, 'Beco Arauto', 'Logradouro exato mais proximo (Beco Arauto) deve ranquear #1');
+assert.strictEqual(rankedArauto[1].title, 'Rua Arauto', 'Logradouro exato mais distante deve permanecer ordenado por proximidade no mesmo tier');
+
+const aliasSpec = sandbox.AzContracts.buildScopedAddressQueries('Arauto');
+assert(aliasSpec.scopedAliasQueries.some(q => /Beco Araujo/i.test(q)), 'Query Arauto deve incluir consulta alias scoped Beco Araujo');
+const unrelatedAliasSpec = sandbox.AzContracts.buildScopedAddressQueries('Avenida Amazonas');
+assert.strictEqual(unrelatedAliasSpec.scopedAliasQueries.length, 0, 'Consultas sem relacao nao disparam alias de Beco Araujo');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2763,5 +2844,6 @@ console.log(JSON.stringify({
   walkingAntiJitterAndNoReverseUnit: 'PASS',
   bloco5QualificacaoTransitoUnit: 'PASS',
   bloco6_7AlvosSim3dUnit: 'PASS',
+  mapAddressSearchRelevanceUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

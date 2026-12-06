@@ -1221,6 +1221,9 @@
       top: 14px;
       left: 8px;
       gap: 4px;
+      flex-flow: column wrap !important;
+      align-content: flex-start !important;
+      max-height: calc(var(--az-vv-h, 100dvh) - var(--az-top-hud-safe, 58px) - 156px) !important;
     }
     body.az-map-fullscreen #azGeoLeftOverlayCol,
     body.az-map-expanded #azGeoLeftOverlayCol {
@@ -1228,7 +1231,14 @@
       top: var(--az-top-hud-safe, 58px) !important;
       left: calc(8px + env(safe-area-inset-left, 0px)) !important;
       gap: 4px !important;
+      flex-flow: column wrap !important;
+      align-content: flex-start !important;
+      max-height: calc(var(--az-vv-h, 100dvh) - var(--az-top-hud-safe, 58px) - 156px) !important;
       z-index: 100044 !important;
+    }
+    body.az-map-fullscreen #azGeoLeftOverlayCol > *,
+    body.az-map-expanded #azGeoLeftOverlayCol > * {
+      flex-shrink: 0 !important;
     }
     #azGeoLeftOverlayCol #azHudSearchToggleBtn,
     #azGeoLeftOverlayCol #azSatToggleBtn,

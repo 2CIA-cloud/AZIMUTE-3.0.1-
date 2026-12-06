@@ -1256,6 +1256,435 @@ try {
     })
   );
 
+  // ================= AUDITORIA TOTAL DO MODULO MAPAS (BUSCA, ORBITAR, DRONE/RECON, LAPIS E BOTOES) =================
+  console.error('[E2E] starting Map Total Audit (Portrait 412x915)');
+  const mapSearchDronePenOrbitCheck = await evalJs(`(async () => {
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 160));
+    const m = window.azGeoMap;
+    const tState = (window.AzTac && window.AzTac.tac) || window.azTacState;
+    if (document.body.classList.contains('az-map-expanded')) document.getElementById('azExpandMapScreenBtn')?.click();
+    await new Promise(r => setTimeout(r, 120));
+
+    // Mock scoped Fetch apenas para Photon/Nominatim mantendo respostas deterministicas (ex.: Arauto vs Carlos Luz)
+    const origFetch = window.fetch.bind(window);
+    window.__azOrigAuditFetch = origFetch;
+    window.fetch = async function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.includes('photon.komoot.io/api/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            type: 'FeatureCollection',
+            features: [
+              {
+                geometry: { type: 'Point', coordinates: [-43.9631, -19.8951] },
+                properties: { osm_key: 'shop', osm_value: 'chemist', name: 'Drogaria Araujo', street: 'Avenida Presidente Carlos Luz', district: 'Caiçaras', city: 'Belo Horizonte', state: 'Minas Gerais', countrycode: 'br' }
+              },
+              {
+                geometry: { type: 'Point', coordinates: [-43.9588, -19.9082] },
+                properties: { osm_key: 'shop', osm_value: 'chemist', name: 'Drogaria Araujo', street: 'Avenida Dom Pedro II', district: 'Carlos Prates', city: 'Belo Horizonte', state: 'Minas Gerais', countrycode: 'br' }
+              },
+              {
+                geometry: { type: 'Point', coordinates: [-43.9534, -19.8992] },
+                properties: { osm_key: 'highway', osm_value: 'footway', name: 'Beco Araujo', street: 'Beco Araujo', district: 'Pedreira Prado Lopes', city: 'Belo Horizonte', state: 'Minas Gerais', countrycode: 'br' }
+              },
+              {
+                geometry: { type: 'Point', coordinates: [-44.0852, -19.9391] },
+                properties: { osm_key: 'highway', osm_value: 'residential', name: 'Beco Araujo', street: 'Beco Araujo', district: 'Eldorado', city: 'Contagem', state: 'Minas Gerais', countrycode: 'br' }
+              }
+            ]
+          })
+        };
+      }
+      if (url.includes('nominatim.openstreetmap.org/search')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ([
+            {
+              lat: '-19.8951', lon: '-43.9631', category: 'shop', type: 'chemist', name: 'Drogaria Araujo',
+              display_name: 'Drogaria Araujo, Avenida Presidente Carlos Luz, Caiçaras, Belo Horizonte, MG',
+              address: { road: 'Avenida Presidente Carlos Luz', suburb: 'Caiçaras', city: 'Belo Horizonte' }
+            },
+            {
+              lat: '-19.8992', lon: '-43.9534', category: 'highway', type: 'footway', name: 'Beco Araujo',
+              display_name: 'Beco Araujo, Pedreira Prado Lopes, Belo Horizonte, MG',
+              address: { road: 'Beco Araujo', suburb: 'Pedreira Prado Lopes', city: 'Belo Horizonte' }
+            },
+            {
+              lat: '-19.8450', lon: '-44.0150', category: 'highway', type: 'residential', name: 'Rua Arauto',
+              display_name: 'Rua Arauto, Nacional, Contagem, MG',
+              address: { road: 'Rua Arauto', suburb: 'Nacional', city: 'Contagem' }
+            }
+          ])
+        };
+      }
+      if (url.includes('overpass-api.de')) {
+        return { ok: true, status: 200, json: async () => ({ elements: [] }) };
+      }
+      return origFetch(input, init);
+    };
+
+    try {
+      // 1. Centraliza no operador perto da Carlos Luz (-19.896, -43.962) ANTES de pesquisar
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.896, longitude: -43.962, accuracy: 8, speed: 0 });
+      await new Promise(r => setTimeout(r, 150));
+      document.getElementById('azGeoCenterFab')?.click();
+      await new Promise(r => setTimeout(r, 450));
+
+      // 2. Busca "Arauto" na barra lateral (#azGeoSearchInput) -> verifica ranking + zero "Carlos Luz"/"Dom Pedro II"
+      const drawerBody = document.getElementById('azGeoDrawerBody');
+      if (drawerBody && !drawerBody.classList.contains('is-open')) document.getElementById('azGeoDrawerToggle')?.click();
+      const sInp = document.getElementById('azGeoSearchInput');
+      sInp.value = 'Arauto';
+      document.getElementById('azGeoSearchBtn').click();
+      await new Promise(r => setTimeout(r, 250));
+      const resItems = Array.from(document.querySelectorAll('#azGeoSearchResults .az-geo-result-title')).map(el => el.textContent.trim());
+      const searchDrawerRelevanceOk = resItems[0] === 'Beco Arauto' &&
+        resItems.some(x => x === 'Rua Arauto') &&
+        !resItems.some(x => /Carlos Luz|Dom Pedro II|Drogaria Araujo/i.test(x));
+
+      // Fecha drawer apos clicar no resultado 1 e verifica camera estacionada SEM retorno ao GPS e SEM linha reta
+      document.querySelector('#azGeoSearchResults .az-geo-result-item')?.click();
+      if (drawerBody?.classList.contains('is-open')) document.getElementById('azGeoDrawerToggle')?.click();
+      await new Promise(r => setTimeout(r, 700));
+      const afterDestClickCenter = m.getCenter();
+      // Injeta novos ticks GPS e bussola para provar que a camera NAO volta pro GPS
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.8961, longitude: -43.9621, accuracy: 6, speed: 0 });
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.8962, longitude: -43.9622, accuracy: 6, speed: 0 });
+      const evComp = new Event('deviceorientation');
+      Object.defineProperty(evComp, 'alpha', { value: 140 });
+      Object.defineProperty(evComp, 'absolute', { value: true });
+      window.dispatchEvent(evComp);
+      await new Promise(r => setTimeout(r, 400));
+      const afterGpsTickCenter = m.getCenter();
+      const routeLenAfterSearch = (m.getSource('az-route-src')?._data?.features?.length) || 0;
+      const geomLenAfterSearch = (m.getSource('az-search-geom-src')?._data?.features?.length) || 0;
+      const geoLineLenAfterSearch = (m.getSource('az-geo-search-line-src')?._data?.features?.length) || 0;
+      const destPopupOpen = Boolean(document.querySelector('#azGeoMap .maplibregl-popup'));
+      const searchCameraHeldNoLineOk =
+        Math.abs(afterDestClickCenter.lat - (-19.8992)) < 0.002 &&
+        Math.abs(afterGpsTickCenter.lat - (-19.8992)) < 0.002 &&
+        routeLenAfterSearch === 0 && geomLenAfterSearch === 0 && geoLineLenAfterSearch === 0 && destPopupOpen;
+
+      // 3. Busca "Arauto" na Lupa do HUD (#azHudSearchToggleBtn -> #azMapAddressInput)
+      document.getElementById('azHudSearchToggleBtn').click();
+      await new Promise(r => setTimeout(r, 120));
+      document.getElementById('azMapAddressInput').value = 'Arauto';
+      document.getElementById('azRunAddressSearchBtn').click();
+      await new Promise(r => setTimeout(r, 250));
+      const hudItems = Array.from(document.querySelectorAll('#azAddressResultsList [data-sr]')).map(el => el.textContent.trim());
+      const hudSearchRelevanceOk = hudItems.length >= 1 && /Beco Arauto/i.test(hudItems[0]) && !hudItems.some(x => /Carlos Luz|Dom Pedro II|Drogaria Araujo/i.test(x));
+      document.querySelector('#azAddressResultsList [data-sr="0"]')?.click();
+      await new Promise(r => setTimeout(r, 650));
+      const hudAfterClick = m.getCenter();
+      const hudClickStayedOk = Math.abs(hudAfterClick.lat - (-19.8992)) < 0.002;
+
+      // Centralizar no operador desfaz travamento da busca e volta ao GPS
+      document.getElementById('azGeoCenterFab').click();
+      await new Promise(r => setTimeout(r, 450));
+      const backToGpsOk = Math.abs(m.getCenter().lat - (-19.8962)) < 0.002;
+
+      // 4. Funcao ORBITAR desde estado frio (testa lazy-load automatico, bearing, CCW/CW, Pause por drag, Resume, Close)
+      window.AzTac.startMapOrbitAround(-43.9534, -19.8992);
+      for (let i = 0; i < 20; i++) {
+        if (tState._orbitActive && document.getElementById('azOrbitStopPill')?.classList.contains('is-open')) break;
+        await new Promise(r => setTimeout(r, 150));
+      }
+      await new Promise(r => setTimeout(r, 500));
+      const orbB0 = m.getBearing();
+      const orbPitch = m.getPitch();
+      await new Promise(r => setTimeout(r, 450));
+      const orbB1 = m.getBearing();
+      document.getElementById('azOrbitDirCcwBtn')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      document.querySelector('#azOrbitStopPill [data-orbit-speed="60"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      m.fire('dragstart', { originalEvent: new MouseEvent('mousedown') });
+      const pausedByDragOk = Boolean(tState._orbitPaused);
+      document.getElementById('azOrbitResumeBtn')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      const resumedOk = !tState._orbitPaused;
+      document.getElementById('azOrbitCloseBtn')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      await new Promise(r => setTimeout(r, 480));
+      const orbitClosedOk = !tState._orbitActive && !document.getElementById('azOrbitStopPill')?.classList.contains('is-open');
+      const orbitOk = Boolean(orbPitch >= 45 && Math.abs(orbB1 - orbB0) > 2 && pausedByDragOk && resumedOk && orbitClosedOk);
+
+      // 5. DRONE & RECON completos (Voo Livre + Gimbal + Escolta + Recon + varredura em movimento)
+      document.getElementById('azAtakHamburgerBtn').click();
+      await new Promise(r => setTimeout(r, 100));
+      document.querySelector('[data-grid-act="drone_mode"]').click();
+      for (let i = 0; i < 15; i++) {
+        if (document.getElementById('azDroneHudBar')?.classList.contains('is-open')) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      const droneBarOpenOk = Boolean(tState.droneMode && document.getElementById('azDroneHudBar')?.classList.contains('is-open'));
+      document.getElementById('azDroneGimbalBtn')?.click();
+      document.getElementById('azGimbalPitchUpBtn')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      document.getElementById('azGimbalPitchUpBtn')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      document.getElementById('azGimbalResetBtn')?.click();
+      document.getElementById('azGimbalBackBtn')?.click();
+      const dSel = document.getElementById('azDroneTypeSelect');
+      dSel.value = 'escolta';
+      dSel.dispatchEvent(new Event('change'));
+      await new Promise(r => setTimeout(r, 150));
+      document.getElementById('azEscoltaAltUpBtn')?.click();
+      dSel.value = 'recon';
+      dSel.dispatchEvent(new Event('change'));
+      await new Promise(r => setTimeout(r, 150));
+      document.getElementById('azReconDestInput').value = 'Arauto';
+      document.getElementById('azReconDestSearchBtn').click();
+      await new Promise(r => setTimeout(r, 350));
+      const reconSetorOk = document.getElementById('azReconPhaseBadge')?.textContent === 'SETOR MARCADO';
+      document.getElementById('azReconAreaPlusBtn')?.click();
+      document.getElementById('azReconAreaMinusBtn')?.click();
+      document.querySelector('[data-recon-depth="superficial"]')?.click();
+      document.getElementById('azReconSweepBtn')?.click();
+      await new Promise(r => setTimeout(r, 650));
+      const reconActive = Boolean(tState.reconRaf) || Boolean(tState._droneCraftPos);
+      const reconPctText = document.getElementById('azDroneReconPctBadge')?.textContent || '';
+      document.getElementById('azReconPauseBtn')?.click();
+      document.getElementById('azDroneCloseBtn')?.click();
+      await new Promise(r => setTimeout(r, 250));
+      const droneClosedOk = !tState.droneMode && !document.getElementById('azDroneHudBar')?.classList.contains('is-open');
+
+      return {
+        resItems, searchDrawerRelevanceOk, searchCameraHeldNoLineOk,
+        hudItems, hudSearchRelevanceOk, hudClickStayedOk, backToGpsOk,
+        orbB0: +orbB0.toFixed(1), orbB1: +orbB1.toFixed(1), orbPitch: +orbPitch.toFixed(1),
+        pausedByDragOk, resumedOk, orbitClosedOk, orbitOk,
+        droneBarOpenOk, reconSetorOk, reconActive, reconPctText, droneClosedOk
+      };
+    } finally {
+      if (window.__azOrigAuditFetch) {
+        window.fetch = window.__azOrigAuditFetch;
+        delete window.__azOrigAuditFetch;
+      }
+    }
+  })()`);
+  assert(
+    mapSearchDronePenOrbitCheck.searchDrawerRelevanceOk &&
+    mapSearchDronePenOrbitCheck.searchCameraHeldNoLineOk &&
+    mapSearchDronePenOrbitCheck.hudSearchRelevanceOk &&
+    mapSearchDronePenOrbitCheck.hudClickStayedOk &&
+    mapSearchDronePenOrbitCheck.backToGpsOk,
+    'Search relevance/camera-hold check failed: ' + JSON.stringify(mapSearchDronePenOrbitCheck)
+  );
+  assert(mapSearchDronePenOrbitCheck.orbitOk, 'Orbitar function check failed: ' + JSON.stringify(mapSearchDronePenOrbitCheck));
+  assert(
+    mapSearchDronePenOrbitCheck.droneBarOpenOk &&
+    mapSearchDronePenOrbitCheck.reconSetorOk &&
+    mapSearchDronePenOrbitCheck.reconActive &&
+    mapSearchDronePenOrbitCheck.droneClosedOk,
+    'Drone/Recon E2E check failed: ' + JSON.stringify(mapSearchDronePenOrbitCheck)
+  );
+
+  // 6. Ferramenta LAPIS E2E real com CDP touch & mouse drag + Pan-Lock ATIVO
+  const penSetup = await evalJs(`(() => {
+    const lockBtn = document.getElementById('azLockMapDrawBtn');
+    if (lockBtn && !window.azimuteTacState.mapLocked) lockBtn.click();
+    document.getElementById('azAtakHamburgerBtn').click();
+    document.querySelector('[data-grid-act="draw_free"]').click();
+    const cv = document.querySelector('#azGeoMap .maplibregl-canvas');
+    const geo = document.getElementById('azGeoMap');
+    const r = geo.getBoundingClientRect();
+    const cx = Math.round(r.left + r.width / 2);
+    const cy = Math.round(r.top + r.height / 2);
+    return {
+      panLockedCls: document.body.classList.contains('az-map-pan-locked'),
+      penCls: document.body.classList.contains('az-pen-drawing'),
+      drawActive: Boolean(window.azimuteTacState.drawActive),
+      penBarOpen: Boolean(document.getElementById('azPenActiveChipBar')?.classList.contains('is-open')),
+      touchAction: cv ? getComputedStyle(cv).touchAction : null,
+      cx,
+      cy
+    };
+  })()`);
+  assert(
+    penSetup.panLockedCls && penSetup.penCls && penSetup.drawActive && penSetup.penBarOpen && penSetup.touchAction === 'none',
+    'Lapis activation over pan-lock failed: ' + JSON.stringify(penSetup)
+  );
+
+  await sendTouch('touchStart', [{ x: penSetup.cx - 55, y: penSetup.cy + 20 }]);
+  for (let i = 1; i <= 6; i++) {
+    await sendTouch('touchMove', [{ x: penSetup.cx - 55 + i * 16, y: penSetup.cy + 20 + (i % 2 ? 12 : -8) }]);
+    await new Promise(r => setTimeout(r, 15));
+  }
+  await sendTouch('touchEnd', []);
+  await new Promise(r => setTimeout(r, 140));
+
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: penSetup.cx, y: penSetup.cy + 65, button: 'left', buttons: 1, clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: penSetup.cx, y: penSetup.cy + 65, button: 'left', buttons: 0, clickCount: 1 });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await new Promise(r => setTimeout(r, 150));
+
+  const penDrawCheck = await evalJs(`(() => {
+    const t = window.azimuteTacState;
+    const m = window.azGeoMap;
+    const srcData = m.getSource('az-tac-draw')?._data;
+    const strokesBeforeUndo = (t.drawStrokes || []).length;
+    const allLineCoordsValid = Boolean(srcData && Array.isArray(srcData.features) && srcData.features.length >= 2 && srcData.features.every(f => f.geometry?.type === 'LineString' && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates.length >= 2));
+    document.querySelector('#azPenActiveChipBar [data-pen-preset="7"]')?.click();
+    const widthUpdatedOk = t.penWidth === 7;
+    document.getElementById('azPenBarUndoBtn')?.click();
+    const afterUndoCount = (t.drawStrokes || []).length;
+    document.getElementById('azPenBarRedoBtn')?.click();
+    const afterRedoCount = (t.drawStrokes || []).length;
+    document.getElementById('azPenBarClearBtn')?.click();
+    const afterClearCount = (t.drawStrokes || []).length;
+    document.getElementById('azPenBarCloseBtn')?.click();
+    const penClosedOk = !t.drawActive && !document.body.classList.contains('az-pen-drawing');
+    const lockBtn = document.getElementById('azLockMapDrawBtn');
+    if (lockBtn && t.mapLocked) lockBtn.click();
+    return { strokesBeforeUndo, allLineCoordsValid, widthUpdatedOk, afterUndoCount, afterRedoCount, afterClearCount, penClosedOk };
+  })()`);
+  assert(
+    penDrawCheck.strokesBeforeUndo >= 2 &&
+    penDrawCheck.allLineCoordsValid &&
+    penDrawCheck.widthUpdatedOk &&
+    penDrawCheck.afterUndoCount === penDrawCheck.strokesBeforeUndo - 1 &&
+    penDrawCheck.afterRedoCount === penDrawCheck.strokesBeforeUndo &&
+    penDrawCheck.afterClearCount === 0 &&
+    penDrawCheck.penClosedOk,
+    'Lapis draw/undo/redo/clear E2E failed: ' + JSON.stringify({ penSetup, penDrawCheck })
+  );
+
+  // 7. Varredura 1-por-1 de TODOS os botoes da tela do Mapa (hit-test sem sobreposicao + sem erro)
+  async function auditAllMapButtons(label) {
+    return evalJs(`(async () => {
+      window.showView('gps');
+      await new Promise(r => setTimeout(r, 120));
+      const ids = [
+        'azQuickHospitalRouteBtn', 'azWhatsappGroupOpenBtn', 'azSlimLayersBtn', 'azExpandMapScreenBtn',
+        'azHudStealthBtn', 'azAtakHamburgerBtn',
+        'azMapControlsDrawerBtn', 'azHudSearchToggleBtn',
+        'azGeoZoomInBtn', 'azGeoZoomOutBtn', 'azSatToggleBtn', 'azLockMapDrawBtn', 'azGeoPlusFiltersBtn',
+        'azGeoLockBadge', 'azGeoNorthBadge', 'azGeoTiltBadge', 'azK9HudBtn', 'azGeoCalHudBtn',
+        'azFloatingMapPttBtn', 'azGeoCenterFab', 'azGeoDrawerToggle', 'azMapScrollDownBtn'
+      ];
+      const occluded = [];
+      const tested = [];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        if (cs.display === 'none' || cs.visibility === 'hidden' || r.width < 4 || r.height < 4) continue;
+        const cx = Math.min(window.innerWidth - 2, Math.max(2, r.left + r.width / 2));
+        const cy = Math.min(window.innerHeight - 2, Math.max(2, r.top + r.height / 2));
+        const topEl = document.elementFromPoint(cx, cy);
+        if (topEl && topEl !== el && !el.contains(topEl)) {
+          const topLbl = topEl.id || (typeof topEl.className === 'string' && topEl.className) || (topEl.closest && topEl.closest('[id]')?.id) || topEl.tagName;
+          occluded.push({ id, topId: String(topLbl || topEl.tagName), r: { t: Math.round(r.top), b: Math.round(r.bottom) } });
+        }
+        tested.push(id);
+      }
+      const z0 = window.azGeoMap?.getZoom?.() || 16;
+      document.getElementById('azGeoZoomInBtn')?.click();
+      document.getElementById('azGeoZoomOutBtn')?.click();
+      document.getElementById('azGeoPlusFiltersBtn')?.click();
+      const filtersOpened = document.getElementById('azGeoLayersBox')?.classList.contains('is-open');
+      document.getElementById('azGeoPlusFiltersBtn')?.click();
+      document.getElementById('azK9HudBtn')?.click();
+      const k9Opened = document.getElementById('azK9Popover')?.classList.contains('is-open');
+      document.getElementById('azK9ClosePopoverBtn')?.click();
+      document.getElementById('azGeoCalHudBtn')?.click();
+      const calOpened = document.getElementById('azGeoCfgBox')?.classList.contains('is-open');
+      document.getElementById('azGeoCfgCloseBtn')?.click();
+      document.getElementById('azGeoLockBadge')?.click();
+      const lockToggled = document.getElementById('azGeoLockBadge')?.classList.contains('is-locked');
+      document.getElementById('azGeoLockBadge')?.click();
+      document.getElementById('azGeoNorthBadge')?.click();
+      document.getElementById('azGeoTiltBadge')?.click();
+      document.getElementById('azGeoTiltBadge')?.click();
+      document.getElementById('azSatToggleBtn')?.click();
+      document.getElementById('azSatToggleBtn')?.click();
+      document.getElementById('azMapControlsDrawerBtn')?.click();
+      const controlsCollapsed = document.getElementById('azGeoLeftOverlayCol')?.classList.contains('az-controls-collapsed');
+      document.getElementById('azMapControlsDrawerBtn')?.click();
+      document.getElementById('azHudStealthBtn')?.click();
+      const stealthMuted = document.getElementById('azHudStealthBtn')?.classList.contains('is-active');
+      document.getElementById('azHudStealthBtn')?.click();
+      document.getElementById('azWhatsappGroupOpenBtn')?.click();
+      const groupModalOpened = document.getElementById('azWhatsappGroupModal')?.style.display === 'flex';
+      document.getElementById('azCloseWaGroupBtn')?.click();
+
+      const drBody = document.getElementById('azGeoDrawerBody');
+      if (!drBody?.classList.contains('is-open')) document.getElementById('azGeoDrawerToggle')?.click();
+      document.getElementById('azGeoMunToggleBtn')?.click();
+      const munOpened = document.getElementById('azGeoMunBox')?.classList.contains('is-open');
+      document.getElementById('azGeoMunToggleBtn')?.click();
+      document.getElementById('azGeoCfgToggleBtn')?.click();
+      document.getElementById('azGeoCfgToggleBtn')?.click();
+      document.getElementById('azGeoHeadingUpBtn')?.click();
+      document.getElementById('azGeoHeadingUpBtn')?.click();
+      document.getElementById('azGeoElevToggleBtn')?.click();
+      document.getElementById('azGeoElevToggleBtn')?.click();
+      if (drBody?.classList.contains('is-open')) document.getElementById('azGeoDrawerToggle')?.click();
+
+      document.getElementById('azAtakHamburgerBtn')?.click();
+      const dockOpened = document.getElementById('azAtakRightDock')?.classList.contains('is-open');
+      document.querySelector('[data-grid-act="grg_tool"]')?.click();
+      const grgOpened = document.getElementById('azGrgModal')?.classList.contains('is-open');
+      document.getElementById('azCloseGrgModalBtn')?.click();
+      document.querySelector('[data-grid-act="geom_tool"]')?.click();
+      const geomOpened = document.getElementById('azGeomModal')?.classList.contains('is-open');
+      document.getElementById('azCloseGeomModalBtn')?.click();
+      document.querySelector('[data-grid-act="wheel_settings"]')?.click();
+      const wheelCfgOpened = document.getElementById('azWheelConfigModal')?.classList.contains('is-open');
+      document.getElementById('azCloseWheelCfgBtn')?.click();
+      document.querySelector('[data-grid-act="toggle_ruler"]')?.click();
+      const rulerArmed = Boolean(window.azimuteTacState?.rulerActive);
+      document.querySelector('[data-grid-act="toggle_ruler"]')?.click();
+      document.getElementById('azDockUndoBtn')?.click();
+      document.getElementById('azDockRedoBtn')?.click();
+      document.getElementById('azCloseDockXBtn')?.click();
+      window.AzRuntime?.gps?.resetFilter?.();
+      window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9191, longitude: -43.9386, accuracy: 8, speed: 0 });
+      window.azRefreshMovementReferenceUi?.({ moving: false, bearingDeg: null, speedKmh: 0, lat: -19.9191, lng: -43.9386 });
+
+      return {
+        label: '${label}',
+        testedCount: tested.length,
+        occluded,
+        filtersOpened,
+        k9Opened,
+        calOpened,
+        lockToggled,
+        controlsCollapsed,
+        stealthMuted,
+        groupModalOpened,
+        munOpened,
+        dockOpened,
+        grgOpened,
+        geomOpened,
+        wheelCfgOpened,
+        rulerArmed,
+        z0
+      };
+    })()`);
+  }
+  const mapButtonsAuditPortrait = await auditAllMapButtons('portrait_412x915');
+  assert(
+    mapButtonsAuditPortrait.testedCount >= 18 &&
+    mapButtonsAuditPortrait.occluded.length === 0 &&
+    mapButtonsAuditPortrait.filtersOpened &&
+    mapButtonsAuditPortrait.k9Opened &&
+    mapButtonsAuditPortrait.calOpened &&
+    mapButtonsAuditPortrait.lockToggled &&
+    mapButtonsAuditPortrait.controlsCollapsed &&
+    mapButtonsAuditPortrait.stealthMuted &&
+    mapButtonsAuditPortrait.groupModalOpened &&
+    mapButtonsAuditPortrait.munOpened &&
+    mapButtonsAuditPortrait.dockOpened &&
+    mapButtonsAuditPortrait.grgOpened &&
+    mapButtonsAuditPortrait.geomOpened &&
+    mapButtonsAuditPortrait.wheelCfgOpened &&
+    mapButtonsAuditPortrait.rulerArmed,
+    'Portrait Map button audit failed: ' + JSON.stringify(mapButtonsAuditPortrait)
+  );
+  console.error('[E2E] Map Total Audit Portrait PASS, running onda1..landscape');
+
   // 11) Onda 1 Regression: ESPECTRO removed, Dual Session/PTT Rule (disconnected vs connected), Back Nav, Z-index
   const onda1Check = await evalJs(`(async () => {
     const espectroRemoved = !document.getElementById('azTerrainModal')
@@ -2147,7 +2576,7 @@ try {
       Array.isArray(emRes?.contactsUsed) && emRes.contactsUsed.includes('+5531988887777') &&
       String(emRes?.smsText || '').includes('Sangue O+') &&
       String(emRes?.smsText || '').includes('Penicilina') &&
-      String(emRes?.smsText || '').includes('Sentido') &&
+      /Sentido|Estacionario/i.test(String(emRes?.smsText || '')) &&
       window.AzSafety?.isEmergencyActive?.() &&
       document.getElementById('azBigQthModal')?.style?.display === 'flex'
     );
@@ -3058,6 +3487,15 @@ try {
     'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
   );
 
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 150));
+  const mapButtonsAuditLandscape = await auditAllMapButtons('landscape_844x390');
+  assert(
+    mapButtonsAuditLandscape.testedCount >= 16 &&
+    mapButtonsAuditLandscape.occluded.length === 0,
+    'Landscape Map button audit failed: ' + JSON.stringify(mapButtonsAuditLandscape)
+  );
+
   // Compact landscape 667x360: verify tactical keyboard rows/keys remain unclipped and map stays fullscreen
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 667, height: 360, deviceScaleFactor: 2, mobile: true });
   const compactLandCheck = await evalJs(`(async () => {
@@ -3317,7 +3755,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();

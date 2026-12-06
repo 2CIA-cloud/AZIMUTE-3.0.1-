@@ -226,7 +226,13 @@
     hasTelestrationBase: false,
     mapLocked: false
   };
+  if (window.azTacState && typeof window.azTacState === "object" && window.azTacState !== tac) {
+    Object.keys(window.azTacState).forEach(function (k) {
+      if (!(k in tac)) tac[k] = window.azTacState[k];
+    });
+  }
   window.azTacState = tac;
+  window.azimuteTacState = tac;
   localStorage.setItem("az_tac_uid", tac.myId);
 
   function getColorHex(id) {
@@ -501,6 +507,9 @@
   }
 
   function syncAllMapsToolLocks() {
+    if (document.body) {
+      document.body.classList.toggle("az-pen-drawing", Boolean(tac.drawActive || tac.eraserActive));
+    }
     tac.maps.forEach(syncMapToolInteractionLock);
   }
 
@@ -1401,32 +1410,42 @@
     const features = validStrokes.map(function (s) {
       const rawCol = s.color || fallbackColor;
       const dispCol = resolveSmartDisplayColor(rawCol, "stroke");
+      const rawCoords = Array.isArray(s.coords) ? s.coords : [];
+      const lineCoords = rawCoords.length === 1
+        ? [rawCoords[0], [rawCoords[0][0] + 1e-6, rawCoords[0][1]]]
+        : rawCoords;
       return {
         type: "Feature",
-        geometry: { type: "LineString", coordinates: s.coords },
+        geometry: { type: "LineString", coordinates: lineCoords },
         properties: { id: s.id, color: dispCol, width: s.width || 4 }
       };
     });
     const gj = { type: "FeatureCollection", features: features };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
-      if (m.getSource("az-tac-draw")) {
-        m.getSource("az-tac-draw").setData(gj);
-        if (m.getLayer("az-tac-draw-line")) {
-          try { m.setPaintProperty("az-tac-draw-line", "line-width", ["coalesce", ["get", "width"], 4]); } catch (_) {}
-        }
-      } else if (features.length > 0) {
-        m.addSource("az-tac-draw", { type: "geojson", data: gj });
-        m.addLayer({
-          id: "az-tac-draw-line",
-          type: "line",
-          source: "az-tac-draw",
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: {
-            "line-color": ["coalesce", ["get", "color"], "#F59E0B"],
-            "line-width": ["coalesce", ["get", "width"], 4]
+      try {
+        if (m.getSource("az-tac-draw")) {
+          m.getSource("az-tac-draw").setData(gj);
+          if (m.getLayer("az-tac-draw-line")) {
+            try { m.setPaintProperty("az-tac-draw-line", "line-width", ["coalesce", ["get", "width"], 4]); } catch (_) {}
           }
-        });
+        } else if (features.length > 0) {
+          m.addSource("az-tac-draw", { type: "geojson", data: gj });
+          m.addLayer({
+            id: "az-tac-draw-line",
+            type: "line",
+            source: "az-tac-draw",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": ["coalesce", ["get", "color"], "#F59E0B"],
+              "line-width": ["coalesce", ["get", "width"], 4]
+            }
+          });
+        }
+      } catch (_) {
+        if (typeof m.once === "function") {
+          m.once("idle", function () { renderFreehandStrokes(true, true); });
+        }
       }
     });
     if (!fromSync && !skipBroadcast) saveDrawStrokesToStorage();
@@ -1483,8 +1502,15 @@
   }
 
   function setCanetaMode(enable) {
+    scanAndCaptureExistingMaps();
     if (enable) disarmAllTacticalTools("draw_free");
     tac.drawActive = Boolean(enable);
+    tac.maps.forEach(function (m) {
+      if (m && typeof m._azResetPointers === "function") m._azResetPointers();
+      if (tac.drawActive) {
+        try { if (m.getLayer("az-tac-draw-line")) m.setLayoutProperty("az-tac-draw-line", "visibility", "visible"); } catch (_) {}
+      }
+    });
     const tile = document.getElementById("azGridDrawTile");
     if (tile) tile.classList.toggle("is-on", tac.drawActive);
     syncAllMapsToolLocks();
@@ -1493,8 +1519,12 @@
   }
 
   function setEraserMode(enable) {
+    scanAndCaptureExistingMaps();
     if (enable) disarmAllTacticalTools("eraser_tool");
     tac.eraserActive = Boolean(enable);
+    tac.maps.forEach(function (m) {
+      if (m && typeof m._azResetPointers === "function") m._azResetPointers();
+    });
     const eTile = document.getElementById("azGridEraserTile");
     if (eTile) eTile.classList.toggle("is-on", tac.eraserActive);
     syncAllMapsToolLocks();
@@ -6029,6 +6059,16 @@
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       holdReady = false;
     };
+    map._azResetPointers = function () {
+      activePointers.clear();
+      isFreeDrawing = false;
+      isErasing = false;
+      if (drawRafPending) {
+        cancelAnimationFrame(drawRafPending);
+        drawRafPending = 0;
+      }
+      cancelHold();
+    };
     const capturePointerSafe = function (pid) {
       try {
         if (typeof container.setPointerCapture === "function") container.setPointerCapture(pid);
@@ -6084,6 +6124,10 @@
     }
 
     container.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      if ((tac.drawActive || tac.eraserActive) && ev.isPrimary !== false && !isFreeDrawing && !isErasing) {
+        activePointers.clear();
+      }
       activePointers.add(ev.pointerId);
       if (activePointers.size > 1 || ev.isPrimary === false) {
         cancelHold();
@@ -6093,6 +6137,7 @@
       const px = ev.clientX - r.left;
       const py = ev.clientY - r.top;
       const ll = map.unproject([px, py]);
+      if (ev.target && ev.target.closest && ev.target.closest(".az-fp-handle, .az-geom-handle, .az-trace-mid-handle, .maplibregl-popup")) return;
 
       // Borracha ativa: apaga o que estiver sob o dedo
       if (tac.eraserActive) {
@@ -6104,7 +6149,28 @@
         return;
       }
 
-      if (ev.target && ev.target.closest && ev.target.closest(".az-tac-pin, .az-crumb-pin, .az-flag-pin, .az-map-text-pin, .az-fp-handle, .az-wasp-pin, .az-geom-handle, .az-trace-mid-handle")) return;
+      // Caneta livre: inicia novo traço separado na cor e grossura selecionadas (mesmo sobre marcadores)
+      if (tac.drawActive && ll) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        capturePointerSafe(ev.pointerId);
+        document.getElementById("azRadialWheel").classList.remove("is-open");
+        isFreeDrawing = true;
+        const wPx = Math.max(2, Math.min(16, Number(tac.penWidth) || 4));
+        const initCoords = [[ll.lng, ll.lat], [ll.lng + 1e-6, ll.lat]];
+        initCoords._azSeededTwo = true;
+        tac.drawStrokes.push({
+          id: "stk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          coords: initCoords,
+          color: getColorHex(tac.myColorId),
+          width: wPx,
+          strokeWidth: wPx
+        });
+        renderFreehandStrokes(false, true);
+        return;
+      }
+
+      if (ev.target && ev.target.closest && ev.target.closest(".az-tac-pin, .az-crumb-pin, .az-flag-pin, .az-map-text-pin, .az-wasp-pin")) return;
       document.getElementById("azRadialWheel").classList.remove("is-open");
       if (!ll) return;
 
@@ -6141,24 +6207,6 @@
         renderTerrainTracesOnMaps(false);
         refreshLeftControls();
         showToast(`${trc.label}: ${trc.coords.length} pts • ${trc.distanceM}m (abra o menu p/ soltar)`);
-        return;
-      }
-
-      // Caneta livre: inicia novo traço separado na cor e grossura selecionadas
-      if (tac.drawActive) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        capturePointerSafe(ev.pointerId);
-        isFreeDrawing = true;
-        const wPx = Math.max(2, Math.min(16, Number(tac.penWidth) || 4));
-        tac.drawStrokes.push({
-          id: "stk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
-          coords: [[ll.lng, ll.lat]],
-          color: getColorHex(tac.myColorId),
-          width: wPx,
-          strokeWidth: wPx
-        });
-        renderFreehandStrokes(false, true);
         return;
       }
 
@@ -6321,9 +6369,14 @@
           const curStroke = tac.drawStrokes[tac.drawStrokes.length - 1];
           const pts = Array.isArray(curStroke) ? curStroke : (curStroke && Array.isArray(curStroke.coords) ? curStroke.coords : null);
           if (pts) {
-            const lastPt = pts[pts.length - 1];
-            if (!lastPt || Math.abs(lastPt[0] - ll.lng) > 1e-7 || Math.abs(lastPt[1] - ll.lat) > 1e-7) {
-              pts.push([ll.lng, ll.lat]);
+            if (pts._azSeededTwo && pts.length === 2) {
+              pts[1] = [ll.lng, ll.lat];
+              pts._azSeededTwo = false;
+            } else {
+              const lastPt = pts[pts.length - 1];
+              if (!lastPt || Math.abs(lastPt[0] - ll.lng) > 1e-7 || Math.abs(lastPt[1] - ll.lat) > 1e-7) {
+                pts.push([ll.lng, ll.lat]);
+              }
             }
           }
           if (!drawRafPending) {
@@ -6379,6 +6432,12 @@
     }, true);
     window.addEventListener("pointerup", function (ev) { activePointers.delete(ev.pointerId); }, true);
     window.addEventListener("pointercancel", function (ev) { activePointers.delete(ev.pointerId); }, true);
+    window.addEventListener("blur", function () { activePointers.clear(); }, false);
+    container.addEventListener("lostpointercapture", function (ev) {
+      activePointers.delete(ev.pointerId);
+      if (isFreeDrawing) finishFreeStroke();
+      if (isErasing) isErasing = false;
+    });
     container.addEventListener("touchend", function (ev) {
       if (ev.touches && ev.touches.length === 0) activePointers.clear();
     }, { passive: true, capture: true });
@@ -8233,11 +8292,18 @@
     };
     try {
       const fullQ = qNorm.includes("minas gerais") || qNorm.includes(" mg") ? q : `${q}, Minas Gerais, Brasil`;
-      const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=6`;
-      const nUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(fullQ)}`;
+      const qSpec = (window.AzContracts && typeof window.AzContracts.buildScopedAddressQueries === "function")
+        ? window.AzContracts.buildScopedAddressQueries(q)
+        : { primary: q, scopedAliasQueries: [] };
+      const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${refLat.toFixed(4)}&lon=${refLng.toFixed(4)}&limit=10`;
+      const nUrl = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=10&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(fullQ)}`;
+      const aliasPromises = qSpec.scopedAliasQueries.map((aq) =>
+        fetchJsonTimeout(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=br&viewbox=-44.55,-19.45,-43.45,-20.30&q=${encodeURIComponent(aq)}`, { headers: { "Accept-Language": "pt-BR" } })
+      );
       const settled = await Promise.allSettled([
         fetchJsonTimeout(pUrl),
-        fetchJsonTimeout(nUrl, { headers: { "Accept-Language": "pt-BR" } })
+        fetchJsonTimeout(nUrl, { headers: { "Accept-Language": "pt-BR" } }),
+        ...aliasPromises
       ]);
       const items = [];
       const pushLocalMatch = (name, sub, la, lo, tag) => {
@@ -8246,10 +8312,14 @@
         const nSub = String(sub || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
         if (nName.includes(qNorm) || nSub.includes(qNorm)) {
           items.push({
-            lat: String(la),
-            lon: String(lo),
+            lat: Number(la),
+            lng: Number(lo),
+            title: name,
+            roadName: name,
             shortName: name,
-            display_name: `[${tag}] ${name}${sub ? " — " + sub : ""}`
+            subtitle: `[${tag}] ${sub || ""}`.trim(),
+            display_name: `[${tag}] ${name}${sub ? " — " + sub : ""}`,
+            isLocalDataset: true
           });
         }
       };
@@ -8273,34 +8343,57 @@
           const st = String(pr.state || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
           if (cc && cc !== "BR") return;
           if (st && !st.includes("minas gerais") && st !== "mg") return;
-          const coords = (f.geometry && f.geometry.coordinates) || [];
-          const lon = parseFloat(coords[0]), lat = parseFloat(coords[1]);
-          if (isNaN(lat) || isNaN(lon)) return;
-          const head = [pr.street || pr.name, pr.housenumber].filter(Boolean).join(", ");
-          const tail = [pr.district || pr.suburb || pr.locality, pr.city || pr.county].filter(Boolean).join(" - ");
-          items.push({ lat: String(lat), lon: String(lon), shortName: head || q, display_name: [head, tail].filter(Boolean).join(", ") || q });
+          if (window.AzContracts && typeof window.AzContracts.formatPhotonSearchFeature === "function") {
+            const fmt = window.AzContracts.formatPhotonSearchFeature(f, q);
+            if (fmt) {
+              fmt.display_name = [fmt.title, fmt.subtitle].filter(Boolean).join(" — ");
+              items.push(fmt);
+            }
+          } else {
+            const coords = (f.geometry && f.geometry.coordinates) || [];
+            const lon = parseFloat(coords[0]), lat = parseFloat(coords[1]);
+            if (isNaN(lat) || isNaN(lon)) return;
+            const head = [pr.street || pr.name, pr.housenumber].filter(Boolean).join(", ");
+            const tail = [pr.district || pr.suburb || pr.locality, pr.city || pr.county].filter(Boolean).join(" - ");
+            items.push({ lat: lat, lng: lon, title: head || q, roadName: pr.street || "", poiName: pr.name || "", shortName: head || q, subtitle: tail, display_name: [head, tail].filter(Boolean).join(", ") || q });
+          }
         });
       }
-      if (settled[1].status === "fulfilled" && Array.isArray(settled[1].value)) {
-        settled[1].value.forEach(function (it) {
-          items.push({ lat: it.lat, lon: it.lon, shortName: (it.display_name || "ALVO").split(",")[0], display_name: it.display_name });
+      const parseNomList = (arr) => {
+        arr.forEach(function (it) {
+          const addr = it.address || {};
+          const rawRoad = addr.road || addr.pedestrian || addr.footway || addr.path || "";
+          const rawName = String(it.name || "").trim();
+          const category = String(it.category || it.class || "").toLowerCase();
+          const isPoi = Boolean(rawRoad && rawName && rawRoad.toLowerCase() !== rawName.toLowerCase() && (/^(?:shop|amenity|healthcare|tourism|leisure|office|craft|building)$/.test(category) || !/^(?:rua|r\.?|avenida|av\.?|beco|viela|travessa|tv\.?|alameda|al\.?|praca|pc\.?)\s+/i.test(rawName)));
+          const title = isPoi ? rawName : (rawRoad || rawName || (it.display_name || q).split(",")[0]);
+          const tail = [isPoi ? rawRoad : "", addr.suburb || addr.neighbourhood || addr.quarter || "", addr.city || addr.town || ""].filter(Boolean).join(" — ");
+          items.push({
+            lat: Number(it.lat),
+            lng: Number(it.lon),
+            title: title,
+            roadName: rawRoad || rawName || title,
+            poiName: isPoi ? rawName : "",
+            shortName: title,
+            subtitle: tail || it.display_name || "",
+            display_name: [title, tail].filter(Boolean).join(" — ") || it.display_name || q
+          });
         });
+      };
+      if (settled[1].status === "fulfilled" && Array.isArray(settled[1].value)) parseNomList(settled[1].value);
+      for (let ai = 2; ai < settled.length; ai++) {
+        if (settled[ai].status === "fulfilled" && Array.isArray(settled[ai].value)) parseNomList(settled[ai].value);
       }
-      const seen = new Set();
-      const res = [];
-      items.forEach(function (it) {
-        const la = parseFloat(it.lat), lo = parseFloat(it.lon);
-        if (isNaN(la) || isNaN(lo)) return;
-        const k = la.toFixed(3) + "|" + lo.toFixed(3);
-        if (seen.has(k)) return;
-        seen.add(k);
-        const db = calcDistAndBearing(refLat, refLng, la, lo);
-        it._dist = db.dist;
-        res.push(it);
+
+      const res = (window.AzContracts && typeof window.AzContracts.rankAndFilterAddressResults === "function")
+        ? window.AzContracts.rankAndFilterAddressResults(items, q, { refLat, refLng })
+        : items;
+      res.forEach(function (it) {
+        it._dist = (typeof it.lineKm === "number" ? it.lineKm * 1000 : calcDistAndBearing(refLat, refLng, it.lat, it.lng).dist);
+        it.display_name = it.display_name || [it.title, it.subtitle].filter(Boolean).join(" — ") || q;
       });
-      res.sort(function (a, b) { return a._dist - b._dist; });
       if (!res.length) {
-        list.innerHTML = `<div style="font-size:9.5px;color:#9E9A8F;">Nenhum endereço encontrado na RMBH/MG.</div>`;
+        list.innerHTML = `<div style="font-size:9.5px;color:#9E9A8F;">Nenhum endereço correspondente encontrado na RMBH/MG.</div>`;
         return;
       }
       list.innerHTML = res.slice(0, 6).map(function (it, i) {
@@ -8313,19 +8406,33 @@
       list.querySelectorAll("[data-sr]").forEach(function (b) {
         b.addEventListener("click", function () {
           const it = res[parseInt(b.getAttribute("data-sr"), 10)];
-          const m = getActiveMap();
-          if (m && it) m.flyTo({ center: [parseFloat(it.lon), parseFloat(it.lat)], zoom: 17, essential: true });
+          if (it) {
+            const targetLat = parseFloat(it.lat);
+            const targetLng = parseFloat(it.lng !== undefined ? it.lng : it.lon);
+            if (typeof window.azimuteShowSearchDestination === "function") {
+              window.azimuteShowSearchDestination(it.title || it.shortName || q, it.subtitle || "", targetLat, targetLng);
+            } else {
+              if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("none");
+              tac._searchCameraLock = true;
+              const m = getActiveMap();
+              if (m) m.flyTo({ center: [targetLng, targetLat], zoom: 17, essential: true });
+            }
+          }
           document.getElementById("azMapSearchOverlay").classList.remove("is-open");
+          const togBtn = document.getElementById("azHudSearchToggleBtn");
+          if (togBtn) togBtn.classList.remove("is-active");
         });
       });
       list.querySelectorAll("[data-sr-bh]").forEach(function (b) {
         b.addEventListener("click", function () {
           const it = res[parseInt(b.getAttribute("data-sr-bh"), 10)];
           if (it) {
-            const shortName = it.shortName || (it.display_name || "ALVO").split(",")[0];
-            setBloodhoundTarget({ type: "point", id: "bh_" + Date.now(), label: shortName.toUpperCase(), lat: parseFloat(it.lat), lng: parseFloat(it.lon) });
+            const targetLat = parseFloat(it.lat);
+            const targetLng = parseFloat(it.lng !== undefined ? it.lng : it.lon);
+            const shortName = it.shortName || it.title || (it.display_name || "ALVO").split(",")[0];
+            setBloodhoundTarget({ type: "point", id: "bh_" + Date.now(), label: shortName.toUpperCase(), lat: targetLat, lng: targetLng });
             const m = getActiveMap();
-            if (m) m.flyTo({ center: [parseFloat(it.lon), parseFloat(it.lat)], zoom: 16, essential: true });
+            if (m) m.flyTo({ center: [targetLng, targetLat], zoom: 16, essential: true });
             showToast("CÃO DE BUSCA travado: " + shortName);
           }
           document.getElementById("azMapSearchOverlay").classList.remove("is-open");
@@ -10096,7 +10203,28 @@
     renderAllTeamColorSwatches: function () { if (typeof window._azRenderAllTeamColorSwatches === 'function') window._azRenderAllTeamColorSwatches(); },
     syncWaGroupHeaderAndMembers: function () { if (typeof window._azSyncWaGroupHeaderAndMembers === 'function') window._azSyncWaGroupHeaderAndMembers(); },
     openTeamCommsModal: function () { if (typeof window._azOpenTeamCommsModal === 'function') window._azOpenTeamCommsModal(); },
-    startMapOrbitAround: function (lng, lat) { if (typeof window._azStartMapOrbitAround === 'function') window._azStartMapOrbitAround(lng, lat); },
+    undoLastTacticalAction: undoLastTacticalAction,
+    redoLastTacticalAction: redoLastTacticalAction,
+    clearFreehandStrokes: function () {
+      if (Array.isArray(tac.drawStrokes) && tac.drawStrokes.length > 0) {
+        const snapshot = tac.drawStrokes.map(function (st, i) { return { idx: i, stroke: cloneTacData(st) }; });
+        pushUndoAction({ type: "del_strokes", strokes: snapshot });
+        tac.drawStrokes = [];
+        renderFreehandStrokes(false);
+        showToast("Traços apagados (DESFAZER recupera).");
+      } else {
+        showToast("Nenhum traço para limpar.");
+      }
+    },
+    startMapOrbitAround: function (lng, lat) {
+      if (typeof window._azStartMapOrbitAround === 'function') {
+        window._azStartMapOrbitAround(lng, lat);
+      } else if (typeof window.azimuteLoadDronesModule === 'function') {
+        window.azimuteLoadDronesModule().then(function () {
+          if (typeof window._azStartMapOrbitAround === 'function') window._azStartMapOrbitAround(lng, lat);
+        });
+      }
+    },
     openDroneMode: function (uid, coords) {
       if (typeof window._azOpenDroneMode === 'function') {
         window._azOpenDroneMode(uid, coords);
