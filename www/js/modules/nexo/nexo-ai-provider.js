@@ -837,6 +837,20 @@
           parts.push({ inlineData: { mimeType: params.audioMime || params.audioBlob.type || "audio/webm", data: b64 } });
         }
       }
+      if (params.imageBase64 || params.imageDataUrl) {
+        let imgB64 = String(params.imageBase64 || "").trim();
+        let imgMime = String(params.imageMime || "image/jpeg").trim();
+        if (!imgB64 && params.imageDataUrl) {
+          const m = String(params.imageDataUrl).match(/^data:([^;]+);base64,(.+)$/i);
+          if (m) {
+            imgMime = m[1] || imgMime;
+            imgB64 = m[2] || "";
+          }
+        }
+        if (imgB64) {
+          parts.push({ inlineData: { mimeType: imgMime, data: imgB64 } });
+        }
+      }
       parts.push({
         text: baseUserText || "Transcreva e responda diretamente em portugues ao comando de voz sem saudacoes."
       });

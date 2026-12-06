@@ -1846,9 +1846,61 @@ try {
       else window.Capacitor = prevCap;
     }
 
+    // Test Fluxo C contextual buttons & Facial 1:1 tab inside Scanner before closing modal
+    const fluxoCBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-fluxo-c-btn'));
+    const fluxoTargetsFound = fluxoCBtns.map(b => b.getAttribute('data-fluxo-target'));
+    const fluxoCButtonsOk = fluxoTargetsFound.includes('bnmp') && fluxoTargetsFound.includes('senatran') && fluxoTargetsFound.includes('qapp') && fluxoTargetsFound.includes('reds');
+
+    document.getElementById('azPhotoNumTabFace')?.click();
+    const faceCanvasRef = document.createElement('canvas');
+    faceCanvasRef.width = 120; faceCanvasRef.height = 120;
+    const fCtx = faceCanvasRef.getContext('2d');
+    fCtx.fillStyle = '#0D0D0D'; fCtx.fillRect(0, 0, 120, 120);
+    fCtx.fillStyle = '#D9B38C'; fCtx.beginPath(); fCtx.arc(60, 60, 32, 0, Math.PI * 2); fCtx.fill();
+    fCtx.fillStyle = '#161616'; fCtx.fillRect(45, 48, 8, 6); fCtx.fillRect(67, 48, 8, 6); fCtx.fillRect(48, 72, 24, 5);
+    window.AzPhotoNumbers?.setFaceSlotCanvas?.('ref', faceCanvasRef);
+    window.AzPhotoNumbers?.setFaceSlotCanvas?.('probe', faceCanvasRef);
+    document.getElementById('azFaceCompareBtn')?.click();
+    const faceScoreTxt = document.getElementById('azFaceScoreBadge')?.textContent || '';
+    const faceAlertTxt = document.getElementById('azFaceHumanAlert')?.textContent || '';
+    const facePct = Number((faceScoreTxt.match(/\\d+/) || [0])[0]);
+    const face1to1Ok = facePct >= 80 && faceAlertTxt.includes('CONFERENCIA HUMANA OBRIGATORIA');
+    document.getElementById('azPhotoNumTabScan')?.click();
+
     const histList = await window.AzPhotoNumbers?.loadOcrHistory?.();
     if (Array.isArray(histList) && histList[0]?.id) await window.AzPhotoNumbers?.deleteHistoryRecord?.(histList[0].id);
     window.AzPhotoNumbers?.closeModal?.();
+
+    // Test Modo Qualificacao & Inteligencia de Transito via Funcoes card
+    let qualifTransitoOk = false;
+    const qualifBtn = document.getElementById('azFuncoesQualificacaoBtn');
+    if (qualifBtn && window.AzQualificacao) {
+      qualifBtn.click();
+      await new Promise(r => setTimeout(r, 30));
+      document.getElementById('azQualifImportScannerBtn')?.click();
+      const qNomeVal = document.getElementById('azQualifNome')?.value || '';
+      const qPlacaVal = document.getElementById('azQualifPlaca')?.value || '';
+      document.getElementById('azQualifAddEnvolvidoBtn')?.click();
+      document.getElementById('azQualifAddVeiculoBtn')?.click();
+      document.getElementById('azQualifSaveBtn')?.click();
+      const savedQList = window.AzQualificacao.loadDossiersList() || [];
+      document.getElementById('azQualifTabTransito')?.click();
+      await new Promise(r => setTimeout(r, 20));
+      const tNotes = document.getElementById('azTransitoNotesInput');
+      if (tNotes) tNotes.value = 'pneu careca';
+      document.getElementById('azTransitoAnalyzeBtn')?.click();
+      await new Promise(r => setTimeout(r, 20));
+      const aiResTxt = document.getElementById('azTransitoAiResultText')?.textContent || '';
+      qualifTransitoOk = Boolean(
+        qNomeVal === 'OPERADOR ALFA' &&
+        qPlacaVal === 'BRA2E19' &&
+        savedQList.length >= 1 &&
+        aiResTxt.includes('Art. 230 XVIII') &&
+        (document.getElementById('azTransitoPatiosList')?.textContent || '').includes('Gameleira')
+      );
+      if (savedQList[0]?.id) window.AzQualificacao.deleteDossier(savedQList[0].id);
+      window.AzQualificacao.closeModal();
+    }
 
     const photoNumbersDiag = {
       photoBtn: Boolean(photoBtn),
@@ -1870,12 +1922,16 @@ try {
       extractedDigits: Array.isArray(extractedList) ? extractedList.map(x => x.digits) : [],
       copyBtnH,
       historySavedOk,
+      fluxoCButtonsOk,
+      face1to1Ok,
+      qualifTransitoOk,
       navRestoredAfterCollapseOk
     };
     const photoNumbersOk = Boolean(
       photoBtn && scannerRenamedOk && manualSafetyBtnsOk && modalRenamedOk && civilSplitOk && mlKitBridgeOk &&
       viewerOpenedOk && viewerMovedOk && viewerMinimizedOk && viewerMaximizedOk &&
       redirectNoticeOk && siteIsolationOk && dimHintsOk &&
+      fluxoCButtonsOk && face1to1Ok && qualifTransitoOk &&
       Array.isArray(extractedList) &&
       extractedList.some(x => x.digits === '358912047651238') &&
       copyBtnH >= 44 && historySavedOk &&

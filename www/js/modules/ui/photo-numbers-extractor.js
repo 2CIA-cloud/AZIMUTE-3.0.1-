@@ -2863,6 +2863,479 @@
     return { digits: digits, validLuhn: validLuhn };
   }
 
+  /* ==================== FLUXO C (DISPARO CONTEXTUAL) & FACIAL 1:1 ==================== */
+  const FLUXO_C_TARGETS = {
+    reds: {
+      label: "REDS",
+      toolId: "reds",
+      title: "REDS",
+      url: "https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL"
+    },
+    bnmp: {
+      label: "BNMP",
+      toolId: "bnmp",
+      title: "BNMP (CNJ)",
+      url: "https://portalbnmp.cnj.jus.br/#/captcha/%2Fpesquisa-peca"
+    },
+    senatran: {
+      label: "SENATRAN",
+      toolId: "senatran",
+      title: "SENATRAN",
+      url: "https://portalservicos.senatran.serpro.gov.br/"
+    },
+    qapp: {
+      label: "QAPP",
+      packageName: "br.gov.mg.policiamilitar.qapp2"
+    }
+  };
+
+  function getFluxoCActionsForCard(card) {
+    const t = String((card && card.type) || "").toLowerCase();
+    const digitsOnly = String((card && ((card.meta && card.meta.digits) || card.value)) || "").replace(/\D/g, "");
+    if (t === "imei" || digitsOnly.length === 15) {
+      return ["imei", "reds", "qapp"];
+    }
+    if (t === "placa" || t === "chassi") {
+      return ["senatran", "qapp", "reds"];
+    }
+    if (t === "cnh" || t === "cnh_reg") {
+      return ["senatran", "bnmp", "qapp", "reds"];
+    }
+    if (t === "cpf" || t === "rg" || t === "nome" || t === "nome_mae" || t === "nome_pai" || t === "mae" || t === "pai") {
+      return ["bnmp", "qapp", "reds", "senatran"];
+    }
+    return ["reds", "bnmp", "senatran", "qapp"];
+  }
+
+  async function dispatchFluxoCTarget(kind, valueText, btnEl) {
+    const cleanVal = String(valueText || "").trim();
+    if (kind === "imei") {
+      return lookupImeiWithLuhnAndCopy(cleanVal, btnEl);
+    }
+    await copyNumberToClipboard(cleanVal, btnEl);
+    const spec = FLUXO_C_TARGETS[kind];
+    if (!spec) return { ok: false };
+    if (kind === "qapp") {
+      if (typeof global.azLaunchNativeAppShortcut === "function") {
+        return global.azLaunchNativeAppShortcut({
+          appId: "qapp",
+          packageName: spec.packageName,
+          copyText: cleanVal,
+          label: "QAPP PMMG"
+        });
+      }
+      return { ok: false, reason: "no_launcher" };
+    }
+    if (global.AzExternalViewer && typeof global.AzExternalViewer.openUrl === "function") {
+      global.AzExternalViewer.openUrl(spec.url, { title: spec.title, toolId: spec.toolId });
+    } else if (typeof global.azOpenExternalUrl === "function") {
+      global.azOpenExternalUrl(spec.url);
+    } else if (typeof global.open === "function") {
+      try { global.open(spec.url, "_blank", "noopener,noreferrer"); } catch (_) {}
+    }
+    return { ok: true, target: kind, copied: cleanVal };
+  }
+
+  function createDefaultFaceCrop() {
+    return { x: 0.2, y: 0.12, w: 0.6, h: 0.72 };
+  }
+
+  const faceSlots = {
+    ref: { sourceCanvas: null, crop: createDefaultFaceCrop(), objectUrl: null, label: "Referencia (Procurado)" },
+    probe: { sourceCanvas: null, crop: createDefaultFaceCrop(), objectUrl: null, label: "Abordado (Na Hora)" }
+  };
+
+  function normalizeCropBox(crop) {
+    const c = crop || createDefaultFaceCrop();
+    const w = Math.max(0.15, Math.min(1, Number(c.w) || 0.6));
+    const h = Math.max(0.15, Math.min(1, Number(c.h) || 0.72));
+    const x = Math.max(0, Math.min(1 - w, Number(c.x) || 0));
+    const y = Math.max(0, Math.min(1 - h, Number(c.y) || 0));
+    return { x: x, y: y, w: w, h: h };
+  }
+
+  function renderFaceSlotCanvas(slotKey) {
+    if (!doc) return;
+    const slot = faceSlots[slotKey];
+    const canvasId = slotKey === "ref" ? "azFaceRefCanvas" : "azFaceProbeCanvas";
+    const cv = doc.getElementById(canvasId);
+    if (!cv) return;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+
+    if (!slot || !slot.sourceCanvas) {
+      cv.width = 240;
+      cv.height = 180;
+      ctx.fillStyle = "#010101";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.strokeStyle = "#3A362C";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(8, 8, cv.width - 16, cv.height - 16);
+      ctx.fillStyle = "#9A968B";
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("Sem foto carregada", cv.width / 2, cv.height / 2);
+      return;
+    }
+
+    const src = slot.sourceCanvas;
+    cv.width = src.width;
+    cv.height = src.height;
+    ctx.drawImage(src, 0, 0, cv.width, cv.height);
+
+    const crop = normalizeCropBox(slot.crop);
+    const rx = Math.round(crop.x * cv.width);
+    const ry = Math.round(crop.y * cv.height);
+    const rw = Math.max(12, Math.round(crop.w * cv.width));
+    const rh = Math.max(12, Math.round(crop.h * cv.height));
+
+    // Mascara sutil fora do recorte selecionado para facilitar enquadramento visual do rosto
+    ctx.save();
+    ctx.fillStyle = "rgba(1,1,1,0.45)";
+    ctx.fillRect(0, 0, cv.width, ry);
+    ctx.fillRect(0, ry + rh, cv.width, Math.max(0, cv.height - (ry + rh)));
+    ctx.fillRect(0, ry, rx, rh);
+    ctx.fillRect(rx + rw, ry, Math.max(0, cv.width - (rx + rw)), rh);
+
+    ctx.strokeStyle = "#C5A869";
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(cv.width, cv.height) * 0.012));
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    // Alcas nos 4 cantos do retangulo facial
+    const corner = Math.max(8, Math.round(Math.min(rw, rh) * 0.14));
+    ctx.fillStyle = "#C5A869";
+    ctx.fillRect(rx - 2, ry - 2, corner, 3);
+    ctx.fillRect(rx - 2, ry - 2, 3, corner);
+    ctx.fillRect(rx + rw - corner + 2, ry - 2, corner, 3);
+    ctx.fillRect(rx + rw - 1, ry - 2, 3, corner);
+    ctx.fillRect(rx - 2, ry + rh - 1, corner, 3);
+    ctx.fillRect(rx - 2, ry + rh - corner + 2, 3, corner);
+    ctx.fillRect(rx + rw - corner + 2, ry + rh - 1, corner, 3);
+    ctx.fillRect(rx + rw - 1, ry + rh - corner + 2, 3, corner);
+    ctx.restore();
+  }
+
+  async function autoDetectFaceCrop(slotKey) {
+    const slot = faceSlots[slotKey];
+    if (!slot || !slot.sourceCanvas) return createDefaultFaceCrop();
+    const src = slot.sourceCanvas;
+    let detected = null;
+
+    if (typeof global.FaceDetector === "function") {
+      try {
+        const fd = new global.FaceDetector({ fastMode: true, maxDetectedFaces: 2 });
+        const faces = await fd.detect(src);
+        if (faces && faces.length > 0 && faces[0].boundingBox) {
+          const b = faces[0].boundingBox;
+          const padW = b.width * 0.14;
+          const padH = b.height * 0.16;
+          detected = normalizeCropBox({
+            x: (b.x - padW) / Math.max(1, src.width),
+            y: (b.y - padH) / Math.max(1, src.height),
+            w: (b.width + padW * 2) / Math.max(1, src.width),
+            h: (b.height + padH * 2) / Math.max(1, src.height)
+          });
+        }
+      } catch (_) {}
+    }
+
+    if (!detected) {
+      // Saliencia local de retrato/pele em YCbCr aproximado para centralizar rosto automaticamente
+      const sctx = src.getContext("2d", { willReadFrequently: true });
+      const data = sctx ? sctx.getImageData(0, 0, src.width, src.height).data : null;
+      if (data) {
+        let minX = src.width, minY = src.height, maxX = 0, maxY = 0, hits = 0;
+        const stepX = Math.max(2, Math.floor(src.width / 80));
+        const stepY = Math.max(2, Math.floor(src.height / 80));
+        for (let y = Math.floor(src.height * 0.05); y < Math.floor(src.height * 0.85); y += stepY) {
+          for (let x = Math.floor(src.width * 0.08); x < Math.floor(src.width * 0.92); x += stepX) {
+            const idx = (y * src.width + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const isSkin = r > 75 && g > 40 && b > 20 && (r - g) > 10 && r > b && Math.max(r, g, b) - Math.min(r, g, b) > 15;
+            if (isSkin) {
+              hits++;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (hits >= 14 && (maxX - minX) >= src.width * 0.14 && (maxY - minY) >= src.height * 0.14) {
+          detected = normalizeCropBox({
+            x: minX / src.width,
+            y: minY / src.height,
+            w: (maxX - minX) / src.width,
+            h: (maxY - minY) / src.height
+          });
+        }
+      }
+    }
+
+    slot.crop = detected || createDefaultFaceCrop();
+    renderFaceSlotCanvas(slotKey);
+    return slot.crop;
+  }
+
+  function setFaceSlotCanvas(slotKey, canvasOrImg) {
+    if (!doc || !faceSlots[slotKey] || !canvasOrImg) return null;
+    const nw = canvasOrImg.naturalWidth || canvasOrImg.videoWidth || canvasOrImg.width || 240;
+    const nh = canvasOrImg.naturalHeight || canvasOrImg.videoHeight || canvasOrImg.height || 240;
+    const scale = Math.min(1, 640 / Math.max(1, nw, nh));
+    const cw = Math.max(48, Math.round(nw * scale));
+    const ch = Math.max(48, Math.round(nh * scale));
+    const off = doc.createElement("canvas");
+    off.width = cw;
+    off.height = ch;
+    const ctx = off.getContext("2d", { willReadFrequently: true });
+    if (ctx) ctx.drawImage(canvasOrImg, 0, 0, cw, ch);
+    faceSlots[slotKey].sourceCanvas = off;
+    faceSlots[slotKey].crop = createDefaultFaceCrop();
+    renderFaceSlotCanvas(slotKey);
+    return off;
+  }
+
+  async function loadFaceImageFromFile(slotKey, file) {
+    if (!file || !doc || !faceSlots[slotKey]) return false;
+    const prevUrl = faceSlots[slotKey].objectUrl;
+    if (prevUrl) {
+      try { URL.revokeObjectURL(prevUrl); } catch (_) {}
+    }
+    const url = URL.createObjectURL(file);
+    faceSlots[slotKey].objectUrl = url;
+    return new Promise(function (resolve) {
+      const img = new Image();
+      img.onload = async function () {
+        setFaceSlotCanvas(slotKey, img);
+        await autoDetectFaceCrop(slotKey);
+        resolve(true);
+      };
+      img.onerror = function () { resolve(false); };
+      img.src = url;
+    });
+  }
+
+  function extractFacePatchFeatures(sourceCanvas, cropBox) {
+    if (!doc || !sourceCanvas) return null;
+    const crop = normalizeCropBox(cropBox);
+    const sz = 32;
+    const sx = Math.max(0, Math.round(crop.x * sourceCanvas.width));
+    const sy = Math.max(0, Math.round(crop.y * sourceCanvas.height));
+    const sw = Math.max(8, Math.round(crop.w * sourceCanvas.width));
+    const sh = Math.max(8, Math.round(crop.h * sourceCanvas.height));
+
+    const patchCv = doc.createElement("canvas");
+    patchCv.width = sz;
+    patchCv.height = sz;
+    const pctx = patchCv.getContext("2d", { willReadFrequently: true });
+    if (!pctx) return null;
+    pctx.imageSmoothingEnabled = true;
+    pctx.imageSmoothingQuality = "high";
+    pctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sz, sz);
+    const data = pctx.getImageData(0, 0, sz, sz).data;
+
+    const N = sz * sz;
+    const gray = new Float32Array(N);
+    let mean = 0;
+    const hist = new Float32Array(16);
+    for (let i = 0; i < N; i++) {
+      const idx = i * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      gray[i] = lum;
+      mean += lum;
+      hist[Math.min(15, Math.floor(lum / 16))] += 1;
+    }
+    mean /= N;
+
+    let varSum = 0;
+    const znorm = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const d = gray[i] - mean;
+      znorm[i] = d;
+      varSum += d * d;
+    }
+    const std = Math.sqrt(varSum / N) || 1;
+    for (let i = 0; i < N; i++) znorm[i] /= std;
+    for (let b = 0; b < 16; b++) hist[b] /= N;
+
+    const grad = new Float32Array(N);
+    for (let y = 1; y < sz - 1; y++) {
+      for (let x = 1; x < sz - 1; x++) {
+        const p = y * sz + x;
+        const gx = znorm[p + 1] - znorm[p - 1];
+        const gy = znorm[p + sz] - znorm[p - sz];
+        grad[p] = Math.sqrt(gx * gx + gy * gy);
+      }
+    }
+    return { znorm: znorm, grad: grad, hist: hist, size: sz };
+  }
+
+  function compareFaceCanvases(canvasA, cropA, canvasB, cropB) {
+    const fA = extractFacePatchFeatures(canvasA, cropA);
+    const fB = extractFacePatchFeatures(canvasB, cropB);
+    if (!fA || !fB) {
+      return { ok: false, similarityPct: 0, band: "INDISPONIVEL", message: "Carregue as duas fotos para comparar." };
+    }
+    const N = fA.znorm.length;
+    let dotZ = 0, normZ1 = 0, normZ2 = 0;
+    let dotG = 0, normG1 = 0, normG2 = 0;
+    for (let i = 0; i < N; i++) {
+      const a = fA.znorm[i], b = fB.znorm[i];
+      dotZ += a * b;
+      normZ1 += a * a;
+      normZ2 += b * b;
+
+      const ga = fA.grad[i], gb = fB.grad[i];
+      dotG += ga * gb;
+      normG1 += ga * ga;
+      normG2 += gb * gb;
+    }
+    const zncc = dotZ / (Math.sqrt(normZ1 * normZ2) || 1); // [-1, 1]
+    const gradCos = dotG / (Math.sqrt(normG1 * normG2) || 1); // [0, 1]
+    let histInter = 0;
+    for (let h = 0; h < 16; h++) {
+      histInter += Math.min(fA.hist[h], fB.hist[h]);
+    }
+
+    const znccNorm = Math.max(0, Math.min(1, (zncc + 0.15) / 1.15));
+    const combined = (znccNorm * 0.55) + (Math.max(0, Math.min(1, gradCos)) * 0.30) + (Math.max(0, Math.min(1, histInter)) * 0.15);
+    const pct = Math.max(0, Math.min(100, Math.round(combined * 100)));
+    const band = pct >= 78 ? "ALTA SIMILARIDADE VISUAL" : (pct >= 55 ? "SIMILARIDADE MODERADA" : "BAIXA SIMILARIDADE");
+    return {
+      ok: true,
+      similarityPct: pct,
+      band: band,
+      requiresHumanCheck: true,
+      alertText: "APOIO VISUAL: CONFERENCIA HUMANA OBRIGATORIA (" + pct + "%). Nao substitui identificacao civil ou pericia.",
+      metrics: {
+        zncc: Number(zncc.toFixed(3)),
+        edgeSimilarity: Number(gradCos.toFixed(3)),
+        toneOverlap: Number(histInter.toFixed(3))
+      }
+    };
+  }
+
+  function compareFacesNow(opts) {
+    const o = opts || {};
+    const res = compareFaceCanvases(
+      faceSlots.ref.sourceCanvas,
+      faceSlots.ref.crop,
+      faceSlots.probe.sourceCanvas,
+      faceSlots.probe.crop
+    );
+    if (!doc) return res;
+    const scoreBadge = doc.getElementById("azFaceScoreBadge");
+    const scoreBar = doc.getElementById("azFaceScoreBar");
+    const summaryEl = doc.getElementById("azFaceResultSummary");
+    const alertEl = doc.getElementById("azFaceHumanAlert");
+    const boxEl = doc.getElementById("azFaceResultBox");
+    if (boxEl) boxEl.style.display = "flex";
+
+    if (!res.ok) {
+      if (scoreBadge) {
+        scoreBadge.textContent = "--% SIMILARIDADE";
+        scoreBadge.style.color = "#FCA5A5";
+        scoreBadge.style.borderColor = "#EF4444";
+      }
+      if (scoreBar) scoreBar.style.width = "0%";
+      if (summaryEl) summaryEl.textContent = res.message;
+      if (typeof global.showToast === "function") global.showToast(res.message);
+      return res;
+    }
+
+    const color = res.similarityPct >= 78 ? "#4ADE80" : (res.similarityPct >= 55 ? "#C5A869" : "#EF4444");
+    if (scoreBadge) {
+      scoreBadge.textContent = res.similarityPct + "% SIMILARIDADE";
+      scoreBadge.style.color = color;
+      scoreBadge.style.borderColor = color;
+    }
+    if (scoreBar) {
+      scoreBar.style.width = res.similarityPct + "%";
+      scoreBar.style.background = color;
+    }
+    if (summaryEl) {
+      summaryEl.textContent = res.band + " • Confira tracos faciais, orelhas, cicatrizes e documento civil.";
+      summaryEl.style.color = color;
+    }
+    if (alertEl) {
+      alertEl.textContent = res.alertText;
+      alertEl.style.display = "block";
+    }
+
+    if (o.speak !== false && global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+      try {
+        global.AzVoiceTactical.speakDynamic(
+          "Comparacao facial concluida: similaridade visual estimada de " + res.similarityPct + " por cento. Conferencia humana obrigatoria."
+        );
+      } catch (_) {}
+    }
+    return res;
+  }
+
+  function bindFaceCanvasPointerCrop(canvasEl, slotKey) {
+    if (!canvasEl || canvasEl._azFaceCropBound) return;
+    canvasEl._azFaceCropBound = true;
+    let dragging = false;
+    let startPt = null;
+
+    function normPt(ev) {
+      const rect = canvasEl.getBoundingClientRect();
+      const cx = (ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX) - rect.left;
+      const cy = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY) - rect.top;
+      return {
+        x: Math.max(0, Math.min(1, cx / Math.max(1, rect.width))),
+        y: Math.max(0, Math.min(1, cy / Math.max(1, rect.height)))
+      };
+    }
+
+    canvasEl.addEventListener("pointerdown", function (ev) {
+      if (!faceSlots[slotKey] || !faceSlots[slotKey].sourceCanvas) return;
+      dragging = true;
+      startPt = normPt(ev);
+      try { canvasEl.setPointerCapture(ev.pointerId); } catch (_) {}
+    });
+
+    canvasEl.addEventListener("pointermove", function (ev) {
+      if (!dragging || !startPt) return;
+      const cur = normPt(ev);
+      const x = Math.min(startPt.x, cur.x);
+      const y = Math.min(startPt.y, cur.y);
+      const w = Math.abs(cur.x - startPt.x);
+      const h = Math.abs(cur.y - startPt.y);
+      if (w >= 0.08 && h >= 0.08) {
+        faceSlots[slotKey].crop = normalizeCropBox({ x: x, y: y, w: w, h: h });
+        renderFaceSlotCanvas(slotKey);
+      }
+    });
+
+    function finishDrag() {
+      dragging = false;
+      startPt = null;
+    }
+    canvasEl.addEventListener("pointerup", finishDrag);
+    canvasEl.addEventListener("pointercancel", finishDrag);
+  }
+
+  function getLastExtraction() {
+    if (!lastExtractedState) return null;
+    let thumbUrl = "";
+    const cv = doc ? doc.getElementById("azPhotoNumCanvas") : null;
+    if (cv && cv.width > 0 && cv.height > 0) {
+      try {
+        thumbUrl = cv.toDataURL("image/jpeg", 0.55);
+      } catch (_) {}
+    }
+    return {
+      docType: (lastExtractedState.docClassification && lastExtractedState.docClassification.docType) || "",
+      docLabel: (lastExtractedState.docClassification && lastExtractedState.docClassification.docLabel) || "",
+      certaintyPct: Number(lastExtractedState.certaintyPct || 0),
+      cards: Array.isArray(lastExtractedState.cards) ? lastExtractedState.cards.slice() : [],
+      rawText: String(lastExtractedState.rawText || ""),
+      geo: lastExtractedState.geo || captureGeoContextSnapshot(),
+      photoThumb: thumbUrl
+    };
+  }
+
   /* ==================== UI DO MODAL & CÂMERA AO VIVO ==================== */
   function updateCertaintyUi(certPct, hints, targetPrefix) {
     if (!doc) return;
@@ -2903,6 +3376,7 @@
     const listEl = doc.getElementById("azPhotoNumList");
     const statusEl = doc.getElementById("azPhotoNumStatus");
     const copyAllBtn = doc.getElementById("azPhotoNumCopyAllBtn");
+    const sendQualifBtn = doc.getElementById("azPhotoNumSendQualifBtn");
     const rawEdit = doc.getElementById("azPhotoNumRawTextEdit");
     const rawWrap = doc.getElementById("azPhotoNumRawWrap");
     const docBar = doc.getElementById("azScannerDocTypeBar");
@@ -2938,6 +3412,7 @@
         statusEl.style.color = "#FCA5A5";
       }
       if (copyAllBtn) copyAllBtn.style.display = "none";
+      if (sendQualifBtn) sendQualifBtn.style.display = "none";
       listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>';
       return;
     }
@@ -2948,6 +3423,7 @@
       statusEl.style.color = "#4ADE80";
     }
     if (copyAllBtn) copyAllBtn.style.display = cards.length > 1 ? "inline-flex" : "none";
+    if (sendQualifBtn) sendQualifBtn.style.display = "inline-flex";
 
     listEl.innerHTML = "";
     cards.forEach(function (card) {
@@ -3048,6 +3524,33 @@
           sugRow.appendChild(sBtn);
         });
         row.appendChild(sugRow);
+      }
+
+      // Fluxo C: Disparo contextual direto (copiar + abrir sistema / app nativo)
+      const fluxTargets = getFluxoCActionsForCard(card);
+      if (fluxTargets.length > 0) {
+        const fluxBar = doc.createElement("div");
+        fluxBar.className = "az-scanner-fluxo-c-bar";
+        fluxBar.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #26231C;padding-top:6px;align-items:center;";
+        const fLbl = doc.createElement("span");
+        fLbl.style.cssText = "font-size:9px;font-weight:800;color:#9A968B;text-transform:uppercase;margin-right:2px;";
+        fLbl.textContent = "Copiar + Abrir:";
+        fluxBar.appendChild(fLbl);
+
+        fluxTargets.forEach(function (kind) {
+          const fBtn = doc.createElement("button");
+          fBtn.type = "button";
+          fBtn.className = "az-fluxo-c-btn";
+          fBtn.setAttribute("data-fluxo-target", kind);
+          fBtn.style.cssText = "min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;text-transform:uppercase;";
+          fBtn.textContent = kind === "imei" ? "IMEI (Luhn)" : (FLUXO_C_TARGETS[kind] ? FLUXO_C_TARGETS[kind].label : kind.toUpperCase());
+          fBtn.addEventListener("click", function () {
+            const copyVal = card.meta && card.meta.digits ? card.meta.digits : card.value;
+            dispatchFluxoCTarget(kind, copyVal, fBtn);
+          });
+          fluxBar.appendChild(fBtn);
+        });
+        row.appendChild(fluxBar);
       }
 
       listEl.appendChild(row);
@@ -3341,21 +3844,28 @@
     if (!doc) return;
     const scanPane = doc.getElementById("azPhotoNumScanPane");
     const histPane = doc.getElementById("azPhotoNumHistPane");
+    const facePane = doc.getElementById("azPhotoNumFacePane");
     const btnScan = doc.getElementById("azPhotoNumTabScan");
     const btnHist = doc.getElementById("azPhotoNumTabHist");
-    const isHist = tabName === "hist";
-    if (scanPane) scanPane.style.display = isHist ? "none" : "flex";
-    if (histPane) histPane.style.display = isHist ? "flex" : "none";
-    if (btnScan) {
-      btnScan.style.background = isHist ? "#0D0D0D" : "#C5A869";
-      btnScan.style.color = isHist ? "#F2F0EA" : "#010101";
-    }
-    if (btnHist) {
-      btnHist.style.background = isHist ? "#C5A869" : "#0D0D0D";
-      btnHist.style.color = isHist ? "#010101" : "#F2F0EA";
-    }
-    if (isHist) {
+    const btnFace = doc.getElementById("azPhotoNumTabFace");
+    const mode = tabName === "hist" ? "hist" : (tabName === "face" ? "face" : "scan");
+    if (scanPane) scanPane.style.display = mode === "scan" ? "flex" : "none";
+    if (histPane) histPane.style.display = mode === "hist" ? "flex" : "none";
+    if (facePane) facePane.style.display = mode === "face" ? "flex" : "none";
+    [
+      { btn: btnScan, active: mode === "scan" },
+      { btn: btnHist, active: mode === "hist" },
+      { btn: btnFace, active: mode === "face" }
+    ].forEach(function (item) {
+      if (!item.btn) return;
+      item.btn.style.background = item.active ? "#C5A869" : "#0D0D0D";
+      item.btn.style.color = item.active ? "#010101" : "#F2F0EA";
+    });
+    if (mode === "hist") {
       loadOcrHistory().then(renderHistoryList);
+    } else if (mode === "face") {
+      renderFaceSlotCanvas("ref");
+      renderFaceSlotCanvas("probe");
     }
   }
 
@@ -3387,9 +3897,10 @@
             '• <strong>Placas</strong>: Cinza antiga (LLL-NNNN com tarja superior) e Mercosul (LLLNLNN com faixa azul no topo).<br>',
             '• <strong>IMEI &amp; Chassi</strong>: IMEI 15 digitos (Luhn); Chassi VIN 17 caracteres sem I/O/Q.',
           '</div>',
-          '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">',
+          '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex-shrink:0;">',
             '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
             '<button type="button" id="azPhotoNumTabHist" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:11px;font-weight:800;cursor:pointer;">Histórico (0)</button>',
+            '<button type="button" id="azPhotoNumTabFace" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Facial 1:1</button>',
           '</div>',
           '<div id="azPhotoNumScanPane" style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">',
             '<input type="file" id="azPhotoNumCameraInput" accept="image/*" capture="environment" style="display:none;">',
@@ -3424,8 +3935,9 @@
                 '<span id="azPhotoNumCertBadge" style="font-size:11px;font-weight:900;padding:4px 9px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;">CERTEZA --%</span>',
                 '<span id="azPhotoNumStatus" style="font-size:10.5px;color:#B0ACA1;font-weight:700;">Tire ou selecione uma foto (CNH, RG, Placa, Chassi VIN, IMEI).</span>',
               '</div>',
-              '<div style="display:flex;gap:6px;">',
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
                 '<button type="button" id="azPhotoNumCopyAllBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;align-items:center;">Copiar Todos</button>',
+                '<button type="button" id="azPhotoNumSendQualifBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:10.5px;font-weight:900;cursor:pointer;align-items:center;">Qualificar</button>',
                 '<button type="button" id="azPhotoNumClearBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Limpar</button>',
               '</div>',
             '</div>',
@@ -3455,6 +3967,57 @@
           '<div id="azPhotoNumHistPane" style="display:none;padding:12px;overflow-y:auto;flex-direction:column;gap:8px;flex:1;">',
             '<div id="azPhotoNumHistoryList" style="display:flex;flex-direction:column;gap:8px;"></div>',
           '</div>',
+          '<div id="azPhotoNumFacePane" style="display:none;padding:12px;overflow-y:auto;flex-direction:column;gap:10px;flex:1;">',
+            '<div id="azFaceHumanBanner" style="background:#1A1308;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;font-size:10.5px;color:#F2F0EA;line-height:1.4;">',
+              '<strong style="color:#C5A869;">CONFERENCIA HUMANA OBRIGATORIA:</strong> Comparacao facial 1:1 sob demanda (foto referencia x abordado). Use o dedo para arrastar o recorte do rosto ou clique em Auto Enquadrar.',
+            '</div>',
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
+              '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
+                '<span style="font-size:10px;font-weight:900;color:#C5A869;text-transform:uppercase;">Referencia (Procurado)</span>',
+                '<input type="file" id="azFaceRefCamInput" accept="image/*" capture="environment" style="display:none;">',
+                '<input type="file" id="azFaceRefGalInput" accept="image/*" style="display:none;">',
+                '<canvas id="azFaceRefCanvas" width="240" height="180" style="width:100%;height:150px;object-fit:contain;background:#010101;border:1px solid #2A2820;border-radius:8px;touch-action:none;cursor:crosshair;"></canvas>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
+                  '<button type="button" id="azFaceRefCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Camera</button>',
+                  '<button type="button" id="azFaceRefGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;">Galeria</button>',
+                '</div>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
+                  '<button type="button" id="azFaceRefAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:9.5px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
+                  '<button type="button" id="azFaceRefResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:9.5px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
+                '</div>',
+              '</div>',
+              '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
+                '<span style="font-size:10px;font-weight:900;color:#C5A869;text-transform:uppercase;">Abordado (Na Hora)</span>',
+                '<input type="file" id="azFaceProbeCamInput" accept="image/*" capture="user" style="display:none;">',
+                '<input type="file" id="azFaceProbeGalInput" accept="image/*" style="display:none;">',
+                '<canvas id="azFaceProbeCanvas" width="240" height="180" style="width:100%;height:150px;object-fit:contain;background:#010101;border:1px solid #2A2820;border-radius:8px;touch-action:none;cursor:crosshair;"></canvas>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
+                  '<button type="button" id="azFaceProbeCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Camera</button>',
+                  '<button type="button" id="azFaceProbeGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;">Galeria</button>',
+                '</div>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
+                  '<button type="button" id="azFaceProbeAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:9.5px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
+                  '<button type="button" id="azFaceProbeResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:9.5px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
+                '</div>',
+              '</div>',
+            '</div>',
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
+              '<button type="button" id="azFaceCompareBtn" style="flex:1;min-height:44px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11.5px;font-weight:900;cursor:pointer;">Comparar Rostos 1:1</button>',
+              '<button type="button" id="azFaceSendQualifBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:10.5px;font-weight:800;cursor:pointer;">Qualificar</button>',
+              '<button type="button" id="azFaceClearBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Limpar</button>',
+            '</div>',
+            '<div id="azFaceResultBox" style="display:none;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:10px;flex-direction:column;gap:8px;">',
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">',
+                '<strong style="font-size:11px;color:#F2F0EA;text-transform:uppercase;">Resultado 1:1</strong>',
+                '<span id="azFaceScoreBadge" style="font-size:12px;font-weight:900;padding:4px 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;">--% SIMILARIDADE</span>',
+              '</div>',
+              '<div style="width:100%;height:8px;background:#161616;border-radius:999px;overflow:hidden;border:1px solid #2A2820;">',
+                '<div id="azFaceScoreBar" style="width:0%;height:100%;background:#C5A869;transition:width 0.25s ease;"></div>',
+              '</div>',
+              '<div id="azFaceResultSummary" style="font-size:11px;color:#F2F0EA;font-weight:700;">Aguardando comparacao.</div>',
+              '<div id="azFaceHumanAlert" style="display:none;background:#1A1010;border:1px solid #EF4444;border-radius:8px;padding:7px 9px;font-size:10.5px;font-weight:800;color:#FCA5A5;">Conferencia humana obrigatoria.</div>',
+            '</div>',
+          '</div>',
         '</div>'
       ].join("");
       doc.body.appendChild(modal);
@@ -3476,6 +4039,53 @@
       modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
       doc.getElementById("azPhotoNumTabScan").addEventListener("click", function () { switchTab("scan"); });
       doc.getElementById("azPhotoNumTabHist").addEventListener("click", function () { switchTab("hist"); });
+      doc.getElementById("azPhotoNumTabFace").addEventListener("click", function () { switchTab("face"); });
+
+      // Eventos Comparacao Facial 1:1
+      bindFaceCanvasPointerCrop(doc.getElementById("azFaceRefCanvas"), "ref");
+      bindFaceCanvasPointerCrop(doc.getElementById("azFaceProbeCanvas"), "probe");
+      [
+        { slot: "ref", camBtn: "azFaceRefCamBtn", galBtn: "azFaceRefGalBtn", camInp: "azFaceRefCamInput", galInp: "azFaceRefGalInput", autoBtn: "azFaceRefAutoCropBtn", resetBtn: "azFaceRefResetCropBtn" },
+        { slot: "probe", camBtn: "azFaceProbeCamBtn", galBtn: "azFaceProbeGalBtn", camInp: "azFaceProbeCamInput", galInp: "azFaceProbeGalInput", autoBtn: "azFaceProbeAutoCropBtn", resetBtn: "azFaceProbeResetCropBtn" }
+      ].forEach(function (cfg) {
+        const cIn = doc.getElementById(cfg.camInp);
+        const gIn = doc.getElementById(cfg.galInp);
+        doc.getElementById(cfg.camBtn).addEventListener("click", function () { cIn.click(); });
+        doc.getElementById(cfg.galBtn).addEventListener("click", function () { gIn.click(); });
+        cIn.addEventListener("change", function () { if (this.files && this.files[0]) loadFaceImageFromFile(cfg.slot, this.files[0]); this.value = ""; });
+        gIn.addEventListener("change", function () { if (this.files && this.files[0]) loadFaceImageFromFile(cfg.slot, this.files[0]); this.value = ""; });
+        doc.getElementById(cfg.autoBtn).addEventListener("click", function () { autoDetectFaceCrop(cfg.slot); });
+        doc.getElementById(cfg.resetBtn).addEventListener("click", function () {
+          faceSlots[cfg.slot].crop = createDefaultFaceCrop();
+          renderFaceSlotCanvas(cfg.slot);
+        });
+      });
+      doc.getElementById("azFaceCompareBtn").addEventListener("click", function () { compareFacesNow({ speak: true }); });
+      doc.getElementById("azFaceSendQualifBtn").addEventListener("click", function () {
+        if (global.AzQualificacao && typeof global.AzQualificacao.openWithScannerData === "function") {
+          const ext = getLastExtraction() || { cards: [], geo: captureGeoContextSnapshot() };
+          try {
+            const refCv = faceSlots.ref.sourceCanvas;
+            const probeCv = faceSlots.probe.sourceCanvas;
+            if (probeCv) ext.faceProbeThumb = probeCv.toDataURL("image/jpeg", 0.55);
+            if (refCv) ext.faceRefThumb = refCv.toDataURL("image/jpeg", 0.55);
+          } catch (_) {}
+          closeModal();
+          global.AzQualificacao.openWithScannerData(ext);
+        } else if (typeof global.showToast === "function") {
+          global.showToast("Modulo Qualificacao indisponivel.");
+        }
+      });
+      doc.getElementById("azFaceClearBtn").addEventListener("click", function () {
+        faceSlots.ref.sourceCanvas = null;
+        faceSlots.ref.crop = createDefaultFaceCrop();
+        faceSlots.probe.sourceCanvas = null;
+        faceSlots.probe.crop = createDefaultFaceCrop();
+        renderFaceSlotCanvas("ref");
+        renderFaceSlotCanvas("probe");
+        const boxEl = doc.getElementById("azFaceResultBox");
+        if (boxEl) boxEl.style.display = "none";
+      });
 
       const camInp = doc.getElementById("azPhotoNumCameraInput");
       const galInp = doc.getElementById("azPhotoNumGalleryInput");
@@ -3510,6 +4120,20 @@
         if (!list.length) return;
         const txt = list.map(function (c) { return (c.label || "") + ": " + c.value; }).join("\n");
         copyNumberToClipboard(txt, this);
+      });
+
+      doc.getElementById("azPhotoNumSendQualifBtn").addEventListener("click", function () {
+        const ext = getLastExtraction();
+        if (!ext) {
+          if (typeof global.showToast === "function") global.showToast("Nenhuma leitura atual para enviar.");
+          return;
+        }
+        if (global.AzQualificacao && typeof global.AzQualificacao.openWithScannerData === "function") {
+          closeModal();
+          global.AzQualificacao.openWithScannerData(ext);
+        } else if (typeof global.showToast === "function") {
+          global.showToast("Modulo Qualificacao indisponivel.");
+        }
       });
 
       doc.getElementById("azPhotoNumSaveBtn").addEventListener("click", async function () {
@@ -3636,6 +4260,14 @@
     deleteHistoryRecord: deleteHistoryRecord,
     copyNumberToClipboard: copyNumberToClipboard,
     lookupImeiWithLuhnAndCopy: lookupImeiWithLuhnAndCopy,
+    dispatchFluxoCTarget: dispatchFluxoCTarget,
+    getFluxoCActionsForCard: getFluxoCActionsForCard,
+    getLastExtraction: getLastExtraction,
+    setFaceSlotCanvas: setFaceSlotCanvas,
+    loadFaceImageFromFile: loadFaceImageFromFile,
+    autoDetectFaceCrop: autoDetectFaceCrop,
+    compareFaceCanvases: compareFaceCanvases,
+    compareFacesNow: compareFacesNow,
     syncQuickImeiUi: syncQuickImeiUi,
     getInstitutionalImeiUrl: getInstitutionalImeiUrl,
     setInstitutionalImeiUrl: setInstitutionalImeiUrl,

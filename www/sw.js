@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.45';
+const CACHE_NAME = 'azimute-app-shell-v7.46';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -76,6 +76,7 @@ const ASSETS = [
   './js/modules/ui/tactical-landscape-kb.js',
   './js/modules/ui/external-web-viewer.js',
   './js/modules/ui/photo-numbers-extractor.js',
+  './js/modules/ui/qualificacao-transito.js',
   './js/modules/safety/operator-account.js',
   './js/modules/safety/emergency-stealth.js',
   './js/modules/drones-reports.js',

@@ -2611,7 +2611,36 @@ assert(cFlipOnce.bearingDeg <= 25 || cFlipOnce.bearingDeg >= 335, 'Single short 
 
 const mapCoreSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/map-core.js'), 'utf8');
 assert(mapCoreSrc.includes('scheduleHeavyGpsSideEffects') && mapCoreSrc.includes('maximumAge: 1000'), 'map-core.js must decouple heavy GPS side effects and use short maximumAge');
-assert(swContent5.includes('azimute-app-shell-v7.41'), 'sw.js must bump cache to v7.41');
+assert(/azimute-app-shell-v7\.(4[6-9]|[5-9]\d)/.test(swContent5), 'sw.js must bump cache to v7.46+');
+
+// ==================== 19. BLOCO 5 — FLUXO C, QUALIFICACAO & INTELIGENCIA DE TRANSITO ====================
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/qualificacao-transito.js'), 'utf8'), sandbox, { filename: 'www/js/modules/ui/qualificacao-transito.js' });
+assert.strictEqual(sandbox.AzPhotoNumbers.getFluxoCActionsForCard({ type: 'imei', value: '358912047651238' })[0], 'imei');
+assert(sandbox.AzPhotoNumbers.getFluxoCActionsForCard({ type: 'cpf', value: '529.982.247-25' }).includes('bnmp'));
+assert(sandbox.AzPhotoNumbers.getFluxoCActionsForCard({ type: 'placa', value: 'BRA2E19' }).includes('senatran'));
+
+const qMap = sandbox.AzQualificacao.mapScannerPayloadToForm({
+  cards: [
+    { type: 'nome', label: 'Titular', value: 'CARLOS ALMEIDA' },
+    { type: 'mae', label: 'Nome da Mae', value: 'MARIA ALMEIDA' },
+    { type: 'cpf', label: 'CPF', value: '529.982.247-25' },
+    { type: 'placa', label: 'Placa', value: 'BRA2E19' }
+  ]
+});
+assert.strictEqual(qMap.nome, 'CARLOS ALMEIDA');
+assert.strictEqual(qMap.mae, 'MARIA ALMEIDA');
+assert.strictEqual(qMap.placa, 'BRA2E19');
+
+const ctbHits = sandbox.AzQualificacao.searchCtbArticles('pneu');
+assert(ctbHits.some(x => x.art === 'Art. 230 XVIII'), 'CTB search must find Art. 230 XVIII for pneu');
+const patioHits = sandbox.AzQualificacao.getPatiosList('Barreiro');
+assert(patioHits.length >= 1 && patioHits[0].nome.includes('Barreiro'), 'Patios offline lookup must resolve Barreiro');
+const aiOfflineOut = await sandbox.AzQualificacao.analyzeVehiclePhotoAi({ notes: 'farol queimado e pneu careca' });
+assert(aiOfflineOut.ok && aiOfflineOut.text.includes('APOIO AO MILITAR') && aiOfflineOut.text.includes('Art. 230'));
+const almScheduled = sandbox.AzQualificacao.scheduleAlarm('10', 'Concluir DIAO unidade', { triggerAtMs: Date.now() - 500 });
+const almDue = sandbox.AzQualificacao.checkDueAlarms(Date.now() + 100);
+assert(almDue.some(a => a.id === almScheduled.id), 'Due Qualificacao alarm must trigger cleanly');
+assert(swContent5.includes('./js/modules/ui/qualificacao-transito.js'), 'sw.js must precache qualificacao-transito.js');
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
@@ -2645,5 +2674,6 @@ console.log(JSON.stringify({
   bpm5StandardizationAndUiUnit: 'PASS',
   bpm1_41_49StandardizationUnit: 'PASS',
   walkingAntiJitterAndNoReverseUnit: 'PASS',
+  bloco5QualificacaoTransitoUnit: 'PASS',
   status: 'PASS'
 }, null, 2));
