@@ -122,11 +122,12 @@
 
   function setGpsProfile(nextProfile) {
     const clean = (nextProfile === "high" || nextProfile === "eco") ? nextProfile : "balanced";
+    const changed = clean !== gpsProfile;
     gpsProfile = clean;
     try {
       if (global.localStorage) global.localStorage.setItem("az_gps_profile_v1", clean);
     } catch (_) {}
-    if (gpsRunning && !nativeWatchActive) {
+    if (changed && gpsRunning && !nativeWatchActive) {
       startGps(true);
     }
     emit("gps:profile_changed", { profile: clean, options: getGpsWatchOptions() });

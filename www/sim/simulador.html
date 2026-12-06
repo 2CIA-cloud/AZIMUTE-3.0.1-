@@ -671,7 +671,7 @@
         startedAt: Date.now()
       };
 
-      // Geometria 3D ampliada do setor de treino (corredor expandido + estadio Mineirao em Z=360)
+      // Geometria 3D ampliada do setor de treino (corredor expandido + estadio Mineirao em Z=560)
       const WORLD_BLOCKS = [
         { x: -115, z: 75, w: 34, d: 34, h: 28, hitUntil: 0 },
         { x: 118, z: 95, w: 38, d: 32, h: 32, hitUntil: 0 },
@@ -682,13 +682,13 @@
         { x: -165, z: -60, w: 44, d: 38, h: 24, hitUntil: 0 },
         { x: 158, z: -45, w: 36, d: 36, h: 20, hitUntil: 0 },
         { x: -75, z: 185, w: 28, d: 28, h: 22, hitUntil: 0 }, // Plataforma do Alvo Fixo 2
-        { x: -145, z: 540, w: 48, d: 44, h: 36, hitUntil: 0 },
-        { x: 148, z: 560, w: 44, d: 40, h: 40, hitUntil: 0 },
-        { x: 0, z: 650, w: 68, d: 36, h: 48, hitUntil: 0 }
+        { x: -185, z: 540, w: 48, d: 44, h: 36, hitUntil: 0 },
+        { x: 188, z: 560, w: 44, d: 40, h: 40, hitUntil: 0 },
+        { x: 0, z: 730, w: 68, d: 36, h: 48, hitUntil: 0 }
       ];
 
-      // Anel arquibancada e torres do Estadio Mineirao (centrado em x=0, z=360)
-      const STADIUM_CENTER = { x: 0, z: 360 };
+      // Anel arquibancada e torres do Estadio Mineirao (centrado em x=0, z=560, livre do corredor de vaos Z<=340)
+      const STADIUM_CENTER = { x: 0, z: 560 };
       const STADIUM_BLOCKS = (function buildMineiraoBlocks() {
         const blocks = [];
         const segs = 12;
@@ -699,11 +699,9 @@
           const bx = STADIUM_CENTER.x + Math.sin(ang) * radX;
           const bz = STADIUM_CENTER.z + Math.cos(ang) * radZ;
           const yaw = (ang * 180) / Math.PI;
-          // Arquibancada + anel superior Mineirao
           blocks.push({ x: bx, z: bz, yawDeg: yaw, w: 44, d: 18, h: 22, isStadium: true, hitUntil: 0 });
         }
-        // 4 Torres de iluminacao / referencia nos cantos
-        [[-78, 282], [78, 282], [-78, 438], [78, 438]].forEach(function (pt) {
+        [[-78, 482], [78, 482], [-78, 638], [78, 638]].forEach(function (pt) {
           blocks.push({ x: pt[0], z: pt[1], yawDeg: 0, w: 6, d: 6, h: 38, isStadiumTower: true, hitUntil: 0 });
         });
         return blocks;
@@ -805,6 +803,7 @@
         state.completionPrecisionPct = 100;
         state.scorePts = 0;
         state.collisions = 0;
+        state.lastCollisionMs = 0;
         state.windVx = 0;
         state.windVz = 0;
         state.velX = 0;
@@ -851,16 +850,16 @@
           state.target = { x: g0.x, y: g0.y, z: g0.z, alt: g0.y, yawDeg: g0.yawDeg, speed: 0 };
         } else if (id === "stadium_poi") {
           state.x = 0;
-          state.z = 195;
+          state.z = 395;
           state.alt = 54;
           state.headingDeg = 0;
           state.gimbalPitchDeg = -20;
           state.gimbalPanDeg = 0;
           state.stadiumPois = [
-            { x: -58, y: 8, z: 292, label: "ESPLANADA NORTE" },
-            { x: 0, y: 2.2, z: 360, label: "GRAMADO CENTRAL MINEIRAO" },
-            { x: 64, y: 26, z: 425, label: "TORRE ILUMINACAO SUL" },
-            { x: -64, y: 26, z: 425, label: "PORTAO PAMPULHA" }
+            { x: -58, y: 8, z: 492, label: "ESPLANADA NORTE" },
+            { x: 0, y: 2.2, z: 560, label: "GRAMADO CENTRAL MINEIRAO" },
+            { x: 64, y: 26, z: 625, label: "TORRE ILUMINACAO SUL" },
+            { x: -64, y: 26, z: 625, label: "PORTAO PAMPULHA" }
           ];
           state.gates = [];
           state.missionPhase = 0;
@@ -1585,11 +1584,11 @@
         }
         ctx.stroke();
 
-        // Faixa de pista central ampliada (eixo Z = -140..720) + Heliponto base + Gramado Estadio Mineirao (Z = 305..415)
-        drawPoly3d([[-9, 0.05, -140], [9, 0.05, -140], [9, 0.05, 720], [-9, 0.05, 720]], "rgba(22, 20, 16, 0.8)", "rgba(197, 168, 105, 0.22)", 1, cxS, cyS, fov);
+        // Faixa de pista central ampliada (eixo Z = -140..760) + Heliponto base + Gramado Estadio Mineirao (Z = 505..615)
+        drawPoly3d([[-9, 0.05, -140], [9, 0.05, -140], [9, 0.05, 760], [-9, 0.05, 760]], "rgba(22, 20, 16, 0.8)", "rgba(197, 168, 105, 0.22)", 1, cxS, cyS, fov);
         drawPoly3d([[-7, 0.08, -7], [7, 0.08, -7], [7, 0.08, 7], [-7, 0.08, 7]], "rgba(197, 168, 105, 0.14)", "#C5A869", 1.2, cxS, cyS, fov);
-        drawPoly3d([[-34, 0.09, 305], [34, 0.09, 305], [34, 0.09, 415], [-34, 0.09, 415]], "rgba(20, 56, 32, 0.68)", "rgba(74, 222, 128, 0.55)", 1.3, cxS, cyS, fov);
-        drawPoly3d([[-34, 0.1, 360], [34, 0.1, 360], [34, 0.1, 360.8], [-34, 0.1, 360.8]], "rgba(255,255,255,0.4)", null, 0, cxS, cyS, fov);
+        drawPoly3d([[-34, 0.09, 505], [34, 0.09, 505], [34, 0.09, 615], [-34, 0.09, 615]], "rgba(20, 56, 32, 0.68)", "rgba(74, 222, 128, 0.55)", 1.3, cxS, cyS, fov);
+        drawPoly3d([[-34, 0.1, 560], [34, 0.1, 560], [34, 0.1, 560.8], [-34, 0.1, 560.8]], "rgba(255,255,255,0.4)", null, 0, cxS, cyS, fov);
 
         // Coleta faces 3D para ordenacao Painter (blocos urbanos + Mineirao + obstaculos moveis + portais + alvo)
         const nowRenderMs = Date.now();

@@ -763,20 +763,27 @@ const storedAfterNoKey = sandbox.AzNexoOrchestrator.loadConversationLog();
 const savedConnectAct = storedAfterNoKey[storedAfterNoKey.length - 1].actions.find(a => a.actionId === 'connect_ai');
 assert.strictEqual(savedConnectAct.actionId, 'connect_ai');
 assert.strictEqual(typeof savedConnectAct.run, 'undefined', 'localStorage JSON serialization strips function closures');
-let aiPanelHiddenState = true;
+let routedCfgView = '';
+let openedAjustesSec = '';
+let scrolledAiPanel = false;
 const mockAiPanel = {
-  classList: {
-    contains: cls => (cls === 'hidden' ? aiPanelHiddenState : false),
-    toggle: (cls, force) => { if (cls === 'hidden') aiPanelHiddenState = Boolean(force); }
-  },
-  scrollIntoView: () => {}
+  classList: { contains: () => false, toggle: () => {} },
+  scrollIntoView: () => { scrolledAiPanel = true; }
 };
+const prevShowView766 = sandbox.showView;
+const prevToggleSec766 = sandbox.toggleAjustesSectionBox;
+sandbox.showView = v => { routedCfgView = v; };
+sandbox.toggleAjustesSectionBox = (sec, force) => { if (force) openedAjustesSec = sec; };
 sandbox.document = {
-  getElementById: id => (id === 'nexoAiConfigPanel' ? mockAiPanel : null)
+  getElementById: id => (id === 'nexoAiConfigPanel' || id === 'boxAjustesSec-conta_medica' ? mockAiPanel : null)
 };
-sandbox.AzNexoOrchestrator.executeActionObj(savedConnectAct);
-assert.strictEqual(aiPanelHiddenState, false, 'Clicking persisted Conectar Minha IA action must open #nexoAiConfigPanel');
+await sandbox.AzNexoOrchestrator.executeActionObj(savedConnectAct);
+assert.strictEqual(routedCfgView, 'configuracoes', 'Clicking persisted Ajustes > Perfil IA action must navigate to configuracoes');
+assert.strictEqual(openedAjustesSec, 'conta_medica', 'Clicking persisted Ajustes > Perfil IA action must open #boxAjustesSec-conta_medica');
+assert.strictEqual(scrolledAiPanel, true, 'Must scroll #nexoAiConfigPanel into view');
 delete sandbox.document;
+if (prevShowView766 === undefined) delete sandbox.showView; else sandbox.showView = prevShowView766;
+if (prevToggleSec766 === undefined) delete sandbox.toggleAjustesSectionBox; else sandbox.toggleAjustesSectionBox = prevToggleSec766;
 sandbox.AzNexoOrchestrator.clearConversationLog();
 
 // 19b) Gemini AQ. header, 503/404 fallback + model cache, dynamic discovery, auto failover to ChatGPT, and explicit ai_error reporting
@@ -2516,7 +2523,8 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 6), ['home', 'regioes', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must place nexo right next to saude (APH)');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must follow Início, Unid., Mapa, APH, NOMAD, Funções, Ajustes');
+assert(footerCatMatch[1].includes("id: 'nexo', label: 'NOMAD'"), 'Footer catalog nexo item must carry label NOMAD');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');

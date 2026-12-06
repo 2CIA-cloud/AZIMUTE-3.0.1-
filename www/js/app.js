@@ -3764,8 +3764,6 @@
                 if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox(false);
                 if (typeof window.toggleRpasPilotMaterialsBox === 'function') window.toggleRpasPilotMaterialsBox(false);
             } else if (viewId === 'alvos') {
-                if (activeBadge) activeBadge.classList.remove('hidden');
-                if (activeName) activeName.textContent = 'ALVOS • Turno';
                 if (window.AzAlvos && typeof window.AzAlvos.renderAlvosView === 'function') window.AzAlvos.renderAlvosView();
             } else if (viewId === 'configuracoes') {
                 if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();

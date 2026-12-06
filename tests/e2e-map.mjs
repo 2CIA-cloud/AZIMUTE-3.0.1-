@@ -1625,7 +1625,7 @@ try {
       document.getElementById('azWebViewerStageDownBtn') &&
       document.getElementById('azWebViewerStageUpBtn') &&
       document.getElementById('azWebViewerCloseBtn') &&
-      !/%|\b\d\/\d\b/.test(viewerModal.textContent || '')
+      !/%|\\b\\d\\x2f\\d\\b/.test(viewerModal.textContent || '')
     );
     const beforeDragR = viewerCard?.getBoundingClientRect();
     const headEl = document.getElementById('azWebViewerHead');

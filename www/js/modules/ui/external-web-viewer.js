@@ -341,6 +341,7 @@
   }
 
   function ensureViewerDom() {
+    if (!doc || typeof doc.createElement !== "function") return null;
     let viewer = doc.getElementById("azInternalWebViewerModal");
     if (!viewer) {
       viewer = doc.createElement("div");
@@ -524,8 +525,9 @@
     if (o.persist !== false) {
       saveStageForTool(activeToolKey, currentStage);
     }
-    ensureViewerDom();
-    applyViewerGeometry();
+    if (ensureViewerDom()) {
+      applyViewerGeometry();
+    }
     return currentStage;
   }
 

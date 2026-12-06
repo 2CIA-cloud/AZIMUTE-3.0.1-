@@ -480,7 +480,9 @@
     const now = Date.now();
     let triggerMs = now + 15 * 60000;
     const raw = String(minutesOrTimeStr || "").trim();
-    if (/^\d{1,3}$/.test(raw)) {
+    if (typeof o.triggerAtMs === "number") {
+      triggerMs = o.triggerAtMs;
+    } else if (/^\d{1,3}$/.test(raw)) {
       triggerMs = now + Math.max(1, Number(raw)) * 60000;
     } else if (/^\d{2}:\d{2}$/.test(raw)) {
       const parts = raw.split(":");
@@ -488,8 +490,6 @@
       dt.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
       if (dt.getTime() <= now) dt.setDate(dt.getDate() + 1);
       triggerMs = dt.getTime();
-    } else if (typeof o.triggerAtMs === "number") {
-      triggerMs = o.triggerAtMs;
     }
 
     const rec = {
@@ -547,17 +547,29 @@
   function startAlarmWatcher() {
     if (alarmTimerHandle) return;
     alarmTimerHandle = global.setInterval(function () { checkDueAlarms(); }, 10000);
+    if (alarmTimerHandle && typeof alarmTimerHandle.unref === "function") {
+      try { alarmTimerHandle.unref(); } catch (_) {}
+    }
   }
 
   function searchCtbArticles(queryStr) {
     const q = String(queryStr || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
     if (!q) return CTB_CATALOG.slice();
-    const tokens = q.split(/\s+/).filter(Boolean);
-    return CTB_CATALOG.filter(function (item) {
+    const rawTokens = q.split(/\s+/).filter(Boolean);
+    const tokens = rawTokens.filter(function (t) { return t.length >= 2 || /^\d+$/.test(t); });
+    const useTokens = tokens.length ? tokens : rawTokens;
+    const scored = [];
+    CTB_CATALOG.forEach(function (item) {
       const hay = (item.art + " " + item.desc + " " + item.grav + " " + item.medida + " " + item.keywords.join(" "))
         .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      return tokens.some(function (t) { return hay.indexOf(t) >= 0; });
+      let score = 0;
+      useTokens.forEach(function (t) {
+        if (hay.indexOf(t) >= 0) score += (t.length >= 4 ? 2 : 1);
+      });
+      if (score > 0) scored.push({ item: item, score: score });
     });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.map(function (s) { return s.item; });
   }
 
   function getPatiosList(queryStr) {
