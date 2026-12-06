@@ -509,13 +509,18 @@
     return { ok: false, blocked: false, webOnly: true };
   }
 
-  async function openExternalUrl(url) {
+  async function openExternalUrl(url, opts) {
     const raw = String(url || "").trim();
     if (!/^https?:\/\//i.test(raw)) return { ok: false };
+    const cfg = opts || {};
+    saveSessionResumeSnapshot();
     const plugin = getCapacitorPlugin("AzimuteNative");
     if (plugin && typeof plugin.openExternalUrl === "function") {
       try {
-        const res = await plugin.openExternalUrl({ url: raw });
+        const res = await plugin.openExternalUrl({
+          url: raw,
+          useCustomTab: cfg.useCustomTab !== false
+        });
         if (res && res.ok) return res;
       } catch (_) {}
     }
@@ -527,6 +532,73 @@
       return { ok: false };
     }
   }
+
+  function saveSessionResumeSnapshot() {
+    try {
+      if (!global.sessionStorage) return;
+      const snap = {
+        viewId: global.azimuteCurrentViewId || "home",
+        ts: Date.now()
+      };
+      global.sessionStorage.setItem("az_session_resume_v1", JSON.stringify(snap));
+    } catch (_) {}
+  }
+
+  async function launchNativeApp(opts) {
+    const cfg = opts || {};
+    const appId = String(cfg.appId || "").trim().toLowerCase();
+    const packageName = String(cfg.packageName || (appId === "qapp" ? "br.gov.mg.policiamilitar.qapp2" : "")).trim();
+    const fallbackUrl = String(cfg.fallbackUrl || "").trim();
+    const copyText = cfg.copyText != null ? String(cfg.copyText).trim() : "";
+    saveSessionResumeSnapshot();
+
+    if (copyText && typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      try { await navigator.clipboard.writeText(copyText); } catch (_) {}
+    }
+
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.launchNativeApp === "function") {
+      try {
+        const res = await plugin.launchNativeApp({
+          appId: appId,
+          packageName: packageName,
+          fallbackUrl: fallbackUrl,
+          copyText: copyText
+        });
+        if (res && res.ok) return res;
+        return res || { ok: false, launched: false, reason: "app_not_installed", appId: appId, packageName: packageName };
+      } catch (_) {}
+    }
+
+    if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
+      const ext = await openExternalUrl(fallbackUrl, { useCustomTab: true });
+      return Object.assign({ launched: Boolean(ext && ext.ok), mode: "web_fallback", appId: appId, packageName: packageName }, ext);
+    }
+
+    return {
+      ok: false,
+      launched: false,
+      webOnly: true,
+      appId: appId,
+      packageName: packageName,
+      reason: "native_app_only"
+    };
+  }
+
+  global.azLaunchNativeAppShortcut = async function (opts) {
+    const cfg = opts || {};
+    const label = String(cfg.label || cfg.appId || "Aplicativo").trim();
+    const res = await launchNativeApp(cfg);
+    if (res && res.ok) return res;
+    if (typeof global.showToast === "function") {
+      if (res && res.webOnly) {
+        global.showToast("Abertura direta (" + label + ") disponivel no APK Android instalado.");
+      } else {
+        global.showToast(label + " (" + (cfg.packageName || cfg.appId || "") + ") nao encontrado neste aparelho.");
+      }
+    }
+    return res;
+  };
 
   /* -------------------- Overlay Nativo sobre DJI Pilot 2 -------------------- */
   let pilotOverlayActive = false;
@@ -820,7 +892,11 @@
       buildTargetNavUrl: buildTargetNavUrl,
       openNavigationTarget: openNavigationTarget,
       probeExternalUrl: probeExternalUrl,
-      openExternalUrl: openExternalUrl
+      openExternalUrl: openExternalUrl,
+      launchNativeApp: launchNativeApp,
+      openQapp: function (opts) { return launchNativeApp(Object.assign({ appId: "qapp", packageName: "br.gov.mg.policiamilitar.qapp2" }, opts || {})); },
+      openDeviceCamera: function (opts) { return launchNativeApp(Object.assign({ appId: "camera" }, opts || {})); },
+      openDeviceBrowser: function (opts) { return launchNativeApp(Object.assign({ appId: "browser", fallbackUrl: "https://www.google.com" }, opts || {})); }
     },
     drone: droneBus,
     on: on,

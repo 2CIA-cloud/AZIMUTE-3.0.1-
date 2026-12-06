@@ -1608,44 +1608,63 @@ try {
     await new Promise(r => setTimeout(r, 80));
     const navRestoredAfterCollapseOk = getComputedStyle(document.getElementById('mobileBottomNav')).display !== 'none';
 
-    // Draggable + Minimizable + Maximizable web viewer & per-site blocked redirect notice (IMEI / BNMP) & Operational Photo OCR + History
+    // Visor Integrado ("Tela de TV") em 4 estagios SVG caqui (sem porcentagens/numeros), persistencia por ferramenta e voz NEXO + redirect IMEI/BNMP
     window.__azExtOpenLog = [];
     window.__azNativeWindowOpen = (u) => { window.__azExtOpenLog.push(u); return null; };
-    await window.AzExternalViewer?.openUrl?.('/test-viewer/embed-ok.html', { title: 'REDS TESTE' });
+    await window.AzExternalViewer?.openUrl?.('/test-viewer/embed-ok.html', { title: 'REDS TESTE', toolId: 'reds_teste' });
     await new Promise(r => setTimeout(r, 100));
     const viewerModal = document.getElementById('azInternalWebViewerModal');
     const viewerCard = document.getElementById('azWebViewerCard');
-    const viewerOpenedOk = Boolean(viewerModal && viewerModal.style.display === 'block' && getComputedStyle(viewerModal).pointerEvents === 'none');
+    const viewerOpenedOk = Boolean(
+      viewerModal &&
+      viewerModal.style.display === 'block' &&
+      getComputedStyle(viewerModal).pointerEvents === 'none' &&
+      document.getElementById('azWebViewerCornerExpandTopBtn') &&
+      document.getElementById('azWebViewerCornerExpandBottomBtn') &&
+      document.getElementById('azWebViewerStageDownBtn') &&
+      document.getElementById('azWebViewerStageUpBtn') &&
+      document.getElementById('azWebViewerCloseBtn') &&
+      !/%|\b\d\/\d\b/.test(viewerModal.textContent || '')
+    );
     const beforeDragR = viewerCard?.getBoundingClientRect();
     const headEl = document.getElementById('azWebViewerHead');
     if (headEl && beforeDragR) {
-      headEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 30, clientY: beforeDragR.top + 15, pointerId: 1 }));
-      headEl.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 55, clientY: beforeDragR.top + 42, pointerId: 1 }));
+      headEl.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 80, clientY: beforeDragR.top + 15, pointerId: 1 }));
+      headEl.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: beforeDragR.left + 105, clientY: beforeDragR.top + 42, pointerId: 1 }));
       headEl.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 }));
     }
     const afterDragR = viewerCard?.getBoundingClientRect();
     const viewerMovedOk = Boolean(beforeDragR && afterDragR && (Math.abs(afterDragR.left - beforeDragR.left) >= 10 || Math.abs(afterDragR.top - beforeDragR.top) >= 10));
 
-    document.getElementById('azWebViewerMinBtn')?.click();
+    document.getElementById('azWebViewerStageDownBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
     const minCardH = viewerCard?.getBoundingClientRect()?.height || 999;
-    const viewerMinimizedOk = Boolean(viewerModal?.classList.contains('is-minimized') && minCardH <= 72);
-    document.getElementById('azWebViewerMinBtn')?.click();
+    const viewerMinimizedOk = Boolean(window.AzExternalViewer?.getViewerStage?.() === 1 && minCardH <= Math.max(220, Math.round(window.innerHeight * 0.35)));
+    document.getElementById('azWebViewerStageUpBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
+    document.getElementById('azWebViewerStageUpBtn')?.click();
+    await new Promise(r => setTimeout(r, 40));
+    const stage3SavedOk = window.AzExternalViewer?.getViewerStage?.() === 3 && window.AzExternalViewer?.getSavedStageForTool?.('reds_teste') === 3;
 
-    document.getElementById('azWebViewerMaxBtn')?.click();
+    document.getElementById('azWebViewerCornerExpandBottomBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
     const viewerMaxRect = viewerCard?.getBoundingClientRect();
+    const navHiddenInStage4 = getComputedStyle(document.getElementById('mobileBottomNav')).display === 'none';
     const viewerMaximizedOk = Boolean(
+      stage3SavedOk &&
       viewerModal?.classList.contains('is-maximized') &&
+      navHiddenInStage4 &&
       viewerMaxRect && viewerMaxRect.width >= window.innerWidth - 4 && viewerMaxRect.height >= window.innerHeight - 4
     );
     document.getElementById('azWebViewerCloseBtn')?.click();
+    const navRestoredAfterClose = getComputedStyle(document.getElementById('mobileBottomNav')).display !== 'none';
+    window.AzExternalViewer?.setViewerStage?.(2, { persist: true });
 
     await window.AzExternalViewer?.openUrl?.('https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624', { title: 'CONSULTAR IMEI' });
     await new Promise(r => setTimeout(r, 80));
     const redirectModal = document.getElementById('azRedirectNoticeModal');
     const redirectNoticeOk = Boolean(
+      navRestoredAfterClose &&
       redirectModal && redirectModal.style.display === 'flex' &&
       (redirectModal.textContent || '').includes('Você será redirecionado') &&
       (redirectModal.textContent || '').includes('Sempre redirecionar') &&
@@ -1682,8 +1701,17 @@ try {
       document.getElementById('boxAtalhosAccountBody')?.classList.contains('hidden')
     );
     window.toggleAtalhosModuleBox?.('safety', true);
+    const nativeAppsUiOk = Boolean(
+      document.getElementById('azNativeAppsLaunchBox') &&
+      document.getElementById('azLaunchAppQappBtn') &&
+      document.getElementById('azLaunchAppCameraBtn') &&
+      document.getElementById('azLaunchAppBrowserBtn') &&
+      (document.getElementById('boxApoioCat-abordagem')?.textContent || '').includes('Visor Web') &&
+      (document.getElementById('boxApoioCat-abordagem')?.textContent || '').includes('App Direto')
+    );
     const manualSafetyBtnsOk = Boolean(
       atalhosBoxesClosedOk &&
+      nativeAppsUiOk &&
       (document.getElementById('azManualEmergencyBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azManualStealthRecBtn')?.getBoundingClientRect()?.height || 0) >= 44 &&
       (document.getElementById('azStealthRecListBtn')?.getBoundingClientRect()?.height || 0) >= 44

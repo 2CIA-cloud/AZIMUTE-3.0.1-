@@ -1,4 +1,4 @@
-/* AZIMUTE — Visor Flutuante Arrastável (Minimizar/Maximizar) + Aviso de Redirecionamento por Domínio */
+/* AZIMUTE — Visor Integrado ("Tela de TV") em 4 Estagios + Custom Tabs / Janela Dedicada */
 (function initAzimuteExternalWebViewer(global) {
   "use strict";
 
@@ -7,12 +7,26 @@
 
   const PREF_KEY = "az_ext_site_always_redirect_v1";
   const BLOCKED_CACHE_KEY = "az_ext_site_frame_blocked_v1";
+  const STAGE_BY_TOOL_KEY = "az_visor_stage_by_tool_v1";
   const HOST_ATTR_SKIP = "data-az-skip-viewer";
 
-  // Portais que sabidamente enviam X-Frame-Options: DENY/SAMEORIGIN ou CSP frame-ancestors bloqueando janela embutida no WebView/PWA
+  const STAGE_RATIOS = {
+    1: 0.30, // Compacto
+    2: 0.60, // Medio
+    3: 0.90, // Amplo
+    4: 1.00  // Tela cheia (oculta cabecalho/rodape temporariamente)
+  };
+
+  // Portais governamentais / SSO / anti-frame que exigem Custom Tab ou janela dedicada para login e CAPTCHA
   const KNOWN_FRAME_BLOCKED_HOSTS = new Set([
     "consultaaparelhoimpedido.com.br",
     "portalbnmp.cnj.jus.br",
+    "api-sso.sids.mg.gov.br",
+    "web.sids.mg.gov.br",
+    "diao.sids.mg.gov.br",
+    "helios.policiamilitar.mg.gov.br",
+    "intranet.policiamilitar.mg.gov.br",
+    "ementario.policiamilitar.mg.gov.br",
     "chatgpt.com",
     "chat.openai.com",
     "notebooklm.google.com",
@@ -27,8 +41,15 @@
   let activeUrl = "";
   let activeTitle = "";
   let activeSiteKey = "";
+  let activeToolKey = "default";
+  let currentStage = 2;
+  let lastNonFullscreenStage = 2;
   let loadSeq = 0;
   let winPos = { left: null, top: null };
+
+  function isCapacitorNative() {
+    return Boolean(global.Capacitor && (typeof global.Capacitor.isNativePlatform === "function" ? global.Capacitor.isNativePlatform() : global.Capacitor.isNative));
+  }
 
   function normalizeSiteHost(rawUrl) {
     try {
@@ -37,6 +58,16 @@
     } catch (_) {
       return "";
     }
+  }
+
+  function resolveToolKey(rawUrl, cfg, siteKey) {
+    const rawKey = (cfg && (cfg.toolId || cfg.title)) || siteKey || rawUrl || "visor";
+    return String(rawKey)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "visor";
   }
 
   function isMapOrNativeScheme(rawUrl) {
@@ -83,6 +114,28 @@
     } catch (_) {}
   }
 
+  function clampStage(st) {
+    const n = Math.round(Number(st));
+    if (n <= 1) return 1;
+    if (n >= 4) return 4;
+    return n;
+  }
+
+  function getSavedStageForTool(toolKey) {
+    const k = String(toolKey || "visor").trim() || "visor";
+    const map = readJsonMap(STAGE_BY_TOOL_KEY);
+    return map[k] ? clampStage(map[k]) : 2;
+  }
+
+  function saveStageForTool(toolKey, stage) {
+    const k = String(toolKey || "visor").trim() || "visor";
+    const st = clampStage(stage);
+    const map = readJsonMap(STAGE_BY_TOOL_KEY);
+    map[k] = st;
+    writeJsonMap(STAGE_BY_TOOL_KEY, map);
+    return st;
+  }
+
   function isAlwaysRedirect(rawUrlOrHost) {
     const key = rawUrlOrHost && !String(rawUrlOrHost).includes("://")
       ? String(rawUrlOrHost).replace(/^www\./i, "").toLowerCase().trim()
@@ -127,12 +180,13 @@
     return cached[siteKey] === true;
   }
 
-  async function openExternally(url) {
+  async function openExternally(url, opts) {
     const targetUrl = String(url || "").trim();
     if (!targetUrl) return false;
+    const o = opts || {};
     try {
       if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openExternalUrl === "function") {
-        const res = await global.AzNexos.native.openExternalUrl(targetUrl);
+        const res = await global.AzNexos.native.openExternalUrl(targetUrl, { useCustomTab: o.useCustomTab !== false });
         if (res && res.ok) return true;
       }
     } catch (_) {}
@@ -157,18 +211,56 @@
     };
   }
 
+  function buildExpandSvgMarkup(isFull) {
+    return isFull
+      ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+      : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+  }
+
+  function syncTvButtonsUi() {
+    const isFull = currentStage === 4;
+    const viewer = doc.getElementById("azInternalWebViewerModal");
+    if (viewer) {
+      viewer.classList.toggle("is-maximized", isFull);
+      viewer.classList.toggle("is-compact", currentStage === 1);
+      viewer.setAttribute("data-tv-stage", String(currentStage));
+    }
+    if (doc.body) {
+      doc.body.classList.toggle("az-tv-visor-fullscreen", Boolean(viewer && viewer.style.display === "block" && isFull));
+    }
+    const topBtn = doc.getElementById("azWebViewerCornerExpandTopBtn");
+    const botBtn = doc.getElementById("azWebViewerCornerExpandBottomBtn");
+    const topSvg = doc.getElementById("azWebViewerCornerExpandTopSvg");
+    const botSvg = doc.getElementById("azWebViewerCornerExpandBottomSvg");
+    const downBtn = doc.getElementById("azWebViewerStageDownBtn");
+    const upBtn = doc.getElementById("azWebViewerStageUpBtn");
+    const svgInner = buildExpandSvgMarkup(isFull);
+    if (topSvg) topSvg.innerHTML = svgInner;
+    if (botSvg) botSvg.innerHTML = svgInner;
+    if (topBtn) topBtn.setAttribute("aria-pressed", isFull ? "true" : "false");
+    if (botBtn) botBtn.setAttribute("aria-pressed", isFull ? "true" : "false");
+    if (downBtn) {
+      downBtn.disabled = currentStage <= 1;
+      downBtn.style.opacity = currentStage <= 1 ? "0.45" : "1";
+    }
+    if (upBtn) {
+      upBtn.disabled = currentStage >= 4;
+      upBtn.style.opacity = currentStage >= 4 ? "0.45" : "1";
+    }
+  }
+
   function applyViewerGeometry() {
     const viewer = doc.getElementById("azInternalWebViewerModal");
     const card = doc.getElementById("azWebViewerCard");
     if (!viewer || !card) return;
-    const isMax = viewer.classList.contains("is-maximized");
-    const isMin = viewer.classList.contains("is-minimized");
     const vw = global.innerWidth || doc.documentElement.clientWidth || 390;
     const vh = global.innerHeight || doc.documentElement.clientHeight || 844;
+    const stage = clampStage(currentStage);
+    const ratio = STAGE_RATIOS[stage] || 0.60;
 
-    if (isMax) {
+    if (stage === 4) {
       viewer.style.pointerEvents = "auto";
-      viewer.style.background = "rgba(1,1,1,0.94)";
+      viewer.style.background = "rgba(1,1,1,0.96)";
       card.style.left = "0px";
       card.style.top = "0px";
       card.style.width = "100vw";
@@ -176,38 +268,24 @@
       card.style.maxWidth = "100vw";
       card.style.maxHeight = "100dvh";
       card.style.borderRadius = "0px";
+      syncTvButtonsUi();
       return;
     }
 
-    // Modo flutuante/minimizado nao bloqueia toques fora do card para permitir conferir e copiar numeros lado a lado
+    // Estagios 1..3 mantem a tela ao redor clicavel para conferir/copiar dados
     viewer.style.pointerEvents = "none";
     viewer.style.background = "transparent";
 
-    if (isMin) {
-      const mw = Math.min(330, vw - 16);
-      const mh = 58;
-      if (winPos.left === null || winPos.top === null) {
-        winPos.left = Math.round((vw - mw) * 0.5);
-        winPos.top = 10;
-      }
-      const clamped = clampViewerPosition(winPos.left, winPos.top, mw, mh);
-      winPos.left = clamped.left;
-      winPos.top = clamped.top;
-      card.style.left = clamped.left + "px";
-      card.style.top = clamped.top + "px";
-      card.style.width = mw + "px";
-      card.style.height = "auto";
-      card.style.maxWidth = "calc(100vw - 12px)";
-      card.style.maxHeight = "64px";
-      card.style.borderRadius = "12px";
-      return;
-    }
+    const ww = stage === 3
+      ? Math.min(1120, Math.round(vw * 0.94))
+      : Math.min(stage === 1 ? 680 : 820, vw - 16);
+    const wh = Math.max(stage === 1 ? 186 : 260, Math.round(vh * ratio));
 
-    const ww = Math.min(760, vw - 20);
-    const wh = Math.min(620, Math.round(vh * 0.72));
-    if (winPos.left === null || winPos.top === null) {
+    if (winPos.left === null || winPos.top === null || stage === 3) {
       winPos.left = Math.round((vw - ww) * 0.5);
-      winPos.top = Math.max(12, Math.round((vh - wh) * 0.5));
+      winPos.top = stage === 1
+        ? 12
+        : Math.max(8, Math.round((vh - wh) * 0.5));
     }
     const clamped = clampViewerPosition(winPos.left, winPos.top, ww, wh);
     winPos.left = clamped.left;
@@ -219,6 +297,7 @@
     card.style.maxWidth = "calc(100vw - 8px)";
     card.style.maxHeight = "calc(100dvh - 8px)";
     card.style.borderRadius = "14px";
+    syncTvButtonsUi();
   }
 
   function bindViewerDrag() {
@@ -232,7 +311,7 @@
     let startX = 0, startY = 0, origL = 0, origT = 0;
 
     head.addEventListener("pointerdown", function (ev) {
-      if (viewer.classList.contains("is-maximized")) return;
+      if (currentStage === 4) return;
       if (ev.target && ev.target.closest && ev.target.closest("button")) return;
       dragging = true;
       startX = ev.clientX;
@@ -249,7 +328,7 @@
     head.addEventListener("pointermove", function (ev) {
       if (!dragging) return;
       const r = card.getBoundingClientRect();
-      const clamped = clampViewerPosition(origL + (ev.clientX - startX), origT + (ev.clientY - startY), r.width || 280, r.height || 58);
+      const clamped = clampViewerPosition(origL + (ev.clientX - startX), origT + (ev.clientY - startY), r.width || 280, r.height || 190);
       winPos.left = clamped.left;
       winPos.top = clamped.top;
       card.style.left = clamped.left + "px";
@@ -270,54 +349,59 @@
       viewer.setAttribute("aria-modal", "false");
       viewer.setAttribute("aria-labelledby", "azWebViewerTitle");
       viewer.style.cssText = "display:none;position:fixed;inset:0;z-index:100086;pointer-events:none;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      // Botoes exclusivamente vetoriais SVG em caqui (#C5A869), zero numeros ou porcentagens visiveis
       viewer.innerHTML = [
         '<div id="azWebViewerCard" style="pointer-events:auto;position:fixed;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.92);">',
-          '<div id="azWebViewerHead" title="Arraste para mover a janela" style="background:#161616;border-bottom:1px solid #C5A869;padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;cursor:move;touch-action:none;user-select:none;">',
+          '<div id="azWebViewerHead" title="Arraste para mover o visor" style="background:#161616;border-bottom:1px solid #C5A869;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0;cursor:move;touch-action:none;user-select:none;">',
             '<div style="min-width:0;flex:1;display:flex;align-items:center;gap:6px;">',
-              '<span aria-hidden="true" style="font-size:12px;color:#C5A869;font-weight:900;letter-spacing:-1px;flex-shrink:0;">::</span>',
+              '<button type="button" id="azWebViewerCornerExpandTopBtn" aria-label="Expandir ou recolher visor" aria-pressed="false" style="min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">',
+                '<svg id="azWebViewerCornerExpandTopSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + buildExpandSvgMarkup(false) + '</svg>',
+              '</button>',
               '<div style="min-width:0;flex:1;">',
-                '<div id="azWebViewerTitle" style="font-size:11px;font-weight:800;color:#F2F0EA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">VISOR INTERNO</div>',
-                '<div style="display:flex;align-items:center;gap:5px;margin-top:1px;min-width:0;">',
-                  '<span id="azWebViewerDomain" style="font-size:9.5px;color:#C5A869;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</span>',
-                  '<span id="azWebViewerBadge" style="font-size:8.5px;color:#9A968B;background:#0D0D0D;border:1px solid #2A2820;border-radius:4px;padding:0 4px;flex-shrink:0;">MOVEL</span>',
-                '</div>',
+                '<div id="azWebViewerTitle" style="font-size:11px;font-weight:800;color:#F2F0EA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">VISOR INTEGRADO</div>',
+                '<div id="azWebViewerDomain" style="font-size:9.5px;color:#C5A869;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</div>',
               '</div>',
             '</div>',
             '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">',
-              '<button type="button" id="azWebViewerMinBtn" aria-pressed="false" title="Minimizar para barra flutuante" style="min-height:44px;min-width:44px;padding:0 8px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">Min</button>',
-              '<button type="button" id="azWebViewerMaxBtn" aria-pressed="false" title="Maximizar ou reduzir visor interno" style="min-height:44px;min-width:44px;padding:0 8px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;">',
-                '<svg id="azWebViewerMaxSvg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
-                '<span id="azWebViewerMaxLbl">Ampliar</span>',
+              '<button type="button" id="azWebViewerStageDownBtn" aria-label="Reduzir visor" style="min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">',
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
               '</button>',
-              '<button type="button" id="azWebViewerExtBtn" title="Abrir no navegador externo" style="min-height:44px;padding:0 8px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">Externo</button>',
-              '<button type="button" id="azWebViewerCloseBtn" aria-label="Fechar visor interno" style="min-height:44px;min-width:44px;padding:0 8px;border-radius:8px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">X</button>',
+              '<button type="button" id="azWebViewerStageUpBtn" aria-label="Aumentar visor" style="min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">',
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+              '</button>',
+              '<button type="button" id="azWebViewerExtBtn" aria-label="Abrir em janela dedicada" title="Abrir em janela dedicada / Custom Tab" style="min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">',
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+              '</button>',
+              '<button type="button" id="azWebViewerCloseBtn" aria-label="Fechar visor integrado" style="min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">',
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+              '</button>',
             '</div>',
           '</div>',
           '<div id="azWebViewerFrameWrap" style="position:relative;flex:1;background:#0D0D0D;overflow:hidden;">',
+            '<div id="azWebViewerLoadingMask" style="display:flex;position:absolute;inset:0;background:#0D0D0D;align-items:center;justify-content:center;color:#C5A869;font-size:11px;font-weight:800;letter-spacing:0.08em;z-index:2;pointer-events:none;">CARREGANDO VISOR...</div>',
             '<iframe id="azWebViewerFrame" title="Conteudo Externo AZIMUTE" style="width:100%;height:100%;border:0;background:#0D0D0D;display:block;" referrerpolicy="no-referrer-when-downgrade" allow="geolocation; camera; clipboard-read; clipboard-write"></iframe>',
-          '</div>',
-          '<div id="azWebViewerFooterBar" style="background:#161616;border-top:1px solid #2A2820;padding:5px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
-            '<span style="font-size:9.5px;color:#B0ACA1;line-height:1.25;">Arraste a barra superior para mover sobre o Leitor de Foto e conferir dados.</span>',
-            '<button type="button" id="azWebViewerFallbackBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;white-space:nowrap;cursor:pointer;">Navegador Externo</button>',
+            '<button type="button" id="azWebViewerCornerExpandBottomBtn" aria-label="Expandir ou recolher visor" aria-pressed="false" style="position:absolute;right:8px;bottom:8px;z-index:5;min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.75);">',
+              '<svg id="azWebViewerCornerExpandBottomSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + buildExpandSvgMarkup(false) + '</svg>',
+            '</button>',
           '</div>',
         '</div>'
       ].join("");
       doc.body.appendChild(viewer);
 
       doc.getElementById("azWebViewerCloseBtn").addEventListener("click", closeInternalViewer);
-      doc.getElementById("azWebViewerMinBtn").addEventListener("click", toggleViewerMinimized);
-      doc.getElementById("azWebViewerMaxBtn").addEventListener("click", toggleViewerMaximized);
+      doc.getElementById("azWebViewerStageDownBtn").addEventListener("click", function () { stepViewerStage(-1); });
+      doc.getElementById("azWebViewerStageUpBtn").addEventListener("click", function () { stepViewerStage(1); });
+      doc.getElementById("azWebViewerCornerExpandTopBtn").addEventListener("click", toggleViewerCornerExpand);
+      doc.getElementById("azWebViewerCornerExpandBottomBtn").addEventListener("click", toggleViewerCornerExpand);
       doc.getElementById("azWebViewerExtBtn").addEventListener("click", function () {
         const cur = activeUrl;
         const lbl = activeTitle;
         closeInternalViewer();
-        openRedirectPrompt(cur, lbl);
-      });
-      doc.getElementById("azWebViewerFallbackBtn").addEventListener("click", function () {
-        const cur = activeUrl;
-        const lbl = activeTitle;
-        closeInternalViewer();
-        openRedirectPrompt(cur, lbl);
+        if (isCapacitorNative()) {
+          openExternally(cur, { useCustomTab: true });
+        } else {
+          openRedirectPrompt(cur, lbl);
+        }
       });
 
       const frame = doc.getElementById("azWebViewerFrame");
@@ -327,12 +411,14 @@
         const lbl = activeTitle;
         markSiteFrameBlocked(activeSiteKey);
         closeInternalViewer();
-        openRedirectPrompt(cur, lbl);
+        if (isCapacitorNative()) openExternally(cur, { useCustomTab: true });
+        else openRedirectPrompt(cur, lbl);
       });
       frame.addEventListener("load", function () {
         if (!activeUrl || viewer.style.display === "none") return;
         const curSrc = frame.getAttribute("src") || "";
         if (!curSrc || curSrc === "about:blank") return;
+        const mask = doc.getElementById("azWebViewerLoadingMask");
         let blockedByBlankOrErrorDoc = false;
         try {
           const fDoc = frame.contentDocument;
@@ -354,15 +440,11 @@
           const lbl = activeTitle;
           markSiteFrameBlocked(activeSiteKey);
           closeInternalViewer();
-          openRedirectPrompt(cur, lbl);
+          if (isCapacitorNative()) openExternally(cur, { useCustomTab: true });
+          else openRedirectPrompt(cur, lbl);
           return;
         }
-        const badge = doc.getElementById("azWebViewerBadge");
-        if (badge) {
-          badge.textContent = "ATIVO";
-          badge.style.color = "#4ADE80";
-          badge.style.borderColor = "#4ADE80";
-        }
+        if (mask) mask.style.display = "none";
       });
 
       bindViewerDrag();
@@ -380,12 +462,12 @@
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       modal.setAttribute("aria-labelledby", "azRedirectModalTitle");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100088;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:16px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100088;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:16px;font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:460px;background:#161616;border:2px solid #C5A869;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 42px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2A2820;padding-bottom:10px;">',
             '<div>',
-              '<div style="font-size:10px;font-weight:800;color:#C5A869;letter-spacing:0.6px;text-transform:uppercase;">Navegador Externo</div>',
+              '<div style="font-size:10px;font-weight:800;color:#C5A869;letter-spacing:0.6px;text-transform:uppercase;">Abertura Compativel (Login / CAPTCHA)</div>',
               '<h3 id="azRedirectModalTitle" style="margin:2px 0 0;font-size:15px;font-weight:900;color:#FFFFFF;">Você será redirecionado</h3>',
             '</div>',
             '<button type="button" id="azRedirectCloseXBtn" aria-label="Cancelar" style="min-width:44px;min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #2A2820;color:#D1D5DB;font-weight:900;cursor:pointer;">X</button>',
@@ -395,7 +477,7 @@
             '<strong id="azRedirectSiteLabel" style="font-size:12.5px;color:#C5A869;word-break:break-all;">--</strong>',
             '<span id="azRedirectUrlPreview" style="font-size:10px;color:#B0ACA1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</span>',
           '</div>',
-          '<p style="margin:0;font-size:11.5px;color:#D6D3C9;line-height:1.45;">Este site bloqueia exibicao interna (X-Frame-Options/CSP) ou exige abertura direta no navegador externo do aparelho.</p>',
+          '<p style="margin:0;font-size:11.5px;color:#D6D3C9;line-height:1.45;">Este portal exige abertura em Custom Tab / janela dedicada para concluir login e CAPTCHA sem tela branca.</p>',
           '<label for="azRedirectAlwaysChk" style="min-height:44px;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;">',
             '<input type="checkbox" id="azRedirectAlwaysChk" style="width:20px;height:20px;accent-color:#C5A869;background:#161616;border:1px solid #C5A869;flex-shrink:0;cursor:pointer;">',
             '<span style="display:flex;flex-direction:column;gap:2px;">',
@@ -421,7 +503,7 @@
           setAlwaysRedirect(hostKey, true);
         }
         closeRedirectPrompt();
-        openExternally(target);
+        openExternally(target, { useCustomTab: true });
       });
       modal.addEventListener("click", function (ev) {
         if (ev.target === modal) closeRedirectPrompt();
@@ -430,78 +512,71 @@
     return modal;
   }
 
-  function setViewerMinimized(min) {
-    const viewer = ensureViewerDom();
-    const wrap = doc.getElementById("azWebViewerFrameWrap");
-    const foot = doc.getElementById("azWebViewerFooterBar");
-    const minBtn = doc.getElementById("azWebViewerMinBtn");
-    const isMin = Boolean(min);
-    if (isMin) viewer.classList.remove("is-maximized");
-    viewer.classList.toggle("is-minimized", isMin);
-    if (wrap) wrap.style.display = isMin ? "none" : "block";
-    if (foot) foot.style.display = isMin ? "none" : "flex";
-    if (minBtn) {
-      minBtn.textContent = isMin ? "Restaurar" : "Min";
-      minBtn.setAttribute("aria-pressed", isMin ? "true" : "false");
+  function setViewerStage(stageNum, opts) {
+    const o = opts || {};
+    const nextStage = clampStage(stageNum);
+    if (nextStage < 4) {
+      lastNonFullscreenStage = nextStage;
+    } else if (currentStage < 4) {
+      lastNonFullscreenStage = currentStage;
     }
-    syncMaxButtonUi(viewer.classList.contains("is-maximized"));
+    currentStage = nextStage;
+    if (o.persist !== false) {
+      saveStageForTool(activeToolKey, currentStage);
+    }
+    ensureViewerDom();
     applyViewerGeometry();
+    return currentStage;
+  }
+
+  function stepViewerStage(delta) {
+    const d = Number(delta) || 0;
+    const target = clampStage(currentStage + d);
+    return setViewerStage(target, { persist: true });
+  }
+
+  function toggleViewerCornerExpand() {
+    if (currentStage === 4) {
+      return setViewerStage(lastNonFullscreenStage < 4 ? lastNonFullscreenStage : 2, { persist: true });
+    }
+    lastNonFullscreenStage = currentStage;
+    return setViewerStage(4, { persist: true });
+  }
+
+  function setViewerMinimized(min) {
+    return setViewerStage(min ? 1 : 2, { persist: true });
   }
 
   function toggleViewerMinimized() {
-    const viewer = doc.getElementById("azInternalWebViewerModal");
-    setViewerMinimized(!(viewer && viewer.classList.contains("is-minimized")));
-  }
-
-  function syncMaxButtonUi(isMax) {
-    const btn = doc.getElementById("azWebViewerMaxBtn");
-    const lbl = doc.getElementById("azWebViewerMaxLbl");
-    const svg = doc.getElementById("azWebViewerMaxSvg");
-    if (btn) btn.setAttribute("aria-pressed", isMax ? "true" : "false");
-    if (lbl) lbl.textContent = isMax ? "Reduzir" : "Ampliar";
-    if (svg) {
-      svg.innerHTML = isMax
-        ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
-        : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
-    }
+    return setViewerStage(currentStage === 1 ? 2 : 1, { persist: true });
   }
 
   function setViewerMaximized(max) {
-    const viewer = ensureViewerDom();
-    const wrap = doc.getElementById("azWebViewerFrameWrap");
-    const foot = doc.getElementById("azWebViewerFooterBar");
-    const minBtn = doc.getElementById("azWebViewerMinBtn");
-    const isMax = Boolean(max);
-    if (isMax) {
-      viewer.classList.remove("is-minimized");
-      if (wrap) wrap.style.display = "block";
-      if (foot) foot.style.display = "flex";
-      if (minBtn) {
-        minBtn.textContent = "Min";
-        minBtn.setAttribute("aria-pressed", "false");
-      }
+    if (max) {
+      if (currentStage < 4) lastNonFullscreenStage = currentStage;
+      return setViewerStage(4, { persist: true });
     }
-    viewer.classList.toggle("is-maximized", isMax);
-    syncMaxButtonUi(isMax);
-    applyViewerGeometry();
+    return setViewerStage(lastNonFullscreenStage < 4 ? lastNonFullscreenStage : 2, { persist: true });
   }
 
   function toggleViewerMaximized() {
+    return toggleViewerCornerExpand();
+  }
+
+  function isViewerOpen() {
     const viewer = doc.getElementById("azInternalWebViewerModal");
-    const currentlyMax = viewer ? viewer.classList.contains("is-maximized") : false;
-    setViewerMaximized(!currentlyMax);
+    return Boolean(viewer && viewer.style.display === "block" && viewer.classList.contains("is-open"));
   }
 
   function closeInternalViewer() {
     loadSeq += 1;
+    if (doc.body) doc.body.classList.remove("az-tv-visor-fullscreen");
     const viewer = doc.getElementById("azInternalWebViewerModal");
     if (!viewer) return;
     viewer.style.display = "none";
-    viewer.classList.remove("is-open", "is-maximized", "is-minimized");
-    const wrap = doc.getElementById("azWebViewerFrameWrap");
-    const foot = doc.getElementById("azWebViewerFooterBar");
-    if (wrap) wrap.style.display = "block";
-    if (foot) foot.style.display = "flex";
+    viewer.classList.remove("is-open", "is-maximized", "is-compact");
+    const mask = doc.getElementById("azWebViewerLoadingMask");
+    if (mask) mask.style.display = "flex";
     const frame = doc.getElementById("azWebViewerFrame");
     if (frame) {
       try { frame.setAttribute("src", "about:blank"); } catch (_) {}
@@ -518,9 +593,7 @@
 
     const modal = ensureRedirectDom();
     if (!modal) {
-      if (typeof global.open === "function") {
-        try { global.open(targetUrl, "_blank", "noopener,noreferrer"); } catch (_) {}
-      }
+      openExternally(targetUrl, { useCustomTab: true });
       return;
     }
     const siteEl = doc.getElementById("azRedirectSiteLabel");
@@ -587,10 +660,17 @@
     if (!raw) return false;
     const cfg = opts || {};
     const siteKey = normalizeSiteHost(raw);
+    const toolKey = resolveToolKey(raw, cfg, siteKey);
 
     if (!cfg.forceNotice && siteKey && isAlwaysRedirect(siteKey)) {
-      await openExternally(raw);
+      await openExternally(raw, { useCustomTab: true });
       return { redirected: true, skippedNotice: true, siteKey: siteKey };
+    }
+
+    // No APK Android, portais bloqueadores (REDS, IMEI, BNMP, Helos) abrem direto via Custom Tabs mantendo login/CAPTCHA/sessao
+    if (isCapacitorNative() && !cfg.forceRedirectNotice && !cfg.allowBlockedFrame && isKnownFrameBlockedSite(siteKey)) {
+      await openExternally(raw, { useCustomTab: true });
+      return { redirected: true, customTab: true, siteKey: siteKey };
     }
 
     if (cfg.forceRedirectNotice || (!cfg.allowBlockedFrame && isKnownFrameBlockedSite(siteKey))) {
@@ -601,26 +681,25 @@
     const viewer = ensureViewerDom();
     const titleEl = doc.getElementById("azWebViewerTitle");
     const domEl = doc.getElementById("azWebViewerDomain");
-    const badgeEl = doc.getElementById("azWebViewerBadge");
     const frame = doc.getElementById("azWebViewerFrame");
+    const mask = doc.getElementById("azWebViewerLoadingMask");
 
     loadSeq += 1;
     const mySeq = loadSeq;
     activeUrl = raw;
-    activeTitle = String(cfg.title || siteKey || "VISOR INTERNO").trim();
+    activeTitle = String(cfg.title || siteKey || "VISOR INTEGRADO").trim();
     activeSiteKey = siteKey;
+    activeToolKey = toolKey;
 
     if (titleEl) titleEl.textContent = activeTitle;
     if (domEl) domEl.textContent = siteKey || raw;
-    if (badgeEl) {
-      badgeEl.textContent = "CARREGANDO";
-      badgeEl.style.color = "#C5A869";
-      badgeEl.style.borderColor = "#C5A869";
-    }
+    if (mask) mask.style.display = "flex";
 
     winPos = { left: null, top: null };
-    setViewerMinimized(false);
-    setViewerMaximized(Boolean(cfg.maximized));
+    const initialStage = cfg.stage ? clampStage(cfg.stage) : (cfg.maximized ? 4 : getSavedStageForTool(toolKey));
+    currentStage = initialStage;
+    if (initialStage < 4) lastNonFullscreenStage = initialStage;
+
     viewer.style.display = "block";
     viewer.classList.add("is-open");
     applyViewerGeometry();
@@ -628,15 +707,23 @@
     const blocked = await detectIfOriginBlocksFraming(raw, mySeq, siteKey);
     if (blocked && mySeq === loadSeq && viewer.style.display !== "none") {
       closeInternalViewer();
+      if (isCapacitorNative()) {
+        await openExternally(raw, { useCustomTab: true });
+        return { redirected: true, customTab: true, blockedToCustomTab: true, siteKey: siteKey };
+      }
       openRedirectPrompt(raw, activeTitle);
       return { redirected: false, blockedToPrompt: true, siteKey: siteKey };
     }
 
     if (mySeq === loadSeq && viewer.style.display !== "none" && frame) {
       frame.setAttribute("src", raw);
+      // Garante ocultacao da mascara mesmo em redirects rapidos sem disparo completo
+      setTimeout(function () {
+        if (mySeq === loadSeq && mask) mask.style.display = "none";
+      }, 1800);
     }
 
-    return { redirected: false, viewerOpen: true, siteKey: siteKey };
+    return { redirected: false, viewerOpen: true, stage: currentStage, toolKey: activeToolKey, siteKey: siteKey };
   }
 
   doc.addEventListener("click", function (ev) {
@@ -663,7 +750,8 @@
 
     const lblNode = anchor.querySelector("h3, strong, span");
     const title = (anchor.getAttribute("data-az-viewer-title") || (lblNode ? lblNode.textContent : anchor.textContent) || "").replace(/\s+/g, " ").trim();
-    openUrl(anchor.href, { title: title });
+    const toolId = anchor.getAttribute("data-az-tool-id") || "";
+    openUrl(anchor.href, { title: title, toolId: toolId });
   }, true);
 
   function closeAnyModalOnBack() {
@@ -685,6 +773,12 @@
     openRedirectPrompt: openRedirectPrompt,
     closeRedirectPrompt: closeRedirectPrompt,
     closeInternalViewer: closeInternalViewer,
+    isViewerOpen: isViewerOpen,
+    setViewerStage: setViewerStage,
+    stepViewerStage: stepViewerStage,
+    getViewerStage: function () { return currentStage; },
+    getSavedStageForTool: getSavedStageForTool,
+    toggleViewerCornerExpand: toggleViewerCornerExpand,
     toggleViewerMaximized: toggleViewerMaximized,
     setViewerMaximized: setViewerMaximized,
     toggleViewerMinimized: toggleViewerMinimized,

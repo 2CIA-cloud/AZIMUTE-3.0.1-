@@ -2308,6 +2308,12 @@ assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('pegadas').direc
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('rolar para baixo').direct, true);
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('pedrao').direct, true);
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('prioridade').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('aumentar visor').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('tela cheia').direct, true);
+const vSzUp = await sandbox.AzNexoOrchestrator.interpretAndExecute('aumentar visor');
+assert.strictEqual(vSzUp.intent, 'ui_visor_size');
+const qappCmd = await sandbox.AzNexoOrchestrator.interpretAndExecute('abrir qapp');
+assert.strictEqual(qappCmd.intent, 'native_app_launch');
 assert.strictEqual(sandbox.AzRuntime.gps.setGpsProfile('eco'), 'eco');
 assert.strictEqual(sandbox.AzRuntime.gps.getGpsWatchOptions().maximumAge, 8000);
 assert.strictEqual(sandbox.AzRuntime.gps.setGpsProfile('balanced'), 'balanced');

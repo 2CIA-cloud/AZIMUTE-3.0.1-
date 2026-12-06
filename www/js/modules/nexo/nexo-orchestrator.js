@@ -1099,6 +1099,70 @@
       };
     }
 
+    // 6b) Controle de tamanho por voz do Visor Integrado ("Tela de TV") + abertura QAPP
+    if (/\b(?:visor|tela)\b/.test(q) && /\b(?:aumentar|ampliar|expandir|maior|diminuir|reduzir|compactar|menor|compacto|medio|amplo|cheia|fechar)\b/.test(q) || /^\s*tela\s*cheia\s*$/.test(q)) {
+      const evw = global.AzExternalViewer;
+      let nextStage = null;
+      let replyVisor = "Visor ajustado.";
+      if (/\bfechar\b/.test(q)) {
+        if (evw && typeof evw.closeInternalViewer === "function") evw.closeInternalViewer();
+        replyVisor = "Visor fechado.";
+      } else if (/\b(?:cheia|expandir|maximizar|tudo)\b/.test(q)) {
+        if (evw && typeof evw.setViewerStage === "function") nextStage = evw.setViewerStage(4);
+        replyVisor = "Visor em tela cheia.";
+      } else if (/\bcompacto\b/.test(q)) {
+        if (evw && typeof evw.setViewerStage === "function") nextStage = evw.setViewerStage(1);
+        replyVisor = "Visor em modo compacto.";
+      } else if (/\bmedio\b/.test(q)) {
+        if (evw && typeof evw.setViewerStage === "function") nextStage = evw.setViewerStage(2);
+        replyVisor = "Visor em modo medio.";
+      } else if (/\bamplo\b/.test(q)) {
+        if (evw && typeof evw.setViewerStage === "function") nextStage = evw.setViewerStage(3);
+        replyVisor = "Visor em modo amplo.";
+      } else if (/\b(?:diminuir|reduzir|compactar|menor)\b/.test(q)) {
+        if (evw && typeof evw.stepViewerStage === "function") nextStage = evw.stepViewerStage(-1);
+        replyVisor = "Tamanho do visor reduzido.";
+      } else {
+        if (evw && typeof evw.stepViewerStage === "function") nextStage = evw.stepViewerStage(1);
+        replyVisor = "Tamanho do visor ampliado.";
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "ui_visor_size",
+        title: "Visor Integrado",
+        providerLabel: "CONTROLADOR OFFLINE",
+        suppressHeadlessHud: true,
+        stage: nextStage,
+        replyText: replyVisor,
+        confirmed: [replyVisor],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
+    if (/\b(?:abrir\s+(?:o\s+)?)?qapp\b/.test(q)) {
+      if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openQapp === "function") {
+        global.AzNexos.native.openQapp();
+      }
+      return {
+        id: "nx_" + Date.now().toString(36),
+        ts: Date.now(),
+        query: prompt,
+        intent: "native_app_launch",
+        title: "QAPP (PMMG)",
+        providerLabel: "ABERTURA DIRETA",
+        suppressHeadlessHud: true,
+        replyText: "Abrindo aplicativo QAPP.",
+        confirmed: ["QAPP acionado mantendo sessao do AZIMUTE preservada."],
+        inferred: [],
+        pending: [],
+        actions: []
+      };
+    }
+
     // 7) Abertura direta de abas e submodulos por voz (offline)
     let navTarget = null;
     if (/^(?:abrir\s+(?:a\s+|o\s+)?|ir\s+para\s+(?:a\s+|o\s+)?|entrar\s+(?:no|na|em)\s+|mostrar\s+(?:a\s+|o\s+)?)?(?:aba\s+)?(?:aph|saude)\s*$/i.test(q) || /\b(?:abrir\s+(?:o\s+|a\s+)?(?:aba\s+)?(?:aph|saude)|modulo\s*aph)\b/.test(q)) {

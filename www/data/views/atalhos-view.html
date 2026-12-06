@@ -188,36 +188,36 @@
                 <div id="boxApoioCat-abordagem" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <!-- 1. BNMP -->
-                        <a href="https://portalbnmp.cnj.jus.br/#/captcha/%2Fpesquisa-peca" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="bnmp" href="https://portalbnmp.cnj.jus.br/#/captcha/%2Fpesquisa-peca" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="scale" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">BNMP</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 2. CONSULTAR IMEI -->
-                        <a href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="imei" href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="smartphone" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">CONSULTAR IMEI</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Anatel</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 3. HELIOS -->
-                        <a href="https://helios.policiamilitar.mg.gov.br/#/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="helios" href="https://helios.policiamilitar.mg.gov.br/#/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-sky-400 border border-sky-400/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="eye" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-sky-400 transition-colors truncate">HÉLIOS</span>
                             </div>
-                            <span class="text-[10px] font-mono text-sky-400 uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-sky-400 uppercase shrink-0">Visor Web</span>
                         </a>
                     </div>
 
@@ -244,6 +244,45 @@
                             <button type="button" id="azInstImeiOpenBtn" onclick="window.AzPhotoNumbers && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy((document.getElementById('azQuickImeiInput')||{}).value, this, { useInstitutional: true })" class="sm:col-span-4 min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/60 font-mono text-[11px] font-bold uppercase cursor-pointer">Abrir Portal Interno</button>
                         </div>
                     </div>
+
+                    <!-- APPS DO APARELHO (ABERTURA DIRETA ANDROID VIA INTENT / APPLAUNCHER) -->
+                    <div id="azNativeAppsLaunchBox" class="pt-2 border-t border-pmmg-border/60 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-khaki">Apps do Aparelho (Abertura Direta)</span>
+                            <span class="text-[9.5px] font-mono text-gray-400 uppercase">Intent / AppLauncher</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <button type="button" id="azLaunchAppQappBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'qapp', packageName: 'br.gov.mg.policiamilitar.qapp2', label: 'QAPP PMMG' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/55 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
+                                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-sm font-military text-white font-bold uppercase truncate">QAPP (PMMG)</span>
+                                </div>
+                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
+                            </button>
+
+                            <button type="button" id="azLaunchAppCameraBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'camera', label: 'Camera do Aparelho' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/45 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
+                                        <i data-lucide="camera" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-sm font-military text-white font-bold uppercase truncate">Camera Nativa</span>
+                                </div>
+                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
+                            </button>
+
+                            <button type="button" id="azLaunchAppBrowserBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'browser', fallbackUrl: 'https://www.google.com', label: 'Navegador' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/45 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
+                                        <i data-lucide="globe" class="w-4 h-4"></i>
+                                    </div>
+                                    <span class="text-sm font-military text-white font-bold uppercase truncate">Navegador</span>
+                                </div>
+                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -265,36 +304,36 @@
                 <div id="boxApoioCat-registro" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <!-- 1. REDS -->
-                        <a href="https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="reds" href="https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="file-text" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">REDS</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 2. ASSISTENTE REDS -->
-                        <a href="https://chatgpt.com/g/g-68a72c60b49081918fe5a2dbb207baae-policial-assistente-reds-pmmg" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="assistente_reds" href="https://chatgpt.com/g/g-68a72c60b49081918fe5a2dbb207baae-policial-assistente-reds-pmmg" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="pen-tool" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-pmmg-gold font-bold uppercase group-hover:text-white transition-colors truncate">ASSISTENTE REDS</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 3. DIAO -->
-                        <a href="https://diao.sids.mg.gov.br/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="diao" href="https://diao.sids.mg.gov.br/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-indigo-400 border border-indigo-400/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="shield-check" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-indigo-400 transition-colors truncate">DIAO</span>
                             </div>
-                            <span class="text-[10px] font-mono text-indigo-400 uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-indigo-400 uppercase shrink-0">Visor Web</span>
                         </a>
                     </div>
                 </div>
@@ -318,36 +357,36 @@
                 <div id="boxApoioCat-gestao" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         <!-- 1º INTRANET -->
-                        <a href="https://intranet.policiamilitar.mg.gov.br/autenticacaosso/login.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="intranet" href="https://intranet.policiamilitar.mg.gov.br/autenticacaosso/login.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="shield" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">INTRANET</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 2º SIGOP -->
-                        <a href="https://intranet.policiamilitar.mg.gov.br/lite/daop/web/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="sigop" href="https://intranet.policiamilitar.mg.gov.br/lite/daop/web/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="activity" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">SIGOP</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 3º STELECOM -->
-                        <a href="https://intranet.policiamilitar.mg.gov.br/telefonia/paginas/pesquisaTelefones/pesquisaTelefones.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="stelecom" href="https://intranet.policiamilitar.mg.gov.br/telefonia/paginas/pesquisaTelefones/pesquisaTelefones.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="phone-call" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">STELECOM</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
 
                         <!-- 4º CÓDIGO Q (COM ALFABETO FONÉTICO INTERNACIONAL OTAN) -->
@@ -365,14 +404,14 @@
                         </button>
 
                         <!-- 5º EMENTÁRIO -->
-                        <a href="https://ementario.policiamilitar.mg.gov.br/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
+                        <a data-az-tool-id="ementario" href="https://ementario.policiamilitar.mg.gov.br/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
                                     <i data-lucide="book-open" class="w-5 h-5"></i>
                                 </div>
                                 <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">EMENTÁRIO</span>
                             </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Portal</span>
+                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
                         </a>
                     </div>
 

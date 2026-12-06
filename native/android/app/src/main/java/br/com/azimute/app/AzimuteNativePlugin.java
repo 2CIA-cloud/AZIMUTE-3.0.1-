@@ -2,10 +2,14 @@ package br.com.azimute.app;
 
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.media.AudioManager;
@@ -19,6 +23,7 @@ import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -28,6 +33,8 @@ import android.speech.tts.UtteranceProgressListener;
 import android.telephony.SmsManager;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -1192,14 +1199,126 @@ public class AzimuteNativePlugin extends Plugin {
     @PluginMethod
     public void openExternalUrl(PluginCall call) {
         String rawUrl = call.getString("url", "").trim();
+        boolean useCustomTab = call.getBoolean("useCustomTab", true);
         if (!(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) {
             call.reject("URL externa invalida");
             return;
         }
-        boolean ok = tryLaunchUri(rawUrl, null);
+        boolean launched = false;
+        String usedMode = "intent_view";
+        if (useCustomTab) {
+            try {
+                CustomTabColorSchemeParams darkScheme = new CustomTabColorSchemeParams.Builder()
+                    .setToolbarColor(Color.parseColor("#0D0D0D"))
+                    .setNavigationBarColor(Color.parseColor("#010101"))
+                    .setSecondaryToolbarColor(Color.parseColor("#161616"))
+                    .build();
+                CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
+                    .setDefaultColorSchemeParams(darkScheme)
+                    .setShowTitle(true)
+                    .setUrlBarHidingEnabled(true)
+                    .build();
+                Activity act = getActivity();
+                if (act != null) {
+                    customTabsIntent.launchUrl(act, Uri.parse(rawUrl));
+                    launched = true;
+                    usedMode = "custom_tab";
+                }
+            } catch (Throwable ignored) {
+                launched = false;
+            }
+        }
+        if (!launched) {
+            launched = tryLaunchUri(rawUrl, null);
+            usedMode = "intent_view";
+        }
         JSObject ret = new JSObject();
-        ret.put("ok", ok);
+        ret.put("ok", launched);
         ret.put("url", rawUrl);
+        ret.put("mode", usedMode);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void launchNativeApp(PluginCall call) {
+        String appId = call.getString("appId", "").trim().toLowerCase(Locale.US);
+        String pkg = call.getString("packageName", "").trim();
+        String fallbackUrl = call.getString("fallbackUrl", "").trim();
+        String copyText = call.getString("copyText", "");
+        if (pkg.isEmpty() && "qapp".equals(appId)) {
+            pkg = "br.gov.mg.policiamilitar.qapp2";
+        }
+        if (copyText != null && !copyText.trim().isEmpty()) {
+            try {
+                ClipboardManager cm = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("AZIMUTE", copyText.trim()));
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        PackageManager pm = getContext().getPackageManager();
+        boolean launched = false;
+        String mode = "none";
+
+        if (!pkg.isEmpty() && pm != null) {
+            try {
+                Intent launchIntent = pm.getLaunchIntentForPackage(pkg);
+                if (launchIntent != null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                    getContext().startActivity(launchIntent);
+                    launched = true;
+                    mode = "package_launch";
+                }
+            } catch (Throwable ignored) {
+                launched = false;
+            }
+        } else if ("camera".equals(appId)) {
+            try {
+                Intent camIntent = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+                camIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (pm != null && camIntent.resolveActivity(pm) != null) {
+                    getContext().startActivity(camIntent);
+                    launched = true;
+                    mode = "camera_intent";
+                }
+            } catch (Throwable ignored) {}
+            if (!launched) {
+                try {
+                    Intent capIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                    capIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (pm != null && capIntent.resolveActivity(pm) != null) {
+                        getContext().startActivity(capIntent);
+                        launched = true;
+                        mode = "camera_capture_intent";
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } else if ("browser".equals(appId)) {
+            try {
+                Intent brIntent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER);
+                brIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(brIntent);
+                launched = true;
+                mode = "browser_intent";
+            } catch (Throwable ignored) {
+                launched = tryLaunchUri(fallbackUrl.isEmpty() ? "https://www.google.com" : fallbackUrl, null);
+                if (launched) mode = "browser_uri_fallback";
+            }
+        }
+
+        if (!launched && (fallbackUrl.startsWith("https://") || fallbackUrl.startsWith("http://"))) {
+            launched = tryLaunchUri(fallbackUrl, null);
+            if (launched) mode = "fallback_url";
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", launched);
+        ret.put("launched", launched);
+        ret.put("appId", appId);
+        ret.put("packageName", pkg);
+        ret.put("mode", mode);
+        if (!launched) ret.put("reason", "app_not_installed");
         call.resolve(ret);
     }
 

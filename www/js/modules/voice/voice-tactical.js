@@ -2310,6 +2310,7 @@
       /^(?:(?:iniciar|ligar?|ativar?|parar|pausar)\s+(?:o\s+)?)?metronomo(?:\s+(?:de\s+)?rcp)?$/.test(q) ||
       /^(?:rolar\s*(?:para\s*)?(?:baixo|abaixo|cima|acima)|rola\s*(?:pra\s*|para\s*)?(?:baixo|cima)|descer(?:\s+(?:a\s+)?(?:tela|pagina))?|subir(?:\s+(?:a\s+)?(?:tela|pagina))?|(?:ir\s+(?:para\s+o\s+)?)?topo(?:\s+da\s+pagina)?|voltar|retornar)$/.test(q) ||
       /^(?:confirmar\s*(?:o\s*)?endereco|endereco\s*(?:em\s*tela\s*)?gigante|conferir\s*(?:o\s*)?qth|ligar\s*(?:para\s*o\s*|pro\s*)?samu|chamar\s*(?:o\s*)?samu|samu\s*192|qual\s*(?:o\s*)?(?:meu\s*)?qth)$/.test(q) ||
+      /^(?:aumentar|ampliar|expandir|diminuir|reduzir|compactar|fechar)\s*(?:o\s*)?(?:visor|tela)|^(?:visor\s*(?:compacto|medio|amplo|maior|menor|tela\s*cheia)|tela\s*cheia|abrir\s*qapp)$/.test(q) ||
       /^(?:pedrao|filma|filmar|grava|gravar|prioridade|socorro|encerrar\s+(?:a\s+)?(?:emergencia|socorro|prioridade|gravacao))$/.test(q) ||
       /^consultar\s+imei\s+\d{14,17}$/.test(q);
   }

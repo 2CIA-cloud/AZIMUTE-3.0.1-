@@ -2185,3 +2185,11 @@
   body.az-tactical-kb-open #azNexoCopilotWidget {
     bottom: calc(var(--az-tkb-h, 166px) + 10px) !important;
   }
+
+  /* Visor Integrado ("Tela de TV") Estagio 4 (100% Tela Cheia): oculta cabecalho e rodape temporariamente */
+  body.az-tv-visor-fullscreen header,
+  body.az-tv-visor-fullscreen #mobileBottomNav,
+  body.az-tv-visor-fullscreen #azDiscreteBackBtn,
+  body.az-tv-visor-fullscreen #azNexoCopilotWidget {
+    display: none !important;
+  }
