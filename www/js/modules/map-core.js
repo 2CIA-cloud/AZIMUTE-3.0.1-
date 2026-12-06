@@ -195,9 +195,9 @@ function initAzimuteGeo() {
   );
 
   function getTargetPixelRatio(mode) {
-    if (mode === "high") return Math.min(window.devicePixelRatio || 1.75, isNativeApk ? 1.6 : 2.0);
+    if (mode === "high") return Math.min(window.devicePixelRatio || 1.75, 2.0);
     if (mode === "eco") return 1.0;
-    return isNativeApk ? 1.0 : 1.25;
+    return isNativeApk ? Math.min(window.devicePixelRatio || 1.5, 1.5) : 1.25;
   }
 
   window.azGetMapQualityMode = function () { return mapQualityMode; };
@@ -258,9 +258,14 @@ function initAzimuteGeo() {
     } catch (_) {}
   }
 
+  const initialMapStyle = (navigator.onLine === false)
+    ? (STYLE_URLS[mapTheme] || STYLE_URLS.dark)
+    : (STYLE_URLS[mapTheme] || STYLE_URLS.dark);
+  mapEl.style.backgroundColor = "#0D0D0D";
+
   const map = new maplibregl.Map({
     container: "azGeoMap",
-    style: STYLE_URLS[mapTheme] || STYLE_URLS.dark,
+    style: initialMapStyle,
     center: [-43.9386, -19.9191],
     zoom: 13,
     bearing: 0,
@@ -315,17 +320,26 @@ function initAzimuteGeo() {
   } catch (_) {}
 
   let _fallbackStyleApplied = false;
+  function applyDarkOfflineFallbackStyle() {
+    if (_fallbackStyleApplied || isStyleReady(map)) return;
+    _fallbackStyleApplied = true;
+    try {
+      map.setStyle({
+        version: 8,
+        sources: {},
+        layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
+      });
+    } catch (_) {}
+  }
+  if (navigator.onLine === false) {
+    setTimeout(() => {
+      if (!isStyleReady(map)) applyDarkOfflineFallbackStyle();
+    }, 1500);
+  }
   map.on("error", (ev) => {
     if (_fallbackStyleApplied || isStyleReady(map)) return;
     if (ev && ev.error && /style|fetch|network|failed/i.test(String(ev.error.message || ev.error))) {
-      _fallbackStyleApplied = true;
-      try {
-        map.setStyle({
-          version: 8,
-          sources: {},
-          layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
-        });
-      } catch (_) {}
+      applyDarkOfflineFallbackStyle();
     }
   });
 

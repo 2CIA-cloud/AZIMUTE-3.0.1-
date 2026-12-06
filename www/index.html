@@ -482,9 +482,11 @@
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <input type="file" id="azPmtilesFileInput" accept=".pmtiles" style="display:none;" />
+          <button type="button" id="azGeoOfflineDownloadBtn" onclick="window.azStartSectorDownload && window.azStartSectorDownload(true)" class="az-geo-btn subtle" style="border-color:#4ADE80;color:#4ADE80;">Baixar Mapa Offline</button>
           <button type="button" id="azPmtilesImportBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">+ PMTiles Offline</button>
           <button type="button" id="azPmtilesClearBtn" class="az-geo-btn subtle" title="Remover arquivos PMTiles salvos">Limpar</button>
           <span id="azPmtilesStatusBadge" style="font-size:10px;font-family:monospace;color:#9E9A8F;">Nenhum .pmtiles offline</span>
+          <span id="azMapLayersOfflineStatus" style="font-size:10px;font-family:monospace;color:#C5A869;"></span>
         </div>
       </div>
   </div>
@@ -893,6 +895,14 @@
                                     <div id="azOfflineSectorFill" class="h-full bg-pmmg-gold transition-all duration-150" style="width:0%"></div>
                                 </div>
                                 <span id="azOfflineSectorProgTxt" class="text-[10px] font-mono text-pmmg-khaki block">0 / 0 blocos</span>
+                            </div>
+                            <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-pmmg-border/60">
+                                <label for="azOfflineMobileDataSelect" class="text-[10.5px] font-mono font-bold text-gray-300">Aquecimento em 2º plano (GPS):</label>
+                                <select id="azOfflineMobileDataSelect" onchange="window.azSetMapPrecacheDataPolicy && window.azSetMapPrecacheDataPolicy(this.value)" class="min-h-[38px] px-2.5 py-1 bg-[#161616] text-white text-[11px] font-mono font-bold rounded-lg border border-pmmg-border cursor-pointer">
+                                    <option value="wifi_and_mobile">Wi-Fi + Dados Móveis</option>
+                                    <option value="wifi_only">Somente Wi-Fi (Poupar Dados)</option>
+                                    <option value="off">Desativado</option>
+                                </select>
                             </div>
                         </div>
                         <div class="flex justify-end">

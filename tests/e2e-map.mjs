@@ -1322,7 +1322,13 @@ try {
     window.toggleAjustesSectionBox('mapas_offline', true);
     await new Promise(r => setTimeout(r, 60));
     const ajAccClosedPrev = document.getElementById('boxAjustesSec-nexo_voz')?.classList.contains('hidden') === true;
-    const ajPmtilesUiOk = Boolean(document.getElementById('azPmtilesListBox'));
+    const ajPmtilesUiOk = Boolean(
+      document.getElementById('azPmtilesListBox') &&
+      document.getElementById('azAjustesDownloadSectorBtn') &&
+      document.getElementById('azMapPrecacheDataSelect') &&
+      document.getElementById('azGeoOfflineDownloadBtn') &&
+      getComputedStyle(document.getElementById('azGeoMap')).backgroundColor === 'rgb(13, 13, 13)'
+    );
     window.toggleAjustesSectionBox('mapas_offline', false);
 
     showView('home');

@@ -1035,6 +1035,7 @@
 
             updateOfflineProximityData(lat, lon, acc);
             if (typeof window.azRefreshMovementReferenceUi === 'function') window.azRefreshMovementReferenceUi();
+            if (typeof window.azScheduleAutoSectorPrecache === 'function') window.azScheduleAutoSectorPrecache();
 
             // Leitura instantânea local via malha vetorial MapLibre (0ms) + geocodificação progressiva em 2 fases
             const now = Date.now();
@@ -1363,6 +1364,7 @@
 
             updateOfflineProximityData(lat, lon, acc);
             if (typeof window.azRefreshMovementReferenceUi === 'function') window.azRefreshMovementReferenceUi();
+            if (typeof window.azScheduleAutoSectorPrecache === 'function') window.azScheduleAutoSectorPrecache();
 
             const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
             if (rCiaBpmBadge && typeof formatCiaBatalhaoHeaderLabel === 'function') {
@@ -2130,17 +2132,87 @@
             let mapInteracting = false;
             let idleResumeTimer = null;
 
+            const PRECACHE_POLICY_KEY = 'az_map_precache_data_policy_v1';
+            window.azGetMapPrecacheDataPolicy = function() {
+                try {
+                    const v = localStorage.getItem(PRECACHE_POLICY_KEY);
+                    if (v === 'wifi_only' || v === 'wifi_and_mobile' || v === 'off') return v;
+                } catch (_) {}
+                return 'wifi_and_mobile';
+            };
+            window.azSyncMapPrecachePolicyUi = function() {
+                const val = window.azGetMapPrecacheDataPolicy();
+                ['azMapPrecacheDataSelect', 'azOfflineMobileDataSelect'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el && el.value !== val) el.value = val;
+                });
+            };
+            window.azSetMapPrecacheDataPolicy = function(policy) {
+                const clean = (policy === 'wifi_only' || policy === 'off') ? policy : 'wifi_and_mobile';
+                try { localStorage.setItem(PRECACHE_POLICY_KEY, clean); } catch (_) {}
+                window.azSyncMapPrecachePolicyUi();
+                if (clean !== 'off' && typeof window.azScheduleAutoSectorPrecache === 'function') {
+                    window.azScheduleAutoSectorPrecache();
+                }
+                return clean;
+            };
+
+            function isPrecacheNetworkAllowed(isManual) {
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    return { ok: false, reason: 'Sem conexão de rede para baixar mapa offline.' };
+                }
+                if (isManual) return { ok: true, reason: '' };
+                const policy = window.azGetMapPrecacheDataPolicy();
+                if (policy === 'off') {
+                    return { ok: false, reason: 'Pré-carga automática desativada em Ajustes.' };
+                }
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) {
+                    return { ok: false, reason: 'Economia de dados / rede 2G detectada.' };
+                }
+                if (policy === 'wifi_only' && conn && conn.type && conn.type !== 'wifi' && conn.type !== 'ethernet') {
+                    return { ok: false, reason: 'Aguardando Wi-Fi (dados móveis bloqueados na pré-carga).' };
+                }
+                return { ok: true, reason: '' };
+            }
+
+            async function azDirectPrecacheUrls(urls) {
+                if (typeof caches === 'undefined') return 0;
+                const cache = await caches.open('azimute-map-tiles-v1');
+                let stored = 0;
+                for (const url of urls) {
+                    try {
+                        const hit = await cache.match(url);
+                        if (hit) { stored++; continue; }
+                        const resp = await fetch(url, { mode: 'cors' });
+                        if (resp && (resp.ok || resp.type === 'opaque')) {
+                            await cache.put(url, resp);
+                            stored++;
+                        }
+                    } catch (_) {}
+                }
+                return stored;
+            }
+
             function setSectorUi(statusText, done, total, active) {
                 const st = document.getElementById('azOfflineSectorStatus');
+                const ajSt = document.getElementById('azAjustesOfflineSectorStatus');
+                const mlSt = document.getElementById('azMapLayersOfflineStatus');
                 const wrap = document.getElementById('azOfflineSectorProgressWrap');
                 const fill = document.getElementById('azOfflineSectorFill');
                 const txt = document.getElementById('azOfflineSectorProgTxt');
                 const cancelBtn = document.getElementById('azOfflineSectorCancelBtn');
                 const startBtn = document.getElementById('azOfflineSectorBtn');
+                const ajBtn = document.getElementById('azAjustesDownloadSectorBtn');
+                const mlBtn = document.getElementById('azGeoOfflineDownloadBtn');
                 if (st && statusText) st.textContent = statusText;
+                if (ajSt && statusText) ajSt.textContent = statusText;
+                if (mlSt && statusText) mlSt.textContent = statusText;
                 if (wrap) wrap.classList.toggle('hidden', !active && total === 0);
                 if (cancelBtn) cancelBtn.classList.toggle('hidden', !active);
                 if (startBtn) startBtn.disabled = Boolean(active);
+                if (ajBtn) ajBtn.disabled = Boolean(active);
+                if (mlBtn) mlBtn.disabled = Boolean(active);
                 if (fill && total > 0) fill.style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
                 if (txt && total > 0) txt.textContent = done + ' / ' + total + ' blocos';
             }
@@ -2212,13 +2284,17 @@
 
             window.azStartSectorDownload = async function(isManual) {
                 if (precacheRunning) return;
-                if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) {
-                    if (isManual && typeof showToast === 'function') showToast('Pré-carga disponível apenas via https (PWA) ou localhost.');
-                    setSectorUi('Requer publicação em https para pré-carregar.', 0, 0, false);
+                const netAllow = isPrecacheNetworkAllowed(Boolean(isManual));
+                if (!netAllow.ok) {
+                    setSectorUi(netAllow.reason, 0, 0, false);
+                    if (isManual && typeof showToast === 'function') showToast(netAllow.reason);
                     return;
                 }
-                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                if (!isManual && conn && (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g')) {
+                const hasSwCtrl = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+                const hasCacheApi = typeof caches !== 'undefined';
+                if (!hasSwCtrl && !hasCacheApi) {
+                    if (isManual && typeof showToast === 'function') showToast('Cache offline indisponível neste contexto.');
+                    setSectorUi('Cache offline indisponível neste contexto.', 0, 0, false);
                     return;
                 }
                 let lat = typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : -19.9191;
@@ -2233,7 +2309,7 @@
                 precacheRunning = true;
                 let done = 0;
                 const total = urls.length;
-                setSectorUi(isManual ? 'Baixando setor atual em alta definição...' : 'Pré-carregando área atual em segundo plano...', 0, total, true);
+                setSectorUi(isManual ? 'Baixando setor atual em alta definição...' : 'Aquecendo motor do mapa em segundo plano...', 0, total, true);
 
                 try {
                     const CHUNK = 2;
@@ -2244,9 +2320,13 @@
                         }
                         if (precacheCancelled) break;
                         const slice = urls.slice(i, i + CHUNK);
-                        await azSwRequest({ type: 'PRECACHE_MAP_URLS', urls: slice }).catch(() => null);
+                        if (hasSwCtrl) {
+                            await azSwRequest({ type: 'PRECACHE_MAP_URLS', urls: slice }).catch(() => null);
+                        } else {
+                            await azDirectPrecacheUrls(slice).catch(() => 0);
+                        }
                         done += slice.length;
-                        setSectorUi(isManual ? 'Salvando blocos no aparelho...' : 'Pré-carregando em segundo plano...', done, total, true);
+                        setSectorUi(isManual ? ('Salvando blocos (' + done + '/' + total + ')...') : ('Aquecendo mapa (' + done + '/' + total + ')...'), done, total, true);
                     }
                     if (!precacheCancelled) {
                         try { localStorage.setItem('az_map_precache_last_v1', JSON.stringify({ lat, lng, ts: Date.now() })); } catch (_) {}
@@ -2259,9 +2339,15 @@
                 }
             };
 
+            let precacheScheduleTimer = null;
             window.azScheduleAutoSectorPrecache = function() {
                 if (precacheRunning) return;
-                if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) return;
+                const netAllow = isPrecacheNetworkAllowed(false);
+                if (!netAllow.ok) {
+                    setSectorUi(netAllow.reason, 0, 0, false);
+                    return;
+                }
+                if (!(navigator.serviceWorker && navigator.serviceWorker.controller) && typeof caches === 'undefined') return;
                 try {
                     const last = JSON.parse(localStorage.getItem('az_map_precache_last_v1') || 'null');
                     const lat = typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : -19.9191;
@@ -2272,8 +2358,17 @@
                         if (Math.hypot(dLat, dLng) < 2.0) return;
                     }
                 } catch (_) {}
-                setTimeout(() => { window.azStartSectorDownload(false); }, 1800);
+                if (precacheScheduleTimer) clearTimeout(precacheScheduleTimer);
+                precacheScheduleTimer = setTimeout(() => {
+                    precacheScheduleTimer = null;
+                    window.azStartSectorDownload(false);
+                }, 1800);
             };
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', window.azSyncMapPrecachePolicyUi);
+            } else {
+                window.azSyncMapPrecachePolicyUi();
+            }
         })();
 
         // Carrega e unifica todos os JSONs de Batalhões do repositório (1ª RPM, 2ª RPM, 1º BPM, 22º BPM, etc.)

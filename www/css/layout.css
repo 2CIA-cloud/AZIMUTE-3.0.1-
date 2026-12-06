@@ -1916,6 +1916,7 @@
   #azGeoMap,
   #azGeoMap .maplibregl-canvas-container,
   #azGeoMap .maplibregl-canvas {
+    background-color: #0D0D0D !important;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;

@@ -2060,6 +2060,7 @@
                 } else if (resolvedKey === 'mapas_offline') {
                     if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
                     if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
+                    if (typeof window.azSyncMapPrecachePolicyUi === 'function') window.azSyncMapPrecachePolicyUi();
                     if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') window.AzPmtiles.updateStatusBadge();
                 }
             } else {
