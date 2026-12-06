@@ -2642,6 +2642,43 @@ const almDue = sandbox.AzQualificacao.checkDueAlarms(Date.now() + 100);
 assert(almDue.some(a => a.id === almScheduled.id), 'Due Qualificacao alarm must trigger cleanly');
 assert(swContent5.includes('./js/modules/ui/qualificacao-transito.js'), 'sw.js must precache qualificacao-transito.js');
 
+// ==================== 20. BLOCO 6 & 7 — ALVOS / MANDADOS, RADAR NEXO, ITINERARIO & SIMULADOR 3D ====================
+vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/alvos-turno.js'), 'utf8'), sandbox, { filename: 'www/js/modules/ui/alvos-turno.js' });
+const impRes = await sandbox.AzAlvos.importWarrantsJson([
+  {
+    nome: 'ALVO TESTE PRADO',
+    crime: 'Art. 157 CP',
+    mandadoNumero: '009911-22',
+    dataExpedicao: '10/01/2026',
+    cidadeExpedicao: 'Belo Horizonte',
+    telefones: ['31988887777'],
+    turno: 'futuro',
+    enderecos: [
+      { tipo: 'principal', endereco: 'Rua Platina, Prado, Belo Horizonte' },
+      { tipo: 'familiar', endereco: 'Av. Antonio Carlos, Pampulha, Belo Horizonte' },
+      { tipo: 'trabalho', endereco: 'Centro, Contagem' }
+    ]
+  }
+], { skipNetworkGeocode: true });
+assert(impRes.ok && impRes.importedCount === 1 && impRes.geocodedPins >= 3, 'Warrant JSON import must offline-geocode multi-pins');
+const tgt0 = sandbox.AzAlvos.loadTargets()[0];
+assert.strictEqual(tgt0.pins.length >= 4, true, 'Must split principal, familiar, trabalho and cidadeExpedicao pins');
+const firstPin = tgt0.pins[0];
+const proxHits = sandbox.AzAlvos.checkProximity(firstPin.lat, firstPin.lng, { ignoreCooldown: true, silent: true });
+assert(proxHits.length >= 1 && proxHits[0].nome === 'ALVO TESTE PRADO', 'Radar NEXO must alert proximity including future shift targets');
+const itPlan = sandbox.AzAlvos.buildLogicalItinerary([tgt0.id], { lat: firstPin.lat, lng: firstPin.lng });
+assert(itPlan.ok && itPlan.stops.length >= 3 && Number.isFinite(itPlan.totalDistanceKm), 'Itinerary builder must order multi-pin corridor');
+sandbox.AzAlvos.addDiligenceNote(tgt0.id, 'Diligencia negativa no periodo noturno');
+sandbox.AzAlvos.updateTargetStatus(tgt0.id, 'sem_exito');
+assert.strictEqual(sandbox.AzAlvos.loadTargets()[0].status, 'sem_exito');
+const orchAlvos = await sandbox.AzNexoOrchestrator.interpretAndExecute('abrir alvos', { silent: true });
+assert(orchAlvos.intent === 'ui_nav' && (orchAlvos.confirmed || []).some(c => String(c).toLowerCase().includes('alvos')), 'NEXO must route abrir alvos');
+assert(swContent5.includes('./js/modules/ui/alvos-turno.js') && /azimute-app-shell-v7\.(4[7-9]|[5-9]\d)/.test(swContent5), 'sw.js must precache alvos-turno.js on v7.47+');
+
+const simHtmlSrc = fs.readFileSync(path.join(wwwDir, 'sim/simulador.html'), 'utf8');
+assert(simHtmlSrc.includes('btnR2') && simHtmlSrc.includes('stadium_poi') && simHtmlSrc.includes('STADIUM_BLOCKS'), 'Simulador 3D must include R2 mapping and Mineirao stadium POI stage');
+assert(simHtmlSrc.includes('checkWorldCollisions') && simHtmlSrc.includes('az_sim3d_prefs_v1') && simHtmlSrc.includes('movingObstacles'), 'Simulador 3D must include collisions, persistent prefs and moving obstacles');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2675,5 +2712,6 @@ console.log(JSON.stringify({
   bpm1_41_49StandardizationUnit: 'PASS',
   walkingAntiJitterAndNoReverseUnit: 'PASS',
   bloco5QualificacaoTransitoUnit: 'PASS',
+  bloco6_7AlvosSim3dUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

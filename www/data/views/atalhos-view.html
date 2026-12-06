@@ -73,6 +73,20 @@
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
             </button>
 
+            <!-- ABA ALVOS & PLANEJAMENTO DE TURNO -->
+            <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS • Planejamento de Turno</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Importacao JSON de mandados, alfinetes no mapa, radar de proximidade NEXO e itinerario</p>
+                    </div>
+                </div>
+                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+            </button>
+
             <!-- MODULO 1 CONSOLIDADO: SEGURANCA OPERACIONAL E GRAVACAO DISCRETA -->
             <div id="atalhosSafetyModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
                 <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">

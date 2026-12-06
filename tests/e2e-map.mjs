@@ -1902,6 +1902,41 @@ try {
       window.AzQualificacao.closeModal();
     }
 
+    // Test Aba ALVOS & Planejamento de Turno (importacao JSON, geocodificacao, itinerario, radar)
+    let alvosTurnoOk = false;
+    const alvosBtn = document.getElementById('azFuncoesAlvosBtn');
+    if (alvosBtn && window.AzAlvos) {
+      alvosBtn.click();
+      await new Promise(r => setTimeout(r, 40));
+      const wImp = await window.AzAlvos.importWarrantsJson([
+        {
+          nome: 'ALVO E2E PAMPULHA',
+          crime: 'Art. 155 CP',
+          mandadoNumero: 'E2E-001',
+          cidadeExpedicao: 'Belo Horizonte',
+          turno: 'futuro',
+          enderecos: [
+            { tipo: 'principal', endereco: 'Av. Antonio Carlos, Pampulha, Belo Horizonte' },
+            { tipo: 'familiar', endereco: 'Rua Platina, Prado, Belo Horizonte' }
+          ]
+        }
+      ], { skipNetworkGeocode: true });
+      const tgtE2e = (wImp.targets || [])[0];
+      const pin0 = tgtE2e?.pins?.[0];
+      const proxHit = pin0 ? window.AzAlvos.checkProximity(pin0.lat, pin0.lng, { ignoreCooldown: true, silent: true }) : [];
+      const itOut = tgtE2e ? window.AzAlvos.buildLogicalItinerary([tgtE2e.id], { lat: pin0?.lat || -19.91, lng: pin0?.lng || -43.93 }) : { ok: false, stops: [] };
+      alvosTurnoOk = Boolean(
+        window.azimuteCurrentViewId === 'alvos' &&
+        wImp.ok &&
+        wImp.geocodedPins >= 2 &&
+        proxHit.some(h => h.targetId === tgtE2e.id) &&
+        itOut.ok &&
+        itOut.stops.length >= 2
+      );
+      if (tgtE2e?.id) window.AzAlvos.deleteTarget(tgtE2e.id);
+      window.showView('atalhos');
+    }
+
     const photoNumbersDiag = {
       photoBtn: Boolean(photoBtn),
       scannerRenamedOk,
@@ -1925,13 +1960,14 @@ try {
       fluxoCButtonsOk,
       face1to1Ok,
       qualifTransitoOk,
+      alvosTurnoOk,
       navRestoredAfterCollapseOk
     };
     const photoNumbersOk = Boolean(
       photoBtn && scannerRenamedOk && manualSafetyBtnsOk && modalRenamedOk && civilSplitOk && mlKitBridgeOk &&
       viewerOpenedOk && viewerMovedOk && viewerMinimizedOk && viewerMaximizedOk &&
       redirectNoticeOk && siteIsolationOk && dimHintsOk &&
-      fluxoCButtonsOk && face1to1Ok && qualifTransitoOk &&
+      fluxoCButtonsOk && face1to1Ok && qualifTransitoOk && alvosTurnoOk &&
       Array.isArray(extractedList) &&
       extractedList.some(x => x.digits === '358912047651238') &&
       copyBtnH >= 44 && historySavedOk &&
@@ -3168,6 +3204,44 @@ try {
     }
     const holdDone = hadWindDrift && window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'hold_aim';
 
+    // 8. Bloco 7: R2 marca POI/alvo sem tiro, Estadio Mineirao (4 POIs), obstaculos moveis e colisao
+    window.AzSimulator.setPrefs({ sensitivity: 1.2, maxSpeed: 42, difficultyLevel: 2 });
+    const simPrefsSaved = window.AzSimulator.getPrefs();
+    window.AzSimulator.setMission('stadium_poi');
+    const movingObstActive = Array.isArray(window.AzSimulator.state.movingObstacles) && window.AzSimulator.state.movingObstacles.length >= 2;
+    const origGpR2 = navigator.getGamepads;
+    try {
+      for (let pi = 0; pi < 4; pi++) {
+        window.AzSimulator.frameTarget();
+        for (let fs = 0; fs < 10; fs++) window.AzSimulator.stepInput(0.15, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0 });
+        navigator.getGamepads = () => [{
+          connected: true,
+          id: 'Gamepad R2 POI',
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 7, value: idx === 7 ? 1 : 0 }))
+        }];
+        window.AzSimulator.stepInput(0.05);
+        navigator.getGamepads = () => [{
+          connected: true,
+          id: 'Gamepad R2 POI',
+          axes: [0, 0, 0, 0],
+          buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
+        }];
+        window.AzSimulator.stepInput(0.05);
+      }
+    } finally {
+      navigator.getGamepads = origGpR2;
+    }
+    const stadiumPoiDone = window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'stadium_poi';
+
+    window.AzSimulator.setMission('free');
+    window.AzSimulator.state.x = -115;
+    window.AzSimulator.state.alt = 10;
+    window.AzSimulator.state.z = 75;
+    window.AzSimulator.stepInput(0.05, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 1, gimbal: 0, pan: 0 });
+    const collisionTriggered = window.AzSimulator.state.collisions >= 1;
+    window.AzSimulator.setPrefs({ sensitivity: 1.0, maxSpeed: 38, difficultyLevel: 1 });
+
     window.AzSimulator.setMission('free');
     return {
       nonBlackPixels,
@@ -3182,6 +3256,10 @@ try {
       staticDone,
       movingDone,
       holdDone,
+      stadiumPoiDone,
+      movingObstActive,
+      collisionTriggered,
+      prefsSavedOk: Boolean(simPrefsSaved && simPrefsSaved.difficultyLevel === 2 && simPrefsSaved.maxSpeed === 42),
       noLegacyClutter: !/Modo 2 Padrao|DISTÂNCIA AO ALVO/i.test(document.body.textContent || ''),
       overflowX: document.documentElement.scrollWidth - window.innerWidth,
       log: window.AzSimulator.persistCompletion()
@@ -3191,7 +3269,8 @@ try {
   assert(simUsbCheck.hudNoCollidePortrait, 'Simulator portrait bottom sticks/L1-R1 overlap: ' + JSON.stringify(simUsbCheck));
   assert(simUsbCheck.deltaAlt > 5 && simUsbCheck.deltaZ > 5, 'USB Mode 2 axes failed to drive simulator: ' + JSON.stringify(simUsbCheck));
   assert(simUsbCheck.hasGimbalBtns && simUsbCheck.nadirPitch === -90 && simUsbCheck.horizonPitch === 0 && simUsbCheck.gpPanBtn5 > 10, 'L1/R1 gimbal Tilt/Pan failed: ' + JSON.stringify(simUsbCheck));
-  assert(simUsbCheck.passDone && simUsbCheck.staticDone && simUsbCheck.movingDone && simUsbCheck.holdDone, 'One or more simulator training objectives failed: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.passDone && simUsbCheck.staticDone && simUsbCheck.movingDone && simUsbCheck.holdDone && simUsbCheck.stadiumPoiDone, 'One or more simulator training objectives failed: ' + JSON.stringify(simUsbCheck));
+  assert(simUsbCheck.movingObstActive && simUsbCheck.collisionTriggered && simUsbCheck.prefsSavedOk, 'Simulator moving obstacles/collision/prefs check failed: ' + JSON.stringify(simUsbCheck));
   assert(simUsbCheck.noLegacyClutter, 'Legacy instructional clutter found in simulator DOM');
   assert(simUsbCheck.overflowX <= 1, 'Simulator overflowed portrait viewport: ' + JSON.stringify(simUsbCheck));
   assert.strictEqual(simUsbCheck.log.mode, 'M3E-SIM');

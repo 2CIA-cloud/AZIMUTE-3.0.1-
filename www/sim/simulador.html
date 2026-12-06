@@ -118,7 +118,11 @@
       align-items: center;
       gap: 4px;
       flex-shrink: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .sim-top-actions::-webkit-scrollbar { display: none; }
     .sim-usb-pill {
       pointer-events: auto;
       min-height: 28px;
@@ -239,6 +243,68 @@
       transition: none;
       background: var(--gold);
     }
+
+    #simCollisionOverlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      border: 4px solid rgba(239, 68, 68, 0);
+      background: rgba(239, 68, 68, 0);
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    #simCollisionOverlay.is-hit {
+      border-color: rgba(239, 68, 68, 0.92);
+      background: rgba(239, 68, 68, 0.16);
+    }
+    #simEventBanner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #161616;
+      border: 1.5px solid #C5A869;
+      color: #C5A869;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+      display: none;
+      text-transform: uppercase;
+    }
+    #simEventBanner.is-hit {
+      border-color: #EF4444;
+      color: #FCA5A5;
+      background: #1A1010;
+    }
+    #simEventBanner.is-ok {
+      border-color: #4ADE80;
+      color: #4ADE80;
+      background: #0B1910;
+    }
+    #simSettingsPanel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 35;
+      width: min(330px, calc(100vw - 24px));
+      background: #161616;
+      border: 1.5px solid #C5A869;
+      border-radius: 14px;
+      padding: 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--text);
+      box-shadow: 0 18px 42px rgba(0,0,0,0.92);
+    }
+    #simSettingsPanel.is-open { display: flex; }
+    .sim-set-row { display: flex; flex-direction: column; gap: 4px; font-size: 10px; font-weight: 800; color: var(--gold); }
+    .sim-set-row input[type="range"] { width: 100%; accent-color: #C5A869; cursor: pointer; }
 
     #simGimbalCluster {
       pointer-events: auto;
@@ -387,7 +453,7 @@
       #simTopHud { top: 4px; gap: 3px; }
       .sim-top-row { flex-wrap: nowrap; }
       .sim-mission-bar { flex: 1 1 auto; min-width: 0; order: 1; }
-      .sim-top-actions { width: auto; flex-shrink: 0; order: 2; }
+      .sim-top-actions { width: auto; max-width: 56%; flex-shrink: 1; order: 2; }
       #simBottomOverlay { bottom: 6px; }
       .sim-stick-pad { width: 74px; height: 74px; }
       .sim-stick-ring { inset: 9px; }
@@ -401,6 +467,8 @@
 </head>
 <body>
   <canvas id="simCanvas" aria-label="Cenario 3D do Simulador de Drone"></canvas>
+  <div id="simCollisionOverlay" aria-hidden="true"></div>
+  <div id="simEventBanner" aria-live="polite"></div>
 
   <header id="simTopHud">
     <div class="sim-top-row">
@@ -410,9 +478,12 @@
         <button type="button" class="sim-pill-btn" data-sim-mission="static_target">ALVO FIXO</button>
         <button type="button" class="sim-pill-btn" data-sim-mission="moving_target">ALVO MOVEL</button>
         <button type="button" class="sim-pill-btn" data-sim-mission="hold_aim">MANTER MIRA</button>
+        <button type="button" class="sim-pill-btn" data-sim-mission="stadium_poi">MINEIRAO POI</button>
       </nav>
       <div class="sim-top-actions">
         <span class="sim-usb-pill" id="simGamepadPill" title="Gamepad API / Bluetooth / USB + Toque"><span class="sim-usb-dot"></span><span id="simGamepadTxt">TOQUE</span></span>
+        <button type="button" id="simLevelBtn" class="sim-pill-btn is-glass" title="Alternar nivel e obstaculos moveis">NV 1</button>
+        <button type="button" id="simSettingsBtn" class="sim-pill-btn is-glass" title="Ajustes de sensibilidade e velocidade">AJUSTES</button>
         <button type="button" id="simHudToggleBtn" class="sim-pill-btn is-glass" title="Alternar HUD limpa">HUD</button>
         <button type="button" id="simResetBtn" class="sim-pill-btn is-glass" title="Reiniciar objetivo (R)">REINICIAR</button>
         <button type="button" id="simCompleteBtn" class="sim-pill-btn is-accent" title="Concluir e salvar sessao">SALVAR</button>
@@ -459,7 +530,7 @@
       <div class="sim-gimbal-row">
         <button type="button" id="simGimbalModeBtn" class="sim-gbl-sub-btn is-active" title="Alternar eixo L1/R1 entre Inclinacao (TILT) e Giro (PAN)">TILT</button>
         <button type="button" id="simInvertPitchBtn" class="sim-gbl-sub-btn" title="Inverter eixo vertical do stick direito">NORM</button>
-        <button type="button" id="simLrfBtn" class="sim-gbl-sub-btn is-active" title="Confirmar alvo na mira (Espaco / X)">MIRAR</button>
+        <button type="button" id="simLrfBtn" class="sim-gbl-sub-btn is-active" title="Selecionar/confirmar alvo ou POI (R2 / Espaco)">MARCAR R2</button>
       </div>
     </div>
 
@@ -486,20 +557,60 @@
     </div>
   </div>
 
+  <div id="simSettingsPanel" role="dialog" aria-label="Ajustes do Simulador 3D">
+    <div class="sim-res-title">AJUSTES DE VOO (PERSISTENTES)</div>
+    <div class="sim-set-row">
+      <label for="simSensRange">SENSIBILIDADE STICKS / GIMBAL: <span id="simSensVal">1.0x</span></label>
+      <input type="range" id="simSensRange" min="0.5" max="1.8" step="0.1" value="1.0">
+    </div>
+    <div class="sim-set-row">
+      <label for="simSpeedRange">VELOCIDADE MAXIMA: <span id="simSpeedVal">38 m/s</span></label>
+      <input type="range" id="simSpeedRange" min="24" max="58" step="2" value="38">
+    </div>
+    <div class="sim-set-row">
+      <label for="simDiffRange">NIVEL / OBSTACULOS MOVEIS: <span id="simDiffVal">NIVEL 1</span></label>
+      <input type="range" id="simDiffRange" min="1" max="3" step="1" value="1">
+    </div>
+    <div class="sim-res-actions">
+      <button type="button" id="simSettingsResetBtn" class="sim-res-btn">PADRAO</button>
+      <button type="button" id="simSettingsCloseBtn" class="sim-res-btn is-primary">FECHAR</button>
+    </div>
+  </div>
+
   <script>
     (function () {
       "use strict";
       const SIM_LAST_KEY = "az_sim_last_completed_v1";
+      const SIM_PREFS_KEY = "az_sim3d_prefs_v1";
       const DEG2RAD = Math.PI / 180;
       const RAD2DEG = 180 / Math.PI;
-      const MISSION_ORDER = ["free", "pass_through", "static_target", "moving_target", "hold_aim"];
+      const MISSION_ORDER = ["free", "pass_through", "static_target", "moving_target", "hold_aim", "stadium_poi"];
       const MISSION_LABELS = {
         free: "VOO LIVRE",
         pass_through: "PASSAGEM",
         static_target: "ALVO FIXO",
         moving_target: "ALVO MOVEL",
-        hold_aim: "MANTER MIRA"
+        hold_aim: "MANTER MIRA",
+        stadium_poi: "MINEIRAO POI"
       };
+
+      const DEFAULT_PREFS = { sensitivity: 1.0, maxSpeed: 38, difficultyLevel: 1 };
+      let simPrefs = Object.assign({}, DEFAULT_PREFS);
+      try {
+        const rawP = localStorage.getItem(SIM_PREFS_KEY);
+        if (rawP) {
+          const parsedP = JSON.parse(rawP);
+          if (parsedP && typeof parsedP === "object") {
+            simPrefs.sensitivity = Math.max(0.5, Math.min(1.8, Number(parsedP.sensitivity) || 1.0));
+            simPrefs.maxSpeed = Math.max(24, Math.min(58, Number(parsedP.maxSpeed) || 38));
+            simPrefs.difficultyLevel = Math.max(1, Math.min(3, Math.round(Number(parsedP.difficultyLevel) || 1)));
+          }
+        }
+      } catch (_) {}
+
+      function saveSimPrefs() {
+        try { localStorage.setItem(SIM_PREFS_KEY, JSON.stringify(simPrefs)); } catch (_) {}
+      }
 
       const canvas = document.getElementById("simCanvas");
       const ctx = canvas.getContext("2d");
@@ -546,39 +657,83 @@
         completionTimeSec: 0,
         completionPrecisionPct: 100,
         targetsLocked: 0,
+        scorePts: 0,
+        collisions: 0,
+        lastCollisionMs: 0,
         target: { x: 45, y: 2.5, z: 130, alt: 0, yawDeg: 0, speed: 0 },
         movingT: 0,
         gates: [],
+        movingObstacles: [],
         staticTargets: [],
+        stadiumPois: [],
         autoFrameTimer: 0,
         hudClean: false,
         startedAt: Date.now()
       };
 
-      // Geometria 3D estatica do setor de treino (edificios de referencia ao redor do corredor)
+      // Geometria 3D ampliada do setor de treino (corredor expandido + estadio Mineirao em Z=360)
       const WORLD_BLOCKS = [
-        { x: -105, z: 75, w: 34, d: 34, h: 28 },
-        { x: 110, z: 95, w: 38, d: 32, h: 32 },
-        { x: -115, z: 185, w: 42, d: 40, h: 38 },
-        { x: 125, z: 215, w: 36, d: 44, h: 26 },
-        { x: -95, z: 310, w: 38, d: 36, h: 42 },
-        { x: 108, z: 345, w: 40, d: 36, h: 30 },
-        { x: -145, z: -40, w: 44, d: 38, h: 24 },
-        { x: 138, z: -25, w: 36, d: 36, h: 20 },
-        { x: -75, z: 185, w: 28, d: 28, h: 22 }, // Plataforma do Alvo Fixo 2
-        { x: 64, z: 430, w: 46, d: 34, h: 34 },
-        { x: -62, z: 445, w: 42, d: 38, h: 36 }
+        { x: -115, z: 75, w: 34, d: 34, h: 28, hitUntil: 0 },
+        { x: 118, z: 95, w: 38, d: 32, h: 32, hitUntil: 0 },
+        { x: -125, z: 185, w: 42, d: 40, h: 38, hitUntil: 0 },
+        { x: 135, z: 215, w: 36, d: 44, h: 26, hitUntil: 0 },
+        { x: -175, z: 310, w: 40, d: 38, h: 44, hitUntil: 0 },
+        { x: 178, z: 345, w: 42, d: 38, h: 32, hitUntil: 0 },
+        { x: -165, z: -60, w: 44, d: 38, h: 24, hitUntil: 0 },
+        { x: 158, z: -45, w: 36, d: 36, h: 20, hitUntil: 0 },
+        { x: -75, z: 185, w: 28, d: 28, h: 22, hitUntil: 0 }, // Plataforma do Alvo Fixo 2
+        { x: -145, z: 540, w: 48, d: 44, h: 36, hitUntil: 0 },
+        { x: 148, z: 560, w: 44, d: 40, h: 40, hitUntil: 0 },
+        { x: 0, z: 650, w: 68, d: 36, h: 48, hitUntil: 0 }
       ];
+
+      // Anel arquibancada e torres do Estadio Mineirao (centrado em x=0, z=360)
+      const STADIUM_CENTER = { x: 0, z: 360 };
+      const STADIUM_BLOCKS = (function buildMineiraoBlocks() {
+        const blocks = [];
+        const segs = 12;
+        const radX = 92;
+        const radZ = 108;
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const bx = STADIUM_CENTER.x + Math.sin(ang) * radX;
+          const bz = STADIUM_CENTER.z + Math.cos(ang) * radZ;
+          const yaw = (ang * 180) / Math.PI;
+          // Arquibancada + anel superior Mineirao
+          blocks.push({ x: bx, z: bz, yawDeg: yaw, w: 44, d: 18, h: 22, isStadium: true, hitUntil: 0 });
+        }
+        // 4 Torres de iluminacao / referencia nos cantos
+        [[-78, 282], [78, 282], [-78, 438], [78, 438]].forEach(function (pt) {
+          blocks.push({ x: pt[0], z: pt[1], yawDeg: 0, w: 6, d: 6, h: 38, isStadiumTower: true, hitUntil: 0 });
+        });
+        return blocks;
+      })();
 
       const held = new Set();
       const touchSticks = { lx: 0, ly: 0, rx: 0, ry: 0 };
       let invertPitchAxis = false;
-      let prevBtnLock = false;
+      let prevBtnR2 = false;
       let prevBtnReset = false;
       let prevBtnMode = false;
       let prevBtnCycleMission = false;
       let prevShoulderChord = false;
       let audioCtx = null;
+      let bannerTimer = null;
+
+      function showSimBanner(text, tone) {
+        const el = document.getElementById("simEventBanner");
+        if (!el) return;
+        el.textContent = text;
+        el.className = tone === "hit" ? "is-hit" : (tone === "ok" ? "is-ok" : "");
+        el.style.display = "block";
+        if (bannerTimer) clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(function () { el.style.display = "none"; }, 1800);
+      }
+
+      function playCollisionSound() {
+        playCue(115, 0.16, 0.08);
+        setTimeout(function () { playCue(320, 0.11, 0.05); }, 95);
+      }
 
       function playCue(freq, durSec, vol) {
         try {
@@ -648,16 +803,30 @@
         state.lastPrecisionPct = 100;
         state.completionTimeSec = 0;
         state.completionPrecisionPct = 100;
+        state.scorePts = 0;
+        state.collisions = 0;
         state.windVx = 0;
         state.windVz = 0;
         state.velX = 0;
         state.velZ = 0;
         state.velAlt = 0;
         state.velYaw = 0;
+        state.visualPitchDeg = 0;
+        state.visualRollDeg = 0;
         state.gimbalPitchVel = 0;
         state.gimbalPanVel = 0;
         state.autoFrameTimer = 0;
+        state.movingObstacles = [];
+        WORLD_BLOCKS.concat(STADIUM_BLOCKS).forEach(function (b) { b.hitUntil = 0; });
         showResultOverlay(false);
+
+        const diffScale = simPrefs.difficultyLevel >= 3 ? 0.78 : (simPrefs.difficultyLevel === 2 ? 0.88 : 1.0);
+        if (simPrefs.difficultyLevel >= 2 || id === "pass_through") {
+          state.movingObstacles = [
+            { baseX: 0, x: 0, y: 18, z: 128, w: 12, h: 7, d: 4, ampX: 34, speed: 0.95 + (simPrefs.difficultyLevel - 1) * 0.45, phase: 0.2, hitUntil: 0 },
+            { baseX: 10, x: 10, y: 22, z: 215, w: 14, h: 8, d: 4, ampX: 38, speed: 1.15 + (simPrefs.difficultyLevel - 1) * 0.45, phase: 1.9, hitUntil: 0 }
+          ];
+        }
 
         document.querySelectorAll("[data-sim-mission]").forEach(function (btn) {
           btn.classList.toggle("is-active", btn.getAttribute("data-sim-mission") === id);
@@ -671,15 +840,33 @@
           state.gimbalPitchDeg = -6;
           state.gimbalPanDeg = 0;
           state.gates = [
-            { x: 0, y: 18, z: 85, yawDeg: 0, halfW: 12, halfH: 7, passed: false },
-            { x: 36, y: 26, z: 170, yawDeg: 20, halfW: 10.5, halfH: 6, passed: false },
-            { x: -18, y: 15, z: 255, yawDeg: -22, halfW: 9.5, halfH: 5.5, passed: false },
-            { x: 14, y: 22, z: 340, yawDeg: 10, halfW: 8.5, halfH: 5, passed: false }
+            { x: 0, y: 18, z: 85, yawDeg: 0, halfW: 12 * diffScale, halfH: 7 * diffScale, passed: false },
+            { x: 36, y: 26, z: 170, yawDeg: 20, halfW: 10.5 * diffScale, halfH: 6 * diffScale, passed: false },
+            { x: -18, y: 15, z: 255, yawDeg: -22, halfW: 9.5 * diffScale, halfH: 5.5 * diffScale, passed: false },
+            { x: 14, y: 22, z: 340, yawDeg: 10, halfW: 8.5 * diffScale, halfH: 5 * diffScale, passed: false }
           ];
           state.missionPhase = 0;
           state.missionTotal = state.gates.length;
           const g0 = state.gates[0];
           state.target = { x: g0.x, y: g0.y, z: g0.z, alt: g0.y, yawDeg: g0.yawDeg, speed: 0 };
+        } else if (id === "stadium_poi") {
+          state.x = 0;
+          state.z = 195;
+          state.alt = 54;
+          state.headingDeg = 0;
+          state.gimbalPitchDeg = -20;
+          state.gimbalPanDeg = 0;
+          state.stadiumPois = [
+            { x: -58, y: 8, z: 292, label: "ESPLANADA NORTE" },
+            { x: 0, y: 2.2, z: 360, label: "GRAMADO CENTRAL MINEIRAO" },
+            { x: 64, y: 26, z: 425, label: "TORRE ILUMINACAO SUL" },
+            { x: -64, y: 26, z: 425, label: "PORTAO PAMPULHA" }
+          ];
+          state.gates = [];
+          state.missionPhase = 0;
+          state.missionTotal = state.stadiumPois.length;
+          const p0 = state.stadiumPois[0];
+          state.target = { x: p0.x, y: p0.y, z: p0.z, alt: p0.y, yawDeg: 0, speed: 0 };
         } else if (id === "static_target") {
           state.x = 0;
           state.z = 0;
@@ -834,18 +1021,19 @@
             out.gimbal = dUp - dDown;
           } else {
             out.gimbal = clamp(shoulderDelta + (dUp - dDown) * 0.7, -1, 1);
-            out.pan = clamp((r2 - l2) + (dRight - dLeft) * 0.85, -1, 1);
+            out.pan = clamp((dRight - dLeft) * 0.85 - l2 * 0.5, -1, 1);
           }
         }
 
-        const btnLock = Boolean(btns[0] && btns[0].pressed);
+        // R2 (buttons[7]) mapeado exclusivamente para selecionar/marcar/confirmar alvos e POIs (sem efeito de tiro; substitui botao X/Cross)
+        const btnR2 = r2 > 0.45;
         const btnReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
         const btnMode = Boolean((btns[3] && btns[3].pressed) || (btns[8] && btns[8].pressed));
         const btnCycleMission = Boolean(btns[2] && btns[2].pressed);
 
         if (out.chord && !prevShoulderChord) frameTargetOrCenterGimbal();
         if (btnMode && !prevBtnMode) toggleGimbalAxisMode();
-        if (btnLock && !prevBtnLock) lockActiveTarget();
+        if (btnR2 && !prevBtnR2) lockActiveTarget();
         if (btnReset && !prevBtnReset) setupMission(state.mission);
         if (btnCycleMission && !prevBtnCycleMission) {
           const nextIdx = (MISSION_ORDER.indexOf(state.mission) + 1) % MISSION_ORDER.length;
@@ -854,7 +1042,7 @@
 
         prevShoulderChord = out.chord;
         prevBtnMode = btnMode;
-        prevBtnLock = btnLock;
+        prevBtnR2 = btnR2;
         prevBtnReset = btnReset;
         prevBtnCycleMission = btnCycleMission;
         return out;
@@ -912,7 +1100,7 @@
         document.getElementById("simResultTitle").textContent = (MISSION_LABELS[state.mission] || "OBJETIVO") + " CONCLUIDO";
         document.getElementById("simResTime").textContent = state.completionTimeSec.toFixed(1) + "s";
         document.getElementById("simResAcc").textContent = state.completionPrecisionPct + "%";
-        document.getElementById("simResScore").textContent = String(state.completionPrecisionPct * 10);
+        document.getElementById("simResScore").textContent = String(Math.max(state.scorePts, state.completionPrecisionPct * 10));
         showResultOverlay(true);
         playCue(880, 0.14, 0.05);
       }
@@ -920,11 +1108,14 @@
       function lockActiveTarget() {
         if (state.mission === "pass_through") return false;
         const m = computeTargetAimMetrics();
-        if (m.dist <= 230 && (m.angErrDeg <= 10 || state.mission === "free")) {
+        if (m.dist <= 260 && (m.angErrDeg <= 12 || state.mission === "free")) {
           state.targetsLocked += 1;
-          state.accuracySamples.push(Math.max(50, m.precisionPct));
-          state.lastPrecisionPct = Math.max(50, m.precisionPct);
-          playCue(720, 0.09, 0.04);
+          const prec = Math.max(50, m.precisionPct);
+          state.accuracySamples.push(prec);
+          state.lastPrecisionPct = prec;
+          state.scorePts += 120 + Math.round(prec * 0.5);
+          playCue(740, 0.09, 0.04);
+          setTimeout(function () { playCue(980, 0.08, 0.035); }, 70);
 
           if (state.mission === "static_target") {
             state.missionPhase += 1;
@@ -934,6 +1125,20 @@
             } else {
               const nxt = state.staticTargets[state.missionPhase];
               state.target = { x: nxt.x, y: nxt.y, z: nxt.z, alt: nxt.y, yawDeg: 25, speed: 0 };
+              showSimBanner("ALVO CONFIRMADO (R2) • PROXIMO", "ok");
+            }
+            return true;
+          }
+
+          if (state.mission === "stadium_poi") {
+            state.missionPhase += 1;
+            state.missionProgress = 0;
+            if (state.missionPhase >= state.stadiumPois.length) {
+              completeCurrentMission(state.lastPrecisionPct);
+            } else {
+              const nxtPoi = state.stadiumPois[state.missionPhase];
+              state.target = { x: nxtPoi.x, y: nxtPoi.y, z: nxtPoi.z, alt: nxtPoi.y, yawDeg: 0, speed: 0 };
+              showSimBanner("POI CONFIRMADO: " + nxtPoi.label, "ok");
             }
             return true;
           }
@@ -982,10 +1187,14 @@
         if (latErr <= g.halfW - 0.5 && vertErr <= g.halfH - 0.5) {
           g.passed = true;
           const gatePrec = clamp(Math.round(100 - ((latErr / g.halfW) * 0.55 + (vertErr / g.halfH) * 0.45) * 48), 52, 100);
+          const bonusPts = 150 + Math.round(gatePrec * 0.5);
           state.accuracySamples.push(gatePrec);
           state.lastPrecisionPct = gatePrec;
           state.targetsLocked += 1;
-          playCue(780, 0.1, 0.04);
+          state.scorePts += bonusPts;
+          playCue(780, 0.09, 0.04);
+          setTimeout(function () { playCue(1040, 0.11, 0.04); }, 70);
+          showSimBanner("OBSTACULO SUPERADO +" + bonusPts + " PTS", "ok");
 
           if (state.mission === "pass_through") {
             state.missionPhase += 1;
@@ -1051,11 +1260,56 @@
         }
       }
 
+      function stepMovingObstacles(dt) {
+        if (!Array.isArray(state.movingObstacles)) return;
+        for (let i = 0; i < state.movingObstacles.length; i++) {
+          const ob = state.movingObstacles[i];
+          ob.phase = (ob.phase || 0) + dt * (ob.speed || 1.0);
+          ob.x = ob.baseX + Math.sin(ob.phase) * (ob.ampX || 30);
+        }
+      }
+
+      function checkWorldCollisions(prevPos) {
+        const nowMs = Date.now();
+        const rDrone = 1.6;
+        const boxes = WORLD_BLOCKS.concat(STADIUM_BLOCKS).concat(state.movingObstacles || []);
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i];
+          const by = b.y !== undefined ? (b.y - b.h * 0.5) : 0;
+          const topY = by + (b.h || 10);
+          const hw = (b.w || 10) * 0.5 + rDrone;
+          const hd = (b.d || 10) * 0.5 + rDrone;
+          if (state.alt >= by - rDrone && state.alt <= topY + rDrone &&
+              Math.abs(state.x - b.x) <= hw && Math.abs(state.z - b.z) <= hd) {
+            b.hitUntil = nowMs + 2200;
+            state.x = prevPos.x - (state.velX || 0) * 0.08;
+            state.z = prevPos.z - (state.velZ || 0) * 0.08;
+            state.alt = Math.max(4, prevPos.alt + (state.alt < topY ? 1.0 : -0.5));
+            state.velX *= -0.25;
+            state.velZ *= -0.25;
+            if (nowMs - state.lastCollisionMs > 650) {
+              state.lastCollisionMs = nowMs;
+              state.collisions += 1;
+              playCollisionSound();
+              showSimBanner("COLISAO DETECTADA!", "hit");
+              const ovl = document.getElementById("simCollisionOverlay");
+              if (ovl) {
+                ovl.classList.add("is-hit");
+                setTimeout(function () { ovl.classList.remove("is-hit"); }, 550);
+              }
+            }
+            return b;
+          }
+        }
+        return null;
+      }
+
       function stepInput(dt, overridePad) {
-        const moveSpd = 38;
-        const yawSpd = 76;
-        const gimbalPitchSpd = 54;
-        const gimbalPanSpd = 56;
+        const sens = clamp(simPrefs.sensitivity || 1.0, 0.5, 1.8);
+        const moveSpd = clamp(simPrefs.maxSpeed || 38, 24, 58);
+        const yawSpd = 76 * sens;
+        const gimbalPitchSpd = 54 * sens;
+        const gimbalPanSpd = 56 * sens;
         const safeDt = clamp(Number(dt) || 0, 0, 4);
         const pad = overridePad || pollGamepadMode2();
 
@@ -1103,36 +1357,44 @@
         if (downBtn) downBtn.classList.toggle("is-pressed", gblPrimary < -0.1 || (state.gimbalAxisMode === "pan" && gblPan < -0.1));
         if (upBtn) upBtn.classList.toggle("is-pressed", gblPrimary > 0.1 || (state.gimbalAxisMode === "pan" && gblPan > 0.1));
 
-        // Curva de inercia suave em 60fps mas deterministica para steps unicos (dt >= 0.1s -> blend=1)
+        // Curva de inercia e arrasto aerodinamico realista em 60fps mantendo determinismo para dt >= 0.1s
         const blend = clamp(safeDt * 12, 0, 1);
         const rad = state.headingDeg * DEG2RAD;
-        const targetVx = (Math.sin(rad) * fwdAxis + Math.cos(rad) * rollAxis) * moveSpd;
-        const targetVz = (Math.cos(rad) * fwdAxis - Math.sin(rad) * rollAxis) * moveSpd;
-        const targetValt = altAxis * 26;
-        const targetVyaw = yawAxis * yawSpd;
+        const speedInputX = clamp(fwdAxis * sens, -1, 1);
+        const speedInputR = clamp(rollAxis * sens, -1, 1);
+        const targetVx = (Math.sin(rad) * speedInputX + Math.cos(rad) * speedInputR) * moveSpd;
+        const targetVz = (Math.cos(rad) * speedInputX - Math.sin(rad) * speedInputR) * moveSpd;
+        const targetValt = clamp(altAxis * sens, -1, 1) * 26;
+        const targetVyaw = clamp(yawAxis, -1, 1) * yawSpd;
 
-        state.velX += (targetVx - state.velX) * blend;
-        state.velZ += (targetVz - state.velZ) * blend;
+        const hasMoveInput = Math.abs(fwdAxis) > 0.02 || Math.abs(rollAxis) > 0.02;
+        const dragBlend = hasMoveInput ? blend : Math.max(blend * 0.45, clamp(safeDt * 2.8, 0, 1));
+        state.velX += (targetVx - state.velX) * dragBlend;
+        state.velZ += (targetVz - state.velZ) * dragBlend;
         state.velAlt += (targetValt - state.velAlt) * blend;
         state.velYaw += (targetVyaw - state.velYaw) * blend;
 
-        // Deriva de vento simulada apenas em "MANTER MIRA" (exige correcao continua)
-        if (state.mission === "hold_aim" && !state.completed) {
+        // Deriva de vento simulada em "MANTER MIRA" e nos niveis 2/3
+        const windAmp = state.mission === "hold_aim" ? 1.0 : (simPrefs.difficultyLevel >= 3 ? 0.65 : (simPrefs.difficultyLevel === 2 ? 0.35 : 0));
+        if (windAmp > 0 && !state.completed) {
           const wAng = state.missionElapsedSec * 0.42;
-          state.windVx = Math.sin(wAng) * 5.2 + Math.cos(wAng * 0.6) * 2.1;
-          state.windVz = Math.cos(wAng * 0.8) * 4.4;
+          state.windVx = (Math.sin(wAng) * 5.2 + Math.cos(wAng * 0.6) * 2.1) * windAmp;
+          state.windVz = Math.cos(wAng * 0.8) * 4.4 * windAmp;
         } else {
           state.windVx = 0;
           state.windVz = 0;
         }
 
         const prevPos = { x: state.x, alt: state.alt, z: state.z };
+        stepMovingObstacles(safeDt);
         state.headingDeg = (state.headingDeg + state.velYaw * safeDt + 360) % 360;
-        state.alt = clamp(state.alt + state.velAlt * safeDt, 4, 180);
+        state.alt = clamp(state.alt + state.velAlt * safeDt, 2.2, 220);
         state.x += (state.velX + state.windVx) * safeDt;
         state.z += (state.velZ + state.windVz) * safeDt;
         state.speed = Math.hypot(state.velX, state.velZ);
         if (state.alt > state.maxAlt) state.maxAlt = state.alt;
+
+        checkWorldCollisions(prevPos);
 
         // Gimbal suave L1/R1 (Tilt & Pan) + Auto-Enquadramento opcional
         const gPitchTargetVel = gblPrimary * gimbalPitchSpd;
@@ -1304,12 +1566,12 @@
           ctx.fillRect(0, 0, w, h);
         }
 
-        // Grade do terreno e corredor principal
+        // Grade do terreno ampliada e corredor principal + Estadio Mineirao (Z = 360)
         const cell = 35;
-        const minGx = Math.floor((state.x - 245) / cell) * cell;
-        const maxGx = Math.floor((state.x + 245) / cell) * cell;
-        const minGz = Math.floor((state.z - 210) / cell) * cell;
-        const maxGz = Math.floor((state.z + 350) / cell) * cell;
+        const minGx = Math.floor((state.x - 360) / cell) * cell;
+        const maxGx = Math.floor((state.x + 360) / cell) * cell;
+        const minGz = Math.floor((state.z - 280) / cell) * cell;
+        const maxGz = Math.floor((state.z + 480) / cell) * cell;
         ctx.strokeStyle = "#1E1A13";
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1323,15 +1585,23 @@
         }
         ctx.stroke();
 
-        // Faixa de pista central (eixo Z = -80..420) + Heliponto base
-        drawPoly3d([[-9, 0.05, -70], [9, 0.05, -70], [9, 0.05, 420], [-9, 0.05, 420]], "rgba(22, 20, 16, 0.8)", "rgba(197, 168, 105, 0.22)", 1, cxS, cyS, fov);
+        // Faixa de pista central ampliada (eixo Z = -140..720) + Heliponto base + Gramado Estadio Mineirao (Z = 305..415)
+        drawPoly3d([[-9, 0.05, -140], [9, 0.05, -140], [9, 0.05, 720], [-9, 0.05, 720]], "rgba(22, 20, 16, 0.8)", "rgba(197, 168, 105, 0.22)", 1, cxS, cyS, fov);
         drawPoly3d([[-7, 0.08, -7], [7, 0.08, -7], [7, 0.08, 7], [-7, 0.08, 7]], "rgba(197, 168, 105, 0.14)", "#C5A869", 1.2, cxS, cyS, fov);
+        drawPoly3d([[-34, 0.09, 305], [34, 0.09, 305], [34, 0.09, 415], [-34, 0.09, 415]], "rgba(20, 56, 32, 0.68)", "rgba(74, 222, 128, 0.55)", 1.3, cxS, cyS, fov);
+        drawPoly3d([[-34, 0.1, 360], [34, 0.1, 360], [34, 0.1, 360.8], [-34, 0.1, 360.8]], "rgba(255,255,255,0.4)", null, 0, cxS, cyS, fov);
 
-        // Coleta faces 3D para ordenacao Painter (blocos urbanos + portais de passagem + viatura/alvo)
+        // Coleta faces 3D para ordenacao Painter (blocos urbanos + Mineirao + obstaculos moveis + portais + alvo)
+        const nowRenderMs = Date.now();
         const drawList = [];
-        for (let i = 0; i < WORLD_BLOCKS.length; i++) {
-          const b = WORLD_BLOCKS[i];
-          const faces = buildOrientedBoxFaces(b.x, 0, b.z, 0, b.w, b.h, b.d, "#11100E", "#1A1711", "#332B1E");
+        const allStaticAndStadium = WORLD_BLOCKS.concat(STADIUM_BLOCKS);
+        for (let i = 0; i < allStaticAndStadium.length; i++) {
+          const b = allStaticAndStadium[i];
+          const isHit = Number(b.hitUntil || 0) > nowRenderMs;
+          const sideC = isHit ? "#5C1111" : (b.isStadium ? "#171510" : "#11100E");
+          const topC = isHit ? "#991B1B" : (b.isStadium ? "#231E15" : "#1A1711");
+          const strkC = isHit ? "#EF4444" : (b.isStadium || b.isStadiumTower ? "#C5A869" : "#332B1E");
+          const faces = buildOrientedBoxFaces(b.x, 0, b.z, b.yawDeg || 0, b.w, b.h, b.d, sideC, topC, strkC);
           for (let j = 0; j < faces.length; j++) {
             const f = faces[j];
             const mid = [
@@ -1340,7 +1610,21 @@
               (f.pts[0][2] + f.pts[2][2]) * 0.5
             ];
             const mc = worldToCam(mid[0], mid[1], mid[2]);
-            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: 1 });
+            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: isHit ? 2 : 1 });
+          }
+        }
+
+        // Obstaculos em movimento (niveis progressivos / passagem)
+        for (let mi = 0; mi < (state.movingObstacles || []).length; mi++) {
+          const ob = state.movingObstacles[mi];
+          const isHit = Number(ob.hitUntil || 0) > nowRenderMs;
+          const baseY = Math.max(0.5, ob.y - ob.h * 0.5);
+          const mFaces = buildOrientedBoxFaces(ob.x, baseY, ob.z, 0, ob.w, ob.h, ob.d, isHit ? "#7F1D1D" : "#2B1E10", isHit ? "#EF4444" : "#F59E0B", isHit ? "#EF4444" : "#FBBF24");
+          for (let j = 0; j < mFaces.length; j++) {
+            const f = mFaces[j];
+            const mid = [(f.pts[0][0] + f.pts[2][0]) * 0.5, (f.pts[0][1] + f.pts[2][1]) * 0.5, (f.pts[0][2] + f.pts[2][2]) * 0.5];
+            const mc = worldToCam(mid[0], mid[1], mid[2]);
+            drawList.push({ z: mc.z, distSq: mc.x * mc.x + mc.y * mc.y + mc.z * mc.z, poly: f.pts, fill: f.fill, stroke: f.stroke, lw: 1.8 });
           }
         }
 
@@ -1409,11 +1693,13 @@
         const aim = computeTargetAimMetrics();
         const camP = aim.camP;
 
-        let statusText = "LIVRE";
+        let statusText = "LIVRE" + (state.scorePts > 0 ? (" • " + state.scorePts + " PTS") : "");
         if (state.mission === "pass_through") {
-          statusText = "VAO " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal;
+          statusText = "VAO " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal + (state.scorePts > 0 ? (" • " + state.scorePts + " PTS") : "");
         } else if (state.mission === "static_target") {
           statusText = "ALVO " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal + " • " + aim.precisionPct + "%";
+        } else if (state.mission === "stadium_poi") {
+          statusText = "POI " + Math.min(state.missionPhase + 1, state.missionTotal) + "/" + state.missionTotal + " • " + aim.precisionPct + "%";
         } else if (state.mission === "moving_target") {
           statusText = "SEGUIR " + Math.round(state.missionProgress * 100) + "%";
         } else if (state.mission === "hold_aim") {
@@ -1655,6 +1941,62 @@
         document.body.classList.toggle("is-hud-clean", state.hudClean);
       });
 
+      function syncPrefsUi() {
+        const sR = document.getElementById("simSensRange");
+        const sV = document.getElementById("simSensVal");
+        const spR = document.getElementById("simSpeedRange");
+        const spV = document.getElementById("simSpeedVal");
+        const dR = document.getElementById("simDiffRange");
+        const dV = document.getElementById("simDiffVal");
+        const lvBtn = document.getElementById("simLevelBtn");
+        if (sR) sR.value = String(simPrefs.sensitivity);
+        if (sV) sV.textContent = simPrefs.sensitivity.toFixed(1) + "x";
+        if (spR) spR.value = String(simPrefs.maxSpeed);
+        if (spV) spV.textContent = Math.round(simPrefs.maxSpeed) + " m/s";
+        if (dR) dR.value = String(simPrefs.difficultyLevel);
+        if (dV) dV.textContent = "NIVEL " + simPrefs.difficultyLevel;
+        if (lvBtn) lvBtn.textContent = "NV " + simPrefs.difficultyLevel;
+      }
+
+      const settingsPanel = document.getElementById("simSettingsPanel");
+      document.getElementById("simSettingsBtn").addEventListener("click", function () {
+        syncPrefsUi();
+        if (settingsPanel) settingsPanel.classList.toggle("is-open");
+      });
+      document.getElementById("simSettingsCloseBtn").addEventListener("click", function () {
+        if (settingsPanel) settingsPanel.classList.remove("is-open");
+      });
+      document.getElementById("simLevelBtn").addEventListener("click", function () {
+        simPrefs.difficultyLevel = (simPrefs.difficultyLevel % 3) + 1;
+        saveSimPrefs();
+        syncPrefsUi();
+        setupMission(state.mission);
+        showSimBanner("NIVEL " + simPrefs.difficultyLevel + " ATIVO", "ok");
+      });
+      document.getElementById("simSensRange").addEventListener("input", function () {
+        simPrefs.sensitivity = clamp(Number(this.value) || 1.0, 0.5, 1.8);
+        saveSimPrefs();
+        syncPrefsUi();
+      });
+      document.getElementById("simSpeedRange").addEventListener("input", function () {
+        simPrefs.maxSpeed = clamp(Number(this.value) || 38, 24, 58);
+        saveSimPrefs();
+        syncPrefsUi();
+      });
+      document.getElementById("simDiffRange").addEventListener("input", function () {
+        simPrefs.difficultyLevel = clamp(Math.round(Number(this.value) || 1), 1, 3);
+        saveSimPrefs();
+        syncPrefsUi();
+        setupMission(state.mission);
+      });
+      document.getElementById("simSettingsResetBtn").addEventListener("click", function () {
+        simPrefs = Object.assign({}, DEFAULT_PREFS);
+        saveSimPrefs();
+        syncPrefsUi();
+        setupMission(state.mission);
+      });
+      syncPrefsUi();
+
       const invBtn = document.getElementById("simInvertPitchBtn");
       if (invBtn) {
         invBtn.addEventListener("click", function () {
@@ -1675,6 +2017,7 @@
         else if (e.code === "Digit3") setupMission("static_target");
         else if (e.code === "Digit4") setupMission("moving_target");
         else if (e.code === "Digit5") setupMission("hold_aim");
+        else if (e.code === "Digit6") setupMission("stadium_poi");
       });
       window.addEventListener("keyup", function (e) { held.delete(e.code); });
 
@@ -1690,7 +2033,8 @@
           targetsLocked: state.targetsLocked,
           mission: state.mission,
           precisionPct: meanPrec,
-          score: state.targetsLocked * 100 + meanPrec,
+          score: Math.max(state.scorePts, state.targetsLocked * 100 + meanPrec),
+          collisions: state.collisions,
           mode: "M3E-SIM",
           _consumed: false
         };
@@ -1740,6 +2084,17 @@
         frameTarget: frameTargetOrCenterGimbal,
         toggleGimbalMode: toggleGimbalAxisMode,
         computeTargetAimMetrics: computeTargetAimMetrics,
+        setPrefs: function (patch) {
+          if (patch && typeof patch === "object") {
+            if (patch.sensitivity !== undefined) simPrefs.sensitivity = clamp(Number(patch.sensitivity) || 1.0, 0.5, 1.8);
+            if (patch.maxSpeed !== undefined) simPrefs.maxSpeed = clamp(Number(patch.maxSpeed) || 38, 24, 58);
+            if (patch.difficultyLevel !== undefined) simPrefs.difficultyLevel = clamp(Math.round(Number(patch.difficultyLevel) || 1), 1, 3);
+            saveSimPrefs();
+            syncPrefsUi();
+          }
+          return Object.assign({}, simPrefs);
+        },
+        getPrefs: function () { return Object.assign({}, simPrefs); },
         state: state
       };
     })();

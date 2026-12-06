@@ -1195,6 +1195,8 @@
       navTarget = { view: "regioes", label: "Unidades" };
     } else if (/\b(?:abrir\s+(?:as?\s+)?(?:aba\s+)?(?:ferramentas|funcoes|atalhos)|ir\s+para\s+(?:as?\s+)?(?:ferramentas|funcoes))\b/.test(q)) {
       navTarget = { view: "atalhos", label: "Ferramentas e Funcoes" };
+    } else if (/\b(?:abrir\s+(?:a\s+)?(?:aba\s+)?alvos|planejamento\s+de\s+turno|mandados)\b/.test(q)) {
+      navTarget = { view: "alvos", label: "ALVOS e Planejamento de Turno" };
     } else if (/\b(?:abrir\s+(?:o\s+|a\s+)?(?:inicio|home|tela\s*inicial|painel\s*inicial)|ir\s+para\s+(?:o\s+)?inicio)\b/.test(q)) {
       navTarget = { view: "home", label: "Inicio" };
     } else if (/\b(?:abrir\s+(?:os?\s+)?(?:estadios|arenas))\b/.test(q)) {

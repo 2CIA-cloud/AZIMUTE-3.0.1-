@@ -3271,6 +3271,15 @@
                 onClick: "showView('atalhos')",
                 iconType: 'lucide',
                 icon: 'folder'
+            },
+            {
+                id: 'alvos',
+                label: 'ALVOS',
+                defaultEnabled: false,
+                type: 'action',
+                onClick: "if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else showView('alvos');",
+                iconType: 'lucide',
+                icon: 'target'
             }
         ];
 
@@ -3656,7 +3665,7 @@
                     searchContainer.style.setProperty('display', 'none', 'important');
                 }
             }
-            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'saude', 'skeleton', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'gps', 'configuracoes'];
+            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'alvos', 'saude', 'skeleton', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'gps', 'configuracoes'];
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) {
@@ -3682,6 +3691,12 @@
             }
             if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function') {
                 try { window.AzPhotoNumbers.closeModal(); } catch (_) {}
+            }
+            if (window.AzQualificacao && typeof window.AzQualificacao.closeModal === 'function') {
+                try { window.AzQualificacao.closeModal(); } catch (_) {}
+            }
+            if (window.AzAlvos && typeof window.AzAlvos.closeDossierModal === 'function') {
+                try { window.AzAlvos.closeDossierModal(); } catch (_) {}
             }
             if (window.AzAphAssist && typeof window.AzAphAssist.closeCamera === 'function') {
                 try { window.AzAphAssist.closeCamera(); } catch (_) {}
@@ -3748,6 +3763,10 @@
                 if (typeof window.toggleRpasDjiM3eBox === 'function') window.toggleRpasDjiM3eBox(false);
                 if (typeof window.toggleRpasSim3dBox === 'function') window.toggleRpasSim3dBox(false);
                 if (typeof window.toggleRpasPilotMaterialsBox === 'function') window.toggleRpasPilotMaterialsBox(false);
+            } else if (viewId === 'alvos') {
+                if (activeBadge) activeBadge.classList.remove('hidden');
+                if (activeName) activeName.textContent = 'ALVOS • Turno';
+                if (window.AzAlvos && typeof window.AzAlvos.renderAlvosView === 'function') window.AzAlvos.renderAlvosView();
             } else if (viewId === 'configuracoes') {
                 if (typeof window.closeAllAjustesSectionBoxes === 'function') window.closeAllAjustesSectionBoxes();
                 if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
@@ -3827,7 +3846,7 @@
             ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
-                const isActive = (id === viewId) || (id === 'regioes' && isRegiaoSub);
+                const isActive = (id === viewId) || (id === 'regioes' && isRegiaoSub) || (id === 'atalhos' && viewId === 'alvos');
                 if (isActive) {
                     bBtn.classList.add('bnav-active');
                 } else {
@@ -3908,6 +3927,10 @@
                 if (typeof window.syncAjustesInputsFromStorage === 'function') {
                     window.syncAjustesInputsFromStorage();
                 }
+            } else if (viewId === 'alvos') {
+                if (activeBadge) activeBadge.classList.remove('hidden');
+                if (activeName) activeName.textContent = 'ALVOS • Turno';
+                if (window.AzAlvos && typeof window.AzAlvos.renderAlvosView === 'function') window.AzAlvos.renderAlvosView();
             } else if (viewId === 'configuracoes') {
                 if (activeBadge) activeBadge.classList.remove('hidden');
                 if (activeName) activeName.textContent = 'Ajustes';
