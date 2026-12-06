@@ -24,6 +24,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -73,6 +75,13 @@ public class MainActivity extends BridgeActivity {
         syncExternalNotificationPolicyFromPrefs();
         initWatchSafetyReceiver();
         handleWatchIntentExtras(getIntent());
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWatchIntentExtras(intent);
     }
 
     @Override
@@ -360,7 +369,16 @@ public class MainActivity extends BridgeActivity {
             }
 
             if (getBridge() != null && getBridge().getWebView() != null) {
-                getBridge().getWebView().setBackgroundColor(deepBlack);
+                WebView wvUi = getBridge().getWebView();
+                wvUi.setBackgroundColor(deepBlack);
+                ViewCompat.setOnApplyWindowInsetsListener(wvUi, (v, insets) -> {
+                    Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                    Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                    int bottomPad = Math.max(0, ime.bottom);
+                    int topPad = isImmersiveFullscreenEnabled() ? 0 : Math.max(0, sys.top);
+                    v.setPadding(0, topPad, 0, bottomPad);
+                    return insets;
+                });
             }
 
             WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(window, window.getDecorView());
@@ -674,8 +692,32 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    private void dispatchOpenGroupChatToJs() {
+        runOnUiThread(() -> {
+            try {
+                if (getBridge() == null) return;
+                WebView webView = getBridge().getWebView();
+                if (webView == null) return;
+                String js = "window.__azPendingOpenGroupChat=true;window.dispatchEvent(new CustomEvent('az:open-group-chat',{detail:{source:'android-notification'}}));";
+                webView.evaluateJavascript(js, null);
+                webView.postDelayed(() -> {
+                    try {
+                        webView.evaluateJavascript(
+                            "if(window.__azPendingOpenGroupChat&&window.AzGroupComms){window.__azPendingOpenGroupChat=false;window.dispatchEvent(new CustomEvent('az:open-group-chat',{detail:{source:'android-notification-delayed'}}));}",
+                            null
+                        );
+                    } catch (Exception ignored) {}
+                }, 1200L);
+            } catch (Exception ignored) {}
+        });
+    }
+
     private void handleWatchIntentExtras(Intent intent) {
         if (intent == null) return;
+        if ("br.com.azimute.app.OPEN_GROUP_CHAT".equals(intent.getAction()) || intent.getBooleanExtra("az_open_group_chat", false)) {
+            try { intent.removeExtra("az_open_group_chat"); } catch (Exception ignored) {}
+            dispatchOpenGroupChatToJs();
+        }
         if (intent.getBooleanExtra("az_shake_3x", false)) {
             try { intent.removeExtra("az_shake_3x"); } catch (Exception ignored) {}
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {

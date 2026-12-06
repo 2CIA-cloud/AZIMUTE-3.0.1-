@@ -3529,16 +3529,41 @@
 
         window._azViewHistory = window._azViewHistory || ['home'];
         window.azGoBackNavigation = function() {
+            const isVisibleOverlay = function(el) {
+                if (!el) return false;
+                const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+                if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+                const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                return Boolean(r && r.width > 0 && r.height > 0);
+            };
+            const groupMod = document.getElementById('azWhatsappGroupModal');
+            if (groupMod && (groupMod.classList.contains('is-open') || groupMod.style.display === 'flex') && isVisibleOverlay(groupMod)) {
+                groupMod.style.display = 'none';
+                groupMod.classList.remove('is-open');
+                if (window.AzTac && typeof window.AzTac.syncSinglePttMode === 'function') window.AzTac.syncSinglePttMode();
+                return 'closed_whatsapp_group';
+            }
+            const nexoMod = document.getElementById('azNexoModal');
+            if (nexoMod && nexoMod.hasAttribute('open') && isVisibleOverlay(nexoMod) && typeof window.azCloseNexoModal === 'function') {
+                window.azCloseNexoModal();
+                return 'closed_nexo_modal';
+            }
+            const deslocMod = document.getElementById('azDeslocamentoModal');
+            if (deslocMod && deslocMod.hasAttribute('open') && isVisibleOverlay(deslocMod)) {
+                if (typeof deslocMod.close === 'function') deslocMod.close();
+                else deslocMod.removeAttribute('open');
+                return 'closed_desloc_modal';
+            }
             if (window.AzSafety && typeof window.AzSafety.closeEnlargedQthOverlay === 'function' && window.AzSafety.closeEnlargedQthOverlay()) {
                 return 'closed_big_qth';
             }
             const aphCamMod = document.getElementById('aphCameraModal');
-            if (aphCamMod && !aphCamMod.classList.contains('hidden') && window.AzAphAssist && typeof window.AzAphAssist.closeCamera === 'function') {
+            if (aphCamMod && !aphCamMod.classList.contains('hidden') && isVisibleOverlay(aphCamMod) && window.AzAphAssist && typeof window.AzAphAssist.closeCamera === 'function') {
                 window.AzAphAssist.closeCamera();
                 return 'closed_aph_camera';
             }
             const aphProtoMod = document.getElementById('offlineAphProtocolModal');
-            if (aphProtoMod && !aphProtoMod.classList.contains('hidden')) {
+            if (aphProtoMod && !aphProtoMod.classList.contains('hidden') && isVisibleOverlay(aphProtoMod)) {
                 window.closeOfflineAphProtocol();
                 return 'closed_aph_protocol';
             }
@@ -3547,14 +3572,14 @@
             }
             if (window.AzPhotoNumbers && typeof window.AzPhotoNumbers.closeModal === 'function') {
                 const pm = document.getElementById('azPhotoNumbersModal');
-                if (pm && pm.classList.contains('is-open')) {
+                if (pm && pm.classList.contains('is-open') && isVisibleOverlay(pm)) {
                     window.AzPhotoNumbers.closeModal();
                     return 'closed_scanner';
                 }
             }
             if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.closeHeadlessHudCard === 'function') {
                 const hud = document.getElementById('azNexoHudPopup');
-                if (hud && !hud.classList.contains('hidden')) {
+                if (hud && !hud.classList.contains('hidden') && isVisibleOverlay(hud)) {
                     window.AzNexoOrchestrator.closeHeadlessHudCard();
                     return 'closed_nexo_hud';
                 }
@@ -3572,6 +3597,7 @@
             }
             return 'at_home';
         };
+        window.azimuteNavigateBack = window.azGoBackNavigation;
 
         window.azToggleBottomNavCollapsed = function(forceCollapsed) {
             const next = typeof forceCollapsed === 'boolean'
@@ -3624,6 +3650,11 @@
             }
             document.documentElement.style.overflowY = '';
             document.body.style.overflowY = '';
+            document.documentElement.style.touchAction = '';
+            document.body.style.touchAction = '';
+            if (viewId !== 'gps') {
+                window.scrollTo(0, 0);
+            }
             if (viewId === 'gps' && window.azimuteGeoInvalidate) window.azimuteGeoInvalidate();
             if (typeof window.azimuteCloseSidebarTooltip === 'function') window.azimuteCloseSidebarTooltip();
             if (viewId !== 'gps' && typeof window.azimuteHideDroneUiOnTabLeave === 'function') window.azimuteHideDroneUiOnTabLeave();

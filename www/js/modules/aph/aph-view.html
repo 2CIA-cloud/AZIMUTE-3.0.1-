@@ -1,5 +1,8 @@
             <div class="flex items-center justify-between gap-2 px-1">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH / Saúde</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH / Saúde</span>
+                    <button type="button" id="azSaudeViewBackBtn" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[36px] min-w-[44px] px-3 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-pmmg-khaki text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1 cursor-pointer"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i><span>Retornar</span></button>
+                </div>
                 <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-white border-2 border-red-500 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
                     <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500 shrink-0">
                         <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>

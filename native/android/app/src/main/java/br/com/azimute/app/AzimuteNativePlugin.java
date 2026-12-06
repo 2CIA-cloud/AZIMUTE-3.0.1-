@@ -1,7 +1,10 @@
 package br.com.azimute.app;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -12,7 +15,9 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
+import android.media.RingtoneManager;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -36,7 +41,11 @@ import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.Person;
 import androidx.core.content.ContextCompat;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -89,6 +98,8 @@ public class AzimuteNativePlugin extends Plugin {
     private final ExecutorService mlOcrExec = Executors.newSingleThreadExecutor();
     private volatile TextRecognizer mlTextRecognizer;
     private volatile BarcodeScanner mlBarcodeScanner;
+    private static final String CHANNEL_GROUP_MSGS = "azimute_group_msgs_v1";
+    private static final int NOTIF_ID_GROUP_MSGS = 4409;
 
     @Override
     public void load() {
@@ -1775,6 +1786,158 @@ public class AzimuteNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", ok);
         ret.put("on", on);
+        call.resolve(ret);
+    }
+
+    private void ensureGroupMessagesChannel(NotificationManager mgr) {
+        if (mgr == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationChannel ch = new NotificationChannel(
+            CHANNEL_GROUP_MSGS,
+            "Mensagens do Grupo AZIMUTE",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        ch.setDescription("Mensagens taticas e fotos recebidas do grupo visiveis na barra e tela bloqueada.");
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        ch.enableVibration(true);
+        ch.setVibrationPattern(new long[] { 0L, 140L, 70L, 140L });
+        ch.setShowBadge(true);
+        try {
+            Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            if (snd != null) {
+                ch.setSound(
+                    snd,
+                    new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                );
+            }
+        } catch (Exception ignored) {}
+        mgr.createNotificationChannel(ch);
+    }
+
+    @PluginMethod
+    public void showGroupMessageNotification(PluginCall call) {
+        try {
+            NotificationManager mgr = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr == null) {
+                JSObject r = new JSObject();
+                r.put("ok", false);
+                r.put("reason", "notification_manager_unavailable");
+                call.resolve(r);
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+                JSObject r = new JSObject();
+                r.put("ok", false);
+                r.put("reason", "permission_required");
+                call.resolve(r);
+                return;
+            }
+            ensureGroupMessagesChannel(mgr);
+
+            String qra = call.getString("qra", "OPERADOR");
+            String room = call.getString("room", "GRUPO");
+            String text = call.getString("text", "Nova mensagem recebida");
+            long ts = call.getLong("ts", System.currentTimeMillis());
+            int unreadCount = call.getInt("unreadCount", 1);
+            String imageDataUrl = call.getString("imageDataUrl", "");
+            String historyJson = call.getString("historyJson", "[]");
+
+            Person selfPerson = new Person.Builder().setName("VOCE").build();
+            NotificationCompat.MessagingStyle style = new NotificationCompat.MessagingStyle(selfPerson)
+                .setGroupConversation(true)
+                .setConversationTitle("GRUPO • " + room);
+
+            boolean appendedAny = false;
+            try {
+                JSONArray arr = new JSONArray(historyJson != null ? historyJson : "[]");
+                int start = Math.max(0, arr.length() - 6);
+                for (int i = start; i < arr.length(); i++) {
+                    JSONObject item = arr.optJSONObject(i);
+                    if (item == null) continue;
+                    String mQra = item.optString("qra", qra);
+                    String mText = item.optString("text", "");
+                    long mTs = item.optLong("ts", ts);
+                    if (mText.isEmpty()) continue;
+                    Person sender = new Person.Builder().setName(mQra).build();
+                    style.addMessage(mText, mTs, sender);
+                    appendedAny = true;
+                }
+            } catch (Exception ignored) {}
+
+            if (!appendedAny) {
+                Person sender = new Person.Builder().setName(qra).build();
+                style.addMessage(text, ts, sender);
+            }
+
+            Bitmap previewBmp = null;
+            if (imageDataUrl != null && imageDataUrl.startsWith("data:image/")) {
+                try {
+                    int comma = imageDataUrl.indexOf(',');
+                    if (comma > 0) {
+                        byte[] raw = Base64.decode(imageDataUrl.substring(comma + 1), Base64.DEFAULT);
+                        Bitmap decoded = BitmapFactory.decodeByteArray(raw, 0, raw.length);
+                        if (decoded != null) {
+                            int maxW = Math.max(1, decoded.getWidth());
+                            int maxH = Math.max(1, decoded.getHeight());
+                            float sc = Math.min(1.0f, 384.0f / Math.max(maxW, maxH));
+                            previewBmp = Bitmap.createScaledBitmap(decoded, Math.max(1, Math.round(maxW * sc)), Math.max(1, Math.round(maxH * sc)), true);
+                            if (decoded != previewBmp) decoded.recycle();
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            Intent openIntent = new Intent(getContext(), MainActivity.class);
+            openIntent.setAction("br.com.azimute.app.OPEN_GROUP_CHAT");
+            openIntent.putExtra("az_open_group_chat", true);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pendingIntent = PendingIntent.getActivity(getContext(), 9401, openIntent, piFlags);
+
+            NotificationCompat.Builder b = new NotificationCompat.Builder(getContext(), CHANNEL_GROUP_MSGS)
+                .setSmallIcon(R.drawable.ic_stat_azimute)
+                .setColor(0xFFC5A869)
+                .setContentTitle(qra + " (" + room + ")")
+                .setContentText(text)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setNumber(Math.max(1, unreadCount))
+                .setAutoCancel(true)
+                .setWhen(ts)
+                .setShowWhen(true)
+                .setContentIntent(pendingIntent);
+
+            if (previewBmp != null) {
+                b.setLargeIcon(previewBmp);
+            }
+            b.setStyle(style);
+
+            mgr.notify(NOTIF_ID_GROUP_MSGS, b.build());
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("unreadCount", unreadCount);
+            call.resolve(ret);
+        } catch (Throwable err) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage() != null ? err.getMessage() : "notify_error");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void clearGroupMessageNotifications(PluginCall call) {
+        try {
+            NotificationManager mgr = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.cancel(NOTIF_ID_GROUP_MSGS);
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
         call.resolve(ret);
     }
 

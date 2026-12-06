@@ -4140,7 +4140,16 @@
 
   window.azimuteOnOperatorMoved = function (lat, lng, speedMps) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    tac.myPos = { lat: lat, lng: lng };
+    const prevPos = tac.myPos || {};
+    const liveAcc = (window.azimuteCurrentGps && typeof window.azimuteCurrentGps.accuracy === "number")
+      ? window.azimuteCurrentGps.accuracy
+      : (typeof prevPos.accuracy === "number" ? prevPos.accuracy : null);
+    tac.myPos = {
+      lat: lat,
+      lng: lng,
+      accuracy: liveAcc,
+      coordSource: (window.azimuteCurrentGps && window.azimuteCurrentGps.source) || prevPos.coordSource || ""
+    };
     if (Number.isFinite(speedMps) && speedMps >= 0) tac.mySpeedMps = speedMps;
     if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
       updateBloodhoundVector();
@@ -6556,11 +6565,55 @@
     }
   }
 
+  function formatElapsedDurationPt(totalSec) {
+    const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+    if (s < 60) return s + "s";
+    const totalMin = Math.floor(s / 60);
+    if (totalMin < 60) {
+      const remS = s % 60;
+      return remS > 0 ? (totalMin + " min " + remS + "s") : (totalMin + " min");
+    }
+    const hrs = Math.floor(totalMin / 60);
+    const remM = totalMin % 60;
+    return remM > 0 ? (hrs + "h " + remM + "min") : (hrs + "h");
+  }
+
+  function isLocalNetworkOffline() {
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function escapeHtmlTac(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function formatTelHrefTac(phone) {
+    const clean = String(phone || "").replace(/[^\d+]/g, "");
+    return clean.length >= 3 ? ("tel:" + clean) : "";
+  }
+
   function getSignalVisuals(mate) {
-    const ageSec = Math.max(0, Math.round((Date.now() - (mate.ts || Date.now())) / 1000));
-    if (ageSec < 12) return { color: "#4ADE80", opacity: "0.95", speed: "1.1s", label: "FORTE (3 ONDAS)" };
-    if (ageSec < 35) return { color: "#F59E0B", opacity: "0.65", speed: "1.7s", label: "MÉDIO (2 ONDAS)" };
-    return { color: "#EF4444", opacity: "0.35", speed: "2.4s", label: "FRACO (1 ONDA)" };
+    const m = mate || {};
+    const ageSec = Math.max(0, Math.round((Date.now() - (m.ts || Date.now())) / 1000));
+    if (isLocalNetworkOffline()) {
+      return { color: "#EF4444", opacity: "0.15", speed: "0s", offline: true, localOffline: true, ageSec: ageSec, label: "SEM SINAL (SEU APARELHO SEM REDE / MODO AVIÃO)" };
+    }
+    if (m.offline || m.enlaceFailed || ageSec >= 90) {
+      return {
+        color: "#EF4444",
+        opacity: "0.15",
+        speed: "0s",
+        offline: true,
+        localOffline: false,
+        ageSec: ageSec,
+        label: m.enlaceFailed ? "SEM SINAL (OFFLINE • SEM RESPOSTA NO ENLACE)" : "SEM SINAL (OFFLINE • SEM REDE / MODO AVIÃO)"
+      };
+    }
+    if (ageSec < 15) return { color: "#4ADE80", opacity: "0.95", speed: "1.1s", offline: false, localOffline: false, ageSec: ageSec, label: "FORTE (3 ONDAS)" };
+    if (ageSec < 45) return { color: "#C5A869", opacity: "0.65", speed: "1.7s", offline: false, localOffline: false, ageSec: ageSec, label: "MÉDIO (2 ONDAS)" };
+    return { color: "#F59E0B", opacity: "0.38", speed: "2.4s", offline: false, localOffline: false, ageSec: ageSec, label: "FRACO (1 ONDA)" };
   }
 
   function renderMateOnMap(mate, mapInst) {
@@ -6570,12 +6623,14 @@
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
     const sig = getSignalVisuals(mate);
     const baseStatus = mate.emergency ? "PRIORIDADE SOCORRO" : (mate.status || "EM PATRULHA");
-    const effStatus = isLatLngInGrgHome(mate.lat, mate.lng) && !mate.emergency ? "DENTRO DO LOCAL" : baseStatus;
-    const showPill = Boolean(mate.emergency || (effStatus && effStatus !== "EM PATRULHA"));
+    const rawEffStatus = isLatLngInGrgHome(mate.lat, mate.lng) && !mate.emergency ? "DENTRO DO LOCAL" : baseStatus;
+    const effStatus = sig.offline && !mate.emergency ? (rawEffStatus === "EM PATRULHA" ? "SEM SINAL" : (rawEffStatus + " • OFF")) : rawEffStatus;
+    const showPill = Boolean(mate.emergency || sig.offline || (rawEffStatus && rawEffStatus !== "EM PATRULHA"));
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     if (ex) {
       ex.marker.setLngLat([mate.lng, mate.lat]);
       ex.el.classList.toggle("is-emergency-alert", Boolean(mate.emergency));
+      ex.el.classList.toggle("is-offline-mate", Boolean(sig.offline && !mate.emergency));
       ex.el.style.setProperty("--pin-color", hex);
       ex.el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
       ex.el.style.setProperty("--mate-heading", `${heading}deg`);
@@ -6590,7 +6645,7 @@
       return;
     }
     const el = document.createElement("div");
-    el.className = mate.emergency ? "az-tac-pin is-emergency-alert" : "az-tac-pin";
+    el.className = "az-tac-pin" + (mate.emergency ? " is-emergency-alert" : "") + (sig.offline && !mate.emergency ? " is-offline-mate" : "");
     el.style.setProperty("--pin-color", hex);
     el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
     el.style.setProperty("--mate-heading", `${heading}deg`);
@@ -6624,6 +6679,8 @@
     const ageSec = Math.max(0, Math.round((Date.now() - (mate.ts || Date.now())) / 1000));
     const staticSec = Math.max(0, Math.round((Date.now() - (mate.staticSince || mate.ts || Date.now())) / 1000));
     const sig = getSignalVisuals(mate);
+    const ageLabel = formatElapsedDurationPt(ageSec);
+    const staticLabel = formatElapsedDurationPt(staticSec);
     const batStr = typeof mate.batteryPct === "number" ? `${mate.batteryPct}%` : "Aguardando leitura...";
     const mateStatus = isLatLngInGrgHome(mate.lat, mate.lng) ? "DENTRO DO LOCAL" : (mate.status || "EM PATRULHA");
     const stCol = mate.emergency || mateStatus === "ABORDANDO" ? "#EF4444" : (mateStatus === "DENTRO DO LOCAL" ? "#4ADE80" : "#C5A869");
@@ -6632,11 +6689,11 @@
 
     let distStr = "Aguardando seu GPS...";
     if (tac.myPos) {
-      const db = calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, mate.lat, mate.lng);
-      distStr = `${formatDistance(db.dist)} (${db.bearing}°)`;
+      const prox = formatMateProximity(mate);
+      distStr = prox ? prox.fullText : "Aguardando seu GPS...";
     }
 
-    document.getElementById("azMateInspectTitle").textContent = `OPERADOR • ${mate.qra}` + (mate.emergency ? " [SOCORRO]" : "");
+    document.getElementById("azMateInspectTitle").textContent = `OPERADOR • ${mate.qra}` + (mate.emergency ? " [SOCORRO]" : (sig.offline ? " [SEM SINAL]" : ""));
     const liveMed = (mate.medicalSummary && typeof mate.medicalSummary === "object") ? mate.medicalSummary : {};
     let cachedOp = null;
     if (window.AzOperatorAccount && typeof window.AzOperatorAccount.readRecurrentRoster === "function") {
@@ -6647,8 +6704,14 @@
         }) || null;
       } catch (_) {}
     }
+    const resolvedPhone = String(mate.phone || liveMed.phone || (cachedOp && cachedOp.phone) || "").trim();
+    const phoneHref = formatTelHrefTac(resolvedPhone);
+    const phoneRowHtml = phoneHref
+      ? `Telefone: <a href="${escapeHtmlTac(phoneHref)}" style="color:#C5A869;font-weight:900;text-decoration:underline;">${escapeHtmlTac(resolvedPhone)}</a><br>`
+      : `Telefone: <span style="color:#9CA3AF;">Nao informado (Ajustes)</span><br>`;
     const mergedMed = {
       bloodType: (liveMed.bloodType && liveMed.bloodType !== "NI") ? liveMed.bloodType : ((cachedOp && cachedOp.bloodType) || "NI"),
+      phone: resolvedPhone,
       allergies: liveMed.allergies || (cachedOp && cachedOp.allergies) || "",
       medicalConditions: liveMed.medicalConditions || (cachedOp && cachedOp.medicalConditions) || "",
       emergencyContacts: (Array.isArray(liveMed.emergencyContacts) && liveMed.emergencyContacts.length > 0)
@@ -6660,6 +6723,7 @@
           uid: mate.uid,
           indicativo: mate.qra,
           unitBpmCia: mate.unitBpmCia || mate.bpmCia || (cachedOp && cachedOp.unitBpmCia) || "",
+          phone: resolvedPhone,
           deviceRole: mate.deviceRole || (cachedOp && cachedOp.deviceRole) || "",
           shareMedicalMode: mate.shareMedicalMode || (cachedOp && cachedOp.shareMedicalMode) || "guarnicao",
           authorizedGuarnicao: true,
@@ -6669,15 +6733,20 @@
       : "";
     const hasProxInSense = Boolean(mate.sentidoVia && mate.proxBairro && mate.sentidoVia.toLowerCase().includes(String(mate.proxBairro).toLowerCase()));
     const mateSense = [mate.sentidoVia, (!hasProxInSense && mate.proxBairro) ? ("Próx. " + mate.proxBairro) : ""].filter(Boolean).join(" • ");
+    const autoEnlaceLine = mate.autoEnlaceStatusText
+      ? `Enlace 60s: <strong style="color:${mate.enlaceFailed ? "#EF4444" : "#4ADE80"};">${escapeHtmlTac(mate.autoEnlaceStatusText)}</strong><br>`
+      : "";
     body.innerHTML =
       `Status: <strong style="color:${stCol};">${mateStatus}</strong><br>` +
       (mateSense ? `Desloc.: <strong style="color:#C5A869;">${mateSense}</strong><br>` : "") +
       (unitTxt && unitTxt !== "--" ? `Unidade: <strong>${unitTxt}</strong><br>` : "") +
       (roleTxt ? `Aparelho: <strong>${roleTxt}</strong><br>` : "") +
+      phoneRowHtml +
       `Distância: <strong>${distStr}</strong><br>` +
-      `Sinal: <strong>${sig.label}</strong> (${ageSec}s)<br>` +
+      `Sinal: <strong style="color:${sig.color};">${sig.label}</strong> (${ageLabel})<br>` +
+      autoEnlaceLine +
       `Bateria real: <strong>${batStr}</strong><br>` +
-      `Estático há: <strong>${staticSec}s</strong><br>` +
+      `Estático há: <strong>${staticLabel}</strong><br>` +
       `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>` +
       medHtml;
     const audioBtn = document.getElementById("azMateRemoveAudioBtn");
@@ -6693,6 +6762,11 @@
     tac.selectedMateUid = mate.uid;
     document.getElementById("azMateInspectModal").classList.add("is-open");
     renderMateInspectorContent();
+    const ageSec = Math.max(0, Math.round((Date.now() - (mate.ts || Date.now())) / 1000));
+    const staticSec = Math.max(0, Math.round((Date.now() - (mate.staticSince || mate.ts || Date.now())) / 1000));
+    if (staticSec >= 60 || ageSec >= 60) {
+      triggerAutoEnlaceCheckForMate(mate, "inspector_open");
+    }
   }
 
   /* =====================================================================
@@ -6830,6 +6904,60 @@
   function mqttEncodeStr(str) { const enc = new TextEncoder().encode(str); return [enc.length >> 8, enc.length & 0xff, ...enc]; }
   function mqttEncodeVarLen(len) { const out = []; do { let b = len % 128; len = Math.floor(len / 128); if (len > 0) b |= 128; out.push(b); } while (len > 0); return out; }
 
+  function formatMateProximity(mate) {
+    if (!tac.myPos || !mate || typeof mate.lat !== "number" || typeof mate.lng !== "number") return null;
+    const db = calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, mate.lat, mate.lng);
+    const myAcc = typeof tac.myPos.accuracy === "number" && tac.myPos.accuracy > 0 ? Math.round(tac.myPos.accuracy) : 0;
+    const mateAcc = typeof mate.accuracyM === "number" && mate.accuracyM > 0 ? Math.round(mate.accuracyM) : 0;
+    const marginM = myAcc + mateAcc;
+    const samePlaceLikely = marginM > 0 && db.dist <= Math.max(25, Math.round(marginM * 1.15));
+    const compactDist = samePlaceLikely
+      ? `~${formatDistance(db.dist)} (±${marginM}m)`
+      : formatDistance(db.dist);
+    const fullText = samePlaceLikely
+      ? `~${formatDistance(db.dist)} (${db.bearing}°) • ±${marginM}m margem GPS/Wi-Fi (mesmo local provável)`
+      : `${formatDistance(db.dist)} (${db.bearing}°)`;
+    return { dist: db.dist, bearing: db.bearing, marginM: marginM, samePlaceLikely: samePlaceLikely, compactDist: compactDist, fullText: fullText };
+  }
+
+  function buildMyPosTelemetryPacket(lat, lng, effStatus, mRefLive) {
+    let idPayload = {};
+    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.getProfile === "function") {
+      const prof = window.AzOperatorAccount.getProfile();
+      const role = window.AzOperatorAccount.getDeviceRole ? window.AzOperatorAccount.getDeviceRole() : "colete";
+      const isEm = Boolean(tac.emergencyActive);
+      const allowMed = (prof.shareMedicalMode !== "emergencia_only") || isEm;
+      idPayload = {
+        unitBpmCia: prof.unitBpmCia || "",
+        phone: allowMed ? (prof.phone || "") : "",
+        deviceRole: role,
+        shareMedicalMode: prof.shareMedicalMode || "guarnicao",
+        medicalSummary: allowMed ? {
+          bloodType: prof.bloodType || "NI",
+          phone: prof.phone || "",
+          allergies: prof.allergies || "",
+          medicalConditions: prof.medicalConditions || "",
+          emergencyContacts: Array.isArray(prof.emergencyContacts) ? prof.emergencyContacts : []
+        } : null
+      };
+    }
+    return Object.assign({
+      kind: "pos",
+      lat: lat,
+      lng: lng,
+      accuracyM: tac.myPos && typeof tac.myPos.accuracy === "number" ? Math.round(tac.myPos.accuracy) : null,
+      coordSource: (tac.myPos && tac.myPos.coordSource) || "",
+      colorId: tac.myColorId,
+      batteryPct: tac.myBatteryPct,
+      status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : (effStatus || getEffectiveMyStatus()),
+      emergency: Boolean(tac.emergencyActive),
+      sentidoVia: (mRefLive && mRefLive.sentidoVia) || "",
+      proxBairro: (mRefLive && mRefLive.proxBairro) || "",
+      moveHeadingDeg: (mRefLive && typeof mRefLive.bearingDeg === "number") ? mRefLive.bearingDeg : null,
+      moving: Boolean(mRefLive && mRefLive.moving)
+    }, idPayload);
+  }
+
   function renderOnlineMembersList() {
     const list = document.getElementById("azOnlineRosterList");
     const badge = document.getElementById("azLiveCountBadge");
@@ -6855,10 +6983,13 @@
       return;
     }
     list.innerHTML = mates.map(function (m) {
-      const distBadge = tac.myPos ? formatDistance(calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng).dist) : "";
+      const sig = getSignalVisuals(m);
+      const prox = tac.myPos ? formatMateProximity(m) : null;
+      const distBadge = prox ? prox.compactDist : "";
       const bat = typeof m.batteryPct === "number" ? `BAT ${m.batteryPct}%` : "";
+      const offTag = sig.offline ? `<strong style="color:#EF4444;">[SEM SINAL] </strong>` : "";
       const sosTag = m.emergency ? `<strong style="color:#EF4444;">SOS </strong>` : "";
-      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency ? "#EF4444" : getColorHex(m.colorId)};"><span>${sosTag}${m.qra}</span><span>${distBadge} ${bat}</span></div>`;
+      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency || sig.offline ? "#EF4444" : getColorHex(m.colorId)};"><span>${sosTag}${offTag}${m.qra}</span><span>${distBadge} ${bat}</span></div>`;
     }).join("");
     list.querySelectorAll("[data-inspect-uid]").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -6868,26 +6999,96 @@
     });
   }
 
+  function triggerAutoEnlaceCheckForMate(mate, reason) {
+    if (!mate || !mate.uid || !tac.roomCode) return { dispatched: false, reason: "no_room_or_mate" };
+    if (isLocalNetworkOffline() || !tac.ws || tac.ws.readyState !== 1) {
+      return { dispatched: false, reason: "local_offline" };
+    }
+    if (!tac._autoEnlacePending) tac._autoEnlacePending = {};
+    const now = Date.now();
+    const alreadyPending = Object.values(tac._autoEnlacePending).some(function (p) { return p && p.uid === mate.uid; });
+    if (alreadyPending) return { dispatched: false, reason: "already_pending" };
+    if (mate._lastAutoEnlaceAt && (now - mate._lastAutoEnlaceAt) < 60000) {
+      return { dispatched: false, reason: "cooldown" };
+    }
+    const pingId = "auto_" + now + "_" + String(mate.uid).slice(0, 6);
+    mate._lastAutoEnlaceAt = now;
+    mate.autoEnlaceStatusText = "Testando enlace automático...";
+    const timer = setTimeout(function () {
+      if (!tac._autoEnlacePending || !tac._autoEnlacePending[pingId]) return;
+      delete tac._autoEnlacePending[pingId];
+      const mCur = tac.teammates[mate.uid];
+      if (!mCur) return;
+      const wasFailed = Boolean(mCur.enlaceFailed && mCur.offline);
+      mCur.enlaceFailed = true;
+      mCur.offline = true;
+      mCur.autoEnlaceStatusText = "ENLACE SEM RESPOSTA (SEM SINAL / MODO AVIÃO)";
+      tac.maps.forEach(function (mp) { renderMateOnMap(mCur, mp); });
+      renderOnlineMembersList();
+      if (tac.selectedMateUid === mCur.uid) renderMateInspectorContent();
+      if (!wasFailed) {
+        showToast(`SEM RESPOSTA NO ENLACE: ${mCur.qra || "ALIADO"} (MODO AVIÃO / SEM REDE)`, 4200);
+      }
+    }, 4500);
+    tac._autoEnlacePending[pingId] = { uid: mate.uid, reason: reason || "auto_60s", sentAt: now, timer: timer };
+    const ok = broadcastPacket({
+      kind: "enlace_ping",
+      pingId: pingId,
+      targetUid: mate.uid,
+      autoStaticCheck: true
+    });
+    if (!ok) {
+      clearTimeout(timer);
+      delete tac._autoEnlacePending[pingId];
+      return { dispatched: false, reason: "broadcast_failed" };
+    }
+    if (tac.selectedMateUid === mate.uid) renderMateInspectorContent();
+    return { dispatched: true, pingId: pingId };
+  }
+
+  function runAutoStaticEnlaceSweep() {
+    if (!tac.roomCode || isLocalNetworkOffline() || !tac.ws || tac.ws.readyState !== 1) return [];
+    const now = Date.now();
+    const triggered = [];
+    Object.values(tac.teammates).forEach(function (mate) {
+      if (!mate || !mate.uid) return;
+      const ageSec = Math.max(0, Math.round((now - (mate.ts || now)) / 1000));
+      const staticSec = Math.max(0, Math.round((now - (mate.staticSince || mate.ts || now)) / 1000));
+      if (staticSec >= 60 || ageSec >= 60) {
+        const res = triggerAutoEnlaceCheckForMate(mate, staticSec >= 60 ? "static_60s" : "age_60s");
+        if (res && res.dispatched) triggered.push(mate.uid);
+      }
+    });
+    return triggered;
+  }
+
   function pruneStaleTeammates() {
     if (document.hidden) return;
     const now = Date.now();
     let changed = false;
     Object.keys(tac.teammates).forEach(function (uid) {
       const m = tac.teammates[uid];
-      if (!m || (now - (m.ts || 0)) > 180000) {
-        if (m && m.markers) {
+      if (!m) { delete tac.teammates[uid]; changed = true; return; }
+      const idleMs = now - (m.ts || now);
+      if (idleMs > 7200000) {
+        if (m.markers) {
           m.markers.forEach(function (item) { try { item.marker.remove(); } catch (_) {} });
         }
         delete tac.teammates[uid];
+        changed = true;
+      } else if (idleMs >= 90000 && !m.offline) {
+        m.offline = true;
+        tac.maps.forEach(function (mp) { renderMateOnMap(m, mp); });
         changed = true;
       }
     });
     if (changed) {
       renderOnlineMembersList();
+      if (tac.selectedMateUid && tac.teammates[tac.selectedMateUid]) renderMateInspectorContent();
       if (typeof renderWaOnlineMembers === "function") renderWaOnlineMembers();
     }
   }
-  setInterval(pruneStaleTeammates, 30000);
+  setInterval(pruneStaleTeammates, 15000);
 
   function handleZombieSocketDetected(statusLabel) {
     clearTimeout(tac._enlaceEchoTimeout);
@@ -7046,19 +7247,7 @@
           if (typeof syncSinglePttMode === "function") syncSinglePttMode();
           if (tac.myPos) {
             const mRefInit = typeof window.azRefreshMovementReferenceUi === "function" ? window.azRefreshMovementReferenceUi() : window.azLatestMovementRef;
-            broadcastPacket({
-              kind: "pos",
-              lat: tac.myPos.lat,
-              lng: tac.myPos.lng,
-              colorId: tac.myColorId,
-              batteryPct: tac.myBatteryPct,
-              status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(),
-              emergency: Boolean(tac.emergencyActive),
-              sentidoVia: (mRefInit && mRefInit.sentidoVia) || "",
-              proxBairro: (mRefInit && mRefInit.proxBairro) || "",
-              moveHeadingDeg: (mRefInit && typeof mRefInit.bearingDeg === "number") ? mRefInit.bearingDeg : null,
-              moving: Boolean(mRefInit && mRefInit.moving)
-            });
+            broadcastPacket(buildMyPosTelemetryPacket(tac.myPos.lat, tac.myPos.lng, tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(), mRefInit));
           }
           if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
             const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
@@ -7144,7 +7333,10 @@
         }
       };
       ws.onerror = function () {
-        if (st) { st.textContent = "OSCILAÇÃO DE REDE"; st.style.color = "#F87171"; }
+        if (st) {
+          st.textContent = isLocalNetworkOffline() ? "SEM REDE (MODO AVIÃO / OFFLINE)" : "OSCILAÇÃO DE REDE";
+          st.style.color = "#EF4444";
+        }
       };
       ws.onclose = function () {
         clearInterval(tac._mqttPingTimer);
@@ -7156,7 +7348,10 @@
         if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
         if (typeof syncSinglePttMode === "function") syncSinglePttMode();
         if (ws._manualClose || !tac.roomCode) return;
-        if (st) { st.textContent = "RECONECTANDO..."; st.style.color = "#F59E0B"; }
+        if (st) {
+          st.textContent = isLocalNetworkOffline() ? "SEM REDE (MODO AVIÃO / OFFLINE)" : "RECONECTANDO...";
+          st.style.color = isLocalNetworkOffline() ? "#EF4444" : "#F59E0B";
+        }
         const tries = Math.min((tac._mqttRetryCount || 0) + 1, 5);
         tac._mqttRetryCount = tries;
         const delay = Math.min(15000, tries * 2500);
@@ -7166,14 +7361,9 @@
         }, delay);
       };
     } catch (_) {
-      if (st) { st.textContent = "ERRO NA REDE"; st.style.color = "#F87171"; }
+      if (st) { st.textContent = isLocalNetworkOffline() ? "SEM REDE (MODO AVIÃO / OFFLINE)" : "ERRO NA REDE"; st.style.color = "#EF4444"; }
     }
   }
-  window.addEventListener("online", function () {
-    if (!tac.roomCode) return;
-    if (!tac.ws || tac.ws.readyState !== 1) connectLiveRoom();
-    else setTimeout(runSilentHeartbeatEcho, 250);
-  });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) {
       if (tac.droneRaf) { cancelAnimationFrame(tac.droneRaf); tac.droneRaf = 0; }
@@ -7187,38 +7377,108 @@
     else setTimeout(runSilentHeartbeatEcho, 250);
   });
 
-  function broadcastPacket(pkt) {
-    pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = Date.now();
-    if (!tac.roomCode) return false;
+  const _incomingPacketListeners = new Set();
+  function onIncomingPacket(fn) {
+    if (typeof fn !== "function") return function () {};
+    _incomingPacketListeners.add(fn);
+    return function () { _incomingPacketListeners.delete(fn); };
+  }
+
+  function buildMqttPublishFrame(topic, encodedPayload) {
+    const topicBytes = mqttEncodeStr(topic);
+    const payloadBytes = new TextEncoder().encode(encodedPayload);
+    const bodyLen = topicBytes.length + payloadBytes.length;
+    const varLen = mqttEncodeVarLen(bodyLen);
+    const frame = new Uint8Array(1 + varLen.length + bodyLen);
+    frame[0] = 0x30;
+    frame.set(varLen, 1);
+    frame.set(topicBytes, 1 + varLen.length);
+    frame.set(payloadBytes, 1 + varLen.length + topicBytes.length);
+    return frame;
+  }
+
+  function broadcastPacket(pkt, opts) {
+    if (!pkt || typeof pkt !== "object") return false;
+    pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = pkt.ts || Date.now();
+    const cb = (opts && typeof opts.onDispatch === "function") ? opts.onDispatch : null;
+    if (!tac.roomCode) {
+      if (cb) cb({ ok: false, reason: "no_room" });
+      return false;
+    }
     const wsReady = Boolean(tac.ws && tac.ws.readyState === 1);
     const hasChan = Boolean(tac.bc || wsReady);
-    const canQueue = !wsReady && (!globalThis.navigator || !globalThis.navigator.webdriver) &&
-      (pkt.kind === "emergency_sos" || pkt.kind === "msg" || pkt.urgentQueue === true || pkt.emergency === true);
-    if (!hasChan && !canQueue) return false;
-    if (canQueue) {
+    const isGroupChatPkt = pkt.kind === "msg" || pkt.kind === "photo_msg" || pkt.kind === "photo_chunk" || pkt.kind === "msg_ack" || pkt.kind === "msg_read";
+    const canQueue = !wsReady && (
+      pkt.kind === "emergency_sos" || isGroupChatPkt || pkt.urgentQueue === true || pkt.emergency === true
+    );
+    if (!hasChan && !canQueue) {
+      if (cb) cb({ ok: false, reason: "offline_no_channel" });
+      return false;
+    }
+    if (canQueue && !wsReady) {
       if (!Array.isArray(tac._pendingLiveQueue)) tac._pendingLiveQueue = [];
       if (pkt.kind === "emergency_sos") {
         tac._pendingLiveQueue = tac._pendingLiveQueue.filter(function (q) { return q.kind !== "emergency_sos"; });
       }
       tac._pendingLiveQueue.push(pkt);
-      if (tac._pendingLiveQueue.length > 16) tac._pendingLiveQueue.shift();
-      if (!hasChan) return true;
+      if (tac._pendingLiveQueue.length > 48) tac._pendingLiveQueue.shift();
+      if (!hasChan) {
+        if (cb) cb({ ok: false, queued: true, viaWs: false, viaBc: false });
+        return true;
+      }
     }
     const dispatchEncoded = function (encoded) {
-      if (!tac.roomCode || !encoded) return;
-      if (tac.bc) tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encoded });
-      if (tac.ws && tac.ws.readyState === 1) {
-        const topic = getTopicPrefix() + "/turno/" + roomTopicHash(tac.roomCode);
-        const body = [...mqttEncodeStr(topic), ...new TextEncoder().encode(encoded)];
-        tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
+      if (!tac.roomCode || !encoded) {
+        if (cb) cb({ ok: false, reason: "empty_or_left_room" });
+        return;
       }
+      let viaBc = false;
+      let viaWs = false;
+      try {
+        if (tac.bc) {
+          tac.bc.postMessage({ room: tac.roomCode.toUpperCase(), data: encoded });
+          viaBc = true;
+        }
+      } catch (errBc) {
+        if (typeof console !== "undefined" && console.warn) console.warn("[AZIMUTE] bc.postMessage falhou:", errBc);
+      }
+      try {
+        if (tac.ws && tac.ws.readyState === 1) {
+          const topic = getTopicPrefix() + "/turno/" + roomTopicHash(tac.roomCode);
+          tac.ws.send(buildMqttPublishFrame(topic, encoded));
+          viaWs = true;
+        }
+      } catch (errWs) {
+        if (typeof console !== "undefined" && console.warn) console.warn("[AZIMUTE] ws.send falhou:", errWs);
+      }
+      if (cb) cb({ ok: Boolean(viaWs || viaBc), queued: Boolean(canQueue && !viaWs), viaWs: viaWs, viaBc: viaBc });
     };
     const secretKey = getRoomSecretKey();
     if (window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
-      window.AzCrypto.encryptJson(pkt, secretKey).then(dispatchEncoded).catch(function () {});
+      window.AzCrypto.encryptJson(pkt, secretKey)
+        .then(dispatchEncoded)
+        .catch(function (errEnc) {
+          if (typeof console !== "undefined" && console.warn) console.warn("[AZIMUTE] encryptJson falhou:", errEnc);
+          if (cb) cb({ ok: false, reason: "encrypt_error", error: String(errEnc && errEnc.message || errEnc) });
+        });
       return true;
     }
+    if (cb) cb({ ok: false, reason: "crypto_unavailable" });
     return false;
+  }
+
+  function broadcastPacketAsync(pkt) {
+    return new Promise(function (resolve) {
+      let settled = false;
+      const done = function (res) {
+        if (settled) return;
+        settled = true;
+        resolve(res || { ok: false });
+      };
+      const initiated = broadcastPacket(pkt, { onDispatch: done });
+      if (!initiated) done({ ok: false, reason: "not_initiated" });
+      setTimeout(function () { done({ ok: false, reason: "timeout" }); }, 6000);
+    });
   }
 
   async function handleIncomingPacket(pkt) {
@@ -7233,10 +7493,11 @@
       removeGhostForUid(pkt.uid);
       const prev = tac.teammates[pkt.uid];
       let heading = prev ? prev.heading : 0;
-      let staticSince = prev ? prev.staticSince : Date.now();
+      let staticSince = prev ? (prev.staticSince || Date.now()) : Date.now();
+      let movedNow = false;
       if (prev) {
         const d = calcDistAndBearing(prev.lat, prev.lng, pkt.lat, pkt.lng);
-        if (d.dist > 2) { heading = d.bearing; staticSince = Date.now(); }
+        if (d.dist > 2) { heading = d.bearing; staticSince = Date.now(); movedNow = true; }
       }
       tac.teammates[pkt.uid] = {
         uid: pkt.uid,
@@ -7244,11 +7505,14 @@
         colorId: pkt.colorId || "ciano",
         lat: pkt.lat,
         lng: pkt.lng,
+        accuracyM: typeof pkt.accuracyM === "number" ? pkt.accuracyM : (prev ? prev.accuracyM : null),
+        coordSource: pkt.coordSource || (prev ? prev.coordSource : ""),
         heading: heading,
         status: pkt.emergency ? "PRIORIDADE SOCORRO" : (pkt.status || (prev && prev.status) || "EM PATRULHA"),
         emergency: typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency),
         emergencyTs: pkt.emergency ? Date.now() : (prev ? prev.emergencyTs : 0),
         unitBpmCia: pkt.unitBpmCia || pkt.bpmCia || (prev ? prev.unitBpmCia : ""),
+        phone: pkt.phone || (pkt.medicalSummary && pkt.medicalSummary.phone) || (prev ? prev.phone : ""),
         deviceRole: pkt.deviceRole || (prev ? prev.deviceRole : ""),
         shareMedicalMode: pkt.shareMedicalMode || (prev ? prev.shareMedicalMode : "guarnicao"),
         medicalSummary: pkt.medicalSummary || (prev ? prev.medicalSummary : null),
@@ -7260,6 +7524,10 @@
         suburb: pkt.suburb || (prev ? prev.suburb : ""),
         staticSince: staticSince,
         batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (prev ? prev.batteryPct : null),
+        offline: false,
+        enlaceFailed: false,
+        autoEnlaceStatusText: movedNow ? "" : ((prev && prev.autoEnlaceStatusText && prev.autoEnlaceStatusText.indexOf("SEM RESPOSTA") === -1) ? prev.autoEnlaceStatusText : ""),
+        _lastAutoEnlaceAt: movedNow ? 0 : (prev ? (prev._lastAutoEnlaceAt || 0) : 0),
         ts: Date.now(),
         markers: prev ? prev.markers : []
       };
@@ -7268,6 +7536,7 @@
           uid: pkt.uid,
           indicativo: pkt.qra,
           unitBpmCia: tac.teammates[pkt.uid].unitBpmCia,
+          phone: tac.teammates[pkt.uid].phone,
           deviceRole: tac.teammates[pkt.uid].deviceRole,
           shareMedicalMode: tac.teammates[pkt.uid].shareMedicalMode,
           authorizedGuarnicao: Boolean(tac.roomCode),
@@ -7354,6 +7623,7 @@
       }
       renderGrgGridOnMaps(pkt.cfg || null);
     } else if (pkt.kind === "enlace_ping" && pkt.pingId) {
+      if (pkt.targetUid && pkt.targetUid !== tac.myId) return;
       const audioReady = Boolean(tac.audioCtx && tac.audioCtx.state === "running") && !tac.audioMuted;
       broadcastPacket({
         kind: "enlace_ack",
@@ -7363,17 +7633,37 @@
         batteryPct: tac.myBatteryPct,
         audioReady: audioReady
       });
-    } else if (pkt.kind === "enlace_ack" && tac.enlaceActivePing && pkt.pingId === tac.enlaceActivePing.pingId) {
-      const latMs = Math.max(1, Date.now() - tac.enlaceActivePing.sentAt);
-      tac.enlaceActivePing.acks[pkt.uid] = {
-        uid: pkt.uid,
-        qra: pkt.qra || "ALIADO",
-        colorId: pkt.colorId || (tac.teammates[pkt.uid] && tac.teammates[pkt.uid].colorId) || "ciano",
-        latencyMs: latMs,
-        batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (tac.teammates[pkt.uid] ? tac.teammates[pkt.uid].batteryPct : null),
-        audioReady: Boolean(pkt.audioReady)
-      };
-      if (typeof renderEnlaceResultsList === "function") renderEnlaceResultsList();
+    } else if (pkt.kind === "enlace_ack") {
+      const autoPending = tac._autoEnlacePending && pkt.pingId ? tac._autoEnlacePending[pkt.pingId] : null;
+      const isManualMatch = Boolean(tac.enlaceActivePing && pkt.pingId === tac.enlaceActivePing.pingId);
+      if (autoPending) {
+        clearTimeout(autoPending.timer);
+        delete tac._autoEnlacePending[pkt.pingId];
+      }
+      const refSentAt = autoPending ? autoPending.sentAt : (isManualMatch ? tac.enlaceActivePing.sentAt : Date.now());
+      const latMs = Math.max(1, Date.now() - refSentAt);
+      const targetMate = tac.teammates[pkt.uid];
+      if (targetMate) {
+        targetMate.ts = Date.now();
+        targetMate.offline = false;
+        targetMate.enlaceFailed = false;
+        targetMate.lastEnlaceLatencyMs = latMs;
+        targetMate.autoEnlaceStatusText = `ENLACE CONFIRMADO (${latMs}ms)`;
+        tac.maps.forEach(function (m) { renderMateOnMap(targetMate, m); });
+        renderOnlineMembersList();
+        if (tac.selectedMateUid === pkt.uid) renderMateInspectorContent();
+      }
+      if (isManualMatch) {
+        tac.enlaceActivePing.acks[pkt.uid] = {
+          uid: pkt.uid,
+          qra: pkt.qra || "ALIADO",
+          colorId: pkt.colorId || (targetMate && targetMate.colorId) || "ciano",
+          latencyMs: latMs,
+          batteryPct: typeof pkt.batteryPct === "number" ? pkt.batteryPct : (targetMate ? targetMate.batteryPct : null),
+          audioReady: Boolean(pkt.audioReady)
+        };
+        if (typeof renderEnlaceResultsList === "function") renderEnlaceResultsList();
+      }
     } else if (pkt.kind === "pinned_poll_start" && pkt.poll) {
       clearTimeout(tac._pinnedAutoCloseTimer);
       tac.activePinnedPoll = Object.assign({}, pkt.poll, { votes: pkt.poll.votes || {} });
@@ -7461,6 +7751,7 @@
       }
       if (typeof pkt.batteryPct === "number") mRec.batteryPct = pkt.batteryPct;
       if (pkt.unitBpmCia || pkt.bpmCia) mRec.unitBpmCia = pkt.unitBpmCia || pkt.bpmCia;
+      if (pkt.phone) mRec.phone = pkt.phone;
       if (pkt.qth) mRec.qth = pkt.qth;
       if (pkt.sentidoVia) mRec.sentidoVia = pkt.sentidoVia;
       if (pkt.proxBairro) mRec.proxBairro = pkt.proxBairro;
@@ -7468,6 +7759,8 @@
       if (typeof pkt.moving === "boolean") mRec.moving = pkt.moving;
       if (pkt.suburb) mRec.suburb = pkt.suburb;
       if (pkt.medicalSummary) mRec.medicalSummary = pkt.medicalSummary;
+      mRec.offline = false;
+      mRec.enlaceFailed = false;
       if (!tac.matePassivePegadas[pkt.uid]) {
         tac.matePassivePegadas[pkt.uid] = { qra: mRec.qra, colorId: "vermelho", points: [] };
       } else if (mRec.emergency) {
@@ -7497,6 +7790,7 @@
           uid: pkt.uid,
           indicativo: mRec.qra,
           unitBpmCia: mRec.unitBpmCia || "",
+          phone: mRec.phone || "",
           shareMedicalMode: "guarnicao",
           authorizedGuarnicao: true,
           emergency: mRec.emergency,
@@ -7635,9 +7929,14 @@
         }
       }
     } else if (pkt.kind === "msg" && pkt.text) {
+      if (!pkt._isSyncReplay) {
+        vibratePattern([180, 80, 180]);
+        showToast(`[${pkt.qra}]: ${pkt.text}`, 4200);
+        speakReceivedTacticalText(`${pkt.qra}: ${pkt.text}`);
+      }
+    } else if (pkt.kind === "photo_msg" && pkt.dataUrl) {
       vibratePattern([180, 80, 180]);
-      showToast(`[${pkt.qra}]: ${pkt.text}`, 4200);
-      speakReceivedTacticalText(`${pkt.qra}: ${pkt.text}`);
+      showToast(`Foto recebida de ${pkt.qra || "ALIADO"}`, 4200);
     } else if (pkt.kind === "leave") {
       const mate = tac.teammates[pkt.uid];
       if (mate) {
@@ -7648,6 +7947,12 @@
           const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
           upsertTacticalPin({ id: "ghost_" + mate.uid, type: "ghost", isGhost: true, lastSeenStr: nowStr, label: `[OFF] ${mate.qra}`, rawTitle: mate.qra, colorHex: "#9CA3AF", lng: mate.lng, lat: mate.lat }, true);
         }
+      }
+    }
+    if (_incomingPacketListeners.size > 0) {
+      const fns = Array.from(_incomingPacketListeners);
+      for (let i = 0; i < fns.length; i++) {
+        try { await fns[i](pkt); } catch (_) {}
       }
     }
   }
@@ -7927,7 +8232,12 @@
       broadcastPacket({ kind: "run" });
     }
     tac.prevPos = { lat: lat, lng: lng, ts: now };
-    tac.myPos = { lat: lat, lng: lng };
+    tac.myPos = {
+      lat: lat,
+      lng: lng,
+      accuracy: typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
+      coordSource: pos.coords.source || ""
+    };
     window.azimuteCurrentGps = {
       seq: pos.coords.seq,
       lat: lat,
@@ -7980,36 +8290,7 @@
       ? window.azRefreshMovementReferenceUi()
       : (window.azLatestMovementRef || null);
     if (tac.roomCode) {
-      let idPayload = {};
-      if (window.AzOperatorAccount && typeof window.AzOperatorAccount.getProfile === "function") {
-        const prof = window.AzOperatorAccount.getProfile();
-        const role = window.AzOperatorAccount.getDeviceRole ? window.AzOperatorAccount.getDeviceRole() : "colete";
-        const isEm = Boolean(tac.emergencyActive);
-        const allowMed = (prof.shareMedicalMode !== "emergencia_only") || isEm;
-        idPayload = {
-          unitBpmCia: prof.unitBpmCia || "",
-          deviceRole: role,
-          shareMedicalMode: prof.shareMedicalMode || "guarnicao",
-          medicalSummary: allowMed ? {
-            bloodType: prof.bloodType || "NI",
-            allergies: prof.allergies || "",
-            medicalConditions: prof.medicalConditions || ""
-          } : null
-        };
-      }
-      broadcastPacket(Object.assign({
-        kind: "pos",
-        lat: lat,
-        lng: lng,
-        colorId: tac.myColorId,
-        batteryPct: tac.myBatteryPct,
-        status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : myEffStatus,
-        emergency: Boolean(tac.emergencyActive),
-        sentidoVia: (mRefLive && mRefLive.sentidoVia) || "",
-        proxBairro: (mRefLive && mRefLive.proxBairro) || "",
-        moveHeadingDeg: (mRefLive && typeof mRefLive.bearingDeg === "number") ? mRefLive.bearingDeg : null,
-        moving: Boolean(mRefLive && mRefLive.moving)
-      }, idPayload));
+      broadcastPacket(buildMyPosTelemetryPacket(lat, lng, myEffStatus, mRefLive));
     }
   }
 
@@ -9974,11 +10255,24 @@
   window.toggleAzGeoQuickScroll = function () {
     const icon = document.getElementById("azGeoQuickScrollIcon");
     const lbl = document.getElementById("azGeoQuickScrollLbl");
-    if (!azGeoScrolledDown && (window.scrollY || 0) <= 60) {
+    const curY = window.scrollY || window.pageYOffset || 0;
+    if (curY <= 60) {
       const target = document.getElementById("azOpenLockQthDialogBtn") || document.getElementById("azimuteLiveGpsHud") || document.getElementById("localWeatherSummaryCard");
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+      const rect = target ? target.getBoundingClientRect() : null;
+      const destY = Math.max(240, rect ? Math.round(curY + rect.top - (window.innerHeight * 0.4)) : 320);
+      if (target && typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        window.scrollTo({ top: destY, behavior: "smooth" });
+      }
       azGeoScrolledDown = true;
       document.body.classList.add("az-gps-scrolled-down");
+      setTimeout(function () {
+        if (azGeoScrolledDown && isMapTabVisible() && (window.scrollY || window.pageYOffset || 0) < 90) {
+          window.scrollTo(0, destY);
+        }
+        syncGeoScrollUi();
+      }, 220);
       if (icon) icon.setAttribute("data-lucide", "chevrons-up");
       if (lbl) lbl.textContent = "Subir";
     } else {
@@ -10165,6 +10459,15 @@
     getColorHex: getColorHex,
     getActiveMap: getActiveMap,
     broadcastPacket: broadcastPacket,
+    broadcastPacketAsync: broadcastPacketAsync,
+    onIncomingPacket: onIncomingPacket,
+    formatMateProximity: formatMateProximity,
+    formatElapsedDurationPt: formatElapsedDurationPt,
+    isLocalNetworkOffline: isLocalNetworkOffline,
+    getSignalVisuals: getSignalVisuals,
+    triggerAutoEnlaceCheckForMate: triggerAutoEnlaceCheckForMate,
+    runAutoStaticEnlaceSweep: runAutoStaticEnlaceSweep,
+    renderMateInspectorContent: renderMateInspectorContent,
     upsertTacticalPin: upsertTacticalPin,
     deletePinById: deletePinById,
     renderBreadcrumbRoute: renderBreadcrumbRoute,
@@ -10258,9 +10561,31 @@
     syncStealthUi: function () { if (typeof window._azSyncStealthUi === 'function') window._azSyncStealthUi(); }
   });
 
-
+  function syncLocalNetworkOfflineState() {
+    const st = document.getElementById("azLiveNetStatus");
+    if (isLocalNetworkOffline()) {
+      if (st) {
+        st.textContent = "SEM REDE (MODO AVIÃO / OFFLINE)";
+        st.style.color = "#EF4444";
+      }
+      if (tac.maps && tac.teammates) {
+        Object.values(tac.teammates).forEach(function (m) {
+          if (m) tac.maps.forEach(function (mp) { renderMateOnMap(m, mp); });
+        });
+      }
+      renderOnlineMembersList();
+      renderMateInspectorContent();
+      if (typeof syncSinglePttMode === "function") syncSinglePttMode();
+    } else if (tac.roomCode) {
+      if (!tac.ws || tac.ws.readyState !== 1) connectLiveRoom();
+      else setTimeout(runSilentHeartbeatEcho, 250);
+    }
+  }
+  window.addEventListener("offline", syncLocalNetworkOfflineState);
+  window.addEventListener("online", syncLocalNetworkOfflineState);
   setInterval(function () {
     if (document.hidden) return;
     readLocalBattery();
-  }, 15000);
+    runAutoStaticEnlaceSweep();
+  }, 10000);
 })();

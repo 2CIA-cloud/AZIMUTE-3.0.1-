@@ -285,13 +285,24 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 select,
 textarea {
     background-color: #161616 !important;
+    color: #F2F0EA !important;
+    font-family: var(--az-font-mono) !important;
     opacity: 1 !important;
 }
 
-/* Textos de alerta e diagnostico solidos sem sky/indigo/teal fora de estadios */
-section:not(#view-estadios) [class*="border-sky-"] { border-color: #C5A869 !important; }
-section:not(#view-estadios) [class*="text-sky-"] { color: #C5A869 !important; }
-section:not(#view-estadios) [class*="bg-sky-"] { background-color: #161616 !important; }
+/* Textos de alerta e diagnostico solidos sem sky/indigo/purple/blue/cyan fora de estadios */
+section:not(#view-estadios) [class*="border-sky-"],
+section:not(#view-estadios) [class*="border-indigo-"],
+section:not(#view-estadios) [class*="border-purple-"],
+section:not(#view-estadios) [class*="border-blue-"] { border-color: #C5A869 !important; }
+section:not(#view-estadios) [class*="text-sky-"],
+section:not(#view-estadios) [class*="text-indigo-"],
+section:not(#view-estadios) [class*="text-purple-"],
+section:not(#view-estadios) [class*="text-blue-"] { color: #C5A869 !important; }
+section:not(#view-estadios) [class*="bg-sky-"],
+section:not(#view-estadios) [class*="bg-indigo-"],
+section:not(#view-estadios) [class*="bg-purple-"],
+section:not(#view-estadios) [class*="bg-blue-"] { background-color: #161616 !important; }
 
 /* FOUC guard */
 html.az-fouc-pending body { opacity: 0; }

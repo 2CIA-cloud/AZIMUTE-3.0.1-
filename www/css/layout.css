@@ -358,27 +358,129 @@
         }
         #azDiscreteBackBtn {
             position: fixed;
-            left: 12px;
-            bottom: calc(var(--az-bnav-h, 58px) + 10px);
-            z-index: 44;
-            min-height: 36px;
-            padding: 0 10px;
+            right: 12px;
+            left: auto;
+            bottom: calc(var(--az-bnav-h, 58px) + 26px);
+            z-index: 46;
+            min-height: 40px;
+            min-width: 44px;
+            padding: 0 12px;
             border-radius: 999px;
             background: #161616;
-            border: 1px solid rgba(197, 168, 105, 0.7);
+            border: 1px solid #C5A869;
             color: #C5A869;
+            font-family: var(--az-font-mono);
             font-size: 11px;
             font-weight: 800;
+            text-transform: uppercase;
             display: none;
             align-items: center;
-            gap: 4px;
+            gap: 5px;
             cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
         }
         #azDiscreteBackBtn.is-visible {
             display: inline-flex;
         }
         body.az-footer-collapsed #azDiscreteBackBtn {
-            bottom: 12px;
+            bottom: 38px;
+        }
+        body.mode-web #azDiscreteBackBtn {
+            bottom: 18px;
+            right: 18px;
+        }
+        /* Rolagem garantida na tela NOMAD (#view-nexo e feed de conversa) sem travamento de overscroll */
+        main#mainContainer > section#view-nexo {
+            overflow-y: visible !important;
+            touch-action: pan-y !important;
+        }
+        #nexoCentralChatFeed {
+            min-height: 210px !important;
+            max-height: clamp(240px, 52dvh, 520px) !important;
+            overflow-y: auto !important;
+            overscroll-behavior-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            touch-action: pan-y !important;
+        }
+        /* Icone e selos de notificacao de mensagens nao lidas */
+        #azTopNotifBadge,
+        #azBnavMapNotifBadge {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #EF4444;
+            color: #FFFFFF;
+            border: 1px solid #010101;
+            font-family: var(--az-font-mono);
+            font-size: 9.5px;
+            font-weight: 900;
+            line-height: 15px;
+            text-align: center;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        #azTopNotifBadge.is-visible,
+        #azBnavMapNotifBadge.is-visible {
+            display: inline-flex !important;
+        }
+        #azTopNotifBtn.has-unread {
+            border-color: #EF4444 !important;
+            color: #FCA5A5 !important;
+        }
+        #azFloatingNotifPill {
+            position: fixed;
+            top: calc(max(10px, env(safe-area-inset-top, 0px)) + 4px);
+            right: 12px;
+            z-index: 100056;
+            min-height: 36px;
+            min-width: 44px;
+            padding: 0 11px;
+            border-radius: 999px;
+            background: #161616;
+            border: 1.5px solid #EF4444;
+            color: #F2F0EA;
+            font-family: var(--az-font-mono);
+            font-size: 10.5px;
+            font-weight: 900;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
+        }
+        #azFloatingNotifPill.is-visible {
+            display: inline-flex !important;
+        }
+        #azFloatingNotifPill svg {
+            color: #EF4444;
+            flex-shrink: 0;
+        }
+        @media (max-width: 639px) {
+            #mainTopHeader h1 {
+                font-size: 0.78rem !important;
+                letter-spacing: 0.05em !important;
+            }
+            #mainTopHeader button[onclick*="showView('home')"] > span {
+                width: 24px !important;
+                height: 24px !important;
+            }
+            #mainTopHeader #statusBarBtnRede {
+                flex: 1 1 0% !important;
+                min-width: 44px !important;
+                padding-left: 6px !important;
+                padding-right: 6px !important;
+                font-size: 10.5px !important;
+            }
+            #mainTopHeader #fullscreenDateTimeBadge {
+                padding-left: 6px !important;
+                padding-right: 6px !important;
+                font-size: 10px !important;
+            }
         }
         #mobileBottomNav button {
             background: var(--az-surface-card, #0E0E11) !important;

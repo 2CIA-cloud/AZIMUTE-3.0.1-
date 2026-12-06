@@ -2474,7 +2474,12 @@
       }
     }
     const feed = doc.getElementById("nexoCentralChatFeed");
-    if (feed) feed.scrollTop = feed.scrollHeight;
+    if (feed) {
+      const distFromBottom = (feed.scrollHeight || 0) - (feed.scrollTop || 0) - (feed.clientHeight || 0);
+      if (distFromBottom < 90) {
+        feed.scrollTop = feed.scrollHeight;
+      }
+    }
   }
 
   async function submitUserPrompt(text, opts) {

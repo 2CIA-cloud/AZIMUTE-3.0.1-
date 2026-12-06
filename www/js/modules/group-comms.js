@@ -248,9 +248,9 @@ carregarUnidades1RPM();
   const getColorHex = Az.getColorHex;
   const getActiveMap = Az.getActiveMap;
   const broadcastPacket = Az.broadcastPacket;
+  const broadcastPacketAsync = Az.broadcastPacketAsync || (function (pkt) { return Promise.resolve({ ok: Boolean(broadcastPacket && broadcastPacket(pkt)) }); });
   const updateHud = Az.updateHud;
   const syncSinglePttMode = Az.syncSinglePttMode;
-  let handleIncomingPacket = Az.handleIncomingPacket;
   const playTone = Az.playTone;
   const unlockAudioOutput = Az.unlockAudioOutput;
   const startSelectedPtt = Az.startSelectedPtt;
@@ -265,6 +265,7 @@ carregarUnidades1RPM();
   const calcDistAndBearing = Az.calcDistAndBearing;
   const connectLiveRoom = Az.connectLiveRoom;
   const formatDistance = Az.formatDistance;
+  const formatMateProximity = Az.formatMateProximity;
   const getEffectiveMyStatus = Az.getEffectiveMyStatus;
   const getRoomOnlineCount = Az.getRoomOnlineCount;
   const isLocalOnlineInRoom = Az.isLocalOnlineInRoom;
@@ -278,8 +279,305 @@ carregarUnidades1RPM();
   const syncPenDockUi = Az.syncPenDockUi;
   const TEAM_PALETTE = Az.TEAM_PALETTE;
 
-  // ================= MENU DE GRUPO ESTILO WHATSAPP =================
+  // ================= MENU DE GRUPO ESTILO WHATSAPP + NOTIFICACOES + TICKS =================
   const waChatHistory = [];
+  const seenMsgIds = new Set();
+  const incomingPhotoChunks = Object.create(null);
+  const unreadGroupMsgs = [];
+  let loadedRoomKey = "";
+
+  const STATUS_RANK = {
+    failed: 0,
+    sending: 1,
+    queued: 2,
+    sent: 3,
+    delivered: 4,
+    read: 5
+  };
+
+  function makeMsgId() {
+    return String(tac.myId || "op") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+  }
+
+  function escapeChatHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function isWaModalVisible() {
+    const modal = document.getElementById("azWhatsappGroupModal");
+    return Boolean(modal && (modal.style.display === "flex" || modal.classList.contains("is-open")));
+  }
+
+  function renderWaStatusTicksSvg(status) {
+    const st = String(status || "sent");
+    if (st === "failed") {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" title="Falha no envio" aria-label="Falha no envio"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+    }
+    if (st === "sending" || st === "queued") {
+      const col = st === "queued" ? "#F59E0B" : "#9E9A8F";
+      const ttl = st === "queued" ? "Na fila (aguardando conexao na sala)" : "Enviando...";
+      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" title="${ttl}" aria-label="${ttl}"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
+    }
+    if (st === "sent") {
+      return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9E9A8F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" title="Enviado (1 tick)" aria-label="Enviado"><polyline points="4 13 9 18 20 6"/></svg>';
+    }
+    const isRead = st === "read";
+    const strokeCol = isRead ? "#4ADE80" : "#B0ACA1";
+    const ttl = isRead ? "Visualizado no grupo (2 ticks)" : "Entregue no aparelho da equipe (2 ticks)";
+    return `<svg width="17" height="15" viewBox="0 0 24 24" fill="none" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" title="${ttl}" aria-label="${ttl}"><polyline points="2 13 7 18 16 7"/><polyline points="8.5 13 13 18 22 7"/></svg>`;
+  }
+
+  function statusLabelShort(status) {
+    if (status === "sending") return "Enviando...";
+    if (status === "queued") return "Na fila";
+    if (status === "failed") return "Falhou";
+    if (status === "sent") return "Enviado";
+    if (status === "delivered") return "Entregue";
+    if (status === "read") return "Lido";
+    return "";
+  }
+
+  function chatStorageKey(room) {
+    const clean = String(room || tac.roomCode || "").trim().toUpperCase();
+    return clean ? ("az_wa_chat_hist_v1_" + clean) : "";
+  }
+
+  function saveWaHistoryToStorage() {
+    const k = chatStorageKey();
+    if (!k || typeof localStorage === "undefined") return;
+    try {
+      const compact = waChatHistory.slice(-50).map(function (m) {
+        return {
+          msgId: m.msgId,
+          uid: m.uid,
+          qra: m.qra,
+          colorId: m.colorId,
+          text: m.text || "",
+          dataUrl: (m.dataUrl && m.dataUrl.length <= 45000) ? m.dataUrl : "",
+          lat: typeof m.lat === "number" ? m.lat : null,
+          lng: typeof m.lng === "number" ? m.lng : null,
+          ts: m.ts || Date.now(),
+          status: m.status || "sent"
+        };
+      });
+      localStorage.setItem(k, JSON.stringify(compact));
+    } catch (_) {
+      try {
+        const textOnly = waChatHistory.slice(-30).map(function (m) {
+          return { msgId: m.msgId, uid: m.uid, qra: m.qra, colorId: m.colorId, text: m.text || (m.dataUrl ? "[Foto]" : ""), ts: m.ts || Date.now(), status: m.status || "sent" };
+        });
+        localStorage.setItem(k, JSON.stringify(textOnly));
+      } catch (_) {}
+    }
+  }
+
+  function loadWaHistoryForRoom(room) {
+    const norm = String(room || tac.roomCode || "").trim().toUpperCase();
+    if (!norm || loadedRoomKey === norm) return;
+    loadedRoomKey = norm;
+    waChatHistory.length = 0;
+    seenMsgIds.clear();
+    const box = document.getElementById("azWaChatMessages");
+    if (box) {
+      box.innerHTML = '<div style="text-align:center;font-size:11.5px;color:#D1D5DB;background:#161616;border:1px solid #28271F;padding:8px 12px;border-radius:10px;align-self:center;">Entre na sala com seu Nome e cor exclusiva para trocar mensagens, fotos, coordenadas e audio PTT com a equipe.</div>';
+    }
+    try {
+      const raw = localStorage.getItem(chatStorageKey(norm));
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        arr.forEach(function (it) {
+          if (it && (it.text || it.dataUrl)) {
+            appendWaChatMessage(it, { skipPersist: true });
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  function openChatPhotoLightbox(dataUrl, caption, senderQra) {
+    if (!dataUrl || typeof document === "undefined") return;
+    let ov = document.getElementById("azChatPhotoLightbox");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "azChatPhotoLightbox";
+      ov.style.cssText = "display:none;position:fixed;inset:0;z-index:100085;background:rgba(1,1,1,0.94);flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:10px;";
+      ov.innerHTML =
+        '<div style="width:100%;max-width:640px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#161616;border:1px solid #C5A869;border-radius:10px;padding:8px 12px;">' +
+          '<span id="azChatLightboxTitle" style="font-size:11px;font-weight:900;color:#C5A869;font-family:var(--az-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">FOTO DO GRUPO</span>' +
+          '<button type="button" id="azChatLightboxCloseBtn" class="az-atak-tool-btn" style="min-height:40px;padding:0 12px;">FECHAR</button>' +
+        '</div>' +
+        '<img id="azChatLightboxImg" alt="Foto ampliada" style="max-width:100%;max-height:76dvh;border-radius:10px;border:1.5px solid #C5A869;object-fit:contain;background:#0D0D0D;">' +
+        '<div id="azChatLightboxCap" style="max-width:640px;font-size:11.5px;color:#F2F0EA;font-family:var(--az-font-mono);text-align:center;"></div>';
+      document.body.appendChild(ov);
+      ov.querySelector("#azChatLightboxCloseBtn").addEventListener("click", function () { ov.style.display = "none"; });
+      ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.style.display = "none"; });
+    }
+    const titleEl = ov.querySelector("#azChatLightboxTitle");
+    const imgEl = ov.querySelector("#azChatLightboxImg");
+    const capEl = ov.querySelector("#azChatLightboxCap");
+    if (titleEl) titleEl.textContent = "FOTO • " + String(senderQra || "GRUPO").toUpperCase();
+    if (imgEl) imgEl.src = dataUrl;
+    if (capEl) capEl.textContent = caption || "";
+    ov.style.display = "flex";
+  }
+
+  function updateNotificationBadgesUi() {
+    const cnt = unreadGroupMsgs.length;
+    const labelCnt = cnt > 99 ? "99+" : String(cnt);
+    const topBtn = document.getElementById("azTopNotifBtn");
+    const topBadge = document.getElementById("azTopNotifBadge");
+    if (topBtn) topBtn.classList.toggle("has-unread", cnt > 0);
+    if (topBadge) {
+      topBadge.textContent = labelCnt;
+      topBadge.classList.toggle("hidden", cnt <= 0);
+      topBadge.classList.toggle("is-visible", cnt > 0);
+    }
+    const bnavBadge = document.getElementById("azBnavMapNotifBadge");
+    if (bnavBadge) {
+      bnavBadge.textContent = labelCnt;
+      bnavBadge.classList.toggle("hidden", cnt <= 0);
+      bnavBadge.classList.toggle("is-visible", cnt > 0);
+    }
+    const pill = document.getElementById("azFloatingNotifPill");
+    const pillTxt = document.getElementById("azFloatingNotifText");
+    if (pill && pillTxt) {
+      const showPill = cnt > 0 && !isWaModalVisible();
+      pill.classList.toggle("hidden", !showPill);
+      pill.classList.toggle("is-visible", showPill);
+      if (cnt > 0) {
+        const last = unreadGroupMsgs[unreadGroupMsgs.length - 1];
+        pillTxt.textContent = cnt === 1
+          ? (`${last.qra}: ${(last.text || "Foto").slice(0, 18)}`)
+          : (`${cnt} NOVAS MSGS`);
+      }
+    }
+    const topGroupBadge = document.getElementById("azTopGroupBadge");
+    if (topGroupBadge) {
+      const totalOnline = getRoomOnlineCount();
+      if (cnt > 0) {
+        topGroupBadge.textContent = (tac.roomCode ? `${tac.roomCode}` : "GRUPO") + ` • ${cnt} NOVA${cnt > 1 ? "S" : ""}`;
+      } else {
+        topGroupBadge.textContent = tac.roomCode ? `${tac.roomCode} (${totalOnline})` : "GRUPO";
+      }
+    }
+  }
+
+  function dispatchExternalAndLockscreenNotification(item) {
+    if (!item || !item.qra) return;
+    const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    const recentHist = waChatHistory
+      .filter(function (m) { return m && m.uid !== tac.myId; })
+      .slice(-6)
+      .map(function (m) {
+        return {
+          qra: m.qra || "OPERADOR",
+          text: m.text || (m.dataUrl ? "Foto recebida" : "Mensagem"),
+          ts: m.ts || Date.now()
+        };
+      });
+
+    if (capPlugin && typeof capPlugin.showGroupMessageNotification === "function") {
+      try {
+        capPlugin.showGroupMessageNotification({
+          qra: String(item.qra || "OPERADOR"),
+          room: String(tac.roomCode || "GRUPO"),
+          text: String(item.text || (item.dataUrl ? "Foto enviada no grupo" : "Nova mensagem")),
+          ts: Number(item.ts || Date.now()),
+          unreadCount: unreadGroupMsgs.length,
+          imageDataUrl: (item.dataUrl && item.dataUrl.length <= 90000) ? item.dataUrl : "",
+          historyJson: JSON.stringify(recentHist)
+        }).catch(function () {});
+      } catch (_) {}
+    }
+
+    if (typeof window.Notification === "function" && window.Notification.permission === "granted" && (document.hidden || !isWaModalVisible())) {
+      const title = `${tac.roomCode || "GRUPO AZIMUTE"} • ${unreadGroupMsgs.length > 1 ? (unreadGroupMsgs.length + " msgs") : item.qra}`;
+      const bodyText = recentHist.slice(-4).map(function (m) { return `${m.qra}: ${m.text}`; }).join("\n");
+      const nOpts = {
+        body: bodyText || `${item.qra}: ${item.text || "Foto"}`,
+        tag: "az-group-chat-" + String(tac.roomCode || "sala"),
+        renotify: true,
+        requireInteraction: false
+      };
+      if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === "function") {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && typeof reg.showNotification === "function") {
+            return reg.showNotification(title, nOpts);
+          }
+          const n = new window.Notification(title, nOpts);
+          n.onclick = function () { try { window.focus(); } catch (_) {} openWaGroupModalNow(); };
+        }).catch(function () {});
+      } else {
+        try {
+          const n = new window.Notification(title, nOpts);
+          n.onclick = function () { try { window.focus(); } catch (_) {} openWaGroupModalNow(); };
+        } catch (_) {}
+      }
+    }
+  }
+
+  function requestWebNotificationPermissionSafe() {
+    try {
+      if (typeof window.Notification === "function" && window.Notification.permission === "default" && (!navigator.webdriver)) {
+        window.Notification.requestPermission().catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  function sendReadReceiptsForUnread() {
+    if (!tac.roomCode || unreadGroupMsgs.length === 0) return;
+    const bySender = Object.create(null);
+    unreadGroupMsgs.forEach(function (u) {
+      if (!u || !u.msgId || !u.uid) return;
+      if (!bySender[u.uid]) bySender[u.uid] = [];
+      bySender[u.uid].push(u.msgId);
+    });
+    Object.keys(bySender).forEach(function (targetUid) {
+      broadcastPacket({
+        kind: "msg_read",
+        targetUid: targetUid,
+        msgIds: bySender[targetUid].slice(-30)
+      });
+    });
+  }
+
+  function markAllGroupMessagesRead() {
+    if (unreadGroupMsgs.length > 0) {
+      sendReadReceiptsForUnread();
+      unreadGroupMsgs.length = 0;
+    }
+    updateNotificationBadgesUi();
+    const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    if (capPlugin && typeof capPlugin.clearGroupMessageNotifications === "function") {
+      try { capPlugin.clearGroupMessageNotifications().catch(function () {}); } catch (_) {}
+    }
+  }
+
+  function updateWaMsgStatus(msgId, nextStatus) {
+    if (!msgId || !nextStatus) return false;
+    const nextRank = STATUS_RANK[nextStatus] ?? 0;
+    const rec = waChatHistory.find(function (m) { return m && m.msgId === msgId; });
+    if (rec) {
+      const curRank = STATUS_RANK[rec.status || "sending"] ?? 0;
+      if (nextRank < curRank) return false;
+      rec.status = nextStatus;
+      saveWaHistoryToStorage();
+    }
+    const tickWrap = document.querySelector(`[data-wa-ticks-for="${msgId}"]`);
+    if (tickWrap) {
+      tickWrap.innerHTML = renderWaStatusTicksSvg(nextStatus);
+    }
+    const lblWrap = document.querySelector(`[data-wa-statuslbl-for="${msgId}"]`);
+    if (lblWrap) {
+      lblWrap.textContent = statusLabelShort(nextStatus);
+    }
+    return true;
+  }
 
   function applyOperatorColorChoice(cid) {
     const usedColors = new Set(Object.values(tac.teammates).map(function (m) { return m.colorId; }));
@@ -340,36 +638,68 @@ carregarUnidades1RPM();
     renderAllTeamColorSwatches();
   }
 
-  function appendWaChatMessage(msgObj) {
-    waChatHistory.push(msgObj);
+  function appendWaChatMessage(msgObj, opts) {
+    if (!msgObj) return null;
+    const options = opts || {};
+    const msgId = String(msgObj.msgId || makeMsgId());
+    if (seenMsgIds.has(msgId)) return null;
+    seenMsgIds.add(msgId);
+
+    const normalized = {
+      msgId: msgId,
+      uid: msgObj.uid,
+      qra: msgObj.qra || "OPERADOR",
+      colorId: msgObj.colorId || "ciano",
+      text: msgObj.text || "",
+      dataUrl: msgObj.dataUrl || "",
+      lat: typeof msgObj.lat === "number" ? msgObj.lat : null,
+      lng: typeof msgObj.lng === "number" ? msgObj.lng : null,
+      ts: msgObj.ts || Date.now(),
+      status: msgObj.status || (msgObj.uid === tac.myId ? "sending" : "received")
+    };
+    waChatHistory.push(normalized);
     if (waChatHistory.length > 80) waChatHistory.shift();
+    if (!options.skipPersist) saveWaHistoryToStorage();
+
     const box = document.getElementById("azWaChatMessages");
-    if (!box) return;
+    if (!box) return normalized;
 
-    const isMine = msgObj.uid === tac.myId;
-    const hex = getColorHex(msgObj.colorId);
-    const timeStr = new Date(msgObj.ts || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const isMine = normalized.uid === tac.myId;
+    const hex = getColorHex(normalized.colorId);
+    const timeStr = new Date(normalized.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const bubble = document.createElement("div");
+    bubble.setAttribute("data-wa-msg-id", msgId);
     bubble.style.cssText = isMine
-      ? "align-self:flex-end;max-width:82%;background:#1C1A14;border:1px solid #C5A869;border-radius:12px 12px 2px 12px;padding:7px 10px;font-size:11.5px;"
-      : `align-self:flex-start;max-width:82%;background:#161616;border:1px solid ${hex};border-radius:12px 12px 12px 2px;padding:7px 10px;font-size:11.5px;`;
+      ? "align-self:flex-end;max-width:85%;background:#1C1A14;border:1px solid #C5A869;border-radius:12px 12px 2px 12px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);"
+      : `align-self:flex-start;max-width:85%;background:#161616;border:1px solid ${hex};border-radius:12px 12px 12px 2px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);`;
 
-    const coordLink = (typeof msgObj.lat === "number" && typeof msgObj.lng === "number")
-      ? `<button type="button" data-focus-lat="${msgObj.lat}" data-focus-lng="${msgObj.lng}" style="margin-top:4px;display:inline-block;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:2px 7px;font-size:9.5px;font-weight:800;cursor:pointer;">VER NO MAPA (${msgObj.lat.toFixed(4)}, ${msgObj.lng.toFixed(4)})</button>`
+    const coordLink = (typeof normalized.lat === "number" && typeof normalized.lng === "number")
+      ? `<button type="button" data-focus-lat="${normalized.lat}" data-focus-lng="${normalized.lng}" style="margin-top:5px;display:inline-block;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 8px;font-size:9.5px;font-weight:800;cursor:pointer;">VER NO MAPA (${normalized.lat.toFixed(4)}, ${normalized.lng.toFixed(4)})</button>`
       : "";
 
-    const photoHtml = msgObj.dataUrl
-      ? `<div style="margin-top:4px;"><img src="${msgObj.dataUrl}" alt="Foto" style="max-width:100%;max-height:185px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);display:block;object-fit:cover;" /></div>`
+    const photoHtml = normalized.dataUrl
+      ? `<div style="margin-top:5px;"><img data-wa-chat-photo="1" src="${normalized.dataUrl}" alt="Foto" style="max-width:100%;max-height:210px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);display:block;object-fit:cover;cursor:zoom-in;" /></div>`
+      : "";
+
+    const ticksMeta = isMine
+      ? `<span data-wa-statuslbl-for="${msgId}" style="font-size:8.5px;color:#9E9A8F;">${statusLabelShort(normalized.status)}</span><span data-wa-ticks-for="${msgId}" style="display:inline-flex;align-items:center;">${renderWaStatusTicksSvg(normalized.status)}</span>`
       : "";
 
     bubble.innerHTML =
-      `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:2px;">` +
-        `<strong style="font-size:10.5px;color:${isMine ? "#C5A869" : hex};">Nome: ${isMine ? (tac.myQra || "VOCÊ") : msgObj.qra}</strong>` +
-        `<span style="font-size:9.5px;color:#9E9A8F;font-family:monospace;">${timeStr}</span>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px;">` +
+        `<strong style="font-size:10.5px;color:${isMine ? "#C5A869" : hex};">${escapeChatHtml(isMine ? (tac.myQra || "VOCE") : normalized.qra)}</strong>` +
+        `<span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:#9E9A8F;font-family:var(--az-font-mono);"><span>${timeStr}</span>${ticksMeta}</span>` +
       `</div>` +
-      (msgObj.text ? `<div style="color:#F2F0EA;line-height:1.35;word-break:break-word;">${msgObj.text}</div>` : "") +
+      (normalized.text ? `<div style="color:#F2F0EA;line-height:1.38;word-break:break-word;">${escapeChatHtml(normalized.text)}</div>` : "") +
       photoHtml +
       coordLink;
+
+    const imgTap = bubble.querySelector("[data-wa-chat-photo]");
+    if (imgTap) {
+      imgTap.addEventListener("click", function () {
+        openChatPhotoLightbox(normalized.dataUrl, normalized.text, isMine ? (tac.myQra || "VOCE") : normalized.qra);
+      });
+    }
 
     const mapBtn = bubble.querySelector("[data-focus-lat]");
     if (mapBtn) {
@@ -385,6 +715,7 @@ carregarUnidades1RPM();
 
     box.appendChild(bubble);
     box.scrollTop = box.scrollHeight;
+    return normalized;
   }
 
   function syncWaGroupHeaderAndMembers() {
@@ -392,8 +723,7 @@ carregarUnidades1RPM();
       return m && !(tac.audioBlockedUids && tac.audioBlockedUids.has(m.uid));
     });
     const totalOnline = getRoomOnlineCount();
-    const topBadge = document.getElementById("azTopGroupBadge");
-    if (topBadge) topBadge.textContent = tac.roomCode ? `${tac.roomCode} (${totalOnline})` : "GRUPO";
+    updateNotificationBadgesUi();
 
     const waModal = document.getElementById("azWhatsappGroupModal");
     if (!waModal || (!waModal.classList.contains("is-open") && waModal.style.display !== "flex")) return;
@@ -412,8 +742,12 @@ carregarUnidades1RPM();
     }
     if (chips) {
       chips.innerHTML = mates.map(function (m) {
-        const dStr = tac.myPos ? " • " + formatDistance(calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng).dist) : "";
-        return `<button type="button" data-wa-mate="${m.uid}" style="background:#0D0D0D;border:1px solid ${getColorHex(m.colorId)};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${m.qra}${dStr}</button>`;
+        let dStr = "";
+        if (tac.myPos) {
+          const prox = typeof formatMateProximity === "function" ? formatMateProximity(m) : null;
+          dStr = prox ? (" • " + prox.compactDist) : (" • " + formatDistance(calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng).dist));
+        }
+        return `<button type="button" data-wa-mate="${m.uid}" style="background:#0D0D0D;border:1px solid ${getColorHex(m.colorId)};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${escapeChatHtml(m.qra)}${escapeChatHtml(dStr)}</button>`;
       }).join("");
       chips.querySelectorAll("[data-wa-mate]").forEach(function (b) {
         b.addEventListener("click", function () {
@@ -429,30 +763,230 @@ carregarUnidades1RPM();
     renderWaColorSwatches();
   }
 
-  const _origHandleIncoming = handleIncomingPacket;
-  handleIncomingPacket = async function (pkt) {
-    await _origHandleIncoming(pkt);
-    if (pkt && pkt.uid !== tac.myId) {
-      if (pkt.kind === "msg" && pkt.text) {
-        appendWaChatMessage({ uid: pkt.uid, qra: pkt.qra, colorId: pkt.colorId || "ciano", text: pkt.text, lat: pkt.lat, lng: pkt.lng, ts: pkt.ts });
-      } else if (pkt.kind === "photo_msg" && pkt.dataUrl) {
-        appendWaChatMessage({ uid: pkt.uid, qra: pkt.qra, colorId: pkt.colorId || "ciano", text: pkt.text || "Foto enviada", dataUrl: pkt.dataUrl, ts: pkt.ts });
-      }
-      syncWaGroupHeaderAndMembers();
-    }
-  };
+  function processCompletedIncomingChatItem(item, opts) {
+    const options = opts || {};
+    if (!item || !item.uid || item.uid === tac.myId) return;
+    const msgId = String(item.msgId || makeMsgId());
+    if (seenMsgIds.has(msgId)) return;
 
-  onClick("azWhatsappGroupOpenBtn", function () {
+    const rec = appendWaChatMessage({
+      msgId: msgId,
+      uid: item.uid,
+      qra: item.qra,
+      colorId: item.colorId || "ciano",
+      text: item.text || (item.dataUrl ? "Registro fotografico" : ""),
+      dataUrl: item.dataUrl || "",
+      lat: item.lat,
+      lng: item.lng,
+      ts: item.ts || Date.now(),
+      status: "received"
+    });
+    if (!rec) return;
+
+    if (tac.roomCode && !options.skipAck) {
+      broadcastPacket({ kind: "msg_ack", msgId: msgId, targetUid: item.uid });
+    }
+
+    const modalOpenAndVisible = isWaModalVisible() && !document.hidden;
+    if (modalOpenAndVisible) {
+      if (tac.roomCode && !options.skipAck) {
+        broadcastPacket({ kind: "msg_read", msgIds: [msgId], targetUid: item.uid });
+      }
+      updateNotificationBadgesUi();
+    } else {
+      unreadGroupMsgs.push(rec);
+      if (unreadGroupMsgs.length > 50) unreadGroupMsgs.shift();
+      updateNotificationBadgesUi();
+      if (!options.suppressOsNotify) {
+        dispatchExternalAndLockscreenNotification(rec);
+      }
+    }
+    syncWaGroupHeaderAndMembers();
+  }
+
+  function respondWithRecentChatHistory(requesterUid) {
+    if (!tac.roomCode || !waChatHistory.length) return;
+    const msgs = waChatHistory
+      .filter(function (m) { return m && (m.text || (m.dataUrl && m.dataUrl.length <= 16000)); })
+      .slice(-15)
+      .map(function (m) {
+        return {
+          msgId: m.msgId,
+          uid: m.uid,
+          qra: m.qra,
+          colorId: m.colorId || "ciano",
+          text: m.text || "",
+          dataUrl: (m.dataUrl && m.dataUrl.length <= 16000) ? m.dataUrl : "",
+          lat: m.lat,
+          lng: m.lng,
+          ts: m.ts || Date.now()
+        };
+      });
+    if (!msgs.length) return;
+    broadcastPacket({ kind: "chat_sync_res", targetUid: requesterUid || "", messages: msgs });
+  }
+
+  async function onIncomingGroupPacket(pkt) {
+    if (!pkt || pkt.uid === tac.myId) return;
+
+    if (pkt.kind === "msg_ack" && pkt.msgId && (!pkt.targetUid || pkt.targetUid === tac.myId)) {
+      updateWaMsgStatus(pkt.msgId, "delivered");
+      return;
+    }
+
+    if (pkt.kind === "msg_read" && (!pkt.targetUid || pkt.targetUid === tac.myId)) {
+      const ids = Array.isArray(pkt.msgIds) ? pkt.msgIds : (pkt.msgId ? [pkt.msgId] : []);
+      ids.forEach(function (id) { updateWaMsgStatus(id, "read"); });
+      return;
+    }
+
+    if (pkt.kind === "sync_hello") {
+      setTimeout(function () {
+        if (tac.roomCode) respondWithRecentChatHistory(pkt.uid);
+      }, 250 + Math.floor(Math.random() * 250));
+      return;
+    }
+
+    if (pkt.kind === "chat_sync_req") {
+      respondWithRecentChatHistory(pkt.uid);
+      return;
+    }
+
+    if (pkt.kind === "chat_sync_res" && Array.isArray(pkt.messages)) {
+      if (pkt.targetUid && pkt.targetUid !== tac.myId) return;
+      pkt.messages.forEach(function (m) {
+        if (m && m.uid && m.uid !== tac.myId && !seenMsgIds.has(m.msgId)) {
+          processCompletedIncomingChatItem(m, { skipAck: false, suppressOsNotify: true });
+        }
+      });
+      return;
+    }
+
+    if (pkt.kind === "msg" && pkt.text) {
+      processCompletedIncomingChatItem({
+        msgId: pkt.msgId,
+        uid: pkt.uid,
+        qra: pkt.qra,
+        colorId: pkt.colorId || "ciano",
+        text: pkt.text,
+        lat: pkt.lat,
+        lng: pkt.lng,
+        ts: pkt.ts
+      });
+      return;
+    }
+
+    if (pkt.kind === "photo_msg" && pkt.dataUrl) {
+      processCompletedIncomingChatItem({
+        msgId: pkt.msgId,
+        uid: pkt.uid,
+        qra: pkt.qra,
+        colorId: pkt.colorId || "ciano",
+        text: pkt.text || "Registro fotografico",
+        dataUrl: pkt.dataUrl,
+        lat: pkt.lat,
+        lng: pkt.lng,
+        ts: pkt.ts
+      });
+      return;
+    }
+
+    if (pkt.kind === "photo_chunk" && pkt.msgId && typeof pkt.idx === "number" && typeof pkt.total === "number" && pkt.data) {
+      const pid = String(pkt.msgId);
+      const total = Math.max(1, Math.min(40, Math.round(pkt.total)));
+      if (!incomingPhotoChunks[pid]) {
+        incomingPhotoChunks[pid] = {
+          uid: pkt.uid,
+          qra: pkt.qra || "OPERADOR",
+          colorId: pkt.colorId || "ciano",
+          text: pkt.text || "Registro fotografico",
+          lat: pkt.lat,
+          lng: pkt.lng,
+          ts: pkt.ts || Date.now(),
+          total: total,
+          parts: new Array(total),
+          received: 0,
+          timer: setTimeout(function () { delete incomingPhotoChunks[pid]; }, 45000)
+        };
+      }
+      const entry = incomingPhotoChunks[pid];
+      if (pkt.idx >= 0 && pkt.idx < entry.total && !entry.parts[pkt.idx]) {
+        entry.parts[pkt.idx] = String(pkt.data);
+        entry.received++;
+      }
+      if (entry.received >= entry.total) {
+        clearTimeout(entry.timer);
+        const fullDataUrl = entry.parts.join("");
+        delete incomingPhotoChunks[pid];
+        if (fullDataUrl && fullDataUrl.indexOf("data:image/") === 0) {
+          showToast(`Foto recebida de ${entry.qra}`, 4200);
+          processCompletedIncomingChatItem({
+            msgId: pid,
+            uid: entry.uid,
+            qra: entry.qra,
+            colorId: entry.colorId,
+            text: entry.text,
+            dataUrl: fullDataUrl,
+            lat: entry.lat,
+            lng: entry.lng,
+            ts: entry.ts
+          });
+        }
+      }
+      return;
+    }
+
+    if (pkt.kind === "pinned_poll_start" && pkt.poll && !isWaModalVisible()) {
+      unreadGroupMsgs.push({
+        msgId: pkt.poll.pollId || makeMsgId(),
+        uid: pkt.uid,
+        qra: pkt.poll.authorQra || pkt.qra || "EQUIPE",
+        text: "FIXADA: " + String(pkt.poll.question || "Enquete"),
+        ts: Date.now()
+      });
+      updateNotificationBadgesUi();
+      dispatchExternalAndLockscreenNotification(unreadGroupMsgs[unreadGroupMsgs.length - 1]);
+    }
+  }
+
+  if (typeof Az.onIncomingPacket === "function") {
+    Az.onIncomingPacket(onIncomingGroupPacket);
+  } else if (window.AzTac && typeof window.AzTac.onIncomingPacket === "function") {
+    window.AzTac.onIncomingPacket(onIncomingGroupPacket);
+  }
+
+  function openWaGroupModalNow() {
     const modal = document.getElementById("azWhatsappGroupModal");
     if (!modal) return;
-    document.getElementById("azWaQraInput").value = tac.myQra || "";
-    document.getElementById("azWaRoomInput").value = tac.roomCode || "";
-    syncWaGroupHeaderAndMembers();
+    if (tac.roomCode) loadWaHistoryForRoom(tac.roomCode);
+    const qraInp = document.getElementById("azWaQraInput");
+    const roomInp = document.getElementById("azWaRoomInput");
+    if (qraInp) qraInp.value = tac.myQra || "";
+    if (roomInp) roomInp.value = tac.roomCode || "";
     modal.classList.add("is-halfscreen");
     const toggleBtn = document.getElementById("azWaToggleFullBtn");
     if (toggleBtn) toggleBtn.textContent = "TELA CHEIA";
     modal.style.display = "flex";
+    markAllGroupMessagesRead();
+    syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
+    requestWebNotificationPermissionSafe();
+  }
+
+  onClick("azWhatsappGroupOpenBtn", openWaGroupModalNow);
+  onClick("azTopNotifBtn", function () {
+    openWaGroupModalNow();
+  });
+  onClick("azFloatingNotifPill", function () {
+    openWaGroupModalNow();
+  });
+  window.addEventListener("az:open-group-chat", function () {
+    openWaGroupModalNow();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && isWaModalVisible()) {
+      markAllGroupMessagesRead();
+    }
   });
 
   onClick("azWaToggleFullBtn", function () {
@@ -538,6 +1072,7 @@ carregarUnidades1RPM();
 
   onClick("azWaJoinBtn", function () {
     unlockAudioOutput();
+    requestWebNotificationPermissionSafe();
     const qra = (document.getElementById("azWaQraInput")?.value || "").trim().toUpperCase();
     const room = (document.getElementById("azWaRoomInput")?.value || "").trim().toUpperCase();
     const pass = (document.getElementById("azWaRoomPassInput")?.value || "").trim();
@@ -545,6 +1080,7 @@ carregarUnidades1RPM();
       const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
       if (!res || !res.ok) return;
     }
+    loadWaHistoryForRoom(room);
     const myHex = getColorHex(tac.myColorId);
     localStorage.setItem("az_geo_arrow_color", myHex);
     if (typeof window.azimuteApplyMyArrowColor === "function") window.azimuteApplyMyArrowColor(myHex);
@@ -557,7 +1093,8 @@ carregarUnidades1RPM();
     const txt = (customText !== undefined ? customText : (inp ? inp.value : "")).trim();
     if (!txt) return false;
     if (!tac.roomCode) { showToast("Entre na sala antes de enviar."); return false; }
-    const payload = { kind: "msg", text: txt, colorId: tac.myColorId };
+    const msgId = makeMsgId();
+    const payload = { kind: "msg", msgId: msgId, text: txt, colorId: tac.myColorId };
     if (overrideCoords && Number.isFinite(Number(overrideCoords.lat)) && Number.isFinite(Number(overrideCoords.lng))) {
       payload.lat = Number(overrideCoords.lat);
       payload.lng = Number(overrideCoords.lng);
@@ -565,12 +1102,34 @@ carregarUnidades1RPM();
       payload.lat = tac.myPos.lat;
       payload.lng = tac.myPos.lng;
     }
-    const sent = broadcastPacket(payload);
-    if (!sent) {
-      showToast("Conecte-se à sala antes de enviar.");
+    const initiated = broadcastPacket(payload, {
+      onDispatch: function (res) {
+        if (res && (res.viaWs || res.viaBc)) {
+          updateWaMsgStatus(msgId, "sent");
+        } else if (res && res.queued) {
+          updateWaMsgStatus(msgId, "queued");
+          showToast("Sem rede no momento — mensagem na fila para entrega automatica.", 3200);
+        } else {
+          updateWaMsgStatus(msgId, "failed");
+          showToast("Nao foi possivel enviar a mensagem. Verifique sua conexao na sala.", 3600);
+        }
+      }
+    });
+    if (!initiated) {
+      showToast("Conecte-se a sala antes de enviar.");
       return false;
     }
-    appendWaChatMessage({ uid: tac.myId, qra: tac.myQra || "VOCÊ", colorId: tac.myColorId, text: txt, lat: payload.lat, lng: payload.lng, ts: Date.now() });
+    appendWaChatMessage({
+      msgId: msgId,
+      uid: tac.myId,
+      qra: tac.myQra || "VOCE",
+      colorId: tac.myColorId,
+      text: txt,
+      lat: payload.lat,
+      lng: payload.lng,
+      ts: Date.now(),
+      status: "sending"
+    });
     if (inp && customText === undefined) inp.value = "";
     return true;
   }
@@ -582,8 +1141,32 @@ carregarUnidades1RPM();
   };
 
   onClick("azWaSendTextBtn", function () { sendWaGroupText(); });
-  // Envio leve de fotos no chat de Especializadas (redimensionamento cliente <= 720px para 60fps e baixa memória)
+  // Envio leve e confiavel de fotos no chat (compressao progressiva + chunks AES-GCM seguros p/ MQTT WSS)
   let _waPendingPhotoDataUrl = null;
+  function resizeWaPhotoCanvas(img) {
+    const attempts = [
+      { maxDim: 640, quality: 0.68 },
+      { maxDim: 520, quality: 0.56 },
+      { maxDim: 420, quality: 0.48 }
+    ];
+    let outUrl = "";
+    let outW = 0;
+    let outH = 0;
+    for (let i = 0; i < attempts.length; i++) {
+      const a = attempts[i];
+      const scale = Math.min(1, a.maxDim / Math.max(img.width || 1, img.height || 1));
+      const cv = document.createElement("canvas");
+      cv.width = Math.max(1, Math.round((img.width || 1) * scale));
+      cv.height = Math.max(1, Math.round((img.height || 1) * scale));
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      outUrl = cv.toDataURL("image/jpeg", a.quality);
+      outW = cv.width;
+      outH = cv.height;
+      if (outUrl.length <= 42000) break;
+    }
+    return { dataUrl: outUrl, width: outW, height: outH };
+  }
+
   onClick("azWaPhotoBtn", function () {
     const fi = document.getElementById("azWaPhotoInput");
     if (fi) { fi.value = ""; fi.click(); }
@@ -598,20 +1181,18 @@ carregarUnidades1RPM();
         const img = new Image();
         img.onload = function () {
           try {
-            const maxDim = 720;
-            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
-            const cv = document.createElement("canvas");
-            cv.width = Math.max(1, Math.round(img.width * scale));
-            cv.height = Math.max(1, Math.round(img.height * scale));
-            cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-            _waPendingPhotoDataUrl = cv.toDataURL("image/jpeg", 0.72);
+            const comp = resizeWaPhotoCanvas(img);
+            _waPendingPhotoDataUrl = comp.dataUrl;
             const pvBar = document.getElementById("azWaPhotoPreviewBar");
             const pvImg = document.getElementById("azWaPhotoPreviewImg");
             const pvMeta = document.getElementById("azWaPhotoPreviewMeta");
+            const kb = Math.max(1, Math.round((_waPendingPhotoDataUrl.length * 0.75) / 1024));
             if (pvImg) pvImg.src = _waPendingPhotoDataUrl;
-            if (pvMeta) pvMeta.textContent = `${file.name} (${cv.width}x${cv.height})`;
+            if (pvMeta) pvMeta.textContent = `${file.name} (${comp.width}x${comp.height} • ~${kb}KB)`;
             if (pvBar) pvBar.style.display = "flex";
-          } catch (_) {}
+          } catch (_) {
+            showToast("Falha ao processar imagem.", 3000);
+          }
         };
         img.src = String(reader.result || "");
       };
@@ -623,21 +1204,92 @@ carregarUnidades1RPM();
     const pvBar = document.getElementById("azWaPhotoPreviewBar");
     if (pvBar) pvBar.style.display = "none";
   });
+
+  async function sendWaPhotoDataUrl(dataUrl, capText) {
+    if (!dataUrl || !tac.roomCode) return { ok: false };
+    const msgId = makeMsgId();
+    const cleanCap = String(capText || "").trim() || "Registro fotografico";
+    appendWaChatMessage({
+      msgId: msgId,
+      uid: tac.myId,
+      qra: tac.myQra || "VOCE",
+      colorId: tac.myColorId,
+      text: cleanCap,
+      dataUrl: dataUrl,
+      ts: Date.now(),
+      status: "sending"
+    });
+
+    const CHUNK_LEN = 9000;
+    if (dataUrl.length <= CHUNK_LEN) {
+      const res = await broadcastPacketAsync({
+        kind: "photo_msg",
+        msgId: msgId,
+        dataUrl: dataUrl,
+        text: cleanCap,
+        colorId: tac.myColorId
+      });
+      if (res && (res.viaWs || res.viaBc)) {
+        updateWaMsgStatus(msgId, "sent");
+      } else if (res && res.queued) {
+        updateWaMsgStatus(msgId, "queued");
+        showToast("Sem rede — foto na fila para envio automatico.", 3400);
+      } else {
+        updateWaMsgStatus(msgId, "failed");
+        showToast("Falha ao enviar foto. Verifique a conexao com a sala.", 3600);
+      }
+      return res;
+    }
+
+    const total = Math.ceil(dataUrl.length / CHUNK_LEN);
+    let anyViaChan = false;
+    let allQueued = true;
+    for (let idx = 0; idx < total; idx++) {
+      const part = dataUrl.slice(idx * CHUNK_LEN, (idx + 1) * CHUNK_LEN);
+      const cRes = await broadcastPacketAsync({
+        kind: "photo_chunk",
+        msgId: msgId,
+        idx: idx,
+        total: total,
+        data: part,
+        text: idx === 0 ? cleanCap : "",
+        colorId: tac.myColorId
+      });
+      if (cRes && (cRes.viaWs || cRes.viaBc)) {
+        anyViaChan = true;
+        allQueued = false;
+      } else if (!cRes || !cRes.queued) {
+        allQueued = false;
+        updateWaMsgStatus(msgId, "failed");
+        showToast("Falha parcial ao enviar foto.", 3600);
+        return { ok: false, reason: "chunk_failed" };
+      }
+      if (idx + 1 < total) {
+        await new Promise(function (r) { setTimeout(r, 25); });
+      }
+    }
+    if (anyViaChan) {
+      updateWaMsgStatus(msgId, "sent");
+    } else if (allQueued) {
+      updateWaMsgStatus(msgId, "queued");
+      showToast("Sem rede — foto enfileirada para entrega automatica.", 3400);
+    } else {
+      updateWaMsgStatus(msgId, "failed");
+    }
+    return { ok: anyViaChan || allQueued, viaChan: anyViaChan, queued: allQueued };
+  }
+
   onClick("azWaPhotoSendBtn", function () {
     if (!_waPendingPhotoDataUrl) return;
     if (!tac.roomCode) { showToast("Entre na sala antes de enviar foto."); return; }
     const cap = (document.getElementById("azWaMsgInput")?.value || "").trim();
-    const sent = broadcastPacket({ kind: "photo_msg", dataUrl: _waPendingPhotoDataUrl, text: cap || "Registro fotográfico", colorId: tac.myColorId });
-    if (!sent) {
-      showToast("Conecte-se à sala antes de enviar foto.");
-      return;
-    }
-    appendWaChatMessage({ uid: tac.myId, qra: tac.myQra || "VOCÊ", colorId: tac.myColorId, text: cap || "Registro fotográfico", dataUrl: _waPendingPhotoDataUrl, ts: Date.now() });
+    const photoCopy = _waPendingPhotoDataUrl;
     _waPendingPhotoDataUrl = null;
     const pvBar = document.getElementById("azWaPhotoPreviewBar");
     if (pvBar) pvBar.style.display = "none";
     const mInp = document.getElementById("azWaMsgInput");
     if (mInp) mInp.value = "";
+    sendWaPhotoDataUrl(photoCopy, cap);
   });
   const waInpEl = document.getElementById("azWaMsgInput");
   if (waInpEl) {
@@ -993,18 +1645,11 @@ carregarUnidades1RPM();
   onClick("azCommsOpenGroupBtn", function () {
     const teamModal = document.getElementById("azTeamCommsModal");
     if (teamModal) teamModal.classList.remove("is-open");
+    openWaGroupModalNow();
     const waModal = document.getElementById("azWhatsappGroupModal");
-    if (!waModal) return;
-    const qraInp = document.getElementById("azWaQraInput");
-    const roomInp = document.getElementById("azWaRoomInput");
-    if (qraInp) qraInp.value = tac.myQra || "";
-    if (roomInp) roomInp.value = tac.roomCode || "";
-    if (typeof syncWaGroupHeaderAndMembers === "function") syncWaGroupHeaderAndMembers();
-    waModal.classList.remove("is-halfscreen");
+    if (waModal) waModal.classList.remove("is-halfscreen");
     const toggleBtn = document.getElementById("azWaToggleFullBtn");
     if (toggleBtn) toggleBtn.textContent = "MEIA TELA";
-    waModal.style.display = "flex";
-    if (typeof syncSinglePttMode === "function") syncSinglePttMode();
   });
   onClick("azCommsPinnedPollBtn", function () {
     document.getElementById("azTeamCommsModal").classList.remove("is-open");
@@ -1024,6 +1669,14 @@ carregarUnidades1RPM();
   if (redeSpan && typeof MutationObserver !== "undefined") {
     new MutationObserver(function () { updateHud(); }).observe(redeSpan, { childList: true, characterData: true, subtree: true });
   }
+  if (tac.roomCode) {
+    loadWaHistoryForRoom(tac.roomCode);
+  }
+  updateNotificationBadgesUi();
+  if (window.__azPendingOpenGroupChat) {
+    window.__azPendingOpenGroupChat = false;
+    setTimeout(openWaGroupModalNow, 150);
+  }
   if (tac.roomCode && tac.myQra) connectLiveRoom();
   scanAndCaptureExistingMaps();
   updateHud();
@@ -1039,4 +1692,14 @@ carregarUnidades1RPM();
   window._azRenderAllTeamColorSwatches = renderAllTeamColorSwatches;
   window._azSyncWaGroupHeaderAndMembers = syncWaGroupHeaderAndMembers;
   window._azOpenTeamCommsModal = openTeamCommsModal;
+  window.AzGroupComms = {
+    getHistory: function () { return waChatHistory.slice(); },
+    getUnreadCount: function () { return unreadGroupMsgs.length; },
+    markAllRead: markAllGroupMessagesRead,
+    openGroupModal: openWaGroupModalNow,
+    sendText: sendWaGroupText,
+    sendPhotoDataUrl: sendWaPhotoDataUrl,
+    renderWaStatusTicksSvg: renderWaStatusTicksSvg,
+    updateWaMsgStatus: updateWaMsgStatus
+  };
 })();

@@ -2897,6 +2897,124 @@ await sandbox.AzIdb.recordAddressSample({
 const idbPrefHit = await sandbox.AzIdb.lookupOfflineQth(-19.9365, -43.9565, { preferredRoad: 'Rua Platina', maxDistM: 180 });
 assert(idbPrefHit && idbPrefHit.number === '1250', 'IDB deve recuperar numeral mais proximo da via preferida em triangulacao PC (~110m)');
 
+// 29) Auditoria Final: Gemini key extraction/HTTP400 fallback/referrer msg, Group chunked photos & SVG ticks, GPS co-location margin, Notificacao lockscreen e Retornar
+const cleanedQuotedKey = sandbox.AzNexoAi.saveConfig({ geminiKey: '"`AIzaSyUnitTestCleanKey_8889`"' });
+assert.strictEqual(cleanedQuotedKey.geminiKey, 'AIzaSyUnitTestCleanKey_8889', 'cleanApiKey deve remover aspas/crases mesmo sem espacos');
+
+sandbox.AzNexoAi.saveConfig({ provider: 'gemini', geminiKey: 'AIzaSyHttp400ModelRetryKey12' });
+sandbox.fetch = async (url) => {
+  if (String(url).includes('gemini-flash-lite-latest')) {
+    return { ok: false, status: 400, json: async () => ({ error: { message: 'Invalid model argument for preview alias' } }) };
+  }
+  if (String(url).includes('gemini-2.0-flash:generateContent')) {
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Gemini 2.0 operacional via fallback.' }] } }] }) };
+  }
+  if (String(url).includes('/v1beta/models?pageSize=')) {
+    return { ok: true, json: async () => ({ models: [{ name: 'models/gemini-2.0-flash', supportedGenerationMethods: ['generateContent'] }] }) };
+  }
+  return { ok: false, status: 404, json: async () => ({ error: { message: 'Model not found' } }) };
+};
+const gemNonKey400Res = await sandbox.AzNexoAi.askAi({ prompt: 'Teste fallback modelo 400' });
+assert.strictEqual(gemNonKey400Res.ok, true, 'HTTP 400 de modelo/payload nao deve abortar fallback nem acusar chave invalida');
+assert(gemNonKey400Res.text.includes('Gemini 2.0 operacional'));
+
+sandbox.AzNexoAi.saveConfig({ provider: 'gemini', geminiKey: 'AIzaSyRefBlockedKey12345' });
+sandbox.fetch = async () => ({
+  ok: false,
+  status: 403,
+  json: async () => ({ error: { message: 'Requests from referer https://localhost/ are blocked (API_KEY_HTTP_REFERRER_BLOCKED)' } })
+});
+const gemRefBlocked = await sandbox.AzNexoAi.askAi({ prompt: 'Teste bloqueio referer' });
+assert.strictEqual(gemRefBlocked.ok, false);
+assert(gemRefBlocked.reason.includes('https://localhost'), 'Bloqueio HTTP Referer deve explicar restricao do app em localhost');
+
+sandbox.AzNexoAi.saveConfig({ provider: 'gemini', geminiKey: 'AQ.Ab8VertexExpressRealKey99' });
+sandbox.fetch = async (url) => {
+  if (String(url).includes('aiplatform.googleapis.com') && String(url).includes('AQ.Ab8VertexExpressRealKey99')) {
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Vertex Express OK' }] } }] }) };
+  }
+  return { ok: false, status: 400, json: async () => ({ error: { message: 'API key not valid' } }) };
+};
+const gemVertexAqRes = await sandbox.AzNexoAi.askAi({ prompt: 'Teste Vertex Express' });
+assert.strictEqual(gemVertexAqRes.ok, true, 'Chave AQ. deve usar fallback Vertex Express quando generativelanguage recusar');
+assert(gemVertexAqRes.text.includes('Vertex Express OK'));
+sandbox.AzNexoAi.saveConfig({ provider: 'auto', geminiKey: '', openaiKey: '', groqKey: '' });
+
+// Verificar contratos Android Lockscreen MessagingStyle + Intent OPEN_GROUP_CHAT + group-comms/map-layers
+const plugJavaGroup = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+const mainJavaGroup = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+assert(
+  plugJavaGroup.includes('showGroupMessageNotification') &&
+  plugJavaGroup.includes('clearGroupMessageNotifications') &&
+  plugJavaGroup.includes('NotificationCompat.MessagingStyle') &&
+  plugJavaGroup.includes('VISIBILITY_PUBLIC'),
+  'AzimuteNativePlugin.java deve expor MessagingStyle VISIBILITY_PUBLIC para tela bloqueada e barra'
+);
+assert(
+  mainJavaGroup.includes('br.com.azimute.app.OPEN_GROUP_CHAT') &&
+  mainJavaGroup.includes('az_open_group_chat') &&
+  mainJavaGroup.includes('onNewIntent'),
+  'MainActivity.java deve abrir conversa do grupo ao tocar na notificacao'
+);
+const groupCommsSrc = fs.readFileSync(path.join(root, 'www/js/modules/group-comms.js'), 'utf8');
+assert(
+  groupCommsSrc.includes('onIncomingPacket') &&
+  groupCommsSrc.includes('photo_chunk') &&
+  groupCommsSrc.includes('msg_ack') &&
+  groupCommsSrc.includes('msg_read') &&
+  groupCommsSrc.includes('renderWaStatusTicksSvg'),
+  'group-comms.js deve usar barramento onIncomingPacket, chunks de foto, ack/read e ticks SVG'
+);
+const mapLayersSrcAudit = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8');
+assert(
+  mapLayersSrcAudit.includes('buildMqttPublishFrame') &&
+  !mapLayersSrcAudit.includes('[...mqttEncodeStr(topic)') &&
+  mapLayersSrcAudit.includes('formatMateProximity') &&
+  mapLayersSrcAudit.includes('formatElapsedDurationPt') &&
+  mapLayersSrcAudit.includes('triggerAutoEnlaceCheckForMate') &&
+  mapLayersSrcAudit.includes('runAutoStaticEnlaceSweep'),
+  'map-layers.js deve montar frames MQTT sem spread estouro de pilha, formatar tempo em min/h e checar enlace automatico 60s'
+);
+
+// 30) Telefone clicavel no cartao APH/Operador + Grade 2x2 #azMateInspectActionsGrid + Config Telefonica
+const profWithPhone = await sandbox.AzOperatorAccount.saveProfile({
+  phone: '+55 31 99988-1122',
+  emergencyContacts: ['+5531988880000']
+});
+assert.strictEqual(profWithPhone.phone, '+55 31 99988-1122', 'Perfil deve preservar telefone do operador');
+const cardHtmlPhone = sandbox.AzOperatorAccount.buildMedicalCardHtml(
+  {
+    uid: 'op_phone_1',
+    indicativo: 'SGT TEL',
+    unitBpmCia: '18o BPM',
+    phone: profWithPhone.phone,
+    bloodType: 'O+',
+    emergencyContacts: profWithPhone.emergencyContacts,
+    authorizedGuarnicao: true
+  },
+  { inAuthorizedRoom: true }
+);
+assert(
+  cardHtmlPhone.includes('TELEFONE DO OPERADOR') &&
+  cardHtmlPhone.includes('href="tel:+5531999881122"') &&
+  cardHtmlPhone.includes('href="tel:+5531988880000"'),
+  'buildMedicalCardHtml deve renderizar links tel: clicaveis para operador e contatos de emergencia'
+);
+const idxHtmlInspect = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
+const modCssInspect = fs.readFileSync(path.join(root, 'www/css/modules.css'), 'utf8');
+const cfgHtmlPhone = fs.readFileSync(path.join(root, 'www/data/views/configuracoes-view.html'), 'utf8');
+assert(
+  idxHtmlInspect.includes('id="azMateInspectActionsGrid"') &&
+  modCssInspect.includes('#azMateInspectActionsGrid') &&
+  modCssInspect.includes('grid-template-columns: repeat(2, minmax(0, 1fr))') &&
+  cfgHtmlPhone.includes('id="azCfgMedPhoneInput"'),
+  'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
+);
+assert(
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.54'),
+  'sw.js deve estar atualizado para v7.54'
+);
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2933,5 +3051,7 @@ console.log(JSON.stringify({
   bloco6_7AlvosSim3dUnit: 'PASS',
   mapAddressSearchRelevanceUnit: 'PASS',
   qthReverseHouseNumberPcFallbackUnit: 'PASS',
+  groupChatNotificationsAndGeminiUnit: 'PASS',
+  mateInspectorSignalPhoneAndAutoEnlaceUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

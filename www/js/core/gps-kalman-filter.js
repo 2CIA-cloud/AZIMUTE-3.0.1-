@@ -102,7 +102,9 @@
       const dtSec = Math.max(0.25, Math.min(30, (now - lastTs) / 1000));
       const estSpeedMps = speedMps !== null ? speedMps : (distM / dtSec);
 
-      const accuracySignificantlyImproved = (provisionalAnchor && rawAcc <= highAccGateM) || (rawAcc <= 28 && lastAcc > rawAcc * 1.45);
+      const accuracySignificantlyImproved = (provisionalAnchor && rawAcc <= highAccGateM)
+        || (rawAcc <= 28 && lastAcc > rawAcc * 1.45)
+        || (lastAcc - rawAcc >= 5 && rawAcc <= 35 && distM >= 4);
       const lowSpeed = speedMps !== null ? (speedMps < minSpeedMps) : (estSpeedMps < minSpeedMps);
       const noisyHighAcc = rawAcc > highAccGateM && distM < Math.max(minMoveM, rawAcc * 0.55);
       const withinDeadband = distM < minMoveM;

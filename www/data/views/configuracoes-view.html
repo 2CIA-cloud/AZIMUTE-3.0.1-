@@ -1,6 +1,9 @@
 <div class="px-1 pt-0.5 flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ajustes</span>
-                <span id="azAjustesAutoSaveHint" class="text-[10px] font-mono text-[#C5A869]">Ajustes aplicados automaticamente</span>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ajustes</span>
+                    <span id="azAjustesAutoSaveHint" class="text-[10px] font-mono text-[#C5A869]">Ajustes aplicados automaticamente</span>
+                </div>
+                <button type="button" id="azConfigViewBackBtn" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[36px] min-w-[44px] px-3 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-pmmg-khaki text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1 cursor-pointer"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i><span>Retornar</span></button>
             </div>
 
             <div id="configuracoesMainContainer" class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
@@ -65,7 +68,10 @@
                                 <input id="azCfgMedAllergiesInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ allergies: this.value })" placeholder="Alergias (ex: Dipirona, Penicilina)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
                                 <input id="azCfgMedCondInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ medicalConditions: this.value })" placeholder="Condicoes Medicas / Uso Continuo" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
                             </div>
-                            <input id="azCfgMedContactsInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ emergencyContacts: this.value })" placeholder="Contatos de Emergencia (SMS: +5531..., +5531...)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input id="azCfgMedPhoneInput" type="tel" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ phone: this.value })" placeholder="Telefone do Operador (ex: +55 31 99999-0000)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                                <input id="azCfgMedContactsInput" type="text" oninput="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ emergencyContacts: this.value })" placeholder="Contatos de Emergencia (SMS: +5531..., +5531...)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border" />
+                            </div>
                             <select id="azCfgMedPrivacySelect" onchange="window.AzOperatorAccount && window.AzOperatorAccount.saveProfile({ shareMedicalMode: this.value })" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-bold rounded-xl border border-pmmg-border cursor-pointer">
                                 <option value="guarnicao">Privacidade: Visivel na Guarnicao Autorizada + Emergencia</option>
                                 <option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>

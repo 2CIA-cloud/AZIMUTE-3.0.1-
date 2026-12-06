@@ -89,6 +89,15 @@
     return [];
   }
 
+  function normalizePhoneStr(val) {
+    return String(val || "").replace(/[^\d+\s()-]/g, "").trim().slice(0, 28);
+  }
+
+  function formatTelHref(val) {
+    const clean = String(val || "").replace(/[^\d+]/g, "");
+    return clean.length >= 3 ? ("tel:" + clean) : "";
+  }
+
   function normalizeBloodType(val) {
     const clean = String(val || "").trim().toUpperCase().replace(/\s+/g, "");
     const valid = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-", "NI"];
@@ -106,6 +115,7 @@
       profile: {
         indicativo: "",
         unitBpmCia: "",
+        phone: "",
         bloodType: "NI",
         allergies: "",
         medicalConditions: "",
@@ -132,6 +142,7 @@
       profile: {
         indicativo: String(p.indicativo || "").trim().toUpperCase().slice(0, 28),
         unitBpmCia: String(p.unitBpmCia || "").trim().slice(0, 48),
+        phone: normalizePhoneStr(p.phone || ""),
         bloodType: normalizeBloodType(p.bloodType),
         allergies: String(p.allergies || "").trim().slice(0, 140),
         medicalConditions: String(p.medicalConditions || "").trim().slice(0, 180),
@@ -336,6 +347,9 @@
   async function saveProfile(partialProfile, opts) {
     const cur = getAccount();
     const mergedProfile = Object.assign({}, cur.profile, partialProfile || {});
+    if (partialProfile && partialProfile.phone !== undefined) {
+      mergedProfile.phone = normalizePhoneStr(partialProfile.phone);
+    }
     if (partialProfile && partialProfile.emergencyContacts !== undefined) {
       mergedProfile.emergencyContacts = normalizeContactsList(partialProfile.emergencyContacts);
     }
@@ -390,6 +404,7 @@
       uid: uid,
       indicativo: qra,
       unitBpmCia: String(src.unitBpmCia || src.bpmCia || "").trim().slice(0, 48),
+      phone: normalizePhoneStr(src.phone || med.phone || ""),
       deviceRole: src.deviceRole === "bolso" ? "bolso" : (src.deviceRole === "colete" ? "colete" : ""),
       shareMedicalMode: src.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
       authorizedGuarnicao: src.authorizedGuarnicao !== false,
@@ -419,6 +434,7 @@
       if (!prev || next.updatedAt >= (prev.updatedAt || 0) || next.emergency) {
         map.set(k, Object.assign({}, prev || {}, next, {
           bloodType: next.bloodType !== "NI" ? next.bloodType : (prev ? prev.bloodType : "NI"),
+          phone: next.phone || (prev ? prev.phone : ""),
           allergies: next.allergies || (prev ? prev.allergies : ""),
           medicalConditions: next.medicalConditions || (prev ? prev.medicalConditions : ""),
           unitBpmCia: next.unitBpmCia || (prev ? prev.unitBpmCia : ""),
@@ -492,6 +508,18 @@
 
     let medRows = "";
     if (access.allowed) {
+      const phoneHref = formatTelHref(rec.phone);
+      const phoneHtml = phoneHref
+        ? '<a href="' + escapeHtml(phoneHref) + '" style="color:#C5A869;font-weight:900;text-decoration:underline;">' + escapeHtml(rec.phone) + '</a>'
+        : '<span style="color:#9CA3AF;">Nao informado (Ajustes)</span>';
+      const contactsHtml = (rec.emergencyContacts && rec.emergencyContacts.length > 0)
+        ? rec.emergencyContacts.map(function (c) {
+            const href = formatTelHref(c);
+            return href
+              ? '<a href="' + escapeHtml(href) + '" style="color:#C5A869;font-weight:800;text-decoration:underline;">' + escapeHtml(c) + '</a>'
+              : escapeHtml(c);
+          }).join('<span style="color:#78746A;"> • </span>')
+        : '';
       medRows = [
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">',
           '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
@@ -504,6 +532,10 @@
           '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
+          '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">TELEFONE DO OPERADOR</div>',
+          '<div style="font-size:11px;color:#FFFFFF;font-weight:800;">' + phoneHtml + '</div>',
+        '</div>',
+        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
           '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">ALERGIAS</div>',
           '<div style="font-size:11px;color:' + (rec.allergies ? "#FCA5A5" : "#D1D5DB") + ';font-weight:800;">' + escapeHtml(rec.allergies || "Nenhuma conhecida informada") + '</div>',
         '</div>',
@@ -511,8 +543,8 @@
           '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONDICOES / USO CONTINUO</div>',
           '<div style="font-size:11px;color:#F2F0EA;">' + escapeHtml(rec.medicalConditions || "Sem restricoes cadastradas") + '</div>',
         '</div>',
-        (rec.emergencyContacts && rec.emergencyContacts.length > 0
-          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONTATOS DE EMERGENCIA</div><div style="font-size:10.5px;color:#FFFFFF;">' + escapeHtml(rec.emergencyContacts.join(", ")) + '</div></div>'
+        (contactsHtml
+          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONTATOS DE EMERGENCIA</div><div style="font-size:10.5px;color:#FFFFFF;">' + contactsHtml + '</div></div>'
           : '')
       ].join("");
     } else {
@@ -847,6 +879,7 @@
                 '<input id="azMedAllergiesInput" type="text" placeholder="Alergias (ex: Dipirona, Penicilina)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '</div>',
               '<input id="azMedCondInput" type="text" placeholder="Condicoes medicas / Uso continuo" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Operador (ex: +55 31 99999-0000)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '<input id="azMedContactsInput" type="text" placeholder="Contatos de emergencia (SMS: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
@@ -898,6 +931,7 @@
     return {
       indicativo: doc.getElementById("azMedIndicativoInput") ? doc.getElementById("azMedIndicativoInput").value : "",
       unitBpmCia: doc.getElementById("azMedUnitInput") ? doc.getElementById("azMedUnitInput").value : "",
+      phone: doc.getElementById("azMedPhoneInput") ? normalizePhoneStr(doc.getElementById("azMedPhoneInput").value) : "",
       bloodType: doc.getElementById("azMedBloodSelect") ? doc.getElementById("azMedBloodSelect").value : "NI",
       allergies: doc.getElementById("azMedAllergiesInput") ? doc.getElementById("azMedAllergiesInput").value : "",
       medicalConditions: doc.getElementById("azMedCondInput") ? doc.getElementById("azMedCondInput").value : "",
@@ -917,6 +951,7 @@
       ["azAcctRoleSelect", roleInfo.id],
       ["azMedIndicativoInput", p.indicativo],
       ["azMedUnitInput", p.unitBpmCia],
+      ["azMedPhoneInput", p.phone],
       ["azMedBloodSelect", p.bloodType],
       ["azMedAllergiesInput", p.allergies],
       ["azMedCondInput", p.medicalConditions],
@@ -926,6 +961,7 @@
       ["azCfgDeviceRoleSelect", roleInfo.id],
       ["azCfgMedIndicativoInput", p.indicativo],
       ["azCfgMedUnitInput", p.unitBpmCia],
+      ["azCfgMedPhoneInput", p.phone],
       ["azCfgMedBloodSelect", p.bloodType],
       ["azCfgMedAllergiesInput", p.allergies],
       ["azCfgMedCondInput", p.medicalConditions],

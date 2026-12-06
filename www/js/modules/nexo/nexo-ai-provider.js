@@ -15,8 +15,10 @@
     "gemini-flash-lite-latest",
     "gemini-3.5-flash-lite",
     "gemini-2.5-flash-lite",
-    "gemini-flash-latest",
     "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-flash-latest",
     "gemini-3.8-flash"
   ];
   let cachedGeminiModel = "";
@@ -112,21 +114,22 @@
   }
 
   function cleanApiKey(raw, field) {
-    let s = String(raw || "").replace(/[\r\n\t]+/g, " ").trim();
+    let s = String(raw || "")
+      .replace(/[\u200B-\u200D\uFEFF\r\n\t]+/g, " ")
+      .replace(/^["'`<\[\(\s]+|["'`>\]\)\s]+$/g, "")
+      .trim();
     if (!s) return "";
-    if (/\s/.test(s)) {
-      if (field === "geminiKey") {
-        const mG = s.match(/(?:AQ\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{12,})/);
-        if (mG) return mG[0];
-      } else if (field === "openaiKey" || field === "elevenKey") {
-        const mS = s.match(/sk[-_][A-Za-z0-9_-]{12,}/);
-        if (mS) return mS[0];
-      } else if (field === "groqKey") {
-        const mQ = s.match(/gsk_[A-Za-z0-9_-]{12,}/);
-        if (mQ) return mQ[0];
-      }
-      s = s.replace(/\s+/g, "");
+    if (field === "geminiKey") {
+      const mG = s.match(/(?:AQ\.[A-Za-z0-9._-]+|AIza[0-9A-Za-z_-]{12,})/);
+      if (mG) return mG[0];
+    } else if (field === "openaiKey" || field === "elevenKey") {
+      const mS = s.match(/sk[-_][A-Za-z0-9_-]{12,}/);
+      if (mS) return mS[0];
+    } else if (field === "groqKey") {
+      const mQ = s.match(/gsk_[A-Za-z0-9_-]{12,}/);
+      if (mQ) return mQ[0];
     }
+    if (/\s/.test(s)) s = s.replace(/\s+/g, "");
     return s;
   }
 
@@ -596,9 +599,25 @@
     return "Gemini";
   }
 
+  function isExplicitGeminiKeyOrAccountError(msg) {
+    return /API_KEY_INVALID|API key not valid|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_ANDROID_APP_BLOCKED|API_KEY_IOS_APP_BLOCKED|API_KEY_SERVICE_BLOCKED|SERVICE_DISABLED|PERMISSION_DENIED|User location is not supported|billing/i.test(String(msg || ""));
+  }
+
   function translateProviderError(prov, status, rawMsg, keyVal) {
     const msg = String(rawMsg || "").trim();
     if (prov === "gemini") {
+      if (/API_KEY_HTTP_REFERRER_BLOCKED|Requests from referer/i.test(msg)) {
+        return "Chave Gemini bloqueada por restricao de site/HTTP Referer no Google Cloud (app usa https://localhost). Libere as restricoes da chave ou crie uma chave sem restricao em aistudio.google.com/apikey.";
+      }
+      if (/API_KEY_ANDROID_APP_BLOCKED|Requests from this Android client/i.test(msg)) {
+        return "Chave Gemini com restricao de pacote Android bloqueando chamadas WebView. Remova a restricao Android ou gere uma chave AI Studio em aistudio.google.com/apikey.";
+      }
+      if (/API_KEY_SERVICE_BLOCKED|SERVICE_DISABLED|Generative Language API has not been used/i.test(msg)) {
+        return "Generative Language API desativada nesse projeto Google Cloud (" + msg + "). Ative a API no Cloud Console ou crie chave gratis no Google AI Studio.";
+      }
+      if (/User location is not supported/i.test(msg)) {
+        return "Regiao/rede bloqueada para esta API Gemini (" + msg + ").";
+      }
       if (status === 404 || /is no longer available|NOT_FOUND/i.test(msg)) {
         return "Modelo Gemini indisponivel nesta conta (" + (msg || "HTTP 404") + ").";
       }
@@ -606,10 +625,14 @@
         return "Servidores Gemini temporariamente congestionados (HTTP 503). Tente novamente em instantes.";
       }
       if (status === 400 || /API_KEY_INVALID|API key not valid/i.test(msg)) {
+        const isAq = /^AQ\./.test(String(keyVal || ""));
         const prefixOk = /^AQ\.|^AIza/.test(String(keyVal || ""));
-        return prefixOk
-          ? "Chave Gemini recusada pelo Google (" + (msg || "HTTP 400") + "). Gere uma nova chave em aistudio.google.com/apikey."
-          : "Chave Gemini invalida — confira se colou a chave completa (comeca com AQ. ou AIza), e nao o nome do projeto.";
+        if (!prefixOk) {
+          return "Chave Gemini invalida — confira se colou a chave completa (comeca com AIza ou AQ.), e nao o nome do projeto.";
+        }
+        return isAq
+          ? "Chave Google recusada (" + (msg || "HTTP 400") + "). Para uso direto no app, prefira uma chave AIza gerada em aistudio.google.com/apikey."
+          : "Chave Gemini recusada pelo Google (" + (msg || "HTTP 400") + "). Confira se copiou inteira sem restricoes em aistudio.google.com/apikey.";
       }
       if (status === 403) return "Chave Gemini sem permissao (" + (msg || "HTTP 403") + ").";
       if (status === 429) return "Limite gratuito do Gemini atingido agora (HTTP 429).";
@@ -630,33 +653,65 @@
 
   async function discoverGeminiModels(geminiKey) {
     if (!geminiKey || typeof global.fetch !== "function") return [];
-    try {
-      const resp = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80", {
-        method: "GET",
-        headers: { "x-goog-api-key": geminiKey }
-      }, 7000);
-      if (!resp || !resp.ok) return [];
-      const data = await resp.json().catch(function () { return {}; });
-      const list = Array.isArray(data.models) ? data.models : [];
+    const parseModels = function (data) {
+      const list = Array.isArray(data && data.models) ? data.models : [];
       return list
         .filter(function (m) {
           const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
           if (methods.indexOf("generateContent") === -1) return false;
           const id = String(m.name || "").replace(/^models\//, "");
-          return /gemini/i.test(id) && !/image|tts|banana|robotics|computer-use|deep-research|antigravity|transcribe|lyria|2\.0|2\.5-pro|pro-latest|pro-preview/i.test(id);
+          return /gemini/i.test(id) && !/image|tts|banana|robotics|computer-use|deep-research|antigravity|transcribe|lyria|2\.5-pro|pro-latest|pro-preview/i.test(id);
         })
-        .map(function (m) { return String(m.name || "").replace(/^models\//, ""); });
+        .map(function (m) { return String(m.name || "").replace(/^models\//, ""); })
+        .sort(function (a, b) {
+          const score = function (x) {
+            if (/2\.5-flash-lite/i.test(x)) return 0;
+            if (/2\.5-flash/i.test(x)) return 1;
+            if (/2\.0-flash-lite/i.test(x)) return 2;
+            if (/2\.0-flash/i.test(x)) return 3;
+            if (/flash/i.test(x)) return 4;
+            return 5;
+          };
+          return score(a) - score(b);
+        });
+    };
+    try {
+      let resp = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80", {
+        method: "GET",
+        headers: { "x-goog-api-key": geminiKey }
+      }, 7000);
+      if ((!resp || !resp.ok) && /^AIza/i.test(geminiKey)) {
+        resp = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80&key=" + encodeURIComponent(geminiKey), {
+          method: "GET"
+        }, 7000);
+      }
+      if (!resp || !resp.ok) return [];
+      const data = await resp.json().catch(function () { return {}; });
+      return parseModels(data);
     } catch (_) {
+      if (/^AIza/i.test(geminiKey)) {
+        try {
+          const r2 = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models?pageSize=80&key=" + encodeURIComponent(geminiKey), {
+            method: "GET"
+          }, 7000);
+          if (r2 && r2.ok) {
+            const d2 = await r2.json().catch(function () { return {}; });
+            return parseModels(d2);
+          }
+        } catch (_) {}
+      }
       return [];
     }
   }
 
   async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, opts) {
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    const baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    const useQueryAuth = Boolean(opts && opts.useQueryAuth);
+    const url = useQueryAuth ? (baseUrl + "?key=" + encodeURIComponent(cfg.geminiKey)) : baseUrl;
     const useSearch = Boolean(opts && opts.enableTools) && !(opts && opts.disableTools);
     const disableThinking = Boolean(opts && opts.disableThinking);
     const effGen = Object.assign({ temperature: 0.35, maxOutputTokens: 460 }, genConfig || {});
-    if (!disableThinking && !effGen.thinkingConfig && /gemini-(?:2\.5|3|flash)/i.test(String(model || ""))) {
+    if (!disableThinking && !effGen.thinkingConfig && /gemini-(?:2\.5|3)/i.test(String(model || ""))) {
       effGen.thinkingConfig = { thinkingBudget: 0 };
     }
     const bodyObj = {
@@ -667,15 +722,15 @@
     if (useSearch) {
       bodyObj.tools = [{ google_search: {} }];
     }
+    const reqHeaders = useQueryAuth
+      ? { "Content-Type": "application/json" }
+      : { "Content-Type": "application/json", "x-goog-api-key": cfg.geminiKey };
     try {
       const resp = await fetchWithTimeout(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": cfg.geminiKey
-        },
+        headers: reqHeaders,
         body: JSON.stringify(bodyObj)
-      }, 8500);
+      }, 9500);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
@@ -689,10 +744,35 @@
         if (useSearch && resp.status === 400 && /tool|search|grounding|unsupported|schema/i.test(String(rawMsg))) {
           return trySingleGeminiModel(model, cfg, sysPrompt, contents, effGen, Object.assign({}, opts || {}, { enableTools: false, disableTools: true }));
         }
+        const keyErr = isExplicitGeminiKeyOrAccountError(rawMsg);
+        if (!useQueryAuth && /^AIza/i.test(String(cfg.geminiKey || "")) && (resp.status === 403 || (resp.status === 400 && !keyErr))) {
+          return trySingleGeminiModel(model, cfg, sysPrompt, contents, effGen, Object.assign({}, opts || {}, { useQueryAuth: true }));
+        }
+        // Vertex Express (AQ.*) fallback when generativelanguage rejects an AQ. Vertex token
+        if (/^AQ\./.test(String(cfg.geminiKey || "")) && (resp.status === 400 || resp.status === 403 || resp.status === 404) && !(opts && opts.triedVertex)) {
+          try {
+            const vUrl = "https://aiplatform.googleapis.com/v1/publishers/google/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(cfg.geminiKey);
+            const vResp = await fetchWithTimeout(vUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(bodyObj)
+            }, 9000);
+            if (vResp && vResp.ok) {
+              const vData = await vResp.json().catch(function () { return {}; });
+              const vCand = vData && vData.candidates && vData.candidates[0] && vData.candidates[0].content && vData.candidates[0].content.parts;
+              const vTxt = Array.isArray(vCand) ? vCand.map(function (p) { return p.text || ""; }).join("").trim() : "";
+              if (vTxt) {
+                saveCachedGeminiModel(model);
+                return { ok: true, rawOut: vTxt, model: model, sources: [], providerLabel: formatGeminiLabel(model) };
+              }
+            }
+          } catch (_) {}
+        }
+        const isRetryable = resp.status === 404 || resp.status === 429 || resp.status === 503 || (resp.status === 400 && !keyErr);
         return {
           ok: false,
           status: resp.status,
-          retryable: resp.status === 404 || resp.status === 429 || resp.status === 503,
+          retryable: isRetryable,
           isRateLimit: resp.status === 429,
           reason: translateProviderError("gemini", resp.status, rawMsg, cfg.geminiKey)
         };
@@ -717,6 +797,9 @@
         providerLabel: formatGeminiLabel(model)
       };
     } catch (e) {
+      if (!useQueryAuth && /^AIza/i.test(String(cfg.geminiKey || ""))) {
+        return trySingleGeminiModel(model, cfg, sysPrompt, contents, effGen, Object.assign({}, opts || {}, { useQueryAuth: true }));
+      }
       return { ok: false, status: 0, retryable: true, reason: (e && e.name === "AbortError") ? "timeout_14s" : ((e && e.message) || "network") };
     }
   }
@@ -736,7 +819,7 @@
         initialList.push(rawList[k]);
       }
     }
-    const candidates = initialList.slice(0, 4);
+    const candidates = initialList.slice();
     const tried = Object.create(null);
     let lastErr = skippedByCooldown ? "Limite temporario Gemini em cooldown (60s)." : "network";
     let canDiscover = candidates.length > 0;
@@ -1000,35 +1083,39 @@
 
     const tasks = [];
     if (cfg.geminiKey) {
-      tasks.push(
-        trySingleGeminiModel(
-          loadCachedGeminiModel() || GEMINI_DEFAULT_MODELS[0],
+      tasks.push((async function () {
+        let preferred = loadCachedGeminiModel();
+        if (!preferred) {
+          const discovered = await discoverGeminiModels(cfg.geminiKey);
+          if (discovered && discovered.length > 0) preferred = discovered[0];
+        }
+        const firstTry = await trySingleGeminiModel(
+          preferred || GEMINI_DEFAULT_MODELS[0],
           cfg,
           "Teste de conectividade.",
           [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
           { temperature: 0, maxOutputTokens: 12 },
           { disableTools: true }
-        ).then(async function (firstTry) {
-          if (firstTry && firstTry.ok) return firstTry;
-          return callGeminiModels(
-            cfg,
-            "Teste de conectividade.",
-            [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
-            { temperature: 0, maxOutputTokens: 12 },
-            { enableTools: false, disableTools: true }
-          );
-        }).then(function (g) {
-          return {
-            order: 1,
-            result: {
-              id: "gemini",
-              name: "Google Gemini",
-              ok: Boolean(g && g.ok),
-              message: g && g.ok ? ("Conectado (" + g.providerLabel + ")") : ((g && g.reason) || "Erro")
-            }
-          };
-        })
-      );
+        );
+        const g = (firstTry && firstTry.ok)
+          ? firstTry
+          : await callGeminiModels(
+              cfg,
+              "Teste de conectividade.",
+              [{ role: "user", parts: [{ text: "Responda apenas OK." }] }],
+              { temperature: 0, maxOutputTokens: 12 },
+              { enableTools: false, disableTools: true }
+            );
+        return {
+          order: 1,
+          result: {
+            id: "gemini",
+            name: "Google Gemini",
+            ok: Boolean(g && g.ok),
+            message: g && g.ok ? ("Conectado (" + g.providerLabel + ")") : ((g && g.reason) || "Erro")
+          }
+        };
+      })());
     }
 
     if (cfg.openaiKey) {

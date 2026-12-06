@@ -416,8 +416,23 @@ try {
   }
   await sendTouch('touchEnd', []);
   await new Promise(r => setTimeout(r, 450));
-  const zoomAfterPinch = await evalJs('window.azGeoMap.getZoom()');
-  assert(zoomAfterPinch > mc.zoomBefore + 0.5, `Pinch zoom did not zoom in: before=${mc.zoomBefore}, after=${zoomAfterPinch}, cx=${mc.cx}, cy=${mc.cy}`);
+  const pinchDiag = await evalJs(`(() => {
+    const el = document.elementFromPoint(${Math.round(1)}, ${Math.round(1)});
+    const r = document.getElementById('azGeoMap').getBoundingClientRect();
+    const mid = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const cvs = document.querySelector('#azGeoMap canvas');
+    return {
+      zoom: window.azGeoMap.getZoom(),
+      pitch: window.azGeoMap.getPitch(),
+      moving: window.azGeoMap.isMoving(),
+      tzr: !!(window.azGeoMap.touchZoomRotate && window.azGeoMap.touchZoomRotate.isEnabled()),
+      midId: mid ? (mid.tagName + '#' + (mid.id || '') + '.' + (mid.className || '')) : 'null',
+      midTa: mid ? getComputedStyle(mid).touchAction : '',
+      cvsTa: cvs ? getComputedStyle(cvs).touchAction : ''
+    };
+  })()`);
+  const zoomAfterPinch = pinchDiag.zoom;
+  assert(zoomAfterPinch > mc.zoomBefore + 0.5, `Pinch zoom did not zoom in: before=${mc.zoomBefore}, after=${zoomAfterPinch}, cx=${mc.cx}, cy=${mc.cy}, diag=${JSON.stringify(pinchDiag)}`);
 
   const p1 = a => ({ x: mc.cx + 110 * Math.cos(a), y: mc.cy + 110 * Math.sin(a) });
   const p2 = a => ({ x: mc.cx - 110 * Math.cos(a), y: mc.cy - 110 * Math.sin(a) });
@@ -3685,6 +3700,283 @@ try {
     compactLandCheck.mapCompactFsOk && compactLandCheck.compactKbOk,
     'Compact landscape 667x360 failed: ' + JSON.stringify(compactLandCheck)
   );
+
+  // Auditoria E2E: Scroll NOMAD, Botoes Retornar em todas as views, Padronizacao Visual/Fonte, Mensagem/Foto Grupo + Ticks + Badge Notificacao + Margem Proximidade 15cm/20m
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const nexoScrollBackThemeGroupE2eCheck = await evalJs(`(async () => {
+    window.dispatchEvent(new Event('resize'));
+    // 1. NOMAD Scroll & Header Back Button
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 250));
+    const feed = document.getElementById('nexoCentralChatFeed');
+    for (let i = 0; i < 20; i++) {
+      const d = document.createElement('div');
+      d.style.padding = '16px';
+      d.textContent = 'MSG_NEXO_SCROLL_' + i;
+      feed.appendChild(d);
+    }
+    await new Promise(r => setTimeout(r, 80));
+    const feedCs = getComputedStyle(feed);
+    const prevTop = feed.scrollTop;
+    feed.scrollTop = 180;
+    const midTop = feed.scrollTop;
+    feed.scrollTop = 0;
+    const resetTop = feed.scrollTop;
+    const feedScrollableOk = Boolean(feedCs.maxHeight !== 'none' && feed.scrollHeight > feed.clientHeight && midTop > 40 && resetTop < midTop);
+
+    // 2. Botoes Retornar em Views & Zero Colisao do Voltar Flutuante com Orbe NEXO
+    const backBtnIds = {};
+    for (const [vw, bid] of [
+      ['nexo', 'azNexoViewBackBtn'],
+      ['rpas', 'azRpasViewBackBtn'],
+      ['saude', 'azSaudeViewBackBtn'],
+      ['atalhos', 'azAtalhosViewBackBtn'],
+      ['configuracoes', 'azConfigViewBackBtn'],
+      ['alvos', 'azAlvosViewBackBtn'],
+      ['estadios', 'azEstadiosLobbyBackBtn']
+    ]) {
+      window.showView(vw);
+      await new Promise(r => setTimeout(r, 180));
+      const el = document.getElementById(bid);
+      const rc = el ? el.getBoundingClientRect() : null;
+      backBtnIds[vw] = Boolean(el && rc && rc.width >= 40 && rc.height >= 32);
+    }
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 120));
+    const backFloatR = document.getElementById('azDiscreteBackBtn')?.getBoundingClientRect();
+    const orbFloatR = document.getElementById('azNexoOrbBtn')?.getBoundingClientRect();
+    const backNoOrbCollision = Boolean(
+      backFloatR && backFloatR.width > 0 &&
+      (!orbFloatR || orbFloatR.width === 0 || backFloatR.right < orbFloatR.left || backFloatR.left > orbFloatR.right || backFloatR.bottom < orbFloatR.top || backFloatR.top > orbFloatR.bottom)
+    );
+    const navBackFnType = typeof window.azimuteNavigateBack;
+    const backNavAction = window.azimuteNavigateBack?.();
+    await new Promise(r => setTimeout(r, 100));
+    const backNavReturned = window.azimuteCurrentViewId && window.azimuteCurrentViewId !== 'nexo';
+
+    // 3. Padronizacao de Fontes & Inputs Solidos
+    window.showView('home');
+    await new Promise(r => setTimeout(r, 120));
+    const gs = document.getElementById('globalSearch');
+    const gsCs = gs ? getComputedStyle(gs) : null;
+    const bodyFont = getComputedStyle(document.body).fontFamily || '';
+    const tokenCard = getComputedStyle(document.documentElement).getPropertyValue('--az-surface-card').trim().toUpperCase();
+    const themeStdOk = Boolean(
+      /JetBrains Mono/i.test(bodyFont) &&
+      tokenCard === '#161616' &&
+      gsCs && gsCs.backgroundColor === 'rgb(22, 22, 22)' && gsCs.opacity === '1'
+    );
+
+    // 4. Grupo: Mensagem + Chunked Foto + SVG Ticks + Notificacao Badge + Proximidade 15cm/20m
+    const resJoin = window.AzTac?.verifyAndJoinRoom?.({ qra: 'ALFA1', room: 'SALA99', password: '123', connect: false });
+    window.AzTac.tac.ws = { readyState: 1, send: function () {} };
+    window.AzTac.tac.roomJoined = true;
+    const mySentOk = window.AzGroupComms?.sendText?.('QTH confirmado no cerco', false);
+    await new Promise(r => setTimeout(r, 120));
+    const histMine = window.AzGroupComms?.getHistory?.() || [];
+    const lastMine = histMine[histMine.length - 1];
+    const sentTickHtml = document.querySelector('[data-wa-ticks-for="' + lastMine.msgId + '"]')?.innerHTML || '';
+    await window.AzTac.handleIncomingPacket({ kind: 'msg_ack', uid: 'mate_2', targetUid: window.AzTac.tac.myId, msgId: lastMine.msgId });
+    const ackTickHtml = document.querySelector('[data-wa-ticks-for="' + lastMine.msgId + '"]')?.innerHTML || '';
+    await window.AzTac.handleIncomingPacket({ kind: 'msg_read', uid: 'mate_2', targetUid: window.AzTac.tac.myId, msgIds: [lastMine.msgId] });
+    const readTickHtml = document.querySelector('[data-wa-ticks-for="' + lastMine.msgId + '"]')?.innerHTML || '';
+
+    // Fecha modal (se aberto), recebe msg + photo_chunk e valida badges de notificacao
+    const waModal = document.getElementById('azWhatsappGroupModal');
+    if (waModal) waModal.style.display = 'none';
+    await window.AzTac.handleIncomingPacket({ kind: 'msg', msgId: 'peer_txt_1', uid: 'mate_2', qra: 'BRAVO2', colorId: 'ciano', text: 'Visual positivo no portao', ts: Date.now() });
+    const sampleImg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEB';
+    const half = Math.ceil(sampleImg.length / 2);
+    await window.AzTac.handleIncomingPacket({ kind: 'photo_chunk', msgId: 'peer_pic_1', idx: 0, total: 2, data: sampleImg.slice(0, half), uid: 'mate_2', qra: 'BRAVO2', colorId: 'ciano', text: 'Placa veiculo', ts: Date.now() });
+    await window.AzTac.handleIncomingPacket({ kind: 'photo_chunk', msgId: 'peer_pic_1', idx: 1, total: 2, data: sampleImg.slice(half), uid: 'mate_2', qra: 'BRAVO2', colorId: 'ciano', text: '', ts: Date.now() });
+
+    const unreadBeforeOpen = window.AzGroupComms?.getUnreadCount?.();
+    const topBadgeTxt = document.getElementById('azTopNotifBadge')?.textContent;
+    const pillVisible = document.getElementById('azFloatingNotifPill')?.classList.contains('is-visible');
+    document.getElementById('azTopNotifBtn')?.click();
+    await new Promise(r => setTimeout(r, 80));
+    const unreadAfterOpen = window.AzGroupComms?.getUnreadCount?.();
+    const modalOpenedOnNotifTap = waModal && waModal.style.display === 'flex';
+    const chatBoxText = document.getElementById('azWaChatMessages')?.textContent || '';
+    const chatHasPeerMsgAndPhoto = chatBoxText.includes('Visual positivo no portao') && Boolean(document.querySelector('#azWaChatMessages [data-wa-chat-photo]'));
+    document.getElementById('azCloseWaGroupBtn')?.click();
+
+    // 5. Distancia 15cm / 20m com margem GPS/Wi-Fi
+    window.AzTac.tac.myPos = { lat: -19.9191, lng: -43.9386, accuracy: 8 };
+    const proxNear = window.AzTac.formatMateProximity?.({ lat: -19.91928, lng: -43.9386, accuracyM: 25 });
+
+    // 6. Auditoria Cartao Aliado: tempo em min/h, offline/modo aviao vs sinal fraco, telefone clicavel, botoes sem sobreposicao e auto-enlace 60s
+    await window.AzOperatorAccount?.saveProfile?.({ phone: '+55 31 99123-4567' });
+    await window.azimuteLoadViewModule?.('configuracoes');
+    window.AzOperatorAccount?.syncAccountUiAll?.();
+    const cfgPhoneSyncedOk = document.getElementById('azCfgMedPhoneInput')?.value === '+55 31 99123-4567';
+
+    const dur2641 = window.AzTac.formatElapsedDurationPt?.(2641) || '';
+    const dur3660 = window.AzTac.formatElapsedDurationPt?.(3660) || '';
+    const sigWeak = window.AzTac.getSignalVisuals?.({ ts: Date.now() - 60000 });
+    const sigOfflineRemote = window.AzTac.getSignalVisuals?.({ ts: Date.now() - 2641000 });
+    let sigLocalAirplane = null;
+    const origOnLineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
+    try {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+      sigLocalAirplane = window.AzTac.getSignalVisuals?.({ ts: Date.now() - 3000 });
+    } finally {
+      try {
+        delete navigator.onLine;
+        if (origOnLineDesc) Object.defineProperty(Navigator.prototype, 'onLine', origOnLineDesc);
+      } catch (_) {}
+    }
+
+    const mateOff = {
+      uid: 'u_off_phone_e2e',
+      qra: 'CELULAR-OFF',
+      colorId: 'ciano',
+      lat: -19.91853,
+      lng: -43.96668,
+      heading: 0,
+      status: 'EM PATRULHA',
+      unitBpmCia: '18o BPM',
+      phone: '+55 31 98765-4321',
+      batteryPct: 37,
+      ts: Date.now() - 2641000,
+      staticSince: Date.now() - 2657000,
+      emergency: false,
+      markers: []
+    };
+    window.AzTac.tac.teammates['u_off_phone_e2e'] = mateOff;
+    window.AzTac.openMateInspector?.(mateOff);
+    await new Promise(r => setTimeout(r, 40));
+    const inspOffEl = document.getElementById('azMateInspectModal');
+    const inspOffBody = document.getElementById('azMateInspectBody');
+    const inspOffText = inspOffBody?.textContent || '';
+    const inspTelLink = Boolean(inspOffBody?.querySelector('a[href="tel:+5531987654321"]'));
+    const inspActionBtns = [
+      'azMateInspectBloodhoundBtn',
+      'azMateFollowDroneBtn',
+      'azMateInspectPegadasBtn',
+      'azMateInspectRouteBtn',
+      'azMateRemoveAudioBtn'
+    ].map(id => {
+      const b = document.getElementById(id);
+      const r = b?.getBoundingClientRect?.();
+      return r ? { id, l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height } : null;
+    });
+    let inspBtnsNoOverlap = inspActionBtns.every(b => b && b.w >= 44 && b.h >= 44);
+    for (let i = 0; i < inspActionBtns.length && inspBtnsNoOverlap; i++) {
+      for (let j = i + 1; j < inspActionBtns.length; j++) {
+        const A = inspActionBtns[i], B = inspActionBtns[j];
+        const sep = A.r <= B.l + 1 || B.r <= A.l + 1 || A.b <= B.t + 1 || B.b <= A.t + 1;
+        if (!sep) inspBtnsNoOverlap = false;
+      }
+    }
+
+    // Auto-enlace apos 60s estatico: dispara enlace_ping e confirma via enlace_ack
+    const prevWs = window.AzTac.tac.ws;
+    window.AzTac.tac.roomCode = 'ROOM_ENLACE_E2E';
+    window.AzTac.tac.ws = { readyState: 1, send: () => {} };
+    const mateStatic60 = {
+      uid: 'u_static_60_e2e',
+      qra: 'CB ESTATICO',
+      colorId: 'verde',
+      lat: -19.9190,
+      lng: -43.9385,
+      heading: 0,
+      status: 'EM PATRULHA',
+      ts: Date.now() - 4000,
+      staticSince: Date.now() - 65000,
+      markers: []
+    };
+    window.AzTac.tac.teammates['u_static_60_e2e'] = mateStatic60;
+    const sweepUids = window.AzTac.runAutoStaticEnlaceSweep?.() || [];
+    const pendingEntries = Object.entries(window.AzTac.tac._autoEnlacePending || {});
+    const autoPingForMate = pendingEntries.find(([, v]) => v && v.uid === 'u_static_60_e2e');
+    let autoEnlaceAckOk = false;
+    if (autoPingForMate) {
+      await window.AzTac.handleIncomingPacket({ kind: 'enlace_ack', pingId: autoPingForMate[0], uid: 'u_static_60_e2e', qra: 'CB ESTATICO' });
+      autoEnlaceAckOk = Boolean(
+        String(mateStatic60.autoEnlaceStatusText || '').includes('ENLACE CONFIRMADO') &&
+        mateStatic60.enlaceFailed === false
+      );
+    }
+    window.AzTac.tac.ws = prevWs;
+    window.AzTac.tac.roomCode = '';
+    if (inspOffEl) inspOffEl.classList.remove('is-open');
+    delete window.AzTac.tac.teammates['u_off_phone_e2e'];
+    delete window.AzTac.tac.teammates['u_static_60_e2e'];
+
+    return {
+      feedScrollableOk,
+      backBtnIds,
+      backNoOrbCollision,
+      navBackFnType,
+      backNavAction,
+      backNavReturned,
+      themeStdOk,
+      joinedOk: Boolean(resJoin && resJoin.ok),
+      mySentOk: Boolean(mySentOk),
+      tickStagesOk: sentTickHtml.includes('Enviado') && ackTickHtml.includes('Entregue') && readTickHtml.includes('#4ADE80') && readTickHtml.includes('Visualizado'),
+      unreadBeforeOpen,
+      topBadgeTxt,
+      pillVisible,
+      unreadAfterOpen,
+      modalOpenedOnNotifTap,
+      chatHasPeerMsgAndPhoto,
+      proxNear,
+      cfgPhoneSyncedOk,
+      dur2641,
+      dur3660,
+      sigWeakLabel: sigWeak?.label || '',
+      sigOfflineLabel: sigOfflineRemote?.label || '',
+      sigLocalAirplaneLabel: sigLocalAirplane?.label || '',
+      inspOffText,
+      inspTelLink,
+      inspBtnsNoOverlap,
+      sweepUids,
+      autoEnlaceAckOk
+    };
+  })()`);
+  assert(nexoScrollBackThemeGroupE2eCheck.feedScrollableOk, 'NOMAD scroll failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck));
+  assert(Object.values(nexoScrollBackThemeGroupE2eCheck.backBtnIds).every(Boolean), 'Missing Retornar header button in view: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck.backBtnIds));
+  assert(nexoScrollBackThemeGroupE2eCheck.backNoOrbCollision && nexoScrollBackThemeGroupE2eCheck.navBackFnType === 'function' && nexoScrollBackThemeGroupE2eCheck.backNavReturned, 'Back navigation check failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck));
+  assert(nexoScrollBackThemeGroupE2eCheck.themeStdOk, 'Theme/font standardization check failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck));
+  assert(
+    nexoScrollBackThemeGroupE2eCheck.joinedOk &&
+    nexoScrollBackThemeGroupE2eCheck.mySentOk &&
+    nexoScrollBackThemeGroupE2eCheck.tickStagesOk &&
+    nexoScrollBackThemeGroupE2eCheck.unreadBeforeOpen === 2 &&
+    nexoScrollBackThemeGroupE2eCheck.topBadgeTxt === '2' &&
+    nexoScrollBackThemeGroupE2eCheck.pillVisible === true &&
+    nexoScrollBackThemeGroupE2eCheck.unreadAfterOpen === 0 &&
+    nexoScrollBackThemeGroupE2eCheck.modalOpenedOnNotifTap === true &&
+    nexoScrollBackThemeGroupE2eCheck.chatHasPeerMsgAndPhoto === true,
+    'Group delivery/ticks/notification E2E failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck)
+  );
+  assert(
+    nexoScrollBackThemeGroupE2eCheck.proxNear &&
+    nexoScrollBackThemeGroupE2eCheck.proxNear.samePlaceLikely === true &&
+    nexoScrollBackThemeGroupE2eCheck.proxNear.compactDist.includes('±33m'),
+    'Co-location proximity uncertainty margin failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck.proxNear)
+  );
+  assert(
+    nexoScrollBackThemeGroupE2eCheck.cfgPhoneSyncedOk &&
+    nexoScrollBackThemeGroupE2eCheck.dur2641 === '44 min 1s' &&
+    nexoScrollBackThemeGroupE2eCheck.dur3660 === '1h 1min' &&
+    nexoScrollBackThemeGroupE2eCheck.sigWeakLabel.includes('FRACO') &&
+    nexoScrollBackThemeGroupE2eCheck.sigOfflineLabel.includes('SEM SINAL') &&
+    nexoScrollBackThemeGroupE2eCheck.sigLocalAirplaneLabel.includes('MODO AVIÃO') &&
+    nexoScrollBackThemeGroupE2eCheck.inspOffText.includes('44 min 1s') &&
+    nexoScrollBackThemeGroupE2eCheck.inspOffText.includes('44 min 17s') &&
+    nexoScrollBackThemeGroupE2eCheck.inspOffText.includes('SEM SINAL') &&
+    !nexoScrollBackThemeGroupE2eCheck.inspOffText.includes('2641s') &&
+    !nexoScrollBackThemeGroupE2eCheck.inspOffText.includes('2657s') &&
+    nexoScrollBackThemeGroupE2eCheck.inspTelLink === true &&
+    nexoScrollBackThemeGroupE2eCheck.inspBtnsNoOverlap === true &&
+    nexoScrollBackThemeGroupE2eCheck.sweepUids.includes('u_static_60_e2e') &&
+    nexoScrollBackThemeGroupE2eCheck.autoEnlaceAckOk === true,
+    'Mate inspector min/h, offline vs airplane differentiation, tel link, non-overlapping buttons, and 60s auto-enlace check failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck)
+  );
+
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify Drone Simulator: USB/BT Gamepad Mode 2, L1/R1 gimbal Tilt + Pan + Frame, 3D render pixels, all 4 objectives, fallback touch controls, portrait & landscape clean translucent HUD
@@ -3904,7 +4196,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, qthReversePcHouseNumCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, qthReversePcHouseNumCheck, nexoScrollBackThemeGroupE2eCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();

@@ -16,14 +16,15 @@
   --az-prim-gold-hex: #C5A869;
 
   /* Tokens Semanticos */
+  --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
   --az-surface-void: var(--az-prim-void);
-  --az-surface-base: #070709;
-  --az-surface-card: #0E0E11;
-  --az-surface-elevated: #141418;
+  --az-surface-base: #0D0D0D;
+  --az-surface-card: #161616;
+  --az-surface-elevated: #161616;
 
   --az-text-strong: #F2F0EA;
-  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #070709 / #0E0E11 */
-  --az-border-subtle: #25221B;
+  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #0D0D0D / #161616 */
+  --az-border-subtle: #2E2B24;
   --az-border-hairline: rgba(197, 168, 105, 0.22);
   --az-border-strong: var(--az-prim-gold);
 
