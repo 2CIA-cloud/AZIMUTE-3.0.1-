@@ -2810,6 +2810,93 @@ assert(aliasSpec.scopedAliasQueries.some(q => /Beco Araujo/i.test(q)), 'Query Ar
 const unrelatedAliasSpec = sandbox.AzContracts.buildScopedAddressQueries('Avenida Amazonas');
 assert.strictEqual(unrelatedAliasSpec.scopedAliasQueries.length, 0, 'Consultas sem relacao nao disparam alias de Beco Araujo');
 
+// 30) Auditoria de Numero Predial no QTH (extracao, normalizacao, fallback Overpass/Photon/IDB e S/N verificado)
+assert.strictEqual(
+  sandbox.AzContracts.extractHouseNumberFromReverseData({
+    address: { road: 'Rua Platina', house_number: '1250', suburb: 'Calafate' }
+  }, 'Rua Platina'),
+  '1250',
+  'Extrai address.house_number padrao'
+);
+assert.strictEqual(
+  sandbox.AzContracts.extractHouseNumberFromReverseData({
+    address: { road: 'Rua Platina', postcode: '30411-000' },
+    extratags: { 'addr:housenumber': '1250' }
+  }, 'Rua Platina'),
+  '1250',
+  'Extrai addr:housenumber via extratags ignorando CEP'
+);
+assert.strictEqual(
+  sandbox.AzContracts.extractHouseNumberFromReverseData({
+    address: { road: 'Rua Platina' },
+    display_name: '1250, Rua Platina, Calafate, Belo Horizonte, 30411-000, Brasil'
+  }, 'Rua Platina'),
+  '1250',
+  'Extrai numeral embutido no display_name correspondente a via'
+);
+assert.strictEqual(sandbox.AzContracts.isSameNormalizedRoad('R. Platina', 'Rua Platina, 1250'), true);
+assert.strictEqual(sandbox.AzContracts.isSameNormalizedRoad('Beco Araujo', 'Beco Arauto'), true);
+const ovAbbrevMatch = sandbox.AzContracts.pickHouseNumberFromOverpass([
+  { type: 'node', lat: -19.9219, lon: -43.9639, tags: { 'addr:housenumber': '1250', 'addr:street': 'R. Platina' } },
+  { type: 'node', lat: -19.9211, lon: -43.9641, tags: { 'addr:housenumber': '88', 'addr:street': 'Rua Outra' } }
+], -19.9212, -43.9640, 'Rua Platina');
+assert.strictEqual(ovAbbrevMatch.number, '1250', 'Overpass deve casar abreviacao R. Platina com Rua Platina dentro do raio estendido');
+
+const phRevMatch = sandbox.AzContracts.pickHouseNumberFromPhoton([
+  { geometry: { coordinates: [-43.9640, -19.9218] }, properties: { street: 'Rua Platina', housenumber: '1240' } },
+  { geometry: { coordinates: [-43.9641, -19.9211] }, properties: { street: 'Rua Lateral', housenumber: '55' } }
+], -19.9212, -43.9640, 'Rua Platina');
+assert.strictEqual(phRevMatch.number, '1240', 'Photon reverse deve priorizar numeral da mesma via primaria');
+
+assert.strictEqual(
+  sandbox.AzContracts.formatUnifiedQthDisplay({
+    street: 'Rua Platina',
+    number: '1250',
+    suburb: 'Calafate',
+    city: 'Belo Horizonte'
+  }),
+  'Rua Platina, 1250 • Calafate - Belo Horizonte'
+);
+assert.strictEqual(
+  sandbox.AzContracts.formatStreetWithNumber('Rua Platina, S/N', '1250'),
+  'Rua Platina, 1250',
+  'Numeral real deve substituir marcador S/N'
+);
+assert.strictEqual(
+  sandbox.AzContracts.formatUnifiedQthDisplay({
+    street: 'Alameda Parque Verde',
+    number: 'S/N',
+    numberKind: 'unnumbered',
+    baseVerifiedNoNumber: true,
+    suburb: 'Pampulha',
+    city: 'Belo Horizonte'
+  }),
+  'Alameda Parque Verde, S/N • Pampulha - Belo Horizonte',
+  'S/N exibido apenas quando baseVerifiedNoNumber estiver ativo'
+);
+const dictWithHouse = sandbox.AzContracts.applyScopedStreetDictionary({
+  title: 'Beco Araujo, 45',
+  roadName: 'Beco Araujo',
+  subtitle: 'Pedreira Prado Lopes — Belo Horizonte',
+  lat: -19.8992,
+  lng: -43.9534,
+  houseNumber: '45'
+});
+assert.strictEqual(dictWithHouse.roadName, 'Beco Arauto');
+assert.strictEqual(dictWithHouse.title, 'Beco Arauto, 45');
+assert.strictEqual(dictWithHouse.houseNumber, '45');
+
+await sandbox.AzIdb.recordAddressSample({
+  lat: -19.9355,
+  lon: -43.9565,
+  street: 'Rua Platina',
+  number: '1250',
+  suburb: 'Calafate',
+  city: 'Belo Horizonte'
+});
+const idbPrefHit = await sandbox.AzIdb.lookupOfflineQth(-19.9365, -43.9565, { preferredRoad: 'Rua Platina', maxDistM: 180 });
+assert(idbPrefHit && idbPrefHit.number === '1250', 'IDB deve recuperar numeral mais proximo da via preferida em triangulacao PC (~110m)');
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -2845,5 +2932,6 @@ console.log(JSON.stringify({
   bloco5QualificacaoTransitoUnit: 'PASS',
   bloco6_7AlvosSim3dUnit: 'PASS',
   mapAddressSearchRelevanceUnit: 'PASS',
+  qthReverseHouseNumberPcFallbackUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

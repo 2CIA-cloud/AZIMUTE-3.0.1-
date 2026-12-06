@@ -4688,15 +4688,17 @@ function initAzimuteGeo() {
     }
   }
 
-  function resolveHouseNumberFromMapLibre(lat, lon) {
+  function resolveHouseNumberFromMapLibre(lat, lon, roadName) {
     if (!map || !map.isStyleLoaded()) return null;
     try {
       getTransportLayerIdsForStyle();
       if (!_cachedHousenumberLayerIds.length) return null;
       const pt = map.project([lon, lat]);
-      const bbox = [[pt.x - 65, pt.y - 65], [pt.x + 65, pt.y + 65]];
+      const bbox = [[pt.x - 95, pt.y - 95], [pt.x + 95, pt.y + 95]];
       const features = map.queryRenderedFeatures(bbox, { layers: _cachedHousenumberLayerIds });
       if (!features || !features.length) return null;
+      const hasRoadFilter = Boolean(roadName && window.AzContracts && typeof window.AzContracts.isSameNormalizedRoad === "function");
+      let bestSameRoad = null;
       let best = null;
       const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
       for (let i = 0; i < features.length; i++) {
@@ -4717,11 +4719,16 @@ function initAzimuteGeo() {
         const dLat = (fLat - lat) * 111320;
         const dLng = (fLng - lon) * 111320 * cosLat;
         const distM = Math.hypot(dLat, dLng);
-        if (distM <= 75 && (!best || distM < best.distM)) {
-          best = { number: num, distM: Math.round(distM), kind: distM <= 26 ? "exact" : "estimated", source: "maplibre-housenumber" };
+        const featRoad = props && (props.street || props["addr:street"] || "");
+        const item = { number: num, distM: Math.round(distM), kind: distM <= 26 ? "exact" : "estimated", source: "maplibre-housenumber" };
+        if (hasRoadFilter && featRoad && distM <= 140 && window.AzContracts.isSameNormalizedRoad(featRoad, roadName)) {
+          if (!bestSameRoad || distM < bestSameRoad.distM) bestSameRoad = item;
+        }
+        if (distM <= 115 && (!best || distM < best.distM)) {
+          best = item;
         }
       }
-      return best;
+      return bestSameRoad || best;
     } catch (_) {
       return null;
     }
@@ -4994,7 +5001,7 @@ function initAzimuteGeo() {
     if (window.AzContracts && typeof window.AzContracts.resolveStreetFromSegments === "function") {
       const hit = window.AzContracts.resolveStreetFromSegments(latN, lonN, headingDeg, segments);
       if (hit) {
-        const hn = resolveHouseNumberFromMapLibre(latN, lonN);
+        const hn = resolveHouseNumberFromMapLibre(latN, lonN, hit.street);
         if (hn && hn.number) {
           hit.houseNumber = hn.number;
           hit.numberKind = hn.kind;

@@ -7819,6 +7819,7 @@
       ? ((window.AzContracts && typeof window.AzContracts.formatUnifiedQthDisplay === "function")
           ? window.AzContracts.formatUnifiedQthDisplay({
               street: azimuteLastStreet,
+              baseVerifiedNoNumber: Boolean(window.azLatestTrustedQth && window.azLatestTrustedQth.value && window.azLatestTrustedQth.value.baseVerifiedNoNumber),
               suburb: typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : "",
               city: typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : ""
             })
@@ -7872,20 +7873,40 @@
       if (timer) clearTimeout(timer);
       const d = await res.json();
       if (d && d.address && d.address.road) {
-        let num = d.address.house_number ? String(d.address.house_number).trim() : "";
+        let revRoad = String(d.address.road).trim();
+        const revSub = d.address.suburb || d.address.neighbourhood || (typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : "");
+        const revCity = d.address.city || d.address.town || (typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : "");
+        let num = (window.AzContracts && typeof window.AzContracts.extractHouseNumberFromReverseData === "function")
+          ? window.AzContracts.extractHouseNumberFromReverseData(d, revRoad)
+          : (d.address.house_number ? String(d.address.house_number).trim() : "");
         if (!num && vecHit && vecHit.houseNumber) num = String(vecHit.houseNumber).trim();
         if (!num && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === "function") {
-          const off = await window.AzIdb.lookupOfflineQth(lat, lng).catch(function () { return null; });
+          const off = await window.AzIdb.lookupOfflineQth(lat, lng, { preferredRoad: revRoad, maxDistM: 180 }).catch(function () { return null; });
           if (off && off.number) num = String(off.number).trim();
+        }
+        const trustedVal = window.azLatestTrustedQth && window.azLatestTrustedQth.value ? window.azLatestTrustedQth.value : null;
+        if (!num && trustedVal && trustedVal.number && window.AzContracts && typeof window.AzContracts.isSameNormalizedRoad === "function" && window.AzContracts.isSameNormalizedRoad(trustedVal.street, revRoad)) {
+          num = String(trustedVal.number).trim();
+        }
+        if (window.AzContracts && typeof window.AzContracts.applyScopedStreetDictionary === "function") {
+          const dictApplied = window.AzContracts.applyScopedStreetDictionary({
+            roadName: revRoad,
+            title: revRoad,
+            subtitle: [revSub, revCity].filter(Boolean).join(" "),
+            lat: lat,
+            lng: lng,
+            houseNumber: num
+          });
+          if (dictApplied && dictApplied.roadName) revRoad = dictApplied.roadName;
         }
         tac.resolvedAddress = (window.AzContracts && typeof window.AzContracts.formatUnifiedQthDisplay === "function")
           ? window.AzContracts.formatUnifiedQthDisplay({
-              street: d.address.road,
+              street: revRoad,
               number: num,
-              suburb: d.address.suburb || d.address.neighbourhood || (typeof azimuteCurrentSuburb === "string" ? azimuteCurrentSuburb : ""),
-              city: d.address.city || d.address.town || (typeof azimuteCurrentCity === "string" ? azimuteCurrentCity : "")
+              suburb: revSub,
+              city: revCity
             })
-          : (d.address.road + (num ? ", " + num : "") + (d.address.suburb ? ` • ${d.address.suburb}` : ""));
+          : (revRoad + (num ? ", " + num : "") + (d.address.suburb ? ` • ${d.address.suburb}` : ""));
         updateHud();
       }
     } catch (_) {}

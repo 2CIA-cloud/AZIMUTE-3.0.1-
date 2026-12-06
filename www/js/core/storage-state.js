@@ -209,7 +209,7 @@ window.AzTac = window.AzTac || {};
                 const saved = JSON.parse(raw);
                 if (saved && saved.street) {
                     const streetFormatted = (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function')
-                        ? window.AzContracts.formatStreetWithNumber(saved.street, saved.number || '', saved.corner || '')
+                        ? window.AzContracts.formatStreetWithNumber(saved.street, saved.number || '', saved.corner || '', { allowSn: Boolean(saved.baseVerifiedNoNumber) })
                         : String(saved.street || '').trim();
                     azimuteLastStreet = streetFormatted;
                     azimuteLastGeoLat = saved.lat || -19.9162;

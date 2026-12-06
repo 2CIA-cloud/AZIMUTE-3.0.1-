@@ -201,7 +201,8 @@
   function upsertAddrItem(list, sample) {
     if (!sample || !Number.isFinite(sample.lat) || !Number.isFinite(sample.lon) || !sample.street) return false;
     const normStreet = String(sample.street).trim();
-    const numStr = sample.number ? String(sample.number).trim() : "";
+    const rawNum = sample.number ? String(sample.number).trim() : "";
+    const numStr = (rawNum && !/^(?:s\/?n|undefined|null|nan)$/i.test(rawNum)) ? rawNum : "";
     for (let i = 0; i < list.length; i++) {
       const cur = list[i];
       if (Math.abs(cur.lat - sample.lat) < 0.00012 && Math.abs(cur.lon - sample.lon) < 0.00012 &&
@@ -267,23 +268,37 @@
    *  2) Interpolacao linear entre 2+ numerais conhecidos da mesma via (<= 220 m)
    *  3) Via / Bairro proximo em cache (<= 450 m)
    */
-  async function lookupOfflineQth(lat, lon) {
+  async function lookupOfflineQth(lat, lon, opts) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
     const list = await loadAddressCache();
     if (!list.length) return null;
+
+    const cfg = (opts && typeof opts === "object") ? opts : {};
+    const prefRoad = cfg.preferredRoad ? String(cfg.preferredRoad).trim() : "";
+    const sameRoadFn = (global.AzContracts && typeof global.AzContracts.isSameNormalizedRoad === "function")
+      ? global.AzContracts.isSameNormalizedRoad
+      : function (a, b) { return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase(); };
+    const prefMaxM = Number.isFinite(Number(cfg.maxDistM)) ? Number(cfg.maxDistM) : 220;
 
     let nearestAny = null;
     let nearestAnyDist = Infinity;
     let nearestExact = null;
     let nearestExactDist = Infinity;
+    let nearestPrefNumbered = null;
+    let nearestPrefDist = Infinity;
     const byStreet = new Map();
 
     for (let i = 0; i < list.length; i++) {
       const it = list[i];
       const d = haversineM(lat, lon, it.lat, it.lon);
       if (d < nearestAnyDist) { nearestAnyDist = d; nearestAny = it; }
-      if (it.number && d < nearestExactDist) { nearestExactDist = d; nearestExact = it; }
-      const nInt = parseInt(String(it.number || "").replace(/\D+/g, ""), 10);
+      const cleanNum = it.number && !/^(?:s\/?n|undefined|null|nan)$/i.test(String(it.number).trim()) ? String(it.number).trim() : "";
+      if (cleanNum && d < nearestExactDist) { nearestExactDist = d; nearestExact = it; }
+      if (prefRoad && cleanNum && d <= prefMaxM && sameRoadFn(it.street, prefRoad) && d < nearestPrefDist) {
+        nearestPrefDist = d;
+        nearestPrefNumbered = it;
+      }
+      const nInt = parseInt(String(cleanNum || "").replace(/\D+/g, ""), 10);
       if (Number.isFinite(nInt) && d <= 220) {
         const key = String(it.street).trim().toLowerCase();
         if (!byStreet.has(key)) byStreet.set(key, []);
@@ -338,6 +353,20 @@
       }
     });
     if (bestInterp) return bestInterp;
+
+    // Camada 2B: Numeral mais proximo da mesma via (util no PC com baixa precisao IP/Wi-Fi)
+    if (nearestPrefNumbered) {
+      return {
+        street: nearestPrefNumbered.street,
+        number: nearestPrefNumbered.number,
+        numberKind: nearestPrefDist <= 26 ? "exact" : "estimated",
+        corner: nearestPrefNumbered.corner || null,
+        suburb: nearestPrefNumbered.suburb || "",
+        city: nearestPrefNumbered.city || "",
+        distanceM: Math.round(nearestPrefDist),
+        source: "idb-road-nearest"
+      };
+    }
 
     // Camada 3: Fallback de logradouro próximo <= 450m
     if (nearestAny && nearestAnyDist <= 450) {

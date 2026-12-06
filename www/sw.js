@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.51';
+const CACHE_NAME = 'azimute-app-shell-v7.52';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [

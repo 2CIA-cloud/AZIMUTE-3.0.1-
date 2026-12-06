@@ -979,9 +979,132 @@
 
         let _azQthLookupSeq = 0;
         let _azLastNetLookupTime = 0;
+        let _azAnchoredQth = {
+            road: '',
+            number: '',
+            numberKind: 'none',
+            baseVerifiedNoNumber: false,
+            corner: null,
+            suburb: '',
+            city: '',
+            postcode: '',
+            source: '',
+            lat: null,
+            lon: null,
+            ts: 0
+        };
 
         function extractCoreRoadName(txt) {
+            if (window.AzContracts && typeof window.AzContracts.normalizeRoadNameCore === 'function') {
+                return window.AzContracts.normalizeRoadNameCore(txt);
+            }
             return String(txt || '').split(',')[0].split('•')[0].replace(/\(esq\..*$/i, '').trim().toLowerCase();
+        }
+
+        function isSameAnchoredRoad(roadA, roadB) {
+            if (window.AzContracts && typeof window.AzContracts.isSameNormalizedRoad === 'function') {
+                return window.AzContracts.isSameNormalizedRoad(roadA, roadB);
+            }
+            const a = extractCoreRoadName(roadA);
+            const b = extractCoreRoadName(roadB);
+            return Boolean(a && b && a === b);
+        }
+
+        function applyScopedDictToRoad(roadStr, suburbStr, cityStr, lat, lon, extraNum) {
+            if (!roadStr || !window.AzContracts || typeof window.AzContracts.applyScopedStreetDictionary !== 'function') {
+                return roadStr;
+            }
+            const res = window.AzContracts.applyScopedStreetDictionary({
+                roadName: roadStr,
+                title: roadStr,
+                subtitle: [suburbStr, cityStr].filter(Boolean).join(' '),
+                lat: lat,
+                lng: lon,
+                houseNumber: extraNum || ''
+            });
+            return (res && res.roadName) ? res.roadName : roadStr;
+        }
+
+        function sanitizeStrictNum(raw) {
+            if (window.AzContracts && typeof window.AzContracts.sanitizeHouseNumber === 'function') {
+                return window.AzContracts.sanitizeHouseNumber(raw, { allowSn: false });
+            }
+            const c = azCleanQthSegment(raw);
+            return (/^(?:s\/?n|undefined|null|nan)$/i.test(c)) ? '' : c;
+        }
+
+        async function fetchOverpassHouseFallback(lat, lon, radiusM) {
+            const mirrors = [
+                'https://overpass-api.de/api/interpreter',
+                'https://overpass.kumi.systems/api/interpreter'
+            ];
+            const rNum = Math.min(240, Math.max(95, Math.round(Number(radiusM) || 110)));
+            const ovQuery = '[out:json][timeout:4];(way(around:35,' + lat + ',' + lon + ')["highway"]["name"];nwr(around:' + rNum + ',' + lat + ',' + lon + ')["addr:housenumber"];);out center tags 48;';
+            let respondedOk = false;
+            for (const base of mirrors) {
+                try {
+                    const ovCtrl = new AbortController();
+                    const ovTimer = setTimeout(() => ovCtrl.abort(), 2800);
+                    const ovRes = await fetch(base + '?data=' + encodeURIComponent(ovQuery), { signal: ovCtrl.signal });
+                    clearTimeout(ovTimer);
+                    if (ovRes && ovRes.ok) {
+                        respondedOk = true;
+                        const ovData = await ovRes.json();
+                        if (ovData && Array.isArray(ovData.elements)) {
+                            return { elements: ovData.elements, respondedOk: true };
+                        }
+                    }
+                } catch (_) {}
+            }
+            return { elements: null, respondedOk: respondedOk };
+        }
+
+        async function fetchPhotonReverseFallback(lat, lon, roadName) {
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 2600);
+                const url = 'https://photon.komoot.io/reverse?lat=' + Number(lat).toFixed(6) + '&lon=' + Number(lon).toFixed(6) + '&limit=15&radius=0.25';
+                const res = await fetch(url, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (!res || !res.ok) return { hit: null, respondedOk: false };
+                const data = await res.json();
+                const feats = data && Array.isArray(data.features) ? data.features : [];
+                const hit = (window.AzContracts && typeof window.AzContracts.pickHouseNumberFromPhoton === 'function')
+                    ? window.AzContracts.pickHouseNumberFromPhoton(feats, lat, lon, roadName)
+                    : null;
+                return { hit: hit, respondedOk: true };
+            } catch (_) {
+                return { hit: null, respondedOk: false };
+            }
+        }
+
+        async function fetchPhotonRoadAddressFallback(lat, lon, roadName, cityName) {
+            const cleanRoad = String(roadName || '').trim();
+            if (!cleanRoad || /^via\s*(?:local|\/\s*logradouro local)$/i.test(cleanRoad)) {
+                return { hit: null, respondedOk: false };
+            }
+            try {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 2600);
+                const q = cityName && !/rmbh/i.test(cityName) ? (cleanRoad + ', ' + cityName) : cleanRoad;
+                const url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&lat=' + Number(lat).toFixed(5) + '&lon=' + Number(lon).toFixed(5) + '&limit=10';
+                const res = await fetch(url, { signal: ctrl.signal });
+                clearTimeout(timer);
+                if (!res || !res.ok) return { hit: null, respondedOk: false };
+                const data = await res.json();
+                const feats = data && Array.isArray(data.features) ? data.features : [];
+                const sameRoadFeats = feats.filter((f) => {
+                    const p = f && f.properties;
+                    const st = p && (p.street || p.name);
+                    return Boolean(p && p.housenumber && st && isSameAnchoredRoad(st, cleanRoad));
+                });
+                const hit = (window.AzContracts && typeof window.AzContracts.pickHouseNumberFromPhoton === 'function')
+                    ? window.AzContracts.pickHouseNumberFromPhoton(sameRoadFeats, lat, lon, cleanRoad)
+                    : null;
+                return { hit: hit, respondedOk: true };
+            } catch (_) {
+                return { hit: null, respondedOk: false };
+            }
         }
 
         async function onAzimuteGpsSuccess(pos) {
@@ -1042,16 +1165,28 @@
             const vecMatch = (typeof window.azResolveInstantLocalStreet === 'function')
                 ? window.azResolveInstantLocalStreet(lat, lon, hdg)
                 : null;
-            const curCore = extractCoreRoadName(azimuteLastStreet);
-            const vecCore = vecMatch && vecMatch.street ? vecMatch.street.trim().toLowerCase() : '';
-            const vecSwitchedStreet = Boolean(vecMatch && vecMatch.street && vecMatch.distM <= 24 && vecCore !== curCore);
+            const vecStreetResolved = vecMatch && vecMatch.street
+                ? applyScopedDictToRoad(vecMatch.street, azimuteCurrentSuburb || '', azimuteCurrentCity || '', lat, lon, vecMatch.houseNumber)
+                : '';
+            const hasActiveSync = Boolean(azimuteLastStreet && !/Sincronizando/i.test(azimuteLastStreet));
+            const anchorDistM = (_azAnchoredQth.lat !== null && _azAnchoredQth.lon !== null)
+                ? azimuteCalcDistKm(lat, lon, _azAnchoredQth.lat, _azAnchoredQth.lon) * 1000
+                : 999;
+            const vecSameAsCurrent = Boolean(vecStreetResolved && hasActiveSync && isSameAnchoredRoad(vecStreetResolved, azimuteLastStreet));
+            const coarsePcAnchorLock = acc > 35 && hasActiveSync && Boolean(_azAnchoredQth.number) && anchorDistM <= Math.max(85, acc * 0.75);
+            const vecSwitchedStreet = Boolean(vecStreetResolved && vecMatch.distM <= 24 && !vecSameAsCurrent && !coarsePcAnchorLock);
 
-            if (vecSwitchedStreet || (vecMatch && vecMatch.street && (!azimuteLastStreet || /Sincronizando/i.test(azimuteLastStreet)))) {
-                let instantNum = (vecMatch.houseNumber ? String(vecMatch.houseNumber).trim() : '');
+            if (vecSwitchedStreet || (vecStreetResolved && !hasActiveSync)) {
+                let instantNum = sanitizeStrictNum(vecMatch.houseNumber);
                 let instantKind = instantNum ? (vecMatch.numberKind || 'estimated') : 'none';
                 let instantSrc = instantNum && vecMatch.numberSource ? vecMatch.numberSource : 'maplibre-vector';
+                if (!instantNum && _azAnchoredQth.number && isSameAnchoredRoad(vecStreetResolved, _azAnchoredQth.road) && anchorDistM <= Math.max(95, acc * 1.1)) {
+                    instantNum = _azAnchoredQth.number;
+                    instantKind = _azAnchoredQth.numberKind;
+                    instantSrc = _azAnchoredQth.source || instantSrc;
+                }
                 applyResolvedQthUi({
-                    road: vecMatch.street,
+                    road: vecStreetResolved,
                     resolvedNumber: instantNum,
                     numberKind: instantKind,
                     cornerRoad: vecMatch.cornerRoad || null,
@@ -1064,14 +1199,13 @@
                     acc: acc
                 });
                 if (!instantNum && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function') {
-                    window.AzIdb.lookupOfflineQth(lat, lon).then(function (idbHit) {
-                        if (!idbHit || !idbHit.number) return;
-                        const idbCore = extractCoreRoadName(idbHit.street);
-                        const activeCore = extractCoreRoadName(azimuteLastStreet);
-                        if (activeCore && idbCore && idbCore !== activeCore && (idbHit.distanceM || 999) > 45) return;
+                    window.AzIdb.lookupOfflineQth(lat, lon, { preferredRoad: vecStreetResolved, maxDistM: 180 }).then(function (idbHit) {
+                        const hitNum = idbHit ? sanitizeStrictNum(idbHit.number) : '';
+                        if (!hitNum) return;
+                        if (azimuteLastStreet && idbHit.street && !isSameAnchoredRoad(idbHit.street, azimuteLastStreet) && (idbHit.distanceM || 999) > 45) return;
                         applyResolvedQthUi({
-                            road: vecMatch.street || idbHit.street,
-                            resolvedNumber: idbHit.number,
+                            road: vecStreetResolved || idbHit.street,
+                            resolvedNumber: hitNum,
                             numberKind: idbHit.numberKind || 'estimated',
                             cornerRoad: vecMatch.cornerRoad || idbHit.corner || null,
                             suburb: azimuteCurrentSuburb || idbHit.suburb || '',
@@ -1094,8 +1228,11 @@
             }
 
             const timeSinceNet = now - _azLastNetLookupTime;
-            const shouldLookup = vecSwitchedStreet || movedMeters >= 8 || (now - azimuteLastLookupTime) > 5500;
-            if (shouldLookup && (timeSinceNet >= 1600 || movedMeters >= 20 || vecSwitchedStreet)) {
+            const hasAnchoredRealNum = Boolean(_azAnchoredQth.road && _azAnchoredQth.number && _azAnchoredQth.number !== 'S/N');
+            const minMovedGate = (acc > 35 && hasAnchoredRealNum) ? Math.max(18, Math.min(55, acc * 0.45)) : 8;
+            const staleLookupMs = (hasAnchoredRealNum && movedMeters < 10) ? 30000 : 5500;
+            const shouldLookup = vecSwitchedStreet || movedMeters >= minMovedGate || (now - azimuteLastLookupTime) > staleLookupMs;
+            if (shouldLookup && (timeSinceNet >= 1600 || movedMeters >= Math.max(20, minMovedGate) || vecSwitchedStreet)) {
                 window._azLastLookupLat = lat;
                 window._azLastLookupLon = lon;
                 azimuteLastLookupTime = now;
@@ -1105,136 +1242,211 @@
                 if (navigator.onLine !== false) {
                     try {
                         const nomCtrl = typeof AbortController === 'function' ? new AbortController() : null;
-                        const nomTimer = nomCtrl ? setTimeout(() => nomCtrl.abort(), 2600) : null;
+                        const nomTimer = nomCtrl ? setTimeout(() => nomCtrl.abort(), 3200) : null;
                         const res = await fetch(
-                            'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lon + '&zoom=18&addressdetails=1&extratags=1&accept-language=pt-BR',
+                            'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lon + '&zoom=18&addressdetails=1&extratags=1&namedetails=1&accept-language=pt-BR',
                             nomCtrl ? { signal: nomCtrl.signal } : undefined
                         );
                         if (nomTimer) clearTimeout(nomTimer);
-                        if (mySeq !== _azQthLookupSeq) return;
-                        if (azimuteLastGeoLat !== null && azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 > 45) return;
+                        const movedNowM = azimuteLastGeoLat !== null ? azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 : 0;
+                        if (mySeq !== _azQthLookupSeq && movedNowM > Math.max(70, acc * 0.8)) return;
+                        if (movedNowM > Math.max(120, acc * 1.15)) return;
 
                         const data = await res.json();
-                        if (mySeq !== _azQthLookupSeq) return;
+                        const movedPostJsonM = azimuteLastGeoLat !== null ? azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 : 0;
+                        if (mySeq !== _azQthLookupSeq && movedPostJsonM > Math.max(70, acc * 0.8)) return;
+                        if (movedPostJsonM > Math.max(120, acc * 1.15)) return;
                         if (data && data.address) {
-                            let road = data.address.road || data.address.pedestrian || data.address.footway || data.address.path || data.name || 'Via / Logradouro local';
-                            // Desempate vetorial anti-arterial: se Nominatim puxou para via paralela/perpendicular mais distante, preserva a via alinhada local
+                            const nomRoadRaw = data.address.road || data.address.pedestrian || data.address.footway || data.address.path || data.address.cycleway || data.name || 'Via / Logradouro local';
+                            let road = nomRoadRaw;
+                            // Desempate vetorial anti-arterial: apenas quando precisao GPS fina (<= 30m)
                             const vecLatest = (typeof window.azResolveInstantLocalStreet === 'function')
                                 ? window.azResolveInstantLocalStreet(lat, lon, hdg)
                                 : vecMatch;
-                            if (vecLatest && vecLatest.street && vecLatest.aligned && vecLatest.distM <= 15) {
+                            if (acc <= 30 && vecLatest && vecLatest.street && vecLatest.aligned && vecLatest.distM <= 15) {
                                 const nomCand = Array.isArray(vecLatest.candidates)
-                                    ? vecLatest.candidates.find(c => c.name.toLowerCase() === road.trim().toLowerCase())
+                                    ? vecLatest.candidates.find(c => isSameAnchoredRoad(c.name, road))
                                     : null;
-                                if (road.trim().toLowerCase() !== vecLatest.street.toLowerCase() && (!nomCand || nomCand.distM > vecLatest.distM + 10)) {
+                                if (!isSameAnchoredRoad(road, vecLatest.street) && (!nomCand || nomCand.distM > vecLatest.distM + 10)) {
                                     road = vecLatest.street;
                                 }
                             }
 
-                            let resolvedNumber = data.address.house_number ? String(data.address.house_number).trim() : '';
-                            let numberKind = resolvedNumber ? 'exact' : 'none';
-                            let qthSource = resolvedNumber ? 'nominatim-exact' : 'nominatim-road';
                             const suburb = data.address.suburb || data.address.neighbourhood || data.address.quarter || data.address.city_district || '';
                             const city = data.address.city || data.address.town || data.address.municipality || 'RMBH';
                             const stateCode = data.address['ISO3166-2-lvl4'] ? data.address['ISO3166-2-lvl4'].split('-').pop() : 'MG';
+                            road = applyScopedDictToRoad(road, suburb, city, lat, lon, '');
+                            const switchedByVec = !isSameAnchoredRoad(nomRoadRaw, road);
+
+                            const rawExplicitNom = data.address.house_number ? String(data.address.house_number).trim() : '';
+                            const explicitNomSn = /^s\/?n$/i.test(rawExplicitNom);
+                            let resolvedNumber = !switchedByVec
+                                ? ((window.AzContracts && typeof window.AzContracts.extractHouseNumberFromReverseData === 'function')
+                                    ? window.AzContracts.extractHouseNumberFromReverseData(data, nomRoadRaw)
+                                    : sanitizeStrictNum(rawExplicitNom))
+                                : '';
+                            let numberKind = resolvedNumber ? 'exact' : 'none';
+                            let qthSource = resolvedNumber ? 'nominatim-exact' : 'nominatim-road';
                             let cornerRoad = (vecLatest && vecLatest.cornerRoad) ? vecLatest.cornerRoad : null;
 
-                            if (!resolvedNumber && vecLatest && vecLatest.houseNumber) {
-                                resolvedNumber = String(vecLatest.houseNumber).trim();
+                            if (!resolvedNumber && vecLatest && sanitizeStrictNum(vecLatest.houseNumber)) {
+                                resolvedNumber = sanitizeStrictNum(vecLatest.houseNumber);
                                 numberKind = vecLatest.numberKind || 'estimated';
                                 qthSource = vecLatest.numberSource || 'maplibre-housenumber';
                             }
+                            if (!resolvedNumber && typeof window.azResolveLocalHouseNumber === 'function') {
+                                const tileHn = window.azResolveLocalHouseNumber(lat, lon, road);
+                                if (tileHn && sanitizeStrictNum(tileHn.number)) {
+                                    resolvedNumber = sanitizeStrictNum(tileHn.number);
+                                    numberKind = tileHn.kind || 'estimated';
+                                    qthSource = tileHn.source || 'maplibre-housenumber';
+                                }
+                            }
                             if (!resolvedNumber && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function') {
                                 try {
-                                    const localNumHit = await window.AzIdb.lookupOfflineQth(lat, lon);
-                                    if (mySeq !== _azQthLookupSeq) return;
-                                    if (localNumHit && localNumHit.number) {
-                                        const hitCore = extractCoreRoadName(localNumHit.street);
-                                        const roadCore = extractCoreRoadName(road);
-                                        if (hitCore === roadCore || (localNumHit.distanceM || 999) <= 45) {
-                                            resolvedNumber = String(localNumHit.number).trim();
+                                    const localNumHit = await window.AzIdb.lookupOfflineQth(lat, lon, {
+                                        preferredRoad: road,
+                                        maxDistM: Math.min(220, Math.max(120, Math.round(acc * 1.1)))
+                                    });
+                                    const movedPostIdbM = azimuteLastGeoLat !== null ? azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 : 0;
+                                    if (mySeq !== _azQthLookupSeq && movedPostIdbM > Math.max(70, acc * 0.8)) return;
+                                    if (movedPostIdbM > Math.max(120, acc * 1.15)) return;
+                                    const idbNum = localNumHit ? sanitizeStrictNum(localNumHit.number) : '';
+                                    if (idbNum) {
+                                        if (isSameAnchoredRoad(localNumHit.street, road) || (localNumHit.distanceM || 999) <= 45) {
+                                            resolvedNumber = idbNum;
                                             numberKind = localNumHit.numberKind || 'estimated';
                                             qthSource = localNumHit.source || 'idb-numeral-interpolated';
                                         }
                                     }
                                 } catch (_) {}
                             }
+                            const movedPreP2M = azimuteLastGeoLat !== null ? azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 : 0;
+                            if (mySeq !== _azQthLookupSeq && movedPreP2M > Math.max(70, acc * 0.8)) return;
+                            if (movedPreP2M > Math.max(120, acc * 1.15)) return;
+                            if (!resolvedNumber && _azAnchoredQth.number && _azAnchoredQth.number !== 'S/N' && isSameAnchoredRoad(_azAnchoredQth.road, road)) {
+                                const dToAnchorM = (_azAnchoredQth.lat !== null && _azAnchoredQth.lon !== null)
+                                    ? azimuteCalcDistKm(lat, lon, _azAnchoredQth.lat, _azAnchoredQth.lon) * 1000
+                                    : 0;
+                                if (dToAnchorM <= Math.max(95, Math.min(220, acc * 1.15))) {
+                                    resolvedNumber = _azAnchoredQth.number;
+                                    numberKind = _azAnchoredQth.numberKind || 'estimated';
+                                    qthSource = _azAnchoredQth.source || 'anchor-preserved';
+                                }
+                            }
 
-                            // Fase 2 imediata: exibe Logradouro + numero (se já disponível) + bairro SEM esperar ViaCEP nem Overpass
+                            // Fase 2 imediata: exibe Logradouro + numero (se ja disponivel) + bairro SEM esperar CEP/Overpass/Photon
                             applyResolvedQthUi({
                                 road: road, resolvedNumber: resolvedNumber, numberKind: numberKind,
                                 cornerRoad: cornerRoad, suburb: suburb, city: city, postcode: '',
                                 qthSource: qthSource, lat: lat, lon: lon, acc: acc
                             });
 
-                            // Fase 3 paralela nao-bloqueante: enriquece CEP, Overpass e Geocoder nativo Android sem atrasar a via
-                            const ovPromise = (async () => {
-                                let ovElements = null;
-                                try {
-                                    const ovCtrl = new AbortController();
-                                    const ovTimer = setTimeout(() => ovCtrl.abort(), 2200);
-                                    const ovQuery = '[out:json][timeout:3];(way(around:35,' + lat + ',' + lon + ')["highway"]["name"];nwr(around:55,' + lat + ',' + lon + ')["addr:housenumber"];);out center tags 24;';
-                                    const ovRes = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(ovQuery), { signal: ovCtrl.signal });
-                                    clearTimeout(ovTimer);
-                                    if (ovRes.ok) {
-                                        const ovData = await ovRes.json();
-                                        if (ovData && Array.isArray(ovData.elements)) ovElements = ovData.elements;
-                                    }
-                                } catch (_) {}
-                                return ovElements;
-                            })();
-
+                            // Fase 3 paralela nao-bloqueante: Overpass (com espelho), Photon reverse/road, CEP e Geocoder nativo Android
+                            const ovRadiusM = Math.min(240, Math.max(95, acc ? Math.round(acc * 1.15) : 110));
+                            const needPhotonFallback = !resolvedNumber || numberKind !== 'exact';
+                            const ovPromise = fetchOverpassHouseFallback(lat, lon, ovRadiusM);
+                            const photonRevPromise = needPhotonFallback
+                                ? fetchPhotonReverseFallback(lat, lon, road)
+                                : Promise.resolve({ hit: null, respondedOk: false });
                             const nativeGeoPromise = (!resolvedNumber && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative && typeof window.Capacitor.Plugins.AzimuteNative.reverseGeocodeNative === 'function')
                                 ? window.Capacitor.Plugins.AzimuteNative.reverseGeocodeNative({ lat: lat, lon: lon }).catch(() => null)
                                 : Promise.resolve(null);
 
-                            const [cepRes, ovElements, natGeoRes] = await Promise.all([
+                            const [cepRes, ovOut, photonRevOut, natGeoRes] = await Promise.all([
                                 resolveExactStreetCep(road, suburb, city, stateCode, data).catch(() => ''),
                                 ovPromise,
+                                photonRevPromise,
                                 nativeGeoPromise
                             ]);
-                            if (mySeq !== _azQthLookupSeq) return;
-                            if (azimuteLastGeoLat !== null && azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 > 35) return;
+                            const distNowFinalM = azimuteLastGeoLat !== null ? azimuteCalcDistKm(lat, lon, azimuteLastGeoLat, azimuteLastGeoLon) * 1000 : 0;
+                            const currentRoadStillSame = !azimuteLastStreet || /Sincronizando/i.test(azimuteLastStreet) || isSameAnchoredRoad(azimuteLastStreet, road);
+                            if (mySeq !== _azQthLookupSeq && (!currentRoadStillSame || distNowFinalM > Math.max(140, acc * 1.2))) return;
+                            if (distNowFinalM > Math.max(180, acc * 1.35)) return;
 
+                            const ovElements = ovOut && Array.isArray(ovOut.elements) ? ovOut.elements : null;
                             let enrichCorner = cornerRoad;
                             let enrichNum = resolvedNumber;
                             let enrichKind = numberKind;
                             let enrichSrc = qthSource;
+                            let baseVerifiedNoNumber = false;
+
                             if (Array.isArray(ovElements)) {
-                                const normPrimary = road.trim().toLowerCase();
                                 for (const el of ovElements) {
                                     if (el.type === 'way' && el.tags && el.tags.highway && el.tags.name) {
                                         const candidate = el.tags.name.trim();
-                                        if (candidate && candidate.toLowerCase() !== normPrimary) {
-                                            enrichCorner = candidate;
+                                        if (candidate && !isSameAnchoredRoad(candidate, road)) {
+                                            enrichCorner = applyScopedDictToRoad(candidate, suburb, city, lat, lon, '');
                                             break;
                                         }
                                     }
                                 }
                                 if ((!enrichNum || enrichKind === 'estimated') && window.AzContracts && typeof window.AzContracts.pickHouseNumberFromOverpass === 'function') {
                                     const picked = window.AzContracts.pickHouseNumberFromOverpass(ovElements, lat, lon, road);
-                                    if (picked && picked.number && (!enrichNum || picked.kind === 'exact')) {
-                                        enrichNum = picked.number;
+                                    const pickedNum = picked ? sanitizeStrictNum(picked.number) : '';
+                                    if (pickedNum && (!enrichNum || picked.kind === 'exact')) {
+                                        enrichNum = pickedNum;
                                         enrichKind = picked.kind || 'estimated';
                                         enrichSrc = 'overpass-housenumber';
                                     }
                                 }
                             }
+                            if ((!enrichNum || enrichKind !== 'exact') && photonRevOut && photonRevOut.hit) {
+                                const phNum = sanitizeStrictNum(photonRevOut.hit.number);
+                                if (phNum && (!enrichNum || photonRevOut.hit.kind === 'exact')) {
+                                    enrichNum = phNum;
+                                    enrichKind = photonRevOut.hit.kind || 'estimated';
+                                    enrichSrc = photonRevOut.hit.source || 'photon-reverse-housenumber';
+                                }
+                            }
                             if (!enrichNum && natGeoRes && natGeoRes.ok && natGeoRes.number) {
-                                enrichNum = String(natGeoRes.number).trim();
-                                enrichKind = natGeoRes.numberKind || 'exact';
-                                enrichSrc = natGeoRes.source || 'android-geocoder';
+                                const natNum = sanitizeStrictNum(natGeoRes.number);
+                                if (natNum) {
+                                    enrichNum = natNum;
+                                    enrichKind = natGeoRes.numberKind || 'exact';
+                                    enrichSrc = natGeoRes.source || 'android-geocoder';
+                                }
+                            }
+
+                            let photonRoadRespondedOk = false;
+                            if (!enrichNum) {
+                                const photonRoadOut = await fetchPhotonRoadAddressFallback(lat, lon, road, city);
+                                photonRoadRespondedOk = Boolean(photonRoadOut && photonRoadOut.respondedOk);
+                                if (photonRoadOut && photonRoadOut.hit) {
+                                    const prNum = sanitizeStrictNum(photonRoadOut.hit.number);
+                                    if (prNum) {
+                                        enrichNum = prNum;
+                                        enrichKind = photonRoadOut.hit.kind || 'estimated';
+                                        enrichSrc = 'photon-road-nearest';
+                                    }
+                                }
                             }
 
                             if (window.AzIdb && typeof window.AzIdb.recordOverpassAddressElements === 'function') {
                                 window.AzIdb.recordOverpassAddressElements(ovElements, road, suburb, city, {
-                                    lat: lat, lon: lon, street: road, number: enrichNum, suburb: suburb, city: city, corner: enrichCorner || ''
+                                    lat: lat, lon: lon, street: road, number: sanitizeStrictNum(enrichNum), suburb: suburb, city: city, corner: enrichCorner || ''
                                 }).catch(function () {});
                             }
 
-                            if (cepRes || enrichCorner !== cornerRoad || enrichNum !== resolvedNumber) {
+                            if (!enrichNum) {
+                                const baseQueriedClean = Boolean(
+                                    explicitNomSn ||
+                                    (ovOut && ovOut.respondedOk) ||
+                                    (photonRevOut && photonRevOut.respondedOk) ||
+                                    photonRoadRespondedOk
+                                );
+                                if (baseQueriedClean) {
+                                    enrichNum = 'S/N';
+                                    enrichKind = 'unnumbered';
+                                    enrichSrc = 'base-verified-sn';
+                                    baseVerifiedNoNumber = true;
+                                }
+                            }
+
+                            if (cepRes || enrichCorner !== cornerRoad || enrichNum !== resolvedNumber || baseVerifiedNoNumber) {
                                 applyResolvedQthUi({
                                     road: road, resolvedNumber: enrichNum, numberKind: enrichKind,
+                                    baseVerifiedNoNumber: baseVerifiedNoNumber,
                                     cornerRoad: enrichCorner, suburb: suburb, city: city, postcode: cepRes || '',
                                     qthSource: enrichSrc, lat: lat, lon: lon, acc: acc
                                 });
@@ -1245,8 +1457,10 @@
                         const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
                             ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
                         if (offQth && mySeq === _azQthLookupSeq) {
+                            const offRoad = applyScopedDictToRoad(offQth.street, offQth.suburb, offQth.city, lat, lon, offQth.number);
+                            const offNum = sanitizeStrictNum(offQth.number);
                             applyResolvedQthUi({
-                                road: offQth.street, resolvedNumber: offQth.number || '', numberKind: offQth.numberKind || 'none',
+                                road: offRoad, resolvedNumber: offNum, numberKind: offNum ? (offQth.numberKind || 'estimated') : 'none',
                                 cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
                                 qthSource: offQth.source, lat: lat, lon: lon, acc: acc
                             });
@@ -1259,8 +1473,10 @@
                     const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
                         ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
                     if (offQth && mySeq === _azQthLookupSeq) {
+                        const offRoad = applyScopedDictToRoad(offQth.street, offQth.suburb, offQth.city, lat, lon, offQth.number);
+                        const offNum = sanitizeStrictNum(offQth.number);
                         applyResolvedQthUi({
-                            road: offQth.street, resolvedNumber: offQth.number || '', numberKind: offQth.numberKind || 'none',
+                            road: offRoad, resolvedNumber: offNum, numberKind: offNum ? (offQth.numberKind || 'estimated') : 'none',
                             cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
                             qthSource: offQth.source, lat: lat, lon: lon, acc: acc
                         });
@@ -1275,28 +1491,45 @@
         }
 
         function applyResolvedQthUi(q) {
-            const road = azCleanQthSegment(q.road).replace(/,\s*$/g, '').trim() || 'Via local';
-            const rawNum = azCleanQthSegment(q.resolvedNumber);
-            const resolvedNumber = (window.AzContracts && typeof window.AzContracts.sanitizeHouseNumber === 'function')
-                ? window.AzContracts.sanitizeHouseNumber(rawNum)
-                : rawNum;
-            const numberKind = resolvedNumber ? (q.numberKind || 'exact') : 'none';
-            const cornerRoad = azCleanQthSegment(q.cornerRoad) || null;
             const suburb = azCleanQthSegment(q.suburb);
             const city = azCleanQthSegment(q.city);
-            const postcode = azCleanQthSegment(q.postcode);
-            const qthSource = q.qthSource || 'local';
             const lat = q.lat;
             const lon = q.lon;
             const acc = q.acc;
+            const allowSn = Boolean(q.baseVerifiedNoNumber || q.allowSn || q.numberKind === 'unnumbered');
+            const rawNum = azCleanQthSegment(q.resolvedNumber);
+            const resolvedNumber = (window.AzContracts && typeof window.AzContracts.sanitizeHouseNumber === 'function')
+                ? window.AzContracts.sanitizeHouseNumber(rawNum, { allowSn: allowSn })
+                : rawNum;
+            const effectiveNum = resolvedNumber || (allowSn ? 'S/N' : '');
+            const roadRaw = azCleanQthSegment(q.road).replace(/,\s*$/g, '').trim() || 'Via local';
+            const road = applyScopedDictToRoad(roadRaw, suburb, city, lat, lon, effectiveNum);
+            const numberKind = effectiveNum === 'S/N' ? 'unnumbered' : (effectiveNum ? (q.numberKind || 'exact') : 'none');
+            const cornerRoad = azCleanQthSegment(q.cornerRoad) || null;
+            const postcode = azCleanQthSegment(q.postcode);
+            const qthSource = q.qthSource || 'local';
 
             if (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function') {
-                azimuteLastStreet = window.AzContracts.formatStreetWithNumber(road, resolvedNumber, null);
+                azimuteLastStreet = window.AzContracts.formatStreetWithNumber(road, effectiveNum, null, { allowSn: allowSn });
             } else {
-                azimuteLastStreet = road + (resolvedNumber ? ', ' + resolvedNumber : '');
+                azimuteLastStreet = road + (effectiveNum ? ', ' + effectiveNum : '');
             }
             azimuteCurrentSuburb = suburb;
             azimuteCurrentCity = city;
+            _azAnchoredQth = {
+                road: road,
+                number: effectiveNum,
+                numberKind: numberKind,
+                baseVerifiedNoNumber: allowSn,
+                corner: cornerRoad,
+                suburb: suburb,
+                city: city,
+                postcode: postcode,
+                source: qthSource,
+                lat: lat != null ? Number(lat) : _azAnchoredQth.lat,
+                lon: lon != null ? Number(lon) : _azAnchoredQth.lon,
+                ts: Date.now()
+            };
 
             const subText = [suburb, city].filter(Boolean).join(' • ') + postcode;
             const statusDisplayText = formatFullStatusBarQth(azimuteLastStreet, subText);
@@ -1306,8 +1539,9 @@
                 const trustedQth = window.AzContracts.createTrustedDatum({
                     value: {
                         street: road,
-                        number: resolvedNumber || null,
+                        number: effectiveNum || null,
                         numberKind: numberKind,
+                        baseVerifiedNoNumber: allowSn,
                         corner: cornerRoad || null,
                         suburb: suburb,
                         city: city,
@@ -1374,6 +1608,7 @@
             saveLastValidQthToCache({
                 street: azimuteLastStreet,
                 number: resolvedNumber || '',
+                baseVerifiedNoNumber: allowSn,
                 corner: cornerRoad || '',
                 suburb: subText,
                 suburbRaw: suburb,
@@ -1486,17 +1721,18 @@
             if ((!road || /Sincronizando/i.test(road)) && typeof window.azResolveInstantLocalStreet === 'function') {
                 const vec = window.azResolveInstantLocalStreet(lat, lon, cur && cur.heading);
                 if (vec && vec.street) {
-                    road = vec.street;
+                    road = applyScopedDictToRoad(vec.street, suburb, city, lat, lon, vec.houseNumber);
+                    number = number || sanitizeStrictNum(vec.houseNumber);
                     corner = corner || vec.cornerRoad || '';
                     source = 'vector-tiles';
                 }
             }
             if ((!road || !number || !corner) && window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function') {
                 try {
-                    const idbHit = await window.AzIdb.lookupOfflineQth(lat, lon, { maxDistM: 120 });
+                    const idbHit = await window.AzIdb.lookupOfflineQth(lat, lon, { preferredRoad: road, maxDistM: 180 });
                     if (idbHit && idbHit.street) {
                         road = road || idbHit.street;
-                        number = number || idbHit.number || '';
+                        number = number || sanitizeStrictNum(idbHit.number);
                         corner = corner || idbHit.corner || '';
                         suburb = suburb || idbHit.suburb || '';
                         city = city || idbHit.city || '';
@@ -1506,12 +1742,12 @@
             }
             if (!road || /Sincronizando/i.test(road)) {
                 try {
-                    const rawCache = localStorage.getItem('azimute_last_valid_qth_v1');
+                    const rawCache = localStorage.getItem('azimute_last_valid_qth_v1') || localStorage.getItem('azimute_last_valid_qth');
                     if (rawCache) {
                         const c = JSON.parse(rawCache);
                         if (c && c.street) {
                             road = String(c.street).split(',')[0].replace(/\(esq\..*$/i, '').trim();
-                            number = number || c.number || '';
+                            number = number || sanitizeStrictNum(c.number);
                             corner = corner || c.corner || '';
                             suburb = suburb || c.suburbRaw || '';
                             city = city || c.cityRaw || '';
@@ -1541,7 +1777,7 @@
             const fullStreet = (trusted && trusted.fullAddress)
                 || (typeof azimuteLastStreet === 'string' && !/Sincronizando/i.test(azimuteLastStreet) ? azimuteLastStreet : '')
                 || (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function' && road
-                    ? window.AzContracts.formatStreetWithNumber(road, number, corner)
+                    ? window.AzContracts.formatStreetWithNumber(road, number, corner, { allowSn: Boolean(trusted && trusted.baseVerifiedNoNumber) })
                     : (road ? (road + (number ? ', ' + number : '')) : 'QTH em apuracao'));
             const suburbLine = [suburb, city].filter(Boolean).join(' • ') || (sbEl && sbEl.textContent && sbEl.textContent.includes('•') ? sbEl.textContent.split('•').slice(1).join('•').trim() : '');
 

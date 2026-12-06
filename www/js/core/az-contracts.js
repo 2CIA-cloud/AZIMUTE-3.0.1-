@@ -63,23 +63,40 @@
     return s;
   }
 
-  function sanitizeHouseNumber(raw) {
+  function sanitizeHouseNumber(raw, opts) {
+    const allowSn = Boolean(opts && opts.allowSn);
     const clean = sanitizeQthPart(raw)
       .replace(/^(?:alt\.?\s*)?n[°º.]?\s*~?\s*/i, "")
       .replace(/^[,;\s]+|[,;\s]+$/g, "")
       .trim();
-    if (!clean || /^(?:s\/?n|undefined|null|nan)$/i.test(clean)) return "";
+    if (!clean || /^(?:undefined|null|nan)$/i.test(clean)) return "";
+    if (/^s\/?n$/i.test(clean)) return allowSn ? "S/N" : "";
     return clean;
   }
 
-  function formatStreetWithNumber(streetRaw, numberRaw, cornerRaw) {
+  function formatStreetWithNumber(streetRaw, numberRaw, cornerRaw, opts) {
+    const allowSn = Boolean(opts && opts.allowSn);
     let street = sanitizeQthPart(streetRaw).replace(/^QTH:\s*/i, "").replace(/,\s*$/g, "").trim();
     if (!street) return "Via não identificada";
     const corner = sanitizeQthPart(cornerRaw);
     street = street.replace(/,\s*(?:alt\.?\s*)?n[°º.]?\s*~?\s*([^,(•]+)$/i, ", $1").trim();
-    const num = sanitizeHouseNumber(numberRaw);
-    const hasTrailingNum = /,\s*[0-9A-Za-z-]{1,10}(?:\s*\(esq\.|$)/.test(street);
-    let out = (num && !hasTrailingNum) ? (street + ", " + num) : street;
+    const realNum = sanitizeHouseNumber(numberRaw, { allowSn: false });
+    if (realNum) {
+      street = street.replace(/,\s*s\/?n(\s*\(esq\.|$)/i, "$1").trim();
+    }
+    const num = realNum || (allowSn ? (sanitizeHouseNumber(numberRaw, { allowSn: true }) || "S/N") : "");
+    const hasTrailingRealNum = /,\s*[0-9]+[0-9A-Za-z-\/]*(?:\s*\(esq\.|$)/.test(street);
+    const hasTrailingSn = /,\s*s\/?n(?:\s*\(esq\.|$)/i.test(street);
+    let out = street;
+    if (num && !hasTrailingRealNum && !(hasTrailingSn && num === "S/N")) {
+      if (hasTrailingSn) {
+        out = street.replace(/,\s*s\/?n(?=\s*\(esq\.|$)/i, ", " + num);
+      } else {
+        out = street + ", " + num;
+      }
+    } else if (!allowSn && hasTrailingSn && !realNum) {
+      out = street.replace(/,\s*s\/?n(?=\s*\(esq\.|$)/i, "").trim();
+    }
     if (corner && !out.toLowerCase().includes(corner.toLowerCase())) {
       out += " (esq. " + corner + ")";
     }
@@ -88,7 +105,14 @@
 
   function formatUnifiedQthDisplay(parts) {
     const p = parts && typeof parts === "object" ? parts : {};
-    const head = formatStreetWithNumber(p.street || p.road, p.number || p.resolvedNumber, p.corner);
+    const allowSn = Boolean(
+      p.baseVerifiedNoNumber ||
+      p.allowSn ||
+      p.numberKind === "unnumbered" ||
+      /^s\/?n$/i.test(String(p.number || p.resolvedNumber || "").trim()) ||
+      /,\s*s\/?n(?:\s*\(esq\.|$)/i.test(String(p.street || p.road || ""))
+    );
+    const head = formatStreetWithNumber(p.street || p.road, p.number || p.resolvedNumber, p.corner, { allowSn: allowSn });
     const subParts = [];
     const subRaw = sanitizeQthPart(p.suburb);
     const cityRaw = sanitizeQthPart(p.city || p.neighborhood);
@@ -112,7 +136,8 @@
       return formatUnifiedQthDisplay(parts);
     }
     const street = sanitizeQthPart(parts.street);
-    const number = sanitizeHouseNumber(parts.number);
+    const allowSn = Boolean(parts.baseVerifiedNoNumber || parts.allowSn || parts.numberKind === "unnumbered" || /^s\/?n$/i.test(String(parts.number || "").trim()));
+    const number = sanitizeHouseNumber(parts.number, { allowSn: allowSn });
     const numberKind = parts.numberKind === "estimated" ? "estimated" : "none";
     const resolvedKind = parts.numberKind === "exact" ? "exact" : numberKind;
     const neighborhood = sanitizeQthPart(parts.neighborhood);
@@ -120,7 +145,7 @@
     let head = street || "Via não identificada";
     const corner = sanitizeQthPart(parts.corner);
     if (number) {
-      head += resolvedKind === "estimated" ? `, alt. nº ~${number}` : `, nº ${number}`;
+      head += number === "S/N" ? ", S/N" : (resolvedKind === "estimated" ? `, alt. nº ~${number}` : `, nº ${number}`);
     }
     if (corner) {
       head += ` (esq. ${corner})`;
@@ -138,37 +163,155 @@
     return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
+  function normalizeRoadNameCore(raw) {
+    let s = String(raw || "")
+      .replace(/^QTH:\s*/i, "")
+      .split("•")[0]
+      .replace(/\(esq\..*$/i, "")
+      .replace(/,\s*(?:alt\.?\s*)?(?:n[°º.]?\s*~?\s*)?(?:s\/?n|[0-9]+[0-9A-Za-z-\/]*)$/i, "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\bav\.?\b/g, "avenida")
+      .replace(/\br\.?\b/g, "rua")
+      .replace(/\bpc\.?\b/g, "praca")
+      .replace(/\bpca\.?\b/g, "praca")
+      .replace(/\bal\.?\b/g, "alameda")
+      .replace(/\btv\.?\b/g, "travessa")
+      .replace(/\bdr\.?\b/g, "doutor")
+      .replace(/\bdra\.?\b/g, "doutora")
+      .replace(/\bprof\.?\b/g, "professor")
+      .replace(/\bpres\.?\b/g, "presidente")
+      .replace(/[^a-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return s.replace(/^(?:rua|avenida|beco|viela|travessa|alameda|praca|largo|estrada|rodovia)\s+/i, "").trim();
+  }
+
+  function isSameNormalizedRoad(roadA, roadB) {
+    const ca = normalizeRoadNameCore(roadA);
+    const cb = normalizeRoadNameCore(roadB);
+    if (!ca || !cb) return false;
+    if (ca === cb) return true;
+    if ((ca.length >= 5 && cb.includes(ca)) || (cb.length >= 5 && ca.includes(cb))) return true;
+    for (let i = 0; i < AZ_SCOPED_STREET_OVERRIDES.length; i++) {
+      const rule = AZ_SCOPED_STREET_OVERRIDES[i];
+      const normCanon = normalizeRoadNameCore(rule.canonicalRoad);
+      const normAlias = normalizeRoadNameCore(rule.originalAlias);
+      if ((ca === normCanon && cb === normAlias) || (ca === normAlias && cb === normCanon)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function extractHouseNumberFromReverseData(data, targetRoad) {
+    if (!data || typeof data !== "object") return "";
+    const addr = (data.address && typeof data.address === "object") ? data.address : {};
+    const extra = (data.extratags && typeof data.extratags === "object") ? data.extratags : {};
+    const props = (data.properties && typeof data.properties === "object") ? data.properties : {};
+    const directCandidates = [
+      addr.house_number,
+      addr.housenumber,
+      addr.street_number,
+      addr.building_number,
+      extra["addr:housenumber"],
+      extra.housenumber,
+      props.housenumber,
+      data.house_number,
+      data.housenumber
+    ];
+    for (let i = 0; i < directCandidates.length; i++) {
+      const clean = sanitizeHouseNumber(directCandidates[i], { allowSn: false });
+      if (clean && !/^\d{5}-?\d{3}$/.test(clean) && clean.length <= 12) return clean;
+    }
+    const textSources = [data.name, data.display_name];
+    for (let j = 0; j < textSources.length; j++) {
+      const txt = sanitizeQthPart(textSources[j]);
+      if (!txt) continue;
+      const parts = txt.split(",").map(function (p) { return p.trim(); }).filter(Boolean);
+      if (parts.length >= 2) {
+        if (/^[0-9]{1,5}[A-Za-z]?$/.test(parts[0]) && (!targetRoad || isSameNormalizedRoad(parts[1], targetRoad))) {
+          return parts[0];
+        }
+        if (/^[0-9]{1,5}[A-Za-z]?$/.test(parts[1]) && (!targetRoad || isSameNormalizedRoad(parts[0], targetRoad))) {
+          return parts[1];
+        }
+      }
+    }
+    return "";
+  }
+
   /**
-   * Seleciona o melhor numeral predial a partir de elementos Overpass (nós ou edifícios) próximos ao GPS.
+   * Seleciona o melhor numeral predial a partir de elementos Overpass (nos ou edificios) proximos ao GPS.
    */
   function pickHouseNumberFromOverpass(elements, lat, lon, roadName) {
     if (!Array.isArray(elements) || !elements.length) return null;
-    const normRoad = String(roadName || "").trim().toLowerCase();
+    const normRoad = String(roadName || "").trim();
     let bestSameRoad = null;
+    let bestUntagged = null;
     let bestAny = null;
 
     for (let i = 0; i < elements.length; i++) {
       const el = elements[i];
       const tags = el && el.tags;
-      const num = tags && tags["addr:housenumber"] ? String(tags["addr:housenumber"]).trim() : "";
-      if (!num) continue;
+      const rawNum = tags && (tags["addr:housenumber"] || tags.housenumber);
+      const num = sanitizeHouseNumber(rawNum, { allowSn: false });
+      if (!num || num === "0" || /^\d{5}-?\d{3}$/.test(num)) continue;
       const eLat = Number(el.lat !== undefined ? el.lat : (el.center && el.center.lat));
       const eLon = Number(el.lon !== undefined ? el.lon : (el.center && el.center.lon));
       if (!Number.isFinite(eLat) || !Number.isFinite(eLon)) continue;
 
       const distM = haversineMeters(lat, lon, eLat, eLon);
-      const elStreet = tags["addr:street"] ? String(tags["addr:street"]).trim().toLowerCase() : "";
-      const matchesRoad = Boolean(elStreet && normRoad && (elStreet.includes(normRoad) || normRoad.includes(elStreet)));
-      const item = { number: num, distM: distM, kind: distM <= 26 ? "exact" : "estimated" };
+      const elStreet = tags && tags["addr:street"] ? String(tags["addr:street"]).trim() : "";
+      const matchesRoad = Boolean(elStreet && normRoad && isSameNormalizedRoad(elStreet, normRoad));
+      const item = { number: num, distM: distM, kind: distM <= 26 ? "exact" : "estimated", road: elStreet || normRoad };
 
       if (matchesRoad && (!bestSameRoad || distM < bestSameRoad.distM)) {
         bestSameRoad = item;
+      }
+      if (!elStreet && distM <= 75 && (!bestUntagged || distM < bestUntagged.distM)) {
+        bestUntagged = item;
       }
       if (!bestAny || distM < bestAny.distM) {
         bestAny = item;
       }
     }
-    return bestSameRoad || bestAny;
+    if (bestSameRoad && bestSameRoad.distM <= 260) return bestSameRoad;
+    if (bestUntagged && bestUntagged.distM <= 75) return bestUntagged;
+    if (bestAny && bestAny.distM <= 65) return bestAny;
+    return bestSameRoad || bestUntagged || null;
+  }
+
+  function pickHouseNumberFromPhoton(features, lat, lon, roadName) {
+    if (!Array.isArray(features) || !features.length) return null;
+    const normRoad = String(roadName || "").trim();
+    let bestSameRoad = null;
+    let bestNearby = null;
+
+    for (let i = 0; i < features.length; i++) {
+      const f = features[i];
+      const props = (f && f.properties) || {};
+      const num = sanitizeHouseNumber(props.housenumber, { allowSn: false });
+      if (!num || num === "0" || /^\d{5}-?\d{3}$/.test(num)) continue;
+      const coords = (f && f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [];
+      const fLng = Number(coords[0]);
+      const fLat = Number(coords[1]);
+      if (!Number.isFinite(fLat) || !Number.isFinite(fLng)) continue;
+
+      const distM = haversineMeters(lat, lon, fLat, fLng);
+      const featStreet = String(props.street || props.name || "").trim();
+      const matchesRoad = Boolean(featStreet && normRoad && isSameNormalizedRoad(featStreet, normRoad));
+      const item = { number: num, distM: distM, kind: distM <= 26 ? "exact" : "estimated", road: featStreet || normRoad, source: "photon-housenumber" };
+
+      if (matchesRoad && distM <= 260 && (!bestSameRoad || distM < bestSameRoad.distM)) {
+        bestSameRoad = item;
+      }
+      if (distM <= 85 && (!bestNearby || distM < bestNearby.distM)) {
+        bestNearby = item;
+      }
+    }
+    return bestSameRoad || bestNearby;
   }
 
   function resolveStreetFromSegments(lat, lon, headingDeg, segmentGroups, opts) {
@@ -801,6 +944,8 @@
   function applyScopedStreetDictionary(candidate) {
     if (!candidate || typeof candidate !== "object") return candidate;
     const out = Object.assign({}, candidate);
+    if (candidate.houseNumber !== undefined) out.houseNumber = candidate.houseNumber;
+    if (candidate.resolvedNumber !== undefined) out.resolvedNumber = candidate.resolvedNumber;
     const roadStr = String(out.roadName || out.shortName || out.title || "");
     const titleStr = String(out.title || out.shortName || "");
     const ctxStr = [out.subtitle, out.display_name, out.rawRoad, out.roadName].filter(Boolean).join(" ");
@@ -1039,6 +1184,9 @@
     formatUnifiedQthDisplay: formatUnifiedQthDisplay,
     sanitizeHouseNumber: sanitizeHouseNumber,
     normalizeSearchText: normalizeSearchText,
+    normalizeRoadNameCore: normalizeRoadNameCore,
+    isSameNormalizedRoad: isSameNormalizedRoad,
+    extractHouseNumberFromReverseData: extractHouseNumberFromReverseData,
     applyScopedStreetDictionary: applyScopedStreetDictionary,
     buildScopedAddressQueries: buildScopedAddressQueries,
     formatPhotonSearchFeature: formatPhotonSearchFeature,
@@ -1053,6 +1201,7 @@
     projectPoint: projectPoint,
     pointToSegmentClosest: pointToSegmentClosest,
     pickHouseNumberFromOverpass: pickHouseNumberFromOverpass,
+    pickHouseNumberFromPhoton: pickHouseNumberFromPhoton,
     resolveStreetFromSegments: resolveStreetFromSegments
   };
 

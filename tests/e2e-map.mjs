@@ -1685,6 +1685,155 @@ try {
   );
   console.error('[E2E] Map Total Audit Portrait PASS, running onda1..landscape');
 
+  // 10B) Auditoria QTH Numero Predial no PC (Nominatim + Fallback Overpass/Photon + Estabilizacao/Ancora + S/N)
+  const qthReversePcHouseNumCheck = await evalJs(`(async () => {
+    const origFetch = window.fetch.bind(window);
+    const prevCache = localStorage.getItem('azimute_last_valid_qth_v1');
+    const prevCacheLegacy = localStorage.getItem('azimute_last_valid_qth');
+    let revScenario = 'platina_exact';
+    window.fetch = async function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.includes('viacep.com.br/ws/')) {
+        return { ok: true, status: 200, json: async () => [] };
+      }
+      if (url.includes('nominatim.openstreetmap.org/reverse')) {
+        if (revScenario === 'platina_exact') {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              address: { road: 'Rua Platina', house_number: '1250', suburb: 'Calafate', city: 'Belo Horizonte', 'ISO3166-2-lvl4': 'BR-MG' }
+            })
+          };
+        }
+        if (revScenario === 'platina_nom_no_num') {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              address: { road: 'Rua Platina', suburb: 'Calafate', city: 'Belo Horizonte', 'ISO3166-2-lvl4': 'BR-MG' }
+            })
+          };
+        }
+        if (revScenario === 'beco_ov_fallback') {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              address: { road: 'Beco Araujo', suburb: 'Pedreira Prado Lopes', city: 'Belo Horizonte', 'ISO3166-2-lvl4': 'BR-MG' }
+            })
+          };
+        }
+        if (revScenario === 'truly_unnumbered') {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              address: { road: 'Alameda Parque Verde', suburb: 'Pampulha', city: 'Belo Horizonte', 'ISO3166-2-lvl4': 'BR-MG' }
+            })
+          };
+        }
+      }
+      if (url.includes('overpass-api.de/api/interpreter') || url.includes('overpass.kumi.systems/api/interpreter')) {
+        if (revScenario === 'beco_ov_fallback') {
+          return {
+            ok: true, status: 200,
+            json: async () => ({
+              elements: [
+                { type: 'node', lat: -19.8986, lon: -43.9534, tags: { 'addr:housenumber': '45', 'addr:street': 'Beco Araujo' } }
+              ]
+            })
+          };
+        }
+        return { ok: true, status: 200, json: async () => ({ elements: [] }) };
+      }
+      if (url.includes('photon.komoot.io/')) {
+        return { ok: true, status: 200, json: async () => ({ type: 'FeatureCollection', features: [] }) };
+      }
+      return origFetch(input, init);
+    };
+
+    try {
+      window.showView('home');
+      await new Promise(r => setTimeout(r, 80));
+
+      const waitForQth = async (pred, maxMs = 1800) => {
+        const deadline = Date.now() + maxMs;
+        while (Date.now() < deadline) {
+          const sb = document.getElementById('statusBarQth')?.textContent?.trim() || '';
+          const hd = document.getElementById('hudCurrentStreet')?.textContent?.trim() || '';
+          if (pred(sb, hd)) return { sb, hd };
+          await new Promise(r => setTimeout(r, 40));
+        }
+        return {
+          sb: document.getElementById('statusBarQth')?.textContent?.trim() || '',
+          hd: document.getElementById('hudCurrentStreet')?.textContent?.trim() || ''
+        };
+      };
+
+      // Caso 1: Fix PC com house_number explicitamente retornado -> Rua Platina, 1250
+      revScenario = 'platina_exact';
+      window.AzRuntime.gps.resetFilter();
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.9355, longitude: -43.9565, accuracy: 120, speed: 0, force: true });
+      const r1 = await waitForQth((sb, hd) => sb === 'Rua Platina, 1250 • Calafate - Belo Horizonte' && hd === 'Rua Platina, 1250');
+      const c1Status = r1.sb;
+      const c1Hud = r1.hd;
+
+      // Caso 2: Jitter PC (~56m >= gate) na mesma via sem house_number no Nominatim -> ancora + IDB preservam 1250
+      revScenario = 'platina_nom_no_num';
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.9360, longitude: -43.9565, accuracy: 110, speed: 0, force: true });
+      await new Promise(r => setTimeout(r, 380));
+      const c2Status = document.getElementById('statusBarQth')?.textContent?.trim() || '';
+      const c2Hud = document.getElementById('hudCurrentStreet')?.textContent?.trim() || '';
+
+      // Caso 3: Nominatim sem house_number em Beco Araujo -> Overpass (raio PC estendido) encontra 45 + override scoped Beco Arauto preserva 45
+      revScenario = 'beco_ov_fallback';
+      window.AzRuntime.gps.resetFilter();
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.8992, longitude: -43.9534, accuracy: 95, speed: 0, force: true });
+      const r3 = await waitForQth((sb, hd) => sb.includes('Beco Arauto, 45') && hd === 'Beco Arauto, 45');
+      const c3Status = r3.sb;
+      const c3Hud = r3.hd;
+
+      // Caso 4: Logradouro realmente sem numero na base apos consultas OK -> exibe Alameda Parque Verde, S/N
+      revScenario = 'truly_unnumbered';
+      window.AzRuntime.gps.resetFilter();
+      window.AzRuntime.gps.pushExternalFix({ latitude: -19.8550, longitude: -44.0100, accuracy: 80, speed: 0, force: true });
+      const r4 = await waitForQth((sb, hd) => sb === 'Alameda Parque Verde, S/N • Pampulha - Belo Horizonte' && hd === 'Alameda Parque Verde, S/N');
+      const c4Status = r4.sb;
+      const c4Hud = r4.hd;
+
+      return {
+        c1Ok: c1Status === 'Rua Platina, 1250 • Calafate - Belo Horizonte' && c1Hud === 'Rua Platina, 1250',
+        c2Ok: c2Status === 'Rua Platina, 1250 • Calafate - Belo Horizonte' && c2Hud === 'Rua Platina, 1250',
+        c3Ok: c3Status.includes('Beco Arauto, 45') && c3Hud === 'Beco Arauto, 45',
+        c4Ok: c4Status === 'Alameda Parque Verde, S/N • Pampulha - Belo Horizonte' && c4Hud === 'Alameda Parque Verde, S/N',
+        c1Status, c2Status, c3Status, c4Status
+      };
+    } finally {
+      window.fetch = origFetch;
+      if (prevCache === null) localStorage.removeItem('azimute_last_valid_qth_v1');
+      else localStorage.setItem('azimute_last_valid_qth_v1', prevCache);
+      if (prevCacheLegacy === null) localStorage.removeItem('azimute_last_valid_qth');
+      else localStorage.setItem('azimute_last_valid_qth', prevCacheLegacy);
+      window.AzRuntime.gps.resetFilter();
+      window.azApplyResolvedQthUi?.({
+        road: 'Av. Afonso Pena',
+        resolvedNumber: '1277',
+        numberKind: 'exact',
+        suburb: 'Centro',
+        city: 'Belo Horizonte',
+        qthSource: 'e2e-reset',
+        lat: -19.9191,
+        lon: -43.9386,
+        acc: 8
+      });
+      window.showView('gps');
+    }
+  })()`);
+  assert(
+    qthReversePcHouseNumCheck.c1Ok &&
+    qthReversePcHouseNumCheck.c2Ok &&
+    qthReversePcHouseNumCheck.c3Ok &&
+    qthReversePcHouseNumCheck.c4Ok,
+    'QTH PC house number reverse-geocode audit failed: ' + JSON.stringify(qthReversePcHouseNumCheck)
+  );
+
   // 11) Onda 1 Regression: ESPECTRO removed, Dual Session/PTT Rule (disconnected vs connected), Back Nav, Z-index
   const onda1Check = await evalJs(`(async () => {
     const espectroRemoved = !document.getElementById('azTerrainModal')
@@ -3755,7 +3904,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, qthReversePcHouseNumCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();
