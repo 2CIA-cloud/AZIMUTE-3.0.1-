@@ -580,6 +580,10 @@ carregarUnidades1RPM();
   }
 
   function applyOperatorColorChoice(cid) {
+    if (isLocalOnlineInRoom()) {
+      showToast("Cor travada enquanto você estiver conectado na sala.");
+      return;
+    }
     const usedColors = new Set(Object.values(tac.teammates).map(function (m) { return m.colorId; }));
     if (usedColors.has(cid) && cid !== tac.myColorId) {
       showToast("Cor já em uso por outro operador da equipe.");
@@ -609,17 +613,39 @@ carregarUnidades1RPM();
     showToast("Sua cor foi alterada para " + (TEAM_PALETTE.find(function (x) { return x.id === cid; }) || { name: cid }).name + ".");
   }
 
+  function isColorWrapContainerOpen(wrapId) {
+    if (wrapId === "azDockColorSwatches") {
+      const box = document.getElementById("azDockGroupBox");
+      return Boolean(box && box.open);
+    }
+    if (wrapId === "azCommsColorSwatches") {
+      const cm = document.getElementById("azTeamCommsModal");
+      return Boolean(cm && cm.classList.contains("is-open"));
+    }
+    return true;
+  }
+
   function renderSwatchesIntoContainer(wrapId, sizePx) {
     const wrap = document.getElementById(wrapId);
     if (!wrap) return;
+    if (!isColorWrapContainerOpen(wrapId)) {
+      if (wrap.children.length) wrap.innerHTML = "";
+      return;
+    }
+    const lockedInRoom = isLocalOnlineInRoom();
     const usedColors = new Set(Object.values(tac.teammates).map(function (m) { return m.colorId; }));
+    wrap.setAttribute("data-color-locked", lockedInRoom ? "1" : "0");
     wrap.innerHTML = TEAM_PALETTE.map(function (c) {
       const taken = usedColors.has(c.id) && c.id !== tac.myColorId;
       const selected = c.id === tac.myColorId;
-      const title = taken ? c.name + " (Em uso por aliado)" : c.name;
+      const disabled = lockedInRoom || taken;
+      const title = lockedInRoom
+        ? (selected ? c.name + " (Cor travada na sala)" : "Cor travada enquanto conectado na sala")
+        : (taken ? c.name + " (Em uso por aliado)" : c.name);
       const dotSize = Number(sizePx) || 22;
-      return `<button type="button" data-op-color="${c.id}" ${taken ? "disabled" : ""} title="${title}" style="width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;cursor:${taken ? "not-allowed" : "pointer"};"><span style="width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${c.hex};border:${selected ? "2.5px solid #FFFFFF" : "1.5px solid rgba(255,255,255,0.42)"};box-shadow:${selected ? "0 0 0 2px #C5A869" : "none"};opacity:${taken ? "0.22" : "1"};pointer-events:none;display:block;"></span></button>`;
-    }).join("");
+      const op = selected ? "1" : (lockedInRoom ? "0.18" : (taken ? "0.22" : "1"));
+      return `<button type="button" data-op-color="${c.id}" ${disabled ? "disabled" : ""} title="${title}" style="width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;cursor:${disabled ? "not-allowed" : "pointer"};"><span style="width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${c.hex};border:${selected ? "2.5px solid #FFFFFF" : "1.5px solid rgba(255,255,255,0.42)"};box-shadow:${selected ? "0 0 0 2px #C5A869" : "none"};opacity:${op};pointer-events:none;display:block;"></span></button>`;
+    }).join("") + (lockedInRoom ? `<span class="az-color-lock-badge" style="display:inline-flex;align-items:center;gap:4px;font-size:8px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #C5A869;border-radius:5px;padding:2px 6px;margin-left:2px;">COR TRAVADA NA SALA</span>` : "");
 
     wrap.querySelectorAll("[data-op-color]").forEach(function (btn) {
       btn.addEventListener("click", function (ev) {
@@ -630,6 +656,13 @@ carregarUnidades1RPM();
   }
 
   function renderAllTeamColorSwatches() {
+    const dockBox = document.getElementById("azDockGroupBox");
+    if (dockBox && !dockBox._azSwatchToggleBound) {
+      dockBox._azSwatchToggleBound = true;
+      dockBox.addEventListener("toggle", function () {
+        renderSwatchesIntoContainer("azDockColorSwatches", 22);
+      });
+    }
     renderSwatchesIntoContainer("azDockColorSwatches", 22);
     renderSwatchesIntoContainer("azCommsColorSwatches", 22);
   }
@@ -654,6 +687,9 @@ carregarUnidades1RPM();
       dataUrl: msgObj.dataUrl || "",
       lat: typeof msgObj.lat === "number" ? msgObj.lat : null,
       lng: typeof msgObj.lng === "number" ? msgObj.lng : null,
+      subroomId: msgObj.subroomId || "geral",
+      subroomName: msgObj.subroomName || "GERAL",
+      scope: msgObj.scope || "all",
       ts: msgObj.ts || Date.now(),
       status: msgObj.status || (msgObj.uid === tac.myId ? "sending" : "received")
     };
@@ -669,6 +705,7 @@ carregarUnidades1RPM();
     const timeStr = new Date(normalized.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const bubble = document.createElement("div");
     bubble.setAttribute("data-wa-msg-id", msgId);
+    bubble.setAttribute("data-wa-subroom", normalized.subroomId || "geral");
     bubble.style.cssText = isMine
       ? "align-self:flex-end;max-width:85%;background:#1C1A14;border:1px solid #C5A869;border-radius:12px 12px 2px 12px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);"
       : `align-self:flex-start;max-width:85%;background:#161616;border:1px solid ${hex};border-radius:12px 12px 12px 2px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);`;
@@ -684,10 +721,13 @@ carregarUnidades1RPM();
     const ticksMeta = isMine
       ? `<span data-wa-statuslbl-for="${msgId}" style="font-size:8.5px;color:#9E9A8F;">${statusLabelShort(normalized.status)}</span><span data-wa-ticks-for="${msgId}" style="display:inline-flex;align-items:center;">${renderWaStatusTicksSvg(normalized.status)}</span>`
       : "";
+    const scopeTag = normalized.scope === "subroom" && normalized.subroomName
+      ? `<span style="font-size:8px;color:#C5A869;background:#0D0D0D;border:1px solid #C5A869;border-radius:4px;padding:1px 4px;margin-left:4px;">${escapeChatHtml(normalized.subroomName)}</span>`
+      : "";
 
     bubble.innerHTML =
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px;">` +
-        `<strong style="font-size:10.5px;color:${isMine ? "#C5A869" : hex};">${escapeChatHtml(isMine ? (tac.myQra || "VOCE") : normalized.qra)}</strong>` +
+        `<strong style="font-size:10.5px;color:${isMine ? "#C5A869" : hex};">${escapeChatHtml(isMine ? (tac.myQra || "VOCE") : normalized.qra)}${scopeTag}</strong>` +
         `<span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:#9E9A8F;font-family:var(--az-font-mono);"><span>${timeStr}</span>${ticksMeta}</span>` +
       `</div>` +
       (normalized.text ? `<div style="color:#F2F0EA;line-height:1.38;word-break:break-word;">${escapeChatHtml(normalized.text)}</div>` : "") +
@@ -741,13 +781,17 @@ carregarUnidades1RPM();
         : (isLocalOnlineInRoom() ? `${tac.myQra || "VOCÊ"} conectado (1 online) — aguardando colegas...` : (tac.roomCode ? "Conectando à sala..." : "Informe seu Nome e código da sala"));
     }
     if (chips) {
+      const shapeFn = window.AzTac && typeof window.AzTac.buildOperatorShapeSvg === "function" ? window.AzTac.buildOperatorShapeSvg : null;
       chips.innerHTML = mates.map(function (m) {
         let dStr = "";
         if (tac.myPos) {
           const prox = typeof formatMateProximity === "function" ? formatMateProximity(m) : null;
           dStr = prox ? (" • " + prox.compactDist) : (" • " + formatDistance(calcDistAndBearing(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng).dist));
         }
-        return `<button type="button" data-wa-mate="${m.uid}" style="background:#0D0D0D;border:1px solid ${getColorHex(m.colorId)};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${escapeChatHtml(m.qra)}${escapeChatHtml(dStr)}</button>`;
+        const mCol = m.emergency ? "#EF4444" : getColorHex(m.colorId);
+        const sSvg = shapeFn ? shapeFn(m.shape || "triangulo", mCol, 12, 0, { emergency: Boolean(m.emergency) }) : "";
+        const subBadge = (m.subroomName && m.subroomId !== "geral") ? ` [${m.subroomName}]` : "";
+        return `<button type="button" data-wa-mate="${m.uid}" style="display:inline-flex;align-items:center;gap:4px;background:#0D0D0D;border:1px solid ${mCol};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${sSvg}<span>${escapeChatHtml(m.qra)}${escapeChatHtml(subBadge)}${escapeChatHtml(dStr)}</span></button>`;
       }).join("");
       chips.querySelectorAll("[data-wa-mate]").forEach(function (b) {
         b.addEventListener("click", function () {
@@ -761,11 +805,19 @@ carregarUnidades1RPM();
       });
     }
     renderWaColorSwatches();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.syncSubroomWidgets === "function") {
+      window.AzTeamPanel.syncSubroomWidgets();
+    }
   }
 
   function processCompletedIncomingChatItem(item, opts) {
     const options = opts || {};
     if (!item || !item.uid || item.uid === tac.myId) return;
+    const isEmMsg = Boolean(item.isEmergency || (tac.teammates[item.uid] && tac.teammates[item.uid].emergency) || /\[EMERG[EÊ]NCIA/i.test(String(item.text || "")));
+    const allowFn = window.AzTac && typeof window.AzTac.isIncomingCommsAllowed === "function" ? window.AzTac.isIncomingCommsAllowed : null;
+    if (allowFn && !allowFn(item.subroomId || (tac.teammates[item.uid] && tac.teammates[item.uid].subroomId), item.scope, isEmMsg)) {
+      return;
+    }
     const msgId = String(item.msgId || makeMsgId());
     if (seenMsgIds.has(msgId)) return;
 
@@ -773,7 +825,10 @@ carregarUnidades1RPM();
       msgId: msgId,
       uid: item.uid,
       qra: item.qra,
-      colorId: item.colorId || "ciano",
+      colorId: isEmMsg ? "vermelho" : (item.colorId || "ciano"),
+      subroomId: item.subroomId || "geral",
+      subroomName: item.subroomName || "GERAL",
+      scope: item.scope || "all",
       text: item.text || (item.dataUrl ? "Registro fotografico" : ""),
       dataUrl: item.dataUrl || "",
       lat: item.lat,
@@ -868,6 +923,10 @@ carregarUnidades1RPM();
         uid: pkt.uid,
         qra: pkt.qra,
         colorId: pkt.colorId || "ciano",
+        subroomId: pkt.subroomId || "geral",
+        subroomName: pkt.subroomName || "GERAL",
+        scope: pkt.scope || "all",
+        isEmergency: Boolean(pkt.isEmergency),
         text: pkt.text,
         lat: pkt.lat,
         lng: pkt.lng,
@@ -882,6 +941,10 @@ carregarUnidades1RPM();
         uid: pkt.uid,
         qra: pkt.qra,
         colorId: pkt.colorId || "ciano",
+        subroomId: pkt.subroomId || "geral",
+        subroomName: pkt.subroomName || "GERAL",
+        scope: pkt.scope || "all",
+        isEmergency: Boolean(pkt.isEmergency),
         text: pkt.text || "Registro fotografico",
         dataUrl: pkt.dataUrl,
         lat: pkt.lat,
@@ -899,6 +962,10 @@ carregarUnidades1RPM();
           uid: pkt.uid,
           qra: pkt.qra || "OPERADOR",
           colorId: pkt.colorId || "ciano",
+          subroomId: pkt.subroomId || "geral",
+          subroomName: pkt.subroomName || "GERAL",
+          scope: pkt.scope || "all",
+          isEmergency: Boolean(pkt.isEmergency),
           text: pkt.text || "Registro fotografico",
           lat: pkt.lat,
           lng: pkt.lng,
@@ -925,6 +992,10 @@ carregarUnidades1RPM();
             uid: entry.uid,
             qra: entry.qra,
             colorId: entry.colorId,
+            subroomId: entry.subroomId,
+            subroomName: entry.subroomName,
+            scope: entry.scope,
+            isEmergency: entry.isEmergency,
             text: entry.text,
             dataUrl: fullDataUrl,
             lat: entry.lat,
@@ -1094,7 +1165,17 @@ carregarUnidades1RPM();
     if (!txt) return false;
     if (!tac.roomCode) { showToast("Entre na sala antes de enviar."); return false; }
     const msgId = makeMsgId();
-    const payload = { kind: "msg", msgId: msgId, text: txt, colorId: tac.myColorId };
+    const isEmMsg = /\[EMERG[EÊ]NCIA/i.test(txt);
+    const payload = {
+      kind: "msg",
+      msgId: msgId,
+      text: txt,
+      colorId: isEmMsg ? "vermelho" : tac.myColorId,
+      subroomId: tac.mySubroomId || "geral",
+      subroomName: tac.mySubroomName || "GERAL",
+      scope: isEmMsg ? "all" : (tac.commsScope || "all"),
+      isEmergency: isEmMsg
+    };
     if (overrideCoords && Number.isFinite(Number(overrideCoords.lat)) && Number.isFinite(Number(overrideCoords.lng))) {
       payload.lat = Number(overrideCoords.lat);
       payload.lng = Number(overrideCoords.lng);
@@ -1123,7 +1204,10 @@ carregarUnidades1RPM();
       msgId: msgId,
       uid: tac.myId,
       qra: tac.myQra || "VOCE",
-      colorId: tac.myColorId,
+      colorId: payload.colorId,
+      subroomId: payload.subroomId,
+      subroomName: payload.subroomName,
+      scope: payload.scope,
       text: txt,
       lat: payload.lat,
       lng: payload.lng,
@@ -1227,7 +1311,10 @@ carregarUnidades1RPM();
         msgId: msgId,
         dataUrl: dataUrl,
         text: cleanCap,
-        colorId: tac.myColorId
+        colorId: tac.myColorId,
+        subroomId: tac.mySubroomId || "geral",
+        subroomName: tac.mySubroomName || "GERAL",
+        scope: tac.commsScope || "all"
       });
       if (res && (res.viaWs || res.viaBc)) {
         updateWaMsgStatus(msgId, "sent");
@@ -1253,7 +1340,10 @@ carregarUnidades1RPM();
         total: total,
         data: part,
         text: idx === 0 ? cleanCap : "",
-        colorId: tac.myColorId
+        colorId: tac.myColorId,
+        subroomId: tac.mySubroomId || "geral",
+        subroomName: tac.mySubroomName || "GERAL",
+        scope: tac.commsScope || "all"
       });
       if (cRes && (cRes.viaWs || cRes.viaBc)) {
         anyViaChan = true;
@@ -1480,6 +1570,11 @@ carregarUnidades1RPM();
     trc.label = lblVal;
     trc.notes = notesVal;
     trc.tags = tags;
+    const pickedColEl = document.querySelector("#azTraceColorSwatches .az-draw-col-dot.is-active");
+    if (pickedColEl) trc.color = pickedColEl.getAttribute("data-trc-col") || trc.color;
+    const trcWidthInp = document.getElementById("azTraceWidthRange");
+    if (trcWidthInp) trc.width = Math.max(3, Math.min(16, parseInt(trcWidthInp.value, 10) || trc.width || 5));
+    trc.updatedAt = Date.now();
     trc.distanceM = calcTraceDistanceMeters(trc.coords);
     pushUndoAction({ type: "trace_edit", traceId: trc.id, prev: prevSnap, next: cloneTacData(trc) });
     renderTerrainTracesOnMaps(false);
@@ -1509,6 +1604,9 @@ carregarUnidades1RPM();
     const idx = (tac.terrainTraces || []).findIndex(function (t) { return t.id === tac.editingDetailTraceId; });
     if (idx === -1) return;
     const removed = cloneTacData(tac.terrainTraces[idx]);
+    if (window.AzTac && typeof window.AzTac.markTacItemDeleted === "function") {
+      window.AzTac.markTacItemDeleted(removed.id);
+    }
     tac.terrainTraces.splice(idx, 1);
     if (tac.activeTraceId === removed.id) tac.activeTraceId = null;
     pushUndoAction({ type: "del_traces", traces: [removed] });
@@ -1569,19 +1667,22 @@ carregarUnidades1RPM();
       if (el) el.style.display = online ? "" : "none";
     });
     if (roster) {
+      const shapeFn = window.AzTac && typeof window.AzTac.buildOperatorShapeSvg === "function" ? window.AzTac.buildOperatorShapeSvg : null;
       const mates = Object.values(tac.teammates || {});
       if (mates.length === 0) {
         roster.innerHTML = `<div style="font-size:9px;color:#9E9A8F;background:#0D0D0D;border:1px solid #28271F;border-radius:7px;padding:8px;text-align:center;">${online ? "Você está na sala (1 online). Aguardando outros operadores." : "Entre em uma sala para gerenciar o canal de áudio da equipe."}</div>`;
       } else {
         roster.innerHTML = mates.map(function (m) {
           const blk = tac.audioBlockedUids && tac.audioBlockedUids.has(m.uid);
-          const hex = getColorHex(m.colorId);
-          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0D0D0D;border:1px solid ${blk ? "#7F1D1D" : "#28271F"};border-radius:7px;padding:6px 8px;">
+          const hex = m.emergency ? "#EF4444" : getColorHex(m.colorId);
+          const sSvg = shapeFn ? shapeFn(m.shape || "triangulo", hex, 14, 0, { emergency: Boolean(m.emergency) }) : `<span style="width:9px;height:9px;border-radius:50%;background:${hex};flex-shrink:0;"></span>`;
+          const subTxt = (m.subroomName && m.subroomId !== "geral") ? ` • ${m.subroomName}` : "";
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0D0D0D;border:1px solid ${blk ? "#7F1D1D" : (m.emergency ? "#EF4444" : "#28271F")};border-radius:7px;padding:6px 8px;">
             <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <span style="width:9px;height:9px;border-radius:50%;background:${hex};flex-shrink:0;"></span>
+              ${sSvg}
               <div style="min-width:0;">
-                <div style="font-size:9.5px;font-weight:900;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(m.qra || "ALIADO").replace(/</g, "&lt;")}</div>
-                <div style="font-size:7.5px;font-weight:800;color:${blk ? "#FCA5A5" : "#4ADE80"};">${blk ? "REMOVIDO DO ÁUDIO" : "NO CANAL DE ÁUDIO"}</div>
+                <div style="font-size:9.5px;font-weight:900;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(m.qra || "ALIADO").replace(/</g, "&lt;")}${subTxt ? `<span style="color:#C5A869;">${subTxt.replace(/</g, "&lt;")}</span>` : ""}</div>
+                <div style="font-size:7.5px;font-weight:800;color:${blk ? "#FCA5A5" : (m.emergency ? "#EF4444" : "#4ADE80")};">${blk ? "REMOVIDO DO ÁUDIO" : (m.emergency ? "PRIORIDADE SOCORRO" : "NO CANAL DE ÁUDIO")}</div>
               </div>
             </div>
             <button type="button" class="az-atak-tool-btn ${blk ? "is-active" : "is-danger"}" data-comms-audio-uid="${m.uid}" style="height:24px !important;padding:0 7px !important;font-size:8px !important;flex-shrink:0;">${blk ? "READMITIR" : "REMOVER ÁUDIO"}</button>
@@ -1598,11 +1699,16 @@ carregarUnidades1RPM();
         });
       }
     }
+    renderAllTeamColorSwatches();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.syncSubroomWidgets === "function") {
+      window.AzTeamPanel.syncSubroomWidgets();
+    }
   }
 
   function openTeamCommsModal() {
+    const cm = document.getElementById("azTeamCommsModal");
+    if (cm) cm.classList.add("is-open");
     renderTeamCommsModal();
-    document.getElementById("azTeamCommsModal").classList.add("is-open");
   }
 
   onClick("azCloseTeamCommsBtn", function () {

@@ -1570,7 +1570,7 @@ try {
       window.showView('gps');
       await new Promise(r => setTimeout(r, 120));
       const ids = [
-        'azQuickHospitalRouteBtn', 'azWhatsappGroupOpenBtn', 'azSlimLayersBtn', 'azExpandMapScreenBtn',
+        'azQuickHospitalRouteBtn', 'azTeamSummaryOpenBtn', 'azWhatsappGroupOpenBtn', 'azSlimLayersBtn', 'azExpandMapScreenBtn',
         'azHudStealthBtn', 'azAtakHamburgerBtn',
         'azMapControlsDrawerBtn', 'azHudSearchToggleBtn',
         'azGeoZoomInBtn', 'azGeoZoomOutBtn', 'azSatToggleBtn', 'azLockMapDrawBtn', 'azGeoPlusFiltersBtn',
@@ -3977,6 +3977,175 @@ try {
     'Mate inspector min/h, offline vs airplane differentiation, tel link, non-overlapping buttons, and 60s auto-enlace check failed: ' + JSON.stringify(nexoScrollBackThemeGroupE2eCheck)
   );
 
+  // ==================== E2E SUBSALAS, FORMAS, TRAVA DE COR, SYNC LATE-JOIN, CONTRASTE E EFETIVO ====================
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const portrait390Audit = await auditAllMapButtons('portrait_390x844');
+  assert.strictEqual(portrait390Audit.occluded.length, 0, '390x844 portrait map buttons occluded: ' + JSON.stringify(portrait390Audit));
+
+  const teamFeaturesE2e = await evalJs(`(async () => {
+    window.showView('gps');
+    await new Promise(r => setTimeout(r, 150));
+    const tac = window.AzTac.tac;
+    const joinRes = window.AzTac.verifyAndJoinRoom({ qra: 'ALFA-01', room: 'TURNO22', password: '123', connect: false });
+    tac.roomJoined = true;
+    const prevColor = tac.myColorId;
+
+    // 1. Trava de cor pos-entrada no modal de Comunicacao & Dock
+    window.AzTac.openTeamCommsModal();
+    await new Promise(r => setTimeout(r, 60));
+    const commsWrap = document.getElementById('azCommsColorSwatches');
+    const lockedAttr = commsWrap?.getAttribute('data-color-locked');
+    const hasLockBadge = Boolean(commsWrap?.querySelector('.az-color-lock-badge'));
+    const otherSwatch = commsWrap?.querySelector('[data-op-color]:not([data-op-color="' + prevColor + '"])');
+    const hadOtherSwatch = Boolean(otherSwatch);
+    if (otherSwatch) otherSwatch.click();
+    const colorUnchangedWhileInRoom = tac.myColorId === prevColor;
+
+    // 2. Subsala CRUD + Forma Geometrica Quadrado + Escopo de Chat/PTT
+    const subNew = window.AzTeamPanel.addOrRenameSubroom(null, 'ROCAM E2E', true);
+    window.AzTeamPanel.setMyShape('quadrado');
+    const selfSvgRect = Boolean(document.querySelector('.az-smooth-svg rect'));
+    window.AzTeamPanel.setCommsScope('subroom');
+
+    // Simular aliado em outra subsala (bravo) e outro na mesma (subNew)
+    window.AzTac.handleIncomingPacket({
+      kind: 'pos', uid: 'u_bravo_e2e', qra: 'BRAVO-01', colorId: 'verde',
+      shape: 'circulo', subroomId: 'bravo', subroomName: 'BRAVO',
+      lat: -19.9205, lng: -43.9385, batteryPct: 82, qth: 'Av. Afonso Pena, 900'
+    });
+    const chatCountBeforeOtherSub = document.querySelectorAll('#azWaChatMessages [data-wa-msg-id]').length;
+    window.AzTac.onIncomingPacket && window.dispatchEvent(new Event('resize'));
+    // Enviar msg via barramento de entrada simulada em bravo vs emergencia
+    window.AzTac.handleIncomingPacket({
+      kind: 'pos', uid: 'u_emerg_e2e', qra: 'ALFA-SOS', colorId: 'ciano',
+      shape: 'triangulo', subroomId: 'alfa', subroomName: 'ALFA',
+      lat: -19.9195, lng: -43.9375, batteryPct: 45, emergency: true, qth: 'Rua da Bahia, 1200'
+    });
+    const emergMate = tac.teammates['u_emerg_e2e'];
+    const emergIsRedEverywhere = Boolean(
+      emergMate && emergMate.colorId === 'vermelho' &&
+      emergMate.markers.some(mk => mk.el.classList.contains('is-emergency-alert'))
+    );
+    const otherSubAllowedNormal = window.AzTac.isIncomingCommsAllowed('bravo', 'subroom', false);
+    const otherSubAllowedEmerg = window.AzTac.isIncomingCommsAllowed('bravo', 'subroom', true);
+    document.getElementById('azCloseTeamCommsBtn')?.click();
+
+    // 3. K9 direto no pin do operador no mapa (sem abrir Inspector)
+    const bravoPin = tac.teammates['u_bravo_e2e']?.markers?.[0]?.el;
+    const bravoHasCircSvg = Boolean(bravoPin?.querySelector('.az-mate-arrow-svg circle'));
+    const k9ChipBtn = bravoPin?.querySelector('.az-pin-k9-chip');
+    document.getElementById('azMateInspectModal')?.classList.remove('is-open');
+    k9ChipBtn?.click();
+    const directK9Activated = Boolean(
+      window.AzTac.isUidTrackedByBloodhound('u_bravo_e2e') &&
+      k9ChipBtn?.classList.contains('is-active') &&
+      !document.getElementById('azMateInspectModal')?.classList.contains('is-open')
+    );
+
+    // 4. Late-Join state_sync_res + IndexedDB recovery
+    await window.AzTeamPanel.handleStateSyncRes({
+      kind: 'state_sync_res',
+      payload: {
+        pins: [{ id: 'pin_lj_e2e', type: 'custom', label: 'P1 LATEJOIN', colorHex: '#F59E0B', lat: -19.921, lng: -43.939, updatedAt: Date.now() }],
+        terrainTraces: [{ id: 'trc_lj_e2e', kind: 'beco', label: 'BECO LATEJOIN', coords: [[-43.939, -19.921], [-43.9398, -19.9216]], color: '#38BDF8', width: 7, updatedAt: Date.now() }]
+      }
+    });
+    const lateJoinRecoveredOk = Boolean(
+      tac.pins.some(p => p.id === 'pin_lj_e2e') &&
+      tac.terrainTraces.some(t => t.id === 'trc_lj_e2e')
+    );
+    await window.AzTeamPanel.saveRoomStateIdbNow();
+    tac.pins = tac.pins.filter(p => p.id !== 'pin_lj_e2e');
+    const idbRes = await window.AzTeamPanel.restoreRoomStateFromIdb(tac.roomCode);
+    const idbRecoveredPin = tac.pins.some(p => p.id === 'pin_lj_e2e');
+
+    // 5. Tracado de Beco + Barra ativa (#azPenActiveChipBar + Cor + Espessura + FINALIZAR) + Halo escuro
+    document.querySelector('[data-grid-act="trace_beco"]')?.click();
+    await new Promise(r => setTimeout(r, 80));
+    const traceBarOpen = document.getElementById('azPenActiveChipBar')?.classList.contains('is-open');
+    const traceCloseTxt = document.getElementById('azPenBarCloseBtn')?.textContent?.trim();
+    const amberSwatch = document.querySelector('#azDrawColorSwatches [data-draw-col="#F59E0B"]');
+    amberSwatch?.click();
+    const pickedDrawColOk = tac.activeDrawColor === '#F59E0B';
+    const gm = window.azGeoMap;
+    const becoHaloExists = Boolean(gm && gm.getLayer && gm.getLayer('az-trc-beco-halo') && gm.getLayer('az-trc-beco-dash'));
+    document.getElementById('azPenBarCloseBtn')?.click();
+    await new Promise(r => setTimeout(r, 60));
+    const barClosedAfterFinalizar = !document.getElementById('azPenActiveChipBar')?.classList.contains('is-open');
+    const mapPanUnlockedAfterFinalizar = Boolean(gm && gm.dragPan && gm.dragPan.isEnabled && gm.dragPan.isEnabled());
+
+    // 6. Painel EFETIVO / RESUMO agrupado por subsala, sem blur, responsivo
+    document.getElementById('azTeamSummaryOpenBtn')?.click();
+    await new Promise(r => setTimeout(r, 80));
+    const sumModal = document.getElementById('azTeamSummaryModal');
+    const sumOpen = Boolean(sumModal?.classList.contains('is-open'));
+    const sumCs = sumModal ? getComputedStyle(sumModal) : null;
+    const sumNoBlur = Boolean(sumCs && (sumCs.backdropFilter === 'none' || !sumCs.backdropFilter));
+    const sumRows = Array.from(document.querySelectorAll('#azTeamSummaryBody .az-summary-row'));
+    const firstRowEmerg = Boolean(sumRows[0]?.classList.contains('is-emergency'));
+    const overflowPortrait390 = document.documentElement.scrollWidth - window.innerWidth;
+    sumRows[0]?.click();
+    await new Promise(r => setTimeout(r, 60));
+    const sumClosedOnTap = !sumModal?.classList.contains('is-open');
+
+    return {
+      joinedOk: Boolean(joinRes && joinRes.ok),
+      lockedAttr, hasLockBadge, hadOtherSwatch, colorUnchangedWhileInRoom,
+      subNewOk: Boolean(subNew && subNew.name === 'ROCAM E2E'),
+      selfSvgRect,
+      emergIsRedEverywhere,
+      scopeIsolated: !otherSubAllowedNormal && otherSubAllowedEmerg,
+      bravoHasCircSvg, directK9Activated,
+      lateJoinRecoveredOk, idbRestoredOk: Boolean(idbRes.restored && idbRecoveredPin),
+      traceBarOpen, traceCloseTxt, pickedDrawColOk, becoHaloExists,
+      barClosedAfterFinalizar, mapPanUnlockedAfterFinalizar,
+      sumOpen, sumNoBlur, firstRowEmerg, sumRowCount: sumRows.length,
+      overflowPortrait390, sumClosedOnTap
+    };
+  })()`);
+  assert(
+    teamFeaturesE2e.joinedOk &&
+    teamFeaturesE2e.lockedAttr === '1' &&
+    teamFeaturesE2e.hasLockBadge &&
+    teamFeaturesE2e.hadOtherSwatch &&
+    teamFeaturesE2e.colorUnchangedWhileInRoom &&
+    teamFeaturesE2e.subNewOk &&
+    teamFeaturesE2e.selfSvgRect &&
+    teamFeaturesE2e.emergIsRedEverywhere &&
+    teamFeaturesE2e.scopeIsolated &&
+    teamFeaturesE2e.bravoHasCircSvg &&
+    teamFeaturesE2e.directK9Activated &&
+    teamFeaturesE2e.lateJoinRecoveredOk &&
+    teamFeaturesE2e.idbRestoredOk &&
+    teamFeaturesE2e.traceBarOpen &&
+    teamFeaturesE2e.traceCloseTxt === 'FINALIZAR' &&
+    teamFeaturesE2e.pickedDrawColOk &&
+    teamFeaturesE2e.becoHaloExists &&
+    teamFeaturesE2e.barClosedAfterFinalizar &&
+    teamFeaturesE2e.mapPanUnlockedAfterFinalizar &&
+    teamFeaturesE2e.sumOpen &&
+    teamFeaturesE2e.sumNoBlur &&
+    teamFeaturesE2e.firstRowEmerg &&
+    teamFeaturesE2e.sumRowCount >= 3 &&
+    teamFeaturesE2e.overflowPortrait390 <= 1 &&
+    teamFeaturesE2e.sumClosedOnTap,
+    'Subsalas / Formas / Trava / Sync / Contraste / Efetivo E2E failed: ' + JSON.stringify(teamFeaturesE2e)
+  );
+
+  // Landscape 844x390 EFETIVO check
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const summaryLandscapeOk = await evalJs(`(() => {
+    document.getElementById('azTeamSummaryOpenBtn')?.click();
+    const sumModal = document.getElementById('azTeamSummaryModal');
+    const r = sumModal?.getBoundingClientRect();
+    const ok = Boolean(sumModal?.classList.contains('is-open') && r && r.height > 150 && r.bottom <= window.innerHeight + 1 && (document.documentElement.scrollWidth - window.innerWidth) <= 1);
+    document.getElementById('azCloseTeamSummaryBtn')?.click();
+    return ok;
+  })()`);
+  assert.strictEqual(summaryLandscapeOk, true, 'Landscape 844x390 EFETIVO summary layout check failed');
+
   assert.strictEqual(http404s.length, 0, 'Unexpected HTTP 404 requests detected: ' + JSON.stringify(http404s));
 
   // Verify Drone Simulator: USB/BT Gamepad Mode 2, L1/R1 gimbal Tilt + Pan + Frame, 3D render pixels, all 4 objectives, fallback touch controls, portrait & landscape clean translucent HUD
@@ -4196,7 +4365,7 @@ try {
   assert.strictEqual(cdp.exceptions.length, 0, 'Uncaught runtime exceptions: ' + cdp.exceptions.join('; '));
   assert.strictEqual(cdp.consoleErrors.length, 0, 'Console errors: ' + cdp.consoleErrors.join('; '));
 
-  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, qthReversePcHouseNumCheck, nexoScrollBackThemeGroupE2eCheck, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
+  console.log(JSON.stringify({ initialDomCount, boot, zoomRes, zoomAfterPinch, bearingAfterRotate, navCheck, feat, onda1Check, portraitCheck, landscapeCheck, mapSearchDronePenOrbitCheck, penDrawCheck, mapButtonsAuditPortrait, mapButtonsAuditLandscape, portrait390Audit, qthReversePcHouseNumCheck, nexoScrollBackThemeGroupE2eCheck, teamFeaturesE2e, summaryLandscapeOk, simUsbCheck, simLandCheck, pxLight, pxDark, status: 'PASS' }, null, 2));
 } finally {
   if (cdp) cdp.close();
   proc.kill();

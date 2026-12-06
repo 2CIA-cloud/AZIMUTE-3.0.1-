@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.54';
+const CACHE_NAME = 'azimute-app-shell-v7.55';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -62,6 +62,7 @@ const ASSETS = [
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',
   './js/modules/tac/tac-pen-controls.js',
+  './js/modules/tac/tac-team-panel.js',
   './js/modules/tac/tac-qr-sync.js',
   './js/modules/tac/tac-kml-export.js',
   './js/modules/aph/aph-view.html',

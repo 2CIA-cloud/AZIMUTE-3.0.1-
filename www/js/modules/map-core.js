@@ -1013,17 +1013,42 @@ function initAzimuteGeo() {
   }
   window._azTriggerMarkerPulse = triggerSmoothMarkerPulse;
 
+  let myArrowShape = safeGetLs("az_tac_my_shape", "triangulo") || "triangulo";
+  function buildSelfMarkerShapeInner(shapeId, col) {
+    const sh = shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+    if (sh === "quadrado") {
+      return `<polygon data-az-shape-fill="1" points="16,1 21,8 11,8" fill="${col}" stroke="#0D0D0D" stroke-width="1.6" stroke-linejoin="round"/><rect data-az-shape-fill="1" x="7" y="9" width="18" height="18" rx="2.5" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
+    }
+    if (sh === "circulo") {
+      return `<polygon data-az-shape-fill="1" points="16,1 21,8 11,8" fill="${col}" stroke="#0D0D0D" stroke-width="1.6" stroke-linejoin="round"/><circle data-az-shape-fill="1" cx="16" cy="18.5" r="9" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
+    }
+    return `<polygon data-az-shape-fill="1" points="16,2 27,28 16,22 5,28" fill="${col}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>`;
+  }
+
+  function applySelfMarkerFill(col) {
+    if (gpsArrowSvg) {
+      gpsArrowSvg.querySelectorAll("[data-az-shape-fill]").forEach(function (el) {
+        el.setAttribute("fill", col);
+      });
+    }
+    if (gpsArrowPoly) gpsArrowPoly.setAttribute("fill", col);
+    if (radarArrowSvg) radarArrowSvg.setAttribute("fill", col);
+  }
+
   function createFluidGpsMarker(lng, lat) {
     gpsArrowEl = document.createElement("div");
     gpsArrowEl.className = "az-smooth-marker";
     gpsArrowEl.style.cursor = "pointer";
     gpsArrowEl.style.pointerEvents = "auto";
     gpsArrowEl.title = "Toque para mudar seu status";
+    const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+    const initShape = (tacRef && tacRef.myShape) || myArrowShape || "triangulo";
+    const initCol = (tacRef && tacRef.emergencyActive) ? "#EF4444" : arrowColor;
     gpsArrowEl.innerHTML = `
       <div class="az-smooth-pulse"></div>
       <div class="az-smooth-pulse is-r2"></div>
-      <svg class="az-smooth-svg" width="30" height="30" viewBox="0 0 32 32">
-        <polygon points="16,2 27,28 16,22 5,28" fill="${arrowColor}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>
+      <svg class="az-smooth-svg" width="32" height="32" viewBox="0 0 32 32">
+        ${buildSelfMarkerShapeInner(initShape, initCol)}
       </svg>
       <div class="az-self-status-badge" id="azSelfStatusMapBadge" style="display:none;"></div>
     `;
@@ -1031,7 +1056,7 @@ function initAzimuteGeo() {
     gpsPulseEl2 = gpsArrowEl.querySelector(".az-smooth-pulse.is-r2");
     gpsArrowSvg = gpsArrowEl.querySelector(".az-smooth-svg");
     gpsArrowPoly = gpsArrowEl.querySelector("polygon");
-    applyPulseVisualColor(arrowColor);
+    applyPulseVisualColor(initCol);
 
     gpsArrowEl.addEventListener("click", function (ev) {
       ev.stopPropagation();
@@ -1043,6 +1068,19 @@ function initAzimuteGeo() {
       .addTo(map);
   }
 
+  window.azimuteApplyMyArrowShape = function (shapeId) {
+    const sh = shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+    myArrowShape = sh;
+    try { localStorage.setItem("az_tac_my_shape", sh); } catch (_) {}
+    if (gpsArrowSvg) {
+      const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
+      const col = tacEm ? "#EF4444" : arrowColor;
+      gpsArrowSvg.innerHTML = buildSelfMarkerShapeInner(sh, col);
+      gpsArrowSvg.setAttribute("data-shape", sh);
+      gpsArrowPoly = gpsArrowSvg.querySelector("polygon");
+    }
+  };
+
   window.azUpdateSelfStatusBadge = function (label, colHex) {
     const b = document.getElementById("azSelfStatusMapBadge");
     const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
@@ -1051,8 +1089,7 @@ function initAzimuteGeo() {
       gpsArrowEl.classList.toggle("is-emergency-alert", isEmergency);
     }
     const visualCol = isEmergency ? "#EF4444" : (arrowColor || colHex || "#3B82F6");
-    if (gpsArrowPoly) gpsArrowPoly.setAttribute("fill", visualCol);
-    if (radarArrowSvg) radarArrowSvg.setAttribute("fill", visualCol);
+    applySelfMarkerFill(visualCol);
     applyPulseVisualColor(visualCol);
     if (!b) return;
     if (!label || (label === "EM PATRULHA" && !isEmergency)) {
@@ -1069,9 +1106,10 @@ function initAzimuteGeo() {
     if (!hex) return;
     arrowColor = hex;
     try { localStorage.setItem("az_geo_arrow_color", hex); } catch (_) {}
-    if (gpsArrowPoly) gpsArrowPoly.setAttribute("fill", hex);
-    if (radarArrowSvg) radarArrowSvg.setAttribute("fill", hex);
-    applyPulseVisualColor(hex);
+    const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
+    const visualCol = tacEm ? "#EF4444" : hex;
+    applySelfMarkerFill(visualCol);
+    applyPulseVisualColor(visualCol);
   };
   (function syncInitialGroupColor() {
     const tacMap = { azul: "#3B82F6", verde: "#22C55E", laranja: "#F97316", ciano: "#06B6D4", roxo: "#C084FC", amarelo: "#EAB308", safira: "#6366F1", branco: "#F8FAFC" };
@@ -1197,13 +1235,10 @@ function initAzimuteGeo() {
     const refDeg = getQuadranteReferenceHeading();
     if (gpsArrowSvg) startFluidMarkerLoop();
 
-    if (gpsArrowPoly) {
-      gpsArrowPoly.setAttribute("fill", arrowColor);
-    }
-    applyPulseVisualColor(arrowColor);
-    if (radarArrowSvg) {
-      radarArrowSvg.setAttribute("fill", arrowColor);
-    }
+    const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
+    const visualCol = tacEm ? "#EF4444" : arrowColor;
+    applySelfMarkerFill(visualCol);
+    applyPulseVisualColor(visualCol);
     if (radarMap && isRadarHudVisible() && radarMap.isStyleLoaded()) {
       radarMap.setBearing(deg);
     }

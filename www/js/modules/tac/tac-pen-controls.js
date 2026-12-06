@@ -24,6 +24,29 @@
       const w = Math.max(2, Math.min(16, parseInt(px, 10) || 4));
       tac.penWidth = w;
       try { localStorage.setItem("az_tac_pen_width_v1", String(w)); } catch (_) {}
+      if (tac.activeTraceId && Array.isArray(tac.terrainTraces)) {
+        const activeTrc = tac.terrainTraces.find(function (t) { return t && t.id === tac.activeTraceId; });
+        if (activeTrc) {
+          activeTrc.width = w;
+          activeTrc.updatedAt = Date.now();
+          if (typeof Az.renderTerrainTracesOnMaps === "function") Az.renderTerrainTracesOnMaps(false);
+        }
+      }
+      syncPenDockUi();
+    }
+
+    function setActiveDrawColor(hex) {
+      const cleanHex = String(hex || "").trim();
+      tac.activeDrawColor = cleanHex;
+      try { localStorage.setItem("az_tac_draw_color_v1", cleanHex); } catch (_) {}
+      if (tac.activeTraceId && Array.isArray(tac.terrainTraces) && cleanHex) {
+        const activeTrc = tac.terrainTraces.find(function (t) { return t && t.id === tac.activeTraceId; });
+        if (activeTrc) {
+          activeTrc.color = cleanHex;
+          activeTrc.updatedAt = Date.now();
+          if (typeof Az.renderTerrainTracesOnMaps === "function") Az.renderTerrainTracesOnMaps(false);
+        }
+      }
       syncPenDockUi();
     }
 
@@ -32,6 +55,15 @@
         setPreferredPenWidth(btn.getAttribute("data-pen-preset"));
       });
     });
+
+    const drawSwWrap = document.getElementById("azDrawColorSwatches");
+    if (drawSwWrap) {
+      drawSwWrap.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-draw-col]") : null;
+        if (!btn) return;
+        setActiveDrawColor(btn.getAttribute("data-draw-col"));
+      });
+    }
 
     const penRange = document.getElementById("azPenWidthRange");
     if (penRange) {
@@ -55,8 +87,12 @@
       if (typeof Az.clearFreehandStrokes === "function") Az.clearFreehandStrokes();
     });
     onClick("azPenBarCloseBtn", function () {
-      setCanetaMode(false);
-      showToast("Caneta finalizada.");
+      if (typeof Az.finishActiveTacticalTool === "function") {
+        Az.finishActiveTacticalTool();
+      } else {
+        setCanetaMode(false);
+        showToast("Caneta finalizada.");
+      }
     });
 
     onClick("azPenQuickToggleBtn", function () {

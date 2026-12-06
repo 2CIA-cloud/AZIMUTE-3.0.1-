@@ -95,6 +95,25 @@
     wheelMapFavIds: savedMapWheelFavIds,
     dockOrganizeMode: false,
     penWidth: Math.max(2, Math.min(16, parseInt(localStorage.getItem("az_tac_pen_width_v1") || "4", 10) || 4)),
+    activeDrawColor: localStorage.getItem("az_tac_draw_color_v1") || "",
+    myShape: localStorage.getItem("az_tac_my_shape") || "triangulo",
+    mySubroomId: localStorage.getItem("az_tac_my_subroom_id") || "geral",
+    mySubroomName: localStorage.getItem("az_tac_my_subroom_name") || "GERAL",
+    commsScope: localStorage.getItem("az_tac_comms_scope") === "subroom" ? "subroom" : "all",
+    subrooms: (function () {
+      try {
+        const arr = JSON.parse(localStorage.getItem("az_tac_subrooms_v1") || "null");
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      } catch (_) {}
+      return [
+        { id: "geral", name: "GERAL" },
+        { id: "alfa", name: "EQUIPE 1 (ALFA)" },
+        { id: "bravo", name: "EQUIPE 2 (BRAVO)" }
+      ];
+    })(),
+    subroomsUpdatedAt: 0,
+    roomJoinedAt: 0,
+    deletedIds: {},
     editingStrokeId: null,
     pttEngine: localStorage.getItem("az_tac_ptt_engine") || "pcm_binary", // webm_blocks | pcm_binary | webrtc_p2p
     satMode: false,
@@ -235,7 +254,59 @@
   window.azimuteTacState = tac;
   localStorage.setItem("az_tac_uid", tac.myId);
 
+  const TEAM_SHAPES = [
+    { id: "triangulo", label: "Triângulo" },
+    { id: "quadrado", label: "Quadrado" },
+    { id: "circulo", label: "Círculo" }
+  ];
+
+  function normalizeOperatorShape(shapeId) {
+    return shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+  }
+
+  function buildOperatorShapeSvg(shapeId, colorHex, sizePx, headingDeg, opts) {
+    const sh = normalizeOperatorShape(shapeId);
+    const sz = Number(sizePx) || 26;
+    const o = opts || {};
+    const fillCol = o.emergency ? "#EF4444" : (colorHex || "#C5A869");
+    const strokeCol = o.emergency ? "#FFFFFF" : (o.strokeColor || "#0D0D0D");
+    const rot = Number.isFinite(Number(headingDeg)) ? Number(headingDeg) : 0;
+    const tfAttr = rot ? ` style="transform:rotate(${rot}deg);display:block;"` : ` style="display:block;"`;
+    let body = "";
+    if (sh === "quadrado") {
+      body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><rect x="7" y="9" width="18" height="18" rx="2.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
+    } else if (sh === "circulo") {
+      body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="18.5" r="9" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
+    } else {
+      body = `<polygon points="16,2 27,28 16,22 5,28" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32"${tfAttr}>${body}</svg>`;
+  }
+
+  function isIncomingCommsAllowed(senderSubroomId, senderScope, senderIsEmergency) {
+    if (senderIsEmergency) return true;
+    const sId = String(senderSubroomId || "geral").trim().toLowerCase() || "geral";
+    const myId = String(tac.mySubroomId || "geral").trim().toLowerCase() || "geral";
+    const txScope = String(senderScope || "all").toLowerCase();
+    if (txScope === "subroom" && sId !== myId) return false;
+    if (tac.commsScope === "subroom" && sId !== myId) return false;
+    return true;
+  }
+
+  function markTacItemDeleted(id) {
+    if (!id) return;
+    if (!tac.deletedIds || typeof tac.deletedIds !== "object") tac.deletedIds = {};
+    tac.deletedIds[String(id)] = Date.now();
+  }
+
+  function scheduleRoomPersist() {
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.scheduleSaveRoomState === "function") {
+      window.AzTeamPanel.scheduleSaveRoomState();
+    }
+  }
+
   function getColorHex(id) {
+    if (id === "vermelho") return "#EF4444";
     const f = TEAM_PALETTE.find(function (c) { return c.id === id; });
     return f ? f.hex : "#C5A869";
   }
@@ -543,6 +614,26 @@
       }
     }
     syncAllMapsToolLocks();
+    if (typeof syncHamburgerAndDockToolsUi === "function") syncHamburgerAndDockToolsUi();
+    if (typeof syncPenDockUi === "function") syncPenDockUi();
+  }
+
+  function finishActiveTacticalTool() {
+    const wasTrace = Boolean(tac.toolMode && tac.toolMode.startsWith("trace_"));
+    const prevTrc = wasTrace && tac.activeTraceId
+      ? (tac.terrainTraces || []).find(function (t) { return t.id === tac.activeTraceId; })
+      : null;
+    if (prevTrc) prevTrc.updatedAt = Date.now();
+    disarmAllTacticalTools(null);
+    tac.activeTraceId = null;
+    tac.activeTraceKind = null;
+    if (wasTrace && typeof renderTerrainTracesOnMaps === "function") {
+      renderTerrainTracesOnMaps(false);
+    }
+    if (typeof syncPenDockUi === "function") syncPenDockUi();
+    if (typeof refreshLeftControls === "function") refreshLeftControls();
+    scheduleRoomPersist();
+    if (typeof showToast === "function") showToast("Ferramenta finalizada e salva.");
   }
 
   function refreshLeftControls() {
@@ -554,7 +645,9 @@
       routePill.classList.toggle("is-open", hasAnyRoute);
     }
     syncHamburgerAndDockToolsUi();
+    if (typeof syncPenDockUi === "function") syncPenDockUi();
     if (typeof syncWaspHudBar === "function") syncWaspHudBar();
+    scheduleRoomPersist();
   }
 
   function speakReceivedTacticalText(text) { if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text); }
@@ -667,9 +760,11 @@
     return new Blob([arr], { type: mime });
   }
 
-  function enqueueWebmChunk(dataUrl, qra, uid) {
+  function enqueueWebmChunk(dataUrl, qra, uid, subroomId, scope) {
     if (tac.audioMuted || !dataUrl) return;
     if (uid && tac.audioBlockedUids && tac.audioBlockedUids.has(uid)) return;
+    const mate = uid && tac.teammates ? tac.teammates[uid] : null;
+    if (!isIncomingCommsAllowed(subroomId || (mate && mate.subroomId), scope, mate && mate.emergency)) return;
     tac.rxAudioQueue.push({ dataUrl: dataUrl, qra: qra });
     drainWebmQueue();
   }
@@ -722,7 +817,12 @@
         const reader = new FileReader();
         reader.onloadend = function () {
           const dataUrl = String(reader.result || "");
-          if (dataUrl) broadcastPacket({ kind: "ptt_chunk", audio: dataUrl });
+          if (dataUrl) broadcastPacket({
+            kind: "ptt_chunk",
+            audio: dataUrl,
+            subroomId: tac.mySubroomId || "geral",
+            scope: tac.commsScope || "all"
+          });
         };
         reader.readAsDataURL(blob);
       }
@@ -764,13 +864,17 @@
 
   function broadcastBinaryPcmFrame(pcmBytes) {
     if (!tac.roomCode || !pcmBytes || !pcmBytes.length) return;
-    const header = new Uint8Array(32);
+    const header = new Uint8Array(48);
     const enc = new TextEncoder();
     header.set(enc.encode(tac.myId.slice(0, 16)), 0);
     header.set(enc.encode((tac.myQra || "OPERADOR").slice(0, 16)), 16);
-    const plainFrame = new Uint8Array(32 + pcmBytes.length);
+    header[32] = 0x41; // 'A'
+    header[33] = 0x5A; // 'Z'
+    header[34] = tac.commsScope === "subroom" ? 1 : 0;
+    header.set(enc.encode(String(tac.mySubroomId || "geral").slice(0, 12)), 35);
+    const plainFrame = new Uint8Array(48 + pcmBytes.length);
     plainFrame.set(header, 0);
-    plainFrame.set(pcmBytes, 32);
+    plainFrame.set(pcmBytes, 48);
 
     const sendWire = function (wireFrame) {
       if (!tac.roomCode) return;
@@ -801,8 +905,19 @@
     if (!senderUid || senderUid === tac.myId) return;
     if (tac.audioBlockedUids && tac.audioBlockedUids.has(senderUid)) return;
     const senderQra = dec.decode(frameBytes.slice(16, 32)).replace(/\0/g, "").trim() || "OPERADOR";
+    let hdrSize = 32;
+    let senderScope = "all";
+    let senderSubroomId = (tac.teammates[senderUid] && tac.teammates[senderUid].subroomId) || "geral";
+    if (frameBytes.length > 50 && frameBytes[32] === 0x41 && frameBytes[33] === 0x5A) {
+      hdrSize = 48;
+      senderScope = frameBytes[34] === 1 ? "subroom" : "all";
+      const decSub = dec.decode(frameBytes.slice(35, 48)).replace(/\0/g, "").trim();
+      if (decSub) senderSubroomId = decSub;
+    }
+    const mateRef = tac.teammates[senderUid];
+    if (!isIncomingCommsAllowed(senderSubroomId, senderScope, mateRef && mateRef.emergency)) return;
 
-    const pcmRaw = frameBytes.slice(32);
+    const pcmRaw = frameBytes.slice(hdrSize);
     pushRamPttReplay(senderQra, pcmRaw);
     scheduleInt16PcmPlayback(pcmRaw, senderQra);
   }
@@ -961,6 +1076,8 @@
     pc.ontrack = function (ev) {
       if (tac.audioMuted) return;
       if (tac.audioBlockedUids && tac.audioBlockedUids.has(remoteUid)) return;
+      const mateRef = tac.teammates && tac.teammates[remoteUid];
+      if (!isIncomingCommsAllowed(mateRef && mateRef.subroomId, mateRef && mateRef._lastRtcScope, mateRef && mateRef.emergency)) return;
       const remoteAudio = new Audio();
       remoteAudio.srcObject = ev.streams[0];
       remoteAudio.autoplay = true;
@@ -977,7 +1094,11 @@
     const stream = await ensureRtcLocalStream();
     stream.getAudioTracks().forEach(function (t) { t.enabled = true; });
     const mates = Object.values(tac.teammates).filter(function (m) {
-      return m && !(tac.audioBlockedUids && tac.audioBlockedUids.has(m.uid));
+      if (!m || (tac.audioBlockedUids && tac.audioBlockedUids.has(m.uid))) return false;
+      if (tac.commsScope === "subroom" && !m.emergency) {
+        return String(m.subroomId || "geral").toLowerCase() === String(tac.mySubroomId || "geral").toLowerCase();
+      }
+      return true;
     });
     for (let i = 0; i < mates.length; i++) {
       const m = mates[i];
@@ -987,9 +1108,20 @@
       }
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      broadcastPacket({ kind: "rtc_offer", targetUid: m.uid, sdp: offer });
+      broadcastPacket({
+        kind: "rtc_offer",
+        targetUid: m.uid,
+        sdp: offer,
+        subroomId: tac.mySubroomId || "geral",
+        scope: tac.commsScope || "all"
+      });
     }
-    broadcastPacket({ kind: "rtc_tx_state", speaking: true });
+    broadcastPacket({
+      kind: "rtc_tx_state",
+      speaking: true,
+      subroomId: tac.mySubroomId || "geral",
+      scope: tac.commsScope || "all"
+    });
   }
 
   function stopWebRtcPtt() {
@@ -1349,17 +1481,32 @@
 
   function renderLineOnMaps(sourceId, layerId, coords, colorHex, dashed, labelText, syncKind, widthPx) {
     const displayCol = resolveSmartDisplayColor(colorHex, "line");
+    const wLine = Math.max(2, Number(widthPx) || 4.2);
+    const haloId = layerId + "-halo";
     const gj = { type: "Feature", geometry: { type: "LineString", coordinates: coords || [] } };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
       if (m.getSource(sourceId)) {
         m.getSource(sourceId).setData(gj);
-        if (m.getLayer(layerId)) { try { m.setPaintProperty(layerId, "line-color", displayCol); } catch (_) {} }
+        if (m.getLayer(layerId)) {
+          try { m.setPaintProperty(layerId, "line-color", displayCol); } catch (_) {}
+          try { m.setPaintProperty(layerId, "line-width", wLine); } catch (_) {}
+        }
+        if (m.getLayer(haloId)) {
+          try { m.setPaintProperty(haloId, "line-width", wLine + 4); } catch (_) {}
+        }
       } else if (coords && coords.length > 0) {
         m.addSource(sourceId, { type: "geojson", data: gj });
-        const paint = { "line-color": displayCol, "line-width": widthPx || 3.8 };
+        m.addLayer({
+          id: haloId,
+          type: "line",
+          source: sourceId,
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#010101", "line-width": wLine + 4, "line-opacity": 0.9 }
+        });
+        const paint = { "line-color": displayCol, "line-width": wLine };
         if (dashed) paint["line-dasharray"] = [2, 1.5];
-        m.addLayer({ id: layerId, type: "line", source: sourceId, paint: paint });
+        m.addLayer({ id: layerId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: paint });
       }
     });
     if (labelText) showToast(labelText, 3600);
@@ -1426,11 +1573,25 @@
       try {
         if (m.getSource("az-tac-draw")) {
           m.getSource("az-tac-draw").setData(gj);
+          if (m.getLayer("az-tac-draw-halo")) {
+            try { m.setPaintProperty("az-tac-draw-halo", "line-width", ["+", ["coalesce", ["get", "width"], 4], 4.5]); } catch (_) {}
+          }
           if (m.getLayer("az-tac-draw-line")) {
             try { m.setPaintProperty("az-tac-draw-line", "line-width", ["coalesce", ["get", "width"], 4]); } catch (_) {}
           }
         } else if (features.length > 0) {
           m.addSource("az-tac-draw", { type: "geojson", data: gj });
+          m.addLayer({
+            id: "az-tac-draw-halo",
+            type: "line",
+            source: "az-tac-draw",
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: {
+              "line-color": "#010101",
+              "line-width": ["+", ["coalesce", ["get", "width"], 4], 4.5],
+              "line-opacity": 0.92
+            }
+          });
           m.addLayer({
             id: "az-tac-draw-line",
             type: "line",
@@ -1448,7 +1609,10 @@
         }
       }
     });
-    if (!fromSync && !skipBroadcast) saveDrawStrokesToStorage();
+    if (!fromSync && !skipBroadcast) {
+      saveDrawStrokesToStorage();
+      scheduleRoomPersist();
+    }
     if (!fromSync && !skipBroadcast) broadcastPacket({ kind: "draw_strokes", strokes: validStrokes });
     if (!skipBroadcast) refreshLeftControls();
   }
@@ -1472,20 +1636,49 @@
     if (pop) pop.classList.add("is-open");
   }
 
+  function getActiveDrawToolLabel() {
+    if (tac.drawActive) return "CANETA";
+    if (tac.eraserActive) return "BORRACHA";
+    if (tac.rulerActive) return "RÉGUA";
+    if (tac.crumbRouteActive) return "ROTA / MIGALHAS";
+    if (tac.toolMode === "trace_beco") return "TRAÇADO: BECO";
+    if (tac.toolMode === "trace_barricada") return "TRAÇADO: BARRICADA";
+    if (tac.toolMode === "trace_escada") return "TRAÇADO: ESCADA";
+    if (tac.toolMode === "trace_cerca") return "TRAÇADO: CERCA";
+    if (tac.toolMode === "flag_pick") return "BANDEIRA";
+    if (tac.toolMode === "circle_pick") return "PERÍMETRO";
+    if (tac.toolMode === "text_pick") return "TEXTO NO MAPA";
+    if (tac.toolMode === "wasp_pick") return "WASP";
+    return "CANETA • TINTA";
+  }
+
+  function isAnyDrawBarToolArmed() {
+    return Boolean(
+      tac.drawActive ||
+      tac.eraserActive ||
+      tac.rulerActive ||
+      tac.crumbRouteActive ||
+      (tac.toolMode && /^(trace_|flag_pick|circle_pick|text_pick|wasp_pick)/.test(tac.toolMode))
+    );
+  }
+
   function syncPenDockUi() {
     const panel = document.getElementById("azPenDockPanel");
     const bar = document.getElementById("azPenActiveChipBar");
     const btn = document.getElementById("azPenQuickToggleBtn");
     const rd = document.getElementById("azPenWidthReadout");
     const barRd = document.getElementById("azPenBarReadout");
+    const barTitle = document.getElementById("azPenBarTitle");
     const rng = document.getElementById("azPenWidthRange");
     const barRng = document.getElementById("azPenBarRange");
     const prev = document.getElementById("azPenWidthPreview");
     const barPrev = document.getElementById("azPenBarPreview");
     const w = Math.max(2, Math.min(16, Number(tac.penWidth) || 4));
-    const col = getColorHex(tac.myColorId);
+    const col = tac.activeDrawColor || (tac.toolMode === "trace_barricada" ? "#EF4444" : getColorHex(tac.myColorId));
+    const barOpen = isAnyDrawBarToolArmed();
     if (panel) panel.classList.toggle("is-pen-on", Boolean(tac.drawActive));
-    if (bar) bar.classList.toggle("is-open", Boolean(tac.drawActive));
+    if (bar) bar.classList.toggle("is-open", barOpen);
+    if (barTitle) barTitle.textContent = getActiveDrawToolLabel();
     if (btn) {
       btn.textContent = tac.drawActive ? "PARAR" : "ATIVAR";
       btn.classList.toggle("is-active", Boolean(tac.drawActive));
@@ -1498,6 +1691,20 @@
     if (barPrev) { barPrev.style.height = `${w}px`; barPrev.style.background = col; }
     document.querySelectorAll("[data-pen-preset]").forEach(function (b) {
       b.classList.toggle("is-active", parseInt(b.getAttribute("data-pen-preset"), 10) === w);
+    });
+    const drawSwWrap = document.getElementById("azDrawColorSwatches");
+    if (drawSwWrap) {
+      if (barOpen && !drawSwWrap.children.length) {
+        drawSwWrap.innerHTML = ["#FFFFFF", "#F59E0B", "#38BDF8", "#22C55E", "#EF4444", "#C084FC", "#C5A869"].map(function (hex) {
+          return `<button type="button" class="az-draw-col-dot" data-draw-col="${hex}" style="background:${hex};" title="${hex}"></button>`;
+        }).join("");
+      } else if (!barOpen && drawSwWrap.children.length) {
+        drawSwWrap.innerHTML = "";
+      }
+    }
+    const colUp = String(col || "").toUpperCase();
+    document.querySelectorAll("#azDrawColorSwatches [data-draw-col]").forEach(function (b) {
+      b.classList.toggle("is-active", String(b.getAttribute("data-draw-col") || "").toUpperCase() === colUp);
     });
   }
 
@@ -1713,14 +1920,15 @@
         if (hit) removedBatch.traces.push(cloneTacData(tr));
         else keptTraces.push(tr);
       });
-      if (removedBatch.traces.length > 0) {
-        tac.terrainTraces = keptTraces;
-        if (tac.activeTraceId && !keptTraces.some(function (x) { return x.id === tac.activeTraceId; })) {
-          tac.activeTraceId = null;
-        }
-        renderTerrainTracesOnMaps(false);
-        erasedSomething = true;
+    if (removedBatch.traces.length > 0) {
+      removedBatch.traces.forEach(function (rm) { markTacItemDeleted(rm.id); });
+      tac.terrainTraces = keptTraces;
+      if (tac.activeTraceId && !keptTraces.some(function (x) { return x.id === tac.activeTraceId; })) {
+        tac.activeTraceId = null;
       }
+      renderTerrainTracesOnMaps(false);
+      erasedSomething = true;
+    }
     }
 
     // 10. Verifica marcadores WASP próximos ao toque
@@ -1901,6 +2109,8 @@
       renderBloodhoundTargetMarker();
     }
     updateBloodhoundVector();
+    refreshMatePinsK9State();
+    renderOnlineMembersList();
   }
 
   function removeBloodhoundTargetById(targetId) {
@@ -1909,6 +2119,52 @@
     tac.bloodhoundTarget = tac.bloodhoundList.length ? tac.bloodhoundList[tac.bloodhoundList.length - 1] : null;
     renderBloodhoundTargetMarker();
     updateBloodhoundVector();
+    refreshMatePinsK9State();
+    renderOnlineMembersList();
+  }
+
+  function isUidTrackedByBloodhound(uid) {
+    if (!uid) return false;
+    return Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.some(function (t) { return t && t.id === uid; });
+  }
+
+  function refreshMatePinsK9State() {
+    Object.values(tac.teammates || {}).forEach(function (mate) {
+      if (!mate || !Array.isArray(mate.markers)) return;
+      const activeK9 = isUidTrackedByBloodhound(mate.uid);
+      mate.markers.forEach(function (item) {
+        if (!item || !item.el) return;
+        item.el.classList.toggle("is-k9-target", activeK9);
+        const k9Btn = item.el.querySelector(".az-pin-k9-chip");
+        if (k9Btn) {
+          k9Btn.classList.toggle("is-active", activeK9);
+          k9Btn.textContent = activeK9 ? "K9 ON" : "K9";
+        }
+      });
+    });
+    renderMateInspectorContent();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.renderSummary === "function") {
+      window.AzTeamPanel.renderSummary();
+    }
+  }
+
+  function toggleBloodhoundForMate(mate) {
+    if (!mate || !mate.uid) return;
+    if (isUidTrackedByBloodhound(mate.uid)) {
+      removeBloodhoundTargetById(mate.uid);
+      showToast("K9 encerrado para " + (mate.qra || "ALIADO") + ".");
+      return false;
+    }
+    setBloodhoundTarget({
+      type: "mate",
+      id: mate.uid,
+      label: mate.qra || "ALIADO",
+      lat: mate.lat,
+      lng: mate.lng,
+      color: mate.emergency ? "#EF4444" : getColorHex(mate.colorId)
+    });
+    showToast("CÃO DE BUSCA rastreando aliado: " + (mate.qra || "ALIADO"));
+    return true;
   }
 
   let _lastEdgeSig = "";
@@ -2539,12 +2795,15 @@
       polyFeatures.push({
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [ring] },
-        properties: { color: resolveSmartDisplayColor(g.color || "#38BDF8", "geom") }
+        properties: {
+          color: resolveSmartDisplayColor(g.color || "#38BDF8", "geom"),
+          width: Math.max(2, Math.min(16, Number(g.width) || 3.5))
+        }
       });
       lblFeatures.push({
         type: "Feature",
         geometry: { type: "Point", coordinates: [g.lng, g.lat] },
-        properties: { label: g.label || "ÁREA" }
+        properties: { label: String(g.label || "ÁREA").toUpperCase() }
       });
     });
     const polyGeo = { type: "FeatureCollection", features: polyFeatures };
@@ -2554,8 +2813,9 @@
       if (map.getSource("az-tac-geom-src")) map.getSource("az-tac-geom-src").setData(polyGeo);
       else {
         map.addSource("az-tac-geom-src", { type: "geojson", data: polyGeo });
-        map.addLayer({ id: "az-tac-geom-fill", type: "fill", source: "az-tac-geom-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.18 } });
-        map.addLayer({ id: "az-tac-geom-line", type: "line", source: "az-tac-geom-src", paint: { "line-color": ["get", "color"], "line-width": 2.2 } });
+        map.addLayer({ id: "az-tac-geom-fill", type: "fill", source: "az-tac-geom-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.22 } });
+        map.addLayer({ id: "az-tac-geom-halo", type: "line", source: "az-tac-geom-src", paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 3.5], 4], "line-opacity": 0.92 } });
+        map.addLayer({ id: "az-tac-geom-line", type: "line", source: "az-tac-geom-src", paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 3.5] } });
       }
       if (map.getSource("az-tac-geom-lbl-src")) map.getSource("az-tac-geom-lbl-src").setData(lblGeo);
       else {
@@ -2564,8 +2824,8 @@
           id: "az-tac-geom-lbl-sym",
           type: "symbol",
           source: "az-tac-geom-lbl-src",
-          layout: { "text-field": ["get", "label"], "text-size": 11, "text-offset": [0, 1.3], "text-allow-overlap": true },
-          paint: { "text-color": "#FFFFFF", "text-halo-color": "#0D0D0D", "text-halo-width": 2 }
+          layout: { "text-field": ["get", "label"], "text-size": 11.5, "text-offset": [0, 1.3], "text-allow-overlap": true },
+          paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.6 }
         });
       }
     });
@@ -2684,10 +2944,10 @@
      TRAÇADOS ARTICULADOS EDITÁVEIS (ESCADAS, BECOS, CERCAS E BARRICADAS)
      ===================================================================== */
   const TERRAIN_TRACE_META = {
-    escada: { prefix: "ESCADA", defaultCol: "#F59E0B", tags: ["ÍNGREME", "ILUMINADA", "ESCORREGADIA", "ESCURA", "ESTREITA", "LANCES LONGOS"] },
-    beco: { prefix: "BECO", defaultCol: "#38BDF8", tags: ["COM SAÍDA", "SEM SAÍDA", "PASSA MOTO", "SÓ A PÉ", "ESCURO", "ALAGADO"] },
-    cerca: { prefix: "CERCA", defaultCol: "#C084FC", tags: ["MURO ALTO", "ALAMBRADO", "CERCA ELÉTRICA", "CONCERTINA", "ARROMBADA", "VAZADA"] },
-    barricada: { prefix: "BARRICADA", defaultCol: "#EF4444", tags: ["VIA TOTAL", "MEIA PISTA", "FOGO / ENTULHO", "ARAME / TRONCO", "TRANSPONÍVEL"] }
+    escada: { prefix: "ESCADA", defaultCol: "#F59E0B", defaultWidth: 5, tags: ["ÍNGREME", "ILUMINADA", "ESCORREGADIA", "ESCURA", "ESTREITA", "LANCES LONGOS"] },
+    beco: { prefix: "BECO", defaultCol: "#38BDF8", defaultWidth: 6, tags: ["COM SAÍDA", "SEM SAÍDA", "PASSA MOTO", "SÓ A PÉ", "ESCURO", "ALAGADO"] },
+    cerca: { prefix: "CERCA", defaultCol: "#C084FC", defaultWidth: 5, tags: ["MURO ALTO", "ALAMBRADO", "CERCA ELÉTRICA", "CONCERTINA", "ARROMBADA", "VAZADA"] },
+    barricada: { prefix: "BARRICADA", defaultCol: "#EF4444", defaultWidth: 6, tags: ["VIA TOTAL", "MEIA PISTA", "FOGO / ENTULHO", "ARAME / TRONCO", "TRANSPONÍVEL"] }
   };
 
   function calcTraceDistanceMeters(coords) {
@@ -2711,10 +2971,14 @@
       const compact = (tac.terrainTraces || []).map(function (t) {
         return {
           id: t.id, kind: t.kind, label: t.label, coords: t.coords,
-          distanceM: t.distanceM || 0, color: t.color, tags: t.tags || [], notes: t.notes || ""
+          distanceM: t.distanceM || 0, color: t.color,
+          width: Math.max(2, Math.min(16, Number(t.width) || (TERRAIN_TRACE_META[t.kind]?.defaultWidth || 5))),
+          tags: t.tags || [], notes: t.notes || "",
+          updatedAt: t.updatedAt || Date.now()
         };
       });
       localStorage.setItem("az_tac_terrain_traces_v1", JSON.stringify(compact));
+      scheduleRoomPersist();
     } catch (_) {}
   }
 
@@ -2740,12 +3004,13 @@
       t.distanceM = calcTraceDistanceMeters(t.coords);
       const meta = TERRAIN_TRACE_META[t.kind] || TERRAIN_TRACE_META.beco;
       const dispCol = resolveSmartDisplayColor(t.color || meta.defaultCol, "line");
+      const wTrc = Math.max(3, Math.min(16, Number(t.width) || meta.defaultWidth || 5));
 
       if (t.coords.length >= 2) {
         lineFeatures.push({
           type: "Feature",
           geometry: { type: "LineString", coordinates: t.coords },
-          properties: { id: t.id, kind: t.kind || "beco", color: dispCol }
+          properties: { id: t.id, kind: t.kind || "beco", color: dispCol, width: wTrc }
         });
       }
       const midIdx = Math.floor(t.coords.length / 2);
@@ -2754,7 +3019,7 @@
       lblFeatures.push({
         type: "Feature",
         geometry: { type: "Point", coordinates: midCoord },
-        properties: { id: t.id, text: `${t.label || meta.prefix} • ${t.distanceM}m${tagStr}` }
+        properties: { id: t.id, text: String(`${t.label || meta.prefix} • ${t.distanceM}M${tagStr}`).toUpperCase() }
       });
     });
 
@@ -2767,23 +3032,26 @@
         map.getSource("az-trc-src").setData(lineGeo);
       } else {
         map.addSource("az-trc-src", { type: "geojson", data: lineGeo });
-        map.addLayer({ id: "az-trc-escada-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 2.2 } });
-        map.addLayer({ id: "az-trc-escada-steps", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], paint: { "line-color": ["get", "color"], "line-width": 8.5, "line-dasharray": [0.35, 0.9] } });
+        map.addLayer({ id: "az-trc-escada-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6.5], "line-opacity": 0.94 } });
+        map.addLayer({ id: "az-trc-escada-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.68] } });
+        map.addLayer({ id: "az-trc-escada-steps", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 5.2], "line-dasharray": [0.35, 0.9] } });
 
-        map.addLayer({ id: "az-trc-beco-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 7, "line-opacity": 0.25 } });
-        map.addLayer({ id: "az-trc-beco-dash", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 3, "line-dasharray": [2.2, 1.3] } });
+        map.addLayer({ id: "az-trc-beco-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6], "line-opacity": 0.94 } });
+        map.addLayer({ id: "az-trc-beco-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 2.5], "line-opacity": 0.42 } });
+        map.addLayer({ id: "az-trc-beco-dash", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 6], "line-dasharray": [2.2, 1.1] } });
 
-        map.addLayer({ id: "az-trc-cerca-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": 2.4 } });
-        map.addLayer({ id: "az-trc-cerca-posts", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": 7.5, "line-dasharray": [0.22, 1.35] } });
+        map.addLayer({ id: "az-trc-cerca-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6], "line-opacity": 0.94 } });
+        map.addLayer({ id: "az-trc-cerca-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.72] } });
+        map.addLayer({ id: "az-trc-cerca-posts", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 4.8], "line-dasharray": [0.22, 1.25] } });
 
-        map.addLayer({ id: "az-trc-barricada-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], paint: { "line-color": "#0D0D0D", "line-width": 6.5, "line-opacity": 0.85 } });
-        map.addLayer({ id: "az-trc-barricada-top", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], paint: { "line-color": ["get", "color"], "line-width": 4.2, "line-dasharray": [1.4, 1.0] } });
+        map.addLayer({ id: "az-trc-barricada-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6.5], "line-opacity": 0.96 } });
+        map.addLayer({ id: "az-trc-barricada-top", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 1.5], "line-dasharray": [1.3, 0.8] } });
       }
       if (map.getSource("az-trc-lbl-src")) {
         map.getSource("az-trc-lbl-src").setData(lblGeo);
         if (map.getLayer("az-trc-lbl-sym")) {
-          map.setPaintProperty("az-trc-lbl-sym", "text-color", pal.text);
-          map.setPaintProperty("az-trc-lbl-sym", "text-halo-color", pal.halo);
+          map.setPaintProperty("az-trc-lbl-sym", "text-color", "#FFFFFF");
+          map.setPaintProperty("az-trc-lbl-sym", "text-halo-color", "#010101");
         }
       } else {
         map.addSource("az-trc-lbl-src", { type: "geojson", data: lblGeo });
@@ -2791,8 +3059,8 @@
           id: "az-trc-lbl-sym",
           type: "symbol",
           source: "az-trc-lbl-src",
-          layout: { "text-field": ["get", "text"], "text-size": 10.5, "text-offset": [0, -1.2], "text-allow-overlap": true },
-          paint: { "text-color": pal.text, "text-halo-color": pal.halo, "text-halo-width": 2 }
+          layout: { "text-field": ["get", "text"], "text-size": 11.5, "text-offset": [0, -1.25], "text-allow-overlap": true },
+          paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.8 }
         });
       }
     });
@@ -2900,6 +3168,35 @@
         ch.addEventListener("click", function () {
           ch.classList.toggle("is-active");
         });
+      });
+    }
+    const trcW = Math.max(3, Math.min(16, Number(trace.width) || meta.defaultWidth || 5));
+    const trcCol = String(trace.color || meta.defaultCol || "#F59E0B").toUpperCase();
+    const trcWidthInp = document.getElementById("azTraceWidthRange");
+    const trcWidthVal = document.getElementById("azTraceWidthVal");
+    if (trcWidthInp) {
+      trcWidthInp.value = String(trcW);
+      if (trcWidthVal) trcWidthVal.textContent = trcW + "px";
+      trcWidthInp.oninput = function () {
+        if (trcWidthVal) trcWidthVal.textContent = this.value + "px";
+      };
+    }
+    const trcSwWrap = document.getElementById("azTraceColorSwatches");
+    if (trcSwWrap) {
+      if (!trcSwWrap.children.length) {
+        trcSwWrap.innerHTML = ["#FFFFFF", "#F59E0B", "#38BDF8", "#22C55E", "#EF4444", "#C084FC"].map(function (hex) {
+          return `<button type="button" class="az-draw-col-dot" data-trc-col="${hex}" style="background:${hex};" title="${hex}"></button>`;
+        }).join("");
+      }
+      trcSwWrap.querySelectorAll("[data-trc-col]").forEach(function (b) {
+        const colAttr = String(b.getAttribute("data-trc-col") || "").toUpperCase();
+        b.classList.toggle("is-active", colAttr === trcCol);
+        b.onclick = function () {
+          trcSwWrap.querySelectorAll("[data-trc-col]").forEach(function (x) {
+            x.classList.remove("is-active");
+          });
+          b.classList.add("is-active");
+        };
       });
     }
     document.getElementById("azTraceDetailModal").classList.add("is-open");
@@ -5231,6 +5528,7 @@
     const idx = tac.pins.findIndex(function (p) { return p.id === pinId; });
     if (idx === -1) return;
     const removedPin = tac.pins[idx];
+    if (removedPin && !removedPin.isGhost) markTacItemDeleted(removedPin.id);
     tac.pins[idx].markers.forEach(function (i) { i.marker.remove(); });
     tac.pins.splice(idx, 1);
     if (!skipHistory && removedPin && !removedPin.isGhost) {
@@ -6171,9 +6469,10 @@
         tac.drawStrokes.push({
           id: "stk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
           coords: initCoords,
-          color: getColorHex(tac.myColorId),
+          color: tac.activeDrawColor || getColorHex(tac.myColorId),
           width: wPx,
-          strokeWidth: wPx
+          strokeWidth: wPx,
+          updatedAt: Date.now()
         });
         renderFreehandStrokes(false, true);
         return;
@@ -6197,25 +6496,29 @@
         let trc = tac.activeTraceId ? (tac.terrainTraces || []).find(function (t) { return t.id === tac.activeTraceId; }) : null;
         if (!trc || trc.kind !== kind) {
           tac.traceCounter = (tac.traceCounter || 0) + 1;
+          const nowTrc = Date.now();
           trc = {
-            id: "trc_" + Date.now() + "_" + tac.traceCounter,
+            id: "trc_" + nowTrc + "_" + tac.traceCounter,
             kind: kind,
             label: meta.prefix + " " + tac.traceCounter,
             coords: [[ll.lng, ll.lat]],
             distanceM: 0,
-            color: kind === "barricada" ? "#EF4444" : getColorHex(tac.myColorId),
+            color: tac.activeDrawColor || meta.defaultCol || getColorHex(tac.myColorId),
+            width: Math.max(3, Math.min(16, Number(tac.penWidth) || meta.defaultWidth || 5)),
             tags: [],
-            notes: ""
+            notes: "",
+            updatedAt: nowTrc
           };
           tac.terrainTraces.push(trc);
           tac.activeTraceId = trc.id;
           pushUndoAction({ type: "trace", trace: cloneTacData(trc) });
         } else {
           trc.coords.push([ll.lng, ll.lat]);
+          trc.updatedAt = Date.now();
         }
         renderTerrainTracesOnMaps(false);
         refreshLeftControls();
-        showToast(`${trc.label}: ${trc.coords.length} pts • ${trc.distanceM}m (abra o menu p/ soltar)`);
+        showToast(`${trc.label}: ${trc.coords.length} pts • ${trc.distanceM}m (toque FINALIZAR p/ concluir)`);
         return;
       }
 
@@ -6622,15 +6925,22 @@
     const hex = mate.emergency ? "#EF4444" : getColorHex(mate.colorId);
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
     const sig = getSignalVisuals(mate);
+    const shapeId = normalizeOperatorShape(mate.shape || "triangulo");
+    const subTag = (mate.subroomName && mate.subroomId && mate.subroomId !== "geral")
+      ? String(mate.subroomName).toUpperCase().slice(0, 10)
+      : "";
+    const isK9 = isUidTrackedByBloodhound(mate.uid);
     const baseStatus = mate.emergency ? "PRIORIDADE SOCORRO" : (mate.status || "EM PATRULHA");
     const rawEffStatus = isLatLngInGrgHome(mate.lat, mate.lng) && !mate.emergency ? "DENTRO DO LOCAL" : baseStatus;
     const effStatus = sig.offline && !mate.emergency ? (rawEffStatus === "EM PATRULHA" ? "SEM SINAL" : (rawEffStatus + " • OFF")) : rawEffStatus;
     const showPill = Boolean(mate.emergency || sig.offline || (rawEffStatus && rawEffStatus !== "EM PATRULHA"));
+    const shapeSvgHtml = buildOperatorShapeSvg(shapeId, hex, 28, 0, { emergency: Boolean(mate.emergency) });
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     if (ex) {
       ex.marker.setLngLat([mate.lng, mate.lat]);
       ex.el.classList.toggle("is-emergency-alert", Boolean(mate.emergency));
       ex.el.classList.toggle("is-offline-mate", Boolean(sig.offline && !mate.emergency));
+      ex.el.classList.toggle("is-k9-target", isK9);
       ex.el.style.setProperty("--pin-color", hex);
       ex.el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
       ex.el.style.setProperty("--mate-heading", `${heading}deg`);
@@ -6642,10 +6952,25 @@
         pillEl.textContent = effStatus;
         pillEl.style.display = showPill ? "block" : "none";
       }
+      const subEl = ex.el.querySelector(".az-mate-subroom-tag");
+      if (subEl) {
+        subEl.textContent = subTag;
+        subEl.style.display = subTag ? "inline-block" : "none";
+      }
+      const k9El = ex.el.querySelector(".az-pin-k9-chip");
+      if (k9El) {
+        k9El.classList.toggle("is-active", isK9);
+        k9El.textContent = isK9 ? "K9 ON" : "K9";
+      }
+      const shapeWrap = ex.el.querySelector(".az-mate-arrow-svg");
+      if (shapeWrap && (ex._lastShapeKey !== `${shapeId}:${hex}:${mate.emergency ? 1 : 0}`)) {
+        shapeWrap.innerHTML = shapeSvgHtml;
+        ex._lastShapeKey = `${shapeId}:${hex}:${mate.emergency ? 1 : 0}`;
+      }
       return;
     }
     const el = document.createElement("div");
-    el.className = "az-tac-pin" + (mate.emergency ? " is-emergency-alert" : "") + (sig.offline && !mate.emergency ? " is-offline-mate" : "");
+    el.className = "az-tac-pin" + (mate.emergency ? " is-emergency-alert" : "") + (sig.offline && !mate.emergency ? " is-offline-mate" : "") + (isK9 ? " is-k9-target" : "");
     el.style.setProperty("--pin-color", hex);
     el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
     el.style.setProperty("--mate-heading", `${heading}deg`);
@@ -6653,19 +6978,32 @@
     el.style.setProperty("--sig-opacity", mate.emergency ? "0.98" : sig.opacity);
     el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
     el.innerHTML =
-      `<div class="az-tac-pin-badge">${mate.qra}<span class="az-mate-status-pill" style="display:${showPill ? "block" : "none"};">${effStatus}</span></div>` +
+      `<div class="az-tac-pin-badge">` +
+        `<span class="az-mate-qra-lbl">${escapeHtmlTac(mate.qra || "OPERADOR")}</span>` +
+        `<span class="az-mate-subroom-tag" style="display:${subTag ? "inline-block" : "none"};">${escapeHtmlTac(subTag)}</span>` +
+        `<button type="button" class="az-pin-k9-chip${isK9 ? " is-active" : ""}" data-pin-k9-uid="${mate.uid}" title="Ativar/parar K9 direto neste operador">${isK9 ? "K9 ON" : "K9"}</button>` +
+        `<span class="az-mate-status-pill" style="display:${showPill ? "block" : "none"};">${effStatus}</span>` +
+      `</div>` +
       `<div class="az-mate-arrow-wrap">` +
         `<div class="az-sig-wave"></div>` +
         `<div class="az-sig-wave is-w2"></div>` +
         `<div class="az-sig-wave is-w3"></div>` +
-        `<div class="az-mate-arrow-svg"></div>` +
+        `<div class="az-mate-arrow-svg">${shapeSvgHtml}</div>` +
       `</div>`;
+    const k9Btn = el.querySelector(".az-pin-k9-chip");
+    if (k9Btn) {
+      k9Btn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggleBloodhoundForMate(mate);
+      });
+    }
     el.addEventListener("click", function (ev) {
       ev.stopPropagation();
       openMateInspector(mate);
     });
     const marker = new window.maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([mate.lng, mate.lat]).addTo(mapInst);
-    mate.markers.push({ map: mapInst, marker: marker, el: el });
+    mate.markers.push({ map: mapInst, marker: marker, el: el, _lastShapeKey: `${shapeId}:${hex}:${mate.emergency ? 1 : 0}` });
   }
 
   // Inspeção do Aliado com Status Operacional, Distância em m/km, Bateria e Sinal
@@ -6736,8 +7074,11 @@
     const autoEnlaceLine = mate.autoEnlaceStatusText
       ? `Enlace 60s: <strong style="color:${mate.enlaceFailed ? "#EF4444" : "#4ADE80"};">${escapeHtmlTac(mate.autoEnlaceStatusText)}</strong><br>`
       : "";
+    const shapeMeta = TEAM_SHAPES.find(function (s) { return s.id === normalizeOperatorShape(mate.shape); }) || TEAM_SHAPES[0];
+    const subroomLbl = mate.subroomName || "GERAL";
     body.innerHTML =
       `Status: <strong style="color:${stCol};">${mateStatus}</strong><br>` +
+      `Equipe / Subsalsa: <strong style="color:#C5A869;">${escapeHtmlTac(subroomLbl)} • ${shapeMeta.label}</strong><br>` +
       (mateSense ? `Desloc.: <strong style="color:#C5A869;">${mateSense}</strong><br>` : "") +
       (unitTxt && unitTxt !== "--" ? `Unidade: <strong>${unitTxt}</strong><br>` : "") +
       (roleTxt ? `Aparelho: <strong>${roleTxt}</strong><br>` : "") +
@@ -6749,6 +7090,13 @@
       `Estático há: <strong>${staticLabel}</strong><br>` +
       `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>` +
       medHtml;
+    const k9InspBtn = document.getElementById("azMateInspectBloodhoundBtn");
+    if (k9InspBtn) {
+      const k9Active = isUidTrackedByBloodhound(mate.uid);
+      k9InspBtn.textContent = k9Active ? "PARAR K9 (ATIVO)" : "ATIVAR CÃO DE BUSCA (K9)";
+      k9InspBtn.classList.toggle("is-danger", k9Active);
+      k9InspBtn.classList.toggle("is-active", !k9Active);
+    }
     const audioBtn = document.getElementById("azMateRemoveAudioBtn");
     if (audioBtn) {
       const blk = tac.audioBlockedUids && tac.audioBlockedUids.has(mate.uid);
@@ -6879,6 +7227,7 @@
     tac.myQra = cleanQra;
     tac.roomCode = cleanRoom;
     tac.roomPassHash = passHash;
+    tac.roomJoinedAt = now;
     try {
       localStorage.setItem("az_tac_my_qra", cleanQra);
       localStorage.setItem("az_tac_room", cleanRoom);
@@ -6891,6 +7240,10 @@
       const el = document.getElementById(id); if (el) el.value = cleanRoom;
     });
     removeGhostForUid(tac.myId);
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.onRoomJoined === "function") {
+      window.AzTeamPanel.onRoomJoined(cleanRoom, isCreator);
+    }
+    if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
     if (typeof cfg.connect !== "boolean" || cfg.connect) connectLiveRoom();
     return { ok: true, created: isCreator, room: cleanRoom, passHash: passHash };
   }
@@ -6947,7 +7300,11 @@
       lng: lng,
       accuracyM: tac.myPos && typeof tac.myPos.accuracy === "number" ? Math.round(tac.myPos.accuracy) : null,
       coordSource: (tac.myPos && tac.myPos.coordSource) || "",
-      colorId: tac.myColorId,
+      colorId: tac.emergencyActive ? "vermelho" : tac.myColorId,
+      shape: normalizeOperatorShape(tac.myShape),
+      subroomId: tac.mySubroomId || "geral",
+      subroomName: tac.mySubroomName || "GERAL",
+      joinedAt: tac.roomJoinedAt || Date.now(),
       batteryPct: tac.myBatteryPct,
       status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : (effStatus || getEffectiveMyStatus()),
       emergency: Boolean(tac.emergencyActive),
@@ -6967,10 +7324,15 @@
     const totalOnline = getRoomOnlineCount();
     if (badge) badge.textContent = `${totalOnline} ONLINE`;
     if (typeof syncSinglePttMode === "function") syncSinglePttMode();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.renderSummary === "function") {
+      window.AzTeamPanel.renderSummary();
+    }
     if (!list) return;
     if (mates.length === 0) {
+      const selfCol = tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId);
+      const selfSvg = buildOperatorShapeSvg(tac.myShape, selfCol, 14, 0, { emergency: Boolean(tac.emergencyActive) });
       list.innerHTML = isLocalOnlineInRoom()
-        ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId)};"><span>${tac.myQra || "VOCÊ"} (VOCÊ)</span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : "FICHA"}</span></div>`
+        ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${selfCol};"><span style="display:inline-flex;align-items:center;gap:5px;">${selfSvg}<span>${escapeHtmlTac(tac.myQra || "VOCÊ")} (VOCÊ)</span></span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : "FICHA"}</span></div>`
         : `<div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>`;
       const selfRow = list.querySelector("#azSelfRosterRow");
       if (selfRow) {
@@ -6989,7 +7351,10 @@
       const bat = typeof m.batteryPct === "number" ? `BAT ${m.batteryPct}%` : "";
       const offTag = sig.offline ? `<strong style="color:#EF4444;">[SEM SINAL] </strong>` : "";
       const sosTag = m.emergency ? `<strong style="color:#EF4444;">SOS </strong>` : "";
-      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency || sig.offline ? "#EF4444" : getColorHex(m.colorId)};"><span>${sosTag}${offTag}${m.qra}</span><span>${distBadge} ${bat}</span></div>`;
+      const mCol = m.emergency ? "#EF4444" : getColorHex(m.colorId);
+      const mSvg = buildOperatorShapeSvg(m.shape, mCol, 14, 0, { emergency: Boolean(m.emergency) });
+      const subTag = (m.subroomName && m.subroomId !== "geral") ? ` <small style="color:#C5A869;">[${escapeHtmlTac(m.subroomName)}]</small>` : "";
+      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency || sig.offline ? "#EF4444" : mCol};"><span style="display:inline-flex;align-items:center;gap:5px;">${mSvg}<span>${sosTag}${offTag}${escapeHtmlTac(m.qra || "ALIADO")}${subTag}</span></span><span>${distBadge} ${bat}</span></div>`;
     }).join("");
     list.querySelectorAll("[data-inspect-uid]").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -7241,7 +7606,9 @@
           tac._enlaceHeartbeatTimer = setInterval(runSilentHeartbeatEcho, 20000);
 
           tac.roomJoined = true;
+          if (!tac.roomJoinedAt) tac.roomJoinedAt = Date.now();
           if (st) { st.textContent = `AO VIVO: ${tac.roomCode}`; st.style.color = "#4ADE80"; }
+          if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
           renderOnlineMembersList();
           if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
           if (typeof syncSinglePttMode === "function") syncSinglePttMode();
@@ -7256,7 +7623,12 @@
             });
           }
           setTimeout(function () {
-            if (tac.roomJoined) broadcastPacket({ kind: "sync_hello", sinceTs: Date.now() });
+            if (tac.roomJoined) {
+              broadcastPacket({ kind: "sync_hello", sinceTs: Date.now(), joinedAt: tac.roomJoinedAt });
+              if (window.AzTeamPanel && typeof window.AzTeamPanel.requestRoomStateSync === "function") {
+                window.AzTeamPanel.requestRoomStateSync("ws_open");
+              }
+            }
           }, 420);
           setTimeout(runSilentHeartbeatEcho, 900);
         }, 120);
@@ -7499,18 +7871,27 @@
         const d = calcDistAndBearing(prev.lat, prev.lng, pkt.lat, pkt.lng);
         if (d.dist > 2) { heading = d.bearing; staticSince = Date.now(); movedNow = true; }
       }
+      const incomingEmergency = typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency);
+      const baseColorId = pkt.colorId && pkt.colorId !== "vermelho"
+        ? pkt.colorId
+        : ((prev && prev._prevColorId) || (prev && prev.colorId !== "vermelho" && prev.colorId) || "ciano");
       tac.teammates[pkt.uid] = {
         uid: pkt.uid,
         qra: pkt.qra,
-        colorId: pkt.colorId || "ciano",
+        colorId: incomingEmergency ? "vermelho" : baseColorId,
+        _prevColorId: incomingEmergency ? baseColorId : undefined,
+        shape: normalizeOperatorShape(pkt.shape || (prev && prev.shape) || "triangulo"),
+        subroomId: pkt.subroomId || (prev && prev.subroomId) || "geral",
+        subroomName: pkt.subroomName || (prev && prev.subroomName) || "GERAL",
+        joinedAt: typeof pkt.joinedAt === "number" ? pkt.joinedAt : (prev && prev.joinedAt ? prev.joinedAt : Date.now()),
         lat: pkt.lat,
         lng: pkt.lng,
         accuracyM: typeof pkt.accuracyM === "number" ? pkt.accuracyM : (prev ? prev.accuracyM : null),
         coordSource: pkt.coordSource || (prev ? prev.coordSource : ""),
         heading: heading,
-        status: pkt.emergency ? "PRIORIDADE SOCORRO" : (pkt.status || (prev && prev.status) || "EM PATRULHA"),
-        emergency: typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency),
-        emergencyTs: pkt.emergency ? Date.now() : (prev ? prev.emergencyTs : 0),
+        status: incomingEmergency ? "PRIORIDADE SOCORRO" : (pkt.status || (prev && prev.status) || "EM PATRULHA"),
+        emergency: incomingEmergency,
+        emergencyTs: incomingEmergency ? Date.now() : (prev ? prev.emergencyTs : 0),
         unitBpmCia: pkt.unitBpmCia || pkt.bpmCia || (prev ? prev.unitBpmCia : ""),
         phone: pkt.phone || (pkt.medicalSummary && pkt.medicalSummary.phone) || (prev ? prev.phone : ""),
         deviceRole: pkt.deviceRole || (prev ? prev.deviceRole : ""),
@@ -7683,9 +8064,11 @@
     } else if (pkt.kind === "pinned_poll_close" && tac.activePinnedPoll && pkt.pollId === tac.activePinnedPoll.pollId) {
       if (typeof finalizeAndClosePinnedPoll === "function") finalizeAndClosePinnedPoll("remote_close");
     } else if (pkt.kind === "ptt_chunk" && pkt.audio) {
-      enqueueWebmChunk(pkt.audio, pkt.qra, pkt.uid);
+      enqueueWebmChunk(pkt.audio, pkt.qra, pkt.uid, pkt.subroomId, pkt.scope);
     } else if (pkt.kind === "rtc_offer" && pkt.targetUid === tac.myId && pkt.sdp) {
       if (tac.audioBlockedUids && tac.audioBlockedUids.has(pkt.uid)) return;
+      const offerMate = tac.teammates && tac.teammates[pkt.uid];
+      if (!isIncomingCommsAllowed(pkt.subroomId || (offerMate && offerMate.subroomId), pkt.scope, offerMate && offerMate.emergency)) return;
       try {
         const pc = getOrCreateRtcPeer(pkt.uid, pkt.qra);
         await pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp));
@@ -7705,6 +8088,9 @@
       } catch (_) {}
     } else if (pkt.kind === "rtc_tx_state") {
       if (tac.audioBlockedUids && tac.audioBlockedUids.has(pkt.uid)) return;
+      const rtcMate = tac.teammates && tac.teammates[pkt.uid];
+      if (rtcMate) rtcMate._lastRtcScope = pkt.scope || "all";
+      if (!isIncomingCommsAllowed(pkt.subroomId || (rtcMate && rtcMate.subroomId), pkt.scope, rtcMate && rtcMate.emergency)) return;
       tac.rtcRemoteTxUntilMs = pkt.speaking ? (Date.now() + 12000) : 0;
       syncRadioPriorityState();
       setSpeakerBanner(pkt.qra, Boolean(pkt.speaking));
@@ -7730,11 +8116,18 @@
         uid: pkt.uid,
         qra: pkt.qra || "OPERADOR",
         colorId: "vermelho",
+        shape: normalizeOperatorShape(pkt.shape || "triangulo"),
+        subroomId: pkt.subroomId || "geral",
+        subroomName: pkt.subroomName || "GERAL",
+        joinedAt: pkt.joinedAt || Date.now(),
         lat: typeof pkt.lat === "number" ? pkt.lat : 0,
         lng: typeof pkt.lng === "number" ? pkt.lng : 0,
         heading: 0,
         markers: []
       };
+      if (pkt.shape) mRec.shape = normalizeOperatorShape(pkt.shape);
+      if (pkt.subroomId) mRec.subroomId = pkt.subroomId;
+      if (pkt.subroomName) mRec.subroomName = pkt.subroomName;
       mRec.emergency = pkt.active !== false;
       if (mRec.emergency) {
         if (!mRec._prevColorId) mRec._prevColorId = mRec.colorId || "ciano";
@@ -7928,15 +8321,33 @@
           window.AzRuntime.events.emit("sync:snapshot_applied", { fromUid: pkt.uid, mergedCount: merged, ts: Date.now() });
         }
       }
+    } else if (pkt.kind === "state_sync_req") {
+      if (window.AzTeamPanel && typeof window.AzTeamPanel.handleStateSyncReq === "function") {
+        window.AzTeamPanel.handleStateSyncReq(pkt);
+      }
+    } else if (pkt.kind === "state_sync_res") {
+      if (window.AzTeamPanel && typeof window.AzTeamPanel.handleStateSyncRes === "function") {
+        window.AzTeamPanel.handleStateSyncRes(pkt);
+      }
+    } else if (pkt.kind === "subrooms_sync") {
+      if (window.AzTeamPanel && typeof window.AzTeamPanel.handleSubroomsSync === "function") {
+        window.AzTeamPanel.handleSubroomsSync(pkt);
+      }
     } else if (pkt.kind === "msg" && pkt.text) {
-      if (!pkt._isSyncReplay) {
+      const senderMateMsg = tac.teammates && tac.teammates[pkt.uid];
+      const isEmMsg = Boolean(pkt.isEmergency || (senderMateMsg && senderMateMsg.emergency) || /\[EMERG[EÊ]NCIA/i.test(String(pkt.text || "")));
+      const allowedMsg = isIncomingCommsAllowed(pkt.subroomId || (senderMateMsg && senderMateMsg.subroomId), pkt.scope, isEmMsg);
+      if (!pkt._isSyncReplay && allowedMsg) {
         vibratePattern([180, 80, 180]);
         showToast(`[${pkt.qra}]: ${pkt.text}`, 4200);
         speakReceivedTacticalText(`${pkt.qra}: ${pkt.text}`);
       }
     } else if (pkt.kind === "photo_msg" && pkt.dataUrl) {
-      vibratePattern([180, 80, 180]);
-      showToast(`Foto recebida de ${pkt.qra || "ALIADO"}`, 4200);
+      const senderMatePh = tac.teammates && tac.teammates[pkt.uid];
+      if (isIncomingCommsAllowed(pkt.subroomId || (senderMatePh && senderMatePh.subroomId), pkt.scope, senderMatePh && senderMatePh.emergency)) {
+        vibratePattern([180, 80, 180]);
+        showToast(`Foto recebida de ${pkt.qra || "ALIADO"}`, 4200);
+      }
     } else if (pkt.kind === "leave") {
       const mate = tac.teammates[pkt.uid];
       if (mate) {
@@ -10078,19 +10489,11 @@
   // Inspeção do Aliado
   onClick("azCloseMateInspectBtn", function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); });
   onClick("azMateInspectBloodhoundBtn", function () {
-    document.getElementById("azMateInspectModal").classList.remove("is-open");
     const mate = tac.teammates[tac.selectedMateUid];
     if (mate) {
-      setBloodhoundTarget({
-        type: "mate",
-        id: mate.uid,
-        label: mate.qra || "ALIADO",
-        lat: mate.lat,
-        lng: mate.lng,
-        color: getColorHex(mate.colorId)
-      });
-      showToast("CÃO DE BUSCA rastreando aliado: " + (mate.qra || "ALIADO"));
+      toggleBloodhoundForMate(mate);
     }
+    document.getElementById("azMateInspectModal").classList.remove("is-open");
   });
   onClick("azMateInspectPegadasBtn", function () {
     document.getElementById("azMateInspectModal").classList.remove("is-open");
@@ -10211,6 +10614,7 @@
     tac.roomCode = "";
     tac.roomPassHash = "";
     tac.roomJoined = false;
+    tac.roomJoinedAt = 0;
     try {
       localStorage.removeItem("az_tac_room");
       localStorage.removeItem("az_tac_room_passhash");
@@ -10226,6 +10630,8 @@
     if (teamModal) teamModal.classList.remove("is-open");
     const waModal = document.getElementById("azWhatsappGroupModal");
     if (waModal) waModal.style.display = "none";
+    if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.syncSubroomWidgets === "function") window.AzTeamPanel.syncSubroomWidgets();
     renderOnlineMembersList();
     if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
@@ -10507,7 +10913,29 @@
     savePinsToStorage: savePinsToStorage,
     scanAndCaptureExistingMaps: scanAndCaptureExistingMaps,
     syncPenDockUi: syncPenDockUi,
+    finishActiveTacticalTool: finishActiveTacticalTool,
     TEAM_PALETTE: TEAM_PALETTE,
+    TEAM_SHAPES: TEAM_SHAPES,
+    normalizeOperatorShape: normalizeOperatorShape,
+    buildOperatorShapeSvg: buildOperatorShapeSvg,
+    isIncomingCommsAllowed: isIncomingCommsAllowed,
+    toggleBloodhoundForMate: toggleBloodhoundForMate,
+    isUidTrackedByBloodhound: isUidTrackedByBloodhound,
+    markTacItemDeleted: markTacItemDeleted,
+    scheduleRoomPersist: scheduleRoomPersist,
+    renderOnlineMembersList: renderOnlineMembersList,
+    renderFreehandStrokes: renderFreehandStrokes,
+    saveDrawStrokesToStorage: saveDrawStrokesToStorage,
+    renderTacticalGeomsOnMaps: renderTacticalGeomsOnMaps,
+    renderFlagsOnMaps: renderFlagsOnMaps,
+    renderMapTextsOnMaps: renderMapTextsOnMaps,
+    renderCircleOnMaps: renderCircleOnMaps,
+    clearCircleFromMaps: clearCircleFromMaps,
+    upsertWaspMarker: upsertWaspMarker,
+    saveWaspsToStorage: saveWaspsToStorage,
+    syncWaspHudBar: syncWaspHudBar,
+    serializeWaspItems: serializeWaspItems,
+    saveBreadcrumbRouteToStorage: function () { scheduleRoomPersist(); },
     canDrawOnMap: canDrawOnMap,
     applySatelliteLayer: applySatelliteLayer,
     clearBloodhoundMarker: clearBloodhoundMarker,

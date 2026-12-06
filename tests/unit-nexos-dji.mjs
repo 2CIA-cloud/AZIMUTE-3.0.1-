@@ -3011,9 +3011,155 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.54'),
-  'sw.js deve estar atualizado para v7.54'
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.55') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js'),
+  'sw.js deve estar atualizado para v7.55 incluindo tac-team-panel.js'
 );
+
+// Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
+await (async () => {
+  const sentSyncPkts = [];
+  const memPackages = new Map();
+  const teamTac = {
+    myId: 'u_late_1',
+    myQra: 'ALFA-01',
+    myColorId: 'azul',
+    myShape: 'triangulo',
+    mySubroomId: 'geral',
+    mySubroomName: 'GERAL',
+    commsScope: 'all',
+    subrooms: [
+      { id: 'geral', name: 'GERAL' },
+      { id: 'alfa', name: 'EQUIPE 1 (ALFA)' }
+    ],
+    subroomsUpdatedAt: 1000,
+    roomCode: 'TURNO22',
+    roomJoined: true,
+    roomJoinedAt: 1000,
+    deletedIds: {},
+    teammates: {},
+    pins: [{ id: 'pin_local', label: 'LOCAL-NEW', lat: -19.92, lng: -43.93, updatedAt: 5000 }],
+    terrainTraces: [],
+    drawStrokes: [],
+    tacticalGeoms: [],
+    flags: [],
+    mapTexts: [],
+    circleCenter: null,
+    circleRadius: 150,
+    circleUpdatedAt: 0,
+    waspItems: []
+  };
+  let mockTargets = [{ id: 'alv_local', title: 'ALVO 1', status: 'PENDENTE', lat: -19.91, lng: -43.94, updatedAt: 3000 }];
+  const teamSandbox = vm.createContext({
+    console, Date, Math, Set, Map, JSON, Promise, setTimeout, clearTimeout,
+    localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } },
+    AzIdb: {
+      put: async (store, rec) => { memPackages.set(store + ':' + rec.id, JSON.parse(JSON.stringify(rec))); return true; },
+      get: async (store, id) => { const v = memPackages.get(store + ':' + id); return v ? JSON.parse(JSON.stringify(v)) : null; }
+    },
+    AzAlvos: {
+      loadTargets: () => mockTargets,
+      saveTargets: (arr) => { mockTargets = arr; },
+      syncMapMarkers: () => {}
+    },
+    AzTac: {
+      tac: teamTac,
+      TEAM_SHAPES: [
+        { id: 'triangulo', label: 'Triângulo' },
+        { id: 'quadrado', label: 'Quadrado' },
+        { id: 'circulo', label: 'Círculo' }
+      ],
+      normalizeOperatorShape: (s) => (s === 'quadrado' || s === 'circulo' ? s : 'triangulo'),
+      buildOperatorShapeSvg: (sh, hex) => `<svg data-sh="${sh}" fill="${hex}"></svg>`,
+      getColorHex: (cid) => (cid === 'vermelho' ? '#EF4444' : '#3B82F6'),
+      getEffectiveMyStatus: () => 'EM PATRULHA',
+      getRoomOnlineCount: () => 2,
+      isLocalOnlineInRoom: () => true,
+      broadcastPacket: (pkt) => { sentSyncPkts.push(pkt); return true; },
+      onClick: () => {},
+      showToast: () => {},
+      upsertTacticalPin: (p) => {
+        const i = teamTac.pins.findIndex((x) => x.id === p.id);
+        if (i === -1) teamTac.pins.push(p);
+        else teamTac.pins[i] = p;
+      },
+      savePinsToStorage: () => {},
+      saveTerrainTracesToStorage: () => {},
+      renderTerrainTracesOnMaps: () => {},
+      saveDrawStrokesToStorage: () => {},
+      renderFreehandStrokes: () => {},
+      renderTacticalGeomsOnMaps: () => {},
+      renderFlagsOnMaps: () => {},
+      renderMapTextsOnMaps: () => {},
+      renderCircleOnMaps: (lng, lat, r) => { teamTac.circleCenter = { lng, lat }; teamTac.circleRadius = r; },
+      serializeWaspItems: () => teamTac.waspItems,
+      upsertWaspMarker: (w) => { if (!teamTac.waspItems.some((x) => x.id === w.id)) teamTac.waspItems.push(w); },
+      saveWaspsToStorage: () => {},
+      syncWaspHudBar: () => {},
+      renderOnlineMembersList: () => {}
+    },
+    window: null,
+    globalThis: null
+  });
+  teamSandbox.window = teamSandbox;
+  teamSandbox.globalThis = teamSandbox;
+  const tpCode = fs.readFileSync(path.join(wwwDir, 'js/modules/tac/tac-team-panel.js'), 'utf8');
+  vm.runInContext(tpCode, teamSandbox, { filename: 'www/js/modules/tac/tac-team-panel.js' });
+  const tp = teamSandbox.AzTeamPanel;
+  assert(tp && typeof tp.addOrRenameSubroom === 'function', 'AzTeamPanel API deve existir');
+
+  const createdSub = tp.addOrRenameSubroom(null, 'ROCAM TÁTICA', true);
+  assert(createdSub && createdSub.name === 'ROCAM TÁTICA' && teamTac.mySubroomId === createdSub.id, 'Criacao de subsala customizada falhou');
+  tp.addOrRenameSubroom(createdSub.id, 'EQUIPE BRAVO', true);
+  assert.strictEqual(teamTac.mySubroomName, 'EQUIPE BRAVO', 'Renomeacao de subsala falhou');
+  assert(sentSyncPkts.some((p) => p.kind === 'subrooms_sync'), 'Subsala deve transmitir subrooms_sync');
+
+  // Testar merge idempotente (nao sobrescrever pin_local mais novo, aplicar trace/stroke/geom/alvo/circle novos e respeitar tombstone deletedIds)
+  teamTac.deletedIds['pin_tombstone'] = 9000;
+  const mergeRes = tp.mergeRoomStateSnapshot({
+    subrooms: [{ id: 'geral', name: 'GERAL' }, { id: createdSub.id, name: 'EQUIPE BRAVO' }, { id: 'charlie', name: 'CHARLIE' }],
+    subroomsUpdatedAt: Date.now(),
+    pins: [
+      { id: 'pin_local', label: 'STALE-OLDER', lat: -19.90, lng: -43.90, updatedAt: 1000 },
+      { id: 'pin_new', label: 'BLOQUEIO', lat: -19.93, lng: -43.95, updatedAt: 6000 },
+      { id: 'pin_tombstone', label: 'REMOVIDO', lat: -19.91, lng: -43.91, updatedAt: 4000 }
+    ],
+    terrainTraces: [{ id: 'trc_1', kind: 'beco', label: 'BECO 1', coords: [[-43.93, -19.92], [-43.931, -19.921]], color: '#38BDF8', width: 7, updatedAt: 7000 }],
+    drawStrokes: [{ id: 'stk_1', coords: [[-43.93, -19.92], [-43.932, -19.922]], color: '#F59E0B', width: 6, updatedAt: 7000 }],
+    tacticalGeoms: [{ id: 'g_1', shape: 'rect', lat: -19.92, lng: -43.93, widthM: 120, heightM: 80, color: '#22C55E', label: 'SETOR', updatedAt: 7000 }],
+    circle: { center: { lng: -43.93, lat: -19.92 }, radius: 180, updatedAt: 7000 },
+    alvos: [{ id: 'alv_2', title: 'ALVO COMPARTILHADO', status: 'EM ANDAMENTO', lat: -19.921, lng: -43.931, updatedAt: 7000 }]
+  }, { silent: true });
+
+  assert(mergeRes.mergedCount >= 6, 'Late-join merge deve sincronizar todos os novos artefatos: ' + JSON.stringify(mergeRes));
+  assert.strictEqual(teamTac.pins.find((p) => p.id === 'pin_local').label, 'LOCAL-NEW', 'Merge nao deve sobrescrever marcador local mais recente');
+  assert(!teamTac.pins.some((p) => p.id === 'pin_tombstone'), 'Tombstone deletedIds deve impedir ressurreicao de item excluido');
+  assert(teamTac.terrainTraces.some((t) => t.id === 'trc_1' && t.width === 7), 'Terrain trace deve ser recuperado com espessura no late-join');
+  assert(mockTargets.some((a) => a.id === 'alv_2'), 'Alvos devem ser recuperados no late-join');
+  assert(teamTac.subrooms.some((s) => s.id === 'charlie'), 'Subsalas devem sincronizar no late-join');
+
+  // IDB persistence round-trip
+  const idbSaved = await tp.saveRoomStateIdbNow();
+  assert.strictEqual(idbSaved, true, 'saveRoomStateIdbNow deve gravar snapshot no AzIdb');
+  teamTac.pins = [];
+  teamTac.terrainTraces = [];
+  teamTac.drawStrokes = [];
+  teamTac.circleCenter = null;
+  const restoredIdb = await tp.restoreRoomStateFromIdb('TURNO22');
+  assert(restoredIdb.restored && teamTac.pins.some((p) => p.id === 'pin_new') && teamTac.terrainTraces.some((t) => t.id === 'trc_1'), 'Restore offline IDB deve recuperar pinos e tracados');
+
+  // Verificar contratos no codigo-fonte (halo escuro nos tracados, "vermelho" -> #EF4444, trava de cor e barra FINALIZAR)
+  assert(
+    mapLayersSrcAudit.includes('if (id === "vermelho") return "#EF4444"') &&
+    mapLayersSrcAudit.includes('az-trc-beco-halo') &&
+    mapLayersSrcAudit.includes('az-tac-draw-halo') &&
+    mapLayersSrcAudit.includes('finishActiveTacticalTool') &&
+    groupCommsSrc.includes('COR TRAVADA NA SALA') &&
+    idxHtmlInspect.includes('FINALIZAR') &&
+    idxHtmlInspect.includes('id="azTeamSummaryOpenBtn"'),
+    'Contratos de tracados de alto contraste, prioridade vermelha global, trava de cor e barra FINALIZAR devem existir'
+  );
+})();
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
@@ -3053,5 +3199,6 @@ console.log(JSON.stringify({
   qthReverseHouseNumberPcFallbackUnit: 'PASS',
   groupChatNotificationsAndGeminiUnit: 'PASS',
   mateInspectorSignalPhoneAndAutoEnlaceUnit: 'PASS',
+  subsalasFormasLateJoinIdbAndContrastUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

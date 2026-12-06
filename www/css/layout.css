@@ -1129,12 +1129,14 @@
     #azTopHudShell { gap: 3px; }
     #azTopHudShell .az-hud-glass-btn { width: 30px !important; height: 34px !important; }
     #azTopHudShell .az-hud-glass-btn svg { width: 14px; height: 14px; }
-    #azWhatsappGroupOpenBtn { width: auto !important; padding: 0 5px !important; font-size: 9px !important; }
-    #azMicroTelemetryHud { flex: 1 1 150px; min-width: 140px; padding: 2px 6px; min-height: 34px; height: 34px; }
+    #azWhatsappGroupOpenBtn,
+    #azTeamSummaryOpenBtn { width: auto !important; padding: 0 5px !important; font-size: 8.5px !important; white-space: nowrap; flex-shrink: 0; }
+    #azTopEfetivoCount { padding: 0 3px !important; font-size: 8px !important; }
+    #azMicroTelemetryHud { flex: 1 1 82px; min-width: 78px; padding: 2px 5px; min-height: 34px; height: 34px; }
     #azMicroTelemetryHud.has-course { height: auto; min-height: 42px; padding-top: 2px; padding-bottom: 2px; }
-    .az-hud-line-top { font-size: 8.5px; }
-    .az-hud-line-sub { font-size: 10px; }
-    .az-hud-line-course { font-size: 8.5px; }
+    .az-hud-line-top { font-size: 8px; }
+    .az-hud-line-sub { font-size: 9.5px; }
+    .az-hud-line-course { font-size: 8px; }
   }
 
   .az-hud-glass-btn {

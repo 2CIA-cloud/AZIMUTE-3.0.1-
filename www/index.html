@@ -2006,6 +2006,11 @@
     <div class="az-hud-line-course" id="azHudCourseLine" style="display:none;"></div>
   </div>
   <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo">+</button>
+  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Resumo da Equipe (Efetivo ao Vivo)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
+    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>EFETIVO</span>
+    <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
+  </button>
   <button type="button" class="az-hud-glass-btn" id="azWhatsappGroupOpenBtn" title="Grupo da Equipe (Chat, Fotos e PTT)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:var(--az-theme-accent, #C5A869) !important;">
     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     <span id="azTopGroupBadge">GRUPO</span>
@@ -2039,6 +2044,7 @@
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button type="button" id="azWaOpenSummaryBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;font-size:10px !important;border-color:#C5A869 !important;color:#C5A869 !important;" title="Ver resumo de todos os operadores">EFETIVO</button>
       <button type="button" id="azWaToggleFullBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;font-size:10px !important;" title="Alternar Meia Tela / Tela Cheia">TELA CHEIA</button>
       <button type="button" id="azWaEnlaceBtn" class="az-atak-tool-btn" style="height:32px !important;padding:0 8px !important;gap:4px;border-color:var(--az-theme-accent, #C5A869) !important;color:var(--az-theme-accent, #C5A869) !important;font-size:11px !important;" title="Testar sinal e áudio da equipe">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
@@ -2055,6 +2061,7 @@
       <input type="password" id="azWaRoomPassInput" class="az-team-input" placeholder="Senha da sala" maxlength="32" autocomplete="new-password" style="flex:1 1 95px;">
       <button type="button" id="azWaJoinBtn" class="az-atak-tool-btn is-active" style="height:36px !important;">ENTRAR</button>
     </div>
+    <div id="azWaSubroomMount"></div>
     <div id="azWaMembersChips" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;"></div>
   </div>
 
@@ -2283,24 +2290,25 @@
   <div class="az-remote-coord" id="azRemoteCoordReadout">--</div>
 </div>
 
-<!-- Barra Compacta da Caneta (aparece SOMENTE ao selecionar Caneta) -->
-<div id="azPenActiveChipBar" role="region" aria-label="Espessura da Caneta">
+<!-- Barra Compacta da Caneta / Traçado (aparece ao armar ferramenta de desenho/traçado) -->
+<div id="azPenActiveChipBar" role="region" aria-label="Controle de Desenho e Traçado">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;">
-    <span style="font-size:9px;font-weight:900;color:#C5A869;">CANETA • TINTA (<span id="azPenBarReadout">4px</span>)</span>
-    <div style="display:flex;gap:4px;align-items:center;">
-      <button type="button" class="az-pen-preset-btn" data-pen-preset="2" style="height:22px;padding:0 5px;">2</button>
-      <button type="button" class="az-pen-preset-btn is-active" data-pen-preset="4" style="height:22px;padding:0 5px;">4</button>
-      <button type="button" class="az-pen-preset-btn" data-pen-preset="7" style="height:22px;padding:0 5px;">7</button>
-      <button type="button" class="az-pen-preset-btn" data-pen-preset="11" style="height:22px;padding:0 5px;">11</button>
-      <button type="button" id="azPenBarUndoBtn" class="az-atak-tool-btn" style="height:22px !important;padding:0 6px !important;font-size:8px !important;" title="Desfazer último traço">DESF.</button>
-      <button type="button" id="azPenBarRedoBtn" class="az-atak-tool-btn" style="height:22px !important;padding:0 6px !important;font-size:8px !important;" title="Refazer traço">REF.</button>
-      <button type="button" id="azPenBarClearBtn" class="az-atak-tool-btn is-danger" style="height:22px !important;padding:0 6px !important;font-size:8px !important;" title="Limpar traços da caneta">LIMP.</button>
-      <button type="button" id="azPenBarCloseBtn" class="az-atak-tool-btn is-danger" style="height:22px !important;padding:0 7px !important;font-size:8px !important;">SAIR</button>
+    <span style="font-size:9px;font-weight:900;color:#C5A869;"><span id="azPenBarTitle">CANETA • TINTA</span> (<span id="azPenBarReadout">4px</span>)</span>
+    <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+      <button type="button" class="az-pen-preset-btn" data-pen-preset="2" style="height:24px;padding:0 5px;">2</button>
+      <button type="button" class="az-pen-preset-btn is-active" data-pen-preset="4" style="height:24px;padding:0 5px;">4</button>
+      <button type="button" class="az-pen-preset-btn" data-pen-preset="7" style="height:24px;padding:0 5px;">7</button>
+      <button type="button" class="az-pen-preset-btn" data-pen-preset="11" style="height:24px;padding:0 5px;">11</button>
+      <button type="button" id="azPenBarUndoBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Desfazer último traço">DESF.</button>
+      <button type="button" id="azPenBarRedoBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Refazer traço">REF.</button>
+      <button type="button" id="azPenBarClearBtn" class="az-atak-tool-btn is-danger" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Limpar traços da caneta">LIMP.</button>
+      <button type="button" id="azPenBarCloseBtn" class="az-atak-tool-btn is-active" style="height:26px !important;padding:0 9px !important;font-size:8.5px !important;font-weight:900 !important;">FINALIZAR</button>
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:6px;">
-    <input type="range" id="azPenBarRange" min="2" max="16" step="1" value="4" style="flex:1;accent-color:#C5A869;">
-    <div style="width:42px;height:18px;background:#0D0D0D;border:1px solid #28271F;border-radius:5px;display:flex;align-items:center;padding:0 5px;">
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <div id="azDrawColorSwatches" class="az-draw-color-row"></div>
+    <input type="range" id="azPenBarRange" min="2" max="16" step="1" value="4" style="flex:1;min-width:70px;accent-color:#C5A869;">
+    <div style="width:40px;height:18px;background:#0D0D0D;border:1px solid #28271F;border-radius:5px;display:flex;align-items:center;padding:0 5px;">
       <div id="azPenBarPreview" style="width:100%;height:4px;border-radius:999px;background:#3B82F6;"></div>
     </div>
   </div>
@@ -2542,7 +2550,8 @@
         <span style="font-size:8.5px;font-weight:900;color:#9E9A8F;">SUA COR (OPERADOR E PINS):</span>
         <span id="azDockDeviceRoleBadge" style="font-size:8.5px;font-weight:900;color:#C5A869;">COLETE (OP)</span>
       </div>
-      <div id="azDockColorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+      <div id="azDockColorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"></div>
+      <div id="azDockSubroomMount"></div>
       <div class="az-online-roster-list" id="azOnlineRosterList">
         <div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>
       </div>
@@ -2639,7 +2648,7 @@
   </div>
   <div id="azMateInspectBody" style="font-size:10.5px;line-height:1.55;color:#F2F0EA;"></div>
   <div id="azMateInspectActionsGrid">
-    <button type="button" class="az-atak-tool-btn is-active" id="azMateInspectBloodhoundBtn">CÃO DE BUSCA</button>
+    <button type="button" class="az-atak-tool-btn is-active" id="azMateInspectBloodhoundBtn">ATIVAR CÃO DE BUSCA (K9)</button>
     <button type="button" class="az-atak-tool-btn" id="azMateFollowDroneBtn" style="border-color:#C5A869 !important;color:#C5A869 !important;">DRONE SEGUIR</button>
     <button type="button" class="az-atak-tool-btn" id="azMateInspectPegadasBtn" style="border-color:#C5A869 !important;color:#C5A869 !important;">PEGADAS (2 KM)</button>
     <button type="button" class="az-atak-tool-btn" id="azMateInspectRouteBtn">GERAR ROTA</button>
@@ -2982,6 +2991,16 @@
   <div>
     <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:2px;">OBSERVAÇÕES</label>
     <input type="text" id="azTraceNotesInput" class="az-team-input" maxlength="80" placeholder="Condição de passagem, risco, visada..." style="width:100%;">
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;">
+    <div>
+      <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">COR DO TRAÇADO</label>
+      <div id="azTraceColorSwatches" class="az-draw-color-row"></div>
+    </div>
+    <div>
+      <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">ESPESSURA (<span id="azTraceWidthVal">5px</span>)</label>
+      <input type="range" id="azTraceWidthRange" min="3" max="16" step="1" value="5" style="width:100%;accent-color:#C5A869;">
+    </div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
     <button type="button" id="azEditTraceVerticesBtn" class="az-atak-tool-btn" style="height:32px;">EDITAR VÉRTICES</button>
@@ -3568,8 +3587,9 @@
   </div>
   <div>
     <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:4px;">SUA COR DE OPERADOR</label>
-    <div id="azCommsColorSwatches" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    <div id="azCommsColorSwatches" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
   </div>
+  <div id="azCommsSubroomMount"></div>
   <div>
     <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:2px;">MOTOR DE ÁUDIO DO PTT</label>
     <select id="azCommsPttSelect" class="az-team-input" style="width:100%;">
@@ -3582,7 +3602,8 @@
     <button type="button" id="azCommsMuteBtn" class="az-atak-tool-btn" style="height:30px;">ÁUDIO ATIVO</button>
     <button type="button" id="azCommsEnlaceBtn" class="az-atak-tool-btn" style="height:30px;border-color:#C5A869 !important;color:#C5A869 !important;">TESTE ENLACE</button>
     <button type="button" id="azCommsOpenGroupBtn" class="az-atak-tool-btn is-active" style="height:30px;">CHAT DO GRUPO</button>
-    <button type="button" id="azCommsPinnedPollBtn" class="az-atak-tool-btn" style="height:30px;border-color:#F59E0B !important;color:#FBBF24 !important;">MSG. FIXADA</button>
+    <button type="button" id="azCommsOpenSummaryBtn" class="az-atak-tool-btn" style="height:30px;border-color:#C5A869 !important;color:#C5A869 !important;">EFETIVO</button>
+    <button type="button" id="azCommsPinnedPollBtn" class="az-atak-tool-btn" style="height:30px;grid-column:1 / -1;border-color:#F59E0B !important;color:#FBBF24 !important;">MSG. FIXADA</button>
   </div>
   <div>
     <div style="font-size:8.5px;font-weight:900;color:#C5A869;margin-bottom:4px;">OPERADORES NO CANAL DE ÁUDIO:</div>
@@ -3590,6 +3611,9 @@
   </div>
   <button type="button" id="azCommsLeaveBtn" class="az-atak-tool-btn is-danger" style="width:100%;min-height:44px;">SAIR DA SALA DE COMUNICAÇÃO</button>
 </div>
+
+<!-- MODAL RESUMO DA EQUIPE (EFETIVO AO VIVO AGRUPADO POR SUBSALA) -->
+<div id="azTeamSummaryModal" role="dialog" aria-label="Resumo da Equipe e Efetivo"></div>
 
 <!-- MODAL DE DIAGNÓSTICO DE CONECTIVIDADE (fora do contexto z-10 de #azimuteLiveGpsHud) -->
 <div id="geoConnectivitySubpage" class="hidden fixed inset-0 z-[100070] bg-[#010101] flex items-start sm:items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeGeoConnectivitySubpage()">
@@ -4024,6 +4048,7 @@
     <script defer src="./js/modules/tac/tac-planta-ui.js"></script>
     <script defer src="./js/modules/tac/tac-dock-menu.js"></script>
     <script defer src="./js/modules/tac/tac-pen-controls.js"></script>
+    <script defer src="./js/modules/tac/tac-team-panel.js"></script>
     <script defer src="./js/modules/tac/tac-qr-sync.js"></script>
     <script defer src="./js/modules/tac/tac-kml-export.js"></script>
     <script defer src="./js/modules/nexo/nexo-engine.js"></script>

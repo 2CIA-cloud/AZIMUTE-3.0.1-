@@ -897,6 +897,12 @@
       if (typeof global.azUpdateSelfStatusBadge === "function") {
         global.azUpdateSelfStatusBadge("EMERGÊNCIA", "#EF4444");
       }
+      if (global.AzTac && typeof global.AzTac.renderOnlineMembersList === "function") {
+        global.AzTac.renderOnlineMembersList();
+      }
+      if (global.AzTeamPanel && typeof global.AzTeamPanel.renderSummary === "function") {
+        global.AzTeamPanel.renderSummary();
+      }
     }
 
     const pushEmergencyPackets = function () {
@@ -907,9 +913,12 @@
           kind: "pos",
           lat: cur.lat,
           lng: cur.lng,
-          colorId: (tac && tac.myColorId) || "vermelho",
+          colorId: "vermelho",
+          subroomId: (tac && tac.mySubroomId) || "geral",
+          subroomName: (tac && tac.mySubroomName) || "GERAL",
+          shape: (tac && tac.myShape) || "triangulo",
           batteryPct: cur.batteryPct,
-          status: "EMERGÊNCIA",
+          status: "PRIORIDADE SOCORRO",
           emergency: true,
           qth: cur.qth,
           sentidoVia: cur.sentidoVia,
@@ -1002,11 +1011,20 @@
             lat: tac.myPos.lat,
             lng: tac.myPos.lng,
             colorId: tac.myColorId,
+            subroomId: tac.mySubroomId || "geral",
+            subroomName: tac.mySubroomName || "GERAL",
+            shape: tac.myShape || "triangulo",
             batteryPct: tac.myBatteryPct,
             status: "EM PATRULHA",
             emergency: false
           });
         }
+      }
+      if (global.AzTac && typeof global.AzTac.renderOnlineMembersList === "function") {
+        global.AzTac.renderOnlineMembersList();
+      }
+      if (global.AzTeamPanel && typeof global.AzTeamPanel.renderSummary === "function") {
+        global.AzTeamPanel.renderSummary();
       }
     }
     if (stealthRecordingActive && stealthStartedByEmergency) {
