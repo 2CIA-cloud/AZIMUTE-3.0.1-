@@ -19,7 +19,7 @@
                     <button type="button" onclick="toggleAjustesSectionBox('conta_medica')" id="btnToggleAjustesSec-conta_medica" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="user-check" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>1. Conta do Operador, Colete/Bolso &amp; Ficha Medica</span>
+                            <span>1. Perfil / Integracao IA, Colete &amp; Ficha Medica</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="azCfgAcctStatusBadge" class="text-[10px] font-mono font-bold text-[#C5A869]">MODO LOCAL • COLETE (OP)</span>
@@ -70,6 +70,30 @@
                                 <option value="guarnicao">Privacidade: Visivel na Guarnicao Autorizada + Emergencia</option>
                                 <option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>
                             </select>
+                        </div>
+
+                        <!-- C. Integracao IA (Chave Gemini BYOK salva apenas no localStorage) -->
+                        <div id="nexoAiConfigPanel" class="bg-[#0D0D0D] border border-[#C5A869]/55 rounded-xl p-3 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+                                <div>
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">C. Integracao IA (Chave Gemini BYOK — localStorage)</span>
+                                    <span class="text-[10.5px] font-mono text-gray-300 block">Sua chave fica salva apenas neste aparelho. Sem chave, o NEXO segue 100% operacional offline.</span>
+                                </div>
+                                <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10.5px] font-mono font-bold text-gray-200 cursor-pointer shrink-0">Mostrar Chave</button>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <label for="azAiSingleKeyInp" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block">Chave API Gemini (Opcional • Armazenamento Local)</label>
+                                <input type="password" id="azAiSingleKeyInp" autocomplete="off" placeholder="Cole sua chave Gemini (AIza...) salva apenas no localStorage" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs font-mono text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869]">
+                            </div>
+
+                            <div id="azAiConnStatusBox" class="hidden text-[11px] font-mono bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1"></div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="azAiSaveConfigBtn" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar Chave</button>
+                                <button type="button" id="azAiTestConnBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Conexao</button>
+                                <button type="button" id="azAiClearKeyBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Limpar Chave</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -245,25 +269,14 @@
                     </button>
 
                     <div id="boxAjustesSec-nexo_voz" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
-                        <!-- Painel simplificado: Modo Offline Local por padrao + 1 unico campo opcional para chave IA -->
-                        <div id="nexoAiConfigPanel" class="hidden bg-[#0D0D0D] border border-pmmg-border rounded-2xl p-3.5 space-y-3">
+                        <div class="bg-[#0D0D0D] border border-pmmg-border rounded-2xl p-3.5 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
                                 <div>
-                                    <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki block">NEXO • Modo Offline Local (Padrao)</span>
-                                    <span class="text-[10px] font-mono text-gray-300 block">Funciona imediatamente sem conta, sem login e sem internet.</span>
+                                    <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki block">Voz Tatica &amp; Sintese Local</span>
+                                    <span class="text-[10px] font-mono text-gray-300 block">A chave Gemini opcional fica centralizada em Perfil / Integracao IA acima.</span>
                                 </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Mostrar Chave</button>
-                                    <button type="button" id="nexoCloseConfigBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-[10px] font-mono font-bold text-gray-300 cursor-pointer">Fechar</button>
-                                </div>
+                                <button type="button" id="azNexoVozGoAiKeyBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[10.5px] font-mono font-bold text-[#C5A869] uppercase cursor-pointer">Perfil / Chave IA</button>
                             </div>
-
-                            <div class="space-y-1.5">
-                                <label for="azAiSingleKeyInp" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block">Chave IA Online (Opcional)</label>
-                                <input type="password" id="azAiSingleKeyInp" autocomplete="off" placeholder="Opcional: cole aqui sua chave (AQ..., AIza..., sk-... ou gsk_...)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869]">
-                            </div>
-
-                            <div id="azAiConnStatusBox" class="hidden text-[11px] font-mono bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1"></div>
 
                             <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5">
                                 Voz local offline ativa por padrao.
@@ -285,8 +298,6 @@
                                 <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Escolher Arquivo de Voz</button>
                                 <button type="button" id="azTestTtsVoiceBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Testar Voz Agora</button>
                                 <button type="button" id="azVoiceCloneClearBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
-                                <button type="button" id="azAiOfflineOnlyBtn" class="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-gray-200 border border-pmmg-border text-xs font-mono font-bold uppercase cursor-pointer">Modo Offline</button>
-                                <button type="button" id="azAiSaveConfigBtn" class="ml-auto min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar Chave</button>
                             </div>
                         </div>
 
@@ -580,12 +591,12 @@
                     </div>
                 </div>
 
-                <!-- BLOCO 5: SISTEMA ANDROID, PERFORMANCE & DRONES (RPAS) -->
+                <!-- BLOCO 5: COLETE MODULAR, DESEMPENHO, SISTEMA ANDROID & DRONES (RPAS) -->
                 <div class="bg-[#161616] rounded-xl border border-pmmg-border overflow-hidden">
                     <button type="button" onclick="toggleAjustesSectionBox('sistema_drones')" id="btnToggleAjustesSec-sistema_drones" class="w-full min-h-[44px] p-3.5 sm:p-4 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-2">
                             <i data-lucide="smartphone" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
-                            <span>6. Sistema Android, Performance &amp; Drones</span>
+                            <span>6. Colete Modular, Desempenho, Sistema &amp; Drones</span>
                         </span>
                         <div class="flex items-center gap-2 shrink-0">
                             <span id="lblAjustesSec-sistema_drones" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
@@ -594,6 +605,91 @@
                     </button>
 
                     <div id="boxAjustesSec-sistema_drones" class="hidden p-3.5 sm:p-4 pt-3 border-t border-pmmg-border/80 space-y-3">
+                        <!-- A. PERFIS MODULARES (COLETE MODULAR) -->
+                        <div id="azColeteModularBox" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/55 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+                                <div>
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">Perfis Modulares (Colete Modular)</span>
+                                    <span id="azColeteProfileHintTxt" class="text-[11px] font-mono text-gray-300 block mt-0.5">Liga e desliga processos reais do app conforme a missao.</span>
+                                </div>
+                                <span id="azColeteActiveProfileBadge" class="text-[10px] font-mono font-extrabold px-2.5 py-1 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] uppercase shrink-0">RECOBRIMENTO / PATRULHA</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <button type="button" id="btnColeteProf-evento_estadio" onclick="window.azApplyColeteProfile && window.azApplyColeteProfile('evento_estadio', true)" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer" aria-pressed="false">Evento / Estadio</button>
+                                <button type="button" id="btnColeteProf-recobrimento_patrulha" onclick="window.azApplyColeteProfile && window.azApplyColeteProfile('recobrimento_patrulha', true)" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border-2 border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer" aria-pressed="true">Patrulha / Recob.</button>
+                                <button type="button" id="btnColeteProf-economia_tatica" onclick="window.azApplyColeteProfile && window.azApplyColeteProfile('economia_tatica', true)" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer" aria-pressed="false">Economia Tatica</button>
+                                <button type="button" id="btnColeteProf-full" onclick="window.azApplyColeteProfile && window.azApplyColeteProfile('full', true)" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[11px] font-mono font-bold uppercase cursor-pointer" aria-pressed="false">Full</button>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-pmmg-border/60">
+                                <div class="space-y-1">
+                                    <label for="azModGpsFreqSelect" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block">Frequencia do GPS</label>
+                                    <select id="azModGpsFreqSelect" onchange="window.azSetModularFeature && window.azSetModularFeature('gpsFreq', this.value)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869] cursor-pointer">
+                                        <option value="high">Alta Frequencia (1s • Precisao Max)</option>
+                                        <option value="balanced">Balanceada (1.5s • Padrao)</option>
+                                        <option value="eco">Economia (8s • Baixo Consumo)</option>
+                                    </select>
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="azModRamScopeSelect" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block">Recorte de Dados em RAM</label>
+                                    <select id="azModRamScopeSelect" onchange="window.azSetModularFeature && window.azSetModularFeature('ramScope', this.value)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono font-bold rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869] cursor-pointer">
+                                        <option value="full">Completo (Qualidade Alta)</option>
+                                        <option value="balanced">Balanceado (Regional)</option>
+                                        <option value="compact">Enxuto (Poda RAM + Sem Blur)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <label for="azModSatPrecacheChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Pre-carga Satelite / Tiles</span>
+                                    <input type="checkbox" id="azModSatPrecacheChk" onchange="window.azSetModularFeature && window.azSetModularFeature('satPrecache', this.checked)" class="w-5 h-5 accent-[#C5A869] cursor-pointer" checked>
+                                </label>
+                                <label for="azModNexoVoiceChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Voz Continua NEXO</span>
+                                    <input type="checkbox" id="azModNexoVoiceChk" onchange="window.azSetModularFeature && window.azSetModularFeature('nexoWakeWord', this.checked)" class="w-5 h-5 accent-[#C5A869] cursor-pointer">
+                                </label>
+                                <label for="azModMqttRadioChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Rede / Radio MQTT</span>
+                                    <input type="checkbox" id="azModMqttRadioChk" onchange="window.azSetModularFeature && window.azSetModularFeature('mqttRadio', this.checked)" class="w-5 h-5 accent-[#C5A869] cursor-pointer" checked>
+                                </label>
+                                <label for="azModSensorsChk" class="bg-[#161616] p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <span class="text-xs font-mono font-bold text-gray-200">Sensores (Bussola / Agitar 3x)</span>
+                                    <input type="checkbox" id="azModSensorsChk" onchange="window.azSetModularFeature && window.azSetModularFeature('sensors', this.checked)" class="w-5 h-5 accent-[#C5A869] cursor-pointer" checked>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- B. DIAGNOSTICO DE DESEMPENHO, BATERIA & LIMPEZA -->
+                        <div id="azPerfDiagBox" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-pmmg-border space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold">Diagnostico de Desempenho &amp; Bateria</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" id="azDiagRefreshBtn" onclick="window.azRefreshPerformanceDiagnostics && window.azRefreshPerformanceDiagnostics()" class="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/70 text-[10px] font-mono font-bold uppercase cursor-pointer">Atualizar</button>
+                                    <button type="button" id="azDiagTrimRamBtn" onclick="window.azTrimRamData && (window.azTrimRamData('compact'), window.azRefreshPerformanceDiagnostics && window.azRefreshPerformanceDiagnostics(), window.showToast && window.showToast('RAM e buffers volateis liberados.'))" class="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#161616] text-white border border-pmmg-border text-[10px] font-mono font-bold uppercase cursor-pointer">Liberar RAM</button>
+                                    <button type="button" id="azDiagOpenCleanupBtn" onclick="window.toggleAjustesSectionBox && window.toggleAjustesSectionBox('mapas_offline', true)" class="min-h-[38px] px-2.5 py-1 rounded-lg bg-[#161616] text-gray-200 border border-pmmg-border text-[10px] font-mono font-bold uppercase cursor-pointer">Limpeza Cache/Dados</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                <div class="bg-[#161616] p-2.5 rounded-xl border border-pmmg-border">
+                                    <span class="text-[9.5px] text-gray-400 uppercase font-bold block">Bateria &amp; Consumo</span>
+                                    <strong id="azDiagBatteryVal" class="text-[11px] font-mono text-[#C5A869] font-bold block mt-0.5">--</strong>
+                                </div>
+                                <div class="bg-[#161616] p-2.5 rounded-xl border border-pmmg-border">
+                                    <span class="text-[9.5px] text-gray-400 uppercase font-bold block">RAM &amp; Interface</span>
+                                    <strong id="azDiagRamVal" class="text-[11px] font-mono text-white font-bold block mt-0.5">--</strong>
+                                </div>
+                                <div class="bg-[#161616] p-2.5 rounded-xl border border-pmmg-border">
+                                    <span class="text-[9.5px] text-gray-400 uppercase font-bold block">GPS Ativo</span>
+                                    <strong id="azDiagGpsFreqVal" class="text-[11px] font-mono text-white font-bold block mt-0.5">--</strong>
+                                </div>
+                                <div class="bg-[#161616] p-2.5 rounded-xl border border-pmmg-border">
+                                    <span class="text-[9.5px] text-gray-400 uppercase font-bold block">Modulos Ativos</span>
+                                    <strong id="azDiagModulesVal" class="text-[11px] font-mono text-[#4ADE80] font-bold block mt-0.5">--</strong>
+                                </div>
+                            </div>
+                        </div>
                         <label for="azChkImmersiveFullscreen" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-3 cursor-pointer select-none min-h-[44px]">
                             <div>
                                 <strong class="text-white text-xs sm:text-sm font-bold block">Usar 100% da Tela (Modo Imersivo Android)</strong>

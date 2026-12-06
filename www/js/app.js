@@ -2039,16 +2039,21 @@
                 boxEl.classList.remove('hidden');
                 if (lblEl) lblEl.textContent = 'Fechar';
                 if (icoEl) icoEl.style.transform = 'rotate(180deg)';
-                if (resolvedKey === 'conta_medica' && window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
-                    window.AzOperatorAccount.syncAccountUiAll();
+                if (resolvedKey === 'conta_medica') {
+                    if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
+                        window.AzOperatorAccount.syncAccountUiAll();
+                    }
+                    if (window.AzNexoOrchestrator) {
+                        if (typeof window.AzNexoOrchestrator.bindAiConfigUi === 'function') window.AzNexoOrchestrator.bindAiConfigUi();
+                        if (typeof window.AzNexoOrchestrator.syncAiConfigInputs === 'function') window.AzNexoOrchestrator.syncAiConfigInputs();
+                        if (typeof window.AzNexoOrchestrator.syncBrainStatusBadge === 'function') window.AzNexoOrchestrator.syncBrainStatusBadge();
+                    }
                 } else if (resolvedKey === 'nav_emergencia') {
                     if (window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') window.AzShakeAction.syncUi();
                     if (window.AzSafety && typeof window.AzSafety.syncSafetyConfigInputs === 'function') window.AzSafety.syncSafetyConfigInputs();
                 } else if (resolvedKey === 'nexo_voz') {
-                    const aiPanel = document.getElementById('nexoAiConfigPanel');
-                    if (aiPanel) aiPanel.classList.toggle('hidden', false);
-                    if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.syncAiConfigInputs === 'function') {
-                        window.AzNexoOrchestrator.syncAiConfigInputs();
+                    if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.syncBrainStatusBadge === 'function') {
+                        window.AzNexoOrchestrator.syncBrainStatusBadge();
                     }
                     if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncVoiceCloneUi === 'function') {
                         window.AzVoiceTactical.syncVoiceCloneUi();
@@ -2062,15 +2067,15 @@
                     if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
                     if (typeof window.azSyncMapPrecachePolicyUi === 'function') window.azSyncMapPrecachePolicyUi();
                     if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') window.AzPmtiles.updateStatusBadge();
+                } else if (resolvedKey === 'sistema_drones') {
+                    if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
+                    if (window.AzColeteModular && typeof window.AzColeteModular.syncUi === 'function') window.AzColeteModular.syncUi();
+                    if (typeof window.azRefreshPerformanceDiagnostics === 'function') window.azRefreshPerformanceDiagnostics();
                 }
             } else {
                 boxEl.classList.add('hidden');
                 if (lblEl) lblEl.textContent = 'Abrir';
                 if (icoEl) icoEl.style.transform = 'rotate(0deg)';
-                if (resolvedKey === 'nexo_voz') {
-                    const aiPanel = document.getElementById('nexoAiConfigPanel');
-                    if (aiPanel) aiPanel.classList.toggle('hidden', true);
-                }
             }
         };
 

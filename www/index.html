@@ -1760,12 +1760,15 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5">
-                        <button type="button" id="nexoToggleConfigBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-pmmg-khaki text-[10.5px] font-mono font-extrabold uppercase cursor-pointer">Chave IA (Opcional)</button>
                         <button type="button" id="nexoCentralClearBtn" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-pmmg-border text-gray-300 text-[10.5px] font-mono font-bold uppercase cursor-pointer">Limpar</button>
                     </div>
                 </div>
 
-                <!-- Configuracao de IA & Voz centralizada em Ajustes -> Bloco 2 (#boxAjustesSec-nexo_voz) -->
+                <!-- Aviso discreto quando nenhuma chave externa esta configurada (NEXO 100% operacional offline) -->
+                <div id="nexoOfflineNoticeBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D0D0D] border border-pmmg-border text-[11px] font-mono text-gray-300">
+                    <span>Comandos locais e base offline ativos. Para consultas IA externas, cadastre sua chave em Ajustes.</span>
+                    <button type="button" id="nexoOpenAiSettingsBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869]/75 text-[#C5A869] text-[10.5px] font-bold uppercase cursor-pointer shrink-0">Ajustes &gt; Perfil IA</button>
+                </div>
 
                 <!-- Sugestões compactas -->
                 <div class="flex flex-wrap gap-1.5">

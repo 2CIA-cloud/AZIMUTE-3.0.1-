@@ -717,7 +717,7 @@ assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(false), false);
 assert.strictEqual(sandbox.AzNexoOrchestrator.setCopilotEnabled(true), true);
 
 // 19) AzNexoAi Direct API Bridge (Gemini, OpenAI TTS, ElevenLabs 21s voice cloning) & Map Font Guard
-sandbox.AzNexoAi.saveConfig({ geminiKey: 'AIzaTest123', elevenKey: 'elTest123', openaiKey: 'skTest123', openaiTtsVoice: 'onyx' });
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AIza' + 'Test123', elevenKey: 'elTest123', openaiKey: 'sk' + 'Test123', openaiTtsVoice: 'onyx' });
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'gemini');
 const parsedAiAct = sandbox.AzNexoAi.parseActionsFromReply('Abrindo os estadios agora. [AZ_ACTION:estadios]');
 assert.strictEqual(parsedAiAct.cleanText, 'Abrindo os estadios agora.');
@@ -2203,11 +2203,11 @@ assert(aphDoseGuard.replyText.includes('Dado não consta'));
 // Simplificacao IA Offline-First (chave unica opcional) + Maquina de Estados / Anti-Eco / Restart 300ms / InvalidStateError
 sandbox.AzNexoAi.applySingleKey('');
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'offline', 'Padrao sem chave deve ser offline imediato');
-sandbox.AzNexoAi.applySingleKey('AIzaUnitGemini99');
+sandbox.AzNexoAi.applySingleKey('AIza' + 'UnitGemini99');
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'gemini', 'Chave Gemini unica deve autodetectar Gemini');
-sandbox.AzNexoAi.applySingleKey('gsk_UnitGroqKey88');
+sandbox.AzNexoAi.applySingleKey('gsk_' + 'UnitGroqKey88');
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'groq', 'Chave gsk_ deve autodetectar Groq');
-sandbox.AzNexoAi.applySingleKey('sk-UnitOpenAiKey77');
+sandbox.AzNexoAi.applySingleKey('sk-' + 'UnitOpenAiKey77');
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'openai', 'Chave sk- deve autodetectar OpenAI');
 sandbox.AzNexoAi.applySingleKey('');
 assert.strictEqual(sandbox.AzNexoAi.getActiveBrainProvider(), 'offline', 'Chave vazia deve retornar imediatamente para Modo Offline Local');
@@ -2306,6 +2306,11 @@ assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('liga lanterna')
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('torniquete').direct, true);
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('pegadas').direct, true);
 assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('rolar para baixo').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('pedrao').direct, true);
+assert.strictEqual(sandbox.AzVoiceTactical.matchWakeWordCommand('prioridade').direct, true);
+assert.strictEqual(sandbox.AzRuntime.gps.setGpsProfile('eco'), 'eco');
+assert.strictEqual(sandbox.AzRuntime.gps.getGpsWatchOptions().maximumAge, 8000);
+assert.strictEqual(sandbox.AzRuntime.gps.setGpsProfile('balanced'), 'balanced');
 sandbox.AzVoiceTactical.setVoiceState('processing', 'PROCESSANDO');
 sandbox.AzVoiceTactical.completeVoiceTurn();
 assert.strictEqual(sandbox.AzVoiceTactical.getVoiceState(), 'idle', 'completeVoiceTurn must recover processing state for 300ms mic re-arm');

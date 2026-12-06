@@ -190,11 +190,30 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
             }
             // Verifica após 2.5s se alguma leitura real chegou; caso contrário, mantém o aviso claro SENSOR INDISPONÍVEL
             setTimeout(() => {
-                if (!azimuteCompassActive) {
+                if (!azimuteCompassActive && !window._azSensorsDisabled) {
                     setCompassSensorUnavailable('Nenhuma leitura magnética recebida do hardware (Sensor Indisponível neste aparelho).');
                 }
             }, 2500);
         }
+
+        window.azSetCompassEnabled = function(enabled) {
+            const on = Boolean(enabled);
+            window._azSensorsDisabled = !on;
+            if (!on) {
+                if (window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.stop === 'function') {
+                    window.AzRuntime.compass.stop();
+                }
+                if (azimuteCompassListenersAttached) {
+                    try { window.removeEventListener('deviceorientationabsolute', handleAzimuteDeviceOrientation, true); } catch (_) {}
+                    try { window.removeEventListener('deviceorientation', handleAzimuteDeviceOrientation, true); } catch (_) {}
+                    azimuteCompassListenersAttached = false;
+                }
+                azimuteCompassActive = false;
+                return false;
+            }
+            attachAzimuteCompassListeners();
+            return true;
+        };
 
         window.requestAzimuteCompassPermission = async function() {
             getAzimuteScreenOrientationOffset();

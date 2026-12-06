@@ -917,11 +917,13 @@ try {
     window.AzNexoOrchestrator?.setCopilotEnabled(true);
     window.AzNexoOrchestrator?.clearConversationLog();
 
-    // Regression: NEXO opens in Modo Offline Local by default, uses 1 solid #161616 optional key field, and Chave IA (Opcional) button opens #nexoAiConfigPanel
+    // Regression: NEXO tab is 100% operational without config chrome; discrete shortcut opens Ajustes > Perfil / Integracao IA (#boxAjustesSec-conta_medica)
     window.showView('nexo');
-    await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
     window.AzNexoOrchestrator?.syncBrainStatusBadge?.();
     const defaultOfflineBadgeOk = /Modo Offline Local/i.test(document.getElementById('nexoActiveBrainBadge')?.textContent || '');
+    const nexoTabCleanOk = document.getElementById('nexoToggleConfigBtn') === null &&
+      document.getElementById('nexoOfflineNoticeBar')?.classList.contains('hidden') === false &&
+      Boolean(document.getElementById('nexoOpenAiSettingsBtn'));
     const defaultVoiceChipActual = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim();
     const defaultVoiceChipOk = defaultVoiceChipBeforeOrbOk && (defaultVoiceChipActual === 'OFFLINE PRONTO' || defaultVoiceChipActual === 'ERRO PERMISSAO MICROFONE');
     const _prevFetchLiveWeb = window.AzNexoCentral?.fetchLiveWebSearch;
@@ -931,32 +933,38 @@ try {
     let connectAiBubbleBtn = null;
     for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 40));
-      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Chave IA|IA Opcional|Conectar Minha IA/i.test(b.textContent || ''));
+      connectAiBubbleBtn = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).find(b => /Ajustes|Perfil IA/i.test(b.textContent || ''));
       if (connectAiBubbleBtn) break;
     }
     if (window.AzNexoCentral && _prevFetchLiveWeb) window.AzNexoCentral.fetchLiveWebSearch = _prevFetchLiveWeb;
     const feedBtnsSnapshot = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).map(b => (b.textContent || '').trim());
-    const aiPanelClosedBeforeBtn = !document.getElementById('nexoAiConfigPanel') || document.getElementById('nexoAiConfigPanel').classList.contains('hidden') === true;
+    const aiPanelClosedBeforeBtn = window.azimuteCurrentViewId === 'nexo';
     if (connectAiBubbleBtn) connectAiBubbleBtn.click();
     let aiPanelOpenAfterBtn = false;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 15; i++) {
       await new Promise(r => setTimeout(r, 40));
-      if (document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden') === false) {
+      if (
+        window.azimuteCurrentViewId === 'configuracoes' &&
+        document.getElementById('boxAjustesSec-conta_medica')?.classList.contains('hidden') === false &&
+        document.getElementById('nexoAiConfigPanel')
+      ) {
         aiPanelOpenAfterBtn = true;
         break;
       }
     }
     const nexoConnectAiButtonOk = Boolean(
+      nexoTabCleanOk &&
       connectAiBubbleBtn &&
       aiPanelClosedBeforeBtn &&
       aiPanelOpenAfterBtn
     );
-    await window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    window.showView('nexo');
     window.AzNexoOrchestrator?.clearConversationLog();
 
-    document.getElementById('nexoToggleConfigBtn')?.click();
+    document.getElementById('nexoOpenAiSettingsBtn')?.click();
     await new Promise(r => setTimeout(r, 80));
-    const aiPanelOpenOk = !document.getElementById('nexoAiConfigPanel')?.classList.contains('hidden');
+    const aiPanelOpenOk = window.azimuteCurrentViewId === 'configuracoes' &&
+      document.getElementById('boxAjustesSec-conta_medica')?.classList.contains('hidden') === false;
     const visBtn = document.getElementById('azToggleKeysVisBtn');
     const singleKeyInpEl = document.getElementById('azAiSingleKeyInp');
     const singleKeyBg = singleKeyInpEl ? getComputedStyle(singleKeyInpEl).backgroundColor : '';
@@ -966,22 +974,24 @@ try {
     const keyVisTypeAfterShow = singleKeyInpEl?.type;
     visBtn?.click();
     const keyVisToggleOk = Boolean(visBtn && keyVisTypeBefore === 'password' && keyVisTypeAfterShow === 'text' && singleKeyInpEl?.type === 'password');
-    window.AzNexoAi?.applySingleKey?.('AIzaE2eTempKey1');
+    window.AzNexoAi?.applySingleKey?.('AIza' + 'E2eTempKey1');
     const singleKeyGeminiDetected = window.AzNexoAi?.getActiveBrainProvider?.() === 'gemini';
-    document.getElementById('azAiOfflineOnlyBtn')?.click();
+    document.getElementById('azAiClearKeyBtn')?.click();
     await new Promise(r => setTimeout(r, 40));
     const singleKeyOfflineResetOk = window.AzNexoAi?.getActiveBrainProvider?.() === 'offline' && (singleKeyInpEl?.value || '') === '';
     const aiDiagUiOk = Boolean(
       singleKeyInpEl &&
       singleKeySolidOk &&
-      document.getElementById('azAiOfflineOnlyBtn') &&
+      document.getElementById('azAiTestConnBtn') &&
+      document.getElementById('azAiClearKeyBtn') &&
       document.getElementById('azAiConnStatusBox') &&
-      document.getElementById('nexoCloseConfigBtn') &&
       /Salvar Chave/i.test(document.getElementById('azAiSaveConfigBtn')?.textContent || '') &&
       keyVisToggleOk &&
       singleKeyGeminiDetected &&
       singleKeyOfflineResetOk
     );
+    window.toggleAjustesSectionBox?.('nexo_voz', true);
+    await new Promise(r => setTimeout(r, 50));
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
     let saveBtnSpokeCount = 0;
     const origSpeakDynamic = window.AzVoiceTactical?.speakDynamic;
@@ -1003,7 +1013,9 @@ try {
     );
     await window.AzVoiceTactical?.clearVoiceProfile();
     window.AzVoiceTactical?.stop?.();
-    window.AzNexoOrchestrator?.toggleAiConfigPanel(false);
+    window.toggleAjustesSectionBox?.('nexo_voz', false);
+    window.toggleAjustesSectionBox?.('conta_medica', false);
+    window.showView('nexo');
 
     const nexoVoiceUiDiag = {
       noLegacyCloneEndpoint: document.getElementById('azVoiceCloneEndpointInput') === null,
@@ -1330,6 +1342,24 @@ try {
       getComputedStyle(document.getElementById('azGeoMap')).backgroundColor === 'rgb(13, 13, 13)'
     );
     window.toggleAjustesSectionBox('mapas_offline', false);
+    window.toggleAjustesSectionBox('sistema_drones', true);
+    await new Promise(r => setTimeout(r, 60));
+    window.azApplyColeteProfile?.('economia_tatica', false);
+    const coleteEcoOk = Boolean(
+      window.AzRuntime?.gps?.getGpsProfile?.() === 'eco' &&
+      window.AzTac?.isMqttRadioEnabled?.() === false &&
+      window.AzShakeAction?.getConfig?.()?.enabled === false
+    );
+    window.azApplyColeteProfile?.('recobrimento_patrulha', false);
+    const coleteRestoredOk = Boolean(
+      coleteEcoOk &&
+      window.AzRuntime?.gps?.getGpsProfile?.() === 'balanced' &&
+      window.AzTac?.isMqttRadioEnabled?.() === true &&
+      window.AzShakeAction?.getConfig?.()?.enabled === true &&
+      Boolean(document.getElementById('azDiagBatteryVal')?.textContent) &&
+      Boolean(document.getElementById('azDiagModulesVal')?.textContent)
+    );
+    window.toggleAjustesSectionBox('sistema_drones', false);
 
     showView('home');
     await new Promise(r => setTimeout(r, 100));
@@ -1347,11 +1377,11 @@ try {
     return {
       espectroRemoved, disconnectedHiddenOk, connectedHomeFloatOk, connectedSaudeFloatOk,
       modalVisible: modalRect.height > 100, connBackOk, tabBackOk, afterLeaveHiddenOk,
-      aphChecksOk, ajNexoOpen, ajAccClosedPrev, ajPmtilesUiOk, homeClipped, nonMonoHome
+      aphChecksOk, ajNexoOpen, ajAccClosedPrev, ajPmtilesUiOk, coleteRestoredOk, homeClipped, nonMonoHome
     };
   })()`);
   assert.strictEqual(onda1Check.espectroRemoved && onda1Check.disconnectedHiddenOk && onda1Check.connectedHomeFloatOk && onda1Check.connectedSaudeFloatOk && onda1Check.modalVisible && onda1Check.connBackOk && onda1Check.tabBackOk && onda1Check.afterLeaveHiddenOk, true, 'Onda 1 E2E checks failed: ' + JSON.stringify(onda1Check));
-  assert.strictEqual(onda1Check.aphChecksOk && onda1Check.ajNexoOpen && onda1Check.ajPmtilesUiOk && onda1Check.homeClipped === 0 && onda1Check.nonMonoHome === 0, true, 'Onda 2 E2E checks failed: ' + JSON.stringify(onda1Check));
+  assert.strictEqual(onda1Check.aphChecksOk && onda1Check.ajNexoOpen && onda1Check.ajPmtilesUiOk && onda1Check.coleteRestoredOk && onda1Check.homeClipped === 0 && onda1Check.nonMonoHome === 0, true, 'Onda 2 E2E checks failed: ' + JSON.stringify(onda1Check));
 
   // Onda 3 checks: Multi-tenant security, pure-JS offline QR decode without BarcodeDetector, IDB floorplans + KMZ round-trip, lazy HTML HTTP 200 coverage, and Landscape viewport
   const onda3Check = await evalJs(`(async () => {

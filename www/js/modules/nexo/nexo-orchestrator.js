@@ -1616,7 +1616,7 @@
     result.actions.push({ label: "Mapa Tatico", toolId: "gps" });
     result.actions.push({ label: "Unidades PMMG", toolId: "regioes" });
     result.actions.push({ label: "APH M.A.R.C.H.", toolId: "saude" });
-    result.actions.push({ label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } });
+    result.actions.push({ label: "Ajustes > Perfil IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } });
     return result;
   }
 
@@ -1701,7 +1701,7 @@
               prompt,
               missionDossier,
               "MODO LOCAL",
-              [{ label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
+              [{ label: "Ajustes > Perfil IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }]
             );
           }
           const localFallback = await runOfflineInterpret(prompt, params);
@@ -1747,7 +1747,7 @@
               pending: ["Aguarde 60s ou siga no Modo Offline Local."],
               actions: [
                 { label: "Tentar Novamente", actionId: "retry_prompt", arg: prompt },
-                { label: "Chave IA (Opcional)", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
+                { label: "Ajustes > Perfil IA", actionId: "connect_ai", run: function () { toggleAiConfigPanel(true); } }
               ]
             };
           }
@@ -1756,7 +1756,7 @@
           syncBrainStatusBadge();
           const actions = [
             {
-              label: "Chave IA (Opcional)",
+              label: "Ajustes > Perfil IA",
               actionId: "connect_ai",
               run: function () { toggleAiConfigPanel(true); }
             },
@@ -1790,7 +1790,7 @@
             replyText: "Chave opcional nao respondeu (" + aiRes.reason + "). O Modo Offline Local segue operacional.",
             confirmed: [aiRes.reason],
             inferred: [],
-            pending: ["Confira a chave em Chave IA (Opcional) ou clique em Usar Modo Offline."],
+            pending: ["Confira a chave em Ajustes > Perfil IA ou clique em Usar Modo Offline."],
             actions: actions
           };
         }
@@ -2027,14 +2027,18 @@
     if (!doc) return;
     const badge = doc.getElementById("nexoActiveBrainBadge");
     const ajBadge = doc.getElementById("azAjustesNexoStatusBadge");
+    const noticeBar = doc.getElementById("nexoOfflineNoticeBar");
     const vChip = doc.getElementById("azNexoVoiceStatusChip");
     if (vChip && global.AzVoiceTactical && typeof global.AzVoiceTactical.getVoiceHudStatus === "function") {
       vChip.textContent = global.AzVoiceTactical.getVoiceHudStatus();
       vChip.setAttribute("data-voice-state", global.AzVoiceTactical.getVoiceState ? global.AzVoiceTactical.getVoiceState() : "idle");
     }
-    if (!badge && !ajBadge) return;
     const brain = (global.AzNexoAi && typeof global.AzNexoAi.getActiveBrainProvider === "function")
       ? global.AzNexoAi.getActiveBrainProvider() : "offline";
+    if (noticeBar) {
+      noticeBar.classList.toggle("hidden", brain !== "offline");
+    }
+    if (!badge && !ajBadge) return;
     const brainTxt = transientLocalFallbackMode
       ? "MODO LOCAL"
       : (brain === "offline"
@@ -2064,24 +2068,15 @@
       panel = doc.getElementById("nexoAiConfigPanel");
     }
     if (!panel) return;
-    const hasAjustesBlock = Boolean(doc.getElementById("boxAjustesSec-nexo_voz"));
-    const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : panel.classList.contains("hidden");
+    const hasPerfilBlock = Boolean(doc.getElementById("boxAjustesSec-conta_medica"));
+    const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : true;
     const nexoViewEl = doc.getElementById("view-nexo");
-    if (shouldOpen && hasAjustesBlock) {
+    if (shouldOpen) {
       _returnToNexoFromConfig = Boolean(nexoViewEl && !nexoViewEl.classList.contains("hidden"));
       if (typeof global.showView === "function") global.showView("configuracoes");
-      if (typeof global.toggleAjustesSectionBox === "function") global.toggleAjustesSectionBox("nexo_voz", true);
-    }
-    panel.classList.toggle("hidden", !shouldOpen);
-    const toggleBtn = doc.getElementById("nexoToggleConfigBtn");
-    if (toggleBtn && typeof toggleBtn.setAttribute === "function") {
-      toggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
-    }
-    const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
-    if (closeCfgBtn) {
-      closeCfgBtn.textContent = "Fechar";
-    }
-    if (shouldOpen) {
+      if (hasPerfilBlock && typeof global.toggleAjustesSectionBox === "function") {
+        global.toggleAjustesSectionBox("conta_medica", true);
+      }
       bindAiConfigUi();
       syncAiConfigInputs();
       if (typeof panel.scrollIntoView === "function") {
@@ -2091,12 +2086,9 @@
       if (focusEl && typeof focusEl.focus === "function") {
         try { focusEl.focus({ preventScroll: true }); } catch (_) {}
       }
-    } else if (hasAjustesBlock) {
-      if (typeof global.toggleAjustesSectionBox === "function") global.toggleAjustesSectionBox("nexo_voz", false);
-      if (_returnToNexoFromConfig && typeof global.showView === "function") {
-        _returnToNexoFromConfig = false;
-        global.showView("nexo");
-      }
+    } else if (_returnToNexoFromConfig && typeof global.showView === "function") {
+      _returnToNexoFromConfig = false;
+      global.showView("nexo");
     }
   }
 
@@ -2543,6 +2535,13 @@
                 updateLiveEntryText(res.id, sp);
               }
             }
+          }).then(function () {
+            clearTimeout(safetyUnlock);
+            if (res && res._streamingText !== undefined) {
+              delete res._streamingText;
+              updateLiveEntryText(res.id, sp);
+            }
+            if (typeof vt.completeVoiceTurn === "function") vt.completeVoiceTurn();
           }).catch(function () {
             clearTimeout(safetyUnlock);
             if (res) delete res._streamingText;
@@ -2721,6 +2720,8 @@
     const closeCfgBtn = doc.getElementById("nexoCloseConfigBtn");
     const visBtn = doc.getElementById("azToggleKeysVisBtn");
     const saveAiBtn = doc.getElementById("azAiSaveConfigBtn");
+    const testConnBtn = doc.getElementById("azAiTestConnBtn");
+    const clearKeyBtn = doc.getElementById("azAiClearKeyBtn");
     const offlineOnlyBtn = doc.getElementById("azAiOfflineOnlyBtn");
     if (closeCfgBtn && !closeCfgBtn._azAiBound) {
       closeCfgBtn._azAiBound = true;
@@ -2739,26 +2740,82 @@
         visBtn.textContent = nextType === "text" ? "Ocultar Chave" : "Mostrar Chave";
       });
     }
+    const handleClearKeyAction = function () {
+      if (!global.AzNexoAi) return;
+      if (typeof global.AzNexoAi.applySingleKey === "function") {
+        global.AzNexoAi.applySingleKey("");
+      } else {
+        global.AzNexoAi.saveConfig({ provider: "offline", geminiKey: "", openaiKey: "", groqKey: "" });
+      }
+      const singleInpEl = doc.getElementById("azAiSingleKeyInp");
+      if (singleInpEl) singleInpEl.value = "";
+      syncAiConfigInputs();
+      transientLocalFallbackMode = false;
+      transientFallbackReason = "";
+      syncBrainStatusBadge();
+      const diagBox = doc.getElementById("azAiConnStatusBox");
+      if (diagBox) {
+        diagBox.classList.remove("hidden");
+        diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+        diagBox.textContent = "Chave removida do localStorage. Modo Offline Local ativo.";
+      }
+      if (typeof global.showToast === "function") global.showToast("Chave IA removida. Modo Offline Local ativo.");
+    };
+    if (clearKeyBtn && !clearKeyBtn._azAiBound) {
+      clearKeyBtn._azAiBound = true;
+      clearKeyBtn.addEventListener("click", handleClearKeyAction);
+    }
     if (offlineOnlyBtn && !offlineOnlyBtn._azAiBound) {
       offlineOnlyBtn._azAiBound = true;
-      offlineOnlyBtn.addEventListener("click", function () {
+      offlineOnlyBtn.addEventListener("click", handleClearKeyAction);
+    }
+    if (testConnBtn && !testConnBtn._azAiBound) {
+      testConnBtn._azAiBound = true;
+      testConnBtn.addEventListener("click", async function () {
         if (!global.AzNexoAi) return;
-        if (typeof global.AzNexoAi.applySingleKey === "function") {
-          global.AzNexoAi.applySingleKey("");
-        } else {
-          global.AzNexoAi.saveConfig({ provider: "offline", geminiKey: "", openaiKey: "", groqKey: "" });
+        const singleInpEl = doc.getElementById("azAiSingleKeyInp");
+        const typedVal = singleInpEl ? String(singleInpEl.value || "").trim() : "";
+        if (typedVal && typeof global.AzNexoAi.applySingleKey === "function") {
+          global.AzNexoAi.applySingleKey(typedVal);
         }
-        syncAiConfigInputs();
-        transientLocalFallbackMode = false;
-        transientFallbackReason = "";
         syncBrainStatusBadge();
         const diagBox = doc.getElementById("azAiConnStatusBox");
+        const brainNow = global.AzNexoAi.getActiveBrainProvider();
+        if (brainNow === "offline") {
+          if (diagBox) {
+            diagBox.classList.remove("hidden");
+            diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+            diagBox.textContent = "Nenhuma chave cadastrada. Cole sua chave Gemini acima para testar.";
+          }
+          return;
+        }
         if (diagBox) {
           diagBox.classList.remove("hidden");
-          diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
-          diagBox.textContent = "Modo Offline Local ativo por padrao. Todos os comandos funcionam sem internet.";
+          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
+          diagBox.textContent = "Testando conexao com a API...";
         }
-        if (typeof global.showToast === "function") global.showToast("Modo Offline Local ativo.");
+        testConnBtn.disabled = true;
+        const prevLabel = testConnBtn.textContent;
+        testConnBtn.textContent = "Testando...";
+        try {
+          const diag = await global.AzNexoAi.testConnections();
+          if (diagBox) {
+            diagBox.innerHTML = "";
+            if (!diag || !diag.online) {
+              diagBox.textContent = "Sem internet no momento — Modo Offline segue operacional.";
+            } else if (diag.results && diag.results.length) {
+              diag.results.forEach(function (r) {
+                const row = doc.createElement("div");
+                row.className = r.ok ? "text-[#4ADE80]" : "text-red-400";
+                row.textContent = (r.ok ? "[OK] " : "[FALHA] ") + r.name + ": " + r.message;
+                diagBox.appendChild(row);
+              });
+            }
+          }
+        } finally {
+          testConnBtn.disabled = false;
+          testConnBtn.textContent = prevLabel || "Testar Conexao";
+        }
       });
     }
     if (saveAiBtn && !saveAiBtn._azAiBound) {

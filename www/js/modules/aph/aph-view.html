@@ -338,6 +338,9 @@
                     <div id="aphMarchProtocolDidacticCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
                         <button type="button" onclick="toggleAphMarchProtocolBox()" id="btnToggleAphMarchProtocol" class="w-full px-3.5 py-3.5 sm:p-5 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                             <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div class="p-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/55 shrink-0">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                                </div>
                                 <span class="px-2.5 py-1 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-mono font-extrabold text-[11px] sm:text-xs tracking-[0.16em] uppercase whitespace-nowrap shrink-0">
                                     M.A.R.C.H
                                 </span>
@@ -352,80 +355,7 @@
                         </button>
 
                         <div id="aphMarchProtocolExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-[#2e2b24] bg-[#161616] space-y-3 text-xs">
-                            <!-- M — Maciço (Hemorragia Maciça) -->
-                            <div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">
-                                        M
-                                    </span>
-                                    <strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">
-                                        M — Maciço (Hemorragia Maciça)
-                                    </strong>
-                                </div>
-                                <p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">
-                                    Identificar sangramento pulsante ou poças de sangue; cortar fardamento com tesoura ponta romba; aplicar torniquete emergencial (mais alto e apertado sobre a roupa na Zona Quente) ou controlado (5 a 7 cm acima da ferida em local seguro); preencher feridas juncionais (pescoço, axila, virilha) com gaze hemostática/comprimida + compressão direta e bandagem.
-                                </p>
-                            </div>
-
-                            <!-- A — Aéreas (Vias Aéreas) -->
-                            <div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">
-                                        A
-                                    </span>
-                                    <strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">
-                                        A — Aéreas (Vias Aéreas)
-                                    </strong>
-                                </div>
-                                <p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">
-                                    Se consciente, manter na posição mais confortável (sentado e inclinado se trauma facial); se inconsciente, inspecionar boca, remover objetos sólidos em pinça, lateralizar para escoar fluidos, realizar Elevação do Queixo ou Tração Mandibular (suspeita cervical), inserir Cânula Nasofaríngea (exceto em trauma facial/base de crânio) e posicionar em Decúbito Lateral (Posição de Recuperação).
-                                </p>
-                            </div>
-
-                            <!-- R — Respiração -->
-                            <div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">
-                                        R
-                                    </span>
-                                    <strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">
-                                        R — Respiração
-                                    </strong>
-                                </div>
-                                <p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">
-                                    Avaliar simetria do tórax, frequência respiratória, dispneia e cianose; buscar ferimentos penetrantes na frente, laterais e costas do tórax; limpar o local e aplicar Selo de Tórax Valvulado sem tocar no adesivo para evitar pneumotórax hipertensivo.
-                                </p>
-                            </div>
-
-                            <!-- C — Circulação -->
-                            <div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">
-                                        C
-                                    </span>
-                                    <strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">
-                                        C — Circulação
-                                    </strong>
-                                </div>
-                                <p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">
-                                    Revisar torniquetes e curativos aplicados; avaliar sinais de choque verificando Pulso Radial, Perfusão Capilar Digital (&lt; 2s) e Nível de Consciência; realizar conversão de torniquete apenas se não houver choque, amputação ou evacuação &gt; 2h.
-                                </p>
-                            </div>
-
-                            <!-- H — Hipotermia -->
-                            <div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">
-                                        H
-                                    </span>
-                                    <strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">
-                                        H — Hipotermia
-                                    </strong>
-                                </div>
-                                <p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">
-                                    Combater a Tríade da Morte (Hipotermia + Acidose + Coagulopatia); isolar o ferido do solo frio, trocar roupas molhadas, manter colete para retenção térmica, envolver com Manta Térmica aluminizada e aplicar fontes de calor no tórax, axilas ou virilhas.
-                                </p>
-                            </div>
+                            <div id="aphMarchDidacticStepsList" class="space-y-3"></div>
                         </div>
                     </div>
 

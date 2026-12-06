@@ -440,6 +440,7 @@
 
   if (typeof global.addEventListener === "function") {
     global.addEventListener("az:native-shake-3x", function () {
+      global.__azPendingNativeShake3x = false;
       const now = Date.now();
       if (!config.enabled || config.mode === "off") return;
       if (now - lastTriggerMs < COOLDOWN_MS) return;
@@ -449,17 +450,31 @@
     });
   }
 
+  function consumePendingNativeShake() {
+    if (global.__azPendingNativeShake3x && config.enabled && config.mode !== "off") {
+      global.__azPendingNativeShake3x = false;
+      const now = Date.now();
+      if (now - lastTriggerMs >= COOLDOWN_MS) {
+        lastTriggerMs = now;
+        peakTimestamps = [];
+        executeConfiguredAction("android_background_service_cold");
+      }
+    }
+  }
+
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", function () {
         bindSettingsUi();
         ensureMotionListener();
         syncNativeBackgroundShakeConfig();
+        consumePendingNativeShake();
       });
     } else {
       bindSettingsUi();
       ensureMotionListener();
       syncNativeBackgroundShakeConfig();
+      consumePendingNativeShake();
     }
   }
 })(window);

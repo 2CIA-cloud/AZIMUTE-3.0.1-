@@ -70,6 +70,24 @@
             }
         };
 
+        function renderCanonicalMarchDidacticList() {
+            const listEl = document.getElementById('aphMarchDidacticStepsList');
+            if (!listEl) return;
+            const steps = (window.AzContracts && Array.isArray(window.AzContracts.MARCH_PROTOCOL_STEPS))
+                ? window.AzContracts.MARCH_PROTOCOL_STEPS
+                : [];
+            if (!steps.length) return;
+            listEl.innerHTML = steps.map(function (st) {
+                return '<div class="bg-[#161616] p-3.5 rounded-xl border border-[#C5A869]/45 space-y-1.5">' +
+                    '<div class="flex items-center gap-2.5">' +
+                    '<span class="w-7 h-7 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-military text-xl font-bold flex items-center justify-center shrink-0 leading-none">' + st.code + '</span>' +
+                    '<strong class="text-[#C5A869] font-extrabold uppercase tracking-wide text-xs sm:text-sm">' + st.title + '</strong>' +
+                    '</div>' +
+                    '<p class="text-xs text-[#F0F0F0] leading-relaxed pl-0.5">' + st.body + '</p>' +
+                    '</div>';
+            }).join('');
+        }
+
         window.toggleAphMarchProtocolBox = function(forceOpen = null) {
             const box = document.getElementById('aphMarchProtocolExpandableBody');
             const lbl = document.getElementById('lblAphMarchProtocolToggle');
@@ -77,6 +95,7 @@
             if (!box) return;
             const willOpen = forceOpen !== null ? forceOpen : box.classList.contains('hidden');
             if (willOpen) {
+                renderCanonicalMarchDidacticList();
                 box.classList.remove('hidden');
                 if (lbl) lbl.textContent = 'Fechar';
                 if (ico) ico.style.transform = 'rotate(180deg)';
@@ -86,6 +105,8 @@
                 if (ico) ico.style.transform = 'rotate(0deg)';
             }
         };
+
+        renderCanonicalMarchDidacticList();
 
         window.toggleOfflineAphGuideBox = function(forceOpen = null) {
             const body = document.getElementById('offlineAphGuideExpandableBody');

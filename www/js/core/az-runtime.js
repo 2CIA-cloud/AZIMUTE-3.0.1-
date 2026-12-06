@@ -102,6 +102,36 @@
   let lastNativeFixAtMs = 0;
   let runtimeKalmanFilter = null;
   let runtimeCourseTracker = null;
+  let gpsProfile = "balanced";
+  try {
+    const savedGpsProf = global.localStorage && global.localStorage.getItem("az_gps_profile_v1");
+    if (savedGpsProf === "high" || savedGpsProf === "balanced" || savedGpsProf === "eco") {
+      gpsProfile = savedGpsProf;
+    }
+  } catch (_) {}
+
+  function getGpsWatchOptions() {
+    if (gpsProfile === "high") {
+      return { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 };
+    }
+    if (gpsProfile === "eco") {
+      return { enableHighAccuracy: false, maximumAge: 8000, timeout: 15000 };
+    }
+    return { enableHighAccuracy: true, maximumAge: 1500, timeout: 10000 };
+  }
+
+  function setGpsProfile(nextProfile) {
+    const clean = (nextProfile === "high" || nextProfile === "eco") ? nextProfile : "balanced";
+    gpsProfile = clean;
+    try {
+      if (global.localStorage) global.localStorage.setItem("az_gps_profile_v1", clean);
+    } catch (_) {}
+    if (gpsRunning && !nativeWatchActive) {
+      startGps(true);
+    }
+    emit("gps:profile_changed", { profile: clean, options: getGpsWatchOptions() });
+    return clean;
+  }
 
   function getRuntimeKalman() {
     if (runtimeKalmanFilter) return runtimeKalmanFilter;
@@ -278,7 +308,7 @@
           emit("gps:error", err || { message: "Geolocation watch error" });
           scheduleGpsRetry();
         },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        getGpsWatchOptions()
       );
       return true;
     } catch (err) {
@@ -401,15 +431,34 @@
     emit("compass:heading", lastCompassData);
   }
 
+  let compassAbsHandler = null;
+  let compassRelHandler = null;
+
   function startCompass() {
     if (compassAttached || typeof global.DeviceOrientationEvent === "undefined") {
       return compassAttached;
     }
     compassAttached = true;
+    compassAbsHandler = function (e) { onOrientationEvent(e, true); };
+    compassRelHandler = function (e) { onOrientationEvent(e, false); };
     if ("ondeviceorientationabsolute" in global) {
-      global.addEventListener("deviceorientationabsolute", function (e) { onOrientationEvent(e, true); }, true);
+      global.addEventListener("deviceorientationabsolute", compassAbsHandler, true);
     }
-    global.addEventListener("deviceorientation", function (e) { onOrientationEvent(e, false); }, true);
+    global.addEventListener("deviceorientation", compassRelHandler, true);
+    return true;
+  }
+
+  function stopCompass() {
+    if (!compassAttached) return false;
+    compassAttached = false;
+    if (compassAbsHandler && "ondeviceorientationabsolute" in global) {
+      try { global.removeEventListener("deviceorientationabsolute", compassAbsHandler, true); } catch (_) {}
+    }
+    if (compassRelHandler) {
+      try { global.removeEventListener("deviceorientation", compassRelHandler, true); } catch (_) {}
+    }
+    compassAbsHandler = null;
+    compassRelHandler = null;
     return true;
   }
 
@@ -485,6 +534,9 @@
     gps: {
       start: startGps,
       stop: stopGps,
+      setGpsProfile: setGpsProfile,
+      getGpsProfile: function () { return gpsProfile; },
+      getGpsWatchOptions: getGpsWatchOptions,
       requestImmediateFix: requestImmediateFix,
       pushExternalFix: function (coords, src) { return handleFix(coords, src || "external"); },
       setNativeWatchActive: setNativeWatchActive,
@@ -506,6 +558,8 @@
     },
     compass: {
       start: startCompass,
+      stop: stopCompass,
+      isEnabled: function () { return compassAttached; },
       requestPermission: requestCompassPermission,
       getScreenAngle: getScreenAngle,
       getLastHeading: function () { return lastCompassData ? Object.assign({}, lastCompassData) : null; },

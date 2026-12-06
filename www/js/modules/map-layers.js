@@ -6876,8 +6876,47 @@
     }, 3800);
   }
 
+  const MQTT_RADIO_ENABLED_KEY = "az_mqtt_radio_enabled_v1";
+  function isMqttRadioEnabled() {
+    try {
+      return localStorage.getItem(MQTT_RADIO_ENABLED_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  }
+  function setMqttRadioEnabled(flag) {
+    const on = Boolean(flag);
+    try { localStorage.setItem(MQTT_RADIO_ENABLED_KEY, on ? "true" : "false"); } catch (_) {}
+    if (!on) {
+      clearTimeout(tac._mqttReconnectTimer);
+      clearInterval(tac._mqttPingTimer);
+      clearInterval(tac._enlaceHeartbeatTimer);
+      clearTimeout(tac._enlaceEchoTimeout);
+      tac._enlaceEchoTimeout = null;
+      tac._pendingHbEchoId = "";
+      tac.roomJoined = false;
+      if (tac.ws) {
+        try { tac.ws._manualClose = true; tac.ws.close(); } catch (_) {}
+        tac.ws = null;
+      }
+      const st = document.getElementById("azLiveNetStatus");
+      if (st) { st.textContent = "PAUSADO (COLETE)"; st.style.color = "#9CA3AF"; }
+      renderOnlineMembersList();
+      if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+      syncSinglePttMode();
+    } else if (tac.roomCode) {
+      connectLiveRoom();
+    }
+    return on;
+  }
+
   function connectLiveRoom() {
     if (!tac.roomCode) return;
+    if (!isMqttRadioEnabled()) {
+      const stPaused = document.getElementById("azLiveNetStatus");
+      if (stPaused) { stPaused.textContent = "PAUSADO (COLETE)"; stPaused.style.color = "#9CA3AF"; }
+      return;
+    }
     clearTimeout(tac._mqttReconnectTimer);
     clearInterval(tac._mqttPingTimer);
     clearInterval(tac._enlaceHeartbeatTimer);
@@ -10050,6 +10089,8 @@
     toggleSatelliteMode: toggleSatelliteMode,
     getBrokerConfig: getBrokerConfig,
     saveBrokerConfig: saveBrokerConfig,
+    isMqttRadioEnabled: isMqttRadioEnabled,
+    setMqttRadioEnabled: setMqttRadioEnabled,
     getRoomSecretKey: getRoomSecretKey,
     roomTopicHash: roomTopicHash,
     renderAllTeamColorSwatches: function () { if (typeof window._azRenderAllTeamColorSwatches === 'function') window._azRenderAllTeamColorSwatches(); },

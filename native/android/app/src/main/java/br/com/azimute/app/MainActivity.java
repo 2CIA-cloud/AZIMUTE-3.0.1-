@@ -660,7 +660,16 @@ public class MainActivity extends BridgeActivity {
                 if (getBridge() == null) return;
                 WebView webView = getBridge().getWebView();
                 if (webView == null) return;
-                webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('az:native-shake-3x',{detail:{source:'android-service'}}));", null);
+                String js = "window.__azPendingNativeShake3x=true;window.dispatchEvent(new CustomEvent('az:native-shake-3x',{detail:{source:'android-service'}}));";
+                webView.evaluateJavascript(js, null);
+                webView.postDelayed(() -> {
+                    try {
+                        webView.evaluateJavascript(
+                            "if(window.__azPendingNativeShake3x&&window.AzShakeAction){window.__azPendingNativeShake3x=false;window.dispatchEvent(new CustomEvent('az:native-shake-3x',{detail:{source:'android-service-delayed'}}));}",
+                            null
+                        );
+                    } catch (Exception ignored) {}
+                }, 1200L);
             } catch (Exception ignored) {}
         });
     }

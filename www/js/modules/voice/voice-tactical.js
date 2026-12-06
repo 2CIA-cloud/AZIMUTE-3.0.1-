@@ -2310,6 +2310,7 @@
       /^(?:(?:iniciar|ligar?|ativar?|parar|pausar)\s+(?:o\s+)?)?metronomo(?:\s+(?:de\s+)?rcp)?$/.test(q) ||
       /^(?:rolar\s*(?:para\s*)?(?:baixo|abaixo|cima|acima)|rola\s*(?:pra\s*|para\s*)?(?:baixo|cima)|descer(?:\s+(?:a\s+)?(?:tela|pagina))?|subir(?:\s+(?:a\s+)?(?:tela|pagina))?|(?:ir\s+(?:para\s+o\s+)?)?topo(?:\s+da\s+pagina)?|voltar|retornar)$/.test(q) ||
       /^(?:confirmar\s*(?:o\s*)?endereco|endereco\s*(?:em\s*tela\s*)?gigante|conferir\s*(?:o\s*)?qth|ligar\s*(?:para\s*o\s*|pro\s*)?samu|chamar\s*(?:o\s*)?samu|samu\s*192|qual\s*(?:o\s*)?(?:meu\s*)?qth)$/.test(q) ||
+      /^(?:pedrao|filma|filmar|grava|gravar|prioridade|socorro|encerrar\s+(?:a\s+)?(?:emergencia|socorro|prioridade|gravacao))$/.test(q) ||
       /^consultar\s+imei\s+\d{14,17}$/.test(q);
   }
 
@@ -2486,14 +2487,30 @@
             }
           }));
           listeners.push(nativePlug.addListener("nativeSpeechState", function (ev) {
-            if (ev && ev.state === "ready" && !cleaned) {
+            if (!ev) return;
+            if (ev.state === "ready" && !cleaned) {
               setVoiceState("listening");
               return;
             }
-            if (ev && (ev.state === "ended" || ev.state === "error")) {
+            if (ev.state === "end_of_speech") {
+              return;
+            }
+            if (ev.state === "ended" || ev.state === "error") {
+              const errCode = Number(ev.code || 0);
               clearNativeWake();
+              if (ev.state === "error" && errCode === 9) {
+                lastPermissionError = "ERRO PERMISSAO MICROFONE";
+                setVoiceState("idle", lastPermissionError);
+                return;
+              }
               if (!jarvisController._isSpeaking && voiceState !== "processing") setVoiceState("idle");
-              if (ev.state === "error" && !receivedSpeech && SR && isWakeWordEnabled() && !isVoiceCaptureBlocked().blocked) {
+              // Android SpeechRecognizer codes: 6=SPEECH_TIMEOUT, 7=NO_MATCH, 8=RECOGNIZER_BUSY
+              // Sao silencios normais ou reconexao rapida da escuta continua nativa — rearmar nativo em vez de cair para WebSpeech
+              if (ev.state === "error" && (errCode === 6 || errCode === 7 || errCode === 8)) {
+                scheduleArmedRestart(errCode === 8 ? 450 : AUTO_RESTART_DELAY_MS);
+                return;
+              }
+              if (ev.state === "error" && !receivedSpeech && errCode !== 0 && SR && isWakeWordEnabled() && !isVoiceCaptureBlocked().blocked) {
                 startWebWake();
                 return;
               }
@@ -2524,7 +2541,7 @@
     try {
       if (global.localStorage) global.localStorage.setItem(WAKE_WORD_KEY, on ? "1" : "0");
     } catch (_) {}
-    if (on) {
+    if (on && !(global.navigator && global.navigator.webdriver)) {
       ensureMicrophoneAccess().then(function (perm) {
         if (!perm.granted && typeof global.showToast === "function") {
           global.showToast(perm.reason || "Autorize o microfone para despertar por voz.");

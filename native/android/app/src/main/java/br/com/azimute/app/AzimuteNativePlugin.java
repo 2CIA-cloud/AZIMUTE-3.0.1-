@@ -315,9 +315,8 @@ public class AzimuteNativePlugin extends Plugin {
                         @Override public void onRmsChanged(float rmsdB) {}
                         @Override public void onBufferReceived(byte[] buffer) {}
                         @Override public void onEndOfSpeech() {
-                            nativeSpeechActive = false;
                             JSObject ev = new JSObject();
-                            ev.put("state", "ended");
+                            ev.put("state", "end_of_speech");
                             ev.put("onDevice", finalUsingOnDevice);
                             notifyListeners("nativeSpeechState", ev);
                         }
@@ -333,6 +332,10 @@ public class AzimuteNativePlugin extends Plugin {
                         @Override public void onResults(Bundle results) {
                             nativeSpeechActive = false;
                             emitSpeechBundle(results, true);
+                            JSObject ev = new JSObject();
+                            ev.put("state", "ended");
+                            ev.put("onDevice", finalUsingOnDevice);
+                            notifyListeners("nativeSpeechState", ev);
                         }
                         @Override public void onPartialResults(Bundle partial) {
                             emitSpeechBundle(partial, false);
