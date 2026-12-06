@@ -1937,8 +1937,7 @@
                 manualMode: 'app',
                 contrastProfile: 'pure_black',
                 landscapeTacticalKb: true,
-                showReloadBtn: true,
-                showFullscreenBtn: true,
+                showHeaderClockBattery: true,
                 showHeaderRede: true,
                 showHeaderHospBtn: true,
                 showStatusBarQth: true,
@@ -1967,8 +1966,7 @@
                     manualMode: ['app', 'grid', 'web'].includes(parsed.manualMode) ? parsed.manualMode : def.manualMode,
                     contrastProfile: normalizeContrastProfile(parsed.contrastProfile),
                     landscapeTacticalKb: parsed.landscapeTacticalKb !== undefined ? Boolean(parsed.landscapeTacticalKb) : def.landscapeTacticalKb,
-                    showReloadBtn: parsed.showReloadBtn !== undefined ? Boolean(parsed.showReloadBtn) : def.showReloadBtn,
-                    showFullscreenBtn: parsed.showFullscreenBtn !== undefined ? Boolean(parsed.showFullscreenBtn) : def.showFullscreenBtn,
+                    showHeaderClockBattery: parsed.showHeaderClockBattery !== undefined ? Boolean(parsed.showHeaderClockBattery) : def.showHeaderClockBattery,
                     showHeaderRede: parsed.showHeaderRede !== undefined ? Boolean(parsed.showHeaderRede) : def.showHeaderRede,
                     showHeaderHospBtn: parsed.showHeaderHospBtn !== undefined ? Boolean(parsed.showHeaderHospBtn) : def.showHeaderHospBtn,
                     showStatusBarQth: parsed.showStatusBarQth !== undefined ? Boolean(parsed.showStatusBarQth) : def.showStatusBarQth,
@@ -2301,8 +2299,7 @@
             }
 
             const mapChecks = {
-                chkShowReloadBtn: s.showReloadBtn,
-                chkShowFullscreenBtn: s.showFullscreenBtn,
+                chkShowHeaderClockBattery: s.showHeaderClockBattery !== false,
                 chkShowHeaderRede: s.showHeaderRede,
                 chkShowHeaderHospBtn: s.showHeaderHospBtn,
                 chkShowStatusBarQth: s.showStatusBarQth,
@@ -2432,17 +2429,9 @@
             }
             const isHome = (typeof azimuteCurrentViewId === 'undefined' || azimuteCurrentViewId === 'home');
 
-            // 1. Botão Recarregar (Ícone no topo)
-            const btnReload = document.getElementById('headerBtnReloadPage');
-            if (btnReload) {
-                btnReload.style.display = s.showReloadBtn ? '' : 'none';
-            }
-
-            // 2. Botão Tela Cheia (Ícone no topo)
-            const btnFull = document.getElementById('btnHeaderFullscreen');
-            if (btnFull) {
-                btnFull.style.display = s.showFullscreenBtn ? '' : 'none';
-            }
+            // 1. Data, Hora e Bateria no cabeçalho (toggle em Ajustes)
+            document.body.classList.toggle('az-hide-header-clock', s.showHeaderClockBattery === false);
+            if (typeof updateAzimuteFullscreenClock === 'function') updateAzimuteFullscreenClock();
 
             // 3. Rede do Batalhão no Topo ("| 5º BPM A")
             const redeBtn = document.getElementById('statusBarBtnRede');
@@ -2568,8 +2557,7 @@
                 const el = document.getElementById(id);
                 return el ? Boolean(el.checked) : fallback;
             };
-            s.showReloadBtn = getChk('chkShowReloadBtn', s.showReloadBtn);
-            s.showFullscreenBtn = getChk('chkShowFullscreenBtn', s.showFullscreenBtn);
+            s.showHeaderClockBattery = getChk('chkShowHeaderClockBattery', s.showHeaderClockBattery !== false);
             s.showHeaderRede = getChk('chkShowHeaderRede', s.showHeaderRede);
             s.showHeaderHospBtn = getChk('chkShowHeaderHospBtn', s.showHeaderHospBtn);
             s.showStatusBarQth = getChk('chkShowStatusBarQth', s.showStatusBarQth);
@@ -2967,6 +2955,31 @@
         }
         setInterval(updateAzimuteFullscreenClock, 1000);
 
+        (function initHeaderBatteryMonitor() {
+            if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return;
+            const renderBattery = (bat) => {
+                if (!bat) return;
+                const badge = document.getElementById('headerBatteryBadge');
+                const sep = document.getElementById('headerBatterySep');
+                const txt = document.getElementById('headerBatteryText');
+                const pct = Math.max(0, Math.min(100, Math.round((bat.level || 0) * 100)));
+                if (txt) txt.textContent = pct + '%' + (bat.charging ? '+' : '');
+                if (badge) {
+                    badge.classList.remove('hidden');
+                    badge.classList.add('inline-flex');
+                    badge.style.color = pct <= 20 && !bat.charging ? '#F87171' : (pct >= 80 || bat.charging ? '#4ADE80' : '#E5E7EB');
+                }
+                if (sep) sep.classList.remove('hidden');
+            };
+            navigator.getBattery().then((bat) => {
+                renderBattery(bat);
+                try {
+                    bat.addEventListener('levelchange', () => renderBattery(bat));
+                    bat.addEventListener('chargingchange', () => renderBattery(bat));
+                } catch (_) {}
+            }).catch(() => {});
+        })();
+
         let azimuteImmersiveMode = false;
         let _azNativeFsActive = false;
 
@@ -2983,8 +2996,8 @@
             if (btnTop) {
                 btnTop.setAttribute('aria-pressed', isFull ? 'true' : 'false');
                 btnTop.className = isFull
-                    ? 'w-11 h-11 min-w-[44px] min-h-[44px] bg-pmmg-card hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer shadow-sm'
-                    : 'w-11 h-11 min-w-[44px] min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-card text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer';
+                    ? 'min-h-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-gold border border-pmmg-gold rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase transition-all cursor-pointer shadow-sm'
+                    : 'min-h-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase transition-all cursor-pointer';
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
             return isFull;
@@ -3041,8 +3054,12 @@
             const s = getAzimuteUiSettings();
             window.setLayoutMode(s.manualMode || 'app', false);
             try {
+                if (localStorage.getItem('az_footer_collapsed_v1') === '1') {
+                    window.azToggleBottomNavCollapsed(true);
+                }
                 if (localStorage.getItem('az_immersive_fullscreen_v1') !== '0' && window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.isNative === 'function' && window.AzNexos.native.isNative()) {
                     azimuteImmersiveMode = true;
+                    window.AzFullscreenManager.enter();
                 }
             } catch (_) {}
             updateAzimuteFullscreenClock();
@@ -3541,6 +3558,24 @@
             return 'at_home';
         };
 
+        window.azToggleBottomNavCollapsed = function(forceCollapsed) {
+            const next = typeof forceCollapsed === 'boolean'
+                ? forceCollapsed
+                : !document.body.classList.contains('az-footer-collapsed');
+            document.body.classList.toggle('az-footer-collapsed', next);
+            const ch = document.getElementById('azFooterCollapseChevron');
+            if (ch) ch.style.transform = next ? 'rotate(180deg)' : 'rotate(0deg)';
+            try { localStorage.setItem('az_footer_collapsed_v1', next ? '1' : '0'); } catch (_) {}
+            return next;
+        };
+
+        function syncDiscreteBackButton(viewId) {
+            const btn = document.getElementById('azDiscreteBackBtn');
+            if (!btn) return;
+            const show = Boolean(viewId && viewId !== 'home' && viewId !== 'gps');
+            btn.classList.toggle('is-visible', show);
+        }
+
         function showView(viewId) {
             if (viewId === 'unidades') viewId = 'regioes';
             const prevViewId = window.azimuteCurrentViewId || azimuteCurrentViewId || 'home';
@@ -3553,6 +3588,7 @@
             }
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
+            syncDiscreteBackButton(viewId);
             if (viewId !== 'gps') {
                 document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting', 'az-gps-scrolled-down');
                 const expBtn = document.getElementById('azExpandMapScreenBtn');
@@ -4023,10 +4059,12 @@
                 return true;
             }
             if (azimuteCurrentViewId && azimuteCurrentViewId !== 'home') {
-                const unitSub = ['rpm1', 'rpm2', 'rpm3', 'especializadas', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(azimuteCurrentViewId);
+                const isBpmView = ['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton'].includes(azimuteCurrentViewId);
+                const isUnitBranch = ['rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios'].includes(azimuteCurrentViewId);
+                const backTarget = isBpmView ? (window._azLastUnitListView || 'regioes') : (isUnitBranch ? 'regioes' : 'home');
                 window._azPopNavigating = true;
                 try {
-                    showView(unitSub ? 'regioes' : 'home');
+                    showView(backTarget);
                 } finally {
                     window._azPopNavigating = false;
                 }

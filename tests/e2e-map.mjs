@@ -1454,13 +1454,19 @@ try {
     const nexoHudFitsPortrait = Boolean(hudRect && hudRect.width > 100 && hudRect.left >= 0 && hudRect.right <= window.innerWidth + 2 && hudRect.top >= 0 && hudRect.bottom <= window.innerHeight + 2 && hudBtnsOk);
     window.AzNexoOrchestrator?.closeHeadlessHudCard?.();
 
-    // Parte 2 E2E Portrait: Contrast 2 profiles (no Cinza Negativo, no auto toggle toast) + Header/Estadios spacing + 18BPM closed accordions + Player/WhatsApp-bounce removed
+    // Parte 2 E2E Portrait: Contrast 2 profiles + Header/Estadios spacing + Clock/Battery in header + Controls moved to Ajustes
     window.showView('home');
     await new Promise(r => setTimeout(r, 80));
-    const hdrContrastRect = document.getElementById('btnHeaderContrast')?.getBoundingClientRect();
+    const hdrClockRect = document.getElementById('fullscreenDateTimeBadge')?.getBoundingClientRect();
     const hdrRedeRect = document.getElementById('statusBarBtnRede')?.getBoundingClientRect();
     const hdrHospRect = document.getElementById('statusBarBtnHosp')?.getBoundingClientRect();
-    const headerNoOverlapOk = Boolean(hdrRedeRect && hdrHospRect && hdrRedeRect.right <= hdrHospRect.left + 1);
+    const headerMovedBtnsOutOk = Boolean(
+      !document.querySelector('#mainTopHeader #headerBtnReloadPage') &&
+      !document.querySelector('#mainTopHeader #btnHeaderContrast') &&
+      !document.querySelector('#mainTopHeader #btnHeaderFullscreen') &&
+      hdrClockRect && hdrClockRect.width > 0 && hdrClockRect.height > 0
+    );
+    const headerNoOverlapOk = Boolean(hdrRedeRect && hdrClockRect && hdrHospRect && hdrRedeRect.right <= hdrClockRect.left + 1 && hdrClockRect.right <= hdrHospRect.left + 1);
     const estadiosLabelEl = Array.from(document.querySelectorAll('#homeQuickAccessGrid span')).find(el => /Est[aá]dios/i.test(el.textContent || ''));
     const estadiosRange = estadiosLabelEl ? (() => {
       const r = document.createRange();
@@ -1468,6 +1474,15 @@ try {
       return r.getClientRects().length;
     })() : 99;
     const estadiosSingleLineOk = estadiosRange === 1;
+
+    window.showView('configuracoes');
+    await new Promise(r => setTimeout(r, 140));
+    await window.toggleAjustesSectionBox?.('inicio_exibicao', true);
+    await new Promise(r => setTimeout(r, 60));
+    const hdrContrastRect = document.getElementById('btnHeaderContrast')?.getBoundingClientRect();
+    const hdrFsBeforeRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    window.showView('home');
+    await new Promise(r => setTimeout(r, 60));
 
     const pureAccent = getComputedStyle(document.querySelector('#view-home h1, .text-pmmg-khaki')).color;
     document.getElementById('toast')?.classList.add('hidden');
@@ -1482,7 +1497,7 @@ try {
     const toastAfterCycle = Boolean(!document.getElementById('toast')?.classList.contains('hidden') || (tacHudToast && getComputedStyle(tacHudToast).display !== 'none'));
     window.azSetContrastProfile?.('pure_black', true);
     const contrastDiag = {
-      hdrOk: Boolean(hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44),
+      hdrOk: Boolean(headerMovedBtnsOutOk && hdrContrastRect && hdrContrastRect.width >= 44 && hdrContrastRect.height >= 44),
       pureAccent,
       tacBg,
       tacAccent,
@@ -1503,8 +1518,7 @@ try {
     await new Promise(r => setTimeout(r, 60));
     const fsActiveHome = document.body.classList.contains('is-fullscreen');
     const fsContainerRect = document.getElementById('mainContainer')?.getBoundingClientRect();
-    const hdrFsBeforeRect = hdrContrastRect;
-    const hdrFsActiveRect = document.getElementById('btnHeaderFullscreen')?.getBoundingClientRect();
+    const hdrFsActiveRect = hdrFsBeforeRect;
     window.showView('nexo');
     await new Promise(r => setTimeout(r, 40));
     const nexoTopRect = document.querySelector('#view-nexo > div')?.getBoundingClientRect();

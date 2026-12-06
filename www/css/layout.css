@@ -312,6 +312,73 @@
             background: var(--az-surface-base, #070709) !important;
             border-top: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
             padding-bottom: max(0.35rem, env(safe-area-inset-bottom, 0px)) !important;
+            overflow: visible !important;
+        }
+        #azFooterCollapseBtn {
+            position: absolute;
+            right: 10px;
+            top: -20px;
+            z-index: 42;
+            height: 20px;
+            min-width: 36px;
+            padding: 0 8px;
+            border-radius: 8px 8px 0 0;
+            background: #0D0D0D;
+            border: 1px solid rgba(197, 168, 105, 0.45);
+            border-bottom: 0;
+            color: #C5A869;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        body.az-footer-collapsed {
+            padding-bottom: 12px !important;
+        }
+        body.az-footer-collapsed #mobileBottomNav {
+            height: 0 !important;
+            min-height: 0 !important;
+            padding: 0 !important;
+            border-top: 0 !important;
+        }
+        body.az-footer-collapsed #mobileBottomNavGrid {
+            display: none !important;
+        }
+        body.az-footer-collapsed #azFooterCollapseBtn {
+            top: auto;
+            bottom: max(6px, env(safe-area-inset-bottom, 0px));
+            border-radius: 8px;
+            border-bottom: 1px solid rgba(197, 168, 105, 0.55);
+            height: 26px;
+            background: #161616;
+        }
+        body.az-map-expanded #azFooterCollapseBtn,
+        body.az-map-fullscreen #azFooterCollapseBtn {
+            display: none !important;
+        }
+        #azDiscreteBackBtn {
+            position: fixed;
+            left: 12px;
+            bottom: calc(var(--az-bnav-h, 58px) + 10px);
+            z-index: 44;
+            min-height: 36px;
+            padding: 0 10px;
+            border-radius: 999px;
+            background: #161616;
+            border: 1px solid rgba(197, 168, 105, 0.7);
+            color: #C5A869;
+            font-size: 11px;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+        #azDiscreteBackBtn.is-visible {
+            display: inline-flex;
+        }
+        body.az-footer-collapsed #azDiscreteBackBtn {
+            bottom: 12px;
         }
         #mobileBottomNav button {
             background: var(--az-surface-card, #0E0E11) !important;
@@ -359,12 +426,12 @@
             color: var(--az-accent, #C5A869) !important;
             stroke: var(--az-accent, #C5A869) !important;
         }
-        /* DATA E HORA DISCRETA EM MODO TELA CHEIA NA TELA INÍCIO */
+        /* DATA, HORA E BATERIA DISCRETOS NO CABEÇALHO */
         #fullscreenDateTimeBadge {
-            display: none;
+            display: inline-flex;
         }
-        body.is-fullscreen #fullscreenDateTimeBadge {
-            display: inline-flex !important;
+        body.az-hide-header-clock #fullscreenDateTimeBadge {
+            display: none !important;
         }
 
         /* ALTO CONTRASTE OPACO (#FFFFFF / #E0E0E0 SOBRE #161616) EM TODAS AS CAIXAS DE PESQUISA */

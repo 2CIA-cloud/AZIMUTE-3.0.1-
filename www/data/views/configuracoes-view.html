@@ -447,21 +447,28 @@
                             </div>
                             <div id="ajustesFooterButtonsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1"></div>
 
-                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block pt-2">D. Elementos de Topo e Pesquisa</span>
+                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block pt-2">D. Elementos de Topo, Acoes do App e Pesquisa</span>
+                            <div class="bg-[#0D0D0D] p-3 rounded-xl border border-pmmg-border grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                <button type="button" id="headerBtnReloadPage" onclick="window.location.reload()" class="min-h-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase cursor-pointer">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4 text-pmmg-khaki shrink-0"></i>
+                                    <span>Recarregar App</span>
+                                </button>
+                                <button type="button" id="btnHeaderFullscreen" onclick="toggleAzimuteFullscreen(event)" class="min-h-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase cursor-pointer">
+                                    <i data-lucide="maximize" id="iconHeaderFullscreen" class="w-4 h-4 text-pmmg-gold shrink-0"></i>
+                                    <span>Tela Cheia</span>
+                                </button>
+                                <button type="button" id="btnHeaderContrast" onclick="window.azCycleContrastProfile && window.azCycleContrastProfile()" class="min-h-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-pmmg-border hover:border-[#C5A869] rounded-lg flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase cursor-pointer" title="Contraste: Preto com Caqui (clique para alternar)" aria-label="Alternar Contraste Tatico">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" opacity="0.4"/></svg>
+                                    <span>Alternar Cores</span>
+                                </button>
+                            </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-                                <label for="chkShowReloadBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
+                                <label for="chkShowHeaderClockBattery" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
                                     <div>
-                                        <strong class="text-white font-bold block">Botao Recarregar (Topo)</strong>
-                                        <span class="text-[10.5px] text-gray-400">Icone de atualizacao rapida</span>
+                                        <strong class="text-white font-bold block">Data, Hora e Bateria (Topo)</strong>
+                                        <span class="text-[10.5px] text-gray-400">Relogio e percentual de carga no cabecalho</span>
                                     </div>
-                                    <input type="checkbox" id="chkShowReloadBtn" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
-                                </label>
-                                <label for="chkShowFullscreenBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
-                                    <div>
-                                        <strong class="text-white font-bold block">Botao Tela Cheia (Topo)</strong>
-                                        <span class="text-[10.5px] text-gray-400">Alternar visualizacao em tela cheia</span>
-                                    </div>
-                                    <input type="checkbox" id="chkShowFullscreenBtn" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
+                                    <input type="checkbox" id="chkShowHeaderClockBattery" onchange="updateAzimuteUiPreferenceFromInputs()" class="w-5 h-5 rounded border-pmmg-border bg-[#161616] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0" checked>
                                 </label>
                                 <label for="chkShowHeaderHospBtn" class="bg-[#0D0D0D] hover:bg-pmmg-black p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2.5 cursor-pointer select-none min-h-[44px]">
                                     <div>

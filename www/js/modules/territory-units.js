@@ -259,6 +259,66 @@
         }
 
         let azimuteCurrentClosestArea = { confirmed: false, battalion: null, cia: null, unidade: "Aguardando confirmação de bairro/GPS", rede: "Aguardando GPS", headerLabel: "Aguardando bairro/GPS" };
+        const _azBattalionHysteresis = {
+            active: null,
+            candidateBattalion: null,
+            candidateCount: 0,
+            candidateSinceMs: 0,
+            candidateLat: null,
+            candidateLon: null
+        };
+
+        function applyBattalionHysteresis(resolved, lat, lon) {
+            if (!resolved || !resolved.confirmed || !resolved.battalion) {
+                return resolved;
+            }
+            const now = Date.now();
+            const active = _azBattalionHysteresis.active;
+            if (!active || !active.confirmed || !active.battalion) {
+                _azBattalionHysteresis.active = Object.assign({}, resolved);
+                _azBattalionHysteresis.candidateBattalion = null;
+                _azBattalionHysteresis.candidateCount = 0;
+                return resolved;
+            }
+            if (active.battalion === resolved.battalion) {
+                _azBattalionHysteresis.active = Object.assign({}, resolved);
+                _azBattalionHysteresis.candidateBattalion = null;
+                _azBattalionHysteresis.candidateCount = 0;
+                return resolved;
+            }
+            const curGps = window.azimuteCurrentGps || {};
+            const speedMps = Number.isFinite(Number(curGps.speed)) ? Number(curGps.speed) : 0;
+            const isFastMoving = speedMps >= 3.0;
+            if (_azBattalionHysteresis.candidateBattalion !== resolved.battalion) {
+                _azBattalionHysteresis.candidateBattalion = resolved.battalion;
+                _azBattalionHysteresis.candidateCount = 1;
+                _azBattalionHysteresis.candidateSinceMs = now;
+                _azBattalionHysteresis.candidateLat = lat;
+                _azBattalionHysteresis.candidateLon = lon;
+                return Object.assign({}, active, { hysteresisHolding: true });
+            }
+            _azBattalionHysteresis.candidateCount += 1;
+            const elapsedMs = now - _azBattalionHysteresis.candidateSinceMs;
+            const distM = (Number.isFinite(lat) && Number.isFinite(lon) && Number.isFinite(_azBattalionHysteresis.candidateLat) && Number.isFinite(_azBattalionHysteresis.candidateLon))
+                ? azimuteCalcDistKm(_azBattalionHysteresis.candidateLat, _azBattalionHysteresis.candidateLon, lat, lon) * 1000
+                : 0;
+            const confirmedSwitch = isFastMoving
+                ? (_azBattalionHysteresis.candidateCount >= 2 && (elapsedMs >= 10000 || distM >= 180))
+                : (_azBattalionHysteresis.candidateCount >= 2);
+            if (confirmedSwitch) {
+                _azBattalionHysteresis.active = Object.assign({}, resolved);
+                _azBattalionHysteresis.candidateBattalion = null;
+                _azBattalionHysteresis.candidateCount = 0;
+                return resolved;
+            }
+            return Object.assign({}, active, { hysteresisHolding: true });
+        }
+        window.azResetBattalionHysteresis = function () {
+            _azBattalionHysteresis.active = null;
+            _azBattalionHysteresis.candidateBattalion = null;
+            _azBattalionHysteresis.candidateCount = 0;
+            _azBattalionHysteresis.candidateSinceMs = 0;
+        };
 
         // Resume o texto da Rede para a Barra de Status (ex: "REDE: 2ª RPM / 18º BPM A" -> "18º BPM A")
         function formatShortRedeName(fullRede) {
@@ -272,14 +332,71 @@
         }
 
         // Atualiza o indicador "GPS"na Barra de Status e no Cockpit do Modo GRID: VERDE, AMARELO, VERMELHO PISCANDO
+        function bindStatusBarGpsButtonGestures() {
+            const ind = document.getElementById('statusBarGpsIndicator');
+            if (!ind || ind.dataset.azGpsGestureBound === '1') return;
+            ind.dataset.azGpsGestureBound = '1';
+            let holdTimer = null;
+            let longPressFired = false;
+            const clearHold = () => {
+                if (holdTimer) {
+                    clearTimeout(holdTimer);
+                    holdTimer = null;
+                }
+            };
+            ind.addEventListener('pointerdown', (ev) => {
+                if (ev && ev.button !== undefined && ev.button !== 0) return;
+                longPressFired = false;
+                clearHold();
+                holdTimer = setTimeout(() => {
+                    holdTimer = null;
+                    longPressFired = true;
+                    try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) {}
+                    if (typeof window.openGeoConnectivitySubpage === 'function') {
+                        window.openGeoConnectivitySubpage();
+                    }
+                }, 520);
+            });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach((evtName) => {
+                ind.addEventListener(evtName, clearHold);
+            });
+            ind.addEventListener('contextmenu', (ev) => {
+                ev.preventDefault();
+            });
+            ind.addEventListener('click', (ev) => {
+                if (longPressFired) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    longPressFired = false;
+                    return;
+                }
+                if (typeof window.showView === 'function') window.showView('gps');
+            });
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bindStatusBarGpsButtonGestures);
+        } else {
+            bindStatusBarGpsButtonGestures();
+        }
+
         function setStatusBarGpsSignal(level) {
             const ind = document.getElementById('statusBarGpsIndicator');
             const gBadge = document.getElementById('gridGpsBadge');
             const gDot = document.getElementById('gridGpsDot');
             const gTxt = document.getElementById('gridGpsText');
             if (ind) {
+                bindStatusBarGpsButtonGestures();
                 ind.textContent = 'GPS';
-                ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/60 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                if (level === 'green') {
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/70 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.title = 'GPS Bom • Toque: Mapa | Segure: Conectividade';
+                } else if (level === 'yellow') {
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#FACC15] border-[#C5A869] shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.title = 'GPS Moderado • Toque: Mapa | Segure: Conectividade';
+                } else {
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#1C0C0C] text-[#F87171] border-red-500/80 animate-pulse shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.title = 'GPS Sem Sinal / Offline • Toque: Mapa | Segure: Conectividade';
+                }
             }
             if (gBadge && gDot && gTxt) {
                 if (level === 'green') {
@@ -562,8 +679,9 @@
                 miniBtn.href = hospUrl;
             }
 
-            // 2. Canaleta de Rádio e Batalhão pela jurisdição real do bairro (sem chute por distância)
-            const resolvedJurisdiction = resolveTerritorialJurisdiction(azimuteCurrentSuburb, azimuteCurrentCity);
+            // 2. Canaleta de Rádio e Batalhão pela jurisdição real do bairro (com histerese anti-oscilação em divisas)
+            const rawJurisdiction = resolveTerritorialJurisdiction(azimuteCurrentSuburb, azimuteCurrentCity);
+            const resolvedJurisdiction = applyBattalionHysteresis(rawJurisdiction, lat, lon);
             const closestArea = {
                 confirmed: resolvedJurisdiction.confirmed,
                 battalion: resolvedJurisdiction.battalion,
@@ -1172,9 +1290,9 @@
             const acc = q.acc;
 
             if (window.AzContracts && typeof window.AzContracts.formatStreetWithNumber === 'function') {
-                azimuteLastStreet = window.AzContracts.formatStreetWithNumber(road, resolvedNumber, cornerRoad);
+                azimuteLastStreet = window.AzContracts.formatStreetWithNumber(road, resolvedNumber, null);
             } else {
-                azimuteLastStreet = road + (resolvedNumber ? ', ' + resolvedNumber : '') + (cornerRoad ? ' (esq. ' + cornerRoad + ')' : '');
+                azimuteLastStreet = road + (resolvedNumber ? ', ' + resolvedNumber : '');
             }
             azimuteCurrentSuburb = suburb;
             azimuteCurrentCity = city;
@@ -1221,6 +1339,17 @@
             if (hudStreetLine && statusDisplayText && statusDisplayText !== '--') {
                 hudStreetLine.textContent = statusDisplayText;
             }
+            const cornerLabel = cornerRoad ? ('ESQ. ' + cornerRoad.toUpperCase()) : '';
+            ['statusBarCornerLine', 'hudCurrentCornerLine', 'azHudCornerLine'].forEach((cid) => {
+                const cel = document.getElementById(cid);
+                if (!cel) return;
+                cel.textContent = cornerLabel;
+                if (cid === 'azHudCornerLine') {
+                    cel.style.display = cornerLabel ? 'block' : 'none';
+                } else {
+                    cel.classList.toggle('hidden', !cornerLabel);
+                }
+            });
             const gQth = document.getElementById('gridCenterQth');
             const gSub = document.getElementById('gridCenterSuburb');
             if (gQth) gQth.textContent = azimuteLastStreet;
