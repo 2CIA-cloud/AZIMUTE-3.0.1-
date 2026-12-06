@@ -1841,52 +1841,52 @@
         <span>Voltar</span>
     </button>
 
-    <!-- MENU GLOBAL INFERIOR COM 6 ABAS PADRONIZADAS (INÍCIO • UNID. • APH • NEXO • FUNÇÕES • AJUSTES) -->
+    <!-- MENU GLOBAL INFERIOR COM 7 ABAS PADRONIZADAS (INÍCIO • UNID. • MAPA • APH • NOMAD • FUNÇÕES • AJUSTES) -->
     <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1.5 py-1.5 shadow-2xl">
         <button type="button" id="azFooterCollapseBtn" onclick="window.azToggleBottomNavCollapsed && window.azToggleBottomNavCollapsed()" aria-label="Recolher ou expandir rodape" title="Recolher / Expandir rodape">
             <svg id="azFooterCollapseChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div id="mobileBottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-6 gap-1 text-[9.5px] sm:text-[10.5px] font-bold items-center">
+        <div id="mobileBottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-7 gap-0.5 text-[9px] sm:text-[10.5px] font-bold items-center" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
             <!-- 1. Início -->
-            <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+            <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer">
                 <i data-lucide="home" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Início</span>
             </button>
             <!-- 2. Unidades -->
-            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer">
                 <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Unid.</span>
             </button>
-            <!-- 3. APH/SAÚDE -->
-            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+            <!-- 3. Mapa -->
+            <button type="button" onclick="showView('gps')" id="bnav-gps" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapa">
+                <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">Mapa</span>
+            </button>
+            <!-- 4. APH/SAÚDE -->
+            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                 <span class="truncate">APH</span>
             </button>
-            <!-- 4. NEXO (ao lado de APH) -->
-            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="NEXO • Copiloto">
+            <!-- 5. NOMAD (Copiloto) -->
+            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="NOMAD • Copiloto">
                 <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">NEXO</span>
+                <span class="truncate">NOMAD</span>
             </button>
-            <!-- 5. Funções -->
-            <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="Funções">
+            <!-- 6. Funções -->
+            <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções">
                 <i data-lucide="folder" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Funções</span>
             </button>
-            <!-- 6. Ajustes (ÚLTIMO BOTÃO À DIREITA DO RODAPÉ) -->
-            <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer" title="Ajustes">
+            <!-- 7. Ajustes (ÚLTIMO BOTÃO À DIREITA DO RODAPÉ) -->
+            <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Ajustes">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
                     <circle cx="12" cy="12" r="3"/>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
                 <span class="truncate">Ajustes</span>
             </button>
-            <!-- Mapa (acessível no Acesso Rápido / início do app; personalizável para exibir no rodapé) -->
-            <button type="button" onclick="showView('gps')" id="bnav-gps" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
-                <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Mapa</span>
-            </button>
-            <!-- Estádios (Dentro de Unidades por padrão; personalizável para voltar ao rodapé se desejar) -->
-            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="hidden flex-col items-center justify-center py-1.5 px-1 rounded-lg transition-all cursor-pointer">
+            <!-- Estádios (Dentro de Unidades por padrão; personalizável em Ajustes) -->
+            <button type="button" onclick="showView('estadios')" id="bnav-estadios" class="hidden flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer">
                 <i data-lucide="trophy" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Estád.</span>
             </button>

@@ -1863,11 +1863,11 @@
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
             { id: 'regioes', label: 'Unid.', icon: 'shield', defaultEnabled: true },
+            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
             { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
-            { id: 'nexo', label: 'NEXO', icon: 'cpu', defaultEnabled: true },
+            { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'folder', defaultEnabled: true },
             { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
-            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: false },
             { id: 'estadios', label: 'Estád.', icon: 'trophy', defaultEnabled: false }
         ];
 
@@ -1904,10 +1904,10 @@
                 const nxIdx = normalized.findIndex(x => x.id === 'nexo');
                 if (nxIdx !== -1) normalized[nxIdx].enabled = true;
             }
-            // Migracao unica: posiciona NEXO ao lado de APH (INICIO/UNI/APH/NEXO/FUNCOES/AJUSTES)
+            // Migracao unica: ordem oficial (Início, Unid., Mapa, APH, NOMAD, Funções, Ajustes)
             try {
-                if (localStorage.getItem('az_footer_order_v2') !== '1') {
-                    localStorage.setItem('az_footer_order_v2', '1');
+                if (localStorage.getItem('az_footer_order_v3') !== '1') {
+                    localStorage.setItem('az_footer_order_v3', '1');
                     return getDefaultFooterButtonsConfig();
                 }
             } catch (_) {}
@@ -3861,7 +3861,7 @@
                 if (activeBadge) activeBadge.classList.add('hidden');
             } else if (viewId === 'nexo') {
                 if (activeBadge) activeBadge.classList.remove('hidden');
-                if (activeName) activeName.textContent = 'NEXO • Copiloto';
+                if (activeName) activeName.textContent = 'NOMAD • Copiloto';
                 if (typeof window.azRefreshNexoCentralView === 'function') window.azRefreshNexoCentralView();
             } else if (isRegiaoSub) {
                 if (viewId === '18bpm') {

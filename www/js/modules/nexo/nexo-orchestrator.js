@@ -1205,8 +1205,8 @@
       navTarget = { view: "rpas", label: "Drones RPAS" };
     } else if (/\b(?:abrir\s+(?:os?\s+)?(?:ajustes|configuracoes))\b/.test(q)) {
       navTarget = { view: "configuracoes", label: "Ajustes" };
-    } else if (/\b(?:abrir\s+(?:o\s+)?nexo)\b/.test(q)) {
-      navTarget = { view: "nexo", label: "NEXO" };
+    } else if (/\b(?:abrir\s+(?:o\s+)?(?:nexo|nomad))\b/.test(q)) {
+      navTarget = { view: "nexo", label: "NOMAD" };
     } else if (/\b(?:abrir\s+(?:o\s+)?scanner)\b/.test(q)) {
       if (global.AzPhotoNumbers && typeof global.AzPhotoNumbers.openModal === "function") {
         global.AzPhotoNumbers.openModal();

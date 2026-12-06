@@ -2530,8 +2530,9 @@ const simCardPos = idxHtml5.indexOf('id="rpasSim3dCard"');
 const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
 assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
 assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
-const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
-assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render home -> regioes -> saude -> nexo -> atalhos -> configuracoes');
+const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render home -> regioes -> gps -> saude -> nexo (NOMAD) -> atalhos -> configuracoes');
+assert(idxHtml5.includes('id="bnav-nexo"') && />NOMAD<\/span>/.test(idxHtml5), 'Footer nexo tab must display NOMAD');
 
 const cfgHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/configuracoes-view.html'), 'utf8');
 const lockCardSnippet = cfgHtml5.split('id="azAjustesLockQthTopCard"')[1]?.split('</div>')[0] || '';

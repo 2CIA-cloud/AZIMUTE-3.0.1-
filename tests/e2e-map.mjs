@@ -812,11 +812,12 @@ try {
     const visibleFooterIds = Array.from(document.querySelectorAll('#mobileBottomNavGrid > button'))
       .filter(el => !el.classList.contains('hidden'))
       .map(el => el.id);
-    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'];
+    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'];
     const footerNexoSlotOk = Boolean(
       bnavNexoBtn &&
       !bnavNexoBtn.classList.contains('hidden') &&
-      bnavGpsBtn && bnavGpsBtn.classList.contains('hidden') &&
+      (bnavNexoBtn.textContent || '').trim() === 'NOMAD' &&
+      bnavGpsBtn && !bnavGpsBtn.classList.contains('hidden') &&
       bnavEstBtn && bnavEstBtn.classList.contains('hidden') &&
       JSON.stringify(visibleFooterIds) === JSON.stringify(expectedFooterOrder)
     );
