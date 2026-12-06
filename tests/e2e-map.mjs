@@ -802,10 +802,19 @@ try {
     window.AzTac.tac.roomCode = 'SALA-PTT';
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', code: 'KeyU', keyCode: 85, which: 85, bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', code: 'KeyO', keyCode: 79, which: 79, bubbles: true }));
     const uKeyBlockedOk = window.AzTac.tac.isRecordingPtt === false;
-    const hwPttOk = uKeyBlockedOk && typeof window.AzPttBridge?.handleHardwarePttEvent === 'function' && window.AzPttBridge.handleHardwarePttEvent('down', 79, { fromNative: true }) === true;
+    const p2ArmOk = typeof window.AzPttBridge?.armP2HeadsetSession === 'function' && window.AzPttBridge.armP2HeadsetSession() === true && Boolean(navigator.mediaSession?.metadata?.title?.includes('AZIMUTE'));
+    const p2MatchOk = typeof window.AzPttBridge?.isP2HeadsetKeyEvent === 'function'
+      && window.AzPttBridge.isP2HeadsetKeyEvent({ key: 'HeadsetHook', code: '', keyCode: 79 }) === true
+      && window.AzPttBridge.isP2HeadsetKeyEvent({ key: 'Unidentified', code: '', keyCode: 179 }) === true
+      && window.AzPttBridge.isP2HeadsetKeyEvent({ key: 'u', code: 'KeyU', keyCode: 85 }) === false;
+    const hwDownOk = window.AzPttBridge?.handleHardwarePttEvent('down', 79, { fromNative: true }) === true;
+    const hwUpOk = window.AzPttBridge?.handleHardwarePttEvent('up', 79, { fromNative: true }) === true;
+    const hwPttOk = uKeyBlockedOk && p2ArmOk && p2MatchOk && hwDownOk && hwUpOk;
     window.AzTac.tac.roomCode = '';
     if (window.AzTac.tac.isRecordingPtt) window.AzTac.stopSelectedPtt();
+    window.AzPttBridge?.resetHardwareHoldState?.();
 
     localStorage.setItem('azimute_auth', 'ok');
     localStorage.setItem('az_geo_pins_v1', '[{"id":"p_test"}]');

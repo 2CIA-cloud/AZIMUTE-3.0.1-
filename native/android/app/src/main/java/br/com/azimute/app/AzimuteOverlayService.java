@@ -6,6 +6,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,16 +24,20 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -70,11 +75,25 @@ public class AzimuteOverlayService extends Service {
     public static final String ACTION_START = "br.com.azimute.app.ACTION_START_OVERLAY";
     public static final String ACTION_UPDATE = "br.com.azimute.app.ACTION_UPDATE_OVERLAY";
     public static final String ACTION_STOP = "br.com.azimute.app.ACTION_STOP_OVERLAY";
+    public static final String ACTION_MEDIA_KEY = "br.com.azimute.app.ACTION_OVERLAY_MEDIA_KEY";
+
+    private MediaSession overlayMediaSession;
+    private long p2KeyDownAtMs = 0L;
+    private boolean p2StartedOnPress = false;
+    private long lastOverlayP2DispatchMs = 0L;
 
     private static volatile boolean running = false;
+    private static volatile AzimuteOverlayService activeInstance;
 
     public static boolean isRunning() {
         return running;
+    }
+
+    public static boolean dispatchExternalP2Key(int action, int keyCode) {
+        AzimuteOverlayService svc = activeInstance;
+        if (svc == null || !running) return false;
+        svc.mainHandler.post(() -> svc.handleOverlayP2MediaKey(action, keyCode));
+        return true;
     }
 
     private static final class TacticalTarget {
@@ -146,6 +165,18 @@ public class AzimuteOverlayService extends Service {
             teardown();
             stopSelf();
             return START_NOT_STICKY;
+        }
+        if (ACTION_MEDIA_KEY.equals(action) && intent != null) {
+            ensureChannel();
+            startOverlayForeground(buildNotification(), pttRecording);
+            if (!running) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            int keAction = intent.getIntExtra("az_p2_action", KeyEvent.ACTION_DOWN);
+            int keCode = intent.getIntExtra("az_p2_keycode", KeyEvent.KEYCODE_HEADSETHOOK);
+            handleOverlayP2MediaKey(keAction, keCode);
+            return START_STICKY;
         }
 
         ensureChannel();
@@ -229,7 +260,9 @@ public class AzimuteOverlayService extends Service {
         }
 
         running = true;
+        activeInstance = this;
         ensureOverlayCreated();
+        initOverlayMediaSession();
         startPassiveLocationUpdates();
         if (mqttThread == null && !roomCode.isEmpty()) restartMqttWorker();
         refreshOverlayUi();
@@ -287,6 +320,8 @@ public class AzimuteOverlayService extends Service {
 
     private void teardown() {
         running = false;
+        if (activeInstance == this) activeInstance = null;
+        releaseOverlayMediaSession();
         stopNativeOverlayPtt();
         releaseRxAudioTrack();
         stopMqttWorker();
@@ -933,6 +968,174 @@ public class AzimuteOverlayService extends Service {
             pttRecordThread = null;
         }
         refreshOverlayUi();
+    }
+
+    private void initOverlayMediaSession() {
+        try {
+            if (overlayMediaSession != null) {
+                overlayMediaSession.setActive(true);
+                return;
+            }
+            overlayMediaSession = new MediaSession(this, "AZIMUTE_OVERLAY_PTT");
+            overlayMediaSession.setFlags(
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+            );
+            try {
+                Intent mbIntent = new Intent(Intent.ACTION_MEDIA_BUTTON);
+                mbIntent.setComponent(new ComponentName(this, AzimuteMediaButtonReceiver.class));
+                int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? (PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+                overlayMediaSession.setMediaButtonReceiver(PendingIntent.getBroadcast(this, 7902, mbIntent, piFlags));
+            } catch (Exception ignored) {}
+            PlaybackState st = new PlaybackState.Builder()
+                .setActions(
+                    PlaybackState.ACTION_PLAY
+                        | PlaybackState.ACTION_PAUSE
+                        | PlaybackState.ACTION_PLAY_PAUSE
+                        | PlaybackState.ACTION_STOP
+                        | PlaybackState.ACTION_SKIP_TO_NEXT
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                )
+                .setState(PlaybackState.STATE_PLAYING, 0L, 1.0f, SystemClock.elapsedRealtime())
+                .build();
+            overlayMediaSession.setPlaybackState(st);
+            overlayMediaSession.setCallback(new MediaSession.Callback() {
+                @Override
+                public boolean onMediaButtonEvent(Intent mediaButtonIntent) {
+                    if (mediaButtonIntent != null) {
+                        KeyEvent ke = mediaButtonIntent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                        if (ke != null && AzimuteMediaButtonReceiver.isSupportedP2Key(ke.getKeyCode())) {
+                            if (ke.getAction() != KeyEvent.ACTION_DOWN || ke.getRepeatCount() == 0) {
+                                handleOverlayP2MediaKey(ke.getAction(), ke.getKeyCode());
+                            }
+                            return true;
+                        }
+                    }
+                    return super.onMediaButtonEvent(mediaButtonIntent);
+                }
+
+                @Override
+                public void onPlay() {
+                    toggleOverlayP2Ptt();
+                }
+
+                @Override
+                public void onPause() {
+                    toggleOverlayP2Ptt();
+                }
+
+                @Override
+                public void onSkipToNext() {
+                    toggleOverlayP2Ptt();
+                }
+
+                @Override
+                public void onSkipToPrevious() {
+                    toggleOverlayP2Ptt();
+                }
+
+                @Override
+                public void onStop() {
+                    if (pttRecording) {
+                        stopNativeOverlayPtt();
+                        playOverlayRogerTone(false);
+                    }
+                }
+            });
+            overlayMediaSession.setActive(true);
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseOverlayMediaSession() {
+        if (overlayMediaSession != null) {
+            try {
+                overlayMediaSession.setActive(false);
+                overlayMediaSession.release();
+            } catch (Exception ignored) {}
+            overlayMediaSession = null;
+        }
+    }
+
+    private void toggleOverlayP2Ptt() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastOverlayP2DispatchMs < 350L) return;
+        lastOverlayP2DispatchMs = now;
+        if (pttRecording) {
+            stopNativeOverlayPtt();
+            playOverlayRogerTone(false);
+        } else {
+            startNativeOverlayPtt();
+            playOverlayRogerTone(true);
+        }
+    }
+
+    private void handleOverlayP2MediaKey(int action, int keyCode) {
+        if (!AzimuteMediaButtonReceiver.isSupportedP2Key(keyCode)) return;
+        long now = SystemClock.uptimeMillis();
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (now - lastOverlayP2DispatchMs < 140L) return;
+            lastOverlayP2DispatchMs = now;
+            p2KeyDownAtMs = now;
+            if (!pttRecording) {
+                p2StartedOnPress = true;
+                startNativeOverlayPtt();
+                playOverlayRogerTone(true);
+            } else {
+                p2StartedOnPress = false;
+                stopNativeOverlayPtt();
+                playOverlayRogerTone(false);
+            }
+        } else if (action == KeyEvent.ACTION_UP) {
+            long heldMs = now - p2KeyDownAtMs;
+            boolean startedHere = p2StartedOnPress;
+            p2StartedOnPress = false;
+            lastOverlayP2DispatchMs = now;
+            if (startedHere && heldMs >= 350L && pttRecording) {
+                stopNativeOverlayPtt();
+                playOverlayRogerTone(false);
+            }
+        }
+    }
+
+    private void playOverlayRogerTone(final boolean txStart) {
+        new Thread(() -> {
+            AudioTrack track = null;
+            try {
+                int sampleRate = 16000;
+                int samples = (sampleRate * 110) / 1000;
+                short[] pcm = new short[samples];
+                double f1 = txStart ? 780.0 : 620.0;
+                double f2 = txStart ? 1160.0 : 420.0;
+                for (int i = 0; i < samples; i++) {
+                    double freq = i < (samples / 2) ? f1 : f2;
+                    double env = Math.min(1.0, Math.min(i, samples - 1 - i) / 80.0);
+                    pcm[i] = (short) (Math.sin(2.0 * Math.PI * freq * i / sampleRate) * 4200.0 * env);
+                }
+                track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(sampleRate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                    .setBufferSizeInBytes(samples * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build();
+                track.write(pcm, 0, pcm.length);
+                track.play();
+                Thread.sleep(140);
+            } catch (Throwable ignored) {
+            } finally {
+                if (track != null) {
+                    try { track.stop(); } catch (Exception ignored) {}
+                    try { track.release(); } catch (Exception ignored) {}
+                }
+            }
+        }, "AzimuteOverlayTone").start();
     }
 
     /* -------------------- Criptografia HKDF-SHA256 + AES-GCM-256 Idêntica ao AzCrypto JS -------------------- */

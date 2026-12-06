@@ -1487,6 +1487,28 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void armHardwarePtt(PluginCall call) {
+        try {
+            if (getActivity() instanceof MainActivity) {
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        ((MainActivity) getActivity()).armP2AudioFocusAndSession();
+                    } catch (Exception ignored) {}
+                });
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("armed", true);
+            call.resolve(ret);
+        } catch (Throwable err) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
     public void startPilotOverlay(PluginCall call) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(getContext())) {
             Intent permIntent = new Intent(

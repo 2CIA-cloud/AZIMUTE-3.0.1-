@@ -2,15 +2,23 @@ package br.com.azimute.app;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import java.lang.ref.WeakReference;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,8 +47,13 @@ public class MainActivity extends BridgeActivity {
     public static final String KEY_BLOCK_NOTIFS = "block_external_notifs";
     public static final String KEY_RECORDING_DND = "recording_dnd_active";
     public static final String KEY_SAVED_FILTER = "saved_interruption_filter";
+    public static final String KEY_OVERLAY_SESSION_ACTIVE = "overlay_session_active";
 
+    private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private MediaSession pttMediaSession;
+    private AudioManager pttAudioManager;
+    private AudioFocusRequest pttAudioFocusRequest;
+    private volatile boolean p2AudioArmed = false;
     private OnBackPressedCallback azBackCallback;
     private BroadcastReceiver watchAlertReceiver;
     private BroadcastReceiver nativeQthReceiver;
@@ -66,6 +79,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        activeInstance = new WeakReference<>(this);
         registerPlugin(AzimuteNativePlugin.class);
         super.onCreate(savedInstanceState);
         applyNativeWindowUi();
@@ -131,12 +145,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        activeInstance = new WeakReference<>(this);
         applyNativeWindowUi();
         syncExternalNotificationPolicyFromPrefs();
         if (pttMediaSession != null) {
             try {
                 pttMediaSession.setActive(true);
             } catch (Exception ignored) {}
+        }
+        if (overlaySessionActive) {
+            armP2AudioFocusAndSession();
         }
     }
 
@@ -173,6 +191,9 @@ public class MainActivity extends BridgeActivity {
             .putBoolean(KEY_RECORDING_DND, false)
             .apply();
         restoreInterruptionFilterIfApplied();
+        releaseP2AudioFocus();
+        MainActivity curRef = activeInstance != null ? activeInstance.get() : null;
+        if (curRef == this) activeInstance = new WeakReference<>(null);
         if (pttMediaSession != null) {
             try {
                 pttMediaSession.setActive(false);
@@ -235,6 +256,15 @@ public class MainActivity extends BridgeActivity {
         this.overlayTenantPrefix = (tenantPrefix != null && !tenantPrefix.trim().isEmpty()) ? tenantPrefix.trim() : "azimute/v3";
         this.overlayLat = lat;
         this.overlayLng = lng;
+        getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_OVERLAY_SESSION_ACTIVE, this.overlaySessionActive)
+            .apply();
+        if (this.overlaySessionActive) {
+            armP2AudioFocusAndSession();
+        } else {
+            releaseP2AudioFocus();
+        }
         if (!this.overlaySessionActive && overlayAutoStarted && !manualPilotOverlayActive && AzimuteOverlayService.isRunning()) {
             try {
                 Intent stopSvc = new Intent(this, AzimuteOverlayService.class);
@@ -510,18 +540,30 @@ public class MainActivity extends BridgeActivity {
 
     private void initPttMediaSession() {
         try {
+            pttAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             pttMediaSession = new MediaSession(this, "AZIMUTE_PTT_SESSION");
             pttMediaSession.setFlags(
                 MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
             );
+            try {
+                Intent mbIntent = new Intent(Intent.ACTION_MEDIA_BUTTON);
+                mbIntent.setComponent(new ComponentName(this, AzimuteMediaButtonReceiver.class));
+                int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? (PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                    : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent mbPi = PendingIntent.getBroadcast(this, 7901, mbIntent, piFlags);
+                pttMediaSession.setMediaButtonReceiver(mbPi);
+            } catch (Exception ignored) {}
             PlaybackState state = new PlaybackState.Builder()
                 .setActions(
                     PlaybackState.ACTION_PLAY
                         | PlaybackState.ACTION_PAUSE
                         | PlaybackState.ACTION_PLAY_PAUSE
                         | PlaybackState.ACTION_STOP
+                        | PlaybackState.ACTION_SKIP_TO_NEXT
+                        | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                 )
-                .setState(PlaybackState.STATE_PAUSED, 0L, 1.0f)
+                .setState(PlaybackState.STATE_PAUSED, 0L, 1.0f, SystemClock.elapsedRealtime())
                 .build();
             pttMediaSession.setPlaybackState(state);
             pttMediaSession.setCallback(new MediaSession.Callback() {
@@ -550,9 +592,125 @@ public class MainActivity extends BridgeActivity {
                 public void onStop() {
                     dispatchHardwarePttToJs("up", KeyEvent.KEYCODE_MEDIA_STOP);
                 }
+
+                @Override
+                public void onSkipToNext() {
+                    dispatchHardwarePttToJs("toggle", KeyEvent.KEYCODE_MEDIA_NEXT);
+                }
+
+                @Override
+                public void onSkipToPrevious() {
+                    dispatchHardwarePttToJs("toggle", KeyEvent.KEYCODE_MEDIA_PREVIOUS);
+                }
             });
             pttMediaSession.setActive(true);
         } catch (Exception ignored) {}
+    }
+
+    public void armP2AudioFocusAndSession() {
+        try {
+            if (pttMediaSession == null) initPttMediaSession();
+            if (pttMediaSession != null) {
+                PlaybackState st = new PlaybackState.Builder()
+                    .setActions(
+                        PlaybackState.ACTION_PLAY
+                            | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_PLAY_PAUSE
+                            | PlaybackState.ACTION_STOP
+                            | PlaybackState.ACTION_SKIP_TO_NEXT
+                            | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                    )
+                    .setState(PlaybackState.STATE_PLAYING, 0L, 1.0f, SystemClock.elapsedRealtime())
+                    .build();
+                pttMediaSession.setPlaybackState(st);
+                pttMediaSession.setActive(true);
+            }
+            if (pttAudioManager == null) {
+                pttAudioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (pttAudioManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (pttAudioFocusRequest == null) {
+                        AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build();
+                        pttAudioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(attrs)
+                            .setAcceptsDelayedFocusGain(true)
+                            .setOnAudioFocusChangeListener(fc -> {})
+                            .build();
+                    }
+                    pttAudioManager.requestAudioFocus(pttAudioFocusRequest);
+                } else {
+                    pttAudioManager.requestAudioFocus(fc -> {}, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                }
+            }
+            if (!p2AudioArmed) {
+                p2AudioArmed = true;
+                new Thread(() -> {
+                    AudioTrack t = null;
+                    try {
+                        byte[] silence = new byte[1280]; // 40ms @ 16kHz 16-bit mono
+                        t = new AudioTrack.Builder()
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build())
+                            .setAudioFormat(new AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(16000)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build())
+                            .setBufferSizeInBytes(silence.length * 2)
+                            .setTransferMode(AudioTrack.MODE_STATIC)
+                            .build();
+                        t.write(silence, 0, silence.length);
+                        t.play();
+                        Thread.sleep(60);
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (t != null) {
+                            try { t.stop(); } catch (Exception ignored) {}
+                            try { t.release(); } catch (Exception ignored) {}
+                        }
+                    }
+                }, "AzimuteP2ArmSilence").start();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseP2AudioFocus() {
+        p2AudioArmed = false;
+        try {
+            if (pttAudioManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && pttAudioFocusRequest != null) {
+                    pttAudioManager.abandonAudioFocusRequest(pttAudioFocusRequest);
+                }
+            }
+            if (pttMediaSession != null) {
+                PlaybackState paused = new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
+                    .setState(PlaybackState.STATE_PAUSED, 0L, 1.0f, SystemClock.elapsedRealtime())
+                    .build();
+                pttMediaSession.setPlaybackState(paused);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    public static boolean forwardExternalP2MediaKey(int action, int keyCode) {
+        MainActivity inst = activeInstance != null ? activeInstance.get() : null;
+        if (inst == null || !inst.overlaySessionActive) return false;
+        if (!inst.isP2PttKeyCode(keyCode)) return false;
+        if (action == KeyEvent.ACTION_DOWN) {
+            inst.dispatchHardwarePttToJs("down", keyCode);
+            return true;
+        }
+        if (action == KeyEvent.ACTION_UP) {
+            inst.dispatchHardwarePttToJs("up", keyCode);
+            return true;
+        }
+        return false;
     }
 
     private boolean isP2PttKeyCode(int keyCode) {
@@ -560,7 +718,10 @@ public class MainActivity extends BridgeActivity {
             || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
             || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE
-            || keyCode == KeyEvent.KEYCODE_MEDIA_STOP;
+            || keyCode == KeyEvent.KEYCODE_MEDIA_STOP
+            || keyCode == KeyEvent.KEYCODE_MEDIA_NEXT
+            || keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            || keyCode == KeyEvent.KEYCODE_CALL;
     }
 
     private boolean handleP2KeyEvent(KeyEvent event) {
@@ -608,12 +769,6 @@ public class MainActivity extends BridgeActivity {
             return true;
         }
         return super.dispatchKeyEvent(event);
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        handleWatchIntentExtras(intent);
     }
 
     private void initWatchSafetyReceiver() {
@@ -714,6 +869,14 @@ public class MainActivity extends BridgeActivity {
 
     private void handleWatchIntentExtras(Intent intent) {
         if (intent == null) return;
+        if ("br.com.azimute.app.P2_MEDIA_KEY".equals(intent.getAction()) || intent.hasExtra("az_p2_keycode")) {
+            int p2Action = intent.getIntExtra("az_p2_action", -1);
+            int p2Code = intent.getIntExtra("az_p2_keycode", KeyEvent.KEYCODE_HEADSETHOOK);
+            try { intent.removeExtra("az_p2_keycode"); } catch (Exception ignored) {}
+            if (isP2PttKeyCode(p2Code)) {
+                dispatchHardwarePttToJs(p2Action == KeyEvent.ACTION_UP ? "up" : "down", p2Code);
+            }
+        }
         if ("br.com.azimute.app.OPEN_GROUP_CHAT".equals(intent.getAction()) || intent.getBooleanExtra("az_open_group_chat", false)) {
             try { intent.removeExtra("az_open_group_chat"); } catch (Exception ignored) {}
             dispatchOpenGroupChatToJs();

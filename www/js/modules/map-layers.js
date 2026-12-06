@@ -743,9 +743,15 @@
     const fb = document.getElementById("azFloatingMapPttBtn");
     const db = document.getElementById("azPttHoldBtn");
     const wb = document.getElementById("azWaPttBtn");
-    if (fb) { fb.classList.toggle("is-tx", tac.isRecordingPtt); fb.textContent = tac.isRecordingPtt ? "TX ATIVO" : "PTT"; }
-    if (db) { db.classList.toggle("is-tx", tac.isRecordingPtt); db.textContent = tac.isRecordingPtt ? "NO AR • CLIQUE P/ ENCERRAR" : "TRANSMITIR PTT (OU FONE P2)"; }
-    if (wb) { wb.classList.toggle("is-tx", tac.isRecordingPtt); wb.textContent = tac.isRecordingPtt ? "TX ATIVO" : "PTT"; }
+    const txActive = Boolean(tac.isRecordingPtt || tac._pttStarting);
+    if (fb) { fb.classList.toggle("is-tx", txActive); fb.textContent = txActive ? "TX ATIVO" : "PTT"; }
+    if (db) { db.classList.toggle("is-tx", txActive); db.textContent = txActive ? "NO AR • CLIQUE P/ ENCERRAR" : "TRANSMITIR PTT (OU FONE P2)"; }
+    if (wb) { wb.classList.toggle("is-tx", txActive); wb.textContent = txActive ? "TX ATIVO" : "PTT"; }
+    try {
+      if (typeof navigator !== "undefined" && navigator.mediaSession && tac.roomCode) {
+        navigator.mediaSession.playbackState = txActive ? "playing" : "paused";
+      }
+    } catch (_) {}
     syncRadioPriorityState();
   }
 
@@ -1150,7 +1156,7 @@
 
   // --- CONTROLADOR UNIFICADO DO BOTÃO PTT ---
   async function startSelectedPtt() {
-    if (tac.isRecordingPtt) return;
+    if (tac.isRecordingPtt || tac._pttStarting) return;
     unlockAudioOutput();
     if (!tac.roomCode) { showToast("Entre na equipe antes de acionar o PTT."); return; }
     if (!tac.ws || tac.ws.readyState !== 1) {
@@ -1159,18 +1165,32 @@
       return;
     }
 
-    const nativeMic = await ensureNativePttMicPermission();
-    if (!nativeMic.granted) {
-      showToast(nativeMic.reason || "Autorize o microfone nas configurações do Android.", 3400, true);
-      return;
-    }
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-      showToast(window.isSecureContext ? "API de microfone indisponível na WebView." : "Microfone exige acesso seguro (HTTPS).", 3400, true);
-      return;
-    }
+    tac._pttStarting = true;
+    tac._pttCancelRequested = false;
+    syncPttUi();
 
     try {
+      const nativeMic = await ensureNativePttMicPermission();
+      if (tac._pttCancelRequested) {
+        tac._pttStarting = false;
+        syncPttUi();
+        return;
+      }
+      if (!nativeMic.granted) {
+        tac._pttStarting = false;
+        syncPttUi();
+        showToast(nativeMic.reason || "Autorize o microfone nas configurações do Android.", 3400, true);
+        return;
+      }
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+        tac._pttStarting = false;
+        syncPttUi();
+        showToast(window.isSecureContext ? "API de microfone indisponível na WebView." : "Microfone exige acesso seguro (HTTPS).", 3400, true);
+        return;
+      }
+
       tac.isRecordingPtt = true;
+      tac._pttStarting = false;
       syncPttUi();
       setSpeakerBanner(`${tac.myQra || "VOCÊ"}`, true);
       vibratePattern(35);
@@ -1187,8 +1207,16 @@
         recordSingleWebmSegment();
       }
 
+      if (tac._pttCancelRequested) {
+        tac._pttCancelRequested = false;
+        stopSelectedPtt();
+        return;
+      }
+
       tac.pttAutoStopTimer = setTimeout(stopSelectedPtt, 25000);
     } catch (err) {
+      tac._pttStarting = false;
+      tac._pttCancelRequested = false;
       tac.isRecordingPtt = false;
       syncPttUi();
       setSpeakerBanner("", false);
@@ -1208,7 +1236,16 @@
   }
 
   function stopSelectedPtt() {
+    try { window.AzPttBridge?.resetHardwareHoldState?.(); } catch (_) {}
+    if (tac._pttStarting && !tac.isRecordingPtt) {
+      tac._pttCancelRequested = true;
+      tac._pttStarting = false;
+      syncPttUi();
+      return;
+    }
     if (!tac.isRecordingPtt) return;
+    tac._pttStarting = false;
+    tac._pttCancelRequested = false;
     tac.isRecordingPtt = false;
     clearTimeout(tac.pttSegmentTimer);
     clearTimeout(tac.pttAutoStopTimer);
@@ -7242,6 +7279,9 @@
     removeGhostForUid(tac.myId);
     if (window.AzTeamPanel && typeof window.AzTeamPanel.onRoomJoined === "function") {
       window.AzTeamPanel.onRoomJoined(cleanRoom, isCreator);
+    }
+    if (window.AzPttBridge && typeof window.AzPttBridge.armP2HeadsetSession === "function") {
+      window.AzPttBridge.armP2HeadsetSession();
     }
     if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
     if (typeof cfg.connect !== "boolean" || cfg.connect) connectLiveRoom();

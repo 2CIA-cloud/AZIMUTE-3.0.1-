@@ -98,6 +98,10 @@ jobs:
             const svc = "\n        <service\n            android:name=\".AzimuteQthService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"location\" />\n        <service\n            android:name=\".AzimuteScreenCaptureService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"mediaProjection\" />\n        <service\n            android:name=\".AzimuteOverlayService\"\n            android:enabled=\"true\"\n            android:exported=\"false\"\n            android:foregroundServiceType=\"specialUse|microphone|location\">\n            <property\n                android:name=\"android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE\"\n                android:value=\"Lightweight floating tactical HUD and PTT overlay over other apps\" />\n        </service>\n";
             xml = xml.replace("</application>", svc + "    </application>");
           }
+          if (!xml.includes("AzimuteMediaButtonReceiver")) {
+            const mbRecv = "\n        <receiver\n            android:name=\".AzimuteMediaButtonReceiver\"\n            android:exported=\"true\">\n            <intent-filter android:priority=\"2147483647\">\n                <action android:name=\"android.intent.action.MEDIA_BUTTON\" />\n            </intent-filter>\n        </receiver>\n";
+            xml = xml.replace("</application>", mbRecv + "    </application>");
+          }
           if (!xml.includes("usesCleartextTraffic")) {
             xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
           }

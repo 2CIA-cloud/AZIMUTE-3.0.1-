@@ -1406,6 +1406,108 @@ carregarUnidades1RPM();
   let _hwPttDownAt = 0;
   let _hwPttStartedOnPress = false;
   let _hwPttActiveHoldKey = null;
+  let _lastHwKeyDispatchAt = 0;
+  let _armSuppressUntilMs = 0;
+  let _p2SilentAudioEl = null;
+  let _p2ArmedOnce = false;
+
+  function buildP2SilentWavUrl() {
+    // WAV 8-bit PCM silencioso real (800 amostras @ 8 kHz = 100 ms) para o Chrome/Android reconhecer foco de MediaSession
+    try {
+      if (typeof btoa !== "function") return "";
+      const samples = 800;
+      const total = 44 + samples;
+      const bytes = new Uint8Array(total);
+      const ascii = function (off, str) {
+        for (let i = 0; i < str.length; i++) bytes[off + i] = str.charCodeAt(i);
+      };
+      const u32 = function (off, val) {
+        bytes[off] = val & 0xff;
+        bytes[off + 1] = (val >>> 8) & 0xff;
+        bytes[off + 2] = (val >>> 16) & 0xff;
+        bytes[off + 3] = (val >>> 24) & 0xff;
+      };
+      const u16 = function (off, val) {
+        bytes[off] = val & 0xff;
+        bytes[off + 1] = (val >>> 8) & 0xff;
+      };
+      ascii(0, "RIFF"); u32(4, total - 8); ascii(8, "WAVE");
+      ascii(12, "fmt "); u32(16, 16); u16(20, 1); u16(22, 1);
+      u32(24, 8000); u32(28, 8000); u16(32, 1); u16(34, 8);
+      ascii(36, "data"); u32(40, samples);
+      bytes.fill(0x80, 44);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return "data:audio/wav;base64," + btoa(bin);
+    } catch (_) {
+      return "";
+    }
+  }
+  const P2_SILENT_WAV_URL = buildP2SilentWavUrl();
+
+  function playP2RogerCue(isTxStart) {
+    try {
+      if (window.AzTac && typeof window.AzTac.playTone === "function") {
+        window.AzTac.playTone(isTxStart ? 780 : 620, isTxStart ? 1160 : 420, 0.11, 0.16);
+      }
+    } catch (_) {}
+  }
+
+  function armP2HeadsetSession() {
+    try {
+      const cap = window.Capacitor;
+      const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (isNative && plug && typeof plug.armHardwarePtt === "function") {
+        plug.armHardwarePtt().catch(function () {});
+      }
+    } catch (_) {}
+
+    if (typeof navigator === "undefined" || !navigator.mediaSession) return false;
+    try {
+      if (typeof window.MediaMetadata === "function") {
+        navigator.mediaSession.metadata = new window.MediaMetadata({
+          title: "AZIMUTE RÁDIO PTT",
+          artist: tac.roomCode ? ("SALA " + tac.roomCode) : "BOTÃO FONE P2 ATIVO",
+          album: "TX FONE P2 (TOQUE OU SEGURE)"
+        });
+      }
+      navigator.mediaSession.playbackState = (tac.isRecordingPtt || tac._pttStarting) ? "playing" : "paused";
+      if (!_p2SilentAudioEl && typeof Audio === "function" && P2_SILENT_WAV_URL) {
+        _p2SilentAudioEl = new Audio(P2_SILENT_WAV_URL);
+        _p2SilentAudioEl.preload = "auto";
+        _p2SilentAudioEl.volume = 0.01;
+      }
+      if (_p2SilentAudioEl && tac.roomCode && !_p2ArmedOnce) {
+        _armSuppressUntilMs = Date.now() + 480;
+        const p = _p2SilentAudioEl.play();
+        if (p && typeof p.then === "function") {
+          p.then(function () {
+            _p2ArmedOnce = true;
+            try { _p2SilentAudioEl.pause(); } catch (_) {}
+            try { navigator.mediaSession.playbackState = (tac.isRecordingPtt || tac._pttStarting) ? "playing" : "paused"; } catch (_) {}
+          }).catch(function () {});
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isP2SupportedKeyCode(kc) {
+    return (
+      kc === 79 || // KEYCODE_HEADSETHOOK
+      kc === 85 || // KEYCODE_MEDIA_PLAY_PAUSE
+      kc === 126 || // KEYCODE_MEDIA_PLAY
+      kc === 127 || // KEYCODE_MEDIA_PAUSE
+      kc === 86 || // KEYCODE_MEDIA_STOP
+      kc === 87 || // KEYCODE_MEDIA_NEXT
+      kc === 88 || // KEYCODE_MEDIA_PREVIOUS
+      kc === 179 || // Browser MediaPlayPause keyCode
+      kc === 5 // KEYCODE_CALL (legacy 1-button P2 cables)
+    );
+  }
 
   function canTriggerHardwarePtt(allowOutsideMap) {
     if (!tac.roomCode) return false;
@@ -1417,40 +1519,69 @@ carregarUnidades1RPM();
 
   function handleHardwarePttEvent(type, keyCode, opts) {
     const cfg = opts || {};
+    const now = Date.now();
+    if (cfg.source === "mediaSession") {
+      if (now < _armSuppressUntilMs) return false;
+      if (now - _lastHwKeyDispatchAt < 380) return true;
+    }
     if (!tac.roomCode) {
       if (type === "down" || type === "toggle") showToast("Entre em uma sala do grupo para usar o PTT do fone.");
       return false;
     }
-    if (!canTriggerHardwarePtt(Boolean(cfg.fromNative || keyCode === 79 || keyCode === 85 || keyCode === 126 || keyCode === 127 || keyCode === 86))) {
+    if (!canTriggerHardwarePtt(Boolean(cfg.fromNative || cfg.source === "mediaSession" || isP2SupportedKeyCode(keyCode)))) {
       return false;
     }
+    if (type === "down" || type === "up") {
+      _lastHwKeyDispatchAt = now;
+    }
+    const txBusy = Boolean(tac.isRecordingPtt || tac._pttStarting);
     if (type === "toggle") {
-      tac.isRecordingPtt ? stopSelectedPtt() : startSelectedPtt();
+      if (txBusy) {
+        stopSelectedPtt();
+        playP2RogerCue(false);
+        showToast("PTT Fone P2: ENCERRADO", 1400);
+      } else {
+        startSelectedPtt();
+        playP2RogerCue(true);
+        showToast("PTT Fone P2: TRANSMITINDO (toque novamente p/ parar)", 1800);
+      }
+      armP2HeadsetSession();
       return true;
     }
     if (type === "down") {
+      if (_hwPttActiveHoldKey !== null && !txBusy && (now - _hwPttDownAt > 1500)) {
+        _hwPttActiveHoldKey = null;
+      }
       if (_hwPttActiveHoldKey !== null) return true;
       _hwPttActiveHoldKey = keyCode;
-      _hwPttDownAt = Date.now();
-      if (!tac.isRecordingPtt) {
+      _hwPttDownAt = now;
+      if (!txBusy) {
         _hwPttStartedOnPress = true;
         startSelectedPtt();
+        playP2RogerCue(true);
       } else {
         _hwPttStartedOnPress = false;
         stopSelectedPtt();
+        playP2RogerCue(false);
+        showToast("PTT Fone P2: ENCERRADO", 1400);
       }
+      armP2HeadsetSession();
       return true;
     }
     if (type === "up") {
-      const heldMs = Date.now() - _hwPttDownAt;
+      const heldMs = now - _hwPttDownAt;
       const startedHere = _hwPttStartedOnPress;
       _hwPttActiveHoldKey = null;
       _hwPttStartedOnPress = false;
-      if (startedHere && heldMs >= 350 && tac.isRecordingPtt) {
+      const activeNow = Boolean(tac.isRecordingPtt || tac._pttStarting);
+      if (startedHere && heldMs >= 350 && activeNow) {
         stopSelectedPtt();
-      } else if (startedHere && heldMs < 350 && tac.isRecordingPtt && (keyCode === 79 || keyCode === 85 || keyCode === 126 || keyCode === 127)) {
-        showToast("PTT Fone P2: TRANSMITINDO (pressione novamente para encerrar)", 1800);
+        playP2RogerCue(false);
+        showToast("PTT Fone P2: TRANSMISSÃO ENCERRADA", 1400);
+      } else if (startedHere && heldMs < 350 && activeNow && isP2SupportedKeyCode(keyCode)) {
+        showToast("PTT Fone P2: TRANSMITINDO (toque novamente para encerrar)", 1800);
       }
+      armP2HeadsetSession();
       return true;
     }
     return false;
@@ -1459,7 +1590,7 @@ carregarUnidades1RPM();
   window.addEventListener("az:hardware-ptt", function (ev) {
     const d = ev && ev.detail ? ev.detail : {};
     if (!d.type) return;
-    handleHardwarePttEvent(d.type, Number(d.keyCode) || 79, { fromNative: true });
+    handleHardwarePttEvent(d.type, Number(d.keyCode) || 79, { fromNative: true, source: d.source || "android-native" });
   });
 
   function isP2HeadsetKeyEvent(ev) {
@@ -1473,10 +1604,14 @@ carregarUnidades1RPM();
       || k === "MediaPlay"
       || k === "MediaPause"
       || k === "MediaStop"
+      || k === "MediaTrackNext"
+      || k === "MediaTrackPrevious"
       || code === "MediaPlayPause"
       || code === "MediaPlay"
       || code === "MediaPause"
       || code === "MediaStop"
+      || code === "MediaTrackNext"
+      || code === "MediaTrackPrevious"
       || code === "HeadsetHook"
     ) {
       return true;
@@ -1491,14 +1626,7 @@ carregarUnidades1RPM();
       return false;
     }
     if (!k || k === "Unidentified" || k === "Dead") {
-      return (
-        kc === 79
-        || kc === 85
-        || kc === 126
-        || kc === 127
-        || kc === 86
-        || kc === 179
-      );
+      return isP2SupportedKeyCode(kc);
     }
     return false;
   }
@@ -1517,7 +1645,10 @@ carregarUnidades1RPM();
     if (ev.key === "AudioVolumeUp" || ev.key === "AudioVolumeDown") {
       if (canTriggerHardwarePtt(false)) {
         ev.preventDefault();
-        if (!tac.isRecordingPtt) startSelectedPtt();
+        if (!tac.isRecordingPtt && !tac._pttStarting) {
+          startSelectedPtt();
+          playP2RogerCue(true);
+        }
       }
     }
   });
@@ -1529,23 +1660,38 @@ carregarUnidades1RPM();
       return;
     }
     if (ev.key === "AudioVolumeUp" || ev.key === "AudioVolumeDown") {
-      if (tac.isRecordingPtt) stopSelectedPtt();
+      if (tac.isRecordingPtt || tac._pttStarting) {
+        stopSelectedPtt();
+        playP2RogerCue(false);
+      }
     }
   });
 
   if (typeof navigator !== "undefined" && navigator.mediaSession && typeof navigator.mediaSession.setActionHandler === "function") {
-    ["play", "pause", "stop"].forEach(function (act) {
+    ["play", "pause", "stop", "nexttrack", "previoustrack"].forEach(function (act) {
       try {
         navigator.mediaSession.setActionHandler(act, function () {
-          handleHardwarePttEvent(act === "stop" ? "up" : "toggle", 85, { fromNative: false });
+          handleHardwarePttEvent(act === "stop" ? "up" : "toggle", 85, { fromNative: false, source: "mediaSession" });
         });
       } catch (_) {}
     });
   }
 
+  document.addEventListener("pointerdown", function () {
+    if (tac.roomCode && !_p2ArmedOnce) {
+      armP2HeadsetSession();
+    }
+  }, { passive: true });
+
   window.AzPttBridge = {
     handleHardwarePttEvent: handleHardwarePttEvent,
-    isP2HeadsetKeyEvent: isP2HeadsetKeyEvent
+    isP2HeadsetKeyEvent: isP2HeadsetKeyEvent,
+    armP2HeadsetSession: armP2HeadsetSession,
+    isP2Armed: function () { return Boolean(_p2ArmedOnce || tac.roomCode); },
+    resetHardwareHoldState: function () {
+      _hwPttActiveHoldKey = null;
+      _hwPttStartedOnPress = false;
+    }
   };
 
   // Handlers do Modal de Detalhes de Traçado Articulado (Bloco 3)

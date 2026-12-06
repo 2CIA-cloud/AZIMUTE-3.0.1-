@@ -3011,9 +3011,9 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.55') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.56') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js'),
-  'sw.js deve estar atualizado para v7.55 incluindo tac-team-panel.js'
+  'sw.js deve estar atualizado para v7.56 incluindo tac-team-panel.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3161,6 +3161,159 @@ await (async () => {
   );
 })();
 
+// Verificar motor de PTT pelo botao do fone P2 (JS bridge + guardas + nativo Android + manifest CI)
+await (async () => {
+  const p2StartIdx = groupCommsSrc.indexOf('let _hwPttDownAt = 0;');
+  const p2EndMarker = 'window.AzPttBridge = {';
+  const p2EndIdx = groupCommsSrc.indexOf(p2EndMarker, p2StartIdx);
+  const p2CloseIdx = groupCommsSrc.indexOf('};', p2EndIdx);
+  assert(p2StartIdx > 0 && p2EndIdx > p2StartIdx && p2CloseIdx > p2EndIdx, 'Bloco P2 AzPttBridge deve existir em group-comms.js');
+  const p2BlockSrc = groupCommsSrc.slice(p2StartIdx, p2CloseIdx + 2);
+
+  let fakeNow = 10000;
+  let armNativeCalls = 0;
+  let audioPlayCalls = 0;
+  let rogerTones = [];
+  let startPttCalls = 0;
+  let stopPttCalls = 0;
+  const docListeners = {};
+  const winListeners = {};
+  const mediaHandlers = {};
+  const p2Tac = {
+    roomCode: 'SALA-P2',
+    isRecordingPtt: false,
+    _pttStarting: false,
+    _pttCancelRequested: false
+  };
+  const p2Sandbox = vm.createContext({
+    console,
+    Math,
+    Number,
+    Boolean,
+    String,
+    Uint8Array,
+    btoa: (str) => Buffer.from(str, 'binary').toString('base64'),
+    Date: Object.assign(function () { return new Date(fakeNow); }, { now: () => fakeNow }),
+    Audio: function (url) {
+      this.src = url;
+      this.preload = '';
+      this.volume = 1;
+      this.play = () => { audioPlayCalls++; return Promise.resolve(); };
+      this.pause = () => {};
+    },
+    tac: p2Tac,
+    isMapTabVisible: () => true,
+    showToast: () => {},
+    startSelectedPtt: () => {
+      startPttCalls++;
+      p2Tac._pttStarting = true;
+      p2Tac.isRecordingPtt = true;
+      p2Tac._pttStarting = false;
+    },
+    stopSelectedPtt: () => {
+      stopPttCalls++;
+      p2Tac.isRecordingPtt = false;
+      p2Tac._pttStarting = false;
+      try { p2Sandbox.window.AzPttBridge?.resetHardwareHoldState?.(); } catch (_) {}
+    },
+    MediaMetadata: function (meta) { Object.assign(this, meta); },
+    navigator: {
+      mediaSession: {
+        metadata: null,
+        playbackState: 'none',
+        setActionHandler: (act, fn) => { mediaHandlers[act] = fn; }
+      }
+    },
+    document: {
+      getElementById: () => null,
+      addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); }
+    },
+    window: {
+      Capacitor: {
+        isNativePlatform: () => true,
+        Plugins: {
+          AzimuteNative: { armHardwarePtt: async () => { armNativeCalls++; return { ok: true }; } }
+        }
+      },
+      AzTac: { playTone: (f1, f2, dur, gain) => rogerTones.push([f1, f2, dur, gain]) },
+      addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); }
+    }
+  });
+  p2Sandbox.window.MediaMetadata = p2Sandbox.MediaMetadata;
+  vm.runInContext(p2BlockSrc, p2Sandbox, { filename: 'p2-headset-block.js' });
+
+  const bridge = p2Sandbox.window.AzPttBridge;
+  assert(bridge && typeof bridge.armP2HeadsetSession === 'function', 'AzPttBridge.armP2HeadsetSession deve ser exposto');
+  assert.strictEqual(bridge.armP2HeadsetSession(), true, 'armP2HeadsetSession deve retornar true');
+  await Promise.resolve();
+  assert.strictEqual(armNativeCalls, 1, 'armP2HeadsetSession deve chamar AzimuteNative.armHardwarePtt()');
+  assert(audioPlayCalls >= 1, 'armP2HeadsetSession deve desbloquear audio silencioso para foco de MediaSession');
+  assert.strictEqual(p2Sandbox.navigator.mediaSession.metadata.title, 'AZIMUTE RÁDIO PTT');
+
+  // Guardas contra teclas digitadas ('u', 'o', 'v') e aceitacao de botoes P2
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'u', code: 'KeyU', keyCode: 85 }), false);
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'o', code: 'KeyO', keyCode: 79 }), false);
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'v', code: 'KeyV', keyCode: 86 }), false);
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'HeadsetHook', code: '', keyCode: 79 }), true);
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'Unidentified', code: '', keyCode: 179 }), true);
+  assert.strictEqual(bridge.isP2HeadsetKeyEvent({ key: 'MediaTrackNext', code: 'MediaTrackNext', keyCode: 87 }), true);
+
+  // Toque rapido P2 (<350ms): dispara TX no down, ignora colisao mediaSession em +60ms, mantem latch no up, encerra no proximo down
+  fakeNow = 20000;
+  assert.strictEqual(bridge.handleHardwarePttEvent('down', 79, { fromNative: false }), true);
+  assert.strictEqual(p2Tac.isRecordingPtt, true);
+  assert.strictEqual(startPttCalls, 1);
+  fakeNow = 20060;
+  assert(typeof mediaHandlers.play === 'function', 'Handler play do mediaSession deve estar registrado');
+  mediaHandlers.play();
+  assert.strictEqual(p2Tac.isRecordingPtt, true, 'Colisao mediaSession < 380ms nao deve derrubar TX');
+  fakeNow = 20150;
+  bridge.handleHardwarePttEvent('up', 79, { fromNative: false });
+  assert.strictEqual(p2Tac.isRecordingPtt, true, 'Toque rapido P2 (<350ms) deve manter TX em modo latch');
+  fakeNow = 20600;
+  bridge.handleHardwarePttEvent('down', 79, { fromNative: false });
+  assert.strictEqual(p2Tac.isRecordingPtt, false, 'Segundo toque P2 deve encerrar TX');
+  bridge.handleHardwarePttEvent('up', 79, { fromNative: false });
+
+  // Segurar P2 (>=350ms): transmite enquanto pressionado e solta ao liberar
+  fakeNow = 30000;
+  bridge.handleHardwarePttEvent('down', 85, { fromNative: false });
+  assert.strictEqual(p2Tac.isRecordingPtt, true);
+  fakeNow = 30450;
+  bridge.handleHardwarePttEvent('up', 85, { fromNative: false });
+  assert.strictEqual(p2Tac.isRecordingPtt, false, 'Soltar apos >=350ms deve encerrar TX automaticamente');
+  assert(rogerTones.length >= 2, 'Roger beep de inicio e fim de TX deve ser reproduzido para fone P2');
+
+  // Verificar cancelamento sincrono caso pare antes da permissao async resolver + hook na entrada da sala
+  assert(
+    mapLayersSrcAudit.includes('tac._pttStarting = true;') &&
+    mapLayersSrcAudit.includes('tac._pttCancelRequested = true;') &&
+    mapLayersSrcAudit.includes('window.AzPttBridge.armP2HeadsetSession()') &&
+    mapLayersSrcAudit.includes('window.AzPttBridge?.resetHardwareHoldState?.()'),
+    'map-layers.js deve proteger corrida async _pttStarting/_pttCancelRequested e armar fone P2 ao entrar na sala'
+  );
+
+  // Verificar arquivos nativos Android e CI do APK
+  const mainActSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+  const receiverSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteMediaButtonReceiver.java'), 'utf8');
+  const ovlSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'), 'utf8');
+  const nativePlugSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+  const apkYmlSrc = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  assert(
+    mainActSrc.includes('armP2AudioFocusAndSession()') &&
+    mainActSrc.includes('requestAudioFocus') &&
+    mainActSrc.includes('setMediaButtonReceiver') &&
+    (mainActSrc.match(/(?:public|protected)\s+void\s+onNewIntent\s*\(/g) || []).length === 1 &&
+    nativePlugSrc.includes('public void armHardwarePtt(') &&
+    receiverSrc.includes('Intent.ACTION_MEDIA_BUTTON') &&
+    ovlSrc.includes('initOverlayMediaSession()') &&
+    ovlSrc.includes('dispatchExternalP2Key(') &&
+    ovlSrc.includes('playOverlayRogerTone(') &&
+    apkYmlSrc.includes('AzimuteMediaButtonReceiver'),
+    'Camada nativa Android e build-apk.yml devem integrar MediaButtonReceiver, AudioFocus, OverlayService e MainActivity sem onNewIntent duplicado'
+  );
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -3200,5 +3353,6 @@ console.log(JSON.stringify({
   groupChatNotificationsAndGeminiUnit: 'PASS',
   mateInspectorSignalPhoneAndAutoEnlaceUnit: 'PASS',
   subsalasFormasLateJoinIdbAndContrastUnit: 'PASS',
+  p2HeadsetPttBridgeAndNativeContractsUnit: 'PASS',
   status: 'PASS'
 }, null, 2));
