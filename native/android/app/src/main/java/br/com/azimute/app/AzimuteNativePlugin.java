@@ -30,6 +30,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.telephony.SmsManager;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
@@ -88,6 +89,88 @@ public class AzimuteNativePlugin extends Plugin {
     private final ExecutorService mlOcrExec = Executors.newSingleThreadExecutor();
     private volatile TextRecognizer mlTextRecognizer;
     private volatile BarcodeScanner mlBarcodeScanner;
+
+    @Override
+    public void load() {
+        super.load();
+        prewarmNativeTts();
+    }
+
+    private void prewarmNativeTts() {
+        try {
+            if (nativeTts != null) return;
+            Context ctx = getContext() != null ? getContext().getApplicationContext() : null;
+            if (ctx == null) return;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                try {
+                    if (nativeTts != null) return;
+                    initNativeTtsEngine(ctx, null);
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void configureTacticalPtBrVoice(TextToSpeech tts) {
+        if (tts == null) return;
+        try {
+            tts.setLanguage(new Locale("pt", "BR"));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && tts.getVoices() != null) {
+                Voice bestVoice = null;
+                int bestScore = Integer.MIN_VALUE;
+                for (Voice v : tts.getVoices()) {
+                    if (v == null || v.getLocale() == null) continue;
+                    String lang = v.getLocale().getLanguage() != null ? v.getLocale().getLanguage().toLowerCase(Locale.ROOT) : "";
+                    String country = v.getLocale().getCountry() != null ? v.getLocale().getCountry().toUpperCase(Locale.ROOT) : "";
+                    if (!"pt".equals(lang)) continue;
+                    String name = v.getName() != null ? v.getName().toLowerCase(Locale.ROOT) : "";
+                    int score = 0;
+                    if ("BR".equals(country)) score += 40;
+                    if (!v.isNetworkConnectionRequired()) score += 25;
+                    if (v.getQuality() >= Voice.QUALITY_HIGH) score += 15;
+                    if (name.contains("ptd") || name.contains("jfb") || name.contains("male") || name.contains("masculin")
+                        || name.contains("antonio") || name.contains("daniel") || name.contains("ricardo") || name.contains("felipe")
+                        || name.contains("tiago") || name.contains("carlos") || name.contains("fabio")) {
+                        score += 80;
+                    }
+                    if (name.contains("afs") || name.contains("fem") || name.contains("female")
+                        || name.contains("luciana") || name.contains("maria") || name.contains("fernanda")) {
+                        score -= 60;
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestVoice = v;
+                    }
+                }
+                if (bestVoice != null) {
+                    tts.setVoice(bestVoice);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void initNativeTtsEngine(Context ctx, Runnable onReady) {
+        if (ctx == null) return;
+        nativeTts = new TextToSpeech(ctx, status -> {
+            nativeTtsReady = (status == TextToSpeech.SUCCESS);
+            if (nativeTtsReady && nativeTts != null) {
+                try {
+                    configureTacticalPtBrVoice(nativeTts);
+                    nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String utteranceId) {}
+                        @Override public void onDone(String utteranceId) {
+                            resolvePendingTts(true);
+                        }
+                        @Override public void onError(String utteranceId) {
+                            resolvePendingTts(false);
+                        }
+                    });
+                } catch (Throwable ignored) {}
+            }
+            if (onReady != null) {
+                try { onReady.run(); } catch (Throwable ignored) {}
+            }
+        });
+    }
 
     @Override
     protected void handleOnDestroy() {
@@ -192,24 +275,7 @@ public class AzimuteNativePlugin extends Plugin {
                 return;
             }
             if (nativeTts == null) {
-                nativeTts = new TextToSpeech(ctx, status -> {
-                    nativeTtsReady = (status == TextToSpeech.SUCCESS);
-                    if (nativeTtsReady && nativeTts != null) {
-                        try {
-                            nativeTts.setLanguage(new Locale("pt", "BR"));
-                            nativeTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                                @Override public void onStart(String utteranceId) {}
-                                @Override public void onDone(String utteranceId) {
-                                    resolvePendingTts(true);
-                                }
-                                @Override public void onError(String utteranceId) {
-                                    resolvePendingTts(false);
-                                }
-                            });
-                        } catch (Throwable ignored) {}
-                    }
-                    speakTask.run();
-                });
+                initNativeTtsEngine(ctx, speakTask);
             } else {
                 new Handler(Looper.getMainLooper()).postDelayed(speakTask, 280L);
             }

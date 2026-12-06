@@ -522,7 +522,7 @@
           <span>L1</span>
         </button>
         <button type="button" id="simGimbalFrameBtn" class="sim-gbl-btn" title="Enquadrar alvo / centralizar gimbal (L1+R1 / G)">ENQ</button>
-        <button type="button" id="simGimbalUpBtn" data-cmd="gimbalUp" class="sim-gbl-btn" title="Gimbal R1 (erguer / pan dir)">
+        <button type="button" id="simGimbalUpBtn" data-cmd="gimbalUp" class="sim-gbl-btn" title="Gimbal R1/R2 (erguer / pan dir)">
           <span>R1</span>
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
         </button>
@@ -530,7 +530,7 @@
       <div class="sim-gimbal-row">
         <button type="button" id="simGimbalModeBtn" class="sim-gbl-sub-btn is-active" title="Alternar eixo L1/R1 entre Inclinacao (TILT) e Giro (PAN)">TILT</button>
         <button type="button" id="simInvertPitchBtn" class="sim-gbl-sub-btn" title="Inverter eixo vertical do stick direito">NORM</button>
-        <button type="button" id="simLrfBtn" class="sim-gbl-sub-btn is-active" title="Selecionar/confirmar alvo ou POI (R2 / Espaco)">MARCAR R2</button>
+        <button type="button" id="simLrfBtn" class="sim-gbl-sub-btn is-active" title="R2 sobe / L2 desce gimbal | A/X/Espaco confirma alvo ou POI">MARCAR POI</button>
       </div>
     </div>
 
@@ -710,7 +710,7 @@
       const held = new Set();
       const touchSticks = { lx: 0, ly: 0, rx: 0, ry: 0 };
       let invertPitchAxis = false;
-      let prevBtnR2 = false;
+      let prevBtnConfirm = false;
       let prevBtnReset = false;
       let prevBtnMode = false;
       let prevBtnCycleMission = false;
@@ -1011,39 +1011,34 @@
         const dLeft = btns[14] && btns[14].pressed ? 1 : 0;
         const dRight = btns[15] && btns[15].pressed ? 1 : 0;
 
+        const triggerTilt = r2 - l2;
         if (l1 > 0.4 && r1 > 0.4) {
           out.chord = true;
         } else {
           const shoulderDelta = r1 - l1;
           if (state.gimbalAxisMode === "pan") {
             out.pan = shoulderDelta;
-            out.gimbal = dUp - dDown;
+            out.gimbal = clamp(triggerTilt + (dUp - dDown) * 0.7, -1, 1);
           } else {
-            out.gimbal = clamp(shoulderDelta + (dUp - dDown) * 0.7, -1, 1);
-            out.pan = clamp((dRight - dLeft) * 0.85 - l2 * 0.5, -1, 1);
+            out.gimbal = clamp(triggerTilt + shoulderDelta + (dUp - dDown) * 0.7, -1, 1);
+            out.pan = clamp((dRight - dLeft) * 0.85, -1, 1);
           }
         }
 
-        // R2 (buttons[7]) mapeado exclusivamente para selecionar/marcar/confirmar alvos e POIs (sem efeito de tiro; substitui botao X/Cross)
-        const btnR2 = r2 > 0.45;
+        // R2 sobe / L2 desce gimbal continuamente; botoes A/Cross (0) ou X/Square (2) marcam alvos e POIs sem tiro
+        const btnConfirm = Boolean((btns[0] && btns[0].pressed) || (btns[2] && btns[2].pressed));
         const btnReset = Boolean((btns[1] && btns[1].pressed) || (btns[9] && btns[9].pressed));
         const btnMode = Boolean((btns[3] && btns[3].pressed) || (btns[8] && btns[8].pressed));
-        const btnCycleMission = Boolean(btns[2] && btns[2].pressed);
 
         if (out.chord && !prevShoulderChord) frameTargetOrCenterGimbal();
         if (btnMode && !prevBtnMode) toggleGimbalAxisMode();
-        if (btnR2 && !prevBtnR2) lockActiveTarget();
+        if (btnConfirm && !prevBtnConfirm) lockActiveTarget();
         if (btnReset && !prevBtnReset) setupMission(state.mission);
-        if (btnCycleMission && !prevBtnCycleMission) {
-          const nextIdx = (MISSION_ORDER.indexOf(state.mission) + 1) % MISSION_ORDER.length;
-          setupMission(MISSION_ORDER[nextIdx]);
-        }
 
         prevShoulderChord = out.chord;
         prevBtnMode = btnMode;
-        prevBtnR2 = btnR2;
+        prevBtnConfirm = btnConfirm;
         prevBtnReset = btnReset;
-        prevBtnCycleMission = btnCycleMission;
         return out;
       }
 
@@ -1124,7 +1119,7 @@
             } else {
               const nxt = state.staticTargets[state.missionPhase];
               state.target = { x: nxt.x, y: nxt.y, z: nxt.z, alt: nxt.y, yawDeg: 25, speed: 0 };
-              showSimBanner("ALVO CONFIRMADO (R2) • PROXIMO", "ok");
+              showSimBanner("ALVO CONFIRMADO • PROXIMO", "ok");
             }
             return true;
           }

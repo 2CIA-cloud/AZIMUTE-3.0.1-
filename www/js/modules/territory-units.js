@@ -2180,18 +2180,81 @@
                 if (typeof caches === 'undefined') return 0;
                 const cache = await caches.open('azimute-map-tiles-v1');
                 let stored = 0;
-                for (const url of urls) {
+                const queue = Array.isArray(urls) ? urls.filter(Boolean) : [];
+                const workers = Math.min(6, Math.max(1, queue.length));
+                let idx = 0;
+                async function worker() {
+                    while (idx < queue.length) {
+                        const url = queue[idx++];
+                        try {
+                            const hit = await cache.match(url);
+                            if (hit) { stored++; continue; }
+                            const resp = await fetch(url, { mode: 'cors' });
+                            if (resp && (resp.ok || resp.type === 'opaque')) {
+                                await cache.put(url, resp);
+                                stored++;
+                            }
+                        } catch (_) {}
+                    }
+                }
+                await Promise.all(Array.from({ length: workers }, worker));
+                return stored;
+            }
+
+            async function azResolveCoreStyleAssets() {
+                const styleUrls = [
+                    'https://tiles.openfreemap.org/styles/dark',
+                    'https://tiles.openfreemap.org/styles/liberty'
+                ];
+                const coreUrls = new Set(styleUrls);
+                coreUrls.add('https://tiles.openfreemap.org/planet');
+                const fontStacks = ['Noto Sans Regular', 'Noto Sans Bold', 'Noto Sans Italic'];
+                const fontRanges = ['0-255.pbf', '256-511.pbf'];
+                for (let si = 0; si < styleUrls.length; si++) {
+                    const su = styleUrls[si];
                     try {
-                        const hit = await cache.match(url);
-                        if (hit) { stored++; continue; }
-                        const resp = await fetch(url, { mode: 'cors' });
-                        if (resp && (resp.ok || resp.type === 'opaque')) {
-                            await cache.put(url, resp);
-                            stored++;
+                        let jsonObj = null;
+                        if (typeof caches !== 'undefined') {
+                            const c = await caches.open('azimute-map-tiles-v1');
+                            const hit = await c.match(su);
+                            if (hit && hit.ok) jsonObj = await hit.clone().json().catch(() => null);
+                        }
+                        if (!jsonObj && typeof fetch === 'function') {
+                            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+                            const tm = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 4500) : null;
+                            const r = await fetch(su, { mode: 'cors', signal: ctrl ? ctrl.signal : undefined }).catch(() => null);
+                            if (tm) clearTimeout(tm);
+                            if (r && r.ok) {
+                                if (typeof caches !== 'undefined') {
+                                    caches.open('azimute-map-tiles-v1').then((c) => c.put(su, r.clone())).catch(() => {});
+                                }
+                                jsonObj = await r.json().catch(() => null);
+                            }
+                        }
+                        if (jsonObj && typeof jsonObj === 'object') {
+                            if (jsonObj.sources && typeof jsonObj.sources === 'object') {
+                                Object.keys(jsonObj.sources).forEach((k) => {
+                                    const s = jsonObj.sources[k];
+                                    if (s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url)) coreUrls.add(s.url);
+                                });
+                            }
+                            if (typeof jsonObj.sprite === 'string' && /^https?:\/\//i.test(jsonObj.sprite)) {
+                                coreUrls.add(jsonObj.sprite + '.json');
+                                coreUrls.add(jsonObj.sprite + '.png');
+                                coreUrls.add(jsonObj.sprite + '@2x.json');
+                                coreUrls.add(jsonObj.sprite + '@2x.png');
+                            }
+                            if (typeof jsonObj.glyphs === 'string' && /^https?:\/\//i.test(jsonObj.glyphs)) {
+                                fontStacks.forEach((fs) => {
+                                    fontRanges.forEach((rg) => {
+                                        coreUrls.add(jsonObj.glyphs.replace('{fontstack}', encodeURIComponent(fs)).replace('{range}', rg));
+                                    });
+                                });
+                            }
                         }
                     } catch (_) {}
                 }
-                return stored;
+                return Array.from(coreUrls);
             }
 
             function setSectorUi(statusText, done, total, active) {
@@ -2215,6 +2278,9 @@
                 if (mlBtn) mlBtn.disabled = Boolean(active);
                 if (fill && total > 0) fill.style.width = Math.min(100, Math.round((done / total) * 100)) + '%';
                 if (txt && total > 0) txt.textContent = done + ' / ' + total + ' blocos';
+                if (window.AzRuntime && window.AzRuntime.events && typeof window.AzRuntime.events.emit === 'function') {
+                    try { window.AzRuntime.events.emit('map:warmup', { statusText, done, total, active: Boolean(active) }); } catch (_) {}
+                }
             }
 
             function latLngToTile(lat, lng, z) {
@@ -2304,15 +2370,24 @@
                     if (c && typeof c.lat === 'number') { lat = c.lat; lng = c.lng; }
                 }
                 bindPauseListeners();
-                const urls = buildSectorTileUrls(lat, lng, Boolean(isManual));
                 precacheCancelled = false;
                 precacheRunning = true;
                 let done = 0;
+                const coreAssets = await azResolveCoreStyleAssets().catch(() => []);
+                const tileUrls = buildSectorTileUrls(lat, lng, Boolean(isManual));
+                const seenAll = new Set();
+                const urls = [];
+                coreAssets.concat(tileUrls).forEach((u) => {
+                    if (u && !seenAll.has(u)) { seenAll.add(u); urls.push(u); }
+                });
                 const total = urls.length;
                 setSectorUi(isManual ? 'Baixando setor atual em alta definição...' : 'Aquecendo motor do mapa em segundo plano...', 0, total, true);
+                if (typeof window.azPreloadMapEngine === 'function') {
+                    try { window.azPreloadMapEngine(); } catch (_) {}
+                }
 
                 try {
-                    const CHUNK = 2;
+                    const CHUNK = 6;
                     for (let i = 0; i < urls.length; i += CHUNK) {
                         if (precacheCancelled) break;
                         while (mapInteracting && !precacheCancelled) {
@@ -2320,17 +2395,16 @@
                         }
                         if (precacheCancelled) break;
                         const slice = urls.slice(i, i + CHUNK);
+                        await azDirectPrecacheUrls(slice).catch(() => 0);
                         if (hasSwCtrl) {
-                            await azSwRequest({ type: 'PRECACHE_MAP_URLS', urls: slice }).catch(() => null);
-                        } else {
-                            await azDirectPrecacheUrls(slice).catch(() => 0);
+                            azSwRequest({ type: 'PRECACHE_MAP_URLS', urls: slice }).catch(() => null);
                         }
                         done += slice.length;
                         setSectorUi(isManual ? ('Salvando blocos (' + done + '/' + total + ')...') : ('Aquecendo mapa (' + done + '/' + total + ')...'), done, total, true);
                     }
                     if (!precacheCancelled) {
                         try { localStorage.setItem('az_map_precache_last_v1', JSON.stringify({ lat, lng, ts: Date.now() })); } catch (_) {}
-                        setSectorUi('Setor pronto para uso offline (' + done + ' blocos verificados).', total, total, false);
+                        setSectorUi('Motor do mapa aquecido (' + done + ' blocos em cache).', total, total, false);
                         if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
                         if (isManual && typeof showToast === 'function') showToast('Setor salvo para uso offline!');
                     }
@@ -2340,7 +2414,22 @@
             };
 
             let precacheScheduleTimer = null;
-            window.azScheduleAutoSectorPrecache = function() {
+            async function hasWarmCoreCache() {
+                if (typeof caches === 'undefined') return false;
+                try {
+                    const c = await caches.open('azimute-map-tiles-v1');
+                    const keys = await c.keys();
+                    if (!keys || keys.length < 24) return false;
+                    const hasStyle = await c.match('https://tiles.openfreemap.org/styles/dark');
+                    const hasPlanet = await c.match('https://tiles.openfreemap.org/planet');
+                    return Boolean(hasStyle && hasPlanet);
+                } catch (_) {
+                    return false;
+                }
+            }
+
+            window.azScheduleAutoSectorPrecache = function(opts) {
+                const o = opts || {};
                 if (precacheRunning) return;
                 const netAllow = isPrecacheNetworkAllowed(false);
                 if (!netAllow.ok) {
@@ -2348,26 +2437,38 @@
                     return;
                 }
                 if (!(navigator.serviceWorker && navigator.serviceWorker.controller) && typeof caches === 'undefined') return;
-                try {
-                    const last = JSON.parse(localStorage.getItem('az_map_precache_last_v1') || 'null');
-                    const lat = typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : -19.9191;
-                    const lng = typeof azimuteLastGeoLon === 'number' ? azimuteLastGeoLon : -43.9386;
-                    if (last && typeof last.lat === 'number') {
-                        const dLat = (lat - last.lat) * 111.32;
-                        const dLng = (lng - last.lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
-                        if (Math.hypot(dLat, dLng) < 2.0) return;
-                    }
-                } catch (_) {}
                 if (precacheScheduleTimer) clearTimeout(precacheScheduleTimer);
-                precacheScheduleTimer = setTimeout(() => {
+                precacheScheduleTimer = setTimeout(async () => {
                     precacheScheduleTimer = null;
+                    if (precacheRunning) return;
+                    try {
+                        const warmOk = await hasWarmCoreCache();
+                        if (warmOk && !o.force) {
+                            const last = JSON.parse(localStorage.getItem('az_map_precache_last_v1') || 'null');
+                            const lat = typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : -19.9191;
+                            const lng = typeof azimuteLastGeoLon === 'number' ? azimuteLastGeoLon : -43.9386;
+                            if (last && typeof last.lat === 'number') {
+                                const dLat = (lat - last.lat) * 111.32;
+                                const dLng = (lng - last.lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
+                                if (Math.hypot(dLat, dLng) < 2.0) return;
+                            }
+                        }
+                    } catch (_) {}
                     window.azStartSectorDownload(false);
-                }, 1800);
+                }, o.boot ? 1100 : 1200);
+            };
+            const scheduleBootWarmup = () => {
+                window.azSyncMapPrecachePolicyUi();
+                const curHost = (typeof location !== 'undefined' && location.hostname) || '';
+                const isTestLoop = curHost === '127.0.0.1' && !/Android/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+                if (!isTestLoop) {
+                    window.azScheduleAutoSectorPrecache({ boot: true });
+                }
             };
             if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', window.azSyncMapPrecachePolicyUi);
+                document.addEventListener('DOMContentLoaded', scheduleBootWarmup);
             } else {
-                window.azSyncMapPrecachePolicyUi();
+                scheduleBootWarmup();
             }
         })();
 

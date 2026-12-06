@@ -9,16 +9,19 @@
   const AI_CFG_KEY = "az_nexo_ai_config_v1";
   const GEMINI_CACHE_MODEL_KEY = "az_nexo_gemini_model_v1";
   const GEMINI_429_COOLDOWN_MS = 60000;
+  const GEMINI_404_COOLDOWN_MS = 300000;
+  const GEMINI_TTS_COOLDOWN_MS = 45000;
   const GEMINI_DEFAULT_MODELS = [
     "gemini-flash-lite-latest",
     "gemini-3.5-flash-lite",
-    "gemini-3.8-flash",
+    "gemini-2.5-flash-lite",
     "gemini-flash-latest",
-    "gemini-3.1-flash-lite",
-    "gemini-3.5-flash"
+    "gemini-2.5-flash",
+    "gemini-3.8-flash"
   ];
   let cachedGeminiModel = "";
   let geminiCooldownUntil = Object.create(null);
+  let geminiTtsCooldownUntil = 0;
 
   function isGeminiModelInCooldown(model, nowMs) {
     const key = String(model || "").trim();
@@ -153,6 +156,8 @@
       if (!patch.elevenVoiceId) next.elevenVoiceId = "";
       if (typeof patch.elevenError !== "string") next.elevenError = "";
     }
+    geminiCooldownUntil = Object.create(null);
+    geminiTtsCooldownUntil = 0;
     try {
       if (global.localStorage) global.localStorage.setItem(AI_CFG_KEY, JSON.stringify(next));
     } catch (_) {}
@@ -414,12 +419,12 @@
       }
     }
 
-    if (cfg.geminiKey) {
+    if (cfg.geminiKey && Date.now() >= geminiTtsCooldownUntil) {
       const ttsModels = ["gemini-2.5-flash-preview-tts"];
       const dryText = String(sentence || "").replace(/!+/g, ".").replace(/\.{2,}/g, ".").trim();
       for (let ti = 0; ti < ttsModels.length; ti++) {
         const ctrl3 = typeof global.AbortController === "function" ? new global.AbortController() : null;
-        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 18000) : null;
+        const t3 = ctrl3 ? setTimeout(function () { ctrl3.abort(); }, 8000) : null;
         try {
           const resp = await global.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + ttsModels[ti] + ":generateContent", {
             method: "POST",
@@ -446,11 +451,17 @@
             const inl = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].inlineData;
             if (inl && inl.data) {
               const blob = inlineAudioToPlayableBlob(inl.data, inl.mimeType || "audio/wav");
-              if (blob && blob.size > 256) return { url: URL.createObjectURL(blob), blob: blob, engine: "gemini_tts" };
+              if (blob && blob.size > 256) {
+                geminiTtsCooldownUntil = 0;
+                return { url: URL.createObjectURL(blob), blob: blob, engine: "gemini_tts" };
+              }
             }
+          } else if (resp && (resp.status === 404 || resp.status === 429 || resp.status >= 500)) {
+            geminiTtsCooldownUntil = Date.now() + GEMINI_TTS_COOLDOWN_MS;
           }
         } catch (_) {
           if (t3) clearTimeout(t3);
+          geminiTtsCooldownUntil = Date.now() + 20000;
         }
       }
     }
@@ -632,7 +643,7 @@
           const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
           if (methods.indexOf("generateContent") === -1) return false;
           const id = String(m.name || "").replace(/^models\//, "");
-          return /gemini/i.test(id) && !/image|tts|banana|robotics|computer-use|deep-research|antigravity|transcribe|lyria|2\.0|2\.5-flash|2\.5-pro|pro-latest|pro-preview/i.test(id);
+          return /gemini/i.test(id) && !/image|tts|banana|robotics|computer-use|deep-research|antigravity|transcribe|lyria|2\.0|2\.5-pro|pro-latest|pro-preview/i.test(id);
         })
         .map(function (m) { return String(m.name || "").replace(/^models\//, ""); });
     } catch (_) {
@@ -643,10 +654,15 @@
   async function trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, opts) {
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const useSearch = Boolean(opts && opts.enableTools) && !(opts && opts.disableTools);
+    const disableThinking = Boolean(opts && opts.disableThinking);
+    const effGen = Object.assign({ temperature: 0.35, maxOutputTokens: 460 }, genConfig || {});
+    if (!disableThinking && !effGen.thinkingConfig && /gemini-(?:2\.5|3|flash)/i.test(String(model || ""))) {
+      effGen.thinkingConfig = { thinkingBudget: 0 };
+    }
     const bodyObj = {
       systemInstruction: { parts: [{ text: sysPrompt }] },
       contents: contents,
-      generationConfig: genConfig || { temperature: 0.35, maxOutputTokens: 520 }
+      generationConfig: effGen
     };
     if (useSearch) {
       bodyObj.tools = [{ google_search: {} }];
@@ -659,13 +675,19 @@
           "x-goog-api-key": cfg.geminiKey
         },
         body: JSON.stringify(bodyObj)
-      }, 14000);
+      }, 8500);
       const data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
         const rawMsg = (data && data.error && data.error.message) || ("HTTP " + resp.status);
+        // Retry without thinkingConfig if a preview/older endpoint rejects the field
+        if (!disableThinking && resp.status === 400 && /thinking|budget/i.test(String(rawMsg))) {
+          const cleanGen = Object.assign({}, effGen);
+          delete cleanGen.thinkingConfig;
+          return trySingleGeminiModel(model, cfg, sysPrompt, contents, cleanGen, Object.assign({}, opts || {}, { disableThinking: true }));
+        }
         // Some older/test accounts reject google_search tool with HTTP 400; retry seamlessly without tools
         if (useSearch && resp.status === 400 && /tool|search|grounding|unsupported|schema/i.test(String(rawMsg))) {
-          return trySingleGeminiModel(model, cfg, sysPrompt, contents, genConfig, { enableTools: false, disableTools: true });
+          return trySingleGeminiModel(model, cfg, sysPrompt, contents, effGen, Object.assign({}, opts || {}, { enableTools: false, disableTools: true }));
         }
         return {
           ok: false,
@@ -740,6 +762,9 @@
           downgradeToolsAfter429 = true;
         }
         continue;
+      }
+      if (res.status === 404) {
+        markGeminiModelCooldown(model, GEMINI_404_COOLDOWN_MS);
       }
       sawNonRateLimitErr = true;
       if (!res.retryable) {

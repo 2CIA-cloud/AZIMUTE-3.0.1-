@@ -688,10 +688,12 @@ assert.strictEqual(kForce.moved, true);
 // 17) Native Android Edge-to-Edge, DND, QTH Lockscreen v2 & Multi-platform Nav URL checks
 assert(mainActJava.includes('LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES') && mainActJava.includes('WindowInsetsControllerCompat') && mainActJava.includes('INTERRUPTION_FILTER_ALARMS') && mainActJava.includes('shouldOverrideUrlLoading'));
 assert(qthSvcJava.includes('azimute_qth_live_v3') && qthSvcJava.includes('IMPORTANCE_HIGH') && qthSvcJava.includes('setBypassDnd(true)') && qthSvcJava.includes('Geocoder'));
+const savedUaNavUrl = sandbox.navigator.userAgent;
 sandbox.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X)';
 assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('maps://?daddr=-19.924200,-43.931700'));
 sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; Pixel 8)';
 assert(sandbox.azBuildExternalNavUrl(-19.9242, -43.9317, 'HPS Joao XXIII').startsWith('google.navigation:q=-19.924200,-43.931700'));
+sandbox.navigator.userAgent = savedUaNavUrl;
 
 // 18) NEXO Catalog, Orchestrator, Copilot Toggle & Dynamic Voice Cloning Config + Sentence Fallback
 const catHits = sandbox.AzCatalog.findTools('mapa dos estadios mineirao');
@@ -2685,8 +2687,47 @@ assert(orchAlvos.intent === 'ui_nav' && (orchAlvos.confirmed || []).some(c => St
 assert(swContent5.includes('./js/modules/ui/alvos-turno.js') && /azimute-app-shell-v7\.(4[7-9]|[5-9]\d)/.test(swContent5), 'sw.js must precache alvos-turno.js on v7.47+');
 
 const simHtmlSrc = fs.readFileSync(path.join(wwwDir, 'sim/simulador.html'), 'utf8');
-assert(simHtmlSrc.includes('btnR2') && simHtmlSrc.includes('stadium_poi') && simHtmlSrc.includes('STADIUM_BLOCKS'), 'Simulador 3D must include R2 mapping and Mineirao stadium POI stage');
+assert(simHtmlSrc.includes('triggerTilt') && simHtmlSrc.includes('btnConfirm') && simHtmlSrc.includes('stadium_poi') && simHtmlSrc.includes('STADIUM_BLOCKS'), 'Simulador 3D must include R2/L2 gimbal trigger tilt, POI confirm mapping and Mineirao stadium POI stage');
 assert(simHtmlSrc.includes('checkWorldCollisions') && simHtmlSrc.includes('az_sim3d_prefs_v1') && simHtmlSrc.includes('movingObstacles'), 'Simulador 3D must include collisions, persistent prefs and moving obstacles');
+
+// Regression: Android Capacitor APK (https://localhost + Android UA) must NEVER attempt desktop 127.0.0.1:7860 voice clone server
+sandbox.location = { hostname: 'localhost' };
+const savedUaApkVoice = sandbox.navigator.userAgent;
+sandbox.navigator.userAgent = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36';
+sandbox.AzNexoAi.saveConfig({ geminiKey: 'AQ.Ab8AndroidVoiceTest99', openaiKey: '', elevenKey: '', elevenVoiceId: '' });
+sandbox.AzVoiceTactical.setCloneConfig({ enabled: true, endpointUrl: 'https://2cia-azimute-nexo-voice.hf.space/tts' });
+let apkHitLocal7860 = false;
+let apkHitGeminiTts = false;
+sandbox.fetch = async (url) => {
+  const u = String(url);
+  if (u.includes('127.0.0.1:7860')) apkHitLocal7860 = true;
+  if (u.includes('gemini-2.5-flash-preview-tts:generateContent')) {
+    apkHitGeminiTts = true;
+    const pcm = Buffer.alloc(400, 1).toString('base64');
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { data: pcm, mimeType: 'audio/L16;codec=pcm;rate=24000' } }] } }]
+      })
+    };
+  }
+  return { ok: false, status: 404 };
+};
+sandbox.Audio = function (u) {
+  this.src = u;
+  this.onended = null;
+  this.play = () => { setTimeout(() => { if (this.onended) this.onended(); }, 0); return Promise.resolve(); };
+  this.pause = () => {};
+};
+await sandbox.AzVoiceTactical.speakDynamic('QAP no vetor norte.');
+assert.strictEqual(apkHitLocal7860, false, 'Android Capacitor https://localhost must NEVER call 127.0.0.1:7860');
+assert.strictEqual(apkHitGeminiTts, true, 'Android Capacitor https://localhost with Gemini key must route straight to gemini_tts Orus');
+sandbox.navigator.userAgent = savedUaApkVoice;
+delete sandbox.Audio;
+delete sandbox.location;
+
+const terrSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/territory-units.js'), 'utf8');
+assert(terrSrc.includes('azResolveCoreStyleAssets') && terrSrc.includes('hasWarmCoreCache') && terrSrc.includes('scheduleBootWarmup'), 'Map Aquecer Motor must resolve style/TileJSON/fonts and warm cold cache automatically on boot');
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',

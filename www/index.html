@@ -1753,7 +1753,7 @@
                     <div class="flex items-center gap-2 min-w-0">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <h2 class="text-base sm:text-lg font-mono font-bold text-white uppercase tracking-wide leading-none m-0">NEXO</h2>
+                                <h2 class="text-base sm:text-lg font-mono font-bold text-white uppercase tracking-wide leading-none m-0">NOMAD</h2>
                                 <span id="nexoActiveBrainBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#0D0D0D] border border-[#C5A869] text-pmmg-khaki break-words">Modo Offline Local</span>
                                 <span id="azNexoVoiceStatusChip" data-voice-state="idle" class="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-md bg-[#161616] border border-[#C5A869] text-[#C5A869] break-words">OFFLINE PRONTO</span>
                             </div>
@@ -1764,9 +1764,9 @@
                     </div>
                 </div>
 
-                <!-- Aviso discreto quando nenhuma chave externa esta configurada (NEXO 100% operacional offline) -->
+                <!-- Aviso discreto quando nenhuma chave externa esta configurada (NOMAD 100% operacional offline) -->
                 <div id="nexoOfflineNoticeBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D0D0D] border border-pmmg-border text-[11px] font-mono text-gray-300">
-                    <span>Comandos locais e base offline ativos. Para consultas IA externas, cadastre sua chave em Ajustes.</span>
+                    <span>Comandos locais e base offline do NOMAD ativos. Para consultas IA externas, cadastre sua chave em Ajustes.</span>
                     <button type="button" id="nexoOpenAiSettingsBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869]/75 text-[#C5A869] text-[10.5px] font-bold uppercase cursor-pointer shrink-0">Ajustes &gt; Perfil IA</button>
                 </div>
 
@@ -1783,7 +1783,7 @@
 
                 <!-- Barra de mensagem + Segurar para Falar -->
                 <div class="flex items-center gap-1.5 pt-2 border-t border-pmmg-border">
-                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte algo ao NEXO..." class="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 bg-[#0D0D0D] text-xs text-white placeholder-gray-400 rounded-xl border border-[#C5A869] focus:outline-none">
+                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte algo ao NOMAD..." class="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 bg-[#0D0D0D] text-xs text-white placeholder-gray-400 rounded-xl border border-[#C5A869] focus:outline-none">
                     <button type="button" id="nexoCentralMicBtn" class="min-h-[44px] min-w-[44px] px-2.5 py-2.5 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 select-none whitespace-nowrap" style="touch-action:none;-webkit-touch-callout:none;">Seg. Voz</button>
                     <button type="button" id="nexoCentralSendBtn" class="min-h-[44px] min-w-[44px] px-3 py-2.5 rounded-xl bg-pmmg-khaki text-pmmg-black text-[11px] font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Enviar</button>
                 </div>

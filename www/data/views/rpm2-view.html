@@ -1,4 +1,8 @@
 <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">2ª RPM • RMBH</span>
+                    <button type="button" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[36px] px-3 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-pmmg-khaki text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1 cursor-pointer"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i><span>Voltar</span></button>
+                </div>
                 <div id="rpm2SearchBoxWrapper" class="relative">
                     <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
                     <input type="text" id="rpm2SearchInput" autocomplete="off" placeholder="Buscar rua, bairro, cia ou BPM..." class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-gold transition-all" oninput="syncUnitsSearchWithGlobal(this.value, 'rpm2SearchDropdown')" onfocus="syncUnitsSearchWithGlobal(this.value, 'rpm2SearchDropdown')">

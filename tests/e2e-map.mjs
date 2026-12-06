@@ -3205,26 +3205,47 @@ try {
     }
     const holdDone = hadWindDrift && window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'hold_aim';
 
-    // 8. Bloco 7: R2 marca POI/alvo sem tiro, Estadio Mineirao (4 POIs), obstaculos moveis e colisao
+    // 8. Bloco 7: R2 sobe / L2 desce gimbal, A/X marca POI/alvo sem tiro, Estadio Mineirao (4 POIs), obstaculos moveis e colisao
     window.AzSimulator.setPrefs({ sensitivity: 1.2, maxSpeed: 42, difficultyLevel: 2 });
     const simPrefsSaved = window.AzSimulator.getPrefs();
     window.AzSimulator.setMission('stadium_poi');
     const movingObstActive = Array.isArray(window.AzSimulator.state.movingObstacles) && window.AzSimulator.state.movingObstacles.length >= 2;
     const origGpR2 = navigator.getGamepads;
+    let r2L2GimbalOk = false;
     try {
+      // Verifica mecanica de guimbal: L2 desce (-), R2 sobe (+)
+      const startPitchGp = window.AzSimulator.state.gimbalPitchDeg;
+      navigator.getGamepads = () => [{
+        connected: true,
+        id: 'Gamepad Gimbal L2/R2',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 6, value: idx === 6 ? 1 : 0 }))
+      }];
+      for (let gDown = 0; gDown < 4; gDown++) window.AzSimulator.stepInput(0.15);
+      const afterL2Pitch = window.AzSimulator.state.gimbalPitchDeg;
+      navigator.getGamepads = () => [{
+        connected: true,
+        id: 'Gamepad Gimbal L2/R2',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 7, value: idx === 7 ? 1 : 0 }))
+      }];
+      for (let gUp = 0; gUp < 6; gUp++) window.AzSimulator.stepInput(0.15);
+      const afterR2Pitch = window.AzSimulator.state.gimbalPitchDeg;
+      r2L2GimbalOk = afterL2Pitch < startPitchGp - 5 && afterR2Pitch > afterL2Pitch + 5;
+
       for (let pi = 0; pi < 4; pi++) {
         window.AzSimulator.frameTarget();
         for (let fs = 0; fs < 10; fs++) window.AzSimulator.stepInput(0.15, { connected: true, yaw: 0, throttle: 0, roll: 0, pitch: 0, gimbal: 0, pan: 0 });
         navigator.getGamepads = () => [{
           connected: true,
-          id: 'Gamepad R2 POI',
+          id: 'Gamepad Confirm POI',
           axes: [0, 0, 0, 0],
-          buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 7, value: idx === 7 ? 1 : 0 }))
+          buttons: Array.from({ length: 16 }, (_, idx) => ({ pressed: idx === 0, value: idx === 0 ? 1 : 0 }))
         }];
         window.AzSimulator.stepInput(0.05);
         navigator.getGamepads = () => [{
           connected: true,
-          id: 'Gamepad R2 POI',
+          id: 'Gamepad Confirm POI',
           axes: [0, 0, 0, 0],
           buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
         }];
@@ -3233,7 +3254,7 @@ try {
     } finally {
       navigator.getGamepads = origGpR2;
     }
-    const stadiumPoiDone = window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'stadium_poi';
+    const stadiumPoiDone = r2L2GimbalOk && window.AzSimulator.state.completed && window.AzSimulator.state.mission === 'stadium_poi';
 
     window.AzSimulator.setMission('free');
     window.AzSimulator.state.x = -115;

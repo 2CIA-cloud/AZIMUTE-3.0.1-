@@ -1738,7 +1738,7 @@
           audioMime: params.audioMime,
           missionDossier: internalRagContext,
           context: { street: liveQth.street, area: liveQth.area, hospital: liveQth.hospital, lat: pos.lat, lon: pos.lon },
-          history: loadConversationLog()
+          history: loadConversationLog().slice(-4)
         });
         if (aiRes && aiRes.ok) {
           transientLocalFallbackMode = false;

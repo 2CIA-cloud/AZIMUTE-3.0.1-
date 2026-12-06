@@ -5501,4 +5501,24 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     if (typeof dlg.close === "function") dlg.close();
     else dlg.removeAttribute("open");
   };
+
+  window.azPreloadMapEngine = function () {
+    if (typeof maplibregl !== "undefined" || document.getElementById("az-maplibre-loader")) return true;
+    const pol = typeof window.azGetMapPrecacheDataPolicy === "function" ? window.azGetMapPrecacheDataPolicy() : "wifi_and_mobile";
+    if (pol === "off") return false;
+    try {
+      const s = document.createElement("script");
+      s.id = "az-maplibre-loader";
+      s.src = "./vendor/maplibre-gl.js";
+      s.async = true;
+      s.onload = () => {
+        if (window.azimuteCurrentViewId === "gps" && typeof initAzimuteGeo === "function") initAzimuteGeo();
+      };
+      s.onerror = () => { try { s.remove(); } catch (_) {} };
+      document.head.appendChild(s);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
 })();

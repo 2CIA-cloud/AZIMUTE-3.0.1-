@@ -126,12 +126,12 @@
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "none";
     if (aiProvider === "gemini_tts") {
-      return { firstLimit: 68, restLimit: 340 };
+      return { firstLimit: 48, restLimit: 320 };
     }
     if (aiProvider === "openai_tts" || aiProvider === "elevenlabs") {
-      return { firstLimit: 62, restLimit: 320 };
+      return { firstLimit: 54, restLimit: 300 };
     }
-    return { firstLimit: 58, restLimit: 280 };
+    return { firstLimit: 52, restLimit: 280 };
   }
 
   function loadCloneConfig() {
@@ -168,10 +168,10 @@
   function isExplicitRemoteCloneConfigured(cfg) {
     if (!cfg || !cfg.enabled) return false;
     const host = (global.location && global.location.hostname) || "";
-    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const isDesktopLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host) && isDesktopBrowser();
     const hasCustomEndpoint = Boolean(cfg.endpointUrl && cfg.endpointUrl !== DEFAULT_VOICE_CLOUD_ENDPOINT);
     const hasWarmLocal = Boolean(localHealthCache && localHealthCache.healthy);
-    return Boolean(cfg.useRemoteCloneServer === true || hasCustomEndpoint || isLocalHost || hasWarmLocal);
+    return Boolean(cfg.useRemoteCloneServer === true || hasCustomEndpoint || isDesktopLocalHost || hasWarmLocal);
   }
 
   function resolveSessionVoiceEngine(cfg) {
@@ -180,7 +180,7 @@
       ? global.AzNexoAi.getActiveVoiceProvider()
       : "local";
     const host = (global.location && global.location.hostname) || "";
-    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const isDesktopLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host) && isDesktopBrowser();
     const hasWarmLocal = Boolean(localHealthCache && localHealthCache.healthy);
     const explicitClone = isExplicitRemoteCloneConfigured(cfg);
     const sig = [
@@ -191,14 +191,15 @@
       cfg && cfg.useRemoteCloneServer ? "1" : "0",
       hasWarmLocal ? "1" : "0",
       (cfg && cfg.endpointUrl) || "",
-      host
+      host,
+      isDesktopBrowser() ? "d" : "m"
     ].join("|");
     if (lockedSessionVoice && lockedSessionVoice.signature === sig) {
       return lockedSessionVoice.engine;
     }
     let chosen = "native_fixed";
     if (cfg && cfg.enabled && aiVoiceEng === "elevenlabs") chosen = "elevenlabs";
-    else if (cfg && cfg.enabled && (isLocalHost || hasWarmLocal)) chosen = "clone_endpoint";
+    else if (cfg && cfg.enabled && (isDesktopLocalHost || hasWarmLocal)) chosen = "clone_endpoint";
     else if (cfg && cfg.enabled && aiVoiceEng === "openai_tts") chosen = "openai_tts";
     else if (cfg && cfg.enabled && aiVoiceEng === "gemini_tts") chosen = "gemini_tts";
     else if (explicitClone) chosen = "clone_endpoint";
@@ -225,8 +226,11 @@
       const cached = ttsVoices.find(function (v) { return v.voiceURI === pinnedNativeVoiceUri; });
       if (cached) return cached;
     }
-    const pick = ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /antonio|daniel|felipe|ricardo|fabio/i.test(v.name) && !/online|natural/i.test(v.name); })
-      || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && /antonio|daniel|felipe|ricardo|google/i.test(v.name); })
+    const maleHintRe = /antonio|daniel|felipe|ricardo|fabio|donato|julio|valerio|ptd|jfb|male|masculin/i;
+    const femaleHintRe = /luciana|maria|fernanda|francisca|thalita|afs|fem/i;
+    const pick = ttsVoices.find(function (v) { return /pt/i.test(v.lang) && maleHintRe.test(v.name) && !/online|natural/i.test(v.name); })
+      || ttsVoices.find(function (v) { return /pt/i.test(v.lang) && maleHintRe.test(v.name); })
+      || ttsVoices.find(function (v) { return /pt-br/i.test(v.lang) && !femaleHintRe.test(v.name); })
       || ttsVoices.find(function (v) { return /pt-br/i.test(v.lang); })
       || ttsVoices.find(function (v) { return /pt/i.test(v.lang); })
       || null;
@@ -493,7 +497,7 @@
 
   async function fetchNeuralBlockWithEngine(blockText, cfg, forcedEngine) {
     const host = (global.location && global.location.hostname) || "";
-    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host) && isDesktopBrowser();
     const aiCfg = (global.AzNexoAi && typeof global.AzNexoAi.loadConfig === "function") ? global.AzNexoAi.loadConfig() : {};
     const hasElevenCloned = Boolean(aiCfg.elevenKey && aiCfg.elevenVoiceId);
     const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
@@ -961,7 +965,7 @@
       if (cfg.enabled && sessionEngine !== "native_fixed") {
         warmUpVoiceEndpoint(false);
         const host = (global.location && global.location.hostname) || "";
-        const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host);
+        const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(host) && isDesktopBrowser();
         const aiVoiceEng = (global.AzNexoAi && typeof global.AzNexoAi.getActiveVoiceProvider === "function")
           ? global.AzNexoAi.getActiveVoiceProvider()
           : "local";
