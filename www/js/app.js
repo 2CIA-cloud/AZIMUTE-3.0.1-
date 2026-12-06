@@ -3760,9 +3760,13 @@
                     const gm = window.azGeoMap;
                     if (gm) {
                         try {
-                            if (gm.dragPan && typeof gm.dragPan.isEnabled === 'function' && !gm.dragPan.isEnabled()) gm.dragPan.enable();
-                            if (gm.scrollZoom && typeof gm.scrollZoom.isEnabled === 'function' && !gm.scrollZoom.isEnabled()) gm.scrollZoom.enable();
-                            if (gm.touchZoomRotate && typeof gm.touchZoomRotate.isEnabled === 'function' && !gm.touchZoomRotate.isEnabled()) gm.touchZoomRotate.enable();
+                            const tacInst = window.AzTac && window.AzTac.tac;
+                            const drawLocked = Boolean(tacInst && (tacInst.drawActive || tacInst.eraserActive || tacInst.mapLocked));
+                            if (!drawLocked) {
+                                if (gm.dragPan && typeof gm.dragPan.isEnabled === 'function' && !gm.dragPan.isEnabled()) gm.dragPan.enable();
+                                if (gm.scrollZoom && typeof gm.scrollZoom.isEnabled === 'function' && !gm.scrollZoom.isEnabled()) gm.scrollZoom.enable();
+                                if (gm.touchZoomRotate && typeof gm.touchZoomRotate.isEnabled === 'function' && !gm.touchZoomRotate.isEnabled()) gm.touchZoomRotate.enable();
+                            }
                         } catch (_) {}
                     }
                     const tPos = window.azimuteTacState && window.azimuteTacState.myPos;

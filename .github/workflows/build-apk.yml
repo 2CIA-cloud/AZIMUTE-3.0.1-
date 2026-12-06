@@ -79,6 +79,7 @@ jobs:
             "android.permission.ACCESS_NOTIFICATION_POLICY",
             "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.RECORD_AUDIO",
+            "android.permission.MODIFY_AUDIO_SETTINGS",
             "android.permission.CAMERA",
             "android.permission.SEND_SMS",
             "android.permission.CALL_PHONE",

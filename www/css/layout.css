@@ -628,7 +628,7 @@
   body.az-map-expanded #azGeoRouteBox,
   body.az-map-expanded #azGeoLayersBox:not(.is-open),
   body.az-map-expanded #azGeoMunBox,
-  body.az-map-expanded #azGeoCfgBox,
+  body.az-map-expanded #azGeoCfgBox:not(.is-open),
   body.az-map-expanded #azGeoStatus {
     display: none !important;
     visibility: hidden !important;
@@ -742,6 +742,7 @@
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoLockBadge,
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoNorthBadge,
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoTiltBadge,
+  body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoCalHudBtn,
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azK9HudBtn,
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azK9Popover,
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azGeoCenterFab,
@@ -811,6 +812,54 @@
     right: calc(10px + env(safe-area-inset-right, 0px)) !important;
     z-index: 100044 !important;
     display: flex !important;
+  }
+  #azGeoCalHudBtn {
+    position: absolute;
+    right: 62px;
+    top: 62px;
+    z-index: 600;
+    height: 30px;
+    min-width: 44px;
+    padding: 0 9px;
+    border-radius: 9px;
+    background: #0D0D0D;
+    border: 1px solid #C5A869;
+    color: #C5A869;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #azGeoCalHudBtn.is-active {
+    background: #C5A869;
+    color: #0D0D0D;
+  }
+  body.az-map-fullscreen #azGeoCalHudBtn,
+  body.az-map-expanded #azGeoCalHudBtn {
+    position: fixed !important;
+    top: calc(var(--az-top-hud-safe, 52px) + 40px) !important;
+    right: calc(52px + env(safe-area-inset-right, 0px)) !important;
+    z-index: 100044 !important;
+    display: flex !important;
+  }
+  #azGeoCfgBox.is-open.az-cal-floating {
+    display: block !important;
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(var(--az-bnav-h, 58px) + 14px) !important;
+    max-width: 390px !important;
+    margin: 0 auto !important;
+    max-height: 62dvh !important;
+    overflow-y: auto !important;
+    z-index: 100060 !important;
+    background: #141414 !important;
+    border: 1.5px solid #C5A869 !important;
+    border-radius: 12px !important;
+    padding: 10px !important;
+  }
+  body.az-map-expanded #azGeoCfgBox.is-open.az-cal-floating {
+    bottom: 20px !important;
   }
   body.az-map-fullscreen #azK9HudBtn,
   body.az-map-expanded #azK9HudBtn {

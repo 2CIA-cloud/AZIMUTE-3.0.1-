@@ -473,6 +473,37 @@
     }
   }
 
+  function syncMapToolInteractionLock(m) {
+    if (!m) return;
+    const drawOrErase = Boolean(tac.drawActive || tac.eraserActive);
+    const fullLock = Boolean(tac.mapLocked);
+    try {
+      if (m.dragPan) (drawOrErase || fullLock) ? m.dragPan.disable() : m.dragPan.enable();
+      if (m.touchZoomRotate) {
+        if (drawOrErase || fullLock) {
+          m.touchZoomRotate.disable();
+        } else {
+          m.touchZoomRotate.enable();
+          if (typeof m.touchZoomRotate.enableRotation === "function") m.touchZoomRotate.enableRotation();
+        }
+      }
+      if (m.doubleClickZoom) (drawOrErase || fullLock) ? m.doubleClickZoom.disable() : m.doubleClickZoom.enable();
+      if (m.dragRotate) fullLock ? m.dragRotate.disable() : m.dragRotate.enable();
+      if (m.scrollZoom) fullLock ? m.scrollZoom.disable() : m.scrollZoom.enable();
+      if (m.touchPitch) (drawOrErase || fullLock) ? m.touchPitch.disable() : m.touchPitch.enable();
+      if (m.boxZoom) fullLock ? m.boxZoom.disable() : m.boxZoom.enable();
+      const c = typeof m.getContainer === "function" ? m.getContainer() : null;
+      const cv = typeof m.getCanvas === "function" ? m.getCanvas() : null;
+      const ta = drawOrErase ? "none" : "";
+      if (c) c.style.touchAction = ta;
+      if (cv) cv.style.touchAction = ta;
+    } catch (_) {}
+  }
+
+  function syncAllMapsToolLocks() {
+    tac.maps.forEach(syncMapToolInteractionLock);
+  }
+
   // Garante exclusividade estrita: apenas UMA ferramenta armada por vez
   function disarmAllTacticalTools(exceptAct) {
     if (exceptAct !== "draw_free") tac.drawActive = false;
@@ -502,12 +533,7 @@
         if (typeof renderTerrainTracesOnMaps === "function") renderTerrainTracesOnMaps(true);
       }
     }
-    tac.maps.forEach(function (m) {
-      if (m && m.dragPan) {
-        if (tac.drawActive || tac.eraserActive || tac.mapLocked) m.dragPan.disable();
-        else m.dragPan.enable();
-      }
-    });
+    syncAllMapsToolLocks();
   }
 
   function refreshLeftControls() {
@@ -964,6 +990,23 @@
     broadcastPacket({ kind: "rtc_tx_state", speaking: false });
   }
 
+  async function ensureNativePttMicPermission() {
+    try {
+      const cap = window.Capacitor;
+      const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (isNative && plug && typeof plug.ensureMicrophonePermission === "function") {
+        const res = await plug.ensureMicrophonePermission();
+        if (res && res.granted === false) {
+          return { granted: false, reason: res.error || "Permissão RECORD_AUDIO negada no Android." };
+        }
+      }
+      return { granted: true, reason: "" };
+    } catch (e) {
+      return { granted: true, reason: "" };
+    }
+  }
+
   // --- CONTROLADOR UNIFICADO DO BOTÃO PTT ---
   async function startSelectedPtt() {
     if (tac.isRecordingPtt) return;
@@ -972,6 +1015,16 @@
     if (!tac.ws || tac.ws.readyState !== 1) {
       connectLiveRoom();
       showToast("Rede desconectada — reconectando sala...", 2600, true);
+      return;
+    }
+
+    const nativeMic = await ensureNativePttMicPermission();
+    if (!nativeMic.granted) {
+      showToast(nativeMic.reason || "Autorize o microfone nas configurações do Android.", 3400, true);
+      return;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      showToast(window.isSecureContext ? "API de microfone indisponível na WebView." : "Microfone exige acesso seguro (HTTPS).", 3400, true);
       return;
     }
 
@@ -999,11 +1052,17 @@
       syncPttUi();
       setSpeakerBanner("", false);
       const errName = (err && err.name) || "";
-      let msg = "Microfone indisponível.";
+      const errDetail = (err && err.message) ? String(err.message).slice(0, 80) : "";
+      if (typeof console !== "undefined" && console.warn) {
+        console.warn("[AZIMUTE PTT] getUserMedia/audio error:", errName, errDetail, err);
+      }
+      let msg = "Microfone indisponível" + (errName ? ` (${errName})` : ".");
       if (!window.isSecureContext) msg = "Microfone exige acesso seguro (HTTPS).";
-      else if (errName === "NotAllowedError" || errName === "PermissionDeniedError") msg = "Permissão de microfone negada no navegador.";
+      else if (errName === "NotAllowedError" || errName === "PermissionDeniedError") msg = "Permissão de microfone negada na WebView/sistema.";
       else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") msg = "Nenhum microfone encontrado no aparelho.";
-      showToast(msg, 3400, true);
+      else if (errName === "NotReadableError" || errName === "TrackStartError") msg = "Microfone em uso por outro app/chamada.";
+      else if (errName === "SecurityError") msg = "Contexto de segurança bloqueou o microfone.";
+      showToast(msg, 3600, true);
     }
   }
 
@@ -1370,9 +1429,9 @@
         });
       }
     });
-    if (!fromSync) saveDrawStrokesToStorage();
+    if (!fromSync && !skipBroadcast) saveDrawStrokesToStorage();
     if (!fromSync && !skipBroadcast) broadcastPacket({ kind: "draw_strokes", strokes: validStrokes });
-    refreshLeftControls();
+    if (!skipBroadcast) refreshLeftControls();
   }
 
   function openStrokeEditPopover(strokeObj) {
@@ -1428,12 +1487,7 @@
     tac.drawActive = Boolean(enable);
     const tile = document.getElementById("azGridDrawTile");
     if (tile) tile.classList.toggle("is-on", tac.drawActive);
-    tac.maps.forEach(function (m) {
-      if (m && m.dragPan) {
-        if (tac.drawActive || tac.eraserActive || tac.mapLocked) m.dragPan.disable();
-        else m.dragPan.enable();
-      }
-    });
+    syncAllMapsToolLocks();
     syncPenDockUi();
     refreshLeftControls();
   }
@@ -1443,12 +1497,7 @@
     tac.eraserActive = Boolean(enable);
     const eTile = document.getElementById("azGridEraserTile");
     if (eTile) eTile.classList.toggle("is-on", tac.eraserActive);
-    tac.maps.forEach(function (m) {
-      if (m && m.dragPan) {
-        if (tac.eraserActive || tac.drawActive || tac.mapLocked) m.dragPan.disable();
-        else m.dragPan.enable();
-      }
-    });
+    syncAllMapsToolLocks();
     refreshLeftControls();
   }
 
@@ -5973,11 +6022,39 @@
     const container = map.getContainer();
 
     let holdTimer = null, holdReady = false, sx = 0, sy = 0, downLngLat = null, isFreeDrawing = false, isErasing = false;
+    let pendingTextPick = null;
+    let drawRafPending = 0;
     const activePointers = new Set();
     const cancelHold = function () {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       holdReady = false;
     };
+    const capturePointerSafe = function (pid) {
+      try {
+        if (typeof container.setPointerCapture === "function") container.setPointerCapture(pid);
+      } catch (_) {}
+    };
+    const releasePointerSafe = function (pid) {
+      try {
+        if (typeof container.releasePointerCapture === "function" && container.hasPointerCapture && container.hasPointerCapture(pid)) {
+          container.releasePointerCapture(pid);
+        }
+      } catch (_) {}
+    };
+    const finishFreeStroke = function () {
+      if (!isFreeDrawing) return;
+      isFreeDrawing = false;
+      if (drawRafPending) {
+        cancelAnimationFrame(drawRafPending);
+        drawRafPending = 0;
+      }
+      if (tac.drawStrokes.length > 0) {
+        const lastStk = tac.drawStrokes[tac.drawStrokes.length - 1];
+        pushUndoAction({ type: "stroke", stroke: lastStk });
+      }
+      renderFreehandStrokes(false);
+    };
+    syncMapToolInteractionLock(map);
 
     container.addEventListener("touchstart", function (ev) {
       if (ev.touches && ev.touches.length > 1) cancelHold();
@@ -6021,6 +6098,7 @@
       if (tac.eraserActive) {
         ev.preventDefault();
         ev.stopPropagation();
+        capturePointerSafe(ev.pointerId);
         isErasing = true;
         eraseAtMapPoint(map, px, py, ll);
         return;
@@ -6033,9 +6111,8 @@
       if (tac.toolMode === "text_pick") {
         ev.preventDefault();
         ev.stopPropagation();
-        tac.toolMode = null;
-        refreshLeftControls();
-        openMapTextComposer({ lat: ll.lat, lng: ll.lng }, ev.clientX, ev.clientY, null);
+        capturePointerSafe(ev.pointerId);
+        pendingTextPick = { ll: { lat: ll.lat, lng: ll.lng }, x: ev.clientX, y: ev.clientY, pointerId: ev.pointerId };
         return;
       }
 
@@ -6071,6 +6148,7 @@
       if (tac.drawActive) {
         ev.preventDefault();
         ev.stopPropagation();
+        capturePointerSafe(ev.pointerId);
         isFreeDrawing = true;
         const wPx = Math.max(2, Math.min(16, Number(tac.penWidth) || 4));
         tac.drawStrokes.push({
@@ -6220,6 +6298,11 @@
     }, true);
 
     container.addEventListener("pointermove", function (ev) {
+      if (pendingTextPick && ev.pointerId === pendingTextPick.pointerId) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        return;
+      }
       if (isErasing && tac.eraserActive) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -6236,9 +6319,19 @@
         const ll = map.unproject([ev.clientX - r.left, ev.clientY - r.top]);
         if (ll && tac.drawStrokes.length > 0) {
           const curStroke = tac.drawStrokes[tac.drawStrokes.length - 1];
-          if (Array.isArray(curStroke)) curStroke.push([ll.lng, ll.lat]);
-          else if (curStroke && Array.isArray(curStroke.coords)) curStroke.coords.push([ll.lng, ll.lat]);
-          renderFreehandStrokes(false, true);
+          const pts = Array.isArray(curStroke) ? curStroke : (curStroke && Array.isArray(curStroke.coords) ? curStroke.coords : null);
+          if (pts) {
+            const lastPt = pts[pts.length - 1];
+            if (!lastPt || Math.abs(lastPt[0] - ll.lng) > 1e-7 || Math.abs(lastPt[1] - ll.lat) > 1e-7) {
+              pts.push([ll.lng, ll.lat]);
+            }
+          }
+          if (!drawRafPending) {
+            drawRafPending = requestAnimationFrame(function () {
+              drawRafPending = 0;
+              if (isFreeDrawing) renderFreehandStrokes(false, true);
+            });
+          }
         }
         return;
       }
@@ -6249,13 +6342,24 @@
 
     container.addEventListener("pointerup", function (ev) {
       activePointers.delete(ev.pointerId);
+      releasePointerSafe(ev.pointerId);
+      if (pendingTextPick && ev.pointerId === pendingTextPick.pointerId) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const pick = pendingTextPick;
+        pendingTextPick = null;
+        tac.toolMode = null;
+        refreshLeftControls();
+        requestAnimationFrame(function () {
+          openMapTextComposer(pick.ll, pick.x, pick.y, null);
+        });
+        return;
+      }
       if (isErasing) { isErasing = false; return; }
       if (isFreeDrawing) {
-        isFreeDrawing = false;
-        if (tac.drawStrokes.length > 0) {
-          pushUndoAction({ type: "stroke", stroke: tac.drawStrokes[tac.drawStrokes.length - 1] });
-        }
-        renderFreehandStrokes(false);
+        ev.preventDefault();
+        ev.stopPropagation();
+        finishFreeStroke();
         return;
       }
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
@@ -6265,8 +6369,12 @@
 
     container.addEventListener("pointercancel", function (ev) {
       activePointers.delete(ev.pointerId);
+      releasePointerSafe(ev.pointerId);
+      if (pendingTextPick && ev.pointerId === pendingTextPick.pointerId) {
+        pendingTextPick = null;
+      }
       isErasing = false;
-      isFreeDrawing = false;
+      if (isFreeDrawing) finishFreeStroke();
       cancelHold();
     }, true);
     window.addEventListener("pointerup", function (ev) { activePointers.delete(ev.pointerId); }, true);
@@ -8023,14 +8131,7 @@
         ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
         : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>';
     }
-    tac.maps.forEach(function (m) {
-      ["dragPan", "dragRotate", "scrollZoom", "doubleClickZoom", "touchZoomRotate", "touchPitch", "boxZoom"].forEach(function (h) {
-        if (m[h]) (tac.mapLocked || (h === "dragPan" && (tac.drawActive || tac.eraserActive))) ? m[h].disable() : m[h].enable();
-      });
-      if (!tac.mapLocked && m.touchZoomRotate && typeof m.touchZoomRotate.enableRotation === "function") {
-        m.touchZoomRotate.enableRotation();
-      }
-    });
+    syncAllMapsToolLocks();
     showToast(tac.mapLocked ? "Mapa travado." : "Mapa destravado.");
   });
 

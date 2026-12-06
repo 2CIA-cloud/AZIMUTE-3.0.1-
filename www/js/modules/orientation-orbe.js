@@ -96,14 +96,46 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
             if (dialSvg) dialSvg.style.transform = 'rotate(' + (-normDeg).toFixed(1) + 'deg)';
         }
 
+        function computeOrbeTiltCompensatedHeading(ev, screenOffset) {
+            if (!ev || typeof ev.alpha !== 'number' || isNaN(ev.alpha)) return null;
+            if (typeof ev.beta !== 'number' || isNaN(ev.beta) || typeof ev.gamma !== 'number' || isNaN(ev.gamma)) {
+                return (360 - ev.alpha) % 360;
+            }
+            const rad = Math.PI / 180;
+            const a = ev.alpha * rad;
+            const b = ev.beta * rad;
+            const g = ev.gamma * rad;
+            const cA = Math.cos(a), sA = Math.sin(a);
+            const cB = Math.cos(b), sB = Math.sin(b);
+            const cG = Math.cos(g), sG = Math.sin(g);
+            const flatness = Math.abs(cB * cG);
+
+            if (flatness < 0.70 && (sB > -0.25 || Math.abs(sG) > 0.45)) {
+                const east = -cA * sG - sA * sB * cG;
+                const north = -sA * sG + cA * sB * cG;
+                if (Math.hypot(east, north) >= 1e-4) {
+                    const az = (Math.atan2(east, north) * 180) / Math.PI;
+                    return ((az - (Number(screenOffset) || 0)) % 360 + 360) % 360;
+                }
+            } else {
+                const east = -sA * cB;
+                const north = cA * cB;
+                if (Math.hypot(east, north) >= 1e-4) {
+                    return ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+                }
+            }
+            return (360 - ev.alpha) % 360;
+        }
+
         function handleAzimuteDeviceOrientation(ev) {
             let rawHeading = null;
+            const screenOffset = getAzimuteScreenOrientationOffset();
 
             // 1. iOS (webkitCompassHeading)
             if (typeof ev.webkitCompassHeading === 'number' && !isNaN(ev.webkitCompassHeading)) {
                 rawHeading = ev.webkitCompassHeading;
             }
-            // 2. Android / Padrão W3C (alpha válido)
+            // 2. Android / Padrão W3C (alpha válido + compensação 3D beta/gamma)
             else if (ev.alpha !== null && ev.alpha !== undefined && typeof ev.alpha === 'number' && !isNaN(ev.alpha)) {
                 // Se usarmos tanto deviceorientationabsolute quanto deviceorientation, prioriza absoluto quando disponível
                 if (ev.type === 'deviceorientation' && window._azimuteHasAbsoluteOrientation) {
@@ -112,7 +144,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
                 if (ev.type === 'deviceorientationabsolute' || ev.absolute === true) {
                     window._azimuteHasAbsoluteOrientation = true;
                 }
-                rawHeading = (360 - ev.alpha) % 360;
+                rawHeading = computeOrbeTiltCompensatedHeading(ev, screenOffset);
             }
 
             if (rawHeading === null || isNaN(rawHeading)) {
@@ -123,7 +155,6 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
             }
 
             // Aplica compensação automática quando a tela estiver na horizontal (Modo GRID / Landscape)
-            const screenOffset = getAzimuteScreenOrientationOffset();
             const compensatedHeading = (rawHeading + screenOffset + 360) % 360;
             updateCompassUiWithValidHeading(compensatedHeading);
         }

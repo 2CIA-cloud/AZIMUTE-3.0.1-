@@ -2855,12 +2855,62 @@ function initAzimuteGeo() {
     });
   }
 
-  if (cfgToggleBtn && cfgBox) {
-    cfgToggleBtn.addEventListener("click", () => {
-      const open = cfgBox.classList.toggle("is-open");
+  const cfgOrigParent = cfgBox ? cfgBox.parentElement : null;
+  const cfgOrigNext = cfgBox ? cfgBox.nextSibling : null;
+  const calHudBtn = document.getElementById("azGeoCalHudBtn");
+  const quickCalBtn = document.getElementById("azMapQuickCalibrateBtn");
+  const cfgCloseBtn = document.getElementById("azGeoCfgCloseBtn");
+
+  function setCalibratorPanelOpen(open, floatingOverMap) {
+    if (!cfgBox) return;
+    if (open) {
+      if (floatingOverMap) {
+        const host = document.getElementById("view-gps") || document.body;
+        if (host && cfgBox.parentElement !== host) host.appendChild(cfgBox);
+        cfgBox.classList.add("az-cal-floating");
+      } else if (cfgOrigParent && cfgBox.parentElement !== cfgOrigParent) {
+        cfgOrigParent.insertBefore(cfgBox, cfgOrigNext);
+        cfgBox.classList.remove("az-cal-floating");
+      }
+      cfgBox.classList.add("is-open");
+      updateCalibratorReadout();
+    } else {
+      cfgBox.classList.remove("is-open", "az-cal-floating");
+      if (cfgOrigParent && cfgBox.parentElement !== cfgOrigParent) {
+        cfgOrigParent.insertBefore(cfgBox, cfgOrigNext);
+      }
+    }
+    if (cfgToggleBtn) {
       cfgToggleBtn.classList.toggle("active", open);
       cfgToggleBtn.classList.toggle("subtle", !open);
-      if (open) updateCalibratorReadout();
+    }
+    if (calHudBtn) {
+      calHudBtn.classList.toggle("is-active", open);
+    }
+  }
+
+  if (cfgToggleBtn && cfgBox) {
+    cfgToggleBtn.addEventListener("click", () => {
+      const open = !cfgBox.classList.contains("is-open");
+      setCalibratorPanelOpen(open, false);
+    });
+  }
+  if (calHudBtn && cfgBox) {
+    calHudBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = !cfgBox.classList.contains("is-open");
+      setCalibratorPanelOpen(open, open);
+    });
+  }
+  if (quickCalBtn && cfgBox) {
+    quickCalBtn.addEventListener("click", () => {
+      setCalibratorPanelOpen(true, false);
+      try { cfgBox.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
+    });
+  }
+  if (cfgCloseBtn && cfgBox) {
+    cfgCloseBtn.addEventListener("click", () => {
+      setCalibratorPanelOpen(false, false);
     });
   }
 
@@ -4450,6 +4500,37 @@ function initAzimuteGeo() {
     }
   });
 
+  function computeMapTiltCompensatedHeading(e) {
+    if (!e || typeof e.alpha !== "number" || Number.isNaN(e.alpha)) return null;
+    if (typeof e.beta !== "number" || Number.isNaN(e.beta) || typeof e.gamma !== "number" || Number.isNaN(e.gamma)) {
+      return normalizeAngle(360 - e.alpha);
+    }
+    const rad = Math.PI / 180;
+    const a = e.alpha * rad;
+    const b = e.beta * rad;
+    const g = e.gamma * rad;
+    const cA = Math.cos(a), sA = Math.sin(a);
+    const cB = Math.cos(b), sB = Math.sin(b);
+    const cG = Math.cos(g), sG = Math.sin(g);
+    const flatness = Math.abs(cB * cG);
+
+    if (flatness < 0.70 && (sB > -0.25 || Math.abs(sG) > 0.45)) {
+      const east = -cA * sG - sA * sB * cG;
+      const north = -sA * sG + cA * sB * cG;
+      if (Math.hypot(east, north) >= 1e-4) {
+        const az = (Math.atan2(east, north) * 180) / Math.PI;
+        return normalizeAngle(az - getNativeScreenAngle());
+      }
+    } else {
+      const east = -sA * cB;
+      const north = cA * cB;
+      if (Math.hypot(east, north) >= 1e-4) {
+        return normalizeAngle((Math.atan2(east, north) * 180) / Math.PI);
+      }
+    }
+    return normalizeAngle(360 - e.alpha);
+  }
+
   let compassListening = false;
   let lastOrientationTickMs = 0;
   function handleOrientationEvent(e, isAbsolute) {
@@ -4468,7 +4549,7 @@ function initAzimuteGeo() {
       if (isAbsolute || e.absolute === true) {
         hasAbsoluteCompass = true;
       }
-      incomingHeading = normalizeAngle(360 - e.alpha);
+      incomingHeading = computeMapTiltCompensatedHeading(e);
     } else {
       return;
     }

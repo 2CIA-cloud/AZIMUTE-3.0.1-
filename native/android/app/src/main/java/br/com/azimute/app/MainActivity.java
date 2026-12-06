@@ -1,11 +1,13 @@
 package br.com.azimute.app;
 
+import android.Manifest;
 import android.app.NotificationManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -17,6 +19,7 @@ import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -25,6 +28,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
@@ -401,6 +405,48 @@ public class MainActivity extends BridgeActivity {
                         return true;
                     }
                     return super.shouldOverrideUrlLoading(view, url);
+                }
+            });
+            wv.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public void onPermissionRequest(final PermissionRequest request) {
+                    if (request == null) return;
+                    runOnUiThread(() -> {
+                        try {
+                            String[] reqRes = request.getResources();
+                            if (reqRes == null || reqRes.length == 0) {
+                                super.onPermissionRequest(request);
+                                return;
+                            }
+                            boolean wantsAudio = false;
+                            boolean wantsVideo = false;
+                            for (String r : reqRes) {
+                                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsAudio = true;
+                                else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsVideo = true;
+                            }
+                            boolean hasAudio = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                                == PackageManager.PERMISSION_GRANTED;
+                            boolean hasCamera = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                                == PackageManager.PERMISSION_GRANTED;
+
+                            if (wantsAudio && !wantsVideo && hasAudio) {
+                                request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                                return;
+                            }
+                            if (wantsVideo && !wantsAudio && hasCamera) {
+                                request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+                                return;
+                            }
+                            if (wantsAudio && wantsVideo && hasAudio && hasCamera) {
+                                request.grant(new String[] {
+                                    PermissionRequest.RESOURCE_AUDIO_CAPTURE,
+                                    PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                                });
+                                return;
+                            }
+                        } catch (Exception ignored) {}
+                        super.onPermissionRequest(request);
+                    });
                 }
             });
         } catch (Exception ignored) {}

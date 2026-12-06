@@ -336,11 +336,43 @@
     return 0;
   }
 
+  function computeTiltCompensatedHeading(e, screenAngle) {
+    if (!e || typeof e.alpha !== "number" || Number.isNaN(e.alpha)) return null;
+    if (typeof e.beta !== "number" || Number.isNaN(e.beta) || typeof e.gamma !== "number" || Number.isNaN(e.gamma)) {
+      return normalizeDeg(360 - e.alpha);
+    }
+    const rad = Math.PI / 180;
+    const a = e.alpha * rad;
+    const b = e.beta * rad;
+    const g = e.gamma * rad;
+    const cA = Math.cos(a), sA = Math.sin(a);
+    const cB = Math.cos(b), sB = Math.sin(b);
+    const cG = Math.cos(g), sG = Math.sin(g);
+    const flatness = Math.abs(cB * cG);
+
+    if (flatness < 0.70 && (sB > -0.25 || Math.abs(sG) > 0.45)) {
+      const east = -cA * sG - sA * sB * cG;
+      const north = -sA * sG + cA * sB * cG;
+      if (Math.hypot(east, north) >= 1e-4) {
+        const az = (Math.atan2(east, north) * 180) / Math.PI;
+        return normalizeDeg(az - (Number(screenAngle) || 0));
+      }
+    } else {
+      const east = -sA * cB;
+      const north = cA * cB;
+      if (Math.hypot(east, north) >= 1e-4) {
+        return normalizeDeg((Math.atan2(east, north) * 180) / Math.PI);
+      }
+    }
+    return normalizeDeg(360 - e.alpha);
+  }
+
   function onOrientationEvent(e, fromAbsoluteEvent) {
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (now - lastCompassTickMs < 40) return;
     if (!e) return;
 
+    const screenAngle = getScreenAngle();
     let rawHeading = null;
     if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
       if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
@@ -353,13 +385,12 @@
       if (fromAbsoluteEvent || e.absolute === true) {
         hasAbsoluteCompass = true;
       }
-      rawHeading = normalizeDeg(360 - e.alpha);
+      rawHeading = computeTiltCompensatedHeading(e, screenAngle);
     } else {
       return;
     }
 
     lastCompassTickMs = now;
-    const screenAngle = getScreenAngle();
     lastCompassData = {
       rawDeg: rawHeading,
       screenAngle: screenAngle,

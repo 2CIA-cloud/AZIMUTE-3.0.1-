@@ -388,6 +388,9 @@
         <span style="font-size:11px;font-weight:900;letter-spacing:0.4px;line-height:1;">K9</span>
         <span id="azK9CountBadge" style="display:none;">0</span>
       </button>
+      <button type="button" id="azGeoCalHudBtn" title="Calibrar direção da bússola e ícone no mapa" aria-label="Calibrar bússola">
+        <span style="font-size:10px;font-weight:900;letter-spacing:0.4px;line-height:1;">CAL</span>
+      </button>
       <div id="azK9Popover" role="dialog" aria-label="Rastreamento K9 Cão de Busca">
         <div class="az-k9-pop-head">
           <span>K9 • CÃO DE BUSCA</span>
@@ -497,6 +500,7 @@
   <div id="azGeoDrawerBody" class="az-geo-drawer-body">
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
       <button type="button" id="azMapQuickLockQthBtn" onclick="window.azOpenLockScreenQthConfig && window.azOpenLockScreenQthConfig()" class="az-geo-btn subtle" style="flex:1;min-height:44px;border-color:#4ADE80;color:#4ADE80;">Tela Bloqueada</button>
+      <button type="button" id="azMapQuickCalibrateBtn" class="az-geo-btn subtle" style="flex:1;min-height:44px;border-color:#C5A869;color:#C5A869;">Calibrar Bússola</button>
     </div>
     <div id="azExternalRadioWrap" class="mb-2">
         <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-khaki/50 border-l-4 border-l-pmmg-gold flex flex-wrap items-center justify-between gap-3">
@@ -562,8 +566,8 @@
     <div class="az-geo-actions">
       <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
       <button type="button" id="azGeoMunToggleBtn" class="az-geo-btn subtle">Municípios</button>
-      <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Mais ajustes do mapa" title="Ajustes do mapa" style="padding:0 10px;background:#0D0D0D;border-color:#C5A869;color:#C5A869;">
-        <span aria-hidden="true" style="font-size:17px;font-weight:900;line-height:1;color:#C5A869;">+</span>
+      <button type="button" id="azGeoCfgToggleBtn" class="az-geo-btn subtle" aria-label="Calibrar e mais ajustes do mapa" title="Calibrar e ajustes do mapa" style="padding:0 10px;background:#0D0D0D;border-color:#C5A869;color:#C5A869;">
+        <span aria-hidden="true" style="font-size:12px;font-weight:900;line-height:1;color:#C5A869;">+ Calibrar / Ajustes</span>
       </button>
     </div>
 
@@ -610,9 +614,12 @@
 
     <div id="azGeoCfgBox" class="az-geo-collapsible">
       <div class="az-geo-cal-box">
-        <div class="az-geo-cal-head">
+        <div class="az-geo-cal-head" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <span class="az-geo-label" style="color:#C5A869;">Calibrador de Bússola / ORBE</span>
-          <span id="azCalScreenBadge" class="az-geo-cal-mode-pill">Modo: Vertical</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span id="azCalScreenBadge" class="az-geo-cal-mode-pill">Modo: Vertical</span>
+            <button type="button" id="azGeoCfgCloseBtn" aria-label="Fechar calibrador" style="min-width:34px;min-height:34px;background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;color:#F2F0EA;font-weight:900;cursor:pointer;font-size:13px;">✕</button>
+          </div>
         </div>
         <div class="az-geo-cal-readout">
           <span>Sensor: <strong id="azCalRawDeg">000°</strong></span>
@@ -627,6 +634,7 @@
           <button type="button" class="az-geo-btn subtle mini" data-cal-delta="1">+1°</button>
           <button type="button" class="az-geo-btn subtle mini" data-cal-delta="5">+5°</button>
           <button type="button" class="az-geo-btn subtle mini" data-cal-delta="90">+90°</button>
+          <button type="button" class="az-geo-btn subtle mini" data-cal-delta="180" title="Inverter 180 graus">180°</button>
         </div>
         <div style="display:flex; gap:6px; margin-top:7px;">
           <button type="button" id="azCalAlignFrontBtn" class="az-geo-btn subtle mini" style="flex:1;">Gravar Frente Atual</button>
