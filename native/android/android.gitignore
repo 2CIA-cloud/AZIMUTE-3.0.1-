@@ -1,0 +1,22 @@
+# Protecao obrigatoria da pasta android/ (chaves e builds locais nunca vao para o GitHub)
+*.jks
+*.keystore
+*.p12
+*.pkcs12
+keystore.properties
+**/keystore.properties
+**/*.jks
+**/*.keystore
+
+# Artefatos locais e builds Gradle/Capacitor
+.gradle/
+build/
+app/build/
+app/src/main/assets/public/
+local.properties
+captures/
+.cxx/
+.idea/
+*.iml
+*.apk
+*.aab

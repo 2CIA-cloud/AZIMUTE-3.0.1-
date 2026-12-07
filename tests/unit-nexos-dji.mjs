@@ -5,6 +5,11 @@ import assert from 'assert';
 import { webcrypto } from 'crypto';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
+import {
+  parsePropertiesFile,
+  validateVersionConfig,
+  patchAppBuildGradle
+} from '../native/android/configure-gradle.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -3368,6 +3373,92 @@ await (async () => {
   );
 })();
 
+// Verificar assinatura fixa Android, keystore.properties, .gitignore e versionamento incremental
+(() => {
+  const rootGitignore = fs.readFileSync(path.join(root, '.gitignore'), 'utf8');
+  const androidGitignore = fs.readFileSync(path.join(root, 'native/android/android.gitignore'), 'utf8');
+  const ksExample = fs.readFileSync(path.join(root, 'native/android/keystore.properties.example'), 'utf8');
+  const verPropsRaw = fs.readFileSync(path.join(root, 'native/android/version.properties'), 'utf8');
+  const capJson = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
+  const apkWorkflow = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+
+  for (const gi of [rootGitignore, androidGitignore]) {
+    for (const pat of ['*.jks', '*.keystore', 'keystore.properties']) {
+      assert(gi.includes(pat), `Protecao Git obrigatoria ausente no .gitignore: ${pat}`);
+    }
+  }
+  const ksExampleProps = parsePropertiesFile(ksExample);
+  for (const reqField of ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']) {
+    assert(Boolean(ksExampleProps[reqField]), `Campo obrigatorio ausente em keystore.properties.example: ${reqField}`);
+  }
+
+  const parsedVer = parsePropertiesFile(verPropsRaw);
+  const validVer = validateVersionConfig(parsedVer, capJson.appId);
+  assert.strictEqual(validVer.applicationId, 'br.com.azimute.app');
+  assert(validVer.versionCode >= 2, 'VERSION_CODE deve estar >= 2 para suportar atualizacao sobre builds anteriores');
+
+  const sampleCapGradle = [
+    "apply plugin: 'com.android.application'",
+    '',
+    'android {',
+    '    namespace "br.com.azimute.app"',
+    '    compileSdk rootProject.ext.compileSdkVersion',
+    '    defaultConfig {',
+    '        applicationId "br.com.azimute.app"',
+    '        minSdkVersion rootProject.ext.minSdkVersion',
+    '        targetSdkVersion rootProject.ext.targetSdkVersion',
+    '        versionCode 1',
+    '        versionName "1.0"',
+    '    }',
+    '    buildTypes {',
+    '        debug {',
+    '            minifyEnabled false',
+    '        }',
+    '        release {',
+    '            minifyEnabled false',
+    "            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'",
+    '        }',
+    '    }',
+    '}',
+    '',
+    'dependencies {',
+    '    implementation "androidx.appcompat:appcompat:1.6.1"',
+    '}'
+  ].join('\n');
+
+  const patchedOnce = patchAppBuildGradle(sampleCapGradle, validVer);
+  assert(patchedOnce.includes('rootProject.file("keystore.properties")'), 'Deve ler android/keystore.properties via rootProject.file');
+  assert(patchedOnce.includes('project.findProperty("az.signing.store.file")'), 'Deve manter suporte a -Paz.signing.store.file do CI');
+  assert(patchedOnce.includes(`versionCode ${validVer.versionCode}`), 'Deve aplicar VERSION_CODE de version.properties');
+  assert(patchedOnce.includes(`versionName "${validVer.versionName}"`), 'Deve aplicar VERSION_NAME de version.properties');
+
+  // Garantir que signingConfig signingConfigs.release ficou dentro de buildTypes.release e NAO dentro de signingConfigs.release
+  const signStart = patchedOnce.indexOf('signingConfigs {');
+  const buildTypesStart = patchedOnce.indexOf('buildTypes {');
+  assert(signStart > 0 && buildTypesStart > signStart, 'signingConfigs deve aparecer antes de buildTypes');
+  const signSection = patchedOnce.slice(signStart, buildTypesStart);
+  const buildTypesSection = patchedOnce.slice(buildTypesStart);
+  assert(!signSection.includes('signingConfig signingConfigs.release'), 'signingConfigs.release nao pode referenciar a si mesmo');
+  assert(buildTypesSection.includes('signingConfig signingConfigs.release'), 'buildTypes.release deve aplicar signingConfigs.release');
+  assert(patchedOnce.includes('com.google.mlkit:text-recognition:16.0.1'), 'Dependencia ML Kit text-recognition preservada');
+  assert(patchedOnce.includes('androidx.browser:browser:1.8.0'), 'Dependencia Custom Tabs androidx.browser preservada');
+
+  // Idempotencia na segunda execucao (incrementando versao)
+  const patchedTwice = patchAppBuildGradle(patchedOnce, {
+    applicationId: 'br.com.azimute.app',
+    versionCode: validVer.versionCode + 1,
+    versionName: '3.0.2'
+  });
+  assert.strictEqual((patchedTwice.match(/signingConfigs\s*\{/g) || []).length, 1, 'Nao pode duplicar signingConfigs');
+  assert.strictEqual((patchedTwice.match(/azKeystorePropertiesFile/g) || []).length > 0, true);
+  assert.strictEqual((patchedTwice.match(/def azKeystorePropertiesFile/g) || []).length, 1, 'Nao pode duplicar loader');
+  assert.strictEqual((patchedTwice.match(/Versionamento AZIMUTE/g) || []).length, 1, 'Nao pode duplicar comentario de versao');
+  assert(patchedTwice.includes(`versionCode ${validVer.versionCode + 1}`));
+  assert(patchedTwice.includes('versionName "3.0.2"'));
+
+  assert(apkWorkflow.includes('node native/android/configure-gradle.mjs'), 'Workflow build-apk.yml deve invocar configure-gradle.mjs');
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -3409,5 +3500,6 @@ console.log(JSON.stringify({
   subsalasFormasLateJoinIdbAndContrastUnit: 'PASS',
   p2HeadsetPttBridgeAndNativeContractsUnit: 'PASS',
   mqttMultiFrameK9AndMapStabilityUnit: 'PASS',
+  androidReleaseSigningAndVersioningUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

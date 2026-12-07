@@ -10,7 +10,8 @@
     "test:e2e": "node tests/e2e-map.mjs",
     "test": "npm run check && npm run test:unit && npm run test:e2e",
     "cap:sync": "npx cap sync android",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "android:configure": "node native/android/configure-gradle.mjs --sync-native"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

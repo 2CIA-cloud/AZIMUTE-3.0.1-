@@ -121,33 +121,10 @@ jobs:
           fs.copyFileSync("native/android/app/src/main/res/values-v31/styles.xml", stV31Dir + "/styles.xml");
           '
 
-      - name: Configure AGP 8 Release Signing Block in app/build.gradle
+      - name: Configure AGP 8 Release Signing & Versioning in app/build.gradle
         run: |
-          node -e '
-          const fs = require("fs");
-          const gPath = "android/app/build.gradle";
-          let gradle = fs.readFileSync(gPath, "utf8");
-          if (!gradle.includes("az.signing.store.file")) {
-            const signCfg = `    signingConfigs {\n        release {\n            def sf = project.findProperty("az.signing.store.file")\n            if (sf) {\n                storeFile file(sf)\n                storePassword project.findProperty("az.signing.store.password")\n                keyAlias project.findProperty("az.signing.key.alias")\n                keyPassword project.findProperty("az.signing.key.password")\n            }\n        }\n    }\n    buildTypes {`;
-            gradle = gradle.replace(/buildTypes\s*\{/, signCfg);
-            gradle = gradle.replace(/(release\s*\{)/, "$1\n            if (project.findProperty(\"az.signing.store.file\")) { signingConfig signingConfigs.release }");
-            fs.writeFileSync(gPath, gradle);
-          }
-          let gradleDeps = fs.readFileSync(gPath, "utf8");
-          if (!gradleDeps.includes("com.google.mlkit:text-recognition")) {
-            gradleDeps = gradleDeps.replace(
-              /dependencies\s*\{/,
-              "dependencies {\n    implementation \x27com.google.mlkit:text-recognition:16.0.1\x27\n    implementation \x27com.google.mlkit:barcode-scanning:17.3.0\x27\n    implementation \x27androidx.browser:browser:1.8.0\x27"
-            );
-            fs.writeFileSync(gPath, gradleDeps);
-          } else if (!gradleDeps.includes("androidx.browser:browser")) {
-            gradleDeps = gradleDeps.replace(
-              /dependencies\s*\{/,
-              "dependencies {\n    implementation \x27androidx.browser:browser:1.8.0\x27"
-            );
-            fs.writeFileSync(gPath, gradleDeps);
-          }
-          '
+          node native/android/configure-gradle.mjs
+          grep -E "applicationId|versionCode|versionName|azKeystoreProperties" android/app/build.gradle || true
 
       - name: Build Android APK (Signed Release if Keystore Secret Set, else Debug Sideload)
         env:
@@ -159,6 +136,10 @@ jobs:
           cd android
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+              echo "::error::Secrets ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD sao obrigatorios quando ANDROID_KEYSTORE_BASE64 esta definido."
+              exit 1
+            fi
             echo "Building signed Release APK..."
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-key.jks
             ./gradlew assembleRelease --no-daemon --stacktrace \
@@ -166,6 +147,7 @@ jobs:
               -Paz.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Paz.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Paz.signing.key.password="$ANDROID_KEY_PASSWORD"
+            test -f app/build/outputs/apk/release/app-release.apk
           else
             echo "Building Debug Sideload APK (no keystore secret set)..."
             ./gradlew assembleDebug --no-daemon --stacktrace
