@@ -3018,16 +3018,20 @@
                 azimuteImmersiveMode = true;
                 try {
                     const nat = window.AzNexos && window.AzNexos.native;
+                    const isNativeApp = Boolean(nat && typeof nat.isNative === 'function' && nat.isNative());
                     if (nat && typeof nat.setImmersiveFullscreen === 'function') {
                         await nat.setImmersiveFullscreen(true);
                     }
-                    const el = document.documentElement;
-                    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                        if (el.requestFullscreen) el.requestFullscreen().then(() => { _azNativeFsActive = true; }).catch(() => {});
-                        else if (el.webkitRequestFullscreen) { _azNativeFsActive = true; el.webkitRequestFullscreen(); }
+                    if (!isNativeApp) {
+                        const el = document.documentElement;
+                        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                            if (el.requestFullscreen) el.requestFullscreen().then(() => { _azNativeFsActive = true; }).catch(() => {});
+                            else if (el.webkitRequestFullscreen) { _azNativeFsActive = true; el.webkitRequestFullscreen(); }
+                        }
                     }
                 } catch (_) {}
                 syncFullscreenButtonsUi();
+                if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
                 if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
                 return true;
             },
@@ -3045,6 +3049,7 @@
                     }
                 } catch (_) {}
                 syncFullscreenButtonsUi();
+                if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
                 if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
                 return false;
             },

@@ -5093,6 +5093,17 @@
               });
               box.appendChild(btn);
             });
+            try {
+              const r = inp.getBoundingClientRect();
+              const vvH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+              const vvW = window.innerWidth || 360;
+              const rowW = (inp.parentElement && inp.parentElement.getBoundingClientRect) ? inp.parentElement.getBoundingClientRect().width : r.width;
+              box.style.position = "fixed";
+              box.style.top = Math.max(8, Math.min(vvH - 168, Math.round(r.bottom + 4))) + "px";
+              box.style.left = Math.max(8, Math.round(r.left)) + "px";
+              box.style.right = "auto";
+              box.style.width = Math.min(vvW - 16, Math.max(220, Math.round(rowW))) + "px";
+            } catch (_) {}
             box.style.display = "block";
           } catch (_) {}
         }, 320);

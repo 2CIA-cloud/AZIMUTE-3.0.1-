@@ -11,10 +11,12 @@
   const MAX_P2P_BITRATE_BPS = 450000;
   const MAX_P2P_FPS = 15;
   const ANNOUNCE_INTERVAL_MS = 8000;
-  const STUN_SERVERS = [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" }
-  ];
+  function getIceServers() {
+    if (global.AzTransport && typeof global.AzTransport.getIceServers === "function") {
+      return global.AzTransport.getIceServers();
+    }
+    return [];
+  }
 
   const state = {
     publishing: false,
@@ -306,7 +308,7 @@
     }
 
     if (typeof RTCPeerConnection === "undefined") return;
-    const pc = new RTCPeerConnection({ iceServers: STUN_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: getIceServers() });
     state.broadcasterPeers.set(viewerUid, pc);
 
     state.localStream.getTracks().forEach(function (track) {
@@ -381,7 +383,7 @@
     }
 
     setPipStatus("NEGOCIANDO P2P...", "#FBBF24");
-    const pc = new RTCPeerConnection({ iceServers: STUN_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers: getIceServers() });
     state.viewerPc = pc;
     pc.addTransceiver("video", { direction: "recvonly" });
 

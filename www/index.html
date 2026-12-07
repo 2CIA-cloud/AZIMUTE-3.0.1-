@@ -16,6 +16,8 @@
     <meta name="apple-mobile-web-app-title" content="AZIMUTE">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="./css/tokens.css" />
+    <!-- Tailwind CSS antes dos overrides base/layout/modules -->
+    <link rel="stylesheet" href="./css/tailwind.min.css" />
     <link rel="stylesheet" href="./css/base.css" />
     <link rel="stylesheet" href="./css/layout.css" />
     <link rel="stylesheet" href="./css/modules.css" />
@@ -28,8 +30,6 @@
     <link rel="dns-prefetch" href="https://www.gstatic.com">
     <link rel="dns-prefetch" href="https://mt1.google.com">
     <link rel="dns-prefetch" href="https://a.basemaps.cartocdn.com">
-    <!-- Tailwind CSS -->
-    <link rel="stylesheet" href="./css/tailwind.min.css" />
     <script>requestAnimationFrame(function(){ window.__azimuteRevealUI && window.__azimuteRevealUI(); });</script>
     <!-- Lucide Icons (Local Offline Vendor) -->
     <script defer src="./vendor/lucide.min.js"></script>
@@ -40,7 +40,7 @@
     <!-- ENTRADA DIRETA NO AMBIENTE OPERACIONAL UNIFICADO (SEM TELA DE LOGIN / ESCOLHA DE PERFIL) -->
 
     <!-- TOAST DE NOTIFICAÇÃO -->
-    <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 z-50 hidden bg-pmmg-khaki text-pmmg-black font-bold px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2 border border-pmmg-gold">
+    <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 hidden bg-pmmg-khaki text-pmmg-black font-bold px-4 py-2.5 rounded-lg shadow-2xl flex items-center gap-2 border border-pmmg-gold" style="z-index:var(--az-z-toast,100120);bottom:calc(74px + var(--az-safe-bottom,0px));right:calc(16px + var(--az-safe-right,0px));">
         <i data-lucide="check-circle-2" class="w-5 h-5"></i>
         <span id="toastText">Copiado para a área de transferência!</span>
     </div>
@@ -348,7 +348,7 @@
 
         <!-- ================= VIEW EXCLUSIVA: MAPA ================= -->
         <section id="view-gps" class="hidden relative overflow-x-clip">
-<div id="az-geo-module" class="az-geo-module relative z-10">
+<div id="az-geo-module" class="az-geo-module relative">
   <link rel="stylesheet" href="./vendor/maplibre-gl.css" />
 
   <div id="azTopHudSlot"></div>
@@ -370,7 +370,7 @@
         <button type="button" id="azDroneLiveWatchBtn" class="az-drone-pip-btn is-gold" style="min-height:38px;">Assistir</button>
         <button type="button" id="azDroneLiveDismissBtn" class="az-drone-pip-btn" aria-label="Dispensar aviso">✕</button>
       </div>
-      <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:70px;transform:translate3d(-50%,0,0);z-index:100058;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
+      <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:calc(70px + var(--az-safe-bottom,0px));transform:translate3d(-50%,0,0);z-index:var(--az-z-map-popover,100058);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
       <div id="azGeoLeftOverlayCol">
         <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">▲</button>
         <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Buscar rua, unidade ou hospital">
@@ -2034,7 +2034,7 @@
 </div>
 
 <!-- MODAL DE GRUPO (CHAT, FOTOS, COR EXCLUSIVA & PTT) -->
-<div id="azWhatsappGroupModal" style="display:none;position:fixed;inset:0;z-index:100060;background:#0D0D0D;flex-direction:column;color:#F2F0EA;overflow:hidden;">
+<div id="azWhatsappGroupModal" style="display:none;position:fixed;inset:0;z-index:var(--az-z-modal-low,100072);background:#0D0D0D;flex-direction:column;color:#F2F0EA;overflow:hidden;padding-top:var(--az-safe-top,0px);padding-right:var(--az-safe-right,0px);padding-bottom:var(--az-safe-bottom,0px);padding-left:var(--az-safe-left,0px);">
   <div style="position:relative;z-index:1;background:#161616;border-bottom:1.5px solid #C5A869;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
       <button type="button" id="azCloseWaGroupBtn" class="az-atak-tool-btn" style="height:36px !important;">← VOLTAR</button>
@@ -3276,7 +3276,6 @@
         <input type="text" id="azReconDestInput" class="az-recon-input" style="flex:1;" placeholder="Endereço ou bairro (ex: Arauto, Prado)" autocomplete="off" />
         <button type="button" class="az-drone-pill-btn is-sky" id="azReconDestSearchBtn" title="Buscar endereço ou bairro">IR</button>
         <input type="text" id="azReconTargetInput" class="az-recon-input" style="flex:1;" placeholder="O que buscar (ex: beco, saída)" autocomplete="off" />
-        <div id="azReconAddressSuggestions" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:100090;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;max-height:160px;overflow-y:auto;margin-top:3px;"></div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:100%;">
         <button type="button" class="az-drone-pill-btn" data-recon-depth="superficial">SUPERFICIAL</button>
@@ -3377,7 +3376,7 @@
 <div id="azAllyFlyoverBanner" role="status" aria-live="polite"></div>
 
 <!-- Cartão compacto de inspeção do marcador ? (permanente e editável) -->
-<div id="azReconQMarkCard" style="display:none;position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:100068;width:320px;max-width:calc(100vw - 16px);background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;color:#F2F0EA;font-size:12px;flex-direction:column;gap:8px;">
+<div id="azReconQMarkCard" style="display:none;position:fixed;bottom:calc(92px + var(--az-safe-bottom,0px));left:50%;transform:translateX(-50%);z-index:var(--az-z-dock,100064);width:320px;max-width:calc(100vw - 16px - var(--az-safe-left,0px) - var(--az-safe-right,0px));background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;color:#F2F0EA;font-size:12px;flex-direction:column;gap:8px;">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
     <span style="font-weight:900;color:#C5A869;letter-spacing:0.04em;font-size:12px;">PONTO DE INSPEÇÃO (?)</span>
     <button type="button" class="az-drone-pill-btn is-danger" id="azReconQMarkCloseBtn" style="min-height:36px !important;padding:4px 10px !important;font-size:11px !important;">FECHAR</button>
@@ -3397,7 +3396,7 @@
 </div>
 
 <!-- Barra compacta pós-marcação de área (libera 100% do mapa até confirmar) -->
-<div id="azReconConfirmAreaBar" style="display:none;position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:100064;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:999px;padding:6px 10px;align-items:center;gap:6px;">
+<div id="azReconConfirmAreaBar" style="display:none;position:fixed;bottom:calc(92px + var(--az-safe-bottom,0px));left:50%;transform:translateX(-50%);z-index:var(--az-z-dock,100064);background:#0D0D0D;border:1.5px solid #C5A869;border-radius:999px;padding:6px 10px;align-items:center;gap:6px;">
   <span id="azReconConfirmInfo" style="font-size:10px;font-weight:900;color:#C5A869;white-space:nowrap;">Toque no mapa</span>
   <button type="button" class="az-drone-pill-btn" id="azReconFloatMinusBtn" style="min-width:28px;font-weight:900;border-color:#C5A869;color:#C5A869;" title="Reduzir área">−</button>
   <span id="azReconEtaOutside" style="font-size:10px;font-family:monospace;font-weight:900;color:#FFFFFF;background:#161616;border:1px solid #262626;border-radius:6px;padding:2px 6px;white-space:nowrap;">~00:30</span>
@@ -3405,8 +3404,11 @@
   <button type="button" class="az-drone-pill-btn" id="azReconConfirmOkBtn" style="background-color:#C5A869;color:#0D0D0D;border-color:#C5A869;font-weight:900;">OK</button>
 </div>
 
+<!-- Lista de sugestoes do Recon posicionada fora da barra com overflow para evitar recorte -->
+<div id="azReconAddressSuggestions" style="display:none;position:fixed;z-index:var(--az-z-keyboard,100105);background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;max-height:160px;overflow-y:auto;"></div>
+
 <!-- Barra discreta de progresso em Segundo Plano / Minimizado (ícone de drone no topo + barra abaixo) -->
-<div id="azReconBgProgressBar" style="display:none;position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:100080;background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:5px 12px;flex-direction:column;align-items:center;gap:4px;min-width:210px;">
+<div id="azReconBgProgressBar" style="display:none;position:fixed;top:calc(8px + var(--az-safe-top,0px));left:50%;transform:translateX(-50%);z-index:var(--az-z-dock,100064);background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:5px 12px;flex-direction:column;align-items:center;gap:4px;min-width:210px;">
   <div style="display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:900;color:#C5A869;">
     <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#C5A869" stroke-width="2"><circle cx="5" cy="5" r="2.2"/><circle cx="19" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>
     <span id="azReconBgProgressText">RECON EM SEGUNDO PLANO: 0%</span>
@@ -3417,7 +3419,7 @@
 </div>
 
 <!-- Botão rápido da Busca Google Maps para enviar polígono ao Recon -->
-<button type="button" id="azGeoSearchReconBtn" style="display:none;position:fixed;bottom:132px;left:50%;transform:translateX(-50%);z-index:100063;background:#0D0D0D;border:1.5px solid #E53935;color:#FCA5A5;border-radius:999px;padding:6px 14px;font-size:10.5px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.65);">Reconhecer este bairro</button>
+<button type="button" id="azGeoSearchReconBtn" style="display:none;position:fixed;bottom:calc(132px + var(--az-safe-bottom,0px));left:50%;transform:translateX(-50%);z-index:var(--az-z-dock,100064);background:#0D0D0D;border:1.5px solid #E53935;color:#FCA5A5;border-radius:999px;padding:6px 14px;font-size:10.5px;font-weight:900;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.65);">Reconhecer este bairro</button>
 
 <svg id="azDroneReticle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
   <circle cx="12" cy="12" r="6" stroke-dasharray="2 2"/>
@@ -3761,7 +3763,7 @@
     </div>
 </div>
 
-<div id="azSidebarToolTipCard" role="tooltip" style="display:none;position:fixed;z-index:100200;background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;max-width:min(300px,calc(100vw - 24px));color:#E0E0E0;font-size:11.5px;line-height:1.4;pointer-events:auto;">
+<div id="azSidebarToolTipCard" role="tooltip" style="display:none;position:fixed;z-index:var(--az-z-toast,100120);background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:10px 12px;max-width:min(300px,calc(100vw - 24px - var(--az-safe-left,0px) - var(--az-safe-right,0px)));color:#E0E0E0;font-size:11.5px;line-height:1.4;pointer-events:auto;">
   <div id="azSidebarToolTipTitle" style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:4px;"></div>
   <div id="azSidebarToolTipDesc" style="color:#E0E0E0;"></div>
 </div>
@@ -4009,7 +4011,7 @@
 </dialog>
 
 <!-- BOTAO FLUTUANTE COMPACTO TIPO META AI: TOQUE ABRE / SEGURAR GRAVA AUDIO -->
-<div id="azNexoCopilotWidget" style="display:flex;position:fixed;left:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:45;align-items:center;gap:8px;pointer-events:none;">
+<div id="azNexoCopilotWidget" style="display:flex;position:fixed;left:calc(12px + var(--az-safe-left,0px));bottom:calc(74px + var(--az-safe-bottom,0px));z-index:var(--az-z-map-controls,100050);align-items:center;gap:8px;pointer-events:none;">
   <button type="button" id="azNexoOrbBtn" aria-label="NEXO (Toque para comando rapido HUD, segure para falar)" title="NEXO • Toque para comando HUD ou segure para falar" style="pointer-events:auto;">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="8.5"></circle>
@@ -4036,6 +4038,7 @@
     <script defer src="./js/core/az-contracts.js"></script>
     <script defer src="./js/core/gps-kalman-filter.js"></script>
     <script defer src="./js/core/az-crypto.js"></script>
+    <script defer src="./js/core/az-transport.js"></script>
     <script defer src="./js/core/az-idb.js"></script>
     <script defer src="./js/core/nexos-sdk.js"></script>
     <script defer src="./js/ui/mission-modes.js"></script>

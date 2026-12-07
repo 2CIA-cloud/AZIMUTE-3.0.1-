@@ -569,7 +569,10 @@
     try {
       setStreamStatus("NEGOCIANDO WHEP...", "#FBBF24", targetEls);
       vid.style.display = "block";
-      activePc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+      const iceServers = (global.AzTransport && typeof global.AzTransport.getIceServers === "function")
+        ? global.AzTransport.getIceServers()
+        : [];
+      activePc = new RTCPeerConnection({ iceServers: iceServers });
       activePc.addTransceiver("video", { direction: "recvonly" });
       activePc.addTransceiver("audio", { direction: "recvonly" });
       activePc.ontrack = (ev) => {

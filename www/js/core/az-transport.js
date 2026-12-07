@@ -1,0 +1,633 @@
+/**
+ * AZIMUTE — Camada Unificada de Transporte, Configuracao de Broker, WebRTC ICE e Ciclo de Vida
+ * Centraliza protocolo MQTT 3.1.1 sobre WebSocket, credenciais do broker, servidores STUN/TURN
+ * e coordenacao debounced de retomada (foreground / online) para Web, PWA e APK Android.
+ */
+(function (global) {
+  "use strict";
+
+  const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
+  const ICE_CFG_KEY = "az_tac_ice_cfg_v1";
+  const DEFAULT_WS_URL = "wss://broker.emqx.io:8084/mqtt";
+  const DEFAULT_TLS_HOST = "broker.emqx.io";
+  const DEFAULT_TLS_PORT = 8883;
+  const DEFAULT_TOPIC_PREFIX = "azimute/v3";
+
+  const DEFAULT_ICE_SERVERS = Object.freeze([
+    Object.freeze({ urls: "stun:stun.l.google.com:19302" }),
+    Object.freeze({ urls: "stun:stun1.l.google.com:19302" })
+  ]);
+
+  let _cachedEncoder = null;
+  let _cachedDecoder = null;
+
+  function getTextEncoder() {
+    if (_cachedEncoder) return _cachedEncoder;
+    const Ctor = (typeof global.TextEncoder === "function")
+      ? global.TextEncoder
+      : (typeof TextEncoder === "function" ? TextEncoder : null);
+    if (Ctor) _cachedEncoder = new Ctor();
+    return _cachedEncoder;
+  }
+
+  function getTextDecoder() {
+    if (_cachedDecoder) return _cachedDecoder;
+    const Ctor = (typeof global.TextDecoder === "function")
+      ? global.TextDecoder
+      : (typeof TextDecoder === "function" ? TextDecoder : null);
+    if (Ctor) _cachedDecoder = new Ctor();
+    return _cachedDecoder;
+  }
+
+  function getStorage() {
+    try {
+      return global.localStorage || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function emitRuntimeEvent(name, detail) {
+    try {
+      if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.emit === "function") {
+        global.AzRuntime.events.emit(name, detail);
+      }
+    } catch (_) {}
+  }
+
+  function toUtf8Bytes(str) {
+    const text = String(str == null ? "" : str);
+    const enc = getTextEncoder();
+    if (enc) return enc.encode(text);
+    const uri = unescape(encodeURIComponent(text));
+    const out = new Uint8Array(uri.length);
+    for (let i = 0; i < uri.length; i++) out[i] = uri.charCodeAt(i);
+    return out;
+  }
+
+  function decodeUtf8Bytes(bytes) {
+    if (!bytes || !bytes.length) return "";
+    const dec = getTextDecoder();
+    if (dec) return dec.decode(bytes);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    try {
+      return decodeURIComponent(escape(bin));
+    } catch (_) {
+      return bin;
+    }
+  }
+
+  function normalizeTopicPrefix(prefix, fallback) {
+    const fb = String(fallback || DEFAULT_TOPIC_PREFIX);
+    return String(prefix || fb).trim().replace(/^\/+|\/+$/g, "") || fb;
+  }
+
+  function resolveTlsHost(rawHost, wsUrl, fallbackHost) {
+    const trimmed = String(rawHost || "").trim();
+    if (trimmed) return trimmed;
+    try {
+      const host = new URL(wsUrl || DEFAULT_WS_URL).hostname;
+      if (host) return host;
+    } catch (_) {}
+    return fallbackHost || DEFAULT_TLS_HOST;
+  }
+
+  /**
+   * Retorna a configuracao ativa do broker MQTT mesclando perfil tenant e localStorage.
+   */
+  function getBrokerConfig() {
+    const profilePrefix = (typeof global.azGetTenantProfile === "function" && global.azGetTenantProfile() && global.azGetTenantProfile().topicPrefix)
+      || DEFAULT_TOPIC_PREFIX;
+    const defaults = {
+      wsUrl: DEFAULT_WS_URL,
+      tlsHost: DEFAULT_TLS_HOST,
+      tlsPort: DEFAULT_TLS_PORT,
+      username: "",
+      password: "",
+      tenantPrefix: profilePrefix,
+      customEnabled: false
+    };
+    const ls = getStorage();
+    if (!ls) return defaults;
+    try {
+      const raw = ls.getItem(BROKER_CFG_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return defaults;
+      const wsUrl = String(parsed.wsUrl || defaults.wsUrl).trim() || defaults.wsUrl;
+      const tlsHost = resolveTlsHost(parsed.tlsHost, wsUrl, defaults.tlsHost);
+      const ns = normalizeTopicPrefix(parsed.tenantPrefix, defaults.tenantPrefix);
+      const username = String(parsed.username || "").trim();
+      return {
+        wsUrl: wsUrl,
+        tlsHost: tlsHost,
+        tlsPort: Math.max(1, Math.min(65535, parseInt(parsed.tlsPort, 10) || DEFAULT_TLS_PORT)),
+        username: username,
+        password: String(parsed.password || ""),
+        tenantPrefix: ns,
+        customEnabled: Boolean(parsed.customEnabled || username || wsUrl !== defaults.wsUrl)
+      };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  /**
+   * Persiste configuracao do broker MQTT e notifica interessados no barramento runtime.
+   */
+  function saveBrokerConfig(nextCfg) {
+    const cur = getBrokerConfig();
+    const input = nextCfg || {};
+    const merged = Object.assign({}, cur, input);
+    merged.wsUrl = String(merged.wsUrl || DEFAULT_WS_URL).trim() || DEFAULT_WS_URL;
+    const rawExplicitHost = (input.tlsHost !== undefined)
+      ? input.tlsHost
+      : (merged.wsUrl !== cur.wsUrl ? "" : cur.tlsHost);
+    merged.tlsHost = resolveTlsHost(rawExplicitHost, merged.wsUrl, DEFAULT_TLS_HOST);
+    merged.tlsPort = Math.max(1, Math.min(65535, parseInt(merged.tlsPort, 10) || DEFAULT_TLS_PORT));
+    merged.username = String(merged.username || "").trim();
+    merged.password = String(merged.password || "");
+    merged.tenantPrefix = normalizeTopicPrefix(merged.tenantPrefix, DEFAULT_TOPIC_PREFIX);
+    merged.customEnabled = Boolean(merged.username || merged.wsUrl !== DEFAULT_WS_URL);
+    const ls = getStorage();
+    if (ls) {
+      try { ls.setItem(BROKER_CFG_KEY, JSON.stringify(merged)); } catch (_) {}
+    }
+    emitRuntimeEvent("transport:broker-updated", merged);
+    return merged;
+  }
+
+  function getTopicPrefix() {
+    return getBrokerConfig().tenantPrefix || DEFAULT_TOPIC_PREFIX;
+  }
+
+  function cloneIceEntry(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    const urls = Array.isArray(entry.urls)
+      ? entry.urls.map(function (u) { return String(u || "").trim(); }).filter(Boolean)
+      : String(entry.urls || "").trim();
+    if (!urls || (Array.isArray(urls) && !urls.length)) return null;
+    const copy = { urls: urls };
+    if (entry.username != null && String(entry.username) !== "") copy.username = String(entry.username);
+    if (entry.credential != null && String(entry.credential) !== "") copy.credential = String(entry.credential);
+    return copy;
+  }
+
+  /**
+   * Retorna lista limpa de servidores ICE (STUN/TURN) para todas as sessoes WebRTC.
+   */
+  function getIceServers() {
+    if (Array.isArray(global.AZIMUTE_ICE_SERVERS) && global.AZIMUTE_ICE_SERVERS.length) {
+      const globalList = global.AZIMUTE_ICE_SERVERS.map(cloneIceEntry).filter(Boolean);
+      if (globalList.length) return globalList;
+    }
+    const ls = getStorage();
+    if (ls) {
+      try {
+        const raw = ls.getItem(ICE_CFG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) {
+            const custom = parsed.map(cloneIceEntry).filter(Boolean);
+            if (custom.length) return custom;
+          }
+        }
+      } catch (_) {}
+    }
+    return DEFAULT_ICE_SERVERS.map(cloneIceEntry);
+  }
+
+  /**
+   * Permite atualizar dinamicamente a lista de servidores STUN/TURN (ex.: migracao MediaMTX/TURN).
+   */
+  function saveIceServers(servers) {
+    const clean = Array.isArray(servers) ? servers.map(cloneIceEntry).filter(Boolean) : [];
+    const ls = getStorage();
+    if (ls) {
+      try {
+        if (clean.length) ls.setItem(ICE_CFG_KEY, JSON.stringify(clean));
+        else ls.removeItem(ICE_CFG_KEY);
+      } catch (_) {}
+    }
+    emitRuntimeEvent("transport:ice-updated", clean);
+    return getIceServers();
+  }
+
+  function encodeStrBytes(str) {
+    const utf8 = toUtf8Bytes(str);
+    const out = new Uint8Array(2 + utf8.length);
+    out[0] = (utf8.length >> 8) & 0xff;
+    out[1] = utf8.length & 0xff;
+    out.set(utf8, 2);
+    return out;
+  }
+
+  function mqttEncodeStr(str) {
+    return Array.from(encodeStrBytes(str));
+  }
+
+  function mqttEncodeVarLen(len) {
+    const out = [];
+    let rem = Math.max(0, Number(len) || 0);
+    do {
+      let b = rem % 128;
+      rem = Math.floor(rem / 128);
+      if (rem > 0) b |= 128;
+      out.push(b);
+    } while (rem > 0);
+    return out;
+  }
+
+  function concatUint8(parts) {
+    let total = 0;
+    for (let i = 0; i < parts.length; i++) {
+      total += parts[i].length;
+    }
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (let i = 0; i < parts.length; i++) {
+      out.set(parts[i], offset);
+      offset += parts[i].length;
+    }
+    return out;
+  }
+
+  function buildMqttPacket(fixedHeaderByte, bodyParts) {
+    const body = concatUint8(bodyParts);
+    const varLen = new Uint8Array(mqttEncodeVarLen(body.length));
+    const frame = new Uint8Array(1 + varLen.length + body.length);
+    frame[0] = fixedHeaderByte & 0xff;
+    frame.set(varLen, 1);
+    frame.set(body, 1 + varLen.length);
+    return frame;
+  }
+
+  /**
+   * Monta quadro CONNECT MQTT 3.1.1 com suporte a autenticacao username/password.
+   */
+  function buildMqttConnectFrame(clientId, brokerCfg, keepAliveSec) {
+    const cfg = (brokerCfg && typeof brokerCfg === "object") ? brokerCfg : getBrokerConfig();
+    const cid = String(clientId || ("az_" + Math.floor(1000 + Math.random() * 8999)));
+    const ka = Math.max(10, Math.min(65535, parseInt(keepAliveSec, 10) || 60));
+    const hasUser = Boolean(cfg && cfg.username);
+    const hasPass = Boolean(hasUser && cfg && cfg.password);
+    const flags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
+    const header = new Uint8Array([
+      0x00, 0x04, 0x4d, 0x51, 0x54, 0x54,
+      0x04, flags,
+      (ka >> 8) & 0xff, ka & 0xff
+    ]);
+    const parts = [header, encodeStrBytes(cid)];
+    if (hasUser) parts.push(encodeStrBytes(cfg.username));
+    if (hasPass) parts.push(encodeStrBytes(cfg.password));
+    return buildMqttPacket(0x10, parts);
+  }
+
+  /**
+   * Monta quadro SUBSCRIBE MQTT 3.1.1 para um topico ou lista de topicos.
+   */
+  function buildMqttSubscribeFrame(packetId, topics, defaultQos) {
+    const pid = Math.max(1, Math.min(65535, parseInt(packetId, 10) || 1));
+    const qosFallback = (defaultQos === 1 || defaultQos === 2) ? defaultQos : 0;
+    const list = Array.isArray(topics) ? topics : [topics];
+    const parts = [new Uint8Array([(pid >> 8) & 0xff, pid & 0xff])];
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const topicStr = typeof item === "string" ? item : String(item && item.topic || "");
+      if (!topicStr) continue;
+      const qos = (typeof item === "object" && item && (item.qos === 0 || item.qos === 1 || item.qos === 2))
+        ? item.qos
+        : qosFallback;
+      parts.push(encodeStrBytes(topicStr));
+      parts.push(new Uint8Array([qos & 0x03]));
+    }
+    return buildMqttPacket(0x82, parts);
+  }
+
+  /**
+   * Monta quadro PUBLISH MQTT 3.1.1 para texto ou binario sem usar spread no payload.
+   */
+  function buildMqttPublishFrame(topic, payload) {
+    const topicPart = encodeStrBytes(topic);
+    let payloadPart;
+    if (payload instanceof Uint8Array) {
+      payloadPart = payload;
+    } else if (typeof ArrayBuffer !== "undefined" && payload instanceof ArrayBuffer) {
+      payloadPart = new Uint8Array(payload);
+    } else if (typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView && ArrayBuffer.isView(payload)) {
+      payloadPart = new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength);
+    } else {
+      payloadPart = toUtf8Bytes(payload);
+    }
+    return buildMqttPacket(0x30, [topicPart, payloadPart]);
+  }
+
+  function buildMqttPingFrame() {
+    return new Uint8Array([0xC0, 0x00]);
+  }
+
+  /**
+   * Decodifica multiplos quadros MQTT coalescidos em um unico frame WebSocket.
+   */
+  function decodeMqttIncomingFrames(buf) {
+    const frames = [];
+    if (!buf || !buf.length) return frames;
+    let off = 0;
+    while (off + 2 <= buf.length) {
+      const headerByte = buf[off];
+      const ptype = (headerByte & 0xf0) >> 4;
+      let lenIdx = off + 1;
+      let mult = 1;
+      let remLen = 0;
+      let lenDone = false;
+      while (lenIdx < buf.length) {
+        const b = buf[lenIdx++];
+        remLen += (b & 0x7f) * mult;
+        mult *= 128;
+        if ((b & 0x80) === 0) { lenDone = true; break; }
+        if (mult > 2097152) break;
+      }
+      if (!lenDone) break;
+      const end = lenIdx + remLen;
+      if (end > buf.length) break;
+      if (ptype === 2 && remLen >= 2) {
+        frames.push({
+          type: "CONNACK",
+          flags: headerByte & 0x0f,
+          sessionPresent: buf[lenIdx] & 0x01,
+          returnCode: buf[lenIdx + 1]
+        });
+      } else if (ptype === 3 && remLen >= 3) {
+        const tLen = (buf[lenIdx] << 8) | buf[lenIdx + 1];
+        let pStart = lenIdx + 2 + tLen;
+        if (pStart <= end) {
+          const topic = decodeUtf8Bytes(buf.slice(lenIdx + 2, lenIdx + 2 + tLen));
+          if ((headerByte & 0x06) > 0) pStart += 2;
+          if (pStart <= end) {
+            frames.push({
+              type: "PUBLISH",
+              flags: headerByte & 0x0f,
+              topic: topic,
+              payload: buf.slice(pStart, end)
+            });
+          }
+        }
+      } else if (ptype === 9) {
+        frames.push({ type: "SUBACK" });
+      } else if (ptype === 13) {
+        frames.push({ type: "PINGRESP" });
+      } else if (ptype === 14) {
+        frames.push({ type: "DISCONNECT" });
+      }
+      off = end;
+    }
+    return frames;
+  }
+
+  /**
+   * Cria cliente MQTT WebSocket gerenciado com autenticacao automatica via getBrokerConfig(),
+   * keepalive e reconexao simples para canais auxiliares (ex.: Account Sync).
+   */
+  function createMqttClient(options) {
+    const opts = options || {};
+    let ws = null;
+    let pingTimer = null;
+    let reconnectTimer = null;
+    let disposed = false;
+
+    function clearTimers() {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    }
+
+    function connect() {
+      if (disposed) return false;
+      if (typeof opts.canConnect === "function" && !opts.canConnect()) return false;
+      if (typeof global.WebSocket !== "function") return false;
+      if (ws && (ws.readyState === 0 || ws.readyState === 1)) return true;
+
+      const cfg = getBrokerConfig();
+      const cidPrefix = String(opts.clientIdPrefix || "az_cli").replace(/[^a-zA-Z0-9_]/g, "");
+      const suffix = typeof opts.clientIdSuffix === "function"
+        ? String(opts.clientIdSuffix() || "").replace(/[^a-zA-Z0-9_]/g, "")
+        : String(Math.floor(1000 + Math.random() * 8999));
+      const clientId = (cidPrefix + "_" + (suffix || "0") + "_" + Math.floor(Math.random() * 999)).slice(0, 48);
+
+      try {
+        const sock = new global.WebSocket(cfg.wsUrl || DEFAULT_WS_URL, "mqtt");
+        sock.binaryType = "arraybuffer";
+        ws = sock;
+
+        sock.onopen = function () {
+          try {
+            sock.send(buildMqttConnectFrame(clientId, cfg, opts.keepAliveSec || 60));
+          } catch (_) {}
+        };
+
+        sock.onmessage = function (ev) {
+          const raw = ev && ev.data ? new Uint8Array(ev.data) : null;
+          if (!raw || !raw.length) return;
+          const frames = decodeMqttIncomingFrames(raw);
+          for (let i = 0; i < frames.length; i++) {
+            const frm = frames[i];
+            if (frm.type === "CONNACK") {
+              if (frm.returnCode === 0) {
+                const topics = typeof opts.getTopics === "function" ? opts.getTopics() : opts.topics;
+                if (topics && (!Array.isArray(topics) || topics.length)) {
+                  try { sock.send(buildMqttSubscribeFrame(2, topics, 0)); } catch (_) {}
+                }
+                clearInterval(pingTimer);
+                pingTimer = setInterval(function () {
+                  if (sock.readyState === 1) {
+                    try { sock.send(buildMqttPingFrame()); } catch (_) {}
+                  }
+                }, Math.max(5000, Number(opts.pingIntervalMs) || 28000));
+                if (typeof opts.onConnack === "function") opts.onConnack(frm, sock);
+              } else {
+                try { sock.close(); } catch (_) {}
+              }
+            } else if (frm.type === "DISCONNECT") {
+              try { sock.close(); } catch (_) {}
+            } else if (frm.type === "PUBLISH") {
+              if (typeof opts.onPublish === "function") {
+                opts.onPublish(frm.topic, decodeUtf8Bytes(frm.payload), frm);
+              }
+            }
+          }
+        };
+
+        sock.onerror = function (err) {
+          if (typeof opts.onError === "function") opts.onError(err);
+        };
+
+        sock.onclose = function () {
+          clearInterval(pingTimer);
+          pingTimer = null;
+          if (ws === sock) ws = null;
+          if (typeof opts.onClose === "function") opts.onClose(sock);
+          if (disposed || sock._manual) return;
+          if (typeof opts.shouldReconnect === "function" && !opts.shouldReconnect()) return;
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connect, Math.max(1000, Number(opts.reconnectDelayMs) || 6000));
+        };
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function publish(topic, payload) {
+      if (!ws || ws.readyState !== 1 || !topic) return false;
+      try {
+        ws.send(buildMqttPublishFrame(topic, payload));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function stop() {
+      clearTimers();
+      if (ws) {
+        const closing = ws;
+        ws = null;
+        try { closing._manual = true; closing.close(); } catch (_) {}
+      }
+    }
+
+    function dispose() {
+      disposed = true;
+      stop();
+    }
+
+    return {
+      connect: connect,
+      publish: publish,
+      stop: stop,
+      dispose: dispose,
+      isConnected: function () { return Boolean(ws && ws.readyState === 1); }
+    };
+  }
+
+  /**
+   * Consolida eventos redundantes de retomada (visibilitychange, online, pageshow, focus)
+   * em um unico callback debounced, preservando resposta imediata para hidden e offline.
+   */
+  function bindResumeLifecycle(options) {
+    const opts = options || {};
+    const win = opts.win || (typeof global.window !== "undefined" ? global.window : global);
+    const doc = opts.doc || global.document || null;
+    const debounceMs = Math.max(0, Number(opts.debounceMs != null ? opts.debounceMs : 80));
+    let timer = null;
+    let disposed = false;
+    let wasOffline = false;
+    const pendingReasons = new Set();
+
+    function flushResume() {
+      timer = null;
+      if (disposed) return;
+      if (doc && doc.hidden) {
+        pendingReasons.clear();
+        return;
+      }
+      const reasons = Array.from(pendingReasons);
+      pendingReasons.clear();
+      const fromOnline = reasons.indexOf("online") !== -1 || wasOffline;
+      wasOffline = false;
+      if (typeof opts.onResume === "function") {
+        opts.onResume({
+          reason: reasons[reasons.length - 1] || "resume",
+          reasons: reasons,
+          fromOnline: fromOnline
+        });
+      }
+    }
+
+    function scheduleResume(reason) {
+      if (disposed) return;
+      if (doc && doc.hidden) return;
+      pendingReasons.add(reason);
+      if (debounceMs === 0) {
+        flushResume();
+        return;
+      }
+      if (timer) return;
+      timer = setTimeout(flushResume, debounceMs);
+    }
+
+    function handleVisibility() {
+      if (disposed || !doc) return;
+      if (doc.hidden || doc.visibilityState === "hidden") {
+        if (timer) { clearTimeout(timer); timer = null; }
+        pendingReasons.clear();
+        if (typeof opts.onHidden === "function") opts.onHidden();
+        return;
+      }
+      scheduleResume("visibility");
+    }
+
+    function handleOffline() {
+      if (disposed) return;
+      wasOffline = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      pendingReasons.clear();
+      if (typeof opts.onOffline === "function") opts.onOffline();
+    }
+
+    function handleOnline() { scheduleResume("online"); }
+    function handlePageShow() { scheduleResume("pageshow"); }
+    function handleFocus() { scheduleResume("focus"); }
+
+    if (doc && typeof doc.addEventListener === "function") {
+      doc.addEventListener("visibilitychange", handleVisibility);
+    }
+    if (win && typeof win.addEventListener === "function") {
+      win.addEventListener("offline", handleOffline);
+      win.addEventListener("online", handleOnline);
+      win.addEventListener("pageshow", handlePageShow);
+      win.addEventListener("focus", handleFocus);
+    }
+
+    return {
+      dispose: function () {
+        disposed = true;
+        if (timer) { clearTimeout(timer); timer = null; }
+        pendingReasons.clear();
+        if (doc && typeof doc.removeEventListener === "function") {
+          doc.removeEventListener("visibilitychange", handleVisibility);
+        }
+        if (win && typeof win.removeEventListener === "function") {
+          win.removeEventListener("offline", handleOffline);
+          win.removeEventListener("online", handleOnline);
+          win.removeEventListener("pageshow", handlePageShow);
+          win.removeEventListener("focus", handleFocus);
+        }
+      }
+    };
+  }
+
+  global.AzTransport = {
+    BROKER_CFG_KEY: BROKER_CFG_KEY,
+    ICE_CFG_KEY: ICE_CFG_KEY,
+    DEFAULT_WS_URL: DEFAULT_WS_URL,
+    DEFAULT_TLS_HOST: DEFAULT_TLS_HOST,
+    DEFAULT_TLS_PORT: DEFAULT_TLS_PORT,
+    DEFAULT_TOPIC_PREFIX: DEFAULT_TOPIC_PREFIX,
+    DEFAULT_ICE_SERVERS: DEFAULT_ICE_SERVERS,
+    getBrokerConfig: getBrokerConfig,
+    saveBrokerConfig: saveBrokerConfig,
+    getTopicPrefix: getTopicPrefix,
+    getIceServers: getIceServers,
+    saveIceServers: saveIceServers,
+    mqttEncodeStr: mqttEncodeStr,
+    mqttEncodeVarLen: mqttEncodeVarLen,
+    buildMqttConnectFrame: buildMqttConnectFrame,
+    buildMqttSubscribeFrame: buildMqttSubscribeFrame,
+    buildMqttPublishFrame: buildMqttPublishFrame,
+    buildMqttPingFrame: buildMqttPingFrame,
+    decodeMqttIncomingFrames: decodeMqttIncomingFrames,
+    createMqttClient: createMqttClient,
+    bindResumeLifecycle: bindResumeLifecycle
+  };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -551,7 +551,7 @@
     m.id = "azAlvoDossierModal";
     m.setAttribute("role", "dialog");
     m.setAttribute("aria-modal", "true");
-    m.style.cssText = "display:none;position:fixed;inset:0;z-index:100086;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',monospace;";
+    m.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:max(10px,var(--az-safe-top,0px)) max(10px,var(--az-safe-right,0px)) max(10px,var(--az-safe-bottom,0px)) max(10px,var(--az-safe-left,0px));font-family:'JetBrains Mono',monospace;";
     m.innerHTML = [
       '<div style="width:100%;max-width:580px;max-height:90dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#F2F0EA;">',
         '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">',

@@ -349,7 +349,7 @@
       viewer.setAttribute("role", "dialog");
       viewer.setAttribute("aria-modal", "false");
       viewer.setAttribute("aria-labelledby", "azWebViewerTitle");
-      viewer.style.cssText = "display:none;position:fixed;inset:0;z-index:100086;pointer-events:none;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      viewer.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);pointer-events:none;font-family:'JetBrains Mono',ui-monospace,monospace;";
       // Botoes exclusivamente vetoriais SVG em caqui (#C5A869), zero numeros ou porcentagens visiveis
       viewer.innerHTML = [
         '<div id="azWebViewerCard" style="pointer-events:auto;position:fixed;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.92);">',
@@ -463,7 +463,7 @@
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       modal.setAttribute("aria-labelledby", "azRedirectModalTitle");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100088;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:16px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:max(16px,var(--az-safe-top,0px)) max(16px,var(--az-safe-right,0px)) max(16px,var(--az-safe-bottom,0px)) max(16px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:460px;background:#161616;border:2px solid #C5A869;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 42px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2A2820;padding-bottom:10px;">',

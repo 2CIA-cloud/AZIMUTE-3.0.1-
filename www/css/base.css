@@ -163,9 +163,11 @@ svg.lucide { flex-shrink: 0; }
 .min-h-\[40px\] { min-height: 45px; }
 .min-h-\[48px\] { min-height: 48px; }
 .min-h-\[68px\] { min-height: 68px; }
-.z-\[9999\] { z-index: 9999; }
-.z-\[100060\] { z-index: 100060; }
-.z-\[100070\] { z-index: 100070; }
+.min-h-screen { min-height: 100dvh; }
+.z-\[9999\] { z-index: var(--az-z-map-markers, 620); }
+.z-\[100060\] { z-index: var(--az-z-dock, 100064); }
+.z-\[100070\] { z-index: var(--az-z-modal-mid, 100085); }
+.z-\[100080\] { z-index: var(--az-z-modal-mid, 100085); }
 .bg-\[\#010101\] { background-color: var(--az-surface-void); }
 .bg-\[\#0A0B0E\] { background-color: var(--az-surface-void); }
 .bg-\[\#0D0D0D\] { background-color: var(--az-surface-base); }

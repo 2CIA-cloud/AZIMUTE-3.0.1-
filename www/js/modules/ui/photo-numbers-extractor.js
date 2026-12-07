@@ -3877,7 +3877,7 @@
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       modal.setAttribute("aria-labelledby", "azPhotoNumModalTitle");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100082;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:max(10px,var(--az-safe-top,0px)) max(10px,var(--az-safe-right,0px)) max(10px,var(--az-safe-bottom,0px)) max(10px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:580px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',

@@ -36,6 +36,32 @@
 
   --az-focus-ring: 2px solid var(--az-prim-gold-hex);
   --az-touch-min: 44px;
+
+  /* Safe-Area Unificada (Web env() + Bridge Nativo Android WindowInsets/Cutout) */
+  --az-native-top: 0px;
+  --az-native-right: 0px;
+  --az-native-bottom: 0px;
+  --az-native-left: 0px;
+  --az-safe-top: max(env(safe-area-inset-top, 0px), var(--az-native-top));
+  --az-safe-right: max(env(safe-area-inset-right, 0px), var(--az-native-right));
+  --az-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--az-native-bottom));
+  --az-safe-left: max(env(safe-area-inset-left, 0px), var(--az-native-left));
+
+  /* Escala Unica Centralizada de z-index (mapa -> barras -> popovers -> dock -> modais -> teclado/PiP -> toasts) */
+  --az-z-map-base: 10;
+  --az-z-map-markers: 620;
+  --az-z-edge-indicators: 100038;
+  --az-z-map-hud: 100044;
+  --az-z-app-chrome: 100046;
+  --az-z-map-controls: 100050;
+  --az-z-map-popover: 100058;
+  --az-z-dock: 100064;
+  --az-z-modal-low: 100072;
+  --az-z-modal-mid: 100085;
+  --az-z-modal-high: 100095;
+  --az-z-keyboard: 100105;
+  --az-z-pip: 100110;
+  --az-z-toast: 100120;
 }
 
 /* Perfil 2: Patch Cinza / Prata sobre Preto (Destaque tatico fosco cinza-prata sobre base escura) */
@@ -386,17 +412,17 @@ dialog.az-native-dialog::backdrop {
 .az-drone-live-banner {
   display: none;
   position: absolute;
-  top: 10px;
+  top: var(--az-top-hud-safe, calc(54px + var(--az-safe-top)));
   left: 50%;
   transform: translate3d(-50%, 0, 0);
-  z-index: 100062;
+  z-index: var(--az-z-dock, 100064);
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
   background: #0D0D0D;
   border: 1.5px solid #C5A869;
   border-radius: 12px;
-  max-width: calc(100% - 20px);
+  max-width: calc(100% - 20px - var(--az-safe-left) - var(--az-safe-right));
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -421,11 +447,11 @@ dialog.az-native-dialog::backdrop {
 .az-drone-pip {
   display: none;
   position: fixed;
-  right: 12px;
-  bottom: 92px;
+  right: calc(12px + var(--az-safe-right));
+  bottom: calc(92px + var(--az-safe-bottom));
   width: 300px;
   height: 230px;
-  z-index: 100185;
+  z-index: var(--az-z-pip, 100110);
   background: #010101;
   border: 1.5px solid #C5A869;
   border-radius: 14px;
@@ -441,12 +467,12 @@ dialog.az-native-dialog::backdrop {
 }
 
 .az-drone-pip.is-fullscreen {
-  left: 8px !important;
-  top: 8px !important;
+  left: calc(8px + var(--az-safe-left)) !important;
+  top: calc(8px + var(--az-safe-top)) !important;
   right: auto !important;
   bottom: auto !important;
-  width: calc(100vw - 16px) !important;
-  height: calc(100dvh - 16px) !important;
+  width: calc(100vw - 16px - var(--az-safe-left) - var(--az-safe-right)) !important;
+  height: calc(var(--az-vv-h, 100dvh) - 16px - var(--az-safe-top) - var(--az-safe-bottom)) !important;
 }
 
 .az-drone-pip-head {

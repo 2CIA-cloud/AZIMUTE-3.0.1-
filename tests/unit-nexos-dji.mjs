@@ -83,7 +83,7 @@ sandbox.window = sandbox;
 sandbox.global = sandbox;
 vm.createContext(sandbox);
 
-['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/safety/operator-account.js', 'js/modules/safety/emergency-stealth.js'].forEach(rel => {
+['js/core/az-runtime.js', 'js/core/az-contracts.js', 'js/core/gps-kalman-filter.js', 'js/core/az-crypto.js', 'js/core/az-transport.js', 'js/core/az-idb.js', 'js/core/nexos-sdk.js', 'js/map/pmtiles-adapter.js', 'js/modules/dji-m3e-ingest.js', 'js/modules/drone-live-rx.js', 'js/modules/tac/tac-qr-sync.js', 'js/modules/tac/tac-kml-export.js', 'js/modules/radio-converter.js', 'js/modules/nexo/nexo-engine.js', 'js/modules/nexo/az-catalog.js', 'js/modules/deslocamento/deslocamento-engine.js', 'js/modules/nexo/nexo-central.js', 'js/modules/nexo/nexo-ai-provider.js', 'js/modules/nexo/nexo-orchestrator.js', 'js/modules/voice/voice-tactical.js', 'js/modules/shake-action.js', 'js/modules/ui/tactical-landscape-kb.js', 'js/modules/safety/operator-account.js', 'js/modules/safety/emergency-stealth.js'].forEach(rel => {
   const code = fs.readFileSync(path.join(wwwDir, rel), 'utf8');
   vm.runInContext(code, sandbox, { filename: 'www/' + rel });
 });
@@ -3016,9 +3016,10 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.57') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js'),
-  'sw.js deve estar atualizado para v7.57 incluindo tac-team-panel.js'
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.59') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
+  'sw.js deve estar atualizado para v7.59 incluindo tac-team-panel.js e az-transport.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3319,13 +3320,15 @@ await (async () => {
   );
 })();
 
-// Verificar parser multi-frame MQTT (CONNACK + SUBACK + multiplos PUBLISH), K9 oculto por padrao e estabilidade de mapa
+// Verificar parser multi-frame MQTT (CONNACK + SUBACK + multiplos PUBLISH) via AzTransport, K9 oculto por padrao e estabilidade de mapa
 (() => {
-  const fnStart = mapLayersSrcAudit.indexOf('function decodeMqttIncomingFrames(buf)');
-  const fnEnd = mapLayersSrcAudit.indexOf('function connectLiveRoom()', fnStart);
-  assert(fnStart > 0 && fnEnd > fnStart, 'decodeMqttIncomingFrames deve existir em map-layers.js');
-  const mqttSandbox = vm.createContext({ Uint8Array, TextDecoder });
-  vm.runInContext(mapLayersSrcAudit.slice(fnStart, fnEnd), mqttSandbox, { filename: 'mqtt-frame-parser.js' });
+  assert(
+    mapLayersSrcAudit.includes('window.AzTransport.decodeMqttIncomingFrames') &&
+    mapLayersSrcAudit.includes('window.AzTransport.buildMqttPublishFrame') &&
+    mapLayersSrcAudit.includes('window.AzTransport.getBrokerConfig') &&
+    mapLayersSrcAudit.includes('window.AzTransport.bindResumeLifecycle'),
+    'map-layers.js deve delegar broker config, framing MQTT e retomada para window.AzTransport'
+  );
 
   function makePublish(topic, payloadStr) {
     const tb = Buffer.from(topic, 'utf8');
@@ -3345,7 +3348,7 @@ await (async () => {
   const pub1 = makePublish('azimute/v3/turno/abc123', '{"kind":"pos","uid":"u4"}');
   const pub2 = makePublish('azimute/v3/turno/abc123', '{"kind":"state_sync_res","ok":true}');
   const combined = new Uint8Array(Buffer.concat([connackOk, suback, pub1, pub2]));
-  const decoded = mqttSandbox.decodeMqttIncomingFrames(combined);
+  const decoded = sandbox.AzTransport.decodeMqttIncomingFrames(combined);
   assert.strictEqual(decoded.length, 4, 'Todos os 4 quadros MQTT coalescidos devem ser decodificados');
   assert.strictEqual(decoded[0].type, 'CONNACK');
   assert.strictEqual(decoded[0].returnCode, 0);
@@ -3356,14 +3359,16 @@ await (async () => {
   assert.strictEqual(Buffer.from(decoded[3].payload).toString('utf8'), '{"kind":"state_sync_res","ok":true}');
 
   // CONNACK recusado pelo broker (codigo 5)
-  const rej = mqttSandbox.decodeMqttIncomingFrames(new Uint8Array([0x20, 0x02, 0x00, 0x05]));
+  const rej = sandbox.AzTransport.decodeMqttIncomingFrames(new Uint8Array([0x20, 0x02, 0x00, 0x05]));
   assert.strictEqual(rej[0].type, 'CONNACK');
   assert.strictEqual(rej[0].returnCode, 5);
 
   const mapCoreSrcAudit = fs.readFileSync(path.join(root, 'www/js/modules/map-core.js'), 'utf8');
+  const tokensCssAudit = fs.readFileSync(path.join(root, 'www/css/tokens.css'), 'utf8');
   assert(
     modCssInspect.includes('#azTacHudToast') &&
-    modCssInspect.includes('z-index: 100120 !important') &&
+    modCssInspect.includes('var(--az-z-toast, 100120) !important') &&
+    tokensCssAudit.includes('--az-z-toast: 100120;') &&
     modCssInspect.includes('pointer-events: none') &&
     mapCoreSrcAudit.includes('_lastCamEaseUntilMs') &&
     mapLayersSrcAudit.includes('_lastBhEmptyCleared') &&
@@ -3459,8 +3464,190 @@ await (async () => {
   assert(apkWorkflow.includes('node native/android/configure-gradle.mjs'), 'Workflow build-apk.yml deve invocar configure-gradle.mjs');
 })();
 
+// Etapa 1: Verificar AzTransport centralizado (broker config, AUTH MQTT, ICE/TURN, frame binario e retomada debounced)
+await (async () => {
+  const tr = sandbox.AzTransport;
+  assert(tr && typeof tr.getBrokerConfig === 'function', 'AzTransport deve estar exposto no sandbox');
+
+  const opAccSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/safety/operator-account.js'), 'utf8');
+  const droneRxSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/drone-live-rx.js'), 'utf8');
+  const djiIngestSrc = fs.readFileSync(path.join(wwwDir, 'js/modules/dji-m3e-ingest.js'), 'utf8');
+  assert(
+    opAccSrc.includes('AzTransport.createMqttClient') &&
+    !opAccSrc.includes('mqttStrBytes') &&
+    !opAccSrc.includes('mqttVarLen'),
+    'operator-account.js deve usar AzTransport.createMqttClient sem duplicar parser MQTT'
+  );
+  assert(
+    droneRxSrc.includes('AzTransport.getIceServers') &&
+    !droneRxSrc.includes('stun.l.google.com') &&
+    djiIngestSrc.includes('AzTransport.getIceServers') &&
+    !djiIngestSrc.includes('stun.l.google.com') &&
+    !mapLayersSrcAudit.includes('stun.l.google.com'),
+    'Servidores ICE/STUN devem existir apenas em AzTransport'
+  );
+
+  // Configuracao de broker + evento no barramento runtime
+  let updatedBrokerEv = null;
+  const offBrokerEv = sandbox.AzRuntime.events.on('transport:broker-updated', (cfg) => { updatedBrokerEv = cfg; });
+  const savedCfg = tr.saveBrokerConfig({
+    wsUrl: 'wss://hivemq.azimute.local:8884/mqtt',
+    tlsPort: 8884,
+    username: 'pmmg_op',
+    password: 'segredo_teste',
+    tenantPrefix: '/18bpm/ops/'
+  });
+  offBrokerEv();
+  assert.strictEqual(savedCfg.tlsHost, 'hivemq.azimute.local');
+  assert.strictEqual(savedCfg.tlsPort, 8884);
+  assert.strictEqual(savedCfg.tenantPrefix, '18bpm/ops');
+  assert.strictEqual(savedCfg.customEnabled, true);
+  assert.strictEqual(updatedBrokerEv && updatedBrokerEv.username, 'pmmg_op');
+
+  // Quadro CONNECT MQTT 3.1.1 com flags username/password (0xC2) vs anonimo (0x02)
+  const connAuth = tr.buildMqttConnectFrame('az_cli_1', savedCfg, 45);
+  assert.strictEqual(connAuth[0], 0x10);
+  // Variable header inicia apos fixed header + 1-byte remLen: protocolo MQTT (6 bytes) + level (1 byte) + flags (1 byte)
+  assert.strictEqual(connAuth[9], 0xc2, 'CONNECT com username e password deve ativar flags 0x80 | 0x40 | 0x02');
+  assert(Buffer.from(connAuth).includes(Buffer.from('pmmg_op', 'utf8')));
+  assert(Buffer.from(connAuth).includes(Buffer.from('segredo_teste', 'utf8')));
+
+  const connAnon = tr.buildMqttConnectFrame('az_cli_2', { username: '', password: '' }, 60);
+  assert.strictEqual(connAnon[9], 0x02, 'CONNECT anonimo deve usar flags 0x02');
+
+  // Quadro SUBSCRIBE + PUBLISH binario sem spread + round-trip decodeMqttIncomingFrames
+  const subFrame = tr.buildMqttSubscribeFrame(3, '18bpm/ops/turno/h1', 0);
+  assert.strictEqual(subFrame[0], 0x82);
+  const binPcm = new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd, 0xee]);
+  const binPub = tr.buildMqttPublishFrame('18bpm/ops/pcm/h1', binPcm);
+  const decBin = tr.decodeMqttIncomingFrames(binPub);
+  assert.strictEqual(decBin.length, 1);
+  assert.strictEqual(decBin[0].type, 'PUBLISH');
+  assert.strictEqual(decBin[0].topic, '18bpm/ops/pcm/h1');
+  assert.deepStrictEqual(Array.from(decBin[0].payload), [0xaa, 0xbb, 0xcc, 0xdd, 0xee]);
+
+  // Servidores ICE / TURN centralizados e imutaveis por copia
+  const defIce = tr.getIceServers();
+  assert(defIce.length >= 2 && String(defIce[0].urls).includes('stun:'));
+  tr.saveIceServers([{ urls: 'turn:turn.azimute.local:3478', username: 'u1', credential: 'c1' }]);
+  const customIce = tr.getIceServers();
+  assert.strictEqual(customIce.length, 1);
+  assert.strictEqual(customIce[0].urls, 'turn:turn.azimute.local:3478');
+  customIce[0].urls = 'mutated';
+  assert.strictEqual(tr.getIceServers()[0].urls, 'turn:turn.azimute.local:3478');
+  tr.saveIceServers([]);
+  assert(tr.getIceServers().length >= 2, 'Reset vazio de ICE deve restaurar STUN padrao');
+
+  // Ciclo de vida debounced: tempestade de visibility + pageshow + focus + online -> 1 unica retomada
+  const makeEmitter = () => {
+    const map = {};
+    return {
+      hidden: false,
+      visibilityState: 'visible',
+      addEventListener(ev, fn) { (map[ev] = map[ev] || []).push(fn); },
+      removeEventListener(ev, fn) { if (map[ev]) map[ev] = map[ev].filter((x) => x !== fn); },
+      emit(ev) { (map[ev] || []).forEach((fn) => fn()); }
+    };
+  };
+  const mockWin = makeEmitter();
+  const mockDoc = makeEmitter();
+  let resumeCalls = 0;
+  let lastResumeInfo = null;
+  let offlineCalls = 0;
+  let hiddenCalls = 0;
+  const lc = tr.bindResumeLifecycle({
+    win: mockWin,
+    doc: mockDoc,
+    debounceMs: 25,
+    onHidden: () => { hiddenCalls++; },
+    onOffline: () => { offlineCalls++; },
+    onResume: (info) => { resumeCalls++; lastResumeInfo = info; }
+  });
+  mockWin.emit('offline');
+  assert.strictEqual(offlineCalls, 1, 'Evento offline deve disparar imediatamente');
+  mockDoc.emit('visibilitychange');
+  mockWin.emit('pageshow');
+  mockWin.emit('focus');
+  mockWin.emit('online');
+  await new Promise((resolve) => setTimeout(resolve, 65));
+  assert.strictEqual(resumeCalls, 1, 'Burst simultaneo de retomada deve coalescer em 1 chamada');
+  assert.strictEqual(lastResumeInfo && lastResumeInfo.fromOnline, true);
+  mockDoc.hidden = true;
+  mockDoc.visibilityState = 'hidden';
+  mockDoc.emit('visibilitychange');
+  assert.strictEqual(hiddenCalls, 1, 'Evento hidden deve cancelar animacoes imediatamente');
+  lc.dispose();
+
+  // Restaurar configuracao padrao de broker no localStorage de teste
+  sandbox.localStorage.removeItem(tr.BROKER_CFG_KEY);
+})();
+
+// Etapa 2: Validar escala unica de z-index, Safe-Area combinada, desbloqueio de stacking contexts e Insets no MainActivity
+(() => {
+  const tokensCss = fs.readFileSync(path.join(wwwDir, 'css/tokens.css'), 'utf8');
+  const baseCss = fs.readFileSync(path.join(wwwDir, 'css/base.css'), 'utf8');
+  const layoutCss = fs.readFileSync(path.join(wwwDir, 'css/layout.css'), 'utf8');
+  const idxHtml = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
+  const mainJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+
+  // Escala estritamente crescente em tokens.css
+  const zOrder = [
+    'map-base', 'map-markers', 'edge-indicators', 'map-hud', 'app-chrome',
+    'map-controls', 'map-popover', 'dock', 'modal-low', 'modal-mid',
+    'modal-high', 'keyboard', 'pip', 'toast'
+  ];
+  let prevZ = -1;
+  for (const key of zOrder) {
+    const m = tokensCss.match(new RegExp(`--az-z-${key}:\\s*(\\d+);`));
+    assert(m, `Token --az-z-${key} deve existir em tokens.css`);
+    const val = Number(m[1]);
+    assert(val > prevZ, `Token --az-z-${key} (${val}) deve ser maior que anterior (${prevZ})`);
+    prevZ = val;
+  }
+  assert(
+    tokensCss.includes('--az-native-top:') &&
+    tokensCss.includes('--az-safe-top: max(env(safe-area-inset-top, 0px), var(--az-native-top))') &&
+    tokensCss.includes('--az-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--az-native-bottom))'),
+    'tokens.css deve combinar env(safe-area-inset-*) com --az-native-*'
+  );
+  assert(
+    baseCss.includes('.min-h-screen { min-height: 100dvh; }') &&
+    baseCss.includes('.z-\\[100080\\]'),
+    'base.css deve proteger 100dvh e definir .z-[100080]'
+  );
+
+  // Ordem CSS e desbloqueio de stacking contexts em index.html e layout.css
+  const posTailwind = idxHtml.indexOf('./css/tailwind.min.css');
+  const posBase = idxHtml.indexOf('./css/base.css');
+  assert(posTailwind > 0 && posBase > posTailwind, 'tailwind.min.css deve carregar antes de base/layout/modules.css');
+  assert(idxHtml.includes('<div id="az-geo-module" class="az-geo-module relative">'), '#az-geo-module nao deve prender z-10');
+  const posDroneEnd = idxHtml.indexOf('<div id="azAllyFlyoverBanner"');
+  const posReconSug = idxHtml.indexOf('id="azReconAddressSuggestions"');
+  assert(posReconSug > posDroneEnd && posDroneEnd > 0, '#azReconAddressSuggestions deve ficar fora do #azDroneHudBar');
+  assert(
+    layoutCss.includes('html body.az-map-fullscreen #az-geo-module') &&
+    layoutCss.includes('z-index: auto !important') &&
+    layoutCss.includes('contain: none !important') &&
+    layoutCss.includes('max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px))'),
+    'layout.css deve destravar stacking contexts do mapa e usar var(--az-safe-*)'
+  );
+
+  // Android MainActivity: cutout + systemBars + ime + pushNativeInsetsToWebView + pular requestFullscreen duplicado no nativo
+  assert(
+    mainJava.includes('WindowInsetsCompat.Type.displayCutout()') &&
+    mainJava.includes('pushNativeInsetsToWebView') &&
+    mainJava.includes('--az-native-top') &&
+    mainJava.includes('onPageFinished') &&
+    appJs.includes('if (!isNativeApp)'),
+    'MainActivity.java deve propagar WindowInsets/displayCutout e app.js evitar requestFullscreen redundante no APK'
+  );
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
+  azTransportCentralizationUnit: 'PASS',
+  layeringAndSafeAreaUnit: 'PASS',
   nexosOutbox: 'PASS',
   gpsKalmanAntiDrift: 'PASS',
   nativeAndroidEdgeDndLock: 'PASS',

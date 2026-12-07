@@ -1059,7 +1059,7 @@
       modal.id = "azBigQthModal";
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100095;background:#010101;padding:14px;flex-direction:column;justify-content:space-between;gap:12px;font-family:'JetBrains Mono',ui-monospace,monospace;color:#FFFFFF;overflow-y:auto;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:#010101;padding:max(14px,var(--az-safe-top,0px)) max(14px,var(--az-safe-right,0px)) max(14px,var(--az-safe-bottom,0px)) max(14px,var(--az-safe-left,0px));flex-direction:column;justify-content:space-between;gap:12px;font-family:'JetBrains Mono',ui-monospace,monospace;color:#FFFFFF;overflow-y:auto;";
       modal.innerHTML = [
         '<div id="azBigQthTopBanner" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">',
           '<div>',
@@ -1312,7 +1312,7 @@
     if (!panel) {
       panel = doc.createElement("div");
       panel.id = "azEmergencyCompanionPanel";
-      panel.style.cssText = "position:fixed;left:10px;right:10px;bottom:68px;max-width:520px;margin:0 auto;z-index:100072;background:#0D0D0D;border:2px solid #EF4444;border-radius:14px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',ui-monospace,monospace;box-shadow:0 14px 34px rgba(0,0,0,0.95);display:none;flex-direction:column;gap:8px;";
+      panel.style.cssText = "position:fixed;left:calc(10px + var(--az-safe-left,0px));right:calc(10px + var(--az-safe-right,0px));bottom:calc(68px + var(--az-safe-bottom,0px));max-width:520px;margin:0 auto;z-index:var(--az-z-modal-high,100095);background:#0D0D0D;border:2px solid #EF4444;border-radius:14px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',ui-monospace,monospace;box-shadow:0 14px 34px rgba(0,0,0,0.95);display:none;flex-direction:column;gap:8px;";
       panel.innerHTML = [
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #3A2020;padding-bottom:6px;">',
           '<div>',
@@ -1657,7 +1657,7 @@
     if (!ban) {
       ban = doc.createElement("div");
       ban.id = "azWatchCountdownBanner";
-      ban.style.cssText = "position:fixed;top:12px;left:12px;right:12px;max-width:520px;margin:0 auto;z-index:100099;background:#7F1D1D;border:2px solid #EF4444;border-radius:12px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',monospace;display:none;flex-direction:column;gap:8px;box-shadow:0 12px 28px rgba(0,0,0,0.9);";
+      ban.style.cssText = "position:fixed;top:calc(12px + var(--az-safe-top,0px));left:calc(12px + var(--az-safe-left,0px));right:calc(12px + var(--az-safe-right,0px));max-width:520px;margin:0 auto;z-index:var(--az-z-modal-high,100095);background:#7F1D1D;border:2px solid #EF4444;border-radius:12px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',monospace;display:none;flex-direction:column;gap:8px;box-shadow:0 12px 28px rgba(0,0,0,0.9);";
       ban.innerHTML = [
         '<div style="font-size:11px;font-weight:900;color:#FCA5A5;">ALERTA RELOGIO: QUEDA / IMOBILIZACAO DETECTADA</div>',
         '<div id="azWatchCountdownMsg" style="font-size:12px;font-weight:900;">Acionando PRIORIDADE em --s...</div>',
@@ -1719,7 +1719,7 @@
     if (!modal) {
       modal = doc.createElement("div");
       modal.id = "azStealthRecListModal";
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100086;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:12px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:max(12px,var(--az-safe-top,0px)) max(12px,var(--az-safe-right,0px)) max(12px,var(--az-safe-bottom,0px)) max(12px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:520px;max-height:85dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
           '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;">',

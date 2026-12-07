@@ -405,7 +405,7 @@ carregarUnidades1RPM();
     if (!ov) {
       ov = document.createElement("div");
       ov.id = "azChatPhotoLightbox";
-      ov.style.cssText = "display:none;position:fixed;inset:0;z-index:100085;background:rgba(1,1,1,0.94);flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:10px;";
+      ov.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.94);flex-direction:column;align-items:center;justify-content:center;padding:max(14px,var(--az-safe-top,0px)) max(14px,var(--az-safe-right,0px)) max(14px,var(--az-safe-bottom,0px)) max(14px,var(--az-safe-left,0px));gap:10px;";
       ov.innerHTML =
         '<div style="width:100%;max-width:640px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#161616;border:1px solid #C5A869;border-radius:10px;padding:8px 12px;">' +
           '<span id="azChatLightboxTitle" style="font-size:11px;font-weight:900;color:#C5A869;font-family:var(--az-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">FOTO DO GRUPO</span>' +

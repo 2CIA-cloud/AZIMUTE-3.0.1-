@@ -968,7 +968,7 @@
     modal.id = "azQualificacaoModal";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
-    modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100084;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+    modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:max(10px,var(--az-safe-top,0px)) max(10px,var(--az-safe-right,0px)) max(10px,var(--az-safe-bottom,0px)) max(10px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
 
     const inputCss = "width:100%;min-height:42px;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:6px 9px;font-size:11.5px;font-family:'JetBrains Mono',monospace;";
     modal.innerHTML = [

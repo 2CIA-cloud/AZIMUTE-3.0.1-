@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.57';
+const CACHE_NAME = 'azimute-app-shell-v7.59';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -41,6 +41,7 @@ const ASSETS = [
   './js/core/az-contracts.js',
   './js/core/gps-kalman-filter.js',
   './js/core/az-crypto.js',
+  './js/core/az-transport.js',
   './js/core/az-idb.js',
   './js/core/nexos-sdk.js',
   './js/core/storage-state.js',

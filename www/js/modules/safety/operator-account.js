@@ -30,9 +30,7 @@
   };
 
   let syncChannel = null;
-  let syncMqttWs = null;
-  let syncMqttPingTimer = null;
-  let syncMqttReconnectTimer = null;
+  let syncMqttClient = null;
   let applyingRemoteSync = false;
   let pendingSyncTimer = null;
 
@@ -705,23 +703,9 @@
     return "azimute/acct/" + h;
   }
 
-  function mqttStrBytes(str) {
-    const enc = new TextEncoder().encode(str);
-    return [enc.length >> 8, enc.length & 0xff, ...enc];
-  }
-
-  function mqttVarLen(len) {
-    const out = [];
-    do { let b = len % 128; len = Math.floor(len / 128); if (len > 0) b |= 128; out.push(b); } while (len > 0);
-    return out;
-  }
-
   function stopMqttAccountSync() {
-    clearInterval(syncMqttPingTimer);
-    clearTimeout(syncMqttReconnectTimer);
-    if (syncMqttWs) {
-      try { syncMqttWs._manual = true; syncMqttWs.close(); } catch (_) {}
-      syncMqttWs = null;
+    if (syncMqttClient) {
+      syncMqttClient.stop();
     }
   }
 
@@ -730,74 +714,41 @@
     if (!acc.loggedIn || !acc.accountId) return;
     if (global.navigator && global.navigator.webdriver) return;
     if (global.navigator && global.navigator.onLine === false) return;
-    if (typeof global.WebSocket !== "function") return;
-    if (syncMqttWs && (syncMqttWs.readyState === 0 || syncMqttWs.readyState === 1)) return;
+    if (!global.AzTransport || typeof global.AzTransport.createMqttClient !== "function") return;
+    if (syncMqttClient && syncMqttClient.isConnected()) return;
 
-    let wsUrl = "wss://broker.emqx.io:8084/mqtt";
-    try {
-      const cfgRaw = global.localStorage && global.localStorage.getItem("az_tac_broker_cfg_v1");
-      if (cfgRaw) {
-        const cfg = JSON.parse(cfgRaw);
-        if (cfg && cfg.wsUrl) wsUrl = cfg.wsUrl;
-      }
-    } catch (_) {}
-
-    try {
-      const ws = new global.WebSocket(wsUrl, "mqtt");
-      ws.binaryType = "arraybuffer";
-      syncMqttWs = ws;
-      const topic = accountSyncTopic(acc.accountId);
-      const cid = "az_ac_" + getOrCreateDeviceId().slice(-8) + "_" + Math.floor(Math.random() * 999);
-      ws.onopen = function () {
-        const pay = mqttStrBytes(cid);
-        const vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c, ...pay];
-        ws.send(new Uint8Array([0x10, ...mqttVarLen(vh.length), ...vh]));
-      };
-      ws.onmessage = function (ev) {
-        const b = ev && ev.data ? new Uint8Array(ev.data) : null;
-        if (!b || !b.length) return;
-        let off = 0;
-        while (off + 2 <= b.length) {
-          const ptype = b[off] >> 4;
-          let idx = off + 1, mult = 1, rem = 0, lenDone = false;
-          while (idx < b.length) {
-            const byte = b[idx++];
-            rem += (byte & 127) * mult;
-            mult *= 128;
-            if ((byte & 128) === 0) { lenDone = true; break; }
-            if (mult > 2097152) break;
-          }
-          if (!lenDone) break;
-          const end = idx + rem;
-          if (end > b.length) break;
-          if (ptype === 2) {
-            const subBody = [0x00, 0x02, ...mqttStrBytes(topic), 0x00];
-            ws.send(new Uint8Array([0x82, ...mqttVarLen(subBody.length), ...subBody]));
-            clearInterval(syncMqttPingTimer);
-            syncMqttPingTimer = setInterval(function () {
-              if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0x00]));
-            }, 28000);
-            pushAccountSyncSnapshot();
-          } else if (ptype === 3 && rem >= 3) {
-            const tLen = (b[idx] << 8) | b[idx + 1];
-            let pStart = idx + 2 + tLen;
-            if ((b[off] & 0x06) > 0) pStart += 2;
-            if (pStart <= end) {
-              const payload = new TextDecoder().decode(b.slice(pStart, end));
-              decodeSyncBundle(payload).then(function (obj) {
-                if (obj) applyIncomingSyncBundle(obj);
-              }).catch(function () {});
-            }
-          }
-          off = end;
+    if (!syncMqttClient) {
+      syncMqttClient = global.AzTransport.createMqttClient({
+        clientIdPrefix: "az_ac",
+        clientIdSuffix: function () { return getOrCreateDeviceId().slice(-8); },
+        pingIntervalMs: 28000,
+        reconnectDelayMs: 6000,
+        keepAliveSec: 60,
+        canConnect: function () {
+          const curAcc = getAccount();
+          if (!curAcc.loggedIn || !curAcc.accountId) return false;
+          if (global.navigator && global.navigator.webdriver) return false;
+          if (global.navigator && global.navigator.onLine === false) return false;
+          return true;
+        },
+        shouldReconnect: function () {
+          return Boolean(getAccount().loggedIn);
+        },
+        getTopics: function () {
+          const curAcc = getAccount();
+          return (curAcc.loggedIn && curAcc.accountId) ? [accountSyncTopic(curAcc.accountId)] : [];
+        },
+        onConnack: function () {
+          pushAccountSyncSnapshot();
+        },
+        onPublish: function (_topic, payloadText) {
+          decodeSyncBundle(payloadText).then(function (obj) {
+            if (obj) applyIncomingSyncBundle(obj);
+          }).catch(function () {});
         }
-      };
-      ws.onclose = function () {
-        clearInterval(syncMqttPingTimer);
-        if (ws._manual || !getAccount().loggedIn) return;
-        syncMqttReconnectTimer = setTimeout(connectMqttAccountSync, 6000);
-      };
-    } catch (_) {}
+      });
+    }
+    syncMqttClient.connect();
   }
 
   function ensureAccountSyncTransport() {
@@ -825,12 +776,8 @@
     if (syncChannel) {
       try { syncChannel.postMessage({ accountId: acc.accountId, payload: encoded }); } catch (_) {}
     }
-    if (syncMqttWs && syncMqttWs.readyState === 1) {
-      try {
-        const topic = accountSyncTopic(acc.accountId);
-        const body = [...mqttStrBytes(topic), ...new TextEncoder().encode(encoded)];
-        syncMqttWs.send(new Uint8Array([0x30, ...mqttVarLen(body.length), ...body]));
-      } catch (_) {}
+    if (syncMqttClient) {
+      syncMqttClient.publish(accountSyncTopic(acc.accountId), encoded);
     }
     return { ok: true, encoded: encoded, bundle: bundle };
   }
@@ -851,7 +798,7 @@
       modal.id = "azAccountProfileModal";
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100090;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:max(10px,var(--az-safe-top,0px)) max(10px,var(--az-safe-right,0px)) max(10px,var(--az-safe-bottom,0px)) max(10px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
@@ -1022,7 +969,7 @@
       m.id = "azMedicalInspectModal";
       m.setAttribute("role", "dialog");
       m.setAttribute("aria-modal", "true");
-      m.style.cssText = "display:none;position:fixed;inset:0;z-index:100094;background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:12px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      m.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:rgba(1,1,1,0.92);align-items:center;justify-content:center;padding:max(12px,var(--az-safe-top,0px)) max(12px,var(--az-safe-right,0px)) max(12px,var(--az-safe-bottom,0px)) max(12px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       m.innerHTML = [
         '<div style="width:100%;max-width:460px;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:14px;color:#FFFFFF;display:flex;flex-direction:column;gap:10px;">',
           '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2E2B24;padding-bottom:8px;">',
@@ -1073,7 +1020,7 @@
       modal.id = "azGuarnicaoRosterModal";
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
-      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:100091;background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:10px;font-family:'JetBrains Mono',ui-monospace,monospace;";
+      modal.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:rgba(1,1,1,0.94);align-items:center;justify-content:center;padding:max(10px,var(--az-safe-top,0px)) max(10px,var(--az-safe-right,0px)) max(10px,var(--az-safe-bottom,0px)) max(10px,var(--az-safe-left,0px));font-family:'JetBrains Mono',ui-monospace,monospace;";
       modal.innerHTML = [
         '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',

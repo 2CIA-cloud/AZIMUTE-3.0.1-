@@ -348,6 +348,15 @@
     }
     el.classList.add("is-open");
     isOpen = true;
+    try {
+      const inNativeDialog = Boolean(inputEl.closest && inputEl.closest("dialog[open]"));
+      if (inNativeDialog && typeof el.showPopover === "function") {
+        el.setAttribute("popover", "manual");
+        if (!el.matches(":popover-open")) el.showPopover();
+      } else if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
+        el.hidePopover();
+      }
+    } catch (_) {}
     updateShiftLabels();
     syncBodyMetrics();
     return true;
@@ -372,7 +381,14 @@
     }
     activeInput = null;
     isOpen = false;
-    if (kbEl) kbEl.classList.remove("is-open");
+    if (kbEl) {
+      try {
+        if (typeof kbEl.hidePopover === "function" && kbEl.matches(":popover-open")) {
+          kbEl.hidePopover();
+        }
+      } catch (_) {}
+      kbEl.classList.remove("is-open");
+    }
     syncBodyMetrics();
   }
 

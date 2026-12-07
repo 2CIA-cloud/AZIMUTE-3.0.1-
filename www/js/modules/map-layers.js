@@ -650,20 +650,14 @@
     scheduleRoomPersist();
   }
 
-  function speakReceivedTacticalText(text) { if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text); }
-
-  function reconnectWhenResuming() {
-    if (!tac.roomCode || !tac.myQra) return;
-    if (!tac.ws || tac.ws.readyState !== 1) connectLiveRoom();
-    monitorGps();
+  function getIceServers() {
+    if (window.AzTransport && typeof window.AzTransport.getIceServers === "function") {
+      return window.AzTransport.getIceServers();
+    }
+    return [];
   }
 
-  window.addEventListener("online", reconnectWhenResuming);
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") reconnectWhenResuming();
-  });
-  window.addEventListener("pageshow", reconnectWhenResuming);
-  window.addEventListener("focus", reconnectWhenResuming);
+  function speakReceivedTacticalText(text) { if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text); }
 
   /* =====================================================================
      MOTORES DE RÁDIO PTT (3 OPÇÕES ISOLADAS: WEBM | PCM 16KHZ | WEBRTC P2P)
@@ -889,8 +883,7 @@
       }
       if (tac.ws && tac.ws.readyState === 1) {
         const pcmTopic = getTopicPrefix() + "/pcm/" + roomTopicHash(tac.roomCode);
-        const body = [...mqttEncodeStr(pcmTopic), ...wireFrame];
-        tac.ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(body.length), ...body]));
+        tac.ws.send(buildMqttPublishFrame(pcmTopic, wireFrame));
       }
     };
 
@@ -1064,7 +1057,7 @@
   function getOrCreateRtcPeer(remoteUid, remoteQra) {
     if (tac.rtcPeers[remoteUid]) return tac.rtcPeers[remoteUid];
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }]
+      iceServers: getIceServers()
     });
     tac.rtcPeers[remoteUid] = pc;
 
@@ -7178,57 +7171,14 @@
   /* =====================================================================
      REDE MQTT + BATERIA REAL + PACOTES JSON E BINÁRIOS (AES-GCM + HKDF + SHA-256)
      ===================================================================== */
-  const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
   function getBrokerConfig() {
-    const profilePrefix = (typeof window.azGetTenantProfile === "function" && window.azGetTenantProfile().topicPrefix) || "azimute/v3";
-    const defaults = {
-      wsUrl: "wss://broker.emqx.io:8084/mqtt",
-      tlsHost: "broker.emqx.io",
-      tlsPort: 8883,
-      username: "",
-      password: "",
-      tenantPrefix: profilePrefix,
-      customEnabled: false
-    };
-    try {
-      const raw = localStorage.getItem(BROKER_CFG_KEY);
-      if (!raw) return defaults;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return defaults;
-      const wsUrl = String(parsed.wsUrl || defaults.wsUrl).trim() || defaults.wsUrl;
-      let tlsHost = String(parsed.tlsHost || "").trim();
-      if (!tlsHost) {
-        try { tlsHost = new URL(wsUrl).hostname; } catch (_) { tlsHost = defaults.tlsHost; }
-      }
-      const ns = String(parsed.tenantPrefix || defaults.tenantPrefix).trim().replace(/^\/+|\/+$/g, "") || defaults.tenantPrefix;
-      return {
-        wsUrl: wsUrl,
-        tlsHost: tlsHost,
-        tlsPort: Math.max(1, Math.min(65535, parseInt(parsed.tlsPort, 10) || 8883)),
-        username: String(parsed.username || "").trim(),
-        password: String(parsed.password || ""),
-        tenantPrefix: ns,
-        customEnabled: Boolean(parsed.customEnabled || parsed.username || parsed.wsUrl !== defaults.wsUrl)
-      };
-    } catch (_) {
-      return defaults;
-    }
+    return window.AzTransport.getBrokerConfig();
   }
   function saveBrokerConfig(nextCfg) {
-    const cur = getBrokerConfig();
-    const merged = Object.assign({}, cur, nextCfg || {});
-    merged.wsUrl = String(merged.wsUrl || "wss://broker.emqx.io:8084/mqtt").trim();
-    if (!merged.tlsHost) {
-      try { merged.tlsHost = new URL(merged.wsUrl).hostname; } catch (_) { merged.tlsHost = "broker.emqx.io"; }
-    }
-    merged.tlsPort = Math.max(1, Math.min(65535, parseInt(merged.tlsPort, 10) || 8883));
-    merged.tenantPrefix = String(merged.tenantPrefix || "azimute/v3").trim().replace(/^\/+|\/+$/g, "") || "azimute/v3";
-    merged.customEnabled = Boolean(merged.username || merged.wsUrl !== "wss://broker.emqx.io:8084/mqtt");
-    try { localStorage.setItem(BROKER_CFG_KEY, JSON.stringify(merged)); } catch (_) {}
-    return merged;
+    return window.AzTransport.saveBrokerConfig(nextCfg);
   }
   function getTopicPrefix() {
-    return getBrokerConfig().tenantPrefix || "azimute/v3";
+    return window.AzTransport.getTopicPrefix();
   }
   const ROOM_META_KEY = "az_tac_room_meta_v1";
   const ROOM_META_TTL_MS = 12 * 3600 * 1000;
@@ -7329,8 +7279,6 @@
     }
     return String(room || "").trim().toUpperCase();
   }
-  function mqttEncodeStr(str) { const enc = new TextEncoder().encode(str); return [enc.length >> 8, enc.length & 0xff, ...enc]; }
-  function mqttEncodeVarLen(len) { const out = []; do { let b = len % 128; len = Math.floor(len / 128); if (len > 0) b |= 128; out.push(b); } while (len > 0); return out; }
 
   function formatMateProximity(mate) {
     if (!tac.myPos || !mate || typeof mate.lat !== "number" || typeof mate.lng !== "number") return null;
@@ -7615,48 +7563,7 @@
   }
 
   function decodeMqttIncomingFrames(buf) {
-    const frames = [];
-    if (!buf || !buf.length) return frames;
-    let off = 0;
-    while (off + 2 <= buf.length) {
-      const headerByte = buf[off];
-      const ptype = (headerByte & 0xf0) >> 4;
-      let lenIdx = off + 1;
-      let mult = 1;
-      let remLen = 0;
-      let lenDone = false;
-      while (lenIdx < buf.length) {
-        const b = buf[lenIdx++];
-        remLen += (b & 0x7f) * mult;
-        mult *= 128;
-        if ((b & 0x80) === 0) { lenDone = true; break; }
-        if (mult > 2097152) break;
-      }
-      if (!lenDone) break;
-      const end = lenIdx + remLen;
-      if (end > buf.length) break;
-      if (ptype === 2 && remLen >= 2) {
-        frames.push({ type: "CONNACK", flags: headerByte & 0x0f, sessionPresent: buf[lenIdx] & 0x01, returnCode: buf[lenIdx + 1] });
-      } else if (ptype === 3 && remLen >= 3) {
-        const tLen = (buf[lenIdx] << 8) | buf[lenIdx + 1];
-        let pStart = lenIdx + 2 + tLen;
-        if (pStart <= end) {
-          const topic = new TextDecoder().decode(buf.slice(lenIdx + 2, lenIdx + 2 + tLen));
-          if ((headerByte & 0x06) > 0) pStart += 2;
-          if (pStart <= end) {
-            frames.push({ type: "PUBLISH", flags: headerByte & 0x0f, topic: topic, payload: buf.slice(pStart, end) });
-          }
-        }
-      } else if (ptype === 9) {
-        frames.push({ type: "SUBACK" });
-      } else if (ptype === 13) {
-        frames.push({ type: "PINGRESP" });
-      } else if (ptype === 14) {
-        frames.push({ type: "DISCONNECT" });
-      }
-      off = end;
-    }
-    return frames;
+    return window.AzTransport.decodeMqttIncomingFrames(buf);
   }
 
   function connectLiveRoom() {
@@ -7694,26 +7601,22 @@
     const cleanUidShort = String(tac.myId || "op").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 10) || "op";
     const clientId = "az_" + cleanUidShort + "_" + Math.floor(1000 + Math.random() * 8999);
     try {
-      const ws = new WebSocket(bCfg.wsUrl || "wss://broker.emqx.io:8084/mqtt", "mqtt");
+      const ws = new WebSocket(bCfg.wsUrl || window.AzTransport.DEFAULT_WS_URL, "mqtt");
       ws.binaryType = "arraybuffer";
       tac.ws = ws;
       const sendSubscribesOnce = function () {
         if (subscribedSent || ws.readyState !== 1) return;
         subscribedSent = true;
         if (connackTimer) { clearTimeout(connackTimer); connackTimer = null; }
-        const sub1 = [0x00, 0x01, ...mqttEncodeStr(jsonTopic), 0x00];
-        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub1.length), ...sub1]));
-        const sub2 = [0x00, 0x02, ...mqttEncodeStr(pcmTopic), 0x00];
-        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub2.length), ...sub2]));
-        const sub3 = [0x00, 0x03, ...mqttEncodeStr(metaTopic), 0x00];
-        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub3.length), ...sub3]));
+        ws.send(window.AzTransport.buildMqttSubscribeFrame(1, jsonTopic, 0));
+        ws.send(window.AzTransport.buildMqttSubscribeFrame(2, pcmTopic, 0));
+        ws.send(window.AzTransport.buildMqttSubscribeFrame(3, metaTopic, 0));
         setTimeout(function () {
           if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash && window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
             const metaObj = { verifier: "azv3", passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() };
             window.AzCrypto.encryptJson(metaObj, getRoomSecretKey()).then(function (cipherMeta) {
               if (!cipherMeta || ws.readyState !== 1) return;
-              const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(cipherMeta)];
-              try { ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
+              try { ws.send(buildMqttPublishFrame(metaTopic, cipherMeta)); } catch (_) {}
             }).catch(function () {});
           }
         }, 520);
@@ -7721,7 +7624,7 @@
         clearInterval(tac._mqttPingTimer);
         tac._mqttPingTimer = setInterval(function () {
           if (tac.ws && tac.ws.readyState === 1) {
-            try { tac.ws.send(new Uint8Array([0xC0, 0x00])); } catch (_) {}
+            try { tac.ws.send(window.AzTransport.buildMqttPingFrame()); } catch (_) {}
           }
         }, 25000);
 
@@ -7759,13 +7662,7 @@
       };
       ws.onopen = function () {
         tac._mqttRetryCount = 0;
-        const hasUser = Boolean(bCfg.username);
-        const hasPass = Boolean(bCfg.username && bCfg.password);
-        const flags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
-        const rem = [0x00, 0x04, 77, 81, 84, 84, 0x04, flags, 0x00, 0x3c].concat(mqttEncodeStr(clientId));
-        if (hasUser) rem.push(...mqttEncodeStr(bCfg.username));
-        if (hasPass) rem.push(...mqttEncodeStr(bCfg.password));
-        ws.send(new Uint8Array([0x10, ...mqttEncodeVarLen(rem.length), ...rem]));
+        ws.send(window.AzTransport.buildMqttConnectFrame(clientId, bCfg, 60));
         connackTimer = setTimeout(sendSubscribesOnce, 280);
       };
       ws.onmessage = function (ev) {
@@ -7889,18 +7786,6 @@
       if (st) { st.textContent = isLocalNetworkOffline() ? "SEM REDE (MODO AVIÃO / OFFLINE)" : "ERRO NA REDE"; st.style.color = "#EF4444"; }
     }
   }
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) {
-      if (tac.droneRaf) { cancelAnimationFrame(tac.droneRaf); tac.droneRaf = 0; }
-      if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
-      if (tac._orbitRaf) { cancelAnimationFrame(tac._orbitRaf); tac._orbitRaf = 0; }
-      return;
-    }
-    if (tac.droneMode && tac.droneFreeFlight && typeof stepDroneFlightLoop === "function") stepDroneFlightLoop();
-    if (!tac.roomCode) return;
-    if (!tac.ws || tac.ws.readyState !== 1) connectLiveRoom();
-    else setTimeout(runSilentHeartbeatEcho, 250);
-  });
 
   const _incomingPacketListeners = new Set();
   function onIncomingPacket(fn) {
@@ -7910,16 +7795,7 @@
   }
 
   function buildMqttPublishFrame(topic, encodedPayload) {
-    const topicBytes = mqttEncodeStr(topic);
-    const payloadBytes = new TextEncoder().encode(encodedPayload);
-    const bodyLen = topicBytes.length + payloadBytes.length;
-    const varLen = mqttEncodeVarLen(bodyLen);
-    const frame = new Uint8Array(1 + varLen.length + bodyLen);
-    frame[0] = 0x30;
-    frame.set(varLen, 1);
-    frame.set(topicBytes, 1 + varLen.length);
-    frame.set(payloadBytes, 1 + varLen.length + topicBytes.length);
-    return frame;
+    return window.AzTransport.buildMqttPublishFrame(topic, encodedPayload);
   }
 
   function broadcastPacket(pkt, opts) {
@@ -8952,12 +8828,14 @@
       }
       document.documentElement.style.setProperty("--az-bnav-h", bnavH + "px");
       const topShell = document.getElementById("azTopHudShell");
-      let hudSafe = 54;
+      const csRoot = window.getComputedStyle(document.documentElement);
+      const nativeTopPx = parseFloat(csRoot.getPropertyValue("--az-native-top") || "0") || 0;
+      let hudSafe = Math.max(54, Math.ceil(54 + nativeTopPx));
       if ((document.body.classList.contains("az-map-fullscreen") || document.body.classList.contains("az-map-expanded")) && topShell) {
         const rect = topShell.getBoundingClientRect();
         if (rect.height > 0) {
-          const topRef = rect.top >= 0 && rect.top < 80 ? rect.bottom : (rect.height + 10);
-          hudSafe = Math.max(54, Math.ceil(topRef + 12));
+          const topRef = rect.top >= 0 && rect.top < 120 ? rect.bottom : (rect.height + nativeTopPx + 10);
+          hudSafe = Math.max(hudSafe, Math.ceil(topRef + 12));
         }
       }
       document.documentElement.style.setProperty("--az-top-hud-safe", hudSafe + "px");
@@ -8984,6 +8862,7 @@
     document.addEventListener("focusin", function (ev) {
       const t = ev.target;
       if (!t || (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA")) return;
+      if (t.tagName === "INPUT" && /^(checkbox|radio|range|file|button|submit|color|hidden)$/i.test(String(t.type || ""))) return;
       document.body.classList.add("kb-landscape-active");
       syncKbLandscape();
       setTimeout(function () {
@@ -11177,8 +11056,26 @@
       else setTimeout(runSilentHeartbeatEcho, 250);
     }
   }
-  window.addEventListener("offline", syncLocalNetworkOfflineState);
-  window.addEventListener("online", syncLocalNetworkOfflineState);
+  if (window.AzTransport && typeof window.AzTransport.bindResumeLifecycle === "function") {
+    window.AzTransport.bindResumeLifecycle({
+      debounceMs: 80,
+      onHidden: function () {
+        if (tac.droneRaf) { cancelAnimationFrame(tac.droneRaf); tac.droneRaf = 0; }
+        if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
+        if (tac._orbitRaf) { cancelAnimationFrame(tac._orbitRaf); tac._orbitRaf = 0; }
+      },
+      onOffline: syncLocalNetworkOfflineState,
+      onResume: function () {
+        if (tac.droneMode && tac.droneFreeFlight && typeof stepDroneFlightLoop === "function") {
+          stepDroneFlightLoop();
+        }
+        if (tac.roomCode && tac.myQra) {
+          monitorGps();
+        }
+        syncLocalNetworkOfflineState();
+      }
+    });
+  }
   setInterval(function () {
     if (document.hidden) return;
     readLocalBattery();

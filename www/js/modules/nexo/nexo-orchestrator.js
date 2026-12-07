@@ -2309,11 +2309,11 @@
     hud.style.cssText = [
       "display:none",
       "position:fixed",
-      "left:12px",
-      "right:12px",
+      "left:calc(12px + var(--az-safe-left, 0px))",
+      "right:calc(12px + var(--az-safe-right, 0px))",
       "max-width:440px",
-      "bottom:calc(132px + env(safe-area-inset-bottom, 0px))",
-      "z-index:100048",
+      "bottom:calc(132px + var(--az-safe-bottom, 0px))",
+      "z-index:var(--az-z-map-popover, 100058)",
       "background:#0D0D0D",
       "border:1.5px solid #C5A869",
       "border-radius:14px",
@@ -2340,15 +2340,15 @@
     hud.innerHTML = "";
     hud.style.display = "block";
     if (curView === "gps" && !doc.body.classList.contains("az-map-expanded")) {
-      hud.style.left = "12px";
-      hud.style.right = "12px";
+      hud.style.left = "calc(12px + var(--az-safe-left, 0px))";
+      hud.style.right = "calc(12px + var(--az-safe-right, 0px))";
       hud.style.marginLeft = "auto";
-      hud.style.bottom = "calc(184px + env(safe-area-inset-bottom, 0px))";
+      hud.style.bottom = "calc(184px + var(--az-safe-bottom, 0px))";
     } else {
       hud.style.marginLeft = "0";
-      hud.style.left = "12px";
-      hud.style.right = "12px";
-      hud.style.bottom = "calc(132px + env(safe-area-inset-bottom, 0px))";
+      hud.style.left = "calc(12px + var(--az-safe-left, 0px))";
+      hud.style.right = "calc(12px + var(--az-safe-right, 0px))";
+      hud.style.bottom = "calc(132px + var(--az-safe-bottom, 0px))";
     }
 
     const hdr = doc.createElement("div");

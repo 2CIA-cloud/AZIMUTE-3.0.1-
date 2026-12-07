@@ -76,6 +76,10 @@ public class MainActivity extends BridgeActivity {
     private volatile double overlayLng = Double.NaN;
     private volatile boolean overlayAutoStarted = false;
     private volatile boolean manualPilotOverlayActive = false;
+    private volatile int lastCssInsetTop = 0;
+    private volatile int lastCssInsetRight = 0;
+    private volatile int lastCssInsetBottom = 0;
+    private volatile int lastCssInsetLeft = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -374,6 +378,37 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
     }
 
+    private void pushNativeInsetsToWebView(final WebView wv, int topPx, int rightPx, int bottomPx, int leftPx) {
+        try {
+            final float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+            final int topCss = topPx > 0 ? Math.max(1, Math.round(topPx / density)) : 0;
+            final int rightCss = rightPx > 0 ? Math.max(1, Math.round(rightPx / density)) : 0;
+            final int bottomCss = bottomPx > 0 ? Math.max(1, Math.round(bottomPx / density)) : 0;
+            final int leftCss = leftPx > 0 ? Math.max(1, Math.round(leftPx / density)) : 0;
+            lastCssInsetTop = topCss;
+            lastCssInsetRight = rightCss;
+            lastCssInsetBottom = bottomCss;
+            lastCssInsetLeft = leftCss;
+            if (wv == null) return;
+            final String js = "(function(){"
+                + "var r=document.documentElement;"
+                + "if(r){"
+                + "r.style.setProperty('--az-native-top','" + topCss + "px');"
+                + "r.style.setProperty('--az-native-right','" + rightCss + "px');"
+                + "r.style.setProperty('--az-native-bottom','" + bottomCss + "px');"
+                + "r.style.setProperty('--az-native-left','" + leftCss + "px');"
+                + "}"
+                + "window.__azNativeInsets={top:" + topCss + ",right:" + rightCss + ",bottom:" + bottomCss + ",left:" + leftCss + "};"
+                + "if(typeof window.azSyncExpandedViewportVars==='function')window.azSyncExpandedViewportVars();"
+                + "})();";
+            wv.post(() -> {
+                try {
+                    wv.evaluateJavascript(js, null);
+                } catch (Exception ignored) {}
+            });
+        } catch (Exception ignored) {}
+    }
+
     public void applyNativeWindowUi() {
         try {
             Window window = getWindow();
@@ -399,16 +434,31 @@ public class MainActivity extends BridgeActivity {
             }
 
             if (getBridge() != null && getBridge().getWebView() != null) {
-                WebView wvUi = getBridge().getWebView();
+                final WebView wvUi = getBridge().getWebView();
                 wvUi.setBackgroundColor(deepBlack);
                 ViewCompat.setOnApplyWindowInsetsListener(wvUi, (v, insets) -> {
                     Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
                     Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                    int bottomPad = Math.max(0, ime.bottom);
-                    int topPad = isImmersiveFullscreenEnabled() ? 0 : Math.max(0, sys.top);
-                    v.setPadding(0, topPad, 0, bottomPad);
+                    Insets cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+                    boolean immersive = isImmersiveFullscreenEnabled();
+                    if (!immersive) {
+                        int padLeft = Math.max(0, Math.max(sys.left, cutout.left));
+                        int padTop = Math.max(0, Math.max(sys.top, cutout.top));
+                        int padRight = Math.max(0, Math.max(sys.right, cutout.right));
+                        int padBottom = Math.max(0, Math.max(Math.max(sys.bottom, cutout.bottom), ime.bottom));
+                        v.setPadding(padLeft, padTop, padRight, padBottom);
+                        pushNativeInsetsToWebView(wvUi, 0, 0, 0, 0);
+                    } else {
+                        v.setPadding(0, 0, 0, Math.max(0, ime.bottom));
+                        int cssTop = Math.max(0, Math.max(sys.top, cutout.top));
+                        int cssRight = Math.max(0, Math.max(sys.right, cutout.right));
+                        int cssBottom = ime.bottom > 0 ? 0 : Math.max(0, Math.max(sys.bottom, cutout.bottom));
+                        int cssLeft = Math.max(0, Math.max(sys.left, cutout.left));
+                        pushNativeInsetsToWebView(wvUi, cssTop, cssRight, cssBottom, cssLeft);
+                    }
                     return insets;
                 });
+                ViewCompat.requestApplyInsets(wvUi);
             }
 
             WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(window, window.getDecorView());
@@ -453,6 +503,22 @@ public class MainActivity extends BridgeActivity {
                         return true;
                     }
                     return super.shouldOverrideUrlLoading(view, url);
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    super.onPageFinished(view, url);
+                    if (view != null) {
+                        float density = Math.max(1.0f, getResources().getDisplayMetrics().density);
+                        pushNativeInsetsToWebView(
+                            view,
+                            Math.round(lastCssInsetTop * density),
+                            Math.round(lastCssInsetRight * density),
+                            Math.round(lastCssInsetBottom * density),
+                            Math.round(lastCssInsetLeft * density)
+                        );
+                        ViewCompat.requestApplyInsets(view);
+                    }
                 }
             });
             wv.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
