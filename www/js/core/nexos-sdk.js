@@ -642,10 +642,10 @@
           secretKey: secretKey || roomCode,
           uid: uid,
           qra: String(cfg.qra || tac.myQra || "OPERADOR"),
-          brokerHost: String(bCfg.tlsHost || "broker.emqx.io"),
+          brokerHost: String(bCfg.tlsHost || "gff110ff.aka.us-east-1.emqxsl.com"),
           brokerPort: Number(bCfg.tlsPort || 8883),
-          brokerUser: String(bCfg.username || ""),
-          brokerPass: String(bCfg.password || ""),
+          brokerUser: String(bCfg.username || "azimute_op"),
+          brokerPass: String(bCfg.password || "BLACKLIST1"),
           tenantPrefix: String(bCfg.tenantPrefix || "azimute/v3"),
           initialPinsJson: JSON.stringify(recentPins)
         };
@@ -705,10 +705,10 @@
           secretKey: secretKey,
           uid: String(cfg.uid || ""),
           qra: String(cfg.qra || ""),
-          brokerHost: String(bCfg.tlsHost || "broker.emqx.io"),
+          brokerHost: String(bCfg.tlsHost || "gff110ff.aka.us-east-1.emqxsl.com"),
           brokerPort: Number(bCfg.tlsPort || 8883),
-          brokerUser: String(bCfg.username || ""),
-          brokerPass: String(bCfg.password || ""),
+          brokerUser: String(bCfg.username || "azimute_op"),
+          brokerPass: String(bCfg.password || "BLACKLIST1"),
           tenantPrefix: String(bCfg.tenantPrefix || "azimute/v3"),
           lat: Number.isFinite(Number(cfg.lat)) ? Number(cfg.lat) : undefined,
           lng: Number.isFinite(Number(cfg.lng)) ? Number(cfg.lng) : undefined

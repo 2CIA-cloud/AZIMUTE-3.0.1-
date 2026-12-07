@@ -2359,15 +2359,30 @@
 
         window.azSaveBrokerConfigFromUi = function(notify) {
             if (!window.AzTac || typeof window.AzTac.saveBrokerConfig !== 'function') return null;
-            const wsUrl = (document.getElementById('azBrokerWsUrlInput')?.value || '').trim();
-            const tlsPort = parseInt(document.getElementById('azBrokerTlsPortInput')?.value || '8883', 10) || 8883;
-            const tenantPrefix = (document.getElementById('azBrokerTenantPrefixInput')?.value || '').trim() || 'azimute/v3';
-            const username = (document.getElementById('azBrokerUserInput')?.value || '').trim();
-            const password = document.getElementById('azBrokerPassInput')?.value || '';
-            let tlsHost = 'broker.emqx.io';
-            try { tlsHost = new URL(wsUrl || 'wss://broker.emqx.io:8084/mqtt').hostname; } catch (_) {}
+            const curCfg = (typeof window.AzTac.getBrokerConfig === 'function' ? window.AzTac.getBrokerConfig() : null) || {};
+            const wsEl = document.getElementById('azBrokerWsUrlInput');
+            const portEl = document.getElementById('azBrokerTlsPortInput');
+            const prefixEl = document.getElementById('azBrokerTenantPrefixInput');
+            const userEl = document.getElementById('azBrokerUserInput');
+            const passEl = document.getElementById('azBrokerPassInput');
+            const rawWsUrl = wsEl ? (wsEl.value || '').trim() : String(curCfg.wsUrl || '').trim();
+            const safeWsUrl = (rawWsUrl && !/broker\.emqx\.io/i.test(rawWsUrl))
+                ? rawWsUrl
+                : 'wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt';
+            const tlsPort = parseInt(portEl ? (portEl.value || '8883') : String(curCfg.tlsPort || 8883), 10) || 8883;
+            const tenantPrefix = (prefixEl ? (prefixEl.value || '').trim() : String(curCfg.tenantPrefix || '').trim()) || 'azimute/v3';
+            let tlsHost = 'gff110ff.aka.us-east-1.emqxsl.com';
+            try {
+                const parsedHost = new URL(safeWsUrl).hostname;
+                if (parsedHost && !/broker\.emqx\.io/i.test(parsedHost)) tlsHost = parsedHost;
+            } catch (_) {}
+            const rawUser = userEl ? (userEl.value || '').trim() : String(curCfg.username || '').trim();
+            const rawPass = passEl ? (passEl.value || '') : String(curCfg.password || '');
+            const isDefaultServer = tlsHost === 'gff110ff.aka.us-east-1.emqxsl.com';
+            const username = rawUser || (isDefaultServer ? 'azimute_op' : '');
+            const password = rawPass || (isDefaultServer && username === 'azimute_op' ? 'BLACKLIST1' : '');
             const saved = window.AzTac.saveBrokerConfig({
-                wsUrl: wsUrl || 'wss://broker.emqx.io:8084/mqtt',
+                wsUrl: safeWsUrl,
                 tlsHost: tlsHost,
                 tlsPort: tlsPort,
                 tenantPrefix: tenantPrefix,

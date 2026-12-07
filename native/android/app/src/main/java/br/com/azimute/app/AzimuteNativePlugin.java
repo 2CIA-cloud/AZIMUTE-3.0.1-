@@ -1811,6 +1811,26 @@ public class AzimuteNativePlugin extends Plugin {
         dispatchOverlayService(call, AzimuteOverlayService.ACTION_START);
     }
 
+    private static final String DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
+    private static final int DEFAULT_BROKER_PORT = 8883;
+    private static final String DEFAULT_BROKER_USER = "azimute_op";
+    private static final String DEFAULT_BROKER_PASS = "BLACKLIST1";
+
+    private String resolveBrokerHost(String rawHost) {
+        String clean = rawHost != null ? rawHost.trim() : "";
+        return (!clean.isEmpty() && !"broker.emqx.io".equalsIgnoreCase(clean)) ? clean : DEFAULT_BROKER_HOST;
+    }
+
+    private String resolveBrokerUser(String rawUser) {
+        String clean = rawUser != null ? rawUser.trim() : "";
+        return !clean.isEmpty() ? clean : DEFAULT_BROKER_USER;
+    }
+
+    private String resolveBrokerPass(String rawPass, String resolvedUser) {
+        if (rawPass != null && !rawPass.isEmpty()) return rawPass;
+        return DEFAULT_BROKER_USER.equals(resolvedUser) ? DEFAULT_BROKER_PASS : "";
+    }
+
     @PluginMethod
     public void setOverlaySessionState(PluginCall call) {
         boolean active = call.getBoolean("active", false);
@@ -1818,10 +1838,11 @@ public class AzimuteNativePlugin extends Plugin {
         String secretKey = call.getString("secretKey", room);
         String uid = call.getString("uid", "");
         String qra = call.getString("qra", "OPERADOR");
-        String brokerHost = call.getString("brokerHost", "broker.emqx.io");
-        int brokerPort = call.getInt("brokerPort", 8883);
-        String brokerUser = call.getString("brokerUser", "");
-        String brokerPass = call.getString("brokerPass", "");
+        String brokerHost = resolveBrokerHost(call.getString("brokerHost", DEFAULT_BROKER_HOST));
+        Integer portObj = call.getInt("brokerPort", DEFAULT_BROKER_PORT);
+        int brokerPort = (portObj != null && portObj > 0) ? portObj : DEFAULT_BROKER_PORT;
+        String brokerUser = resolveBrokerUser(call.getString("brokerUser", DEFAULT_BROKER_USER));
+        String brokerPass = resolveBrokerPass(call.getString("brokerPass", DEFAULT_BROKER_PASS), brokerUser);
         String tenantPrefix = call.getString("tenantPrefix", "azimute/v3");
         Double lat = call.hasOption("lat") ? call.getDouble("lat") : null;
         Double lng = call.hasOption("lng") ? call.getDouble("lng") : null;
@@ -1894,10 +1915,15 @@ public class AzimuteNativePlugin extends Plugin {
             svc.putExtra("secretKey", call.getString("secretKey", call.getString("roomCode", "")));
             svc.putExtra("uid", call.getString("uid", ""));
             svc.putExtra("qra", call.getString("qra", "OPERADOR"));
-            svc.putExtra("brokerHost", call.getString("brokerHost", "broker.emqx.io"));
-            svc.putExtra("brokerPort", call.getInt("brokerPort", 8883));
-            svc.putExtra("brokerUser", call.getString("brokerUser", ""));
-            svc.putExtra("brokerPass", call.getString("brokerPass", ""));
+            String brokerHost = resolveBrokerHost(call.getString("brokerHost", DEFAULT_BROKER_HOST));
+            Integer portObj = call.getInt("brokerPort", DEFAULT_BROKER_PORT);
+            int brokerPort = (portObj != null && portObj > 0) ? portObj : DEFAULT_BROKER_PORT;
+            String brokerUser = resolveBrokerUser(call.getString("brokerUser", DEFAULT_BROKER_USER));
+            String brokerPass = resolveBrokerPass(call.getString("brokerPass", DEFAULT_BROKER_PASS), brokerUser);
+            svc.putExtra("brokerHost", brokerHost);
+            svc.putExtra("brokerPort", brokerPort);
+            svc.putExtra("brokerUser", brokerUser);
+            svc.putExtra("brokerPass", brokerPass);
             svc.putExtra("tenantPrefix", call.getString("tenantPrefix", "azimute/v3"));
             svc.putExtra("initialPinsJson", call.getString("initialPinsJson", ""));
             if (call.hasOption("lat") && call.hasOption("lng")) {

@@ -58,12 +58,15 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import javax.net.ssl.SNIHostName;
+import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import org.json.JSONArray;
@@ -120,14 +123,19 @@ public class AzimuteOverlayService extends Service {
     private TextView pttBtnView;
     private boolean collapsed = false;
 
+    private static final String DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
+    private static final int DEFAULT_BROKER_PORT = 8883;
+    private static final String DEFAULT_BROKER_USER = "azimute_op";
+    private static final String DEFAULT_BROKER_PASS = "BLACKLIST1";
+
     private String roomCode = "";
     private String roomSecretKey = "";
     private String selfUid = "";
     private String selfQra = "OPERADOR";
-    private String brokerHost = "broker.emqx.io";
-    private int brokerPort = 8883;
-    private String brokerUser = "";
-    private String brokerPass = "";
+    private String brokerHost = DEFAULT_BROKER_HOST;
+    private int brokerPort = DEFAULT_BROKER_PORT;
+    private String brokerUser = DEFAULT_BROKER_USER;
+    private String brokerPass = DEFAULT_BROKER_PASS;
     private String tenantPrefix = "azimute/v3";
     private double myLat = Double.NaN;
     private double myLng = Double.NaN;
@@ -192,9 +200,12 @@ public class AzimuteOverlayService extends Service {
         if (intent != null) {
             boolean connChanged = false;
             String nextHost = intent.getStringExtra("brokerHost");
-            if (nextHost != null && !nextHost.trim().isEmpty()) {
+            if (nextHost != null) {
                 String cleanHost = nextHost.trim();
-                if (!cleanHost.equals(brokerHost)) { brokerHost = cleanHost; connChanged = true; }
+                String resolvedHost = (!cleanHost.isEmpty() && !"broker.emqx.io".equalsIgnoreCase(cleanHost))
+                    ? cleanHost
+                    : DEFAULT_BROKER_HOST;
+                if (!resolvedHost.equals(brokerHost)) { brokerHost = resolvedHost; connChanged = true; }
             }
             int nextPort = intent.getIntExtra("brokerPort", -1);
             if (nextPort > 0 && nextPort != brokerPort) {
@@ -204,12 +215,18 @@ public class AzimuteOverlayService extends Service {
             String nextUser = intent.getStringExtra("brokerUser");
             if (nextUser != null) {
                 String cleanU = nextUser.trim();
-                if (!cleanU.equals(brokerUser)) { brokerUser = cleanU; connChanged = true; }
+                String resolvedU = !cleanU.isEmpty() ? cleanU : DEFAULT_BROKER_USER;
+                if (!resolvedU.equals(brokerUser)) { brokerUser = resolvedU; connChanged = true; }
             }
             String nextPass = intent.getStringExtra("brokerPass");
-            if (nextPass != null && !nextPass.equals(brokerPass)) {
-                brokerPass = nextPass;
-                connChanged = true;
+            if (nextPass != null) {
+                String resolvedP = !nextPass.isEmpty()
+                    ? nextPass
+                    : (DEFAULT_BROKER_USER.equals(brokerUser) ? DEFAULT_BROKER_PASS : "");
+                if (!resolvedP.equals(brokerPass)) {
+                    brokerPass = resolvedP;
+                    connChanged = true;
+                }
             }
             String nextNs = intent.getStringExtra("tenantPrefix");
             if (nextNs != null && !nextNs.trim().isEmpty()) {
@@ -639,6 +656,11 @@ public class AzimuteOverlayService extends Service {
                 sock = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
                 sock.connect(new InetSocketAddress(brokerHost, brokerPort), 8000);
                 sock.setSoTimeout(18000);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && brokerHost != null && !brokerHost.matches("^[0-9.:]+$")) {
+                    SSLParameters sslParams = sock.getSSLParameters();
+                    sslParams.setServerNames(Collections.singletonList(new SNIHostName(brokerHost)));
+                    sock.setSSLParameters(sslParams);
+                }
                 sock.startHandshake();
                 activeSocket = sock;
 

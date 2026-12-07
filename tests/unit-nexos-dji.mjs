@@ -3016,10 +3016,10 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.62') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.63') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
-  'sw.js deve estar atualizado para v7.62 incluindo tac-team-panel.js e az-transport.js'
+  'sw.js deve estar atualizado para v7.63 incluindo tac-team-panel.js e az-transport.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3917,6 +3917,90 @@ await (async () => {
   );
 })();
 
+// Etapa 6: Validar migracao EMQX Cloud Serverless privado, credenciais padrao, camada nativa, mute E2E e VERSION_CODE=3
+(() => {
+  const tr = sandbox.AzTransport;
+  sandbox.localStorage.removeItem(tr.BROKER_CFG_KEY);
+
+  const defCfg = tr.getBrokerConfig();
+  assert.strictEqual(defCfg.wsUrl, 'wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt');
+  assert.strictEqual(defCfg.tlsHost, 'gff110ff.aka.us-east-1.emqxsl.com');
+  assert.strictEqual(defCfg.tlsPort, 8883);
+  assert.strictEqual(defCfg.username, 'azimute_op');
+  assert.strictEqual(defCfg.password, 'BLACKLIST1');
+  assert.strictEqual(defCfg.customEnabled, false);
+
+  const connDef = tr.buildMqttConnectFrame('az_priv_1', defCfg, 60);
+  assert.strictEqual(connDef[9], 0xc2, 'CONNECT padrao privado deve ativar username+password (0xC2)');
+  assert(Buffer.from(connDef).includes(Buffer.from('azimute_op', 'utf8')));
+  assert(Buffer.from(connDef).includes(Buffer.from('BLACKLIST1', 'utf8')));
+
+  // Auto-migracao de localStorage legado apontando para broker.emqx.io preservando tenantPrefix
+  sandbox.localStorage.setItem(tr.BROKER_CFG_KEY, JSON.stringify({
+    wsUrl: 'wss://broker.emqx.io:8084/mqtt',
+    tlsHost: 'broker.emqx.io',
+    tlsPort: 8883,
+    username: '',
+    password: '',
+    tenantPrefix: '18bpm/tatico',
+    customEnabled: false
+  }));
+  const migratedCfg = tr.getBrokerConfig();
+  assert.strictEqual(migratedCfg.wsUrl, 'wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt');
+  assert.strictEqual(migratedCfg.tlsHost, 'gff110ff.aka.us-east-1.emqxsl.com');
+  assert.strictEqual(migratedCfg.tlsPort, 8883);
+  assert.strictEqual(migratedCfg.username, 'azimute_op');
+  assert.strictEqual(migratedCfg.password, 'BLACKLIST1');
+  assert.strictEqual(migratedCfg.tenantPrefix, '18bpm/tatico');
+  assert.strictEqual(migratedCfg.customEnabled, false);
+  const storedAfterMig = JSON.parse(sandbox.localStorage.getItem(tr.BROKER_CFG_KEY));
+  assert.strictEqual(storedAfterMig.tlsHost, 'gff110ff.aka.us-east-1.emqxsl.com');
+  assert.strictEqual(storedAfterMig.username, 'azimute_op');
+  sandbox.localStorage.removeItem(tr.BROKER_CFG_KEY);
+
+  // Fallbacks JS e View de Configuracoes sem broker.emqx.io
+  const azTransSrc = fs.readFileSync(path.join(wwwDir, 'js/core/az-transport.js'), 'utf8');
+  const appJs6 = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
+  const nexosSdk6 = fs.readFileSync(path.join(wwwDir, 'js/core/nexos-sdk.js'), 'utf8');
+  const cfgHtml6 = fs.readFileSync(path.join(wwwDir, 'data/views/configuracoes-view.html'), 'utf8');
+  assert(
+    azTransSrc.includes('gff110ff.aka.us-east-1.emqxsl.com') &&
+    !azTransSrc.includes('DEFAULT_WS_URL = "wss://broker.emqx.io') &&
+    appJs6.includes('gff110ff.aka.us-east-1.emqxsl.com') &&
+    !appJs6.includes("'broker.emqx.io'") &&
+    !appJs6.includes('wss://broker.emqx.io:8084/mqtt') &&
+    nexosSdk6.includes('gff110ff.aka.us-east-1.emqxsl.com') &&
+    !nexosSdk6.includes('broker.emqx.io') &&
+    cfgHtml6.includes('gff110ff.aka.us-east-1.emqxsl.com') &&
+    !cfgHtml6.includes('broker.emqx.io'),
+    'Camadas JS e Configuracoes devem usar o servidor privado EMQX Cloud sem fallbacks de broker.emqx.io'
+  );
+
+  // Camada nativa Android (MainActivity, AzimuteNativePlugin, AzimuteOverlayService)
+  const mainJava6 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+  const pluginJava6 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+  const overlayJava6 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'), 'utf8');
+  for (const [fname, src] of [['MainActivity.java', mainJava6], ['AzimuteNativePlugin.java', pluginJava6], ['AzimuteOverlayService.java', overlayJava6]]) {
+    assert(src.includes('DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com"'), `${fname} deve definir DEFAULT_BROKER_HOST privado`);
+    assert(src.includes('DEFAULT_BROKER_USER = "azimute_op"'), `${fname} deve definir DEFAULT_BROKER_USER`);
+    assert(src.includes('DEFAULT_BROKER_PASS = "BLACKLIST1"'), `${fname} deve definir DEFAULT_BROKER_PASS`);
+  }
+  assert(overlayJava6.includes('SNIHostName'), 'AzimuteOverlayService.java deve configurar SNIHostName para TLS 8883 em *.emqxsl.com');
+
+  // Versionamento Android e mute no E2E
+  const verProps6 = fs.readFileSync(path.join(root, 'native/android/version.properties'), 'utf8');
+  assert(verProps6.includes('APPLICATION_ID=br.com.azimute.app'), 'APPLICATION_ID deve permanecer fixo');
+  assert(/VERSION_CODE\s*=\s*3\b/.test(verProps6), 'VERSION_CODE deve ser 3');
+  assert(/VERSION_NAME\s*=\s*3\.1\.0\b/.test(verProps6), 'VERSION_NAME deve ser 3.1.0');
+
+  const e2eSrc6 = fs.readFileSync(path.join(root, 'tests/e2e-map.mjs'), 'utf8');
+  assert(
+    e2eSrc6.includes("'--mute-audio'") &&
+    e2eSrc6.includes('window.speechSynthesis.speak'),
+    'tests/e2e-map.mjs deve ativar --mute-audio e stub em window.speechSynthesis.speak'
+  );
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
@@ -3924,6 +4008,7 @@ console.log(JSON.stringify({
   pttMicAndroidAndStealthUnit: 'PASS',
   compassAndHeadingDirectionUnit: 'PASS',
   drawingToolsTouchAndPersistenceUnit: 'PASS',
+  emqxServerlessMigrationUnit: 'PASS',
   nexosOutbox: 'PASS',
   gpsKalmanAntiDrift: 'PASS',
   nativeAndroidEdgeDndLock: 'PASS',

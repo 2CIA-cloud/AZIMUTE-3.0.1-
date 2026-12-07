@@ -68,6 +68,7 @@ const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'azimute-e2e-'));
 
 const proc = spawn(findChrome(), [
   '--headless=new',
+  '--mute-audio',
   '--enable-webgl',
   '--use-gl=angle',
   '--use-angle=swiftshader',
@@ -197,6 +198,16 @@ try {
         window.__azGeoWatchCount++;
         return origWatch(...args);
       };
+      try {
+        if (window.speechSynthesis && typeof window.speechSynthesis.speak === 'function') {
+          window.speechSynthesis.speak = function(utterance) {
+            if (utterance && typeof utterance.onend === 'function') {
+              setTimeout(() => { try { utterance.onend(new Event('end')); } catch (_) {} }, 10);
+            }
+          };
+          window.speechSynthesis.cancel = function() {};
+        }
+      } catch (_) {}
     })();`
   });
   await cdp.send('Page.reload', { ignoreCache: true });

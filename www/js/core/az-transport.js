@@ -8,9 +8,11 @@
 
   const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
   const ICE_CFG_KEY = "az_tac_ice_cfg_v1";
-  const DEFAULT_WS_URL = "wss://broker.emqx.io:8084/mqtt";
-  const DEFAULT_TLS_HOST = "broker.emqx.io";
+  const DEFAULT_WS_URL = "wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt";
+  const DEFAULT_TLS_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
   const DEFAULT_TLS_PORT = 8883;
+  const DEFAULT_BROKER_USER = "azimute_op";
+  const DEFAULT_BROKER_PASS = "BLACKLIST1";
   const DEFAULT_TOPIC_PREFIX = "azimute/v3";
 
   const DEFAULT_ICE_SERVERS = Object.freeze([
@@ -103,8 +105,8 @@
       wsUrl: DEFAULT_WS_URL,
       tlsHost: DEFAULT_TLS_HOST,
       tlsPort: DEFAULT_TLS_PORT,
-      username: "",
-      password: "",
+      username: DEFAULT_BROKER_USER,
+      password: DEFAULT_BROKER_PASS,
       tenantPrefix: profilePrefix,
       customEnabled: false
     };
@@ -115,18 +117,48 @@
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") return defaults;
-      const wsUrl = String(parsed.wsUrl || defaults.wsUrl).trim() || defaults.wsUrl;
-      const tlsHost = resolveTlsHost(parsed.tlsHost, wsUrl, defaults.tlsHost);
+      const rawWsUrl = String(parsed.wsUrl || "").trim();
+      const rawTlsHost = String(parsed.tlsHost || "").trim();
       const ns = normalizeTopicPrefix(parsed.tenantPrefix, defaults.tenantPrefix);
-      const username = String(parsed.username || "").trim();
+      const pointsToLegacyEmqx = /broker\.emqx\.io/i.test(rawWsUrl) || /broker\.emqx\.io/i.test(rawTlsHost);
+      if (pointsToLegacyEmqx) {
+        const migrated = {
+          wsUrl: DEFAULT_WS_URL,
+          tlsHost: DEFAULT_TLS_HOST,
+          tlsPort: DEFAULT_TLS_PORT,
+          username: DEFAULT_BROKER_USER,
+          password: DEFAULT_BROKER_PASS,
+          tenantPrefix: ns,
+          customEnabled: false
+        };
+        try { ls.setItem(BROKER_CFG_KEY, JSON.stringify(migrated)); } catch (_) {}
+        return migrated;
+      }
+      const wsUrl = rawWsUrl || defaults.wsUrl;
+      const tlsHost = resolveTlsHost(parsed.tlsHost, wsUrl, defaults.tlsHost);
+      const tlsPort = Math.max(1, Math.min(65535, parseInt(parsed.tlsPort, 10) || DEFAULT_TLS_PORT));
+      const isDefaultServer = wsUrl === DEFAULT_WS_URL || tlsHost === DEFAULT_TLS_HOST;
+      let username = parsed.username !== undefined ? String(parsed.username || "").trim() : DEFAULT_BROKER_USER;
+      let password = parsed.password !== undefined ? String(parsed.password || "") : DEFAULT_BROKER_PASS;
+      if (isDefaultServer && !username) {
+        username = DEFAULT_BROKER_USER;
+        if (!password) password = DEFAULT_BROKER_PASS;
+      } else if (isDefaultServer && username === DEFAULT_BROKER_USER && !password) {
+        password = DEFAULT_BROKER_PASS;
+      }
+      const isCustom = wsUrl !== DEFAULT_WS_URL ||
+        tlsHost !== DEFAULT_TLS_HOST ||
+        tlsPort !== DEFAULT_TLS_PORT ||
+        username !== DEFAULT_BROKER_USER ||
+        password !== DEFAULT_BROKER_PASS;
       return {
         wsUrl: wsUrl,
         tlsHost: tlsHost,
-        tlsPort: Math.max(1, Math.min(65535, parseInt(parsed.tlsPort, 10) || DEFAULT_TLS_PORT)),
+        tlsPort: tlsPort,
         username: username,
-        password: String(parsed.password || ""),
+        password: password,
         tenantPrefix: ns,
-        customEnabled: Boolean(parsed.customEnabled || username || wsUrl !== defaults.wsUrl)
+        customEnabled: Boolean(isCustom || (parsed.customEnabled && (username !== DEFAULT_BROKER_USER || wsUrl !== DEFAULT_WS_URL)))
       };
     } catch (_) {
       return defaults;
@@ -140,16 +172,32 @@
     const cur = getBrokerConfig();
     const input = nextCfg || {};
     const merged = Object.assign({}, cur, input);
-    merged.wsUrl = String(merged.wsUrl || DEFAULT_WS_URL).trim() || DEFAULT_WS_URL;
-    const rawExplicitHost = (input.tlsHost !== undefined)
+    const rawWs = String(merged.wsUrl || "").trim();
+    const rawHost = input.tlsHost !== undefined ? String(input.tlsHost || "").trim() : "";
+    const pointsToLegacyEmqx = /broker\.emqx\.io/i.test(rawWs) || /broker\.emqx\.io/i.test(rawHost);
+    merged.wsUrl = (rawWs && !/broker\.emqx\.io/i.test(rawWs)) ? rawWs : DEFAULT_WS_URL;
+    const rawExplicitHost = (input.tlsHost !== undefined && !pointsToLegacyEmqx)
       ? input.tlsHost
       : (merged.wsUrl !== cur.wsUrl ? "" : cur.tlsHost);
     merged.tlsHost = resolveTlsHost(rawExplicitHost, merged.wsUrl, DEFAULT_TLS_HOST);
     merged.tlsPort = Math.max(1, Math.min(65535, parseInt(merged.tlsPort, 10) || DEFAULT_TLS_PORT));
-    merged.username = String(merged.username || "").trim();
-    merged.password = String(merged.password || "");
+    merged.username = String(merged.username !== undefined ? merged.username : DEFAULT_BROKER_USER).trim();
+    merged.password = String(merged.password !== undefined ? merged.password : DEFAULT_BROKER_PASS);
+    const isDefaultServer = merged.wsUrl === DEFAULT_WS_URL || merged.tlsHost === DEFAULT_TLS_HOST;
+    if (pointsToLegacyEmqx || (isDefaultServer && !merged.username)) {
+      merged.username = DEFAULT_BROKER_USER;
+      if (!merged.password || pointsToLegacyEmqx) merged.password = DEFAULT_BROKER_PASS;
+    } else if (isDefaultServer && merged.username === DEFAULT_BROKER_USER && !merged.password) {
+      merged.password = DEFAULT_BROKER_PASS;
+    }
     merged.tenantPrefix = normalizeTopicPrefix(merged.tenantPrefix, DEFAULT_TOPIC_PREFIX);
-    merged.customEnabled = Boolean(merged.username || merged.wsUrl !== DEFAULT_WS_URL);
+    merged.customEnabled = Boolean(
+      merged.wsUrl !== DEFAULT_WS_URL ||
+      merged.tlsHost !== DEFAULT_TLS_HOST ||
+      merged.tlsPort !== DEFAULT_TLS_PORT ||
+      merged.username !== DEFAULT_BROKER_USER ||
+      merged.password !== DEFAULT_BROKER_PASS
+    );
     const ls = getStorage();
     if (ls) {
       try { ls.setItem(BROKER_CFG_KEY, JSON.stringify(merged)); } catch (_) {}

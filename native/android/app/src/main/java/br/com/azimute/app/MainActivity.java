@@ -66,15 +66,20 @@ public class MainActivity extends BridgeActivity {
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
 
+    private static final String DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
+    private static final int DEFAULT_BROKER_PORT = 8883;
+    private static final String DEFAULT_BROKER_USER = "azimute_op";
+    private static final String DEFAULT_BROKER_PASS = "BLACKLIST1";
+
     private volatile boolean overlaySessionActive = false;
     private volatile String overlayRoomCode = "";
     private volatile String overlaySecretKey = "";
     private volatile String overlayUid = "";
     private volatile String overlayQra = "OPERADOR";
-    private volatile String overlayBrokerHost = "broker.emqx.io";
-    private volatile int overlayBrokerPort = 8883;
-    private volatile String overlayBrokerUser = "";
-    private volatile String overlayBrokerPass = "";
+    private volatile String overlayBrokerHost = DEFAULT_BROKER_HOST;
+    private volatile int overlayBrokerPort = DEFAULT_BROKER_PORT;
+    private volatile String overlayBrokerUser = DEFAULT_BROKER_USER;
+    private volatile String overlayBrokerPass = DEFAULT_BROKER_PASS;
     private volatile String overlayTenantPrefix = "azimute/v3";
     private volatile double overlayLat = Double.NaN;
     private volatile double overlayLng = Double.NaN;
@@ -264,10 +269,16 @@ public class MainActivity extends BridgeActivity {
         this.overlaySecretKey = (secretKey != null && !secretKey.trim().isEmpty()) ? secretKey.trim() : this.overlayRoomCode;
         this.overlayUid = uid != null ? uid.trim() : "";
         this.overlayQra = (qra != null && !qra.trim().isEmpty()) ? qra.trim() : "OPERADOR";
-        this.overlayBrokerHost = (brokerHost != null && !brokerHost.trim().isEmpty()) ? brokerHost.trim() : "broker.emqx.io";
-        this.overlayBrokerPort = brokerPort > 0 ? brokerPort : 8883;
-        this.overlayBrokerUser = brokerUser != null ? brokerUser.trim() : "";
-        this.overlayBrokerPass = brokerPass != null ? brokerPass : "";
+        String cleanHost = brokerHost != null ? brokerHost.trim() : "";
+        this.overlayBrokerHost = (!cleanHost.isEmpty() && !"broker.emqx.io".equalsIgnoreCase(cleanHost))
+            ? cleanHost
+            : DEFAULT_BROKER_HOST;
+        this.overlayBrokerPort = brokerPort > 0 ? brokerPort : DEFAULT_BROKER_PORT;
+        String cleanUser = brokerUser != null ? brokerUser.trim() : "";
+        this.overlayBrokerUser = !cleanUser.isEmpty() ? cleanUser : DEFAULT_BROKER_USER;
+        this.overlayBrokerPass = (brokerPass != null && !brokerPass.isEmpty())
+            ? brokerPass
+            : (DEFAULT_BROKER_USER.equals(this.overlayBrokerUser) ? DEFAULT_BROKER_PASS : "");
         this.overlayTenantPrefix = (tenantPrefix != null && !tenantPrefix.trim().isEmpty()) ? tenantPrefix.trim() : "azimute/v3";
         this.overlayLat = lat;
         this.overlayLng = lng;
