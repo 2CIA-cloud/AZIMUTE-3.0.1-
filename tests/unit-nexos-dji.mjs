@@ -3016,10 +3016,10 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.60') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.61') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
-  'sw.js deve estar atualizado para v7.60 incluindo tac-team-panel.js e az-transport.js'
+  'sw.js deve estar atualizado para v7.61 incluindo tac-team-panel.js e az-transport.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3756,11 +3756,131 @@ await (async () => {
   assert.strictEqual(webPerm.granted, true, 'Web nao-nativo continua permitindo prompt padrao do navegador');
 })();
 
+// Etapa 4: Bussola 3D sem inversao, Sensor Nativo Android (ROTATION_VECTOR), Gate isAbsolute e Rotacao Relativa de Aliados
+(() => {
+  const runtimeSrc = fs.readFileSync(path.join(root, 'www/js/core/az-runtime.js'), 'utf8');
+  const orbeSrc = fs.readFileSync(path.join(root, 'www/js/modules/orientation-orbe.js'), 'utf8');
+  const mapCoreSrc = fs.readFileSync(path.join(root, 'www/js/modules/map-core.js'), 'utf8');
+  const nativePlugSrc4 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+
+  assert(
+    nativePlugSrc4.includes('Sensor.TYPE_ROTATION_VECTOR') &&
+    nativePlugSrc4.includes('computeAzimuthDegFromRotMatrix') &&
+    nativePlugSrc4.includes('public void startCompassWatch(PluginCall call)') &&
+    nativePlugSrc4.includes('public void stopCompassWatch(PluginCall call)') &&
+    nativePlugSrc4.includes('protected void handleOnPause()') &&
+    nativePlugSrc4.includes('protected void handleOnResume()') &&
+    nativePlugSrc4.includes('unregisterNativeCompassListener()'),
+    'AzimuteNativePlugin.java deve expor bussola hardware TYPE_ROTATION_VECTOR com ciclo de vida handleOnPause/Resume/Destroy'
+  );
+  assert(
+    orbeSrc.includes('AzRuntime.compass.computeHeading') &&
+    orbeSrc.includes('data.isAbsolute === false') &&
+    !orbeSrc.includes('angle = 90;'),
+    'orientation-orbe.js deve delegar computeHeading, rejeitar eventos relativos e nao forcar angle=90'
+  );
+  assert(
+    mapCoreSrc.includes('const uiOn = headingUpMode;') &&
+    mapCoreSrc.includes('const baseSensor = normalizeAngle(rawCompassHeading);') &&
+    mapCoreSrc.includes('const compassVal = normalizeAngle(rawCompassHeading + getActiveCalibrationOffset());') &&
+    mapCoreSrc.includes('if (!data || data.isAbsolute !== true) return;') &&
+    mapCoreSrc.includes('applyIncomingCompassReading('),
+    'map-core.js deve atualizar headingUpBtn via headingUpMode, evitar soma duplicada de screenAngle e exigir isAbsolute=true'
+  );
+  assert(
+    mapLayersSrcAudit.includes('computeRelativeMateHeading') &&
+    mapLayersSrcAudit.includes('bindMapRotateMateSync') &&
+    mapLayersSrcAudit.includes('_absHeading'),
+    'map-layers.js deve rotacionar --mate-heading relativo ao map.getBearing() e sincronizar em map.on("rotate")'
+  );
+
+  // Teste comportamental da matematica 3D W3C em AzRuntime.compass across 0/90/180/270 + pitch -75..+135 + native sensor
+  const norm360 = (d) => ((Number(d) % 360) + 360) % 360;
+  const angDiff = (a, b) => ((b - a + 540) % 360) - 180;
+  const matMul = (A, B) => {
+    const C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
+      }
+    }
+    return C;
+  };
+  const rotX = (deg) => { const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+  const rotZ = (deg) => { const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+  const extractW3C = (R) => ({
+    alpha: norm360((Math.atan2(-R[1], R[4]) * 180) / Math.PI),
+    beta: (Math.asin(Math.max(-1, Math.min(1, R[7]))) * 180) / Math.PI,
+    gamma: (Math.atan2(-R[6], R[8]) * 180) / Math.PI
+  });
+
+  const compassListeners = {};
+  let fakeScreenAngle = 0;
+  const rtCtx = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    screen: { orientation: { get angle() { return fakeScreenAngle; } } },
+    DeviceOrientationEvent: function () {},
+    Capacitor: {
+      isNativePlatform: () => true,
+      Plugins: {
+        AzimuteNative: {
+          startCompassWatch: async () => ({ ok: true, available: true }),
+          stopCompassWatch: async () => ({ ok: true }),
+          addListener: (evt, cb) => {
+            compassListeners[evt] = cb;
+            return { remove: () => { delete compassListeners[evt]; } };
+          }
+        }
+      }
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+    console: { log: () => {}, warn: () => {}, error: () => {} }
+  };
+  rtCtx.window = rtCtx;
+  rtCtx.self = rtCtx;
+  rtCtx.globalThis = rtCtx;
+  vm.createContext(rtCtx);
+  vm.runInContext(runtimeSrc, rtCtx);
+
+  let worstErrDeg = 0;
+  for (const sAng of [0, 90, 180, 270]) {
+    for (let az = 0; az < 360; az += 30) {
+      for (let pitch = -75; pitch <= 135; pitch += 15) {
+        const R = matMul(matMul(rotZ(-az), rotX(pitch)), rotZ(sAng));
+        if (Math.abs(Math.abs(R[7]) - 1) < 0.03) continue;
+        const w3 = extractW3C(R);
+        const got = rtCtx.AzRuntime.compass.computeHeading(w3, sAng);
+        const err = Math.abs(angDiff(az, got));
+        if (err > worstErrDeg) worstErrDeg = err;
+      }
+    }
+  }
+  assert(worstErrDeg < 0.01, `Erro maximo 3D W3C deve ser < 0.01°, obtido ${worstErrDeg}`);
+
+  // Garantir que roll puro (gamma=55, beta=0) em portrait nao de salto de 90 graus
+  const rollHeading = rtCtx.AzRuntime.compass.computeHeading({ alpha: 0, beta: 0, gamma: 55 }, 0);
+  assert(Math.abs(angDiff(0, rollHeading)) < 0.01, `Roll lateral sem pitch deve manter 0°, obtido ${rollHeading}`);
+
+  // Testar prioridade do sensor nativo TYPE_ROTATION_VECTOR sobre fallback web
+  const emittedHeadings = [];
+  rtCtx.AzRuntime.compass.subscribe((d) => emittedHeadings.push(d));
+  rtCtx.AzRuntime.compass.start();
+  assert.strictEqual(typeof compassListeners.nativeCompassHeading, 'function', 'Deve assinar evento nativo nativeCompassHeading no Android APK');
+  compassListeners.nativeCompassHeading({ headingDeg: 142.5, screenAngle: 0, isAbsolute: true });
+  const lastH = emittedHeadings[emittedHeadings.length - 1];
+  assert(lastH && lastH.isAbsolute === true && Math.abs(lastH.headingDeg - 142.5) < 0.01 && lastH.source === 'native_rotation_vector');
+  rtCtx.AzRuntime.compass.stop();
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
   layeringAndSafeAreaUnit: 'PASS',
   pttMicAndroidAndStealthUnit: 'PASS',
+  compassAndHeadingDirectionUnit: 'PASS',
   nexosOutbox: 'PASS',
   gpsKalmanAntiDrift: 'PASS',
   nativeAndroidEdgeDndLock: 'PASS',

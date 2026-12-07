@@ -815,7 +815,7 @@ function initAzimuteGeo() {
   if (calAlignFrontBtn) {
     calAlignFrontBtn.classList.add("subtle");
     calAlignFrontBtn.addEventListener("click", () => {
-      const baseSensor = normalizeAngle(rawCompassHeading + getNativeScreenAngle());
+      const baseSensor = normalizeAngle(rawCompassHeading);
       const diffToCurrentMap = Math.round(shortestAngleDiff(baseSensor, getMapBearing()));
       setActiveCalibrationOffset(diffToCurrentMap);
       notifyCalibratorSaved();
@@ -894,7 +894,8 @@ function initAzimuteGeo() {
   }
 
   function isMovingCourseActive() {
-    const recentlyMoved = Date.now() - lastMoveTimestamp < 8000 && computedGpsCourse !== null;
+    const moveWindowMs = lastSpeed >= 0.85 ? 8000 : 2500;
+    const recentlyMoved = Date.now() - lastMoveTimestamp < moveWindowMs && computedGpsCourse !== null;
     const recentSpeed = Date.now() - lastGpsSpeedTimestamp < 6000;
     const hasSpeed =
       recentSpeed &&
@@ -904,7 +905,7 @@ function initAzimuteGeo() {
   }
 
   function getTargetHeading(preferCompassOnFoot) {
-    const compassVal = normalizeAngle(rawCompassHeading + getNativeScreenAngle() + getActiveCalibrationOffset());
+    const compassVal = normalizeAngle(rawCompassHeading + getActiveCalibrationOffset());
     const compassReliable = hasCompassReading && hasAbsoluteCompass;
     if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && compassReliable && lastSpeed < 2.2) {
       return compassVal;
@@ -2641,7 +2642,7 @@ function initAzimuteGeo() {
   function setHeadingUpState(enabled, resetNorth) {
     headingUpMode = !!enabled;
     if (headingUpBtn) {
-      const uiOn = preferHeadingUp;
+      const uiOn = headingUpMode;
       headingUpBtn.textContent = uiOn ? "Ativado" : "Desativado";
       headingUpBtn.classList.toggle("active", uiOn);
       headingUpBtn.classList.toggle("subtle", !uiOn);
@@ -4595,62 +4596,21 @@ function initAzimuteGeo() {
 
   function computeMapTiltCompensatedHeading(e) {
     if (!e || typeof e.alpha !== "number" || Number.isNaN(e.alpha)) return null;
-    if (typeof e.beta !== "number" || Number.isNaN(e.beta) || typeof e.gamma !== "number" || Number.isNaN(e.gamma)) {
-      return normalizeAngle(360 - e.alpha);
+    if (window.AzRuntime && window.AzRuntime.compass && typeof window.AzRuntime.compass.computeHeading === "function") {
+      return window.AzRuntime.compass.computeHeading(e, getNativeScreenAngle());
     }
-    const rad = Math.PI / 180;
-    const a = e.alpha * rad;
-    const b = e.beta * rad;
-    const g = e.gamma * rad;
-    const cA = Math.cos(a), sA = Math.sin(a);
-    const cB = Math.cos(b), sB = Math.sin(b);
-    const cG = Math.cos(g), sG = Math.sin(g);
-    const flatness = Math.abs(cB * cG);
-
-    if (flatness < 0.70 && (sB > -0.25 || Math.abs(sG) > 0.45)) {
-      const east = -cA * sG - sA * sB * cG;
-      const north = -sA * sG + cA * sB * cG;
-      if (Math.hypot(east, north) >= 1e-4) {
-        const az = (Math.atan2(east, north) * 180) / Math.PI;
-        return normalizeAngle(az - getNativeScreenAngle());
-      }
-    } else {
-      const east = -sA * cB;
-      const north = cA * cB;
-      if (Math.hypot(east, north) >= 1e-4) {
-        return normalizeAngle((Math.atan2(east, north) * 180) / Math.PI);
-      }
-    }
-    return normalizeAngle(360 - e.alpha);
+    return normalizeAngle(360 - e.alpha + getNativeScreenAngle());
   }
 
   let compassListening = false;
   let lastOrientationTickMs = 0;
-  function handleOrientationEvent(e, isAbsolute) {
-    const nowMs = performance.now();
-    if (nowMs - lastOrientationTickMs < 55) return;
 
-    let incomingHeading = null;
-    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
-      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
-      hasAbsoluteCompass = true;
-      incomingHeading = normalizeAngle(e.webkitCompassHeading);
-    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
-      if (!isAbsolute && e.absolute !== true && hasAbsoluteCompass) {
-        return;
-      }
-      if (isAbsolute || e.absolute === true) {
-        hasAbsoluteCompass = true;
-      }
-      incomingHeading = computeMapTiltCompensatedHeading(e);
-    } else {
-      return;
-    }
-
-    lastOrientationTickMs = nowMs;
+  function applyIncomingCompassReading(screenHeading) {
+    hasAbsoluteCompass = true;
+    lastOrientationTickMs = performance.now();
     hasCompassReading = true;
     const prevRaw = rawCompassHeading;
-    rawCompassHeading = pushSmoothedCompass(incomingHeading);
+    rawCompassHeading = pushSmoothedCompass(screenHeading);
     if (pendingCenterRotateUntil > Date.now()) {
       pendingCenterRotateUntil = 0;
       headingUpMode = true;
@@ -4662,32 +4622,49 @@ function initAzimuteGeo() {
     }
   }
 
+  function handleOrientationEvent(e, isAbsolute) {
+    const nowMs = performance.now();
+    if (nowMs - lastOrientationTickMs < 55) return;
+
+    let incomingHeading = null;
+    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
+      incomingHeading = normalizeAngle(e.webkitCompassHeading + getNativeScreenAngle());
+    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+      const isAbsEvent = Boolean(isAbsolute || e.absolute === true);
+      if (!isAbsEvent) {
+        return;
+      }
+      incomingHeading = computeMapTiltCompensatedHeading(e);
+    } else {
+      return;
+    }
+
+    if (incomingHeading === null || Number.isNaN(incomingHeading)) return;
+    applyIncomingCompassReading(incomingHeading);
+  }
+
   let compassUnsub = null;
   function startCompassListeners() {
     if (compassListening) return;
     compassListening = true;
     if (window.AzRuntime && window.AzRuntime.compass) {
       compassUnsub = window.AzRuntime.compass.subscribe((data) => {
-        if (!data || typeof data.rawDeg !== "number") return;
-        hasAbsoluteCompass = Boolean(data.isAbsolute);
-        lastOrientationTickMs = performance.now();
-        hasCompassReading = true;
-        const prevRaw = rawCompassHeading;
-        rawCompassHeading = pushSmoothedCompass(data.rawDeg);
-        if (pendingCenterRotateUntil > Date.now()) {
-          pendingCenterRotateUntil = 0;
-          headingUpMode = true;
-          stableHeading = getTargetHeading();
-          applyMapHeadingUp(stableHeading, false);
-          updateDirectionalIcons(true);
-        } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= (isMovingCourseActive() ? 3 : 5)) {
-          refreshStabilizedHeading(false);
-        }
+        if (!data || data.isAbsolute !== true) return;
+        const headingVal = typeof data.headingDeg === "number"
+          ? data.headingDeg
+          : (typeof data.compensatedDeg === "number"
+            ? data.compensatedDeg
+            : (typeof data.rawDeg === "number" ? normalizeAngle(data.rawDeg + getNativeScreenAngle()) : NaN));
+        if (typeof headingVal !== "number" || Number.isNaN(headingVal)) return;
+        applyIncomingCompassReading(headingVal);
       });
       window.AzRuntime.compass.start();
       return;
     }
-    window.addEventListener("deviceorientationabsolute", (e) => handleOrientationEvent(e, true), true);
+    if ("ondeviceorientationabsolute" in window) {
+      window.addEventListener("deviceorientationabsolute", (e) => handleOrientationEvent(e, true), true);
+    }
     window.addEventListener("deviceorientation", (e) => handleOrientationEvent(e, false), true);
   }
 

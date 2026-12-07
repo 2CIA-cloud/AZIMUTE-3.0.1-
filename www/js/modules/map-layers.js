@@ -7017,11 +7017,56 @@
     return { color: "#F59E0B", opacity: "0.38", speed: "2.4s", offline: false, localOffline: false, ageSec: ageSec, label: "FRACO (1 ONDA)" };
   }
 
+  const _mateRotateBoundMaps = typeof WeakSet === "function" ? new WeakSet() : null;
+  function getMapInstBearingDeg(mapInst) {
+    try {
+      if (mapInst && typeof mapInst.getBearing === "function") {
+        const b = mapInst.getBearing();
+        if (Number.isFinite(b)) return ((b % 360) + 360) % 360;
+      }
+    } catch (_) {}
+    return 0;
+  }
+  function computeRelativeMateHeading(absHeading, mapInst) {
+    const absDeg = Number.isFinite(Number(absHeading)) ? Number(absHeading) : 0;
+    const mapBrg = getMapInstBearingDeg(mapInst);
+    return ((absDeg - mapBrg) % 360 + 360) % 360;
+  }
+  function bindMapRotateMateSync(mapInst) {
+    if (!mapInst || typeof mapInst.on !== "function" || !_mateRotateBoundMaps) return;
+    if (_mateRotateBoundMaps.has(mapInst)) return;
+    _mateRotateBoundMaps.add(mapInst);
+    let rafId = 0;
+    const sched = typeof requestAnimationFrame === "function" ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); };
+    mapInst.on("rotate", function () {
+      if (rafId) return;
+      rafId = sched(function () {
+        rafId = 0;
+        const brg = getMapInstBearingDeg(mapInst);
+        const mates = tac && tac.teammates ? Object.values(tac.teammates) : [];
+        for (let i = 0; i < mates.length; i++) {
+          const m = mates[i];
+          if (!m || !Array.isArray(m.markers)) continue;
+          for (let j = 0; j < m.markers.length; j++) {
+            const mk = m.markers[j];
+            if (mk && mk.map === mapInst && mk.el) {
+              const absH = Number.isFinite(mk._absHeading) ? mk._absHeading : (typeof m.heading === "number" ? m.heading : 0);
+              const rel = ((absH - brg) % 360 + 360) % 360;
+              mk.el.style.setProperty("--mate-heading", `${rel.toFixed(1)}deg`);
+            }
+          }
+        }
+      });
+    });
+  }
+
   function renderMateOnMap(mate, mapInst) {
     if (!mapInst || !window.maplibregl) return;
     removeGhostForUid(mate.uid);
+    bindMapRotateMateSync(mapInst);
     const hex = mate.emergency ? "#EF4444" : getColorHex(mate.colorId);
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
+    const relHeading = computeRelativeMateHeading(heading, mapInst);
     const sig = getSignalVisuals(mate);
     const shapeId = normalizeOperatorShape(mate.shape || "triangulo");
     const subTag = (mate.subroomName && mate.subroomId && mate.subroomId !== "geral")
@@ -7040,19 +7085,23 @@
     ].join("|");
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     if (ex) {
+      ex._absHeading = heading;
       if (ex._lastLat !== mate.lat || ex._lastLng !== mate.lng) {
         ex._lastLat = mate.lat;
         ex._lastLng = mate.lng;
         ex.marker.setLngLat([mate.lng, mate.lat]);
       }
-      if (ex._lastVisualSig === visualSig) return;
+      if (ex._lastVisualSig === visualSig) {
+        ex.el.style.setProperty("--mate-heading", `${relHeading.toFixed(1)}deg`);
+        return;
+      }
       ex._lastVisualSig = visualSig;
       ex.el.classList.toggle("is-emergency-alert", Boolean(mate.emergency));
       ex.el.classList.toggle("is-offline-mate", Boolean(sig.offline && !mate.emergency));
       ex.el.classList.toggle("is-k9-target", isK9);
       ex.el.style.setProperty("--pin-color", hex);
       ex.el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
-      ex.el.style.setProperty("--mate-heading", `${heading}deg`);
+      ex.el.style.setProperty("--mate-heading", `${relHeading.toFixed(1)}deg`);
       ex.el.style.setProperty("--sig-color", mate.emergency ? "#EF4444" : sig.color);
       ex.el.style.setProperty("--sig-opacity", mate.emergency ? "0.98" : sig.opacity);
       ex.el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
@@ -7082,7 +7131,7 @@
     el.className = "az-tac-pin" + (mate.emergency ? " is-emergency-alert" : "") + (sig.offline && !mate.emergency ? " is-offline-mate" : "") + (isK9 ? " is-k9-target" : "");
     el.style.setProperty("--pin-color", hex);
     el.style.setProperty("--pin-text-color", getRelativeLuminance(hex) > 0.42 ? "#0D0D0D" : "#FFFFFF");
-    el.style.setProperty("--mate-heading", `${heading}deg`);
+    el.style.setProperty("--mate-heading", `${relHeading.toFixed(1)}deg`);
     el.style.setProperty("--sig-color", mate.emergency ? "#EF4444" : sig.color);
     el.style.setProperty("--sig-opacity", mate.emergency ? "0.98" : sig.opacity);
     el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
@@ -7112,7 +7161,7 @@
       openMateInspector(mate);
     });
     const marker = new window.maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([mate.lng, mate.lat]).addTo(mapInst);
-    mate.markers.push({ map: mapInst, marker: marker, el: el, _lastLat: mate.lat, _lastLng: mate.lng, _lastVisualSig: visualSig, _lastShapeKey: `${shapeId}:${hex}:${mate.emergency ? 1 : 0}` });
+    mate.markers.push({ map: mapInst, marker: marker, el: el, _absHeading: heading, _lastLat: mate.lat, _lastLng: mate.lng, _lastVisualSig: visualSig, _lastShapeKey: `${shapeId}:${hex}:${mate.emergency ? 1 : 0}` });
   }
 
   // Inspeção do Aliado com Status Operacional, Distância em m/km, Bateria e Sinal

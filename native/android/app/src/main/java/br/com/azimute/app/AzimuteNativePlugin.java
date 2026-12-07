@@ -16,6 +16,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.RingtoneManager;
@@ -39,6 +43,9 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.telephony.SmsManager;
 import android.util.Base64;
+import android.view.Display;
+import android.view.Surface;
+import android.view.WindowManager;
 import androidx.activity.result.ActivityResult;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -100,6 +107,12 @@ public class AzimuteNativePlugin extends Plugin {
     private final ExecutorService mlOcrExec = Executors.newSingleThreadExecutor();
     private volatile TextRecognizer mlTextRecognizer;
     private volatile BarcodeScanner mlBarcodeScanner;
+    private SensorManager nativeCompassManager;
+    private Sensor nativeRotationSensor;
+    private SensorEventListener nativeCompassListener;
+    private volatile boolean compassWatchActive = false;
+    private long lastCompassEmitMs = 0L;
+    private float lastCompassHeading = Float.NaN;
     private static final String CHANNEL_GROUP_MSGS = "azimute_group_msgs_v1";
     private static final int NOTIF_ID_GROUP_MSGS = 4409;
 
@@ -207,7 +220,187 @@ public class AzimuteNativePlugin extends Plugin {
             mlOcrExec.shutdownNow();
         } catch (Throwable ignored) {}
         destroyNativeSpeechOnUi();
+        compassWatchActive = false;
+        unregisterNativeCompassListener();
         super.handleOnDestroy();
+    }
+
+    @Override
+    protected void handleOnPause() {
+        unregisterNativeCompassListener();
+        super.handleOnPause();
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        if (compassWatchActive) {
+            registerNativeCompassListener();
+        }
+    }
+
+    private int getNativeDisplayScreenAngle() {
+        try {
+            Display d = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && getActivity() != null) {
+                d = getActivity().getDisplay();
+            }
+            if (d == null) {
+                WindowManager wm = (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
+                if (wm != null) d = getDefaultDisplayCompat(wm);
+            }
+            if (d != null) {
+                int rot = d.getRotation();
+                if (rot == Surface.ROTATION_90) return 90;
+                if (rot == Surface.ROTATION_180) return 180;
+                if (rot == Surface.ROTATION_270) return 270;
+            }
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
+    @SuppressWarnings("deprecation")
+    private Display getDefaultDisplayCompat(WindowManager wm) {
+        return wm.getDefaultDisplay();
+    }
+
+    private float computeAzimuthDegFromRotMatrix(float[] r, int screenAngle) {
+        double tE;
+        double tN;
+        double tUp;
+        if (screenAngle == 90) {
+            tE = r[0];
+            tN = r[3];
+            tUp = r[6];
+        } else if (screenAngle == 180) {
+            tE = -r[1];
+            tN = -r[4];
+            tUp = -r[7];
+        } else if (screenAngle == 270) {
+            tE = -r[0];
+            tN = -r[3];
+            tUp = -r[6];
+        } else {
+            tE = r[1];
+            tN = r[4];
+            tUp = r[7];
+        }
+        double bE = -r[2];
+        double bN = -r[5];
+        double bUp = -r[8];
+        double tLen = Math.hypot(tE, tN);
+        double bLen = Math.hypot(bE, bN);
+        double sign = tUp >= 0.0 ? 1.0 : -1.0;
+        double w = (bUp > 0.0 && tUp > 0.0)
+            ? 1.0
+            : Math.max(0.0, Math.min(1.0, (Math.abs(tUp) - 0.55) / 0.30));
+        double fE = 0.0;
+        double fN = 0.0;
+        if (w < 1.0 && tLen > 1e-4) {
+            fE += (1.0 - w) * (tE / tLen);
+            fN += (1.0 - w) * (tN / tLen);
+        }
+        if (w > 0.0 && bLen > 1e-4) {
+            fE += w * sign * (bE / bLen);
+            fN += w * sign * (bN / bLen);
+        }
+        double azDeg;
+        if (Math.hypot(fE, fN) >= 1e-5) {
+            azDeg = Math.toDegrees(Math.atan2(fE, fN));
+        } else if (bLen > 1e-4) {
+            azDeg = Math.toDegrees(Math.atan2(sign * bE, sign * bN));
+        } else if (tLen > 1e-4) {
+            azDeg = Math.toDegrees(Math.atan2(tE, tN));
+        } else {
+            float[] ori = new float[3];
+            SensorManager.getOrientation(r, ori);
+            azDeg = Math.toDegrees(ori[0]) + screenAngle;
+        }
+        return (float) (((azDeg % 360.0) + 360.0) % 360.0);
+    }
+
+    private synchronized boolean registerNativeCompassListener() {
+        try {
+            if (getContext() == null) return false;
+            if (nativeCompassManager == null) {
+                nativeCompassManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+            }
+            if (nativeCompassManager == null) return false;
+            if (nativeRotationSensor == null) {
+                nativeRotationSensor = nativeCompassManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+                if (nativeRotationSensor == null) {
+                    nativeRotationSensor = nativeCompassManager.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+                }
+            }
+            if (nativeRotationSensor == null) return false;
+            unregisterNativeCompassListener();
+            nativeCompassListener = new SensorEventListener() {
+                @Override
+                public void onSensorChanged(SensorEvent event) {
+                    if (!compassWatchActive || event == null || event.values == null || event.values.length < 3) return;
+                    long now = System.currentTimeMillis();
+                    if (now - lastCompassEmitMs < 40L) return;
+                    try {
+                        float[] rv = event.values.length > 4
+                            ? new float[] { event.values[0], event.values[1], event.values[2], event.values[3] }
+                            : event.values;
+                        float[] rotMat = new float[9];
+                        SensorManager.getRotationMatrixFromVector(rotMat, rv);
+                        int screenAngle = getNativeDisplayScreenAngle();
+                        float headingDeg = computeAzimuthDegFromRotMatrix(rotMat, screenAngle);
+                        float rawDeg = (headingDeg - screenAngle + 360.0f) % 360.0f;
+                        if (!Float.isNaN(lastCompassHeading)) {
+                            float diff = Math.abs(((headingDeg - lastCompassHeading + 540.0f) % 360.0f) - 180.0f);
+                            if (diff < 0.8f && (now - lastCompassEmitMs) < 160L) return;
+                        }
+                        lastCompassEmitMs = now;
+                        lastCompassHeading = headingDeg;
+                        JSObject ev = new JSObject();
+                        ev.put("headingDeg", headingDeg);
+                        ev.put("rawDeg", rawDeg);
+                        ev.put("screenAngle", screenAngle);
+                        ev.put("accuracy", event.accuracy);
+                        ev.put("isAbsolute", true);
+                        notifyListeners("nativeCompassHeading", ev);
+                    } catch (Throwable ignored) {}
+                }
+                @Override
+                public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+            };
+            nativeCompassManager.registerListener(nativeCompassListener, nativeRotationSensor, SensorManager.SENSOR_DELAY_UI);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private synchronized void unregisterNativeCompassListener() {
+        try {
+            if (nativeCompassManager != null && nativeCompassListener != null) {
+                nativeCompassManager.unregisterListener(nativeCompassListener);
+            }
+        } catch (Throwable ignored) {}
+        nativeCompassListener = null;
+    }
+
+    @PluginMethod
+    public void startCompassWatch(PluginCall call) {
+        compassWatchActive = true;
+        boolean ok = registerNativeCompassListener();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("available", ok);
+        ret.put("sensorType", nativeRotationSensor != null ? nativeRotationSensor.getType() : -1);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopCompassWatch(PluginCall call) {
+        compassWatchActive = false;
+        unregisterNativeCompassListener();
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
     }
 
     private void destroyNativeSpeechOnUi() {

@@ -354,6 +354,8 @@
   let hasAbsoluteCompass = false;
   let lastCompassTickMs = 0;
   let lastCompassData = null;
+  let nativeCompassRemove = null;
+  let lastNativeCompassMs = 0;
 
   function normalizeDeg(deg) {
     return ((Number(deg) || 0) % 360 + 360) % 360;
@@ -361,97 +363,172 @@
 
   function getScreenAngle() {
     if (global.screen && global.screen.orientation && typeof global.screen.orientation.angle === "number") {
-      return global.screen.orientation.angle;
+      return normalizeDeg(global.screen.orientation.angle);
     }
-    if (typeof global.orientation === "number") return global.orientation;
+    if (typeof global.orientation === "number") return normalizeDeg(global.orientation);
     return 0;
   }
 
   function computeTiltCompensatedHeading(e, screenAngle) {
     if (!e || typeof e.alpha !== "number" || Number.isNaN(e.alpha)) return null;
+    const sAngle = normalizeDeg(screenAngle !== undefined ? screenAngle : getScreenAngle());
     if (typeof e.beta !== "number" || Number.isNaN(e.beta) || typeof e.gamma !== "number" || Number.isNaN(e.gamma)) {
-      return normalizeDeg(360 - e.alpha);
+      return normalizeDeg(360 - e.alpha + sAngle);
     }
     const rad = Math.PI / 180;
     const a = e.alpha * rad;
     const b = e.beta * rad;
     const g = e.gamma * rad;
+    const s = sAngle * rad;
     const cA = Math.cos(a), sA = Math.sin(a);
     const cB = Math.cos(b), sB = Math.sin(b);
     const cG = Math.cos(g), sG = Math.sin(g);
-    const flatness = Math.abs(cB * cG);
 
-    if (flatness < 0.70 && (sB > -0.25 || Math.abs(sG) > 0.45)) {
-      const east = -cA * sG - sA * sB * cG;
-      const north = -sA * sG + cA * sB * cG;
-      if (Math.hypot(east, north) >= 1e-4) {
-        const az = (Math.atan2(east, north) * 180) / Math.PI;
-        return normalizeDeg(az - (Number(screenAngle) || 0));
-      }
-    } else {
-      const east = -sA * cB;
-      const north = cA * cB;
-      if (Math.hypot(east, north) >= 1e-4) {
-        return normalizeDeg((Math.atan2(east, north) * 180) / Math.PI);
-      }
+    // Vetor topo lógico da tela no referencial físico do dispositivo
+    const vx = Math.sin(s), vy = Math.cos(s);
+    const t1x = vx * cG;
+    const t1y = vx * sB * sG + vy * cB;
+    const tUp = -vx * cB * sG + vy * sB;
+    const tE = cA * t1x - sA * t1y;
+    const tN = sA * t1x + cA * t1y;
+
+    // Vetor traseira da tela (-z_d) em coordenadas ENU
+    const b1x = -sG;
+    const b1y = sB * cG;
+    const bUp = -cB * cG;
+    const bE = cA * b1x - sA * b1y;
+    const bN = sA * b1x + cA * b1y;
+
+    const tLen = Math.hypot(tE, tN);
+    const bLen = Math.hypot(bE, bN);
+    const sign = tUp >= 0 ? 1 : -1;
+    const w = (bUp > 0 && tUp > 0)
+      ? 1
+      : Math.max(0, Math.min(1, (Math.abs(tUp) - 0.55) / 0.30));
+
+    let fE = 0, fN = 0;
+    if (w < 1 && tLen > 1e-4) {
+      fE += (1 - w) * (tE / tLen);
+      fN += (1 - w) * (tN / tLen);
     }
-    return normalizeDeg(360 - e.alpha);
+    if (w > 0 && bLen > 1e-4) {
+      fE += w * sign * (bE / bLen);
+      fN += w * sign * (bN / bLen);
+    }
+    if (Math.hypot(fE, fN) >= 1e-5) {
+      return normalizeDeg((Math.atan2(fE, fN) * 180) / Math.PI);
+    }
+    if (bLen > 1e-4) return normalizeDeg((Math.atan2(sign * bE, sign * bN) * 180) / Math.PI);
+    if (tLen > 1e-4) return normalizeDeg((Math.atan2(tE, tN) * 180) / Math.PI);
+    return normalizeDeg(360 - e.alpha + sAngle);
   }
 
-  function onOrientationEvent(e, fromAbsoluteEvent) {
-    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (now - lastCompassTickMs < 40) return;
-    if (!e) return;
-
-    const screenAngle = getScreenAngle();
-    let rawHeading = null;
-    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
-      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
-      hasAbsoluteCompass = true;
-      rawHeading = normalizeDeg(e.webkitCompassHeading);
-    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
-      if (!fromAbsoluteEvent && e.absolute !== true && hasAbsoluteCompass) {
-        return;
-      }
-      if (fromAbsoluteEvent || e.absolute === true) {
-        hasAbsoluteCompass = true;
-      }
-      rawHeading = computeTiltCompensatedHeading(e, screenAngle);
-    } else {
-      return;
-    }
-
-    lastCompassTickMs = now;
+  function emitCompassSample(screenHeading, screenAngle, isAbsolute, sourceTag) {
+    const cleanHeading = normalizeDeg(screenHeading);
+    const cleanScreen = normalizeDeg(screenAngle);
     lastCompassData = {
-      rawDeg: rawHeading,
-      screenAngle: screenAngle,
-      compensatedDeg: normalizeDeg(rawHeading + screenAngle),
-      isAbsolute: Boolean(fromAbsoluteEvent || e.absolute === true || typeof e.webkitCompassHeading === "number"),
+      headingDeg: cleanHeading,
+      compensatedDeg: cleanHeading,
+      rawDeg: normalizeDeg(cleanHeading - cleanScreen),
+      screenAngle: cleanScreen,
+      isAbsolute: Boolean(isAbsolute),
+      source: sourceTag || "web_deviceorientation",
       ts: Date.now()
     };
     emit("compass:heading", lastCompassData);
   }
 
+  function onOrientationEvent(e, fromAbsoluteEvent) {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (Date.now() - lastNativeCompassMs < 2000) return;
+    if (now - lastCompassTickMs < 40) return;
+    if (!e) return;
+
+    const screenAngle = getScreenAngle();
+    let screenHeading = null;
+    let isAbs = false;
+    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+      if (typeof e.webkitCompassAccuracy === "number" && e.webkitCompassAccuracy > 45) return;
+      hasAbsoluteCompass = true;
+      isAbs = true;
+      screenHeading = normalizeDeg(e.webkitCompassHeading + screenAngle);
+    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+      isAbs = Boolean(fromAbsoluteEvent || e.absolute === true);
+      if (!isAbs && hasAbsoluteCompass) {
+        return;
+      }
+      if (isAbs) {
+        hasAbsoluteCompass = true;
+      }
+      screenHeading = computeTiltCompensatedHeading(e, screenAngle);
+    } else {
+      return;
+    }
+
+    if (screenHeading === null) return;
+    lastCompassTickMs = now;
+    emitCompassSample(screenHeading, screenAngle, isAbs, isAbs ? "web_absolute" : "web_relative");
+  }
+
   let compassAbsHandler = null;
   let compassRelHandler = null;
 
+  function startNativeAndroidCompass() {
+    try {
+      const cap = global.Capacitor;
+      const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (!isNative || !plug || typeof plug.startCompassWatch !== "function") return false;
+      if (nativeCompassRemove) return true;
+      if (typeof plug.addListener === "function") {
+        const handle = plug.addListener("nativeCompassHeading", function (ev) {
+          if (!ev || typeof ev.headingDeg !== "number" || Number.isNaN(ev.headingDeg)) return;
+          lastNativeCompassMs = Date.now();
+          hasAbsoluteCompass = true;
+          lastCompassTickMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+          const scAngle = typeof ev.screenAngle === "number" ? ev.screenAngle : getScreenAngle();
+          emitCompassSample(ev.headingDeg, scAngle, true, "native_rotation_vector");
+        });
+        nativeCompassRemove = function () {
+          try {
+            if (handle && typeof handle.remove === "function") handle.remove();
+          } catch (_) {}
+          try {
+            if (typeof plug.stopCompassWatch === "function") plug.stopCompassWatch();
+          } catch (_) {}
+        };
+      }
+      Promise.resolve(plug.startCompassWatch()).catch(function () {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function startCompass() {
-    if (compassAttached || typeof global.DeviceOrientationEvent === "undefined") {
-      return compassAttached;
-    }
+    if (compassAttached) return true;
+    const hasNative = startNativeAndroidCompass();
+    const hasWeb = typeof global.DeviceOrientationEvent !== "undefined";
+    if (!hasNative && !hasWeb) return false;
     compassAttached = true;
-    compassAbsHandler = function (e) { onOrientationEvent(e, true); };
-    compassRelHandler = function (e) { onOrientationEvent(e, false); };
-    if ("ondeviceorientationabsolute" in global) {
-      global.addEventListener("deviceorientationabsolute", compassAbsHandler, true);
+    if (hasWeb) {
+      compassAbsHandler = function (e) { onOrientationEvent(e, true); };
+      compassRelHandler = function (e) { onOrientationEvent(e, false); };
+      if ("ondeviceorientationabsolute" in global) {
+        global.addEventListener("deviceorientationabsolute", compassAbsHandler, true);
+      }
+      global.addEventListener("deviceorientation", compassRelHandler, true);
     }
-    global.addEventListener("deviceorientation", compassRelHandler, true);
     return true;
   }
 
   function stopCompass() {
     if (!compassAttached) return false;
     compassAttached = false;
+    if (typeof nativeCompassRemove === "function") {
+      try { nativeCompassRemove(); } catch (_) {}
+      nativeCompassRemove = null;
+    }
     if (compassAbsHandler && "ondeviceorientationabsolute" in global) {
       try { global.removeEventListener("deviceorientationabsolute", compassAbsHandler, true); } catch (_) {}
     }
@@ -465,6 +542,10 @@
 
   async function requestCompassPermission() {
     if (typeof global.DeviceOrientationEvent === "undefined") {
+      if (startCompass()) {
+        emit("compass:permission", { state: "granted", native: true });
+        return "granted";
+      }
       emit("compass:unavailable", { reason: "DeviceOrientationEvent unsupported" });
       return "unavailable";
     }
@@ -562,6 +643,7 @@
       stop: stopCompass,
       isEnabled: function () { return compassAttached; },
       requestPermission: requestCompassPermission,
+      computeHeading: computeTiltCompensatedHeading,
       getScreenAngle: getScreenAngle,
       getLastHeading: function () { return lastCompassData ? Object.assign({}, lastCompassData) : null; },
       subscribe: function (fn) {
