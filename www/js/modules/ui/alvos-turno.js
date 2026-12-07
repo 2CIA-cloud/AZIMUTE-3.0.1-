@@ -439,9 +439,10 @@
     const toSpeak = hits.filter(function (h) { return h.notified; });
     if (toSpeak.length > 0 && o.silent !== true) {
       const top = toSpeak[0];
-      const msg = "Radar NEXO: alvo ativo " + top.nome + " (" + top.pinLabel + ") a " + top.distanceM + " metros. " + top.crime + ".";
+      const msg = "Radar NOMAD: alvo ativo " + top.nome + " (" + top.pinLabel + ") a " + top.distanceM + " metros. " + top.crime + ".";
       if (typeof global.showToast === "function") global.showToast(msg, 6000);
-      if (cfg.voiceAlert && global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+      const canSpeak = !global.AzNexoOrchestrator || typeof global.AzNexoOrchestrator.shouldSpeakProactively !== "function" || global.AzNexoOrchestrator.shouldSpeakProactively("shift");
+      if (canSpeak && cfg.voiceAlert && global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
         try { global.AzVoiceTactical.speakDynamic(msg); } catch (_) {}
       }
       renderRadarStatusBadge(hits);
@@ -792,7 +793,7 @@
             '</div>',
             '<div>',
               '<h2 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS • Planejamento de Turno</h2>',
-              '<p class="text-[11px] text-gray-400 mt-1">Mandados JSON, multiplos alfinetes no mapa, radar de proximidade NEXO e itinerario logico</p>',
+              '<p class="text-[11px] text-gray-400 mt-1">Criacao em 1 toque, alfinetes no mapa, radar NOMAD e itinerario logico</p>',
             '</div>',
           '</div>',
           '<div class="flex items-center gap-2 flex-wrap">',
@@ -800,22 +801,47 @@
           '</div>',
         '</div>',
 
-        '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2.5">',
-          '<div class="flex items-center justify-between gap-2 flex-wrap">',
-            '<strong class="text-xs text-[#C5A869] uppercase">Importacao de Mandados (1 Toque • JSON IA / PDF)</strong>',
-            '<div class="flex gap-2">',
-              '<button type="button" id="azAlvosSampleJsonBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#3A362C] text-[10px] text-[#C5A869] font-bold uppercase cursor-pointer">Modelo JSON</button>',
-              '<button type="button" id="azAlvosFilePickBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[10px] text-white font-bold uppercase cursor-pointer">Arquivo .JSON</button>',
-            '</div>',
-          '</div>',
-          '<input type="file" id="azAlvosImportFileInput" accept=".json,application/json" style="display:none;">',
-          '<textarea id="azAlvosImportJsonTextarea" rows="3" placeholder=\'Cole JSON estruturado de mandados (nome, crime, mandadoNumero, dataExpedicao, cidadeExpedicao, telefones, enderecos: [{tipo, endereco}])...\' style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
-          '<button type="button" id="azAlvosImportRunBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">Importar &amp; Geocodificar Mandados</button>',
+        '<div class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl p-2.5 text-[11px] text-[#FDE68A]">',
+          'Dica rapida: Crie um alvo ou ponto de patrulha abaixo com 1 toque (endereco ou GPS atual) e clique em Gerar Itinerario para organizar a sequencia logica.',
         '</div>',
 
         '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2.5">',
+          '<strong class="text-xs text-[#C5A869] uppercase block">Novo Alvo / Ponto de Patrulha (1 Toque)</strong>',
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">',
+            '<input id="azAlvosQuickName" type="text" placeholder="Nome / Identificacao" style="' + inputCss + '">',
+            '<select id="azAlvosQuickTipo" style="' + inputCss + '">',
+              '<option value="principal">Alvo Principal</option>',
+              '<option value="trabalho">Ponto de Patrulha</option>',
+              '<option value="familiar">Familiar / Apoio</option>',
+              '<option value="expedicao">Cerco / Vistoria</option>',
+            '</select>',
+            '<input id="azAlvosQuickAddr" type="text" placeholder="Endereco (ou use GPS atual)" style="' + inputCss + '">',
+          '</div>',
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
+            '<button type="button" id="azAlvosQuickAddBtn" class="min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">+ Criar Alvo &amp; Fixar no Mapa</button>',
+            '<button type="button" id="azAlvosQuickUseGpsBtn" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Usar Minha Localizacao Atual</button>',
+          '</div>',
+        '</div>',
+
+        '<details id="azAlvosJsonImportDetails" class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2.5">',
+          '<summary class="text-xs text-[#C5A869] font-bold uppercase cursor-pointer">Importacao em Lote (Mandados JSON / Arquivo)</summary>',
+          '<div class="space-y-2.5 pt-2">',
+            '<div class="flex items-center justify-between gap-2 flex-wrap">',
+              '<strong class="text-xs text-[#C5A869] uppercase">Importar JSON Estruturado</strong>',
+              '<div class="flex gap-2">',
+                '<button type="button" id="azAlvosSampleJsonBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#3A362C] text-[10px] text-[#C5A869] font-bold uppercase cursor-pointer">Modelo JSON</button>',
+                '<button type="button" id="azAlvosFilePickBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[10px] text-white font-bold uppercase cursor-pointer">Arquivo .JSON</button>',
+              '</div>',
+            '</div>',
+            '<input type="file" id="azAlvosImportFileInput" accept=".json,application/json" style="display:none;">',
+            '<textarea id="azAlvosImportJsonTextarea" rows="3" placeholder=\'Cole JSON estruturado de mandados (nome, crime, mandadoNumero, dataExpedicao, cidadeExpedicao, telefones, enderecos: [{tipo, endereco}])...\' style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+            '<button type="button" id="azAlvosImportRunBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">Importar &amp; Geocodificar Mandados</button>',
+          '</div>',
+        '</details>',
+
+        '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2.5">',
           '<div class="flex items-center justify-between gap-2 flex-wrap">',
-            '<strong class="text-xs text-[#C5A869] uppercase">Radar de Proximidade (NEXO) &amp; Itinerario</strong>',
+            '<strong class="text-xs text-[#C5A869] uppercase">Radar de Proximidade (NOMAD) &amp; Itinerario</strong>',
             '<select id="azAlvosRadarRadiusSel" style="min-height:34px;background:#161616;color:#C5A869;border:1px solid #3A362C;border-radius:7px;padding:0 8px;font-size:10.5px;font-weight:800;">',
               '<option value="300"' + (cfg.radiusM === 300 ? ' selected' : '') + '>Raio 300m</option>',
               '<option value="600"' + (cfg.radiusM === 600 ? ' selected' : '') + '>Raio 600m</option>',
@@ -823,9 +849,9 @@
               '<option value="2000"' + (cfg.radiusM === 2000 ? ' selected' : '') + '>Raio 2km</option>',
             '</select>',
           '</div>',
-          '<div id="azAlvosRadarStatus" class="text-[11px] text-gray-300">RADAR NEXO: Monitorando alvos ativos em turnos atuais e futuros.</div>',
+          '<div id="azAlvosRadarStatus" class="text-[11px] text-gray-300">RADAR NOMAD: Monitorando alvos ativos em turnos atuais e futuros.</div>',
           '<div class="flex flex-wrap gap-3 text-[11px] text-gray-300">',
-            '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosRadarEnableChk"' + (cfg.enabled ? ' checked' : '') + ' style="accent-color:#C5A869;"> Voz NEXO ao aproximar</label>',
+            '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosRadarEnableChk"' + (cfg.enabled ? ' checked' : '') + ' style="accent-color:#C5A869;"> Voz NOMAD ao aproximar</label>',
             '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosFutureShiftsChk"' + (cfg.includeFutureShifts ? ' checked' : '') + ' style="accent-color:#C5A869;"> Turnos futuros / viagens</label>',
             '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosShowCapturedChk" style="accent-color:#C5A869;"> Exibir capturados no mapa</label>',
           '</div>',
@@ -891,8 +917,72 @@
     });
     doc.getElementById("azAlvosSearchInput").addEventListener("input", renderTargetsList);
 
+    const quickAddBtn = doc.getElementById("azAlvosQuickAddBtn");
+    const quickGpsBtn = doc.getElementById("azAlvosQuickUseGpsBtn");
+    if (quickAddBtn) {
+      quickAddBtn.addEventListener("click", async function () {
+        const name = (doc.getElementById("azAlvosQuickName")?.value || "").trim() || ("PONTO " + (loadTargets().length + 1));
+        const pinTipo = doc.getElementById("azAlvosQuickTipo")?.value || "principal";
+        const addr = (doc.getElementById("azAlvosQuickAddr")?.value || "").trim();
+        await createQuickTarget({ name: name, pinTipo: pinTipo, address: addr, useGps: !addr, openMap: false });
+        if (doc.getElementById("azAlvosQuickName")) doc.getElementById("azAlvosQuickName").value = "";
+        if (doc.getElementById("azAlvosQuickAddr")) doc.getElementById("azAlvosQuickAddr").value = "";
+      });
+    }
+    if (quickGpsBtn) {
+      quickGpsBtn.addEventListener("click", async function () {
+        const name = (doc.getElementById("azAlvosQuickName")?.value || "").trim() || ("PONTO GPS " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+        const pinTipo = doc.getElementById("azAlvosQuickTipo")?.value || "trabalho";
+        await createQuickTarget({ name: name, pinTipo: pinTipo, useGps: true, openMap: true });
+      });
+    }
+
     renderTargetsList();
     renderItineraryBox();
+  }
+
+  async function createQuickTarget(opts) {
+    const o = opts || {};
+    const name = String(o.name || "PONTO DE PATRULHA").trim();
+    const pinTipo = String(o.pinTipo || "principal").trim();
+    const addr = String(o.address || "").trim();
+    const fix = (global.AzRuntime && global.AzRuntime.gps && typeof global.AzRuntime.gps.getLastFix === "function")
+      ? global.AzRuntime.gps.getLastFix()
+      : (global.azimuteCurrentGps || null);
+    let lat = typeof o.lat === "number" ? o.lat : (fix && typeof (fix.lat !== undefined ? fix.lat : fix.latitude) === "number" ? Number(fix.lat !== undefined ? fix.lat : fix.latitude) : -19.9191);
+    let lng = typeof o.lng === "number" ? o.lng : (fix && typeof (fix.lng !== undefined ? fix.lng : fix.longitude) === "number" ? Number(fix.lng !== undefined ? fix.lng : fix.longitude) : -43.9386);
+    const hasCustomAddr = Boolean(addr && !o.useGps);
+    const entry = {
+      nome: name,
+      crime: pinTipo === "trabalho" ? "Ponto de Patrulha" : (pinTipo === "expedicao" ? "Cerco / Vistoria" : "Alvo Prioritario"),
+      turno: o.turno || "atual",
+      enderecos: [
+        hasCustomAddr
+          ? { tipo: pinTipo, endereco: addr }
+          : { tipo: pinTipo, endereco: addr || ("GPS " + lat.toFixed(5) + ", " + lng.toFixed(5)), lat: lat, lng: lng }
+      ]
+    };
+    const res = await importWarrantsJson([entry], { skipNetworkGeocode: Boolean(o.skipNetworkGeocode) });
+    if (o.openMap && typeof global.showView === "function") {
+      global.showView("gps");
+      setTimeout(syncMapMarkers, 120);
+    }
+    return res;
+  }
+
+  function bindFuncoesQuickTargetBar() {
+    if (!doc) return;
+    const btn = doc.getElementById("azFuncoesQuickTargetCreateBtn");
+    if (!btn || btn._azQuickBound) return;
+    btn._azQuickBound = true;
+    btn.addEventListener("click", async function () {
+      const name = (doc.getElementById("azFuncoesQuickTargetName")?.value || "").trim() || ("ALVO " + (loadTargets().length + 1));
+      const pinTipo = doc.getElementById("azFuncoesQuickTargetType")?.value || "principal";
+      const addr = (doc.getElementById("azFuncoesQuickTargetAddr")?.value || "").trim();
+      await createQuickTarget({ name: name, pinTipo: pinTipo, address: addr, useGps: !addr, openMap: true });
+      if (doc.getElementById("azFuncoesQuickTargetName")) doc.getElementById("azFuncoesQuickTargetName").value = "";
+      if (doc.getElementById("azFuncoesQuickTargetAddr")) doc.getElementById("azFuncoesQuickTargetAddr").value = "";
+    });
   }
 
   function bindRuntimeHooks() {
@@ -941,6 +1031,8 @@
     buildLogicalItinerary: buildLogicalItinerary,
     loadRadarCfg: loadRadarCfg,
     saveRadarCfg: saveRadarCfg,
+    createQuickTarget: createQuickTarget,
+    bindFuncoesQuickTargetBar: bindFuncoesQuickTargetBar,
     renderAlvosView: renderAlvosViewDom,
     openAlvosView: function () {
       renderAlvosViewDom();

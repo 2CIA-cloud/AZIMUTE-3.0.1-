@@ -543,6 +543,18 @@
             color: var(--az-text-muted, #9A968B) !important;
             border: 1px solid var(--az-border-subtle, #25221B) !important;
             box-shadow: none;
+            min-width: 0 !important;
+            padding: 4px 1px !important;
+        }
+        @media (max-width: 440px) {
+            #mobileBottomNavGrid {
+                gap: 2px !important;
+            }
+            #mobileBottomNav button span {
+                font-size: 8.5px !important;
+                line-height: 1.05 !important;
+                max-width: 100%;
+            }
         }
         #mobileBottomNav button i,
         #mobileBottomNav button svg {

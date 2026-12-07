@@ -771,26 +771,32 @@ const savedConnectAct = storedAfterNoKey[storedAfterNoKey.length - 1].actions.fi
 assert.strictEqual(savedConnectAct.actionId, 'connect_ai');
 assert.strictEqual(typeof savedConnectAct.run, 'undefined', 'localStorage JSON serialization strips function closures');
 let routedCfgView = '';
-let openedAjustesSec = '';
+let configTabUnhidden = false;
 let scrolledAiPanel = false;
 const mockAiPanel = {
-  classList: { contains: () => false, toggle: () => {} },
+  classList: { contains: () => false, add: () => {}, remove: () => {}, toggle: () => {} },
   scrollIntoView: () => { scrolledAiPanel = true; }
 };
+const mockConfigTabPanel = {
+  classList: {
+    contains: () => true,
+    add: () => {},
+    remove: cls => { if (cls === 'hidden') configTabUnhidden = true; },
+    toggle: (cls, force) => { if (cls === 'hidden' && force === false) configTabUnhidden = true; }
+  }
+};
 const prevShowView766 = sandbox.showView;
-const prevToggleSec766 = sandbox.toggleAjustesSectionBox;
 sandbox.showView = v => { routedCfgView = v; };
-sandbox.toggleAjustesSectionBox = (sec, force) => { if (force) openedAjustesSec = sec; };
 sandbox.document = {
-  getElementById: id => (id === 'nexoAiConfigPanel' || id === 'boxAjustesSec-conta_medica' ? mockAiPanel : null)
+  getElementById: id => (id === 'nexoAiConfigPanel' ? mockAiPanel : (id === 'azNomadPane_config' ? mockConfigTabPanel : null)),
+  querySelectorAll: () => []
 };
 await sandbox.AzNexoOrchestrator.executeActionObj(savedConnectAct);
-assert.strictEqual(routedCfgView, 'configuracoes', 'Clicking persisted Ajustes > Perfil IA action must navigate to configuracoes');
-assert.strictEqual(openedAjustesSec, 'conta_medica', 'Clicking persisted Ajustes > Perfil IA action must open #boxAjustesSec-conta_medica');
+assert.strictEqual(routedCfgView, 'nexo', 'Clicking persisted AI config action must navigate to NOMAD (nexo)');
+assert.strictEqual(configTabUnhidden, true, 'Clicking persisted AI config action must unhide #azNomadPane_config');
 assert.strictEqual(scrolledAiPanel, true, 'Must scroll #nexoAiConfigPanel into view');
 delete sandbox.document;
 if (prevShowView766 === undefined) delete sandbox.showView; else sandbox.showView = prevShowView766;
-if (prevToggleSec766 === undefined) delete sandbox.toggleAjustesSectionBox; else sandbox.toggleAjustesSectionBox = prevToggleSec766;
 sandbox.AzNexoOrchestrator.clearConversationLog();
 
 // 19b) Gemini AQ. header, 503/404 fallback + model cache, dynamic discovery, auto failover to ChatGPT, and explicit ai_error reporting
@@ -1610,7 +1616,7 @@ assert(!/odilon/i.test(aphRag), 'APH RAG context must omit GPS hospital telemetr
 
 const scopeRes = await sandbox.AzNexoOrchestrator.interpretAndExecute('O que voce faz?');
 assert.strictEqual(scopeRes.intent, 'system_scope');
-assert.strictEqual(scopeRes.providerLabel, 'NEXO Local');
+assert.strictEqual(scopeRes.providerLabel, 'NOMAD Local');
 assert(!/odilon/i.test(scopeRes.replyText), 'System scope reply must not confuse dynamic GPS hospital as fixed feature');
 assert.strictEqual(aiCallsDuringStrictGate, 0, 'Closed APH gate and 0ms local scope must not invoke external AI HTTP calls');
 
@@ -1980,7 +1986,7 @@ const acctReg = await sandbox.AzOperatorAccount.registerOrLogin({
   }
 });
 assert.strictEqual(acctReg.ok, true);
-assert.strictEqual(acctReg.deviceRole.label, 'SUPORTE COLETE (OPERACIONAL)');
+assert.strictEqual(acctReg.deviceRole.label, 'Colete (Aparelho Principal)');
 assert.strictEqual(sandbox.AzSafety.getEmergencyConfig().contacts[0], '+5531991112222', 'Emergency contacts must mirror from Cadastro Unico');
 
 const encBundle = await sandbox.AzOperatorAccount.pushAccountSyncSnapshot();
@@ -1990,7 +1996,9 @@ assert.strictEqual(decBundle.account.profile.bloodType, 'O+');
 assert.strictEqual(decBundle.emergencyCfg.contacts[0], '+5531991112222');
 
 const bolsoRole = sandbox.AzOperatorAccount.setDeviceRole('bolso');
-assert.strictEqual(bolsoRole.label, 'BOLSO / APOIO (CONSULTA)');
+assert.strictEqual(bolsoRole.label, 'Bolso (Aparelho Secundário)');
+const pcRole = sandbox.AzOperatorAccount.setDeviceRole('pc');
+assert.strictEqual(pcRole.label, 'Base / PC');
 
 const privNormal = sandbox.AzOperatorAccount.canViewMedicalData({ indicativo: 'CB ANA', shareMedicalMode: 'emergencia_only', emergency: false }, { inAuthorizedRoom: true, isEmergency: false });
 assert.strictEqual(privNormal.allowed, false, 'Medical data with emergencia_only must remain private outside emergency');
@@ -2535,7 +2543,7 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 5), ['home', 'gps', 'regioes', 'saude', 'configuracoes'], 'Footer catalog must follow 5 Corridors: Início, Mapa, Áreas, APH, Ajustes');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes'], 'Footer catalog must follow 7 restored tabs: Inicio, Unidades, Mapa, NOMAD, Funcoes, APH, Ajustes');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');
@@ -2549,8 +2557,8 @@ const simCardPos = idxHtml5.indexOf('id="rpasSim3dCard"');
 const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
 assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
 assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
-const footerOrderIdx = ['bnav-home', 'bnav-gps', 'bnav-regioes', 'bnav-saude', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
-assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 5 fixed corridors: home -> gps -> regioes -> saude -> configuracoes');
+const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-nexo', 'bnav-atalhos', 'bnav-saude', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 7 restored corridors: home -> regioes -> gps -> nexo -> atalhos -> saude -> configuracoes');
 assert(!idxHtml5.includes('id="azFooterCollapseBtn"') && !idxHtml5.includes('id="azDiscreteBackBtn"'), 'Legacy footer collapse and discrete back buttons must not exist');
 assert(idxHtml5.includes('id="azUnifiedBackBtn"') && idxHtml5.includes('id="azAuthGate"'), 'Unified back button and Auth Gate must exist in index.html');
 
@@ -3020,15 +3028,18 @@ assert(
   cfgHtmlPhone.includes('id="azCfgMedPhoneInput"'),
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
+const swRaw3032 = fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8');
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.64') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/nav-manager.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/notification-audio-hub.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/safety/auth-access.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('notificationclick'),
-  'sw.js deve estar atualizado para v7.64 incluindo nav-manager, notification-audio-hub, auth-access e notificationclick'
+  /azimute-app-shell-v7\.(6[5-9]|[7-9]\d)/.test(swRaw3032) &&
+  swRaw3032.includes('./js/modules/tac/tac-team-panel.js') &&
+  swRaw3032.includes('./js/core/az-transport.js') &&
+  swRaw3032.includes('./js/core/nav-manager.js') &&
+  swRaw3032.includes('./js/core/notification-audio-hub.js') &&
+  swRaw3032.includes('./js/modules/safety/auth-access.js') &&
+  swRaw3032.includes('./js/modules/nexo/nomad-calendar.js') &&
+  swRaw3032.includes('./js/modules/safety/remote-device.js') &&
+  swRaw3032.includes('notificationclick'),
+  'sw.js deve estar atualizado para v7.65+ incluindo nomad-calendar e remote-device'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -4062,14 +4073,15 @@ await (async () => {
     vm.runInContext(fs.readFileSync(path.join(wwwDir, rel7), 'utf8'), ev7Sandbox, { filename: 'www/' + rel7 });
   }
 
-  // NavManager 5 Corredores + mapeamento subpastas
+  // NavManager 7 Corredores Restaurados + mapeamento subpastas
   const nav = ev7Sandbox.AzNav;
-  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'gps', 'regioes', 'saude', 'configuracoes']);
-  assert.strictEqual(nav.getCorridorForView('nexo'), 'regioes');
+  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes']);
+  assert.strictEqual(nav.getCorridorForView('nexo'), 'nexo');
   assert.strictEqual(nav.getCorridorForView('18bpm'), 'regioes');
-  assert.strictEqual(nav.getCorridorForView('atalhos'), 'configuracoes');
-  assert.strictEqual(nav.getCorridorForView('rpas'), 'saude');
-  assert.strictEqual(nav.isSubfolderView('nexo'), true);
+  assert.strictEqual(nav.getCorridorForView('atalhos'), 'atalhos');
+  assert.strictEqual(nav.getCorridorForView('rpas'), 'atalhos');
+  assert.strictEqual(nav.isSubfolderView('nexo'), false);
+  assert.strictEqual(nav.isSubfolderView('rpas'), true);
   assert.strictEqual(nav.isSubfolderView('home'), false);
 
   // AudioRouteGuard + NotificationHub sigilo sem fone vs com fone
@@ -4129,6 +4141,229 @@ await (async () => {
   auth.logout();
 })();
 
+// ==================== 21. NOMAD FUSION, SOCIAL PROFILES, SHAPES, CALENDAR, REMOTE SECURITY & REDS TV ====================
+await (async () => {
+  const idxHtml21 = fs.readFileSync(path.join(wwwDir, 'index.html'), 'utf8');
+  const cfgHtml21 = fs.readFileSync(path.join(wwwDir, 'data/views/configuracoes-view.html'), 'utf8');
+  const atalhosHtml21 = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.html'), 'utf8');
+
+  // 21a) NOMAD Config priority order (API -> Voz + PARAR VOZ -> Liberdade) & UI cleanup
+  const posApi21 = idxHtml21.indexOf('1. Configurar API');
+  const posVoz21 = idxHtml21.indexOf('2. Selecionar Voz');
+  const posLib21 = idxHtml21.indexOf('3. Nivel de Liberdade de Interacao');
+  assert(posApi21 > 0 && posVoz21 > posApi21 && posLib21 > posVoz21, 'NOMAD Config must be ordered 1. Configurar API -> 2. Selecionar Voz -> 3. Liberdade');
+  assert(idxHtml21.includes('id="azNomadConfigStopVoiceBtn"'), 'NOMAD Config must include immediate PARAR VOZ button');
+  assert(!cfgHtml21.includes('Colete Modular') && !cfgHtml21.includes('boxAjustesSec-sistema_drones'), 'Item 6 Colete Modular must be removed');
+  assert(atalhosHtml21.includes('azFuncoesQuickTargetName') && atalhosHtml21.includes('azFuncoesQuickTargetCreateBtn'), 'Funcoes must expose 1-touch Alvos');
+
+  const authGateSnippet = idxHtml21.slice(idxHtml21.indexOf('id="azAuthGate"'), idxHtml21.indexOf('id="mobileHeader"'));
+  assert(!/SHA-256/i.test(authGateSnippet), 'Auth Gate UI must not display technical SHA-256 label');
+  assert(authGateSnippet.includes('Acesso de Administradores') && authGateSnippet.includes('Nome de Guerra'), 'Auth Gate must use Acesso de Administradores and Nome de Guerra');
+
+  // Freedom levels gating
+  sandbox.AzNexoOrchestrator.setFreedomLevel('sob_demanda');
+  assert.strictEqual(sandbox.AzNexoOrchestrator.shouldSpeakProactively('trip'), false);
+  assert.strictEqual(sandbox.AzNexoOrchestrator.shouldSpeakProactively('patrol'), false);
+  sandbox.AzNexoOrchestrator.setFreedomLevel('viagens');
+  assert.strictEqual(sandbox.AzNexoOrchestrator.shouldSpeakProactively('trip'), true);
+  assert.strictEqual(sandbox.AzNexoOrchestrator.shouldSpeakProactively('turn'), false);
+  sandbox.AzNexoOrchestrator.setFreedomLevel('proativo');
+  assert.strictEqual(sandbox.AzNexoOrchestrator.shouldSpeakProactively('turn'), true);
+
+  // 21b) Auth password reset, reauth interval, social connection & shared shifts
+  const secStore = new Map();
+  const secSandbox = {
+    window: null,
+    globalThis: null,
+    crypto: webcrypto,
+    TextEncoder,
+    TextDecoder,
+    localStorage: {
+      getItem: k => (secStore.has(k) ? secStore.get(k) : null),
+      setItem: (k, v) => { secStore.set(k, String(v)); },
+      removeItem: k => { secStore.delete(k); },
+      clear: () => { secStore.clear(); },
+      get length() { return secStore.size; },
+      key: i => Array.from(secStore.keys())[i] || null
+    },
+    sessionStorage: { clear: () => {} },
+    navigator: { onLine: false, geolocation: { getCurrentPosition: ok => ok({ coords: { latitude: -19.919, longitude: -43.938, accuracy: 8 } }) } },
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Date,
+    Math,
+    JSON,
+    URL,
+    Blob,
+    WebSocket: undefined
+  };
+  secSandbox.window = secSandbox;
+  secSandbox.globalThis = secSandbox;
+  vm.createContext(secSandbox);
+  for (const rel21 of [
+    'js/core/az-runtime.js',
+    'js/core/az-transport.js',
+    'js/modules/safety/auth-access.js',
+    'js/modules/safety/operator-account.js',
+    'js/modules/nexo/nomad-calendar.js',
+    'js/modules/safety/remote-device.js',
+    'js/modules/tac/tac-team-panel.js'
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(wwwDir, rel21), 'utf8'), secSandbox, { filename: 'www/' + rel21 });
+  }
+
+  const a21 = secSandbox.AzAuth;
+  await a21.submitRegistration({
+    name: 'Sd Mendes',
+    policeNumber: '5544332',
+    phone: '(31) 99123-4567',
+    iceContact: '(31) 98765-4321',
+    password: 'oldPass21',
+    recoveryPin: '7788',
+    deviceRole: 'pc',
+    bloodType: 'B+',
+    allergies: 'Nenhuma'
+  });
+  await a21.submitRegistration({
+    name: 'Cb Rocha',
+    policeNumber: '6655443',
+    phone: '(31) 99222-3344',
+    iceContact: '(31) 98111-2233',
+    password: 'matePass21',
+    recoveryPin: '1122',
+    deviceRole: 'colete'
+  });
+  await a21.loginMasterAdmin('190190');
+  a21.adminAuthorizeUser('5544332');
+  a21.adminAuthorizeUser('6655443');
+  const badReset = await a21.resetPasswordWithPin({ policeNumber: '5544332', verifyCode: '0000', newPassword: 'newPass21' });
+  assert.strictEqual(badReset.ok, false, 'Wrong PIN must not reset password');
+  const goodReset = await a21.resetPasswordWithPin({ policeNumber: '5544332', verifyCode: '7788', newPassword: 'newPass21' });
+  assert.strictEqual(goodReset.ok, true, 'Matching recovery PIN must reset password');
+  const reLogin = await a21.loginOperator('5544332', 'newPass21');
+  assert.strictEqual(reLogin.ok, true, 'Operator must log in with new reset password');
+  assert.strictEqual(a21.findOperatorByPoliceNumber('6655443').length, 1, 'Social search must find partner by Nº de Policia');
+  a21.setReauthIntervalHours(4);
+  assert.strictEqual(a21.isReauthExpired(), false, 'Fresh login must not trigger reauth');
+
+  // Automatic shared shifts & frequency/platoon counter
+  const mateShift1 = secSandbox.AzOperatorAccount.recordSharedShiftWithMate({
+    uid: 'u_mate_6655443',
+    policeNumber: '6655443',
+    qra: 'Cb Rocha',
+    workFrequency: '3x semanal',
+    platoonUnit: 'GTEPM',
+    roomCode: 'TURNO21'
+  });
+  assert(mateShift1 && mateShift1.servicesTogether >= 1 && mateShift1.platoonUnit === 'GTEPM', 'Shared shift counter must track recurrent partners');
+
+  // Editable geometric team names
+  secSandbox.AzTac = { tac: { roomCode: 'TURNO21', teammates: {} } };
+  const shDefault = secSandbox.AzTeamPanel.getShapeTeamNames();
+  assert.strictEqual(shDefault.triangulo, 'Alfa');
+  assert.strictEqual(shDefault.quadrado, 'Bravo');
+  assert.strictEqual(shDefault.circulo, 'Charlie');
+  secSandbox.AzTeamPanel.setShapeTeamName('triangulo', 'Alfa-Norte');
+  assert.strictEqual(secSandbox.AzTeamPanel.getShapeTeamNames().triangulo, 'Alfa-Norte');
+
+  // 21c) NOMAD Dynamic Annual Calendar (scales, vacations, BH matches, group silence)
+  const cal = secSandbox.AzNomadCalendar;
+  cal.saveConfig({ year: 2026, scaleType: '12x36', anchorDate: '2026-06-01', shiftStartHour: '07:00', autoShiftAlarm: false, vacations: [] });
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-01').status, 'trabalho');
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-02').status, 'folga');
+  cal.saveConfig({ year: 2026, scaleType: '24x72', anchorDate: '2026-06-01', autoShiftAlarm: false, vacations: [] });
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-01').status, 'trabalho');
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-02').status, 'folga');
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-04').status, 'folga');
+  assert.strictEqual(cal.getDayScheduleStatus('2026-06-05').status, 'trabalho');
+  cal.addVacation('2026-07-10', '2026-07-20', 'Ferias Julho');
+  assert.strictEqual(cal.getDayScheduleStatus('2026-07-15').status, 'ferias');
+  const yearGrid = cal.getYearGridData(2026);
+  assert.strictEqual(yearGrid.months.length, 12, 'Calendar must generate all 12 months');
+  const bhMatchDay = cal.getDayScheduleStatus('2026-05-10');
+  assert.strictEqual(bhMatchDay.hasCassacaoRisk, true, 'Mineirao/Arena MRV derby must flag cassacao risk');
+
+  // Silence alarms when connected in an active group
+  cal.addAlarm('2026-01-01', '06:00', 'Alarme Teste Turno', 0);
+  secSandbox.AzTac = { isLocalOnlineInRoom: () => false };
+  const loudEval = cal.evaluateAlarms(Date.now() + 60000);
+  assert(loudEval.length >= 1 && loudEval[0].sounded === true, 'Alarm must sound outside active group');
+  cal.addAlarm('2026-01-02', '06:00', 'Alarme Teste Grupo', 0);
+  secSandbox.AzTac = { isLocalOnlineInRoom: () => true };
+  const silentEval = cal.evaluateAlarms(Date.now() + 60000);
+  assert(silentEval.length >= 1 && silentEval[0].sounded === false && silentEval[0].silencedReason === 'active_group', 'Alarm must auto-silence inside active group');
+
+  // 21d) Remote Device Security: topic, locate, unverified wipe reject, verified wipe erase
+  const rem = secSandbox.AzRemoteSecurity;
+  assert.strictEqual(rem.getCommandTopic('554.433-2'), 'azimute/device/5544332/remote');
+  const locRes = await rem.handleIncomingRemotePayload('azimute/device/5544332/remote', { action: 'locate', targetPol: '5544332', senderDeviceId: 'pc_ext', allowLoopback: true });
+  assert(locRes.ok && locRes.pos && Math.abs(locRes.pos.lat - (-19.919)) < 0.01, 'Remote locate must resolve GPS position');
+  const badWipe = await rem.handleIncomingRemotePayload('azimute/device/5544332/remote', { action: 'wipe', targetPol: '5544332', authHash: 'wronghash', senderDeviceId: 'pc_ext', allowLoopback: true });
+  assert.strictEqual(badWipe.ok, false, 'Remote wipe must reject invalid auth hash');
+  assert(secStore.size > 0, 'Storage must stay intact after rejected wipe');
+  const validHash21 = await a21.hashOperatorPassword('5544332', 'newPass21');
+  const okWipe = await rem.handleIncomingRemotePayload('azimute/device/5544332/remote', { action: 'wipe', targetPol: '5544332', authHash: validHash21, senderDeviceId: 'pc_ext', allowLoopback: true });
+  assert.strictEqual(okWipe.wiped, true, 'Verified remote wipe must clear AZIMUTE storage');
+  assert.strictEqual(secStore.size, 0, 'Verified wipe must erase local AZIMUTE storage');
+
+  // 21e) Internal TV REDS first (Web & Android Capacitor InAppWebView)
+  const webNodes = new Map();
+  const makeStubEl = id => {
+    if (!webNodes.has(id)) {
+      webNodes.set(id, {
+        id,
+        style: {},
+        attrs: {},
+        classList: { toggle: () => {}, add: () => {}, remove: () => {}, contains: () => false },
+        setAttribute: function (k, v) { this.attrs[k] = v; },
+        getAttribute: function (k) { return this.attrs[k] || ''; },
+        addEventListener: () => {},
+        querySelector: () => null,
+        appendChild: () => {}
+      });
+    }
+    return webNodes.get(id);
+  };
+  const tvSandbox = {
+    window: null,
+    globalThis: null,
+    location: { href: 'https://azimute.local/', origin: 'https://azimute.local' },
+    URL,
+    Set,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    setTimeout,
+    clearTimeout,
+    innerWidth: 390,
+    innerHeight: 844,
+    document: {
+      documentElement: { clientWidth: 390, clientHeight: 844 },
+      body: { appendChild: () => {}, classList: { toggle: () => {} } },
+      getElementById: id => (id.startsWith('azInternalWeb') || id.startsWith('azWebViewer') || id.startsWith('azRedirect') ? makeStubEl(id) : null),
+      createElement: () => makeStubEl('dyn_' + webNodes.size),
+      addEventListener: () => {}
+    },
+    Capacitor: null
+  };
+  tvSandbox.window = tvSandbox;
+  tvSandbox.globalThis = tvSandbox;
+  vm.createContext(tvSandbox);
+  vm.runInContext(fs.readFileSync(path.join(wwwDir, 'js/modules/ui/external-web-viewer.js'), 'utf8'), tvSandbox, { filename: 'www/js/modules/ui/external-web-viewer.js' });
+  const redsUrl21 = 'https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do';
+  const tvWebOpen = await tvSandbox.AzExternalViewer.openUrl(redsUrl21, { title: 'REDS PMMG' });
+  assert.strictEqual(tvWebOpen.redirected, false, 'Web REDS must NOT auto-redirect away from internal TV');
+  assert.strictEqual(tvWebOpen.viewerOpen, true, 'Web REDS must open internal TV viewer first');
+  let nativeWebViewUrl = '';
+  tvSandbox.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: { AzimuteNative: { openInAppWebView: async o => { nativeWebViewUrl = o.url; return { ok: true, mode: 'in_app_webview' }; } } }
+  };
+  const tvApkOpen = await tvSandbox.AzExternalViewer.openUrl(redsUrl21, { title: 'REDS APK' });
+  assert.strictEqual(tvApkOpen.inAppWebView, true, 'Android APK REDS must use embedded inAppWebView for human CAPTCHA');
+  assert.strictEqual(nativeWebViewUrl, redsUrl21);
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
@@ -4178,5 +4413,6 @@ console.log(JSON.stringify({
   mqttMultiFrameK9AndMapStabilityUnit: 'PASS',
   androidReleaseSigningAndVersioningUnit: 'PASS',
   etapa7SecurityAndNavUnit: 'PASS',
+  v32NomadCalendarRemoteSecurityAndTvUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

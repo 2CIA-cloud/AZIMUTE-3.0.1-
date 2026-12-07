@@ -2,6 +2,7 @@ package br.com.azimute.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -10,6 +11,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -24,6 +26,7 @@ import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
+import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
@@ -46,8 +49,20 @@ import android.speech.tts.Voice;
 import android.telephony.SmsManager;
 import android.util.Base64;
 import android.view.Display;
+import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.Surface;
+import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import androidx.activity.result.ActivityResult;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
@@ -120,6 +135,12 @@ public class AzimuteNativePlugin extends Plugin {
     public static final String CHANNEL_GROUP_MSGS_SILENT = "azimute_group_msgs_silent_v2";
     public static final int NOTIF_ID_GROUP_MSGS = 4409;
     private AudioDeviceCallback audioRouteCallback;
+    private volatile Ringtone activeFindAlarmRingtone;
+    private volatile Runnable activeFindAlarmStopTask;
+    private volatile int prevAlarmVolume = -1;
+    private volatile Dialog inAppWebDialog;
+    private volatile WebView inAppWebView;
+    private final Handler pluginMainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void load() {
@@ -2414,6 +2435,258 @@ public class AzimuteNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void playFindDeviceAlarm(PluginCall call) {
+        int durationMs = Math.max(3000, Math.min(120000, call.getInt("durationMs", 30000)));
+        boolean ok = startNativeAlarmStream(getContext(), durationMs);
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        ret.put("bypassSilent", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopFindDeviceAlarm(PluginCall call) {
+        stopNativeAlarmStream(getContext());
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    private boolean startNativeAlarmStream(Context ctx, int durationMs) {
+        if (ctx == null) return false;
+        try {
+            stopNativeAlarmStream(ctx);
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                prevAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM);
+                int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+                am.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0);
+            }
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            Ringtone rt = uri != null ? RingtoneManager.getRingtone(ctx.getApplicationContext(), uri) : null;
+            if (rt != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    rt.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build());
+                    rt.setLooping(true);
+                } else {
+                    @SuppressWarnings("deprecation")
+                    int streamType = AudioManager.STREAM_ALARM;
+                    rt.setStreamType(streamType);
+                }
+                rt.play();
+                activeFindAlarmRingtone = rt;
+            }
+            Runnable stopTask = () -> stopNativeAlarmStream(ctx);
+            activeFindAlarmStopTask = stopTask;
+            pluginMainHandler.postDelayed(stopTask, durationMs);
+            return rt != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void stopNativeAlarmStream(Context ctx) {
+        try {
+            if (activeFindAlarmStopTask != null) {
+                pluginMainHandler.removeCallbacks(activeFindAlarmStopTask);
+                activeFindAlarmStopTask = null;
+            }
+            if (activeFindAlarmRingtone != null) {
+                try { activeFindAlarmRingtone.stop(); } catch (Throwable ignored) {}
+                activeFindAlarmRingtone = null;
+            }
+            if (prevAlarmVolume >= 0 && ctx != null) {
+                AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) am.setStreamVolume(AudioManager.STREAM_ALARM, prevAlarmVolume, 0);
+                prevAlarmVolume = -1;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @PluginMethod
+    public void setRemoteSecurityConfig(PluginCall call) {
+        String pol = call.getString("policeNumber", "").trim();
+        String passHash = call.getString("passwordHash", "").trim();
+        try {
+            SharedPreferences sp = getContext().getSharedPreferences("azimute_remote_sec", Context.MODE_PRIVATE);
+            sp.edit()
+                .putString("policeNumber", pol)
+                .putString("passwordHash", passHash)
+                .apply();
+        } catch (Throwable ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openInAppWebView(PluginCall call) {
+        final String rawUrl = call.getString("url", "").trim();
+        final String titleTxt = call.getString("title", "VISOR INTERNO AZIMUTE").trim();
+        if (!(rawUrl.startsWith("https://") || rawUrl.startsWith("http://"))) {
+            call.reject("URL invalida para visor interno");
+            return;
+        }
+        Activity act = getActivity();
+        if (act == null || act.isFinishing()) {
+            call.reject("Activity indisponivel");
+            return;
+        }
+        act.runOnUiThread(() -> {
+            try {
+                dismissInAppWebDialogLocked();
+                final Dialog dlg = new Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                LinearLayout root = new LinearLayout(act);
+                root.setOrientation(LinearLayout.VERTICAL);
+                root.setBackgroundColor(Color.parseColor("#0D0D0D"));
+
+                LinearLayout topBar = new LinearLayout(act);
+                topBar.setOrientation(LinearLayout.HORIZONTAL);
+                topBar.setGravity(Gravity.CENTER_VERTICAL);
+                topBar.setBackgroundColor(Color.parseColor("#161616"));
+                int padH = (int) (10 * act.getResources().getDisplayMetrics().density);
+                int padV = (int) (8 * act.getResources().getDisplayMetrics().density);
+                topBar.setPadding(padH, padV, padH, padV);
+
+                TextView titleView = new TextView(act);
+                titleView.setText(titleTxt.isEmpty() ? "VISOR TV AZIMUTE" : titleTxt);
+                titleView.setTextColor(Color.parseColor("#C5A869"));
+                titleView.setTextSize(13f);
+                titleView.setSingleLine(true);
+                LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                topBar.addView(titleView, tvLp);
+
+                Button backBtn = new Button(act);
+                backBtn.setText("VOLTAR");
+                backBtn.setTextColor(Color.parseColor("#F2F0EA"));
+                backBtn.setBackgroundColor(Color.parseColor("#242424"));
+                backBtn.setTextSize(11f);
+                topBar.addView(backBtn);
+
+                Button extBtn = new Button(act);
+                extBtn.setText("AUXILIAR");
+                extBtn.setTextColor(Color.parseColor("#C5A869"));
+                extBtn.setBackgroundColor(Color.parseColor("#1C1C1C"));
+                extBtn.setTextSize(11f);
+                topBar.addView(extBtn);
+
+                Button closeBtn = new Button(act);
+                closeBtn.setText("FECHAR");
+                closeBtn.setTextColor(Color.parseColor("#FCA5A5"));
+                closeBtn.setBackgroundColor(Color.parseColor("#2B1111"));
+                closeBtn.setTextSize(11f);
+                topBar.addView(closeBtn);
+
+                final WebView wv = new WebView(act);
+                WebSettings ws = wv.getSettings();
+                ws.setJavaScriptEnabled(true);
+                ws.setDomStorageEnabled(true);
+                ws.setDatabaseEnabled(true);
+                ws.setLoadWithOverviewMode(true);
+                ws.setUseWideViewPort(true);
+                ws.setSupportZoom(true);
+                ws.setBuiltInZoomControls(true);
+                ws.setDisplayZoomControls(false);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
+                }
+                CookieManager.getInstance().setAcceptCookie(true);
+                wv.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public void onReceivedTitle(WebView view, String title) {
+                        if (title != null && !title.trim().isEmpty()) {
+                            titleView.setText(title.trim());
+                        }
+                    }
+                });
+                wv.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                        Uri u = request != null ? request.getUrl() : null;
+                        String scheme = u != null && u.getScheme() != null ? u.getScheme().toLowerCase(Locale.US) : "";
+                        if ("http".equals(scheme) || "https".equals(scheme)) {
+                            return false;
+                        }
+                        return tryLaunchUri(u != null ? u.toString() : "", null);
+                    }
+                });
+
+                backBtn.setOnClickListener(v -> {
+                    if (wv.canGoBack()) wv.goBack();
+                    else dismissInAppWebDialogLocked();
+                });
+                extBtn.setOnClickListener(v -> {
+                    String cur = wv.getUrl() != null ? wv.getUrl() : rawUrl;
+                    tryLaunchUri(cur, null);
+                });
+                closeBtn.setOnClickListener(v -> dismissInAppWebDialogLocked());
+                dlg.setOnKeyListener((d, keyCode, event) -> {
+                    if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                        if (wv.canGoBack()) wv.goBack();
+                        else dismissInAppWebDialogLocked();
+                        return true;
+                    }
+                    return false;
+                });
+                dlg.setOnDismissListener(d -> {
+                    inAppWebDialog = null;
+                    inAppWebView = null;
+                });
+
+                root.addView(topBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                root.addView(wv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                dlg.setContentView(root);
+                inAppWebDialog = dlg;
+                inAppWebView = wv;
+                dlg.show();
+                wv.loadUrl(rawUrl);
+
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("url", rawUrl);
+                ret.put("mode", "in_app_webview");
+                call.resolve(ret);
+            } catch (Throwable err) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("error", err.getMessage() != null ? err.getMessage() : "webview_error");
+                call.resolve(ret);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void closeInAppWebView(PluginCall call) {
+        Activity act = getActivity();
+        if (act != null && !act.isFinishing()) {
+            act.runOnUiThread(this::dismissInAppWebDialogLocked);
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    private void dismissInAppWebDialogLocked() {
+        try {
+            if (inAppWebView != null) {
+                inAppWebView.stopLoading();
+                inAppWebView.destroy();
+                inAppWebView = null;
+            }
+            if (inAppWebDialog != null) {
+                if (inAppWebDialog.isShowing()) inAppWebDialog.dismiss();
+                inAppWebDialog = null;
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void dispatchService(PluginCall call, String action) {

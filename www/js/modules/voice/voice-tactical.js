@@ -704,7 +704,8 @@
         const u = new SpeechSynthesisUtterance(text);
         const v = selectPinnedNativePtVoice();
         if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-        const speechRate = Number(cfg && cfg.rate) || 1.02;
+        const cfgRate = Number(loadCloneConfig().rate) || 1.02;
+        const speechRate = Number(cfg && cfg.rate) || cfgRate;
         u.rate = speechRate;
         u.pitch = Number(cfg && cfg.pitch) || 0.84;
         let sawBoundary = false;
@@ -1931,19 +1932,31 @@
     }
   }
 
-  function loadTtsVoices() {
+  function loadTtsVoices(forcePopulate) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try { ttsVoices = window.speechSynthesis.getVoices() || []; } catch (_) { ttsVoices = []; }
     const sel = document.getElementById("azTtsVoiceSelect");
     if (!sel || !ttsVoices.length) return;
     let saved = "";
     try { saved = localStorage.getItem(TTS_STORAGE_KEY) || ""; } catch (_) {}
+    const configPane = document.getElementById("azNomadPane_config");
+    const isVisible = Boolean(forcePopulate) || (configPane && !configPane.classList.contains("hidden"));
     const sorted = ttsVoices.slice().sort(function (a, b) {
       const aPt = /pt/i.test(a.lang) ? 0 : 1;
       const bPt = /pt/i.test(b.lang) ? 0 : 1;
       return aPt - bPt || a.name.localeCompare(b.name);
     });
-    sel.innerHTML = sorted.map(function (v) {
+    if (!isVisible) {
+      const defVoice = sorted.find(function (v) { return v.voiceURI === saved; }) || sorted[0];
+      if (defVoice) {
+        sel.innerHTML = `<option value="${defVoice.voiceURI}" selected>${defVoice.name}</option>`;
+      }
+      return;
+    }
+    const curated = sorted.filter(function (v, idx) {
+      return /pt/i.test(v.lang) || v.voiceURI === saved || idx < 24;
+    });
+    sel.innerHTML = curated.map(function (v) {
       return `<option value="${v.voiceURI}" ${v.voiceURI === saved ? "selected" : ""}>${v.name}</option>`;
     }).join("");
   }
@@ -1962,7 +1975,8 @@
         jarvisController._resumeSecondarySoundsIfAllowed();
       }
     };
-    const capP = speakNativeCapacitorTts(clean, { rate: 1.02, pitch: 0.84 });
+    const cfgRate = Number(loadCloneConfig().rate) || 1.02;
+    const capP = speakNativeCapacitorTts(clean, { rate: cfgRate, pitch: 0.84 });
     if (capP) {
       const guard = setTimeout(done, Math.max(8000, clean.length * 120));
       Promise.resolve(capP).then(function () { clearTimeout(guard); done(); }, function () { clearTimeout(guard); done(); });
@@ -1973,7 +1987,7 @@
       const u = new SpeechSynthesisUtterance(clean);
       const v = selectPinnedNativePtVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "pt-BR"; }
-      u.rate = 1.02;
+      u.rate = cfgRate;
       u.pitch = 0.84;
       u.onend = done;
       u.onerror = done;
@@ -2295,9 +2309,26 @@
     const sel = document.getElementById("azTtsVoiceSelect");
     if (sel && !sel._azVoiceBound) {
       sel._azVoiceBound = true;
+      sel.addEventListener("pointerdown", function () { loadTtsVoices(true); });
+      sel.addEventListener("focus", function () { loadTtsVoices(true); });
       sel.addEventListener("change", function () {
         try { localStorage.setItem(TTS_STORAGE_KEY, this.value || ""); } catch (_) {}
         speakReceivedTacticalText("Voz configurada.");
+      });
+    }
+
+    const rateSel = document.getElementById("azNomadVoiceRateSelect");
+    if (rateSel && !rateSel._azRateBound) {
+      rateSel._azRateBound = true;
+      const curCfg = loadCloneConfig();
+      const curRate = String(Number(curCfg && curCfg.rate) || 1.02);
+      if (Array.from(rateSel.options).some(function (o) { return o.value === curRate; })) {
+        rateSel.value = curRate;
+      }
+      rateSel.addEventListener("change", function () {
+        const nextRate = Math.max(0.75, Math.min(1.6, parseFloat(this.value) || 1.02));
+        saveCloneConfig({ rate: nextRate });
+        speakReceivedTacticalText("Velocidade de voz ajustada.");
       });
     }
 
@@ -2306,7 +2337,8 @@
       if (testBtn && !testBtn._azVoiceBound) {
         testBtn._azVoiceBound = true;
         testBtn.addEventListener("click", function () {
-          speakDynamic("NEXO Voice calibrado. Pronto para instrucoes em rota.", { bypassMute: true });
+          const curRate = Number(loadCloneConfig().rate) || 1.02;
+          speakDynamic("NOMAD Voz calibrada. Pronto para instrucoes em rota.", { bypassMute: true, rate: curRate });
         });
       }
     });

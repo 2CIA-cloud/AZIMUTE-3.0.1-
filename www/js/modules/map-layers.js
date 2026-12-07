@@ -97,6 +97,7 @@
     penWidth: Math.max(2, Math.min(16, parseInt(localStorage.getItem("az_tac_pen_width_v1") || "4", 10) || 4)),
     activeDrawColor: localStorage.getItem("az_tac_draw_color_v1") || "",
     myShape: localStorage.getItem("az_tac_my_shape") || "triangulo",
+    myCrewRole: localStorage.getItem("az_tac_crew_role_v1") || "",
     mySubroomId: localStorage.getItem("az_tac_my_subroom_id") || "geral",
     mySubroomName: localStorage.getItem("az_tac_my_subroom_name") || "GERAL",
     commsScope: localStorage.getItem("az_tac_comms_scope") === "subroom" ? "subroom" : "all",
@@ -7686,6 +7687,7 @@
       coordSource: (tac.myPos && tac.myPos.coordSource) || "",
       colorId: tac.emergencyActive ? "vermelho" : tac.myColorId,
       shape: normalizeOperatorShape(tac.myShape),
+      crewRole: tac.myCrewRole || "",
       subroomId: tac.mySubroomId || "geral",
       subroomName: tac.mySubroomName || "GERAL",
       joinedAt: tac.roomJoinedAt || Date.now(),
@@ -7715,13 +7717,16 @@
     if (mates.length === 0) {
       const selfCol = tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId);
       const selfSvg = buildOperatorShapeSvg(tac.myShape, selfCol, 14, 0, { emergency: Boolean(tac.emergencyActive) });
+      const selfRoleTag = tac.myCrewRole ? ` [${escapeHtmlTac(tac.myCrewRole)}]` : "";
       list.innerHTML = isLocalOnlineInRoom()
-        ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${selfCol};"><span style="display:inline-flex;align-items:center;gap:5px;">${selfSvg}<span>${escapeHtmlTac(tac.myQra || "VOCÊ")} (VOCÊ)</span></span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : "FICHA"}</span></div>`
+        ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${selfCol};"><span style="display:inline-flex;align-items:center;gap:5px;"><span class="az-self-icon" title="Definir função (CMT, P1, P2, MOT)">${selfSvg}</span><span>${escapeHtmlTac(tac.myQra || "VOCÊ")} (VOCÊ)${selfRoleTag}</span></span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : (tac.myCrewRole || "FUNÇÃO")}</span></div>`
         : `<div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>`;
       const selfRow = list.querySelector("#azSelfRosterRow");
       if (selfRow) {
         selfRow.addEventListener("click", function () {
-          if (window.AzOperatorAccount && typeof window.AzOperatorAccount.openAccountModal === "function") {
+          if (typeof window.azOpenMyStatusModal === "function") {
+            window.azOpenMyStatusModal();
+          } else if (window.AzOperatorAccount && typeof window.AzOperatorAccount.openAccountModal === "function") {
             window.AzOperatorAccount.openAccountModal();
           }
         });
@@ -8277,6 +8282,7 @@
         colorId: incomingEmergency ? "vermelho" : baseColorId,
         _prevColorId: incomingEmergency ? baseColorId : undefined,
         shape: normalizeOperatorShape(pkt.shape || (prev && prev.shape) || "triangulo"),
+        crewRole: String(pkt.crewRole || (prev && prev.crewRole) || "").trim().slice(0, 20),
         subroomId: pkt.subroomId || (prev && prev.subroomId) || "geral",
         subroomName: pkt.subroomName || (prev && prev.subroomName) || "GERAL",
         joinedAt: typeof pkt.joinedAt === "number" ? pkt.joinedAt : (prev && prev.joinedAt ? prev.joinedAt : Date.now()),
@@ -8308,8 +8314,8 @@
         ts: Date.now(),
         markers: prev ? prev.markers : []
       };
-      if (window.AzOperatorAccount && typeof window.AzOperatorAccount.upsertRecurrentOperator === "function") {
-        window.AzOperatorAccount.upsertRecurrentOperator({
+      if (window.AzOperatorAccount) {
+        const opPayload = {
           uid: pkt.uid,
           indicativo: pkt.qra,
           unitBpmCia: tac.teammates[pkt.uid].unitBpmCia,
@@ -8322,7 +8328,12 @@
           lat: pkt.lat,
           lng: pkt.lng,
           ts: Date.now()
-        }, { skipSync: true });
+        };
+        if (tac.roomCode && typeof window.AzOperatorAccount.recordSharedShiftWithMate === "function") {
+          window.AzOperatorAccount.recordSharedShiftWithMate(opPayload);
+        } else if (typeof window.AzOperatorAccount.upsertRecurrentOperator === "function") {
+          window.AzOperatorAccount.upsertRecurrentOperator(opPayload, { skipSync: true });
+        }
       }
       if (window.AzSafety && typeof window.AzSafety.onTeammateTelemetryUpdated === "function") {
         window.AzSafety.onTeammateTelemetryUpdated(tac.teammates[pkt.uid], pkt);
@@ -8368,8 +8379,15 @@
     } else if (pkt.kind === "status_update") {
       if (tac.teammates[pkt.uid]) {
         tac.teammates[pkt.uid].status = pkt.status || "EM PATRULHA";
+        if (typeof pkt.crewRole === "string") tac.teammates[pkt.uid].crewRole = pkt.crewRole.trim().slice(0, 20);
         tac.maps.forEach(function (m) { renderMateOnMap(tac.teammates[pkt.uid], m); });
         renderMateInspectorContent();
+        if (window.AzTeamPanel && typeof window.AzTeamPanel.renderSummary === "function") window.AzTeamPanel.renderSummary();
+        if (typeof syncWaGroupHeaderAndMembers === "function") syncWaGroupHeaderAndMembers();
+      }
+    } else if (pkt.kind === "shape_names_sync") {
+      if (window.AzTeamPanel && typeof window.AzTeamPanel.handleShapeNamesSync === "function") {
+        window.AzTeamPanel.handleShapeNamesSync(pkt);
       }
     } else if (pkt.kind === "trail_sync" && Array.isArray(pkt.coords)) {
       tac.mateTrails[pkt.uid] = {
@@ -8498,7 +8516,12 @@
           delete tac.rtcPeers[pkt.uid];
         }
         if (tac.audioBlockedUids) tac.audioBlockedUids.add(pkt.uid);
-        showToast(`${pkt.qra || "OPERADOR"} removeu você do canal de áudio.`, 4000, true);
+        if (pkt.roomKick) {
+          leaveRoomNow(true);
+          showToast(`${pkt.qra || "OPERADOR"} removeu você da sala.`, 4500, true);
+        } else {
+          showToast(`${pkt.qra || "OPERADOR"} removeu você do canal de áudio.`, 4000, true);
+        }
       } else {
         if (tac.audioBlockedUids) tac.audioBlockedUids.delete(pkt.uid);
         showToast(`${pkt.qra || "OPERADOR"} liberou seu canal de áudio.`);
@@ -9042,6 +9065,7 @@
       broadcastPacket({ kind: "run" });
     }
     tac.prevPos = { lat: lat, lng: lng, ts: now };
+    trackShiftGpsFix(lat, lng, speedKmh, pos.coords.accuracy);
     tac.myPos = {
       lat: lat,
       lng: lng,
@@ -10485,7 +10509,21 @@
     showToast("Texto removido.");
   });
 
-  // Meu Status Operacional (Ao clicar no meu ícone)
+  // Meu Status Operacional & Funcao na Guarnicao (Ao clicar no proprio icone)
+  function applyCrewRole(roleText) {
+    const clean = String(roleText || "").trim().toUpperCase().slice(0, 20);
+    tac.myCrewRole = clean;
+    try { localStorage.setItem("az_tac_crew_role_v1", clean); } catch (_) {}
+    if (tac.roomCode) {
+      broadcastPacket({ kind: "status_update", status: getEffectiveMyStatus(), crewRole: clean });
+      if (tac.myPos) broadcastPacket(buildPositionPacket());
+    }
+    renderOnlineMembersList();
+    if (window.AzTeamPanel && typeof window.AzTeamPanel.renderSummary === "function") window.AzTeamPanel.renderSummary();
+    if (typeof window._azSyncWaGroupHeaderAndMembers === "function") window._azSyncWaGroupHeaderAndMembers();
+    showToast(clean ? `Função na guarnição: ${clean}` : "Função na guarnição limpa.");
+  }
+
   function applySelfStatus(stText) {
     const clean = (stText || "EM PATRULHA").trim().toUpperCase();
     tac.myManualStatus = clean;
@@ -10494,18 +10532,25 @@
     if (typeof window.azUpdateSelfStatusBadge === "function") {
       window.azUpdateSelfStatusBadge(eff, tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
-    if (tac.roomCode) broadcastPacket({ kind: "status_update", status: eff });
+    if (tac.roomCode) broadcastPacket({ kind: "status_update", status: eff, crewRole: tac.myCrewRole || "" });
     showToast(`Seu status: ${eff}`);
   }
   window.azOpenMyStatusModal = function () {
     const cur = getEffectiveMyStatus();
+    const roleNow = tac.myCrewRole || "";
     const note = document.getElementById("azMyStatusCurrentNote");
     if (note) {
       const inCasa = tac.myPos && isLatLngInGrgHome(tac.myPos.lat, tac.myPos.lng);
-      note.textContent = inCasa
+      const rPart = roleNow ? ` • Função: ${roleNow}` : "";
+      note.textContent = (inCasa
         ? `Atual: ${cur} (Quadrante CASA ${tac.grgHomeCode})`
-        : `Atual: ${cur}`;
+        : `Atual: ${cur}`) + rPart;
     }
+    document.querySelectorAll("#azMyCrewRoleChips [data-crew-role]").forEach(function (b) {
+      b.classList.toggle("is-active", b.getAttribute("data-crew-role") === roleNow);
+    });
+    const roleInp = document.getElementById("azMyCrewRoleInput");
+    if (roleInp) roleInp.value = roleNow;
     document.querySelectorAll("#azMyStatusChips [data-self-status]").forEach(function (b) {
       b.classList.toggle("is-active", b.getAttribute("data-self-status") === tac.myManualStatus);
     });
@@ -10514,6 +10559,19 @@
     document.getElementById("azMyStatusModal").classList.add("is-open");
   };
   onClick("azCloseMyStatusBtn", function () { document.getElementById("azMyStatusModal").classList.remove("is-open"); });
+  document.querySelectorAll("#azMyCrewRoleChips [data-crew-role]").forEach(function (b) {
+    if (b._azRoleBound) return;
+    b._azRoleBound = true;
+    b.addEventListener("click", function () {
+      applyCrewRole(b.getAttribute("data-crew-role"));
+      document.getElementById("azMyStatusModal").classList.remove("is-open");
+    });
+  });
+  onClick("azSaveCrewRoleBtn", function () {
+    const v = (document.getElementById("azMyCrewRoleInput")?.value || "").trim();
+    applyCrewRole(v);
+    document.getElementById("azMyStatusModal").classList.remove("is-open");
+  });
   document.querySelectorAll("#azMyStatusChips [data-self-status]").forEach(function (b) {
     b.addEventListener("click", function () {
       applySelfStatus(b.getAttribute("data-self-status"));
@@ -11068,8 +11126,191 @@
     if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
     syncSinglePttMode();
     closeDock();
-    showToast("Desconectado da sala de equipe. Seus dados locais foram preservados.");
+    finalizeSessionQuantitativeReport({ roomCode: oldRoom, saveHistory: true, showModal: true });
+    showToast("Desconectado da sala. Relatorio quantitativo salvo.");
   });
+
+  // ==================== RASTREIO QUANTITATIVO DE DESLOCAMENTO NA SESSAO ====================
+  const SHIFT_HISTORY_KEY = "az_shift_reports_history_v1";
+  const shiftStats = {
+    startedAt: Date.now(),
+    distanceKm: 0,
+    lastLat: null,
+    lastLng: null,
+    lastTs: 0,
+    pointsCount: 0,
+    qths: []
+  };
+
+  function captureCurrentQthSnapshot() {
+    try {
+      const stEl = document.getElementById("azHudStreetLine") || document.getElementById("statusBarQthText");
+      const txt = String(stEl && stEl.textContent || "").trim();
+      if (txt && txt !== "--" && !/localizando|aguardando/i.test(txt)) {
+        if (shiftStats.qths[shiftStats.qths.length - 1] !== txt && !shiftStats.qths.includes(txt)) {
+          shiftStats.qths.push(txt);
+          if (shiftStats.qths.length > 60) shiftStats.qths.shift();
+        }
+      }
+    } catch (_) {}
+  }
+
+  function trackShiftGpsFix(lat, lng, speedKmh, accuracy) {
+    if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const acc = typeof accuracy === "number" ? accuracy : 20;
+    if (acc > 90) return;
+    if (!shiftStats.startedAt) shiftStats.startedAt = Date.now();
+    shiftStats.pointsCount++;
+    if (shiftStats.lastLat !== null && shiftStats.lastLng !== null) {
+      const distM = calcDistAndBearing(shiftStats.lastLat, shiftStats.lastLng, lat, lng).dist;
+      const dtSec = Math.max(1, (Date.now() - shiftStats.lastTs) / 1000);
+      const instKmh = (distM / dtSec) * 3.6;
+      if (distM >= 8 && distM <= 2500 && instKmh <= 220) {
+        shiftStats.distanceKm += distM / 1000;
+        shiftStats.lastLat = lat;
+        shiftStats.lastLng = lng;
+        shiftStats.lastTs = Date.now();
+      }
+    } else {
+      shiftStats.lastLat = lat;
+      shiftStats.lastLng = lng;
+      shiftStats.lastTs = Date.now();
+    }
+    captureCurrentQthSnapshot();
+  }
+
+  function getShiftHistory() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SHIFT_HISTORY_KEY) || "[]");
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function formatShiftDuration(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const remS = s % 60;
+    if (h > 0) return h + "h " + m + "min";
+    if (m > 0) return m + "min " + remS + "s";
+    return remS + "s";
+  }
+
+  function finalizeSessionQuantitativeReport(opts) {
+    const o = opts || {};
+    captureCurrentQthSnapshot();
+    const endedAt = Date.now();
+    const startedAt = Number(o.startedAt || tac.roomJoinedAt || shiftStats.startedAt || endedAt);
+    const durationSec = Math.max(1, Math.round((endedAt - startedAt) / 1000));
+    const durationHours = durationSec / 3600;
+    const totalKm = Number((typeof o.distanceKm === "number" ? o.distanceKm : shiftStats.distanceKm).toFixed(2));
+    const avgSpeedKmh = durationHours > 0 ? Number((totalKm / durationHours).toFixed(1)) : 0;
+    const report = {
+      id: "shift_" + endedAt,
+      roomCode: String(o.roomCode || tac.roomCode || "TURNO_LOCAL"),
+      startedAt: startedAt,
+      endedAt: endedAt,
+      durationSec: durationSec,
+      durationText: formatShiftDuration(durationSec),
+      totalKm: totalKm,
+      avgSpeedKmh: avgSpeedKmh,
+      pointsCount: shiftStats.pointsCount,
+      pinsCount: Array.isArray(tac.pins) ? tac.pins.length : 0,
+      qthCount: shiftStats.qths.length,
+      qthsVisited: shiftStats.qths.slice()
+    };
+
+    if (o.saveHistory !== false) {
+      try {
+        const hist = getShiftHistory();
+        hist.unshift(report);
+        if (hist.length > 30) hist.length = 30;
+        localStorage.setItem(SHIFT_HISTORY_KEY, JSON.stringify(hist));
+      } catch (_) {}
+      try {
+        if (window.AzIdb && typeof window.AzIdb.put === "function") {
+          window.AzIdb.put("sim_logs", { id: report.id, kind: "shift_report", data: report }).catch(function () {});
+        }
+      } catch (_) {}
+    }
+
+    if (o.showModal !== false && typeof document !== "undefined") {
+      const dlg = document.getElementById("azShiftReportModal");
+      const grid = document.getElementById("azShiftReportMetricsGrid");
+      const qBox = document.getElementById("azShiftReportQthsBox");
+      const copyBtn = document.getElementById("azShiftReportCopyBtn");
+      if (dlg && grid && qBox) {
+        grid.innerHTML =
+          `<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">DISTANCIA TOTAL</div><strong style="font-size:15px;color:#C5A869;">${report.totalKm.toFixed(2)} km</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">DURACAO DO TURNO</div><strong style="font-size:15px;color:#FFFFFF;">${report.durationText}</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">VELOCIDADE MEDIA</div><strong style="font-size:15px;color:#4ADE80;">${report.avgSpeedKmh.toFixed(1)} km/h</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">QTHs / PONTOS</div><strong style="font-size:15px;color:#FFFFFF;">${report.qthCount} QTHs • ${report.pointsCount} pts</strong></div>`;
+        qBox.innerHTML = `<div style="font-weight:900;color:#C5A869;margin-bottom:4px;">QTHs REGISTRADOS (${report.qthCount})</div>` +
+          (report.qthsVisited.length ? report.qthsVisited.map(function (q, idx) {
+            return `<div>${idx + 1}. ${escapeHtmlTac(q)}</div>`;
+          }).join("") : `<div>Nenhum logradouro diferente registrado durante este turno.</div>`);
+        if (copyBtn && !copyBtn._azBound) {
+          copyBtn._azBound = true;
+          copyBtn.addEventListener("click", function () {
+            const latest = getShiftHistory()[0] || report;
+            const summary = `RELATORIO TURNO AZIMUTE (${latest.roomCode})\nDistancia: ${latest.totalKm} km | Duracao: ${latest.durationText} | Vel. Media: ${latest.avgSpeedKmh} km/h\nQTHs (${latest.qthCount}): ${latest.qthsVisited.join(" -> ") || "--"}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(summary).catch(function () {});
+            showToast("Relatorio do turno copiado.");
+          });
+        }
+        try {
+          if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+          else dlg.setAttribute("open", "open");
+        } catch (_) { dlg.setAttribute("open", "open"); }
+      }
+    }
+
+    if (o.resetAfter !== false) {
+      shiftStats.startedAt = Date.now();
+      shiftStats.distanceKm = 0;
+      shiftStats.lastLat = null;
+      shiftStats.lastLng = null;
+      shiftStats.pointsCount = 0;
+      shiftStats.qths = [];
+    }
+    return report;
+  }
+
+  function leaveRoomNow(silent) {
+    if (tac.isRecordingPtt) stopSelectedPtt();
+    closeAllRtcPeers();
+    if (!silent && tac.roomCode) broadcastPacket({ kind: "leave" });
+    if (tac.ws) { try { tac.ws._manualClose = true; tac.ws.close(); } catch (_) {} tac.ws = null; }
+    Object.keys(tac.teammates || {}).forEach(function (uid) {
+      const mate = tac.teammates[uid];
+      if (mate && Array.isArray(mate.markers)) {
+        mate.markers.forEach(function (it) { try { it.marker.remove(); } catch (_) {} });
+      }
+      delete tac.teammates[uid];
+    });
+    const oldRoom = tac.roomCode;
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) setBloodhoundTarget(null);
+    tac.roomCode = "";
+    tac.roomPassHash = "";
+    tac.roomJoined = false;
+    tac.roomJoinedAt = 0;
+    if (oldRoom) clearRoomMetaEntry(oldRoom);
+    try { localStorage.removeItem("az_tac_room"); localStorage.removeItem("az_tac_room_passhash"); } catch (_) {}
+    const rmInp = document.getElementById("azRoomCodeInput");
+    if (rmInp) rmInp.value = "";
+    const stNet = document.getElementById("azLiveNetStatus");
+    if (stNet) { stNet.textContent = "DESCONECTADO DA SALA"; stNet.style.color = "#EF4444"; }
+    const teamModal = document.getElementById("azTeamCommsModal");
+    if (teamModal) teamModal.classList.remove("is-open");
+    const waModal = document.getElementById("azWhatsappGroupModal");
+    if (waModal) waModal.style.display = "none";
+    renderOnlineMembersList();
+    if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+    syncSinglePttMode();
+    return true;
+  }
 
   // ================= ROLAGEM DISCRETA NA GEOLOCALIZAÇÃO (DESCER / SUBIR) =================
   let azGeoScrolledDown = false;
@@ -11329,6 +11570,11 @@
     TERRAIN_TRACE_META: TERRAIN_TRACE_META,
     connectLiveRoom: connectLiveRoom,
     verifyAndJoinRoom: verifyAndJoinRoom,
+    leaveRoom: leaveRoomNow,
+    applyCrewRole: applyCrewRole,
+    getShiftStats: function () { return Object.assign({}, shiftStats, { qths: shiftStats.qths.slice() }); },
+    getShiftHistory: getShiftHistory,
+    finalizeSessionQuantitativeReport: finalizeSessionQuantitativeReport,
     decodeMqttIncomingFrames: decodeMqttIncomingFrames,
     computeRoomPassHashSync: computeRoomPassHashSync,
     clearRoomMetaEntry: clearRoomMetaEntry,

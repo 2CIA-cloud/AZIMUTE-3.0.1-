@@ -8,6 +8,13 @@
   "use strict";
 
   const COPILOT_PREF_KEY = "az_nexo_copilot_float_v1";
+  const FREEDOM_KEY = "az_nomad_freedom_level_v1";
+  const FREEDOM_LABELS = {
+    viagens: "Somente em Viagens",
+    turno: "Durante o Turno",
+    sob_demanda: "Sob Demanda / Silencioso",
+    proativo: "Proativo"
+  };
   const HIST_CHAT_KEY = "az_nexo_chat_log_v1";
   const SAVED_NOTES_KEY = "az_nexo_saved_notes_v1";
   const MAX_LOG = 20;
@@ -76,7 +83,7 @@
 
   function stripWakePrefixNorm(qNorm) {
     return String(qNorm || "")
-      .replace(/^(?:(?:ok|ei|oi|alo)\s+)?(?:nexo|azimute|azmu|copiloto)\s+(?=.+)/i, "")
+      .replace(/^(?:(?:ok|ei|oi|alo)\s+)?(?:nomad|nexo|visao|azimute|azmu|copiloto)\s+(?=.+)/i, "")
       .trim();
   }
 
@@ -123,10 +130,10 @@
     const scopeInfo = (global.AzNexo && typeof global.AzNexo.buildLocalScopeCapabilities === "function")
       ? global.AzNexo.buildLocalScopeCapabilities()
       : {
-          title: "Escopo NEXO / AZIMUTE",
+          title: "Escopo NOMAD / AZIMUTE",
           summary: (global.AzCatalog && typeof global.AzCatalog.getSystemCapabilitiesSummary === "function")
             ? global.AzCatalog.getSystemCapabilitiesSummary()
-            : "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e Tela."
+            : "NOMAD opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Calendario Dinamico de Escalas e Jogos, Unidades e Estadios, Protocolos APH M.A.R.C.H., Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e API."
         };
     const reply = dedupeReplyText(scopeInfo.summary);
     return {
@@ -134,8 +141,8 @@
       ts: Date.now(),
       query: q,
       intent: "system_scope",
-      title: scopeInfo.title || "Escopo NEXO / AZIMUTE",
-      providerLabel: "NEXO Local",
+      title: scopeInfo.title || "Escopo NOMAD / AZIMUTE",
+      providerLabel: "NOMAD Local",
       replyText: reply,
       confirmed: ["Resposta local em 0ms sobre capacidades reais do AZIMUTE (sem telemetria GPS)."],
       inferred: [],
@@ -2123,28 +2130,99 @@
     }
   }
 
+  function getFreedomLevel() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(FREEDOM_KEY);
+      if (raw && Object.prototype.hasOwnProperty.call(FREEDOM_LABELS, raw)) return raw;
+    } catch (_) {}
+    return "turno";
+  }
+
+  function setFreedomLevel(level) {
+    const clean = Object.prototype.hasOwnProperty.call(FREEDOM_LABELS, level) ? level : "turno";
+    try {
+      if (global.localStorage) global.localStorage.setItem(FREEDOM_KEY, clean);
+    } catch (_) {}
+    syncFreedomUi();
+    return clean;
+  }
+
+  function shouldSpeakProactively(contextKind) {
+    const lvl = getFreedomLevel();
+    if (lvl === "sob_demanda") return false;
+    if (lvl === "viagens") {
+      if (contextKind === "trip") return true;
+      return Boolean(global.AzDeslocamento && typeof global.AzDeslocamento.getActiveTrip === "function" && global.AzDeslocamento.getActiveTrip());
+    }
+    return true;
+  }
+
+  function syncFreedomUi() {
+    const doc = global.document;
+    if (!doc) return;
+    const cur = getFreedomLevel();
+    const badge = doc.getElementById("azNomadFreedomBadge");
+    if (badge) badge.textContent = FREEDOM_LABELS[cur] || "Durante o Turno";
+    doc.querySelectorAll("[data-nomad-freedom]").forEach(function (btn) {
+      const val = btn.getAttribute("data-nomad-freedom") || "";
+      const active = val === cur;
+      btn.classList.toggle("bg-[#C5A869]", active);
+      btn.classList.toggle("text-[#010101]", active);
+      btn.classList.toggle("border-[#C5A869]", active);
+      btn.classList.toggle("bg-[#161616]", !active);
+      btn.classList.toggle("text-gray-300", !active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function openNomadTab(tabName) {
+    const doc = global.document;
+    if (!doc) return "chat";
+    const valid = { chat: true, central: true, calendario: true, config: true };
+    const tab = valid[tabName] ? tabName : "chat";
+    Object.keys(valid).forEach(function (k) {
+      const pane = doc.getElementById("azNomadPane_" + k);
+      if (pane) pane.classList.toggle("hidden", k !== tab);
+    });
+    doc.querySelectorAll("[data-nomad-tab]").forEach(function (btn) {
+      const active = btn.getAttribute("data-nomad-tab") === tab;
+      btn.classList.toggle("bg-[#C5A869]", active);
+      btn.classList.toggle("text-[#010101]", active);
+      btn.classList.toggle("border-[#C5A869]", active);
+      btn.classList.toggle("bg-[#0D0D0D]", !active);
+      btn.classList.toggle("text-gray-200", !active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (tab === "calendario" && global.AzNomadCalendar && typeof global.AzNomadCalendar.renderInto === "function") {
+      global.AzNomadCalendar.renderInto("azNomadCalendarMount");
+    }
+    if (tab === "config") {
+      bindAiConfigUi();
+      syncAiConfigInputs();
+      syncFreedomUi();
+      if (global.AzVoiceTactical && typeof global.AzVoiceTactical.bindUi === "function") {
+        global.AzVoiceTactical.bindUi();
+      }
+    }
+    return tab;
+  }
+
   let _returnToNexoFromConfig = false;
 
   async function toggleAiConfigPanel(forceOpen) {
     const doc = global.document;
     if (!doc) return;
-    let panel = doc.getElementById("nexoAiConfigPanel");
-    if (!panel && forceOpen !== false && typeof global.azimuteLoadViewModule === "function") {
-      try { await global.azimuteLoadViewModule("configuracoes"); } catch (_) {}
-      panel = doc.getElementById("nexoAiConfigPanel");
-    }
+    const panel = doc.getElementById("nexoAiConfigPanel");
     if (!panel) return;
-    const hasPerfilBlock = Boolean(doc.getElementById("boxAjustesSec-conta_medica"));
     const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : true;
     const nexoViewEl = doc.getElementById("view-nexo");
     if (shouldOpen) {
       _returnToNexoFromConfig = Boolean(nexoViewEl && !nexoViewEl.classList.contains("hidden"));
-      if (typeof global.showView === "function") global.showView("configuracoes");
-      if (hasPerfilBlock && typeof global.toggleAjustesSectionBox === "function") {
-        global.toggleAjustesSectionBox("conta_medica", true);
-      }
+      if (typeof global.showView === "function") global.showView("nexo");
+      openNomadTab("config");
       bindAiConfigUi();
       syncAiConfigInputs();
+      syncFreedomUi();
       if (typeof panel.scrollIntoView === "function") {
         try { panel.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
       }
@@ -2152,9 +2230,12 @@
       if (focusEl && typeof focusEl.focus === "function") {
         try { focusEl.focus({ preventScroll: true }); } catch (_) {}
       }
-    } else if (_returnToNexoFromConfig && typeof global.showView === "function") {
+    } else {
+      openNomadTab("chat");
+      if (!_returnToNexoFromConfig && typeof global.showView === "function" && lastNonNexoView && lastNonNexoView !== "nexo") {
+        global.showView(lastNonNexoView);
+      }
       _returnToNexoFromConfig = false;
-      global.showView("nexo");
     }
   }
 
@@ -2357,7 +2438,7 @@
     ttlWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;";
     const ttl = doc.createElement("span");
     ttl.style.cssText = "font-size:11px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
-    ttl.textContent = entry.pendingReply ? "NEXO • Processando..." : (entry.providerLabel || entry.title || "NEXO");
+    ttl.textContent = entry.pendingReply ? "NOMAD • Processando..." : (entry.providerLabel || entry.title || "NOMAD");
     const voiceStateChip = doc.createElement("span");
     voiceStateChip.id = "azNexoHudVoiceState";
     voiceStateChip.style.cssText = "font-size:9.5px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #3A362C;border-radius:6px;padding:2px 6px;";
@@ -2404,7 +2485,7 @@
     const chatBtn = doc.createElement("button");
     chatBtn.type = "button";
     chatBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:10.5px;font-weight:800;text-transform:uppercase;cursor:pointer;";
-    chatBtn.textContent = "Chat NEXO";
+    chatBtn.textContent = "Chat NOMAD";
     chatBtn.addEventListener("click", function () {
       closeHeadlessHudCard();
       if (typeof global.showView === "function") global.showView("nexo");
@@ -2413,7 +2494,7 @@
 
     const closeBtn = doc.createElement("button");
     closeBtn.type = "button";
-    closeBtn.setAttribute("aria-label", "Fechar NEXO HUD");
+    closeBtn.setAttribute("aria-label", "Fechar NOMAD HUD");
     closeBtn.style.cssText = "min-height:44px;min-width:44px;border-radius:8px;background:#1C0C0C;border:1px solid rgba(239,68,68,0.55);color:#FCA5A5;font-size:13px;font-weight:900;cursor:pointer;";
     closeBtn.textContent = "X";
     closeBtn.addEventListener("click", closeHeadlessHudCard);
@@ -2522,7 +2603,7 @@
       ts: Date.now(),
       query: cleanTxt || "(Audio enviado)",
       intent: "pending",
-      title: "NEXO",
+      title: "NOMAD",
       providerLabel: "Processando...",
       replyText: "Processando...",
       pendingReply: true,
@@ -2560,7 +2641,8 @@
         ? vcfg.autoReplyNexo !== false
         : (!(global.localStorage && global.localStorage.getItem("az_nexo_voice_auto_reply_v1") === "0"));
       const vtMuted = vt && typeof vt.isMuted === "function" ? vt.isMuted() : false;
-      autoVoice = !isTransient && !vtMuted && Boolean(vt) && (Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver)));
+      const freedomAllows = Boolean(params.forceSpeak) || shouldSpeakProactively(res && res.intent === "deslocamento" ? "trip" : "shift");
+      autoVoice = !isTransient && !vtMuted && freedomAllows && Boolean(vt) && (Boolean(params.forceSpeak) || (autoEnabled && !(global.navigator && global.navigator.webdriver)));
       sp = formatReplySpeechText(res);
       if (autoVoice && sp && typeof vt.speakDynamic === "function") {
         res._streamingText = "Sintetizando audio...";
@@ -2757,15 +2839,15 @@
           renderHeadlessHudCard(canSpeechRec ? {
             id: "nx_hud_listening",
             query: "",
-            providerLabel: "NEXO Escuta Rapida",
+            providerLabel: "NOMAD Escuta Rapida",
             pendingReply: true,
-            replyText: "Ouvindo comando... Fale ou toque em Chat NEXO.",
+            replyText: "Ouvindo comando... Fale ou toque em Chat NOMAD.",
             actions: []
           } : (latestHudEntry || {
             id: "nx_hud_ready",
             query: "",
-            providerLabel: "NEXO Comando Rapido",
-            replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
+            providerLabel: "NOMAD Comando Rapido",
+            replyText: "Segure o botao NOMAD para falar sem sair desta tela ou toque em Chat NOMAD.",
             actions: []
           }));
         }
@@ -2783,8 +2865,8 @@
                   renderHeadlessHudCard({
                     id: "nx_hud_ready",
                     query: "",
-                    providerLabel: "NEXO Comando Rapido",
-                    replyText: "Segure o botao NEXO para falar sem sair desta tela ou toque em Chat NEXO.",
+                    providerLabel: "NOMAD Comando Rapido",
+                    replyText: "Segure o botao NOMAD para falar sem sair desta tela ou toque em Chat NOMAD.",
                     actions: []
                   });
                 }
@@ -2983,7 +3065,7 @@
           }
           if (typeof global.showToast === "function") global.showToast("Chave salva localmente.");
           if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
-            global.AzVoiceTactical.speakDynamic("Chave salva. Voz tatica do NEXO pronta.", { bypassMute: true }).catch(function () {});
+            global.AzVoiceTactical.speakDynamic("Chave salva. Voz tatica do NOMAD pronta.", { bypassMute: true }).catch(function () {});
           }
         } finally {
           saveAiBtn.disabled = false;
@@ -2991,6 +3073,18 @@
         }
       });
     }
+    doc.querySelectorAll("[data-nomad-freedom]").forEach(function (fBtn) {
+      if (fBtn._azFreedomBound) return;
+      fBtn._azFreedomBound = true;
+      fBtn.addEventListener("click", function () {
+        const val = fBtn.getAttribute("data-nomad-freedom") || "turno";
+        setFreedomLevel(val);
+        if (typeof global.showToast === "function") {
+          global.showToast("Liberdade de interacao NOMAD: " + (FREEDOM_LABELS[val] || val));
+        }
+      });
+    });
+    syncFreedomUi();
     syncAiConfigInputs();
     syncBrainStatusBadge();
   }
@@ -3097,8 +3191,8 @@
       } else if (global.AzVoiceTactical && typeof global.AzVoiceTactical.startListening === "function") {
         renderHeadlessHudCard({
           id: "nx_wake_listen",
-          query: det.wakeWord || "NEXO",
-          providerLabel: "NEXO Escuta",
+          query: det.wakeWord || "NOMAD",
+          providerLabel: "NOMAD Escuta",
           replyText: "Ouvindo comando...",
           pendingReply: true,
           actions: []
@@ -3143,6 +3237,11 @@
     isCopilotEnabled,
     setCopilotEnabled,
     syncCopilotWidgetUi,
+    openNomadTab,
+    getFreedomLevel,
+    setFreedomLevel,
+    shouldSpeakProactively,
+    syncFreedomUi,
     toggleAiConfigPanel,
     bindAiConfigUi,
     syncAiConfigInputs,
@@ -3162,6 +3261,7 @@
   };
 
   global.AzNexoOrchestrator = api;
+  global.AzNomad = api;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   }

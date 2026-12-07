@@ -262,7 +262,8 @@ try {
   await new Promise(r => setTimeout(r, 400));
   const domDiag = await evalJs(`({
     total: document.querySelectorAll('*').length,
-    htmlNonSvg: document.querySelectorAll('*:not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline):not(g)').length
+    htmlNonSvg: document.querySelectorAll('*:not(svg):not(path):not(circle):not(rect):not(line):not(polygon):not(polyline):not(g)').length,
+    heavy: Array.from(document.querySelectorAll('[id]')).map(e => ({ id: e.id, n: e.querySelectorAll('*').length })).sort((a,b) => b.n - a.n).slice(0, 12)
   })`);
   const initialDomCount = domDiag.total;
   assert(initialDomCount < 3500, 'Initial DOM element budget exceeded (< 3500): ' + JSON.stringify(domDiag));
@@ -321,9 +322,10 @@ try {
     document.getElementById('azAuthRegPhone').value = '(31) 99888-7777';
     document.getElementById('azAuthRegIce').value = '(31) 97777-6666';
     document.getElementById('azAuthRegPass').value = 'test123';
+    if (document.getElementById('azAuthRegDeviceRole')) document.getElementById('azAuthRegDeviceRole').value = 'colete';
+    if (document.getElementById('azAuthRegRecoveryPin')) document.getElementById('azAuthRegRecoveryPin').value = '4455';
     document.getElementById('azAuthRegBlood').value = 'AB+';
     document.getElementById('azAuthRegAllergies').value = 'Sulfa';
-    document.getElementById('azAuthRegMedCond').value = 'Nenhuma';
     document.getElementById('azAuthRegBtn')?.click();
     let pendCardVisible = false;
     for (let _i = 0; _i < 60; _i++) {
@@ -876,7 +878,8 @@ try {
     window.toggleRpasSim3dBox?.(false);
 
     const shakeBoxExists = Boolean(document.getElementById('boxAjustesSec-nav_emergencia'))
-      && ['nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].every(k => Boolean(document.getElementById('boxAjustesSec-' + k)))
+      && ['nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'seguranca_aparelho'].every(k => Boolean(document.getElementById('boxAjustesSec-' + k)))
+      && !document.getElementById('boxAjustesSec-sistema_drones')
       && document.querySelectorAll('#azTestTtsVoiceBtn').length === 1
       && (document.getElementById('azShakeModeSelect')?.value === 'hospital');
     window.AzTac.tac.roomCode = 'SALA-PTT';
@@ -915,7 +918,7 @@ try {
     const visibleFooterIds = Array.from(document.querySelectorAll('#mobileBottomNavGrid > button'))
       .filter(el => !el.classList.contains('hidden'))
       .map(el => el.id);
-    const expectedFooterOrder = ['bnav-home', 'bnav-gps', 'bnav-regioes', 'bnav-saude', 'bnav-configuracoes'];
+    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-nexo', 'bnav-atalhos', 'bnav-saude', 'bnav-configuracoes'];
     const footerNexoSlotOk = Boolean(
       bnavGpsBtn && !bnavGpsBtn.classList.contains('hidden') &&
       bnavRegBtn && !bnavRegBtn.classList.contains('hidden') &&
@@ -958,7 +961,7 @@ try {
     }
     const stayedOnHomeAfterOrbTap = !document.getElementById('view-home')?.classList.contains('hidden');
     const headlessHudPopupOpenOk = document.getElementById('azNexoHudPopup')?.style.display === 'block';
-    const chatNexoHudBtn = Array.from(document.querySelectorAll('#azNexoHudPopup button')).find(b => /Chat NEXO/i.test(b.textContent || ''));
+    const chatNexoHudBtn = Array.from(document.querySelectorAll('#azNexoHudPopup button')).find(b => /Chat N(EXO|OMAD)|Abrir NOMAD/i.test(b.textContent || ''));
     if (chatNexoHudBtn) chatNexoHudBtn.click();
     else window.showView('nexo');
     const nexoTabVisibleOk = stayedOnHomeAfterOrbTap && headlessHudPopupOpenOk && !document.getElementById('view-nexo')?.classList.contains('hidden');
@@ -1043,14 +1046,14 @@ try {
     }
     if (window.AzNexoCentral && _prevFetchLiveWeb) window.AzNexoCentral.fetchLiveWebSearch = _prevFetchLiveWeb;
     const feedBtnsSnapshot = Array.from(document.querySelectorAll('#nexoCentralChatFeed button')).map(b => (b.textContent || '').trim());
-    const aiPanelClosedBeforeBtn = window.azimuteCurrentViewId === 'nexo';
+    const aiPanelClosedBeforeBtn = window.azimuteCurrentViewId === 'nexo' && document.getElementById('azNomadPane_config')?.classList.contains('hidden') === true;
     if (connectAiBubbleBtn) connectAiBubbleBtn.click();
     let aiPanelOpenAfterBtn = false;
     for (let i = 0; i < 15; i++) {
       await new Promise(r => setTimeout(r, 40));
       if (
-        window.azimuteCurrentViewId === 'configuracoes' &&
-        document.getElementById('boxAjustesSec-conta_medica')?.classList.contains('hidden') === false &&
+        window.azimuteCurrentViewId === 'nexo' &&
+        document.getElementById('azNomadPane_config')?.classList.contains('hidden') === false &&
         document.getElementById('nexoAiConfigPanel')
       ) {
         aiPanelOpenAfterBtn = true;
@@ -1063,13 +1066,13 @@ try {
       aiPanelClosedBeforeBtn &&
       aiPanelOpenAfterBtn
     );
-    window.showView('nexo');
+    window.AzNexoOrchestrator?.openNomadTab?.('chat');
     window.AzNexoOrchestrator?.clearConversationLog();
 
     document.getElementById('nexoOpenAiSettingsBtn')?.click();
     await new Promise(r => setTimeout(r, 80));
-    const aiPanelOpenOk = window.azimuteCurrentViewId === 'configuracoes' &&
-      document.getElementById('boxAjustesSec-conta_medica')?.classList.contains('hidden') === false;
+    const aiPanelOpenOk = window.azimuteCurrentViewId === 'nexo' &&
+      document.getElementById('azNomadPane_config')?.classList.contains('hidden') === false;
     const visBtn = document.getElementById('azToggleKeysVisBtn');
     const singleKeyInpEl = document.getElementById('azAiSingleKeyInp');
     const singleKeyBg = singleKeyInpEl ? getComputedStyle(singleKeyInpEl).backgroundColor : '';
@@ -1095,8 +1098,6 @@ try {
       singleKeyGeminiDetected &&
       singleKeyOfflineResetOk
     );
-    window.toggleAjustesSectionBox?.('nexo_voz', true);
-    await new Promise(r => setTimeout(r, 50));
     await window.AzVoiceTactical?.saveVoiceSampleFile('data:audio/mpeg;base64,SUQzAw==', 'voz_tatica_21s.mp3');
     let saveBtnSpokeCount = 0;
     const origSpeakDynamic = window.AzVoiceTactical?.speakDynamic;
@@ -1118,8 +1119,7 @@ try {
     );
     await window.AzVoiceTactical?.clearVoiceProfile();
     window.AzVoiceTactical?.stop?.();
-    window.toggleAjustesSectionBox?.('nexo_voz', false);
-    window.toggleAjustesSectionBox?.('conta_medica', false);
+    window.AzNexoOrchestrator?.openNomadTab?.('chat');
     window.showView('nexo');
 
     const nexoVoiceUiDiag = {
@@ -2087,7 +2087,7 @@ try {
       getComputedStyle(document.getElementById('azGeoMap')).backgroundColor === 'rgb(13, 13, 13)'
     );
     window.toggleAjustesSectionBox('mapas_offline', false);
-    window.toggleAjustesSectionBox('sistema_drones', true);
+    window.toggleAjustesSectionBox('inicio_exibicao', true);
     await new Promise(r => setTimeout(r, 60));
     window.azApplyColeteProfile?.('economia_tatica', false);
     const coleteEcoOk = Boolean(
@@ -2097,14 +2097,16 @@ try {
     );
     window.azApplyColeteProfile?.('recobrimento_patrulha', false);
     const coleteRestoredOk = Boolean(
+      !document.getElementById('boxAjustesSec-sistema_drones') &&
       coleteEcoOk &&
       window.AzRuntime?.gps?.getGpsProfile?.() === 'balanced' &&
       window.AzTac?.isMqttRadioEnabled?.() === true &&
       window.AzShakeAction?.getConfig?.()?.enabled === true &&
       Boolean(document.getElementById('azDiagBatteryVal')?.textContent) &&
-      Boolean(document.getElementById('azDiagModulesVal')?.textContent)
+      Boolean(document.getElementById('azDiagModulesVal')?.textContent) &&
+      Boolean(document.getElementById('azCfgWebAppLink')?.getAttribute('href')?.includes('preeminent-taffy-437c0a.netlify.app'))
     );
-    window.toggleAjustesSectionBox('sistema_drones', false);
+    window.toggleAjustesSectionBox('inicio_exibicao', false);
 
     showView('home');
     await new Promise(r => setTimeout(r, 100));
@@ -2405,16 +2407,21 @@ try {
     const navRestoredAfterClose = getComputedStyle(document.getElementById('mobileBottomNav')).display !== 'none';
     window.AzExternalViewer?.setViewerStage?.(2, { persist: true });
 
-    await window.AzExternalViewer?.openUrl?.('https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624', { title: 'CONSULTAR IMEI' });
+    // Portal REDS / Externo sempre abre Visor Interno ("TV") primeiro (com botao opcional de janela auxiliar caso X-Frame-Options bloqueie)
+    const rBlockedTv = await window.AzExternalViewer?.openUrl?.('https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do', { title: 'REDS PMMG' });
     await new Promise(r => setTimeout(r, 80));
-    const redirectModal = document.getElementById('azRedirectNoticeModal');
+    const tvModalNow = document.getElementById('azInternalWebViewerModal');
     const redirectNoticeOk = Boolean(
       navRestoredAfterClose &&
-      redirectModal && redirectModal.style.display === 'flex' &&
-      (redirectModal.textContent || '').includes('Você será redirecionado') &&
-      (redirectModal.textContent || '').includes('Sempre redirecionar') &&
-      document.getElementById('azInternalWebViewerModal')?.style.display !== 'block'
+      rBlockedTv && rBlockedTv.redirected === false && rBlockedTv.viewerOpen === true &&
+      tvModalNow && tvModalNow.style.display === 'block' &&
+      Boolean(document.getElementById('azWebViewerAuxBtn'))
     );
+    window.AzExternalViewer?.closeInternalViewer?.();
+
+    // forceRedirectNotice: true preserva aviso opcional de redirecionamento e preferencia por site
+    window.AzExternalViewer?.openUrl?.('https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624', { title: 'CONSULTAR IMEI', forceRedirectNotice: true });
+    await new Promise(r => setTimeout(r, 40));
     document.getElementById('azRedirectCancelBtn')?.click();
 
     // Per-site preference isolation: save ONLY for site-a.aztest, keep site-b.aztest unaffected
@@ -3888,9 +3895,9 @@ try {
     const resetTop = feed.scrollTop;
     const feedScrollableOk = Boolean(feedCs.maxHeight !== 'none' && feed.scrollHeight > feed.clientHeight && midTop > 40 && resetTop < midTop);
 
-    // 2. Navegacao Unificada (#azUnifiedBackBtn apenas em subpastas) + APH Saude Efetivo + Admin Ajustes + NOMAD Stop Voice + Radio "1"
+    // 2. Navegacao Unificada (#azUnifiedBackBtn apenas em subpastas) + APH Saude Efetivo + Admin Ajustes + NOMAD Calendario/Config/Voz + Radio "1"
     const unifiedBackSubfoldersOk = {};
-    for (const vw of ['nexo', 'rpas', 'atalhos', 'alvos', 'estadios']) {
+    for (const vw of ['rpas', 'alvos', 'estadios', '34bpm', 'rpm1']) {
       window.showView(vw);
       await new Promise(r => setTimeout(r, 120));
       const ub = document.getElementById('azUnifiedBackBtn');
@@ -3900,7 +3907,7 @@ try {
     window.showView('home');
     await new Promise(r => setTimeout(r, 80));
     const unifiedBackHiddenOnHome = Boolean(document.getElementById('azUnifiedBackBtn')?.classList.contains('hidden'));
-    window.showView('nexo');
+    window.showView('rpas');
     await new Promise(r => setTimeout(r, 120));
     const backFloatR = document.getElementById('azUnifiedBackBtn')?.getBoundingClientRect();
     const orbFloatR = document.getElementById('azNexoOrbBtn')?.getBoundingClientRect();
@@ -3908,12 +3915,21 @@ try {
       backFloatR && backFloatR.width > 0 &&
       (!orbFloatR || orbFloatR.width === 0 || backFloatR.right < orbFloatR.left || backFloatR.left > orbFloatR.right || backFloatR.bottom < orbFloatR.top || backFloatR.top > orbFloatR.bottom)
     );
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 80));
     const nomStopVoiceBtnOk = Boolean(document.getElementById('azNexoStopVoiceBtn'));
     document.getElementById('azNexoStopVoiceBtn')?.click();
+    window.AzNexoOrchestrator?.openNomadTab?.('calendario');
+    await new Promise(r => setTimeout(r, 60));
+    const nomadCalRenderedE2eOk = Boolean((document.getElementById('azNomadCalendarMount')?.querySelectorAll('[data-az-cal-date]') || []).length >= 360);
+    window.AzNexoOrchestrator?.openNomadTab?.('chat');
+
+    window.showView('rpas');
+    await new Promise(r => setTimeout(r, 60));
     const navBackFnType = typeof window.azimuteNavigateBack;
     const backNavAction = window.azimuteNavigateBack?.();
     await new Promise(r => setTimeout(r, 100));
-    const backNavReturned = window.azimuteCurrentViewId && window.azimuteCurrentViewId !== 'nexo';
+    const backNavReturned = Boolean(nomadCalRenderedE2eOk && window.azimuteCurrentViewId && window.azimuteCurrentViewId !== 'rpas');
 
     window.azOpenRadioConvModal?.();
     await new Promise(r => setTimeout(r, 40));

@@ -1,5 +1,6 @@
-const CACHE_NAME = 'azimute-app-shell-v7.64';
+const CACHE_NAME = 'azimute-app-shell-v7.65';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
+let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
   './',
@@ -61,6 +62,7 @@ const ASSETS = [
   './js/modules/nexo/nexo-central.js',
   './js/modules/nexo/nexo-ai-provider.js',
   './js/modules/nexo/nexo-orchestrator.js',
+  './js/modules/nexo/nomad-calendar.js',
   './js/modules/deslocamento/deslocamento-engine.js',
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',
@@ -83,6 +85,7 @@ const ASSETS = [
   './js/modules/ui/qualificacao-transito.js',
   './js/modules/ui/alvos-turno.js',
   './js/modules/safety/auth-access.js',
+  './js/modules/safety/remote-device.js',
   './js/modules/safety/operator-account.js',
   './js/modules/safety/emergency-stealth.js',
   './js/modules/drones-reports.js',
@@ -250,6 +253,12 @@ self.addEventListener('message', (event) => {
         reply({ ok: true, stored });
       }).catch(() => reply({ ok: false, stored: 0 }))
     );
+  } else if (data.type === 'AZ_SYNC_NOMAD_ALARMS') {
+    swNomadAlarmsState = {
+      silencedByActiveGroup: Boolean(data.silencedByActiveGroup),
+      alarms: Array.isArray(data.alarms) ? data.alarms : []
+    };
+    reply({ ok: true, count: swNomadAlarmsState.alarms.length, silenced: swNomadAlarmsState.silencedByActiveGroup });
   }
 });
 

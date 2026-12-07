@@ -55,6 +55,7 @@ const lazyAssets = [
   './js/core/nav-manager.js',
   './js/core/notification-audio-hub.js',
   './js/modules/nexo/nexo-engine.js',
+  './js/modules/nexo/nomad-calendar.js',
   './js/modules/tac/tac-qr-sync.js',
   './js/modules/tac/tac-kml-export.js',
   './js/modules/drone-live-rx.js',
@@ -65,6 +66,7 @@ const lazyAssets = [
   './js/modules/comms/ptt-worklet.js',
   './js/modules/voice/voice-tactical.js',
   './js/modules/safety/auth-access.js',
+  './js/modules/safety/remote-device.js',
   './js/map/pmtiles-adapter.js',
   './js/core/az-crypto.js',
   './vendor/maplibre-gl.js',
@@ -221,10 +223,21 @@ const appJs = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 if (!appJs.includes('version="1.0" encoding="UTF-8"')) {
   throw new Error('Invalid SVG XML declaration in downloadStadiumMap (app.js)');
 }
-for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz', 'boxAjustesSec-mapas_offline', 'boxAjustesSec-limpeza_dados', 'boxAjustesSec-inicio_exibicao', 'boxAjustesSec-sistema_drones']) {
+for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz', 'boxAjustesSec-mapas_offline', 'boxAjustesSec-limpeza_dados', 'boxAjustesSec-inicio_exibicao', 'boxAjustesSec-seguranca_aparelho']) {
   if (!allUiHtml.includes(`id="${blockId}"`)) {
     throw new Error('Missing consolidated Ajustes block #' + blockId + ' in extracted configuracoes view');
   }
+}
+if (allUiHtml.includes('id="boxAjustesSec-sistema_drones"')) {
+  throw new Error('Removed Item 6 (#boxAjustesSec-sistema_drones) must not remain in configuracoes-view.html');
+}
+if (!allUiHtml.includes('https://preeminent-taffy-437c0a.netlify.app') || !allUiHtml.includes('id="azNomadCalendarMount"')) {
+  throw new Error('Missing Netlify Web App link card or #azNomadCalendarMount in UI HTML');
+}
+const nativePluginJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+const bgMqttJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteBgMqttService.java'), 'utf8');
+if (!nativePluginJava.includes('openInAppWebView') || !nativePluginJava.includes('playFindDeviceAlarm') || !bgMqttJava.includes('handleBackgroundRemoteSecurityCommand')) {
+  throw new Error('Missing Android native InAppWebView, FindDeviceAlarm, or background remote security handler');
 }
 
 // Check security invariants: no hardcoded BEPE/COLISEU credentials, no XOR downgrade, no legacy PMMG retained topics

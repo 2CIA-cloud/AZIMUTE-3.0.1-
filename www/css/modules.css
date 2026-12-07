@@ -2385,6 +2385,7 @@
   #azFlagActionModal.is-open,
   #azMyStatusModal.is-open,
   #azTrailModal.is-open { display: flex !important; }
+  #azMyStatusModal { z-index: var(--az-z-modal-high, 100095) !important; }
 
   #azEnlaceModal {
     position: fixed !important;

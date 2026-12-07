@@ -1,7 +1,53 @@
 <!-- TÍTULO ÚNICO NO TOPO PADRONIZADO -->
             <div class="px-1 pt-0.5 flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Funções &amp; Apoio</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Funções &amp; Apoio Operacional</span>
             </div>
+
+            <!-- ALVOS & PLANEJAMENTO DE TURNO EM DESTAQUE + CRIACAO COM 1 TOQUE -->
+            <div id="azFuncoesAlvosHighlightCard" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS &amp; Planejamento do Turno</h3>
+                            <p class="text-[11px] text-gray-300 font-semibold mt-1">Crie alvos ou pontos de patrulha com 1 toque e acompanhe no mapa e itinerário.</p>
+                        </div>
+                    </div>
+                    <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-xs font-extrabold text-[#C5A869] uppercase shrink-0 cursor-pointer">Painel Completo</button>
+                </div>
+
+                <div class="bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5 text-[11px] font-mono text-[#FDE68A]">
+                    Dica rápida: Informe o nome do alvo e o endereço (ou deixe em branco para usar seu GPS atual) e toque em Criar para fixar no Mapa.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do Alvo / Ponto" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                    <select id="azFuncoesQuickTargetType" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
+                        <option value="principal">Alvo / Mandado</option>
+                        <option value="trabalho">Ponto de Patrulha</option>
+                        <option value="familiar">Referência / Familiar</option>
+                        <option value="expedicao">Cerco / Vistoria</option>
+                    </select>
+                    <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio p/ GPS atual)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                </div>
+                <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">+ Criar Alvo / Ponto (1 Toque) &amp; Ver no Mapa</button>
+            </div>
+
+            <!-- DRONES / RPAS (MAVIC 3 ENTERPRISE) -->
+            <button type="button" id="azFuncoesRpasBtn" onclick="if (typeof window.showView === 'function') window.showView('rpas');" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Drones / RPAS • M3E</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">DJI Mavic 3 Enterprise, POIs no mapa, clima de voo, simulador 3D e relatório operacional</p>
+                    </div>
+                </div>
+                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+            </button>
 
             <!-- CONVERSOR DE RÁDIO MOTOROLA ↔ BAOFENG (100% OFFLINE) -->
             <button type="button" id="azFuncoesRadioConvBtn" onclick="if (typeof window.azOpenRadioConvModal === 'function') window.azOpenRadioConvModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
@@ -17,15 +63,15 @@
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
             </button>
 
-            <!-- NEXO • MOTOR TATICO OFFLINE (5 ESTAGIOS) -->
+            <!-- NOMAD • CENTRAL TERRITORIAL & MONITOR -->
             <button type="button" id="azFuncoesNexoBtn" onclick="if (typeof window.azOpenNexoModal === 'function') window.azOpenNexoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
                 <div class="flex items-center gap-3">
                     <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="3"/></svg>
                     </div>
                     <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NEXO • Monitor & Central Contextual</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Monitor 5 estágios, Central de Contexto (NEXO WEB), Ponte IA, Fontes e Pesquisas</p>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NOMAD • Central Territorial &amp; Monitor</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Monitor 5 estágios, Central Contextual, Ponte IA, Fontes e Pesquisas</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
@@ -39,7 +85,7 @@
                     </div>
                     <div>
                         <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">DESLOCAMENTO • Planejador de Viagem</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Rotas, alternativas, paradas, consumo, apoio no corredor e progresso NEXO</p>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Rotas, alternativas, paradas, consumo, apoio no corredor e progresso NOMAD</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
@@ -66,22 +112,8 @@
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M9 14l2 2 4-4"/></svg>
                     </div>
                     <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Qualificacao &amp; Transito</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Dossie de abordagem, envolvidos, anexo PDF, alarme, DIAO, CTB e patios de plantao</p>
-                    </div>
-                </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
-            </button>
-
-            <!-- ABA ALVOS & PLANEJAMENTO DE TURNO -->
-            <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS • Planejamento de Turno</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Importacao JSON de mandados, alfinetes no mapa, radar de proximidade NEXO e itinerario</p>
+                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Qualificação &amp; Trânsito</h3>
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Dossiê de abordagem, envolvidos, anexo PDF, DIAO, CTB e pátios de plantão</p>
                     </div>
                 </div>
                 <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>

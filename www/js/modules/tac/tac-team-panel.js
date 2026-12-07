@@ -205,17 +205,77 @@
     scheduleSaveRoomState();
   }
 
+  function ensureShapeTeamNamesState(tac) {
+    const def = { triangulo: "Alfa", quadrado: "Bravo", circulo: "Charlie" };
+    if (!tac) return def;
+    if (!tac.shapeTeamNames || typeof tac.shapeTeamNames !== "object") {
+      try {
+        const raw = JSON.parse(localStorage.getItem("az_tac_shape_names_v1") || "null");
+        tac.shapeTeamNames = raw && typeof raw === "object"
+          ? {
+              triangulo: String(raw.triangulo || "Alfa").trim().slice(0, 18) || "Alfa",
+              quadrado: String(raw.quadrado || "Bravo").trim().slice(0, 18) || "Bravo",
+              circulo: String(raw.circulo || "Charlie").trim().slice(0, 18) || "Charlie"
+            }
+          : Object.assign({}, def);
+      } catch (_) {
+        tac.shapeTeamNames = Object.assign({}, def);
+      }
+    }
+    return tac.shapeTeamNames;
+  }
+
+  function setShapeTeamName(shapeId, teamName) {
+    const Az = getAz();
+    const tac = getTac();
+    if (!tac) return null;
+    const names = ensureShapeTeamNamesState(tac);
+    const sid = (shapeId === "quadrado" || shapeId === "circulo") ? shapeId : "triangulo";
+    const defName = sid === "triangulo" ? "Alfa" : (sid === "quadrado" ? "Bravo" : "Charlie");
+    const clean = String(teamName || "").trim().slice(0, 18) || defName;
+    names[sid] = clean;
+    tac.shapeNamesUpdatedAt = Date.now();
+    try { localStorage.setItem("az_tac_shape_names_v1", JSON.stringify(names)); } catch (_) {}
+    if (Az && tac.roomCode && typeof Az.broadcastPacket === "function") {
+      Az.broadcastPacket({ kind: "shape_names_sync", shapeTeamNames: names, updatedAt: tac.shapeNamesUpdatedAt });
+    }
+    syncSubroomWidgets();
+    renderSummary();
+    return names;
+  }
+
+  function handleShapeNamesSync(pkt) {
+    const tac = getTac();
+    if (!tac || !pkt || !pkt.shapeTeamNames) return;
+    const ts = Number(pkt.updatedAt || 0);
+    if (ts >= (tac.shapeNamesUpdatedAt || 0)) {
+      const cur = ensureShapeTeamNamesState(tac);
+      ["triangulo", "quadrado", "circulo"].forEach(function (k) {
+        if (pkt.shapeTeamNames[k]) cur[k] = String(pkt.shapeTeamNames[k]).trim().slice(0, 18);
+      });
+      tac.shapeNamesUpdatedAt = ts || Date.now();
+      try { localStorage.setItem("az_tac_shape_names_v1", JSON.stringify(cur)); } catch (_) {}
+      syncSubroomWidgets();
+      renderSummary();
+    }
+  }
+
   function renderSubroomMount(mountEl) {
     const Az = getAz();
     const tac = getTac();
     if (!mountEl || !Az || !tac) return;
     const subrooms = ensureSubroomsState(tac);
+    const shapeNames = ensureShapeTeamNamesState(tac);
     const shapeHex = tac.emergencyActive ? "#EF4444" : Az.getColorHex(tac.myColorId);
-    const shapes = Array.isArray(Az.TEAM_SHAPES) ? Az.TEAM_SHAPES : [
+    const baseShapes = Array.isArray(Az.TEAM_SHAPES) ? Az.TEAM_SHAPES : [
       { id: "triangulo", label: "Triângulo" },
       { id: "quadrado", label: "Quadrado" },
       { id: "circulo", label: "Círculo" }
     ];
+    const shapes = baseShapes.map(function (sh) {
+      const fallback = sh.id === "triangulo" ? "Alfa" : (sh.id === "quadrado" ? "Bravo" : "Charlie");
+      return { id: sh.id, label: sh.label, team: shapeNames[sh.id] || fallback };
+    });
     const isSubScope = tac.commsScope === "subroom";
     const optsHtml = subrooms.map(function (s) {
       const sel = s.id === tac.mySubroomId ? " selected" : "";
@@ -226,13 +286,16 @@
       const svg = typeof Az.buildOperatorShapeSvg === "function"
         ? Az.buildOperatorShapeSvg(sh.id, shapeHex, 15, 0, { emergency: Boolean(tac.emergencyActive) })
         : "";
-      return `<button type="button" class="az-shape-opt-btn${act ? " is-active" : ""}" data-az-shape-pick="${esc(sh.id)}" title="${esc(sh.label)}">${svg}<span>${esc(sh.label.toUpperCase())}</span></button>`;
+      return `<button type="button" class="az-shape-opt-btn${act ? " is-active" : ""}" data-az-shape-pick="${esc(sh.id)}" title="${esc(sh.label)} = ${esc(sh.team)}">${svg}<span>${esc(sh.label.toUpperCase())} (${esc(sh.team)})</span></button>`;
+    }).join("");
+    const shapeInputsHtml = shapes.map(function (sh) {
+      return `<input type="text" class="az-team-input az-shape-name-inp" data-az-shape-name-inp="${esc(sh.id)}" value="${esc(sh.team)}" maxlength="18" placeholder="${esc(sh.label)}" title="Renomear equipe ${esc(sh.label)}" style="min-height:30px;font-size:10px;padding:2px 6px;">`;
     }).join("");
 
     mountEl.innerHTML =
       `<div class="az-subroom-widget">` +
         `<div class="az-subroom-hdr">` +
-          `<span>SUBSALA / EQUIPE</span>` +
+          `<span>SUBSALA / EQUIPE GEOMÉTRICA</span>` +
           `<span class="az-subroom-scope-pill${isSubScope ? " is-sub" : ""}">${isSubScope ? "CHAT/PTT: " + esc(tac.mySubroomName || "SUBSALA") : "CHAT/PTT: TODA SALA"}</span>` +
         `</div>` +
         `<div class="az-subroom-row">` +
@@ -251,6 +314,7 @@
             `${isSubScope ? "SÓ SUBSALA" : "TODA SALA"}` +
           `</button>` +
         `</div>` +
+        `<div class="az-shape-team-names-row" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:4px;">${shapeInputsHtml}</div>` +
       `</div>`;
 
     let pendingEditMode = "rename";
@@ -288,6 +352,12 @@
       b.addEventListener("click", function (ev) {
         ev.stopPropagation();
         setMyShape(b.getAttribute("data-az-shape-pick"));
+      });
+    });
+    mountEl.querySelectorAll("[data-az-shape-name-inp]").forEach(function (inp) {
+      inp.addEventListener("change", function (ev) {
+        ev.stopPropagation();
+        setShapeTeamName(inp.getAttribute("data-az-shape-name-inp"), inp.value);
       });
     });
     const scBtn = mountEl.querySelector(".az-scope-toggle-btn");
@@ -807,6 +877,7 @@
       isSelf: true,
       uid: tac.myId || "self",
       qra: (tac.myQra || "VOCÊ") + " (VOCÊ)",
+      crewRole: tac.myCrewRole || "",
       colorHex: selfColorHex,
       shape: selfShape,
       subroomId: tac.mySubroomId || "geral",
@@ -838,6 +909,7 @@
         isSelf: false,
         uid: m.uid,
         qra: m.qra || "OPERADOR",
+        crewRole: m.crewRole || "",
         colorHex: mCol,
         shape: typeof Az.normalizeOperatorShape === "function" ? Az.normalizeOperatorShape(m.shape) : (m.shape || "triangulo"),
         subroomId: m.subroomId || "geral",
@@ -971,10 +1043,10 @@
 
         return `<div class="az-summary-row${op.emergency ? " is-emergency" : ""}" data-sum-fly-uid="${esc(op.uid)}" style="border-left:4px solid ${op.colorHex};">` +
           `<div class="az-summary-row-main">` +
-            `<div class="az-summary-shape">${shapeSvg}</div>` +
+            `<div class="az-summary-shape${op.isSelf ? " az-summary-self-icon" : ""}" ${op.isSelf ? 'title="Toque para escolher função (CMT, P1, P2, MOT)" style="cursor:pointer;"' : ""}>${shapeSvg}</div>` +
             `<div class="az-summary-info">` +
               `<div class="az-summary-top">` +
-                `<span class="az-summary-qra">${esc(op.qra)}</span>` +
+                `<span class="az-summary-qra">${esc(op.qra)}${op.crewRole ? ` [${esc(op.crewRole)}]` : ""}</span>` +
                 `<span class="az-summary-sig" style="color:${op.sigColor};">${esc(op.sigLabel)}</span>` +
                 `<span class="az-summary-bat">${esc(batText)}</span>` +
               `</div>` +
@@ -995,6 +1067,14 @@
         rowsHtml +
       `</div>`;
     }).join("");
+
+    listWrap.querySelectorAll(".az-summary-self-icon").forEach(function (icEl) {
+      icEl.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof global.azOpenMyStatusModal === "function") global.azOpenMyStatusModal();
+      });
+    });
 
     listWrap.querySelectorAll("[data-sum-fly-uid]").forEach(function (rowEl) {
       rowEl.addEventListener("click", function () {
@@ -1108,6 +1188,9 @@
   global.AzTeamPanel = {
     setMyShape: setMyShape,
     setMySubroom: setMySubroom,
+    getShapeTeamNames: function () { return ensureShapeTeamNamesState(getTac()); },
+    setShapeTeamName: setShapeTeamName,
+    handleShapeNamesSync: handleShapeNamesSync,
     addOrRenameSubroom: addOrRenameSubroom,
     setCommsScope: setCommsScope,
     syncSubroomWidgets: syncSubroomWidgets,

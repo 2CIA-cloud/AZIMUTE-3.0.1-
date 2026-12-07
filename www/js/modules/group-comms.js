@@ -818,7 +818,11 @@ carregarUnidades1RPM();
     }
     if (chips) {
       const shapeFn = window.AzTac && typeof window.AzTac.buildOperatorShapeSvg === "function" ? window.AzTac.buildOperatorShapeSvg : null;
-      chips.innerHTML = mates.map(function (m) {
+      const selfCol = tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId);
+      const selfSvg = shapeFn ? shapeFn(tac.myShape || "triangulo", selfCol, 12, 0, { emergency: Boolean(tac.emergencyActive) }) : "";
+      const selfRoleTag = tac.myCrewRole ? ` [${tac.myCrewRole}]` : "";
+      const selfChipHtml = `<button type="button" id="azWaSelfRoleChip" title="Toque para escolher função (CMT, P1, P2, MOT)" style="display:inline-flex;align-items:center;gap:4px;background:#161616;border:1.5px solid ${selfCol};color:#C5A869;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:900;white-space:nowrap;cursor:pointer;">${selfSvg}<span>${escapeChatHtml((tac.myQra || "VOCÊ") + selfRoleTag)}</span></button>`;
+      const matesChipsHtml = mates.map(function (m) {
         let dStr = "";
         if (tac.myPos) {
           const prox = typeof formatMateProximity === "function" ? formatMateProximity(m) : null;
@@ -827,8 +831,16 @@ carregarUnidades1RPM();
         const mCol = m.emergency ? "#EF4444" : getColorHex(m.colorId);
         const sSvg = shapeFn ? shapeFn(m.shape || "triangulo", mCol, 12, 0, { emergency: Boolean(m.emergency) }) : "";
         const subBadge = (m.subroomName && m.subroomId !== "geral") ? ` [${m.subroomName}]` : "";
-        return `<button type="button" data-wa-mate="${m.uid}" style="display:inline-flex;align-items:center;gap:4px;background:#0D0D0D;border:1px solid ${mCol};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${sSvg}<span>${escapeChatHtml(m.qra)}${escapeChatHtml(subBadge)}${escapeChatHtml(dStr)}</span></button>`;
+        const roleBadge = m.crewRole ? ` (${m.crewRole})` : "";
+        return `<button type="button" data-wa-mate="${m.uid}" style="display:inline-flex;align-items:center;gap:4px;background:#0D0D0D;border:1px solid ${mCol};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${sSvg}<span>${escapeChatHtml(m.qra + roleBadge)}${escapeChatHtml(subBadge)}${escapeChatHtml(dStr)}</span></button>`;
       }).join("");
+      chips.innerHTML = selfChipHtml + matesChipsHtml;
+      const selfRoleChip = chips.querySelector("#azWaSelfRoleChip");
+      if (selfRoleChip) {
+        selfRoleChip.addEventListener("click", function () {
+          if (typeof window.azOpenMyStatusModal === "function") window.azOpenMyStatusModal();
+        });
+      }
       chips.querySelectorAll("[data-wa-mate]").forEach(function (b) {
         b.addEventListener("click", function () {
           const m = tac.teammates[b.getAttribute("data-wa-mate")];
@@ -1802,17 +1814,25 @@ carregarUnidades1RPM();
 
 
   // ==================== HUB COMUNICAÇÃO DA EQUIPE & CANAL DE ÁUDIO ====================
-  function removeUidFromAudioChannel(uid, qra) {
+  function removeUidFromAudioChannel(uid, qra, opts) {
     if (!uid) return;
+    const o = opts || {};
     if (!tac.audioBlockedUids) tac.audioBlockedUids = new Set();
     tac.audioBlockedUids.add(uid);
     if (tac.rtcPeers && tac.rtcPeers[uid]) {
       try { tac.rtcPeers[uid].close(); } catch (_) {}
       delete tac.rtcPeers[uid];
     }
-    if (tac.roomCode) broadcastPacket({ kind: "audio_kick", targetUid: uid, kicked: true });
+    if (o.roomKick && tac.teammates && tac.teammates[uid]) {
+      const m = tac.teammates[uid];
+      if (Array.isArray(m.markers)) m.markers.forEach(function (mk) { try { mk.marker.remove(); } catch (_) {} });
+      delete tac.teammates[uid];
+    }
+    if (tac.roomCode) broadcastPacket({ kind: "audio_kick", targetUid: uid, kicked: true, roomKick: Boolean(o.roomKick) });
     if (typeof renderTeamCommsModal === "function") renderTeamCommsModal();
-    showToast(`${qra || "Operador"} removido do canal de áudio.`);
+    if (typeof window.AzTac?.renderOnlineMembersList === "function") window.AzTac.renderOnlineMembersList();
+    syncWaGroupHeaderAndMembers();
+    showToast(o.roomKick ? `${qra || "Operador"} removido do grupo.` : `${qra || "Operador"} removido do canal de áudio.`);
   }
 
   function restoreUidToAudioChannel(uid, qra) {
@@ -1943,6 +1963,104 @@ carregarUnidades1RPM();
     document.getElementById("azTeamCommsModal").classList.remove("is-open");
     openPinnedComposerModal();
   });
+  function buildRoomInviteText() {
+    const rm = tac.roomCode || "AZIMUTE";
+    const base = (typeof location !== "undefined" && location.origin && location.origin !== "null")
+      ? location.origin
+      : "https://preeminent-taffy-437c0a.netlify.app";
+    return `Convite AZIMUTE — Entre na sala ${rm} com sua conta em ${base}`;
+  }
+
+  onClick("azWaSendInviteBtn", function () {
+    const txt = buildRoomInviteText();
+    const rm = tac.roomCode || "AZIMUTE";
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      navigator.share({ title: "Convite Sala " + rm, text: txt }).catch(function () {});
+    } else if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(txt).catch(function () {});
+    }
+    showToast(`Convite da sala ${rm} copiado/enviado.`);
+  });
+
+  onClick("azWaAddMemberBtn", function () {
+    const picker = document.getElementById("azWaMemberPickerBox");
+    if (!picker) return;
+    const opening = picker.style.display === "none" || picker.getAttribute("data-mode") !== "add";
+    if (!opening) { picker.style.display = "none"; return; }
+    picker.setAttribute("data-mode", "add");
+    picker.style.display = "flex";
+    const netList = (window.AzOperatorAccount && typeof window.AzOperatorAccount.readRecurrentRoster === "function")
+      ? window.AzOperatorAccount.readRecurrentRoster()
+      : [];
+    const authUsers = (window.AzAuth && typeof window.AzAuth.getRegisteredUsers === "function")
+      ? window.AzAuth.getRegisteredUsers("AUTORIZADO")
+      : [];
+    const combined = new Map();
+    netList.forEach(function (op) { combined.set(op.policeNumber || op.indicativo, op); });
+    authUsers.forEach(function (u) {
+      if (u && !combined.has(u.policeNumber || u.name)) {
+        combined.set(u.policeNumber || u.name, { policeNumber: u.policeNumber, indicativo: u.qra || u.name, platoonUnit: "" });
+      }
+    });
+    const candidates = Array.from(combined.values()).slice(0, 10);
+    picker.innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:900;color:#C5A869;">ADICIONAR / CONVIDAR MEMBRO</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
+      `<div style="display:flex;gap:5px;"><input id="azWaAddPolInp" type="text" class="az-team-input" placeholder="Buscar N. de Policia ou Indicativo..." style="flex:1;"><button type="button" id="azWaAddInviteBtn" class="az-atak-tool-btn is-active">Convidar</button></div>` +
+      `<div id="azWaAddCandidates" style="display:flex;flex-wrap:wrap;gap:4px;">` +
+        (candidates.length ? candidates.map(function (c) {
+          return `<button type="button" class="az-qra-chip" data-add-pol="${escapeChatHtml(c.policeNumber || c.indicativo)}">+ ${escapeChatHtml(c.indicativo || c.policeNumber)}</button>`;
+        }).join("") : `<span style="font-size:10px;color:#9CA3AF;">Nenhum perfil salvo. Use Enviar Convite ou busque pelo N. de Policia.</span>`) +
+      `</div>`;
+    picker.querySelector("#azWaPickerCloseBtn")?.addEventListener("click", function () { picker.style.display = "none"; });
+    picker.querySelector("#azWaAddInviteBtn")?.addEventListener("click", function () {
+      const target = (picker.querySelector("#azWaAddPolInp")?.value || "").trim();
+      const inv = buildRoomInviteText() + (target ? ` (Operador: ${target})` : "");
+      if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(inv).catch(function () {});
+      }
+      if (target && window.AzOperatorAccount && typeof window.AzOperatorAccount.connectExistingOperatorProfile === "function") {
+        window.AzOperatorAccount.connectExistingOperatorProfile(target);
+      }
+      showToast(target ? `Convite preparado para ${target}.` : "Convite da sala copiado.");
+      picker.style.display = "none";
+    });
+    picker.querySelectorAll("[data-add-pol]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const who = b.getAttribute("data-add-pol");
+        const inv = buildRoomInviteText() + ` (Para: ${who})`;
+        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(inv).catch(function () {});
+        }
+        showToast(`Convite copiado para ${who}.`);
+        picker.style.display = "none";
+      });
+    });
+  });
+
+  onClick("azWaRemoveMemberBtn", function () {
+    const picker = document.getElementById("azWaMemberPickerBox");
+    if (!picker) return;
+    const opening = picker.style.display === "none" || picker.getAttribute("data-mode") !== "remove";
+    if (!opening) { picker.style.display = "none"; return; }
+    picker.setAttribute("data-mode", "remove");
+    picker.style.display = "flex";
+    const mates = Object.values(tac.teammates || {});
+    picker.innerHTML =
+      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:900;color:#FCA5A5;">REMOVER MEMBRO DA SALA</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
+      (mates.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${mates.map(function (m) {
+        return `<button type="button" class="az-atak-tool-btn is-danger" data-rem-uid="${escapeChatHtml(m.uid)}" style="height:30px !important;padding:0 9px !important;font-size:9.5px !important;">Remover ${escapeChatHtml(m.qra || "Operador")}</button>`;
+      }).join("")}</div>` : `<span style="font-size:10px;color:#9CA3AF;">Nenhum outro membro conectado nesta sala no momento.</span>`);
+    picker.querySelector("#azWaPickerCloseBtn")?.addEventListener("click", function () { picker.style.display = "none"; });
+    picker.querySelectorAll("[data-rem-uid]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        const uid = b.getAttribute("data-rem-uid");
+        const m = tac.teammates && tac.teammates[uid];
+        if (m) removeUidFromAudioChannel(uid, m.qra, { roomKick: true });
+        picker.style.display = "none";
+      });
+    });
+  });
+
   onClick("azCommsLeaveBtn", function () {
     document.getElementById("azTeamCommsModal").classList.remove("is-open");
     const endBtn = document.getElementById("azEndSessionBtn");

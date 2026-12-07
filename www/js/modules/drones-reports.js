@@ -2709,8 +2709,135 @@
       activeTab: "avenidas",
       mapClickHandler: null,
       mapDragHandler: null,
-      abortCtrl: null
+      abortCtrl: null,
+      poiPinArmed: false,
+      poiMapClickHandler: null,
+      reconObservations: "",
+      reconPhotos: []
     };
+
+    try {
+      const savedMissionNotes = JSON.parse(localStorage.getItem("az_recon_mission_notes_v1") || "{}");
+      if (savedMissionNotes && typeof savedMissionNotes === "object") {
+        if (typeof savedMissionNotes.observations === "string") state.reconObservations = savedMissionNotes.observations;
+        if (Array.isArray(savedMissionNotes.photos)) state.reconPhotos = savedMissionNotes.photos.slice(0, 12);
+      }
+    } catch (_) {}
+
+    function persistReconMissionNotes() {
+      try {
+        localStorage.setItem("az_recon_mission_notes_v1", JSON.stringify({
+          observations: state.reconObservations || "",
+          photos: (state.reconPhotos || []).slice(0, 8)
+        }));
+      } catch (_) {}
+    }
+
+    function getReconOperationalContext() {
+      const a = state.analysis || {};
+      const m = getActiveMap();
+      const qthEl = typeof document !== "undefined" ? document.getElementById("statusBarQth") : null;
+      const qthRaw = (qthEl && qthEl.textContent) || state.destLabel || (a.neighborhoods && a.neighborhoods[0]) || "Setor Mapeado";
+      const qthClean = String(qthRaw).replace(/^QTH:\s*/i, "").trim() || "Setor Mapeado";
+      const m3eState = (window.AzDjiM3e && typeof window.AzDjiM3e.getState === "function") ? window.AzDjiM3e.getState() : null;
+      let altM = null;
+      if (typeof tac._droneAltitudeM === "number" && Number.isFinite(tac._droneAltitudeM)) altM = tac._droneAltitudeM;
+      else if (m3eState && typeof m3eState.altM === "number" && Number.isFinite(m3eState.altM)) altM = m3eState.altM;
+      else if (typeof document !== "undefined") {
+        const altBadge = document.getElementById("hudAltitudeQuickBadge") || document.getElementById("rpasTelemetryAltitude");
+        const parsed = altBadge ? parseFloat(String(altBadge.textContent || "").replace(/[^\d.-]/g, "")) : NaN;
+        if (Number.isFinite(parsed)) altM = parsed;
+      }
+      const centerPos = tac._droneCraftPos || state.center || (tac.myPos && typeof tac.myPos.lat === "number" ? tac.myPos : null) || (m && typeof m.getCenter === "function" ? m.getCenter() : null);
+      const now = new Date();
+      return {
+        dataHoraIso: now.toISOString(),
+        dataHoraBr: now.toLocaleString("pt-BR"),
+        qth: qthClean,
+        altitudeM: altM,
+        coords: centerPos && Number.isFinite(Number(centerPos.lat)) && Number.isFinite(Number(centerPos.lng))
+          ? { lat: Number(centerPos.lat), lng: Number(centerPos.lng) }
+          : null
+      };
+    }
+
+    function addManualPoiPin(lat, lng, opts) {
+      if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
+      const ctx = getReconOperationalContext();
+      const o = opts && typeof opts === "object" ? opts : {};
+      if (!Array.isArray(state.questionMarks)) state.questionMarks = [];
+      const nextNum = state.questionMarks.length + 1;
+      const qm = {
+        id: o.id || ("qm_poi_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
+        lat: Number(lat),
+        lng: Number(lng),
+        label: o.label || ("POI " + nextNum),
+        criterio: o.criterio || "POI M3E",
+        motivo: o.motivo || o.criterio || "Ponto de interesse georreferenciado",
+        status: o.status || "POI Confirmado",
+        createdAt: o.createdAt || ctx.dataHoraBr,
+        qth: o.qth || ctx.qth,
+        altM: Number.isFinite(Number(o.altM)) ? Number(o.altM) : ctx.altitudeM,
+        photos: Array.isArray(o.photos) ? o.photos : []
+      };
+      state.questionMarks.push(qm);
+      if (typeof updateReconQuestionMarksLayer === "function") updateReconQuestionMarksLayer();
+      if (typeof renderSectorAnalysisPanel === "function") renderSectorAnalysisPanel();
+      return qm;
+    }
+
+    function readM3ePhotoWithThumb(file) {
+      return new Promise(function (resolve) {
+        if (!file) { resolve(null); return; }
+        const ctx = getReconOperationalContext();
+        const metaPromise = (typeof file.arrayBuffer === "function" && window.AzDjiM3e && typeof window.AzDjiM3e.parseDjiJpegMetadata === "function")
+          ? file.arrayBuffer().then(function (buf) { return window.AzDjiM3e.parseDjiJpegMetadata(buf, file.name); }).catch(function () { return null; })
+          : Promise.resolve(null);
+        const reader = new FileReader();
+        reader.onload = function () {
+          const rawUrl = String(reader.result || "");
+          const finishWithUrl = function (finalUrl, exif) {
+            resolve({
+              id: "m3e_ph_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+              name: file.name || "foto_m3e.jpg",
+              capturedAt: (exif && exif.dateTime) || ctx.dataHoraBr,
+              qth: ctx.qth,
+              lat: (exif && Number.isFinite(exif.lat)) ? exif.lat : (ctx.coords ? ctx.coords.lat : null),
+              lng: (exif && Number.isFinite(exif.lng)) ? exif.lng : (ctx.coords ? ctx.coords.lng : null),
+              altM: (exif && Number.isFinite(exif.altM)) ? exif.altM : ctx.altitudeM,
+              dataUrl: finalUrl
+            });
+          };
+          metaPromise.then(function (exif) {
+            if (typeof Image === "undefined" || !rawUrl.startsWith("data:image")) {
+              finishWithUrl(rawUrl, exif);
+              return;
+            }
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const maxW = 460;
+                const scale = img.width > maxW ? (maxW / img.width) : 1;
+                const c = document.createElement("canvas");
+                c.width = Math.max(1, Math.round(img.width * scale));
+                c.height = Math.max(1, Math.round(img.height * scale));
+                const g = c.getContext("2d");
+                if (g) {
+                  g.drawImage(img, 0, 0, c.width, c.height);
+                  finishWithUrl(c.toDataURL("image/jpeg", 0.72), exif);
+                  return;
+                }
+              } catch (_) {}
+              finishWithUrl(rawUrl, exif);
+            };
+            img.onerror = function () { finishWithUrl(rawUrl, exif); };
+            img.src = rawUrl;
+          });
+        };
+        reader.onerror = function () { resolve(null); };
+        reader.readAsDataURL(file);
+      });
+    }
 
     function normalizeStr(s) {
       return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -3874,11 +4001,18 @@
     function saveReconReportForStage2() {
       try {
         const a = state.analysis || {};
+        const ctx = getReconOperationalContext();
+        const obsEl = typeof document !== "undefined" ? document.getElementById("azReconObsInput") : null;
+        const obsTxt = (obsEl && obsEl.value.trim()) || state.reconObservations || "";
         const report = {
           id: "recon_" + Date.now(),
-          dataHora: new Date().toISOString(),
+          dataHora: ctx.dataHoraIso,
+          dataHoraBr: ctx.dataHoraBr,
           municipio: "Belo Horizonte / RMBH",
           bairro: state.destLabel || (a.neighborhoods && a.neighborhoods[0]) || "Setor Mapeado",
+          qth: ctx.qth,
+          altitudeM: ctx.altitudeM,
+          observacoes: obsTxt,
           areaKm2: Number(getSectorAreaKm2().toFixed(2)),
           criteriosSelecionados: Object.assign({ depthLevel: state.depthLevel }, state.criteria),
           viasUnicas: (a.avenidas || []).concat(a.ruas || []).map(function (v) {
@@ -3890,7 +4024,32 @@
           raioXTopologico: a.raioX || [],
           ruasSemSaida: a.semSaida || [],
           pontosBloqueio: a.pontosBloqueio || [],
-          coordenadaCentral: state.center || null,
+          questionMarks: (state.questionMarks || []).map(function (qm) {
+            return {
+              id: qm.id,
+              label: qm.label,
+              criterio: qm.criterio || qm.motivo || "",
+              status: qm.status || "Pendente",
+              lat: qm.lat,
+              lng: qm.lng,
+              altM: qm.altM,
+              qth: qm.qth || ctx.qth,
+              createdAt: qm.createdAt || ctx.dataHoraBr,
+              photosCount: Array.isArray(qm.photos) ? qm.photos.length : 0
+            };
+          }),
+          fotosCount: (state.reconPhotos || []).length,
+          fotos: (state.reconPhotos || []).slice(0, 6).map(function (ph) {
+            return {
+              name: ph.name,
+              capturedAt: ph.capturedAt,
+              lat: ph.lat,
+              lng: ph.lng,
+              altM: ph.altM,
+              qth: ph.qth
+            };
+          }),
+          coordenadaCentral: state.center || ctx.coords || null,
           poligono: getSectorPolygonCoords() || null
         };
         const arr = JSON.parse(localStorage.getItem("az_recon_reports_v1") || "[]");
@@ -5162,11 +5321,16 @@
     } catch (_) {}
 
     (function bindReconQMarkInteractions() {
-      const m = getActiveMap();
       let activeQmId = null;
       const card = document.getElementById("azReconQMarkCard");
       const meta = document.getElementById("azReconQMarkMeta");
       const editInp = document.getElementById("azReconQMarkEditInput");
+
+      function updatePhotosCountUi() {
+        const badge = document.getElementById("azReconPhotosCountBadge");
+        if (badge) badge.textContent = `${(state.reconPhotos || []).length} foto(s)`;
+      }
+
       const openQMarkCard = function (qmId) {
         const qm = (state.questionMarks || []).find(function (q) { return q.id === qmId; });
         if (!qm || !card || !meta) return;
@@ -5174,20 +5338,161 @@
         const opRef = (tac.myPos && typeof tac.myPos.lat === "number") ? tac.myPos : (state.center || { lat: qm.lat, lng: qm.lng });
         const db = calcDistAndBearing(opRef.lat, opRef.lng, qm.lat, qm.lng);
         const criterioTxt = qm.criterio || qm.motivo || "Ponto sem classificação";
+        const qthLine = qm.qth ? `<div><b>QTH:</b> ${String(qm.qth).replace(/</g, "&lt;")}</div>` : "";
+        const timeLine = qm.createdAt ? `<div><b>Data/Hora:</b> ${String(qm.createdAt).replace(/</g, "&lt;")}</div>` : "";
+        const altLine = Number.isFinite(Number(qm.altM)) ? ` • Alt ${Math.round(Number(qm.altM))}m` : "";
+        let photosHtml = "";
+        if (Array.isArray(qm.photos) && qm.photos.length > 0) {
+          photosHtml = `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">` + qm.photos.slice(-4).map(function (ph) {
+            return ph && ph.dataUrl ? `<img src="${ph.dataUrl}" alt="${String(ph.name || "POI").replace(/"/g, "")}" style="width:52px;height:40px;object-fit:cover;border-radius:4px;border:1px solid rgba(197,168,105,0.45);" />` : "";
+          }).join("") + `</div>`;
+        }
         meta.innerHTML =
-          `<div><b>Critério da marcação:</b> ${criterioTxt}</div>` +
-          `<div><b>Coord:</b> ${qm.lat.toFixed(5)}, ${qm.lng.toFixed(5)}</div>` +
-          `<div><b>Distância:</b> ${Math.round(db.dist)}m • Azimute ${Math.round((db.bearing + 360) % 360)}° • <b>Status:</b> ${qm.status}</div>`;
+          `<div><b>Critério da marcação:</b> ${String(criterioTxt).replace(/</g, "&lt;")}</div>` +
+          timeLine + qthLine +
+          `<div><b>Coord:</b> ${Number(qm.lat).toFixed(5)}, ${Number(qm.lng).toFixed(5)}${altLine}</div>` +
+          `<div><b>Distância:</b> ${Math.round(db.dist)}m • Azimute ${Math.round((db.bearing + 360) % 360)}° • <b>Status:</b> ${String(qm.status || "Pendente").replace(/</g, "&lt;")}</div>` +
+          photosHtml;
         if (editInp) editInp.value = criterioTxt;
         card.style.display = "flex";
       };
-      if (m && typeof m.on === "function" && !m._azQMarkClickBound) {
+
+      function bindQMarkMapLayers() {
+        const m = getActiveMap();
+        if (!m || typeof m.on !== "function" || m._azQMarkClickBound) return;
         m._azQMarkClickBound = true;
-        m.on("click", "az-recon-qmarks-bg", function (ev) {
+        const onLayerClick = function (ev) {
           const f = ev && ev.features && ev.features[0];
-          if (f && f.properties && f.properties.id) openQMarkCard(f.properties.id);
+          if (f && f.properties && f.properties.id) {
+            if (ev.originalEvent && typeof ev.originalEvent.stopPropagation === "function") ev.originalEvent.stopPropagation();
+            openQMarkCard(f.properties.id);
+          }
+        };
+        ["az-recon-qmarks-bg", "az-recon-qmarks-lbl"].forEach(function (layerId) {
+          m.on("click", layerId, onLayerClick);
+          m.on("mouseenter", layerId, function () { try { m.getCanvas().style.cursor = "pointer"; } catch (_) {} });
+          m.on("mouseleave", layerId, function () { try { m.getCanvas().style.cursor = ""; } catch (_) {} });
         });
       }
+      bindQMarkMapLayers();
+      window._azBindReconQMarkLayers = bindQMarkMapLayers;
+      window._azOpenReconQMarkCard = openQMarkCard;
+
+      function syncPinPoiBtnUi() {
+        const btn = document.getElementById("azReconPinPoiBtn");
+        if (!btn) return;
+        btn.classList.toggle("is-active", Boolean(state.poiPinArmed));
+        btn.textContent = state.poiPinArmed ? "TOQUE NO MAPA" : "+ POI";
+      }
+
+      onClick("azReconPinPoiBtn", function (ev) {
+        bindQMarkMapLayers();
+        const m = getActiveMap();
+        if (!m || typeof m.on !== "function") return;
+        if (ev && ev.shiftKey && typeof m.getCenter === "function") {
+          const c = m.getCenter();
+          const qm = addManualPoiPin(c.lat, c.lng, { criterio: "POI M3E (Centro)" });
+          if (qm) openQMarkCard(qm.id);
+          return;
+        }
+        state.poiPinArmed = !state.poiPinArmed;
+        if (state.poiMapClickHandler && typeof m.off === "function") {
+          m.off("click", state.poiMapClickHandler);
+          state.poiMapClickHandler = null;
+        }
+        if (state.poiPinArmed) {
+          state.poiMapClickHandler = function (clickEv) {
+            const pt = clickEv && clickEv.lngLat;
+            state.poiPinArmed = false;
+            syncPinPoiBtnUi();
+            if (state.poiMapClickHandler && typeof m.off === "function") {
+              m.off("click", state.poiMapClickHandler);
+              state.poiMapClickHandler = null;
+            }
+            if (!pt || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) return;
+            const qm = addManualPoiPin(pt.lat, pt.lng, { criterio: "POI M3E Manual" });
+            if (qm) {
+              openQMarkCard(qm.id);
+              showToast("POI M3E fixado. Toque nele a qualquer momento para editar ou anexar foto.");
+            }
+          };
+          m.on("click", state.poiMapClickHandler);
+          showToast("Toque no ponto do mapa para fixar o POI permanente.");
+        }
+        syncPinPoiBtnUi();
+      });
+
+      const poiPhotoBtn = document.getElementById("azReconPoiAddPhotoBtn");
+      const poiPhotoInp = document.getElementById("azReconPoiPhotoInput");
+      if (poiPhotoBtn && poiPhotoInp && !poiPhotoBtn._azBound) {
+        poiPhotoBtn._azBound = true;
+        poiPhotoBtn.addEventListener("click", function () {
+          if (!activeQmId) { showToast("Selecione um POI no mapa primeiro."); return; }
+          poiPhotoInp.value = "";
+          poiPhotoInp.click();
+        });
+        poiPhotoInp.addEventListener("change", function () {
+          const files = Array.from(poiPhotoInp.files || []);
+          const qm = (state.questionMarks || []).find(function (q) { return q.id === activeQmId; });
+          if (!qm || files.length === 0) return;
+          Promise.all(files.slice(0, 3).map(readM3ePhotoWithThumb)).then(function (items) {
+            const valid = items.filter(Boolean);
+            if (!valid.length) return;
+            if (!Array.isArray(qm.photos)) qm.photos = [];
+            qm.photos = qm.photos.concat(valid).slice(-6);
+            if (valid[0].altM && !Number.isFinite(qm.altM)) qm.altM = valid[0].altM;
+            updateReconQuestionMarksLayer();
+            openQMarkCard(qm.id);
+            showToast(`${valid.length} foto(s) vinculada(s) ao POI.`);
+          });
+        });
+      }
+
+      const obsInp = document.getElementById("azReconObsInput");
+      if (obsInp && !obsInp._azBound) {
+        obsInp._azBound = true;
+        if (state.reconObservations && !obsInp.value) obsInp.value = state.reconObservations;
+        obsInp.addEventListener("input", function () {
+          state.reconObservations = obsInp.value || "";
+          persistReconMissionNotes();
+        });
+      }
+
+      const addPhotoBtn = document.getElementById("azReconAddPhotoBtn");
+      const addPhotoInp = document.getElementById("azReconAddPhotoInput");
+      if (addPhotoBtn && addPhotoInp && !addPhotoBtn._azBound) {
+        addPhotoBtn._azBound = true;
+        addPhotoBtn.addEventListener("click", function () {
+          addPhotoInp.value = "";
+          addPhotoInp.click();
+        });
+        addPhotoInp.addEventListener("change", function () {
+          const files = Array.from(addPhotoInp.files || []);
+          if (!files.length) return;
+          Promise.all(files.slice(0, 4).map(readM3ePhotoWithThumb)).then(function (items) {
+            const valid = items.filter(Boolean);
+            if (!valid.length) return;
+            state.reconPhotos = (state.reconPhotos || []).concat(valid).slice(-8);
+            valid.forEach(function (ph) {
+              if (Number.isFinite(ph.lat) && Number.isFinite(ph.lng) && ph.lat !== 0 && ph.lng !== 0) {
+                addManualPoiPin(ph.lat, ph.lng, {
+                  label: ph.name.slice(0, 18),
+                  criterio: `Captura M3E (${ph.name})`,
+                  status: "Foto M3E",
+                  altM: ph.altM,
+                  createdAt: ph.capturedAt,
+                  photos: [ph]
+                });
+              }
+            });
+            persistReconMissionNotes();
+            updatePhotosCountUi();
+            showToast(`${valid.length} foto(s) M3E anexada(s) ao relatorio.`);
+          });
+        });
+      }
+      updatePhotosCountUi();
+
       onClick("azReconQMarkCloseBtn", function () { if (card) card.style.display = "none"; });
       onClick("azReconQMarkSaveBtn", function () {
         const qm = (state.questionMarks || []).find(function (q) { return q.id === activeQmId; });
@@ -5517,18 +5822,27 @@
 
     function triggerReconPdfDownload() {
       const a = state.analysis || {};
+      const ctx = getReconOperationalContext();
       const bairro = (a.neighborhoods && a.neighborhoods.length) ? a.neighborhoods.join(", ") : (state.destLabel || "Setor Mapeado");
       const areaKm2 = (typeof getSectorAreaKm2 === "function" ? getSectorAreaKm2().toFixed(2) : "0.00");
+      const obsEl = typeof document !== "undefined" ? document.getElementById("azReconObsInput") : null;
+      const obsTxt = (obsEl && obsEl.value.trim()) || state.reconObservations || "Sem observacoes adicionais registradas em campo.";
+      const altTxt = ctx.altitudeM !== null && Number.isFinite(ctx.altitudeM) ? `${Math.round(ctx.altitudeM)} m (AGL/MSL)` : "Nao informada";
+      const coordTxt = ctx.coords ? `${ctx.coords.lat.toFixed(6)}, ${ctx.coords.lng.toFixed(6)}` : "--";
       const pinsList = (state.revealedFeatures || []).slice(0, 60);
       const qmList = Array.isArray(state.questionMarks) ? state.questionMarks : [];
+      const photosList = Array.isArray(state.reconPhotos) ? state.reconPhotos : [];
       const lines = [
-        "RELATORIO TERRITORIAL AZ-RCT-001",
+        "RELATORIO OPERACIONAL PADRAO DJI M3E / AZ-RCT-001",
         "1. IDENTIFICACAO DA MISSAO",
-        "Codigo: AZ-RCT-001 | Setor: " + bairro + " | Area: " + areaKm2 + " km2 | Data: " + new Date().toLocaleString("pt-BR"),
+        "Codigo: AZ-RCT-001 | Data/Hora: " + ctx.dataHoraBr + " | Area: " + areaKm2 + " km2",
+        "Setor/Bairro: " + bairro + " | QTH Referencia: " + ctx.qth,
+        "Coordenadas Centrais: " + coordTxt + " | Altitude de Voo: " + altTxt,
+        "Observacoes Operacionais: " + obsTxt,
         "2. RESUMO EXECUTIVO",
         "Perfil: " + (a.profile || "AREA URBANA") + " | Complexidade Viaria: " + (a.complexity || "Media"),
         "3. COBERTURA E QUALIDADE",
-        "Nivel: " + String(state.depthLevel || "detalhada").toUpperCase() + " | Fontes: OSM/Overpass + Leitura Local",
+        "Nivel: " + String(state.depthLevel || "detalhada").toUpperCase() + " | Fontes: OSM/Overpass + Telemetria DJI M3E",
         "4. SISTEMA VIARIO",
         `Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Sem Saida: ${(a.semSaida || []).length}`,
         "5. HIDROGRAFIA / RELEVO",
@@ -5539,7 +5853,7 @@
         "Bases policiais e unidades de saude proximas consultadas no cadastro local.",
         "8. INFRAESTRUTURA AERONAUTICA / AREAS CANDIDATAS",
         "AVISO LEGAL: Areas identificadas tem carater exclusivamente informativo e NAO possuem homologacao aeronautica.",
-        "9. ALFINETES GEORREFERENCIADOS (A-001+)",
+        "9. POIS E ALFINETES GEORREFERENCIADOS (A-001+)",
         ...pinsList.map(function (pf, idx) {
           const code = "A-" + String(idx + 1).padStart(3, "0");
           const lat = pf.mid ? pf.mid.lat.toFixed(5) : "--";
@@ -5547,11 +5861,17 @@
           return `${code}: ${pf.name || pf.kind || "Ponto"} (${lat}, ${lng})`;
         }),
         ...qmList.map(function (qm, idx) {
-          const code = "A-" + String(pinsList.length + idx + 1).padStart(3, "0");
-          return `${code} [?]: ${qm.label || "Inspecao"} (${Number(qm.lat).toFixed(5)}, ${Number(qm.lng).toFixed(5)}) - ${qm.status || "Pendente"}`;
+          const code = "POI-" + String(idx + 1).padStart(3, "0");
+          const qAlt = Number.isFinite(Number(qm.altM)) ? ` | Alt: ${Math.round(Number(qm.altM))}m` : "";
+          const qPhotos = Array.isArray(qm.photos) && qm.photos.length ? ` | Fotos: ${qm.photos.length}` : "";
+          return `${code}: ${qm.label || qm.criterio || "Inspecao"} (${Number(qm.lat).toFixed(5)}, ${Number(qm.lng).toFixed(5)}${qAlt}) - ${qm.status || "Pendente"} | QTH: ${qm.qth || ctx.qth}${qPhotos}`;
         }),
-        "10. CLASSIFICACAO DE CONFIABILIDADE, FONTES E LIMITACOES",
-        "Confiabilidade: Media/Alta para malha viaria mapeada; sujeita a alteracoes recentes em campo.",
+        "10. IMAGENS E REGISTROS DJI M3E (" + photosList.length + " arquivo(s))",
+        ...(photosList.length ? photosList.map(function (ph, idx) {
+          const pCoords = (Number.isFinite(ph.lat) && Number.isFinite(ph.lng)) ? `${ph.lat.toFixed(5)}, ${ph.lng.toFixed(5)}` : "--";
+          const pAlt = Number.isFinite(ph.altM) ? `${Math.round(ph.altM)}m` : "--";
+          return `IMG-${String(idx + 1).padStart(2, "0")}: ${ph.name} | ${ph.capturedAt || ctx.dataHoraBr} | Coord: ${pCoords} | Alt: ${pAlt}`;
+        }) : ["Nenhuma foto M3E anexada nesta sessao."]),
         "------------------------------------------------------------"
       ];
       if (state.matchedTargets.length) {
@@ -5576,14 +5896,61 @@
       const aEl = document.createElement("a");
       aEl.href = url;
       const safeName = bairro.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Setor";
-      aEl.download = "Analise_Territorial_" + safeName + ".pdf";
+      aEl.download = "Relatorio_Operacional_M3E_" + safeName + ".pdf";
       document.body.appendChild(aEl);
       aEl.click();
       setTimeout(function () {
         try { document.body.removeChild(aEl); URL.revokeObjectURL(url); } catch (_) {}
       }, 600);
-      showToast("PDF da Análise Territorial salvo!");
+      showToast("PDF Operacional M3E salvo!");
+      return lines;
     }
+
+    function buildOperationalHtmlReport() {
+      const a = state.analysis || {};
+      const ctx = getReconOperationalContext();
+      const esc = function (s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
+      const bairro = (a.neighborhoods && a.neighborhoods.length) ? a.neighborhoods.join(", ") : (state.destLabel || "Setor Mapeado");
+      const obsEl = typeof document !== "undefined" ? document.getElementById("azReconObsInput") : null;
+      const obsTxt = (obsEl && obsEl.value.trim()) || state.reconObservations || "Sem observacoes operacionais adicionadas.";
+      const altTxt = ctx.altitudeM !== null && Number.isFinite(ctx.altitudeM) ? `${Math.round(ctx.altitudeM)} m` : "--";
+      const coordTxt = ctx.coords ? `${ctx.coords.lat.toFixed(6)}, ${ctx.coords.lng.toFixed(6)}` : "--";
+      const qms = Array.isArray(state.questionMarks) ? state.questionMarks : [];
+      const missionPhotos = Array.isArray(state.reconPhotos) ? state.reconPhotos : [];
+      const allPhotos = missionPhotos.slice();
+      qms.forEach(function (qm) {
+        if (Array.isArray(qm.photos)) {
+          qm.photos.forEach(function (p) { allPhotos.push(Object.assign({ poiLabel: qm.label || qm.criterio }, p)); });
+        }
+      });
+      const poiRows = qms.map(function (qm, idx) {
+        return `<tr><td>POI-${idx + 1}</td><td>${esc(qm.criterio || qm.label)}</td><td>${esc(qm.status || "Confirmado")}</td><td>${Number(qm.lat).toFixed(5)}, ${Number(qm.lng).toFixed(5)}</td><td>${Number.isFinite(Number(qm.altM)) ? Math.round(Number(qm.altM)) + "m" : "--"}</td><td>${esc(qm.qth || ctx.qth)}</td></tr>`;
+      }).join("");
+      const photoCards = allPhotos.map(function (ph, idx) {
+        const imgTag = ph.dataUrl ? `<img src="${ph.dataUrl}" alt="M3E ${idx + 1}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;border:1px solid #333;" />` : "";
+        const cStr = (Number.isFinite(ph.lat) && Number.isFinite(ph.lng)) ? `${ph.lat.toFixed(5)}, ${ph.lng.toFixed(5)}` : coordTxt;
+        return `<div style="border:1px solid #444;border-radius:8px;padding:8px;background:#141414;">${imgTag}<div style="font-size:11px;margin-top:6px;color:#e5e7eb;"><b>${esc(ph.name)}</b> ${ph.poiLabel ? "(" + esc(ph.poiLabel) + ")" : ""}<br>Data/Hora: ${esc(ph.capturedAt || ctx.dataHoraBr)}<br>Coord: ${esc(cStr)} | Alt: ${Number.isFinite(ph.altM) ? Math.round(ph.altM) + "m" : altTxt}</div></div>`;
+      }).join("");
+      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio Operacional AZIMUTE M3E - ${esc(bairro)}</title><style>body{font-family:Segoe UI,Arial,sans-serif;background:#0b0b0b;color:#f3f4f6;margin:20px;}h1,h2{color:#c5a869;border-bottom:1px solid #333;padding-bottom:6px;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}th,td{border:1px solid #333;padding:6px;text-align:left;}th{background:#18181b;color:#c5a869;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}.card{background:#141414;border:1px solid #333;border-radius:8px;padding:10px;}</style></head><body><h1>AZIMUTE TACTICAL • RELATORIO OPERACIONAL DJI M3E</h1><div class="grid"><div class="card"><b>Data/Hora:</b> ${esc(ctx.dataHoraBr)}<br><b>QTH:</b> ${esc(ctx.qth)}<br><b>Setor:</b> ${esc(bairro)}</div><div class="card"><b>Coordenadas:</b> ${esc(coordTxt)}<br><b>Altitude:</b> ${esc(altTxt)}<br><b>Area Varrida:</b> ${esc(getSectorAreaKm2().toFixed(2))} km2</div></div><h2>Observacoes Operacionais</h2><div class="card">${esc(obsTxt)}</div><h2>POIs e Pontos de Inspecao (${qms.length})</h2><table><thead><tr><th>Cod</th><th>POI / Criterio</th><th>Status</th><th>Coordenadas</th><th>Altitude</th><th>QTH</th></tr></thead><tbody>${poiRows || "<tr><td colspan='6'>Nenhum POI registrado.</td></tr>"}</tbody></table><h2>Registros Fotograficos DJI M3E (${allPhotos.length})</h2><div class="grid">${photoCards || "<div class='card'>Sem imagens anexadas.</div>"}</div><h2>Malha Viaria Identificada</h2><div class="card">Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Pontos de Cerco: ${(a.pontosBloqueio || []).length}</div></body></html>`;
+    }
+
+    function triggerReconOperationalDownload() {
+      const html = buildOperationalHtmlReport();
+      const safe = String(state.destLabel || "Setor").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 32) || "Setor";
+      downloadTextFile("AZ-RCT-001_" + safe + "_OPERACIONAL.html", html, "text/html;charset=utf-8");
+      showToast("Relatorio Operacional M3E com fotos exportado.");
+      return html;
+    }
+
+    window.AzReconReports = {
+      addManualPoiPin: addManualPoiPin,
+      getQuestionMarks: function () { return (state.questionMarks || []).slice(); },
+      getReconPhotos: function () { return (state.reconPhotos || []).slice(); },
+      saveReconReportForStage2: saveReconReportForStage2,
+      buildOperationalHtmlReport: buildOperationalHtmlReport,
+      triggerReconPdfDownload: triggerReconPdfDownload,
+      triggerReconOperationalDownload: triggerReconOperationalDownload
+    };
 
     function buildReconFeatureCollection() {
       const feats = [];
@@ -5655,6 +6022,7 @@
     }
 
     onClick("azSectorPdfBtn", triggerReconPdfDownload);
+    onClick("azSectorOpReportBtn", triggerReconOperationalDownload);
     onClick("azSectorGeoJsonBtn", triggerReconGeoJsonDownload);
     onClick("azSectorKmlBtn", triggerReconKmlDownload);
 

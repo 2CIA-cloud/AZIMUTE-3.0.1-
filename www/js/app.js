@@ -117,6 +117,9 @@
                     if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
                         window.AzOperatorAccount.syncAccountUiAll();
                     }
+                    if (window.AzAlvos && typeof window.AzAlvos.bindFuncoesQuickTargetBar === 'function') {
+                        window.AzAlvos.bindFuncoesQuickTargetBar();
+                    }
                 } else if (viewId === 'saude') {
                     if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
                         window.AzOperatorAccount.syncAccountUiAll();
@@ -1869,14 +1872,16 @@
         // ALTERNADOR DOS 3 MODOS DE VISUALIZAÇÃO E PERSONALIZAÇÃO TOTAL (LOCALSTORAGE)
         const AZIMUTE_UI_SETTINGS_STORAGE_KEY = 'azimute_ui_settings_v3';
 
-        const AZIMUTE_FOOTER_MIN_ACTIVE = 5;
-        const AZIMUTE_FOOTER_MAX_ACTIVE = 5;
+        const AZIMUTE_FOOTER_MIN_ACTIVE = 7;
+        const AZIMUTE_FOOTER_MAX_ACTIVE = 7;
 
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
+            { id: 'regioes', label: 'Unidades', icon: 'shield', defaultEnabled: true },
             { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
-            { id: 'regioes', label: 'Território', icon: 'compass', defaultEnabled: true },
-            { id: 'saude', label: 'APH/Drone', icon: 'cross', defaultEnabled: true },
+            { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
+            { id: 'atalhos', label: 'Funções', icon: 'grid', defaultEnabled: true },
+            { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
             { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
         ];
 
@@ -1889,10 +1894,10 @@
 
         function normalizeFooterButtonsConfig(rawList) {
             const def = getDefaultFooterButtonsConfig();
-            // Migracao unica para os 5 Corredores limpos (Inicio, Mapa, Territorio, APH/Drone, Ajustes)
+            // Migracao unica para as 7 Abas Restauradas (Inicio, Unidades, Mapa, NOMAD, Funcoes, APH, Ajustes)
             try {
-                if (localStorage.getItem('az_footer_corridors_v5') !== '1') {
-                    localStorage.setItem('az_footer_corridors_v5', '1');
+                if (localStorage.getItem('az_footer_corridors_v7') !== '1') {
+                    localStorage.setItem('az_footer_corridors_v7', '1');
                     return def;
                 }
             } catch (_) {}
@@ -2000,7 +2005,8 @@
 
         const AZIMUTE_AJUSTES_LEGACY_MAP = {
             gesto_sacudir: 'nav_emergencia',
-            drones: 'sistema_drones',
+            drones: 'inicio_exibicao',
+            sistema_drones: 'inicio_exibicao',
             modo_exibicao: 'inicio_exibicao',
             acesso_rapido: 'inicio_exibicao',
             rodape_topo: 'inicio_exibicao',
@@ -2046,6 +2052,8 @@
                     if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
                     if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
                     if (typeof window.renderHomeBlocksOrderCustomizerList === 'function') window.renderHomeBlocksOrderCustomizerList();
+                    if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
+                    if (typeof window.azRefreshPerformanceDiagnostics === 'function') window.azRefreshPerformanceDiagnostics();
                 } else if (resolvedKey === 'mapas_offline') {
                     if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
                     if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
@@ -2055,6 +2063,11 @@
                     if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
                     if (window.AzColeteModular && typeof window.AzColeteModular.syncUi === 'function') window.AzColeteModular.syncUi();
                     if (typeof window.azRefreshPerformanceDiagnostics === 'function') window.azRefreshPerformanceDiagnostics();
+                } else if (resolvedKey === 'seguranca_aparelho') {
+                    if (window.AzRemoteSecurity) {
+                        window.AzRemoteSecurity.ensureRemoteClientConnected();
+                        window.AzRemoteSecurity.syncRemoteStatusUi();
+                    }
                 }
             } else {
                 boxEl.classList.add('hidden');
@@ -2064,7 +2077,7 @@
         };
 
         window.closeAllAjustesSectionBoxes = function() {
-            ['conta_medica', 'nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'sistema_drones'].forEach(secKey => {
+            ['conta_medica', 'nav_emergencia', 'nexo_voz', 'mapas_offline', 'inicio_exibicao', 'seguranca_aparelho'].forEach(secKey => {
                 window.toggleAjustesSectionBox(secKey, false);
             });
         };
@@ -3224,7 +3237,7 @@
             },
             {
                 id: 'nexo',
-                label: 'NEXO',
+                label: 'NOMAD',
                 defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('nexo')",
@@ -3904,17 +3917,16 @@
                 }, 30);
             }
 
-            const isRegiaoSub = ['regioes', 'nexo', 'estadios', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].includes(viewId);
+            const isRegiaoSub = ['regioes', 'estadios', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].includes(viewId);
 
-            // Atualiza os 5 Corredores no Menu Inferior (Início • Mapa • Território • APH/Drone • Ajustes)
-            ['home', 'gps', 'regioes', 'saude', 'configuracoes'].forEach(id => {
+            // Atualiza as 7 Abas Restauradas no Menu Inferior
+            const activeCorridor = (window.AzNav && typeof window.AzNav.getCorridorForView === 'function')
+                ? window.AzNav.getCorridorForView(viewId)
+                : (isRegiaoSub ? 'regioes' : (viewId === 'alvos' || viewId === 'rpas' || viewId === 'atalhos' ? 'atalhos' : (viewId === 'nomad' ? 'nexo' : viewId)));
+            ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
-                const isActive =
-                    (id === viewId) ||
-                    (id === 'regioes' && isRegiaoSub) ||
-                    (id === 'saude' && (viewId === 'saude' || viewId === 'rpas')) ||
-                    (id === 'configuracoes' && (viewId === 'configuracoes' || viewId === 'atalhos' || viewId === 'alvos'));
+                const isActive = (id === activeCorridor);
                 if (isActive) {
                     bBtn.classList.add('bnav-active');
                 } else {

@@ -7,10 +7,18 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.location.Location;
+import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -75,6 +83,7 @@ public class AzimuteBgMqttService extends Service {
     private SSLSocket activeSocket;
     private SecretKeySpec aesRoomKey;
     private volatile AudioTrack rxAudioTrack;
+    private volatile Ringtone activeRemoteRingtone;
     private PowerManager.WakeLock partialWakeLock;
     private final ConcurrentHashMap<String, Long> lastPttNotifByUid = new ConcurrentHashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -316,6 +325,13 @@ public class AzimuteBgMqttService extends Service {
                 String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
                 sendMqttSubscribe(out, ns + "/turno/" + hash, 1);
                 sendMqttSubscribe(out, ns + "/pcm/" + hash, 2);
+                try {
+                    SharedPreferences spRem = getSharedPreferences("azimute_remote_sec", Context.MODE_PRIVATE);
+                    String remPol = spRem.getString("policeNumber", "").trim();
+                    if (!remPol.isEmpty()) {
+                        sendMqttSubscribe(out, "azimute/device/" + remPol + "/remote", 3);
+                    }
+                } catch (Exception ignored) {}
 
                 backoffMs = 3000;
                 long lastPing = System.currentTimeMillis();
@@ -331,7 +347,7 @@ public class AzimuteBgMqttService extends Service {
                         MqttFrame frame = readMqttPacket(in);
                         lastRx = System.currentTimeMillis();
                         if ((frame.type & 0xf0) == 0x30) {
-                            handleIncomingPublish(frame.type, frame.payload);
+                            handleIncomingPublish(out, frame.type, frame.payload);
                         }
                     } catch (SocketTimeoutException timeoutEx) {
                         if (System.currentTimeMillis() - lastRx > 55000L) throw timeoutEx;
@@ -349,7 +365,7 @@ public class AzimuteBgMqttService extends Service {
         }
     }
 
-    private void handleIncomingPublish(int headerFlags, byte[] body) {
+    private void handleIncomingPublish(OutputStream out, int headerFlags, byte[] body) {
         if (body.length < 3) return;
         int tLen = ((body[0] & 0xff) << 8) | (body[1] & 0xff);
         int idx = 2 + tLen;
@@ -358,6 +374,11 @@ public class AzimuteBgMqttService extends Service {
         if ((headerFlags & 0x06) > 0) idx += 2;
         if (idx >= body.length) return;
 
+        if (topic.startsWith("azimute/device/") && topic.endsWith("/remote")) {
+            String rawJson = new String(body, idx, body.length - idx, StandardCharsets.UTF_8);
+            handleBackgroundRemoteSecurityCommand(out, rawJson);
+            return;
+        }
         if (topic.contains("/pcm/")) {
             byte[] wirePcm = Arrays.copyOfRange(body, idx, body.length);
             handleBackgroundPcm(wirePcm);
@@ -380,6 +401,143 @@ public class AzimuteBgMqttService extends Service {
                 dispatchHeadsUpNotification(qra, "PRIORIDADE SOCORRO • Solicitacao imediata", System.currentTimeMillis());
             }
         } catch (Exception ignored) {}
+    }
+
+    private void handleBackgroundRemoteSecurityCommand(OutputStream out, String rawJson) {
+        try {
+            JSONObject cmd = new JSONObject(rawJson);
+            String action = cmd.optString("action", "").trim().toLowerCase(Locale.US);
+            String targetPol = cmd.optString("targetPol", "").trim();
+            SharedPreferences sp = getSharedPreferences("azimute_remote_sec", Context.MODE_PRIVATE);
+            String myPol = sp.getString("policeNumber", "").trim();
+            String myPassHash = sp.getString("passwordHash", "").trim();
+            if (!myPol.isEmpty() && !targetPol.isEmpty() && !myPol.equals(targetPol)) return;
+            String polOut = !targetPol.isEmpty() ? targetPol : myPol;
+
+            if ("alarm".equals(action)) {
+                triggerBackgroundAlarmMax();
+                dispatchHeadsUpNotification("SEGURANCA REMOTA", "Alarme de localizacao acionado", System.currentTimeMillis());
+            } else if ("stop_alarm".equals(action)) {
+                stopBackgroundAlarm();
+            } else if ("flash".equals(action)) {
+                triggerBackgroundFlashStrobe();
+            } else if ("locate".equals(action) && !polOut.isEmpty()) {
+                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                Location best = null;
+                if (lm != null) {
+                    try { best = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Throwable ignored) {}
+                    if (best == null) {
+                        try { best = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Throwable ignored) {}
+                    }
+                }
+                if (best != null && out != null) {
+                    JSONObject ack = new JSONObject();
+                    ack.put("isAck", true);
+                    ack.put("action", "locate");
+                    ack.put("status", "ok");
+                    ack.put("targetPol", polOut);
+                    ack.put("lat", best.getLatitude());
+                    ack.put("lng", best.getLongitude());
+                    ack.put("accuracy", best.getAccuracy());
+                    ack.put("ts", System.currentTimeMillis());
+                    sendMqttPublish(out, "azimute/device/" + polOut + "/remote_ack", ack.toString());
+                }
+            } else if ("wipe".equals(action)) {
+                String authHash = cmd.optString("authHash", "").trim();
+                if (!myPassHash.isEmpty() && myPassHash.equals(authHash)) {
+                    stopBackgroundAlarm();
+                    sp.edit().clear().apply();
+                    deleteRecursiveSafe(getCacheDir());
+                    mainHandler.post(() -> {
+                        try { android.webkit.WebStorage.getInstance().deleteAllData(); } catch (Throwable ignored) {}
+                        try { android.webkit.CookieManager.getInstance().removeAllCookies(null); } catch (Throwable ignored) {}
+                    });
+                    dispatchHeadsUpNotification("SEGURANCA AZIMUTE", "Dados locais apagados remotamente.", System.currentTimeMillis());
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void triggerBackgroundAlarmMax() {
+        mainHandler.post(() -> {
+            try {
+                stopBackgroundAlarm();
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am != null) {
+                    am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0);
+                }
+                Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                if (u == null) u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                Ringtone rt = u != null ? RingtoneManager.getRingtone(getApplicationContext(), u) : null;
+                if (rt != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        rt.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build());
+                        rt.setLooping(true);
+                    } else {
+                        @SuppressWarnings("deprecation")
+                        int st = AudioManager.STREAM_ALARM;
+                        rt.setStreamType(st);
+                    }
+                    rt.play();
+                    activeRemoteRingtone = rt;
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void stopBackgroundAlarm() {
+        try {
+            if (activeRemoteRingtone != null) {
+                activeRemoteRingtone.stop();
+                activeRemoteRingtone = null;
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void triggerBackgroundFlashStrobe() {
+        new Thread(() -> {
+            try {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+                CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+                if (cm == null) return;
+                String backCam = null;
+                for (String cid : cm.getCameraIdList()) {
+                    Boolean hf = cm.getCameraCharacteristics(cid).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    if (Boolean.TRUE.equals(hf)) { backCam = cid; break; }
+                }
+                if (backCam == null) return;
+                for (int i = 0; i < 8 && !workerStop; i++) {
+                    cm.setTorchMode(backCam, (i % 2) == 0);
+                    Thread.sleep(360L);
+                }
+                cm.setTorchMode(backCam, false);
+            } catch (Throwable ignored) {}
+        }, "AzBgTorchStrobe").start();
+    }
+
+    private void sendMqttPublish(OutputStream out, String topic, String payload) throws IOException {
+        byte[] tb = topic.getBytes(StandardCharsets.UTF_8);
+        byte[] pb = payload.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream p = new ByteArrayOutputStream();
+        p.write((tb.length >> 8) & 0xff);
+        p.write(tb.length & 0xff);
+        p.write(tb);
+        p.write(pb);
+        writePacket(out, 0x30, p.toByteArray());
+    }
+
+    private static void deleteRecursiveSafe(java.io.File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            java.io.File[] kids = f.listFiles();
+            if (kids != null) {
+                for (java.io.File k : kids) deleteRecursiveSafe(k);
+            }
+        }
+        try { f.delete(); } catch (Throwable ignored) {}
     }
 
     private void handleBackgroundPcm(byte[] wireBytes) {

@@ -17,15 +17,21 @@
   const ROLE_META = {
     colete: {
       id: "colete",
-      label: "SUPORTE COLETE (OPERACIONAL)",
+      label: "Colete (Aparelho Principal)",
       shortLabel: "COLETE (OP)",
       desc: "Aparelho principal no colete: transmissao ao vivo, voz/emergencia e envio automatico para o aparelho do bolso."
     },
     bolso: {
       id: "bolso",
-      label: "BOLSO / APOIO (CONSULTA)",
+      label: "Bolso (Aparelho Secundário)",
       shortLabel: "BOLSO (CONSULTA)",
       desc: "Aparelho secundario no bolso: espelha contatos, palavra-chave, historico OCR, guarnicao e fichas medicas offline."
+    },
+    pc: {
+      id: "pc",
+      label: "Base / PC",
+      shortLabel: "BASE / PC",
+      desc: "Computador / base fixa para despacho, rastreio de aparelhos e coordenacao."
     }
   };
 
@@ -57,16 +63,18 @@
   }
 
   function normalizeRole(role) {
-    return String(role || "").toLowerCase() === "bolso" ? "bolso" : "colete";
+    const r = String(role || "").toLowerCase();
+    if (r === "bolso") return "bolso";
+    if (r === "pc") return "pc";
+    return "colete";
   }
 
   function getDeviceRole() {
     try {
       const raw = global.localStorage && global.localStorage.getItem(ROLE_LOCAL_KEY);
-      return normalizeRole(raw || "colete");
-    } catch (_) {
-      return "colete";
-    }
+      if (raw) return normalizeRole(raw);
+    } catch (_) {}
+    return "colete";
   }
 
   function getDeviceRoleInfo() {
@@ -393,17 +401,36 @@
     return clean;
   }
 
+  const WORK_FREQ_LABELS = {
+    sempre: "Sempre / Mesma Guarnicao",
+    frequente: "Frequente (Mesmo Turno)",
+    esporadico: "Esporadico",
+    apoio: "Apoio Externo"
+  };
+
+  function normalizeWorkFreq(raw) {
+    const k = String(raw || "").toLowerCase().trim();
+    return Object.prototype.hasOwnProperty.call(WORK_FREQ_LABELS, k) ? k : "frequente";
+  }
+
   function normalizeRosterEntry(item) {
     const src = item || {};
-    const qra = String(src.indicativo || src.qra || "OPERADOR").trim().toUpperCase().slice(0, 28);
-    const uid = String(src.uid || ("op_" + normFold(qra).replace(/[^A-Z0-9]/g, "_"))).slice(0, 48);
+    const qra = String(src.indicativo || src.qra || src.name || "OPERADOR").trim().toUpperCase().slice(0, 28);
+    const pol = String(src.policeNumber || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 24);
+    const uid = String(src.uid || (pol ? ("pol_" + pol) : ("op_" + normFold(qra).replace(/[^A-Z0-9]/g, "_")))).slice(0, 48);
     const med = src.medicalSummary && typeof src.medicalSummary === "object" ? src.medicalSummary : {};
+    const devR = String(src.deviceRole || "").toLowerCase();
     return {
       uid: uid,
+      policeNumber: pol,
       indicativo: qra,
       unitBpmCia: String(src.unitBpmCia || src.bpmCia || "").trim().slice(0, 48),
+      platoonUnit: String(src.platoonUnit || src.guarnicao || src.unitBpmCia || "").trim().slice(0, 48),
+      workFrequency: normalizeWorkFreq(src.workFrequency),
+      servicesTogether: Math.max(0, parseInt(src.servicesTogether, 10) || 0),
+      lastShiftMarkAt: Number(src.lastShiftMarkAt || 0),
       phone: normalizePhoneStr(src.phone || med.phone || ""),
-      deviceRole: src.deviceRole === "bolso" ? "bolso" : (src.deviceRole === "colete" ? "colete" : ""),
+      deviceRole: (devR === "bolso" || devR === "pc" || devR === "colete") ? devR : "",
       shareMedicalMode: src.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
       authorizedGuarnicao: src.authorizedGuarnicao !== false,
       emergency: Boolean(src.emergency),
@@ -422,15 +449,23 @@
     if (!Array.isArray(items) || items.length === 0) return readRecurrentRoster();
     const map = new Map();
     readRecurrentRoster().forEach(function (it) {
-      if (it && it.indicativo) map.set(normFold(it.indicativo), normalizeRosterEntry(it));
+      if (it && (it.policeNumber || it.indicativo)) {
+        const key = it.policeNumber ? ("POL::" + it.policeNumber) : normFold(it.indicativo);
+        map.set(key, normalizeRosterEntry(it));
+      }
     });
     items.forEach(function (raw) {
       const next = normalizeRosterEntry(raw);
-      if (!next.indicativo) return;
-      const k = normFold(next.indicativo);
+      if (!next.indicativo && !next.policeNumber) return;
+      const k = next.policeNumber ? ("POL::" + next.policeNumber) : normFold(next.indicativo);
       const prev = map.get(k);
       if (!prev || next.updatedAt >= (prev.updatedAt || 0) || next.emergency) {
         map.set(k, Object.assign({}, prev || {}, next, {
+          policeNumber: next.policeNumber || (prev ? prev.policeNumber : ""),
+          platoonUnit: next.platoonUnit || (prev ? prev.platoonUnit : ""),
+          workFrequency: (raw && raw.workFrequency) ? next.workFrequency : (prev ? prev.workFrequency : next.workFrequency),
+          servicesTogether: Math.max(next.servicesTogether || 0, prev ? (prev.servicesTogether || 0) : 0),
+          lastShiftMarkAt: Math.max(next.lastShiftMarkAt || 0, prev ? (prev.lastShiftMarkAt || 0) : 0),
           bloodType: next.bloodType !== "NI" ? next.bloodType : (prev ? prev.bloodType : "NI"),
           phone: next.phone || (prev ? prev.phone : ""),
           allergies: next.allergies || (prev ? prev.allergies : ""),
@@ -442,6 +477,7 @@
     });
     const merged = Array.from(map.values()).sort(function (a, b) {
       if (a.emergency !== b.emergency) return a.emergency ? -1 : 1;
+      if ((b.servicesTogether || 0) !== (a.servicesTogether || 0)) return (b.servicesTogether || 0) - (a.servicesTogether || 0);
       return (b.lastSeenAt || 0) - (a.lastSeenAt || 0);
     });
     writeRecurrentRoster(merged);
@@ -449,6 +485,72 @@
       scheduleMultiDeviceSyncPush();
     }
     return merged;
+  }
+
+  function recordSharedShiftWithMate(rawMate) {
+    if (!rawMate) return null;
+    const norm = normalizeRosterEntry(rawMate);
+    const list = readRecurrentRoster();
+    const prev = list.find(function (x) {
+      return (norm.policeNumber && x.policeNumber === norm.policeNumber) || normFold(x.indicativo) === normFold(norm.indicativo);
+    });
+    const now = Date.now();
+    const shouldBump = !prev || !prev.lastShiftMarkAt || ((now - prev.lastShiftMarkAt) > 12 * 3600000);
+    const nextCount = (prev ? Number(prev.servicesTogether || 0) : 0) + (shouldBump ? 1 : 0);
+    return upsertRecurrentOperator(Object.assign({}, prev || {}, norm, {
+      servicesTogether: Math.max(1, nextCount),
+      lastShiftMarkAt: shouldBump ? now : (prev && prev.lastShiftMarkAt ? prev.lastShiftMarkAt : now),
+      lastSeenAt: now,
+      updatedAt: now
+    }));
+  }
+
+  function updateConnectionMetadata(uidOrPol, patch) {
+    const target = normFold(uidOrPol);
+    const list = readRecurrentRoster();
+    let updated = null;
+    const next = list.map(function (op) {
+      if (op.uid === uidOrPol || normFold(op.policeNumber) === target || normFold(op.indicativo) === target) {
+        updated = Object.assign({}, op, {
+          workFrequency: patch.workFrequency ? normalizeWorkFreq(patch.workFrequency) : op.workFrequency,
+          platoonUnit: patch.platoonUnit !== undefined ? String(patch.platoonUnit || "").trim().slice(0, 48) : op.platoonUnit,
+          updatedAt: Date.now()
+        });
+        return updated;
+      }
+      return op;
+    });
+    if (updated) {
+      writeRecurrentRoster(next);
+      if (!applyingRemoteSync && getAccount().loggedIn) scheduleMultiDeviceSyncPush();
+    }
+    return updated;
+  }
+
+  function connectExistingOperatorProfile(profileOrPol, meta) {
+    let profile = (profileOrPol && typeof profileOrPol === "object") ? profileOrPol : null;
+    if (!profile && global.AzAuth && typeof global.AzAuth.findOperatorByPoliceNumber === "function") {
+      const hits = global.AzAuth.findOperatorByPoliceNumber(String(profileOrPol || ""));
+      if (hits && hits.length) profile = hits[0];
+    }
+    if (!profile) return null;
+    const m = meta || {};
+    return upsertRecurrentOperator({
+      uid: profile.policeNumber ? ("pol_" + profile.policeNumber) : profile.uid,
+      policeNumber: profile.policeNumber || "",
+      indicativo: profile.qra || profile.name || profile.indicativo || "OPERADOR",
+      phone: profile.phone || "",
+      bloodType: profile.bloodType || "NI",
+      allergies: profile.allergies || "",
+      medicalConditions: profile.medicalConditions || "",
+      emergencyContacts: profile.iceContact ? [profile.iceContact] : (profile.emergencyContacts || []),
+      deviceRole: profile.deviceRole || "",
+      workFrequency: normalizeWorkFreq(m.workFrequency || "frequente"),
+      platoonUnit: String(m.platoonUnit || profile.unitBpmCia || "").trim(),
+      servicesTogether: Math.max(0, parseInt(m.servicesTogether, 10) || 0),
+      authorizedGuarnicao: true,
+      shareMedicalMode: "guarnicao"
+    });
   }
 
   function upsertRecurrentOperator(rawOp, opts) {
@@ -817,8 +919,9 @@
               '</div>',
               '<label style="font-size:10px;font-weight:800;color:#C5A869;">PAPEL DESTE APARELHO NA CONTA</label>',
               '<select id="azAcctRoleSelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:11.5px;font-weight:800;">',
-                '<option value="colete">SUPORTE COLETE (OPERACIONAL)</option>',
-                '<option value="bolso">BOLSO / APOIO (CONSULTA)</option>',
+                '<option value="colete">Colete (Aparelho Principal)</option>',
+                '<option value="bolso">Bolso (Aparelho Secundario)</option>',
+                '<option value="pc">Base / PC</option>',
               '</select>',
               '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
                 '<button type="button" id="azAcctLoginBtn" style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Conectar / Salvar Conta</button>',
@@ -1025,26 +1128,29 @@
         '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
             '<div>',
-              '<div style="font-size:10px;font-weight:900;color:#C5A869;">CACHE OFFLINE &amp; SINCRONIZACAO</div>',
-              '<div style="font-size:12.5px;font-weight:900;color:#FFFFFF;">Operadores Recorrentes / Guarnicao</div>',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">CONEXOES ENTRE OPERADORES • REDE SOCIAL</div>',
+              '<div style="font-size:12.5px;font-weight:900;color:#FFFFFF;">Minha Rede &amp; Guarnicao</div>',
             '</div>',
             '<button type="button" id="azGuarnicaoCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
           '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">',
             '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">',
-              '<div style="font-size:10px;font-weight:900;color:#C5A869;">CADASTRAR INTEGRANTE RECORRENTE (OFFLINE)</div>',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">BUSCAR E CONECTAR PERFIL EXISTENTE (POR N. DE POLICIA)</div>',
+              '<div style="font-size:10px;color:#D1D5DB;">Cada militar cria seu proprio perfil no AZIMUTE. Busque aqui perfis existentes para conectar e acompanhar servicos juntos.</div>',
+              '<div style="display:flex;gap:6px;">',
+                '<input id="azGrSearchInput" type="text" placeholder="N. de Policia ou Nome de Guerra..." style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#FFFFFF;font-size:11px;">',
+                '<button type="button" id="azGrSearchBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Buscar</button>',
+              '</div>',
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-                '<input id="azGrAddName" type="text" placeholder="Indicativo (ex: SGT SILVA)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
-                '<input id="azGrAddUnit" type="text" placeholder="BPM / Cia" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
-              '</div>',
-              '<div style="display:grid;grid-template-columns:120px 1fr;gap:6px;">',
-                '<select id="azGrAddBlood" style="min-height:44px;padding:0 8px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
-                  '<option value="NI">ABO: NI</option><option value="O+">O+</option><option value="O-">O-</option>',
-                  '<option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option>',
+                '<select id="azGrFreqSelect" style="min-height:44px;padding:0 8px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#FFFFFF;font-size:10.5px;">',
+                  '<option value="sempre">Frequencia: Sempre / Mesma Guarnicao</option>',
+                  '<option value="frequente" selected>Frequencia: Frequente (Turno)</option>',
+                  '<option value="esporadico">Frequencia: Esporadico</option>',
+                  '<option value="apoio">Frequencia: Apoio Externo</option>',
                 '</select>',
-                '<input id="azGrAddAllergy" type="text" placeholder="Alergias / Condicoes" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
+                '<input id="azGrPlatoonInput" type="text" placeholder="Pelotao / Guarnicao (ex: 1 Pel, TM-01)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
               '</div>',
-              '<button type="button" id="azGrAddBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Adicionar na Guarnicao</button>',
+              '<div id="azGrSearchResults" style="display:flex;flex-direction:column;gap:5px;"></div>',
             '</div>',
             '<div id="azGuarnicaoModalList" style="display:flex;flex-direction:column;gap:8px;"></div>',
           '</div>',
@@ -1052,22 +1158,38 @@
       ].join("");
       doc.body.appendChild(modal);
       doc.getElementById("azGuarnicaoCloseBtn").addEventListener("click", closeGuarnicaoModal);
-      doc.getElementById("azGrAddBtn").addEventListener("click", function () {
-        const name = doc.getElementById("azGrAddName").value.trim();
-        if (!name) return;
-        upsertRecurrentOperator({
-          indicativo: name,
-          unitBpmCia: doc.getElementById("azGrAddUnit").value.trim(),
-          bloodType: doc.getElementById("azGrAddBlood").value,
-          allergies: doc.getElementById("azGrAddAllergy").value.trim(),
-          authorizedGuarnicao: true,
-          shareMedicalMode: "guarnicao"
+      const runProfileSearch = function () {
+        const resBox = doc.getElementById("azGrSearchResults");
+        const q = (doc.getElementById("azGrSearchInput")?.value || "").trim();
+        if (!resBox) return;
+        const matches = (global.AzAuth && typeof global.AzAuth.findOperatorByPoliceNumber === "function")
+          ? global.AzAuth.findOperatorByPoliceNumber(q)
+          : [];
+        if (!matches.length) {
+          resBox.innerHTML = '<div style="font-size:10px;color:#9CA3AF;padding:6px;background:#0D0D0D;border-radius:6px;">Nenhum perfil encontrado com "' + escapeHtml(q) + '". Peca ao operador para criar o perfil dele ou entrar na sala.</div>';
+          return;
+        }
+        resBox.innerHTML = matches.slice(0, 6).map(function (u) {
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0D0D0D;border:1px solid #C5A869/60;border-radius:8px;padding:7px 9px;">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:11px;font-weight:900;color:#FFFFFF;">' + escapeHtml(u.qra || u.name || "OPERADOR") + '</div>' +
+              '<div style="font-size:9.5px;color:#C5A869;">N. Policia: ' + escapeHtml(u.policeNumber || "--") + ' • Sangue: ' + escapeHtml(u.bloodType || "NI") + '</div>' +
+            '</div>' +
+            '<button type="button" data-gr-connect-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:10px;font-weight:900;cursor:pointer;">+ CONECTAR</button>' +
+          '</div>';
+        }).join("");
+        resBox.querySelectorAll("[data-gr-connect-pol]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const pol = btn.getAttribute("data-gr-connect-pol");
+            const freq = doc.getElementById("azGrFreqSelect")?.value || "frequente";
+            const platoon = doc.getElementById("azGrPlatoonInput")?.value || "";
+            connectExistingOperatorProfile(pol, { workFrequency: freq, platoonUnit: platoon });
+            renderGuarnicaoModalList();
+            if (typeof global.showToast === "function") global.showToast("Operador conectado a sua rede.");
+          });
         });
-        doc.getElementById("azGrAddName").value = "";
-        doc.getElementById("azGrAddUnit").value = "";
-        doc.getElementById("azGrAddAllergy").value = "";
-        renderGuarnicaoModalList();
-      });
+      };
+      doc.getElementById("azGrSearchBtn").addEventListener("click", runProfileSearch);
     }
     return modal;
   }
@@ -1077,24 +1199,48 @@
     if (!box) return;
     const list = readRecurrentRoster();
     if (list.length === 0) {
-      box.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;font-size:11px;color:#9CA3AF;text-align:center;">Nenhum operador recorrente salvo ainda.</div>';
+      box.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;font-size:11px;color:#9CA3AF;text-align:center;">Nenhum operador conectado ainda. Busque pelo N. de Policia acima ou entre em uma sala.</div>';
       return;
     }
     box.innerHTML = "";
     list.forEach(function (op) {
       const card = doc.createElement("div");
-      card.style.cssText = "background:#161616;border:1px solid " + (op.emergency ? "#EF4444" : "#3A362C") + ";border-radius:10px;padding:10px;";
+      card.style.cssText = "background:#161616;border:1px solid " + (op.emergency ? "#EF4444" : "#3A362C") + ";border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;";
+      const freqLabel = WORK_FREQ_LABELS[op.workFrequency] || "Frequente";
+      const srvCount = Number(op.servicesTogether || 0);
       card.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
           '<div>' +
-            '<div style="font-size:12px;font-weight:900;color:#FFFFFF;">' + escapeHtml(op.indicativo) + '</div>' +
-            '<div style="font-size:10px;color:#C5A869;">' + escapeHtml(op.unitBpmCia || "Unidade nao informada") + '</div>' +
+            '<div style="font-size:12px;font-weight:900;color:#FFFFFF;">' + escapeHtml(op.indicativo) + (op.policeNumber ? (' • Pol ' + escapeHtml(op.policeNumber)) : '') + '</div>' +
+            '<div style="font-size:10px;color:#C5A869;">' + escapeHtml(op.platoonUnit || op.unitBpmCia || "Pelotao nao definido") + ' • Servicos juntos: <strong>' + srvCount + '</strong></div>' +
           '</div>' +
-          '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">Ficha Medica</button>' +
+          '<div style="display:flex;gap:5px;">' +
+            '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;">Ficha Medica</button>' +
+            '<button type="button" class="az-gr-del-btn" style="min-height:44px;padding:0 9px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;cursor:pointer;">Remover</button>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">' +
+          '<select class="az-gr-freq-sel" style="min-height:38px;padding:0 6px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;">' +
+            '<option value="sempre"' + (op.workFrequency === "sempre" ? " selected" : "") + '>Sempre / Mesma Guarnicao</option>' +
+            '<option value="frequente"' + (op.workFrequency === "frequente" || !op.workFrequency ? " selected" : "") + '>Frequente (' + escapeHtml(freqLabel) + ')</option>' +
+            '<option value="esporadico"' + (op.workFrequency === "esporadico" ? " selected" : "") + '>Esporadico</option>' +
+            '<option value="apoio"' + (op.workFrequency === "apoio" ? " selected" : "") + '>Apoio Externo</option>' +
+          '</select>' +
+          '<input type="text" class="az-gr-platoon-inp" value="' + escapeHtml(op.platoonUnit || "") + '" placeholder="Pelotao / Guarnicao" style="min-height:38px;padding:0 8px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;">' +
         '</div>' +
         buildMedicalCardHtml(op, { inAuthorizedRoom: Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) });
       card.querySelector(".az-gr-inspect-btn").addEventListener("click", function () {
         openOperatorMedicalModal(op);
+      });
+      card.querySelector(".az-gr-del-btn").addEventListener("click", function () {
+        removeRecurrentOperator(op.uid || op.indicativo);
+        renderGuarnicaoModalList();
+      });
+      card.querySelector(".az-gr-freq-sel").addEventListener("change", function () {
+        updateConnectionMetadata(op.uid || op.indicativo, { workFrequency: this.value });
+      });
+      card.querySelector(".az-gr-platoon-inp").addEventListener("change", function () {
+        updateConnectionMetadata(op.uid || op.indicativo, { platoonUnit: this.value });
       });
       box.appendChild(card);
     });
@@ -1171,6 +1317,9 @@
     logoutAccountKeepCache: logoutAccountKeepCache,
     readRecurrentRoster: readRecurrentRoster,
     upsertRecurrentOperator: upsertRecurrentOperator,
+    connectExistingOperatorProfile: connectExistingOperatorProfile,
+    recordSharedShiftWithMate: recordSharedShiftWithMate,
+    updateConnectionMetadata: updateConnectionMetadata,
     removeRecurrentOperator: removeRecurrentOperator,
     canViewMedicalData: canViewMedicalData,
     buildMedicalCardHtml: buildMedicalCardHtml,

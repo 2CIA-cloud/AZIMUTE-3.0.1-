@@ -380,6 +380,14 @@
           '</div>',
           '<div id="azWebViewerFrameWrap" style="position:relative;flex:1;background:#0D0D0D;overflow:hidden;">',
             '<div id="azWebViewerLoadingMask" style="display:flex;position:absolute;inset:0;background:#0D0D0D;align-items:center;justify-content:center;color:#C5A869;font-size:11px;font-weight:800;letter-spacing:0.08em;z-index:2;pointer-events:none;">CARREGANDO VISOR...</div>',
+            '<div id="azWebViewerBlockedBanner" style="display:none;position:absolute;inset:12px;z-index:4;background:rgba(13,13,13,0.96);border:1.5px solid #C5A869;border-radius:12px;padding:16px;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;">',
+              '<div style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.06em;text-transform:uppercase;">Aviso de Seguranca do Portal (X-Frame-Options)</div>',
+              '<p id="azWebViewerBlockedMsg" style="margin:0;max-width:380px;font-size:11.5px;color:#E5E7EB;line-height:1.45;">O portal de destino bloqueia exibicao em quadro embutido neste navegador. Voce pode tentar recarregar no visor ou abrir em uma janela auxiliar mantendo sua sessao e CAPTCHA.</p>',
+              '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">',
+                '<button type="button" id="azWebViewerRetryFrameBtn" style="min-height:40px;padding:6px 12px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#E2CE99;font-size:11px;font-weight:800;cursor:pointer;">Tentar no Visor</button>',
+                '<button type="button" id="azWebViewerAuxBtn" style="min-height:40px;padding:6px 14px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Abrir em Janela Auxiliar</button>',
+              '</div>',
+            '</div>',
             '<iframe id="azWebViewerFrame" title="Conteudo Externo AZIMUTE" style="width:100%;height:100%;border:0;background:#0D0D0D;display:block;" referrerpolicy="no-referrer-when-downgrade" allow="geolocation; camera; clipboard-read; clipboard-write"></iframe>',
             '<button type="button" id="azWebViewerCornerExpandBottomBtn" aria-label="Expandir ou recolher visor" aria-pressed="false" style="position:absolute;right:8px;bottom:8px;z-index:5;min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.75);">',
               '<svg id="azWebViewerCornerExpandBottomSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + buildExpandSvgMarkup(false) + '</svg>',
@@ -396,24 +404,27 @@
       doc.getElementById("azWebViewerCornerExpandBottomBtn").addEventListener("click", toggleViewerCornerExpand);
       doc.getElementById("azWebViewerExtBtn").addEventListener("click", function () {
         const cur = activeUrl;
-        const lbl = activeTitle;
-        closeInternalViewer();
-        if (isCapacitorNative()) {
-          openExternally(cur, { useCustomTab: true });
-        } else {
-          openRedirectPrompt(cur, lbl);
-        }
+        openExternally(cur, { useCustomTab: true });
+      });
+      doc.getElementById("azWebViewerAuxBtn").addEventListener("click", function () {
+        const cur = activeUrl;
+        openExternally(cur, { useCustomTab: true });
+      });
+      doc.getElementById("azWebViewerRetryFrameBtn").addEventListener("click", function () {
+        const ban = doc.getElementById("azWebViewerBlockedBanner");
+        const frm = doc.getElementById("azWebViewerFrame");
+        if (ban) ban.style.display = "none";
+        if (frm && activeUrl) frm.setAttribute("src", activeUrl);
       });
 
       const frame = doc.getElementById("azWebViewerFrame");
       frame.addEventListener("error", function () {
         if (!activeUrl || viewer.style.display === "none") return;
-        const cur = activeUrl;
-        const lbl = activeTitle;
         markSiteFrameBlocked(activeSiteKey);
-        closeInternalViewer();
-        if (isCapacitorNative()) openExternally(cur, { useCustomTab: true });
-        else openRedirectPrompt(cur, lbl);
+        const mask = doc.getElementById("azWebViewerLoadingMask");
+        const ban = doc.getElementById("azWebViewerBlockedBanner");
+        if (mask) mask.style.display = "none";
+        if (ban) ban.style.display = "flex";
       });
       frame.addEventListener("load", function () {
         if (!activeUrl || viewer.style.display === "none") return;
@@ -436,16 +447,12 @@
             }
           }
         } catch (_) {}
-        if (blockedByBlankOrErrorDoc) {
-          const cur = activeUrl;
-          const lbl = activeTitle;
-          markSiteFrameBlocked(activeSiteKey);
-          closeInternalViewer();
-          if (isCapacitorNative()) openExternally(cur, { useCustomTab: true });
-          else openRedirectPrompt(cur, lbl);
-          return;
-        }
         if (mask) mask.style.display = "none";
+        if (blockedByBlankOrErrorDoc) {
+          markSiteFrameBlocked(activeSiteKey);
+          const ban = doc.getElementById("azWebViewerBlockedBanner");
+          if (ban) ban.style.display = "flex";
+        }
       });
 
       bindViewerDrag();
@@ -623,10 +630,6 @@
     const targetUrl = String(url || "").trim();
     if (!targetUrl || seqId !== loadSeq) return false;
 
-    if (isKnownFrameBlockedSite(siteKey)) {
-      return true;
-    }
-
     try {
       if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.probeExternalUrl === "function") {
         const res = await global.AzNexos.native.probeExternalUrl(targetUrl);
@@ -645,7 +648,7 @@
         if (seqId !== loadSeq) return false;
         const xfo = String(headRes.headers.get("x-frame-options") || "").toLowerCase();
         const csp = String(headRes.headers.get("content-security-policy") || "").toLowerCase();
-        if (xfo.includes("deny")) return true;
+        if (xfo.includes("deny") || xfo.includes("sameorigin") && parsed.origin !== global.location.origin) return true;
         if (csp.includes("frame-ancestors")) {
           const match = csp.match(/frame-ancestors([^;]+)/);
           const dir = match ? match[1] : "";
@@ -664,18 +667,27 @@
     const siteKey = normalizeSiteHost(raw);
     const toolKey = resolveToolKey(raw, cfg, siteKey);
 
-    if (!cfg.forceNotice && siteKey && isAlwaysRedirect(siteKey)) {
+    // No APK Android, usa WebView integrada dentro da tela do AZIMUTE com suporte total ao CAPTCHA humano interativo
+    const nat = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (isCapacitorNative() && nat && typeof nat.openInAppWebView === "function" && !cfg.forceRedirectNotice) {
+      activeUrl = raw;
+      activeTitle = String(cfg.title || siteKey || "VISOR INTEGRADO").trim();
+      activeSiteKey = siteKey;
+      activeToolKey = toolKey;
+      try {
+        const res = await nat.openInAppWebView({ url: raw, title: activeTitle });
+        if (res && res.ok) {
+          return { redirected: false, viewerOpen: true, inAppWebView: true, toolKey: activeToolKey, siteKey: siteKey };
+        }
+      } catch (_) {}
+    }
+
+    if (!cfg.forceRedirectNotice && !cfg.preferInternalTv && siteKey && isAlwaysRedirect(siteKey)) {
       await openExternally(raw, { useCustomTab: true });
       return { redirected: true, skippedNotice: true, siteKey: siteKey };
     }
 
-    // No APK Android, portais bloqueadores (REDS, IMEI, BNMP, Helos) abrem direto via Custom Tabs mantendo login/CAPTCHA/sessao
-    if (isCapacitorNative() && !cfg.forceRedirectNotice && !cfg.allowBlockedFrame && isKnownFrameBlockedSite(siteKey)) {
-      await openExternally(raw, { useCustomTab: true });
-      return { redirected: true, customTab: true, siteKey: siteKey };
-    }
-
-    if (cfg.forceRedirectNotice || (!cfg.allowBlockedFrame && isKnownFrameBlockedSite(siteKey))) {
+    if (cfg.forceRedirectNotice) {
       openRedirectPrompt(raw, cfg.title || siteKey);
       return { redirected: false, promptShown: true, siteKey: siteKey };
     }
@@ -685,6 +697,7 @@
     const domEl = doc.getElementById("azWebViewerDomain");
     const frame = doc.getElementById("azWebViewerFrame");
     const mask = doc.getElementById("azWebViewerLoadingMask");
+    const blockedBanner = doc.getElementById("azWebViewerBlockedBanner");
 
     loadSeq += 1;
     const mySeq = loadSeq;
@@ -696,6 +709,7 @@
     if (titleEl) titleEl.textContent = activeTitle;
     if (domEl) domEl.textContent = siteKey || raw;
     if (mask) mask.style.display = "flex";
+    if (blockedBanner) blockedBanner.style.display = "none";
 
     winPos = { left: null, top: null };
     const initialStage = cfg.stage ? clampStage(cfg.stage) : (cfg.maximized ? 4 : getSavedStageForTool(toolKey));
@@ -706,23 +720,18 @@
     viewer.classList.add("is-open");
     applyViewerGeometry();
 
-    const blocked = await detectIfOriginBlocksFraming(raw, mySeq, siteKey);
-    if (blocked && mySeq === loadSeq && viewer.style.display !== "none") {
-      closeInternalViewer();
-      if (isCapacitorNative()) {
-        await openExternally(raw, { useCustomTab: true });
-        return { redirected: true, customTab: true, blockedToCustomTab: true, siteKey: siteKey };
-      }
-      openRedirectPrompt(raw, activeTitle);
-      return { redirected: false, blockedToPrompt: true, siteKey: siteKey };
-    }
-
-    if (mySeq === loadSeq && viewer.style.display !== "none" && frame) {
+    if (frame) {
       frame.setAttribute("src", raw);
-      // Garante ocultacao da mascara mesmo em redirects rapidos sem disparo completo
       setTimeout(function () {
         if (mySeq === loadSeq && mask) mask.style.display = "none";
       }, 1800);
+    }
+
+    const blocked = await detectIfOriginBlocksFraming(raw, mySeq, siteKey);
+    if (blocked && mySeq === loadSeq && viewer.style.display !== "none") {
+      if (mask) mask.style.display = "none";
+      if (blockedBanner) blockedBanner.style.display = "flex";
+      return { redirected: false, viewerOpen: true, blockedHintVisible: true, siteKey: siteKey };
     }
 
     return { redirected: false, viewerOpen: true, stage: currentStage, toolKey: activeToolKey, siteKey: siteKey };

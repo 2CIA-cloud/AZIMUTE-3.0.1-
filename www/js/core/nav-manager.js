@@ -1,7 +1,7 @@
 /* ==========================================================================
    AZIMUTE — www/js/core/nav-manager.js
-   Gerenciador centralizado de navegacao (5 Corredores), subpastas, modais,
-   botao unico < VOLTAR (topo esquerdo) e historico/backButton Android.
+   Gerenciador centralizado de navegacao (7 Abas Restauradas + Subpastas),
+   modais, botao unico < VOLTAR (topo esquerdo) e backButton Android.
    Regra Zero: abrir uma tela ou modal fecha os anteriores sem duplicar listeners.
    ========================================================================== */
 (function (global) {
@@ -9,13 +9,12 @@
 
   if (global.AzNav && global.AzNav.__initialized) return;
 
-  const CORRIDORS = ["home", "gps", "regioes", "saude", "configuracoes"];
+  const CORRIDORS = ["home", "regioes", "gps", "nexo", "atalhos", "saude", "configuracoes"];
   const CORRIDOR_OF_VIEW = {
     home: "home",
     gps: "gps",
     regioes: "regioes",
     unidades: "regioes",
-    nexo: "regioes",
     estadios: "regioes",
     rpm1: "regioes",
     rpm2: "regioes",
@@ -28,16 +27,18 @@
     "1bpm": "regioes",
     "41bpm": "regioes",
     "49bpm": "regioes",
+    nexo: "nexo",
+    nomad: "nexo",
+    atalhos: "atalhos",
+    alvos: "atalhos",
+    rpas: "atalhos",
     saude: "saude",
-    rpas: "saude",
-    configuracoes: "configuracoes",
-    atalhos: "configuracoes",
-    alvos: "configuracoes"
+    configuracoes: "configuracoes"
   };
 
   const SUBFOLDER_VIEWS = new Set([
-    "nexo", "estadios", "rpm1", "rpm2", "rpm3", "especializadas", "skeleton",
-    "18bpm", "34bpm", "5bpm", "1bpm", "41bpm", "49bpm", "rpas", "atalhos", "alvos"
+    "estadios", "rpm1", "rpm2", "rpm3", "especializadas", "skeleton",
+    "18bpm", "34bpm", "5bpm", "1bpm", "41bpm", "49bpm", "rpas", "alvos"
   ]);
 
   const modalRegistry = new Map();
@@ -49,7 +50,9 @@
 
   function normalizeViewId(viewId) {
     const raw = String(viewId || "home").trim();
-    return raw === "unidades" ? "regioes" : (raw || "home");
+    if (raw === "unidades") return "regioes";
+    if (raw === "nomad") return "nexo";
+    return raw || "home";
   }
 
   function getCorridorForView(viewId) {
@@ -174,7 +177,7 @@
   function stopNomadSpeechIfLeaving(prevView, nextView) {
     const prev = normalizeViewId(prevView);
     const next = normalizeViewId(nextView);
-    if (prev !== next && (prev === "nexo" || prev === "regioes")) {
+    if (prev !== next && prev === "nexo") {
       try {
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
           global.AzVoiceTactical.stopSpeech();

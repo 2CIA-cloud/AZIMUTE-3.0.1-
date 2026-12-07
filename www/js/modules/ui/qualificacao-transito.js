@@ -529,16 +529,19 @@
     if (changed) {
       writeStorageList(ALARMS_KEY, list);
       renderAlarmsList();
+      const silencedByGroup = Boolean(global.AzNomadCalendar && typeof global.AzNomadCalendar.isOperatorInActiveGroup === "function" && global.AzNomadCalendar.isOperatorInActiveGroup());
       firedList.forEach(function (alm) {
-        playAlarmChime();
-        const alertMsg = "LEMBRETE QUALIFICACAO (" + alm.triggerLabel + "): " + alm.note;
+        if (!silencedByGroup) {
+          playAlarmChime();
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
+            try { global.AzVoiceTactical.speakDynamic("Lembrete de qualificacao: " + alm.note); } catch (_) {}
+          }
+          if (global.Notification && global.Notification.permission === "granted") {
+            try { new global.Notification("AZIMUTE • Lembrete Qualificacao", { body: alm.note }); } catch (_) {}
+          }
+        }
+        const alertMsg = (silencedByGroup ? "[SILENCIADO EM GRUPO] " : "") + "LEMBRETE QUALIFICACAO (" + alm.triggerLabel + "): " + alm.note;
         if (typeof global.showToast === "function") global.showToast(alertMsg, 7000);
-        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speakDynamic === "function") {
-          try { global.AzVoiceTactical.speakDynamic("Lembrete de qualificacao: " + alm.note); } catch (_) {}
-        }
-        if (global.Notification && global.Notification.permission === "granted") {
-          try { new global.Notification("AZIMUTE • Lembrete Qualificacao", { body: alm.note }); } catch (_) {}
-        }
       });
     }
     return firedList;

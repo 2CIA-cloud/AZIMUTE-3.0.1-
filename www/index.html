@@ -52,10 +52,11 @@
                         <h2 id="azAuthTitle" class="text-lg font-extrabold text-white uppercase tracking-wider leading-tight">AZIMUTE</h2>
                     </div>
                 </div>
-                <span class="text-[10px] font-mono px-2 py-1 rounded bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] shrink-0">SHA-256</span>
+                <span class="text-[10px] font-mono px-2 py-1 rounded bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] shrink-0">ACESSO SEGURO</span>
             </div>
 
             <div id="azAuthFeedbackMsg" class="hidden text-xs font-mono bg-[#0D0D0D] border rounded-xl p-2.5"></div>
+            <div id="azAuthReauthBanner" class="hidden text-xs font-mono bg-[#2A1F0A] border border-[#C5A869] text-[#FDE68A] rounded-xl p-2.5">Reautenticação periódica exigida. Confirme sua senha para liberar a sessão.</div>
 
             <div id="azAuthPendingCard" class="hidden bg-[#0D0D0D] border border-[#C5A869] rounded-xl p-4 text-center space-y-3">
                 <div class="text-xs font-extrabold uppercase tracking-wider text-[#FBBF24]">Aguardando Liberação</div>
@@ -76,25 +77,36 @@
                         <input type="text" id="azAuthLoginPol" autocomplete="username" placeholder="Ex: 1234567" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
                     </div>
                     <div>
-                        <label for="azAuthLoginPass" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Senha Pessoal</label>
+                        <label for="azAuthLoginPass" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Senha</label>
                         <input type="password" id="azAuthLoginPass" autocomplete="current-password" placeholder="Sua senha" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
                     </div>
                     <button type="button" id="azAuthLoginBtn" class="min-h-[44px] w-full rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">ENTRAR NO SISTEMA</button>
 
-                    <div class="pt-1 border-t border-[#2E2B24]">
-                        <button type="button" id="azAuthToggleMasterBtn" class="min-h-[44px] w-full text-[11px] font-bold text-[#C5A869] text-center underline cursor-pointer">Acesso Comando / Administrador Master</button>
-                        <div id="azAuthMasterPinBox" class="hidden mt-2 flex gap-2">
-                            <input type="password" id="azAuthMasterPinInput" autocomplete="off" placeholder="PIN do Comando" class="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869]/60 text-xs text-white">
-                            <button type="button" id="azAuthMasterPinBtn" class="min-h-[44px] px-4 rounded-xl bg-[#161616] border border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer shrink-0">LIBERAR</button>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#2E2B24]">
+                        <button type="button" id="azAuthForgotPassBtn" class="min-h-[44px] px-2 text-[11px] font-bold text-gray-300 hover:text-[#C5A869] underline cursor-pointer">Esqueci / Redefinir Senha</button>
+                        <button type="button" id="azAuthToggleMasterBtn" class="min-h-[44px] px-2 text-[11px] font-bold text-[#C5A869] underline cursor-pointer">Acesso de Administradores</button>
+                    </div>
+                    <div id="azAuthResetPassBox" class="hidden bg-[#0D0D0D] border border-[#C5A869]/50 rounded-xl p-3 space-y-2">
+                        <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">Redefinir Senha por Verificação</span>
+                        <input type="text" id="azAuthResetPolInput" placeholder="Número de Polícia" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#2E2B24] text-xs text-white">
+                        <input type="text" id="azAuthResetVerifyInput" placeholder="PIN de Recuperação ou 4 últimos dígitos do Telefone" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#2E2B24] text-xs text-white">
+                        <input type="password" id="azAuthResetNewPassInput" autocomplete="new-password" placeholder="Nova Senha (mín. 4 caracteres)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#2E2B24] text-xs text-white">
+                        <div class="flex gap-2">
+                            <button type="button" id="azAuthResetConfirmBtn" class="min-h-[44px] flex-1 rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">SALVAR NOVA SENHA</button>
+                            <button type="button" id="azAuthResetCancelBtn" class="min-h-[44px] px-3 rounded-xl bg-[#161616] border border-[#2E2B24] text-gray-300 text-xs font-bold uppercase cursor-pointer">Cancelar</button>
                         </div>
+                    </div>
+                    <div id="azAuthMasterPinBox" class="hidden mt-2 flex gap-2">
+                        <input type="password" id="azAuthMasterPinInput" autocomplete="off" placeholder="PIN Administrativo" class="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869]/60 text-xs text-white">
+                        <button type="button" id="azAuthMasterPinBtn" class="min-h-[44px] px-4 rounded-xl bg-[#161616] border border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer shrink-0">LIBERAR</button>
                     </div>
                 </div>
 
                 <div id="azAuthRegisterPane" class="hidden space-y-2.5">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                            <label for="azAuthRegName" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Nome Completo / Guerra</label>
-                            <input type="text" id="azAuthRegName" placeholder="Cb Silva / Nome Guerra" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
+                            <label for="azAuthRegName" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Nome de Guerra</label>
+                            <input type="text" id="azAuthRegName" placeholder="Ex: Cb Silva / Bravo 01" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
                         </div>
                         <div>
                             <label for="azAuthRegPol" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Número de Polícia</label>
@@ -105,11 +117,11 @@
                             <input type="tel" id="azAuthRegPhone" placeholder="(31) 99999-0000" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
                         </div>
                         <div>
-                            <label for="azAuthRegIce" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Contato Emergência (ICE)</label>
-                            <input type="tel" id="azAuthRegIce" placeholder="Telefone ICE (Opcional)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
+                            <label for="azAuthRegIce" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Contato ICE</label>
+                            <input type="tel" id="azAuthRegIce" placeholder="Telefone ICE" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
                         </div>
                         <div>
-                            <label for="azAuthRegPass" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Senha Pessoal</label>
+                            <label for="azAuthRegPass" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Senha</label>
                             <input type="password" id="azAuthRegPass" autocomplete="new-password" placeholder="Mínimo 4 caracteres" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
                         </div>
                         <div>
@@ -122,14 +134,22 @@
                                 <option value="AB+">AB+</option><option value="AB-">AB-</option>
                             </select>
                         </div>
+                        <div>
+                            <label for="azAuthRegAllergies" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Alergias</label>
+                            <input type="text" id="azAuthRegAllergies" placeholder="Medicamentos, alimentos ou Nenhuma" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
+                        </div>
+                        <div>
+                            <label for="azAuthRegDeviceRole" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Tipo de Aparelho</label>
+                            <select id="azAuthRegDeviceRole" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
+                                <option value="colete">Colete (Aparelho Principal)</option>
+                                <option value="bolso">Bolso (Aparelho Secundário)</option>
+                                <option value="pc">Base / PC</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
-                        <label for="azAuthRegAllergies" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Alergias</label>
-                        <input type="text" id="azAuthRegAllergies" placeholder="Medicamentos, alimentos ou Nenhuma" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
-                    </div>
-                    <div>
-                        <label for="azAuthRegMedCond" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Condições Médicas / Medicações / Obs. APH</label>
-                        <input type="text" id="azAuthRegMedCond" placeholder="Uso contínuo, restrições ou Nenhuma" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
+                        <label for="azAuthRegRecoveryPin" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">PIN de Recuperação (4–6 dígitos • Opcional)</label>
+                        <input type="text" id="azAuthRegRecoveryPin" maxlength="8" placeholder="Para redefinir senha se esquecer (padrão: 4 últimos dígitos do telefone)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white">
                     </div>
                     <button type="button" id="azAuthRegBtn" class="min-h-[44px] w-full rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">ENVIAR CADASTRO</button>
                 </div>
@@ -1310,11 +1330,7 @@
         <!-- ================= VIEW AERONAVES REMOTAMENTE PILOTADAS (RPAS) ================= -->
         <section id="view-rpas" class="hidden space-y-4">
             <div class="px-1 pt-0.5 flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH &amp; Drone • DJI Mavic 3 Enterprise</span>
-                <div class="inline-flex rounded-xl bg-[#0D0D0D] border border-[#C5A869]/60 p-0.5 gap-1">
-                    <button type="button" onclick="showView('saude')" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#161616] text-gray-300 hover:text-white text-[10.5px] font-bold uppercase cursor-pointer">APH &amp; Saúde</button>
-                    <button type="button" onclick="showView('rpas')" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#C5A869] text-[#010101] text-[10.5px] font-extrabold uppercase cursor-pointer">Drones / RPAS</button>
-                </div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Drones / RPAS • DJI Mavic 3 Enterprise</span>
             </div>
             <div id="rpasSubtabPainel" class="space-y-4">
                 <!-- 1º CAIXA DE SELEÇÃO DE RPA (COM ABA EXPANSÍVEL "ESPECIFICAÇÕES" INTEGRADA) -->
@@ -1846,10 +1862,10 @@
                 <!-- ================= VIEW APOIO (CONSULTAS E RECURSOS) ================= -->
         <section id="view-atalhos" class="hidden space-y-4" data-lazy-view="1"></section>
 
-        <!-- ================= VIEW CENTRAL DO NEXO (IA FLUIDA INTEGRADA + CONEXAO API + VOZ NEURAL) ================= -->
+        <!-- ================= VIEW CENTRAL DO NOMAD (FUSAO COMPLETA NOMAD + NEXO = NOMAD) ================= -->
         <section id="view-nexo" class="hidden space-y-3">
             <div class="bg-pmmg-card border border-pmmg-gold/60 rounded-2xl p-3 sm:p-4 space-y-3 shadow-xl">
-                <!-- Cabeçalho limpo estilo ChatGPT / Gemini -->
+                <!-- Cabecalho unico NOMAD -->
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2.5">
                     <div class="flex items-center gap-2 min-w-0">
                         <div class="min-w-0">
@@ -1866,28 +1882,135 @@
                     </div>
                 </div>
 
-                <!-- Aviso discreto quando nenhuma chave externa esta configurada (NOMAD 100% operacional offline) -->
-                <div id="nexoOfflineNoticeBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D0D0D] border border-pmmg-border text-[11px] font-mono text-gray-300">
-                    <span>Comandos locais e base offline do NOMAD ativos. Para consultas IA externas, cadastre sua chave em Ajustes.</span>
-                    <button type="button" id="nexoOpenAiSettingsBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869]/75 text-[#C5A869] text-[10.5px] font-bold uppercase cursor-pointer shrink-0">Ajustes &gt; Perfil IA</button>
+                <!-- Abas Internas Unificadas do NOMAD -->
+                <div id="azNomadTabBar" class="grid grid-cols-4 gap-1.5">
+                    <button type="button" data-nomad-tab="chat" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('chat')" class="min-h-[44px] px-2 py-1.5 rounded-xl bg-[#C5A869] text-[#010101] border border-[#C5A869] text-[10.5px] font-extrabold uppercase cursor-pointer">Assistente</button>
+                    <button type="button" data-nomad-tab="central" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('central')" class="min-h-[44px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[10.5px] font-extrabold uppercase cursor-pointer">Central</button>
+                    <button type="button" data-nomad-tab="calendario" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('calendario')" class="min-h-[44px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[10.5px] font-extrabold uppercase cursor-pointer">Calendário</button>
+                    <button type="button" data-nomad-tab="config" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('config')" class="min-h-[44px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[10.5px] font-extrabold uppercase cursor-pointer">Configurar</button>
                 </div>
 
-                <!-- Sugestões compactas -->
-                <div class="flex flex-wrap gap-1.5">
-                    <button type="button" data-nexo-quick-ask="Vou viajar para Juiz de Fora, como esta o trajeto?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Viagem &amp; Rota</button>
-                    <button type="button" data-nexo-quick-ask="Onde fica o mapa dos estadios?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Estadios</button>
-                    <button type="button" data-nexo-quick-ask="Qual o hospital mais proximo?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
-                    <button type="button" data-nexo-quick-ask="Verificar condicoes de voo para drone" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Voo &amp; Drone</button>
+                <!-- ABA 1: ASSISTENTE & VOZ NOMAD -->
+                <div id="azNomadPane_chat" class="space-y-3">
+                    <div id="nexoOfflineNoticeBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D0D0D] border border-pmmg-border text-[11px] font-mono text-gray-300">
+                        <span>Comandos locais, rotas e base offline do NOMAD ativos. Configure chave de IA ou voz ao lado.</span>
+                        <button type="button" id="nexoOpenAiSettingsBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869]/75 text-[#C5A869] text-[10.5px] font-bold uppercase cursor-pointer shrink-0">Configurar API &amp; Voz</button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-nexo-quick-ask="Vou viajar para Juiz de Fora, como esta o trajeto?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Viagem &amp; Rota</button>
+                        <button type="button" data-nexo-quick-ask="Onde fica o mapa dos estadios?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Estadios</button>
+                        <button type="button" data-nexo-quick-ask="Qual o hospital mais proximo?" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Hospital / APH</button>
+                        <button type="button" data-nexo-quick-ask="Verificar condicoes de voo para drone" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-gray-200 border border-pmmg-border text-[11px] font-semibold cursor-pointer">Voo &amp; Drone</button>
+                    </div>
+
+                    <div id="nexoCentralChatFeed" class="space-y-3 overflow-y-auto pr-0.5" style="min-height:210px;max-height:clamp(240px,52dvh,520px);-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto;touch-action:pan-y;"></div>
+
+                    <div class="flex items-center gap-1.5 pt-2 border-t border-pmmg-border">
+                        <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte algo ao NOMAD..." class="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-400 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none">
+                        <button type="button" id="nexoCentralMicBtn" class="min-h-[44px] min-w-[44px] px-2.5 py-2.5 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 select-none whitespace-nowrap" style="touch-action:none;-webkit-touch-callout:none;">Seg. Voz</button>
+                        <button type="button" id="nexoCentralSendBtn" class="min-h-[44px] min-w-[44px] px-3 py-2.5 rounded-xl bg-pmmg-khaki text-pmmg-black text-[11px] font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Enviar</button>
+                    </div>
                 </div>
 
-                <!-- Stream de conversa estilo ChatGPT / Gemini -->
-                <div id="nexoCentralChatFeed" class="space-y-3 overflow-y-auto pr-0.5" style="min-height:210px;max-height:clamp(240px,52dvh,520px);-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto;touch-action:pan-y;"></div>
+                <!-- ABA 2: CENTRAL TERRITORIAL & MISSOES NOMAD (UNIFICADO SEM MODULO NEXO SEPARADO) -->
+                <div id="azNomadPane_central" class="hidden space-y-3">
+                    <div class="bg-[#0D0D0D] border border-[#C5A869]/60 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <strong class="text-xs sm:text-sm font-extrabold text-white uppercase block">Central Territorial &amp; Planejamento NOMAD</strong>
+                                <span class="text-[11px] text-gray-400 block">Clima verificavel, shards offline, contexto operacional e comparativo de rotas em um unico lugar.</span>
+                            </div>
+                            <button type="button" id="azNomadOpenCentralModalBtn" onclick="window.azOpenNexoModal && window.azOpenNexoModal()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">Abrir Painel Completo</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                            <button type="button" onclick="window.azOpenDeslocamentoModal && window.azOpenDeslocamentoModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-white text-xs font-bold text-left cursor-pointer">Planejador de Viagem &amp; Deslocamento</button>
+                            <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('calendario')" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-xs font-bold text-left cursor-pointer">Escala, Ferias &amp; Jogos em BH</button>
+                        </div>
+                    </div>
+                </div>
 
-                <!-- Barra de mensagem + Segurar para Falar -->
-                <div class="flex items-center gap-1.5 pt-2 border-t border-pmmg-border">
-                    <input type="text" id="nexoCentralPromptInput" placeholder="Pergunte algo ao NOMAD..." class="flex-1 min-w-0 min-h-[44px] px-3 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-400 opacity-100 rounded-xl border border-[#C5A869] focus:outline-none">
-                    <button type="button" id="nexoCentralMicBtn" class="min-h-[44px] min-w-[44px] px-2.5 py-2.5 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer shrink-0 select-none whitespace-nowrap" style="touch-action:none;-webkit-touch-callout:none;">Seg. Voz</button>
-                    <button type="button" id="nexoCentralSendBtn" class="min-h-[44px] min-w-[44px] px-3 py-2.5 rounded-xl bg-pmmg-khaki text-pmmg-black text-[11px] font-extrabold uppercase cursor-pointer shrink-0 whitespace-nowrap">Enviar</button>
+                <!-- ABA 3: CALENDARIO DINAMICO ANUAL NO NOMAD -->
+                <div id="azNomadPane_calendario" class="hidden space-y-3">
+                    <div id="azNomadCalendarMount" class="space-y-3"></div>
+                </div>
+
+                <!-- ABA 4: CONFIGURACAO UNICA DO NOMAD (1. API -> 2. VOZ -> 3. LIBERDADE DE INTERACAO) -->
+                <div id="azNomadPane_config" class="hidden space-y-3">
+                    <!-- 1. CONFIGURAR API -->
+                    <div id="nexoAiConfigPanel" class="bg-[#0D0D0D] border border-[#C5A869]/60 rounded-xl p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2">
+                            <div>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold block">1. Configurar API</span>
+                                <span class="text-[10px] font-mono text-gray-300 block">Chave unica opcional salva apenas no aparelho. Sem chave, o NOMAD opera 100% offline.</span>
+                            </div>
+                            <button type="button" id="azToggleKeysVisBtn" class="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#161616] border border-pmmg-border text-[10.5px] font-mono font-bold text-gray-200 cursor-pointer shrink-0">Mostrar Chave</button>
+                        </div>
+                        <input type="password" id="azAiSingleKeyInp" autocomplete="off" placeholder="Cole sua chave Gemini / OpenAI / Groq (opcional)" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs font-mono text-white rounded-xl border border-pmmg-border focus:outline-none focus:border-[#C5A869]">
+                        <div id="azAiConnStatusBox" class="hidden text-[11px] font-mono bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1"></div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="azAiSaveConfigBtn" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-pmmg-khaki text-pmmg-black text-xs font-extrabold uppercase cursor-pointer">Salvar Chave</button>
+                            <button type="button" id="azAiTestConnBtn" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869] text-xs font-mono font-extrabold uppercase cursor-pointer">Testar Conexao</button>
+                            <button type="button" id="azAiClearKeyBtn" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Limpar</button>
+                        </div>
+                    </div>
+
+                    <!-- 2. SELECIONAR VOZ -->
+                    <div id="azNomadVoiceSettingsBox" class="bg-[#0D0D0D] border border-pmmg-border rounded-xl p-3 space-y-2.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold block">2. Selecionar Voz &amp; Controle Imediato</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label for="azTtsVoiceSelect" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block mb-1">Timbre / Voz do Sistema</label>
+                                <select id="azTtsVoiceSelect" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs font-mono text-white rounded-xl border border-pmmg-border cursor-pointer"></select>
+                            </div>
+                            <div>
+                                <label for="azNomadVoiceRateSelect" class="text-[10px] font-mono font-bold uppercase text-pmmg-khaki block mb-1">Velocidade da Fala</label>
+                                <select id="azNomadVoiceRateSelect" class="w-full min-h-[44px] px-3 py-2 bg-[#161616] text-xs font-mono text-white rounded-xl border border-pmmg-border cursor-pointer">
+                                    <option value="0.9">0.9x (Cadenciada)</option>
+                                    <option value="1.02" selected>1.0x (Operacional Padrao)</option>
+                                    <option value="1.15">1.15x (Rapida)</option>
+                                    <option value="1.3">1.3x (Direta)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="azTestTtsVoiceBtn" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-bold uppercase cursor-pointer">Testar Voz</button>
+                            <button type="button" id="azNomadConfigStopVoiceBtn" onclick="window.AzVoiceTactical && window.AzVoiceTactical.stopSpeech && window.AzVoiceTactical.stopSpeech()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#2A1010] border border-[#EF4444] text-[#FCA5A5] text-xs font-mono font-extrabold uppercase cursor-pointer">PARAR VOZ</button>
+                        </div>
+                        <details id="azVoiceAdvancedDetails" class="bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-2">
+                            <summary class="text-[10.5px] font-mono font-bold text-[#C5A869] cursor-pointer">Copiloto Flutuante, Palavra de Despertar &amp; Voz Personalizada</summary>
+                            <div class="space-y-2 pt-2">
+                                <div id="azVoiceCloneStatusTxt" class="text-[11px] font-mono text-pmmg-khaki bg-[#0D0D0D] border border-pmmg-border rounded-lg p-2">Voz local offline ativa por padrao.</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <label for="azVoiceCloneEnabledChk" class="bg-[#0D0D0D] p-2.5 rounded-lg border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"><span class="text-xs font-mono font-bold text-gray-200">Voz Personalizada</span><input type="checkbox" id="azVoiceCloneEnabledChk" class="w-5 h-5 accent-[#C5A869]"></label>
+                                    <label for="azVoiceAutoNexoChk" class="bg-[#0D0D0D] p-2.5 rounded-lg border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"><span class="text-xs font-mono font-bold text-gray-200">Responder Falando Auto</span><input type="checkbox" id="azVoiceAutoNexoChk" class="w-5 h-5 accent-[#C5A869]"></label>
+                                    <label for="azChkNexoCopilot" class="bg-[#0D0D0D] p-2.5 rounded-lg border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"><span class="text-xs font-mono font-bold text-gray-200">Esfera Flutuante NOMAD</span><input type="checkbox" id="azChkNexoCopilot" checked onchange="window.AzNexoOrchestrator && window.AzNexoOrchestrator.setCopilotEnabled(this.checked)" class="w-5 h-5 accent-[#C5A869]"></label>
+                                    <label for="azChkNexoWakeWord" class="bg-[#0D0D0D] p-2.5 rounded-lg border border-pmmg-border flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"><span class="text-xs font-mono font-bold text-gray-200">Despertar ("NOMAD" / "AZMU")</span><input type="checkbox" id="azChkNexoWakeWord" onchange="window.AzVoiceTactical && window.AzVoiceTactical.setWakeWordEnabled(this.checked)" class="w-5 h-5 accent-[#C5A869]"></label>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="file" id="azVoiceCloneFileInput" accept="audio/*" class="sr-only">
+                                    <button type="button" id="azVoiceClonePickBtn" onclick="document.getElementById('azVoiceCloneFileInput')?.click()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869] text-xs font-mono font-bold uppercase cursor-pointer">Escolher Arquivo</button>
+                                    <button type="button" id="azVoiceCloneClearBtn" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-red-400 border border-red-500/50 text-xs font-mono font-bold uppercase cursor-pointer">Remover Voz</button>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <!-- 3. NIVEL DE LIBERDADE DE INTERACAO -->
+                    <div id="azNomadFreedomBox" class="bg-[#0D0D0D] border border-pmmg-border rounded-xl p-3 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold">3. Nivel de Liberdade de Interacao</span>
+                            <span id="azNomadFreedomBadge" class="text-[10px] font-mono font-bold text-[#C5A869]">Durante o Turno</span>
+                        </div>
+                        <div id="azNomadFreedomGroup" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <button type="button" data-nomad-freedom="viagens" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[10.5px] font-bold cursor-pointer">Somente em Viagens</button>
+                            <button type="button" data-nomad-freedom="turno" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#C5A869] text-[#010101] border border-[#C5A869] text-[10.5px] font-extrabold cursor-pointer">Durante o Turno</button>
+                            <button type="button" data-nomad-freedom="sob_demanda" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[10.5px] font-bold cursor-pointer">Sob Demanda / Silencioso</button>
+                            <button type="button" data-nomad-freedom="proativo" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border text-[10.5px] font-bold cursor-pointer">Proativo</button>
+                        </div>
+                    </div>
+
+                    <button type="button" id="nexoCloseConfigBtn" class="min-h-[44px] w-full rounded-xl bg-[#161616] border border-[#C5A869]/60 text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Voltar ao Assistente NOMAD</button>
                 </div>
             </div>
         </section>
@@ -1943,32 +2066,42 @@
         <span>VOLTAR</span>
     </button>
 
-    <!-- MENU GLOBAL INFERIOR COM 5 CORREDORES LIMPOS (INÍCIO • MAPA • TERRITÓRIO • APH & DRONE • AJUSTES) -->
-    <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1.5 py-1.5 shadow-2xl">
-        <div id="mobileBottomNavGrid" class="max-w-3xl mx-auto grid grid-cols-5 gap-1 text-[9.5px] sm:text-[10.5px] font-bold items-center" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+    <!-- MENU GLOBAL INFERIOR RESTAURADO (7 ABAS: INÍCIO • UNIDADES • MAPA • NOMAD • FUNÇÕES • APH • AJUSTES) -->
+    <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1 py-1.5 shadow-2xl">
+        <div id="mobileBottomNavGrid" class="max-w-4xl mx-auto grid grid-cols-7 gap-0.5 text-[9px] sm:text-[10.5px] font-bold items-center" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
             <!-- 1. Início -->
-            <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer">
+            <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Início">
                 <i data-lucide="home" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Início</span>
             </button>
-            <!-- 2. Mapa -->
+            <!-- 2. Unidades -->
+            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Unidades Policiais e Estádios">
+                <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">Unidades</span>
+            </button>
+            <!-- 3. Mapa -->
             <button type="button" onclick="showView('gps')" id="bnav-gps" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapa">
                 <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Mapa</span>
                 <span id="azBnavMapNotifBadge" class="hidden" aria-hidden="true">0</span>
             </button>
-            <!-- 3. Território (NOMAD + NEXO + Unidades + Hospitais + Comércios) -->
-            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Território: NOMAD, NEXO e Unidades">
-                <i data-lucide="compass" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Território</span>
+            <!-- 4. NOMAD (Cérebro Único: IA, Voz, Rotas & Calendário) -->
+            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="NOMAD: Inteligência, Voz &amp; Escala">
+                <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">NOMAD</span>
             </button>
-            <!-- 4. APH & Drone -->
-            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="APH, Cartão Saúde e Drones">
+            <!-- 5. Funções -->
+            <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções Operacionais, Alvos e Turno">
+                <i data-lucide="grid" class="w-4 h-4 mb-0.5"></i>
+                <span class="truncate">Funções</span>
+            </button>
+            <!-- 6. APH -->
+            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="APH &amp; Saúde M.A.R.C.H.">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
-                <span class="truncate">APH/Drone</span>
+                <span class="truncate">APH</span>
             </button>
-            <!-- 5. Ferramentas & Ajustes -->
-            <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Ferramentas e Ajustes">
+            <!-- 7. Ajustes -->
+            <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Ajustes">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
                     <circle cx="12" cy="12" r="3"/>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -2141,6 +2274,12 @@
     </div>
     <div style="display:flex;flex-direction:column;gap:5px;">
       <div id="azWaSubroomMount"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+        <button type="button" id="azWaAddMemberBtn" class="az-atak-tool-btn is-active" style="height:30px !important;padding:0 9px !important;font-size:9.5px !important;">+ Adicionar Membro</button>
+        <button type="button" id="azWaRemoveMemberBtn" class="az-atak-tool-btn is-danger" style="height:30px !important;padding:0 9px !important;font-size:9.5px !important;">Remover Membro</button>
+        <button type="button" id="azWaSendInviteBtn" class="az-atak-tool-btn" style="height:30px !important;padding:0 9px !important;font-size:9.5px !important;border-color:#C5A869 !important;color:#C5A869 !important;">Enviar Convite</button>
+      </div>
+      <div id="azWaMemberPickerBox" style="display:none;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;padding:7px;flex-direction:column;gap:5px;"></div>
       <div id="azWaMembersChips" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;"></div>
     </div>
   </div>
@@ -2647,7 +2786,7 @@
       </div>
       <button type="button" class="az-atak-tool-btn is-active" id="azPttHoldBtn" style="width:100%;">TRANSMITIR PTT (OU FONE P2)</button>
       <div style="display:flex;gap:6px;align-items:center;">
-        <select id="azTtsVoiceSelect" class="az-team-input" style="font-size:10px !important;min-height:44px;"></select>
+        <button type="button" class="az-atak-tool-btn" style="flex:1;" onclick="window.showView && window.showView('nexo'); window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('config');">VOZ NO NOMAD</button>
         <button type="button" class="az-atak-tool-btn" id="azDockTestTtsBtn">TESTAR VOZ</button>
       </div>
     </div>
@@ -2894,11 +3033,22 @@
   </div>
 </div>
 
-<!-- Modal Meu Status (Ao clicar no próprio ícone) -->
-<div id="azMyStatusModal" role="dialog" aria-label="Meu Status Operacional">
+<!-- Modal Meu Status & Funcao na Guarnicao (Ao clicar no proprio icone no Mapa ou Grupo) -->
+<div id="azMyStatusModal" role="dialog" aria-label="Meu Status e Funcao na Guarnicao">
   <div style="display:flex;justify-content:space-between;align-items:center;">
-    <span style="font-size:10.5px;font-weight:900;color:#C5A869;">MEU STATUS OPERACIONAL</span>
+    <span style="font-size:10.5px;font-weight:900;color:#C5A869;">MINHA FUNÇÃO &amp; STATUS</span>
     <button type="button" id="azCloseMyStatusBtn" style="background:none;border:none;color:#9E9A8F;font-weight:900;cursor:pointer;">✕</button>
+  </div>
+  <div style="font-size:9px;font-weight:800;color:#C5A869;text-transform:uppercase;">Função na Guarnição</div>
+  <div class="az-team-chips" id="azMyCrewRoleChips">
+    <button type="button" class="az-qra-chip" data-crew-role="CMT">CMT</button>
+    <button type="button" class="az-qra-chip" data-crew-role="P1">P1</button>
+    <button type="button" class="az-qra-chip" data-crew-role="P2">P2</button>
+    <button type="button" class="az-qra-chip" data-crew-role="MOT">MOT</button>
+  </div>
+  <div class="az-team-row">
+    <input type="text" id="azMyCrewRoleInput" class="az-team-input" placeholder="Função customizada (ex: PILOTO, SOCORRISTA)" maxlength="20" autocomplete="off">
+    <button type="button" class="az-atak-tool-btn is-active" id="azSaveCrewRoleBtn">APLICAR</button>
   </div>
   <div id="azMyStatusCurrentNote" style="font-size:9.5px;color:#D6D3C9;">Atual: EM PATRULHA</div>
   <div class="az-status-chip-grid" id="azMyStatusChips">
@@ -3389,6 +3539,7 @@
         <button type="button" class="az-drone-pill-btn" id="azReconPauseBtn">PAUSAR</button>
         <button type="button" class="az-drone-pill-btn" id="azReconAltUpBtn">ALT+</button>
         <button type="button" class="az-drone-pill-btn" id="azReconAltDownBtn">ALT-</button>
+        <button type="button" class="az-drone-pill-btn" id="azReconPinPoiBtn" style="border-color:#C5A869;color:#C5A869;" title="Fixar POI permanente no mapa">+ POI</button>
         <button type="button" class="az-drone-pill-btn" id="azReconRthBtn">RETORNAR</button>
         <button type="button" class="az-drone-pill-btn is-sky" id="azReconAnalysisBtn">ANÁLISE</button>
         <button type="button" class="az-drone-pill-btn is-sky" id="azReconSweepBtn" style="background-color:#C5A869;color:#0D0D0D;border-color:#C5A869;font-weight:900;margin-left:auto;">INICIAR</button>
@@ -3455,6 +3606,8 @@
     <button type="button" class="az-drone-pill-btn" data-qm-class="Edificação identificada">Edificação</button>
     <button type="button" class="az-drone-pill-btn" data-qm-class="Via sem saída">Sem saída</button>
     <button type="button" class="az-drone-pill-btn" data-qm-class="Ponto de atenção">Atenção</button>
+    <input type="file" id="azReconPoiPhotoInput" accept="image/*" style="display:none;" />
+    <button type="button" class="az-drone-pill-btn" id="azReconPoiAddPhotoBtn" style="border-color:#C5A869;color:#C5A869;">+ Foto POI</button>
     <button type="button" class="az-drone-pill-btn is-danger" id="azReconQMarkRemoveBtn">Remover ?</button>
   </div>
 </div>
@@ -3519,7 +3672,8 @@
     <span>ANÁLISE DO SETOR</span>
     <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
       <button type="button" class="az-drone-pill-btn is-danger" id="azSectorClearMapBtn" title="Apagar desenhos do Drone e Cão da tela">LIMPAR TELA</button>
-      <button type="button" class="az-drone-pill-btn is-sky" id="azSectorPdfBtn" title="Baixar Análise Territorial em PDF">BAIXAR PDF</button>
+      <button type="button" class="az-drone-pill-btn is-sky" id="azSectorPdfBtn" title="Baixar Relatorio Operacional em PDF">BAIXAR PDF</button>
+      <button type="button" class="az-drone-pill-btn" id="azSectorOpReportBtn" style="border-color:#4ADE80;color:#4ADE80;" title="Exportar Relatorio Padrao Operacional com Fotos (HTML)">RELAT. OP</button>
       <button type="button" class="az-drone-pill-btn" id="azSectorGeoJsonBtn" style="border-color:#C5A869;color:#C5A869;" title="Exportar AZ-RCT-001 em GeoJSON">GEOJSON</button>
       <button type="button" class="az-drone-pill-btn" id="azSectorKmlBtn" style="border-color:#C5A869;color:#C5A869;" title="Exportar AZ-RCT-001 em KML">KML</button>
       <button type="button" class="az-drone-pill-btn" id="azSectorMinBtn" title="Recolher/Expandir painel">_</button>
@@ -3527,6 +3681,14 @@
     </div>
   </div>
   <div class="az-sector-body">
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:7px;">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <input type="text" id="azReconObsInput" class="az-recon-input" placeholder="Observações operacionais do reconhecimento..." style="flex:1;min-width:150px;min-height:36px;font-size:11px;padding:4px 8px;" />
+        <input type="file" id="azReconAddPhotoInput" accept="image/*" multiple style="display:none;" />
+        <button type="button" class="az-drone-pill-btn" id="azReconAddPhotoBtn" style="border-color:#C5A869;color:#C5A869;min-height:36px !important;">+ Foto M3E</button>
+        <span id="azReconPhotosCountBadge" style="font-size:10px;color:#C5A869;font-family:monospace;">0 foto(s)</span>
+      </div>
+    </div>
     <div id="azSectorTargetsBox" style="display:none;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.55);border-radius:8px;padding:6px 8px;"></div>
     <div class="az-sector-summary" id="azSectorSummaryBox">Defina uma área no modo Recon (Círculo ou Retângulo) para analisar o setor.</div>
     <div class="az-sector-tabs">
@@ -3871,10 +4033,40 @@
   </div>
 </dialog>
 
+<dialog id="azShiftReportModal" class="az-native-dialog" aria-labelledby="azShiftReportTitle">
+  <div class="az-dialog-head">
+    <span id="azShiftReportTitle" class="az-dialog-title">RELATORIO QUANTITATIVO DE DESLOCAMENTO</span>
+    <button type="button" id="azShiftReportCloseXBtn" onclick="document.getElementById('azShiftReportModal')?.close?.()" class="az-dialog-close" aria-label="Fechar Relatorio">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
+    <div id="azShiftReportMetricsGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11.5px;"></div>
+    <div id="azShiftReportQthsBox" style="background:#010101;border:1px solid #332E24;border-radius:8px;padding:8px;font-size:10.5px;color:#E5E7EB;max-height:160px;overflow-y:auto;"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" id="azShiftReportCopyBtn" class="az-atak-tool-btn is-active" style="min-height:44px;">Copiar Relatorio</button>
+      <button type="button" id="azShiftReportCloseBtn" onclick="document.getElementById('azShiftReportModal')?.close?.()" class="az-atak-tool-btn" style="min-height:44px;">Concluir</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="azLogoutConfirmModal" class="az-native-dialog" aria-labelledby="azLogoutConfirmTitle">
+  <div class="az-dialog-head">
+    <span id="azLogoutConfirmTitle" class="az-dialog-title">ENCERRAR SESSAO</span>
+    <button type="button" id="azLogoutCloseXBtn" class="az-dialog-close" aria-label="Cancelar Saida">✕</button>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;font-family:monospace;">
+    <p style="font-size:13px;font-weight:800;color:#FFFFFF;margin:0;">Tem certeza que deseja sair?</p>
+    <p style="font-size:11px;color:#B0ACA1;margin:0;">Sua sessao sera encerrada e sera necessario informar Numero de Policia e Senha para retornar.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" id="azLogoutCancelBtn" class="az-atak-tool-btn" style="min-height:44px;">Cancelar</button>
+      <button type="button" id="azLogoutConfirmBtn" class="az-atak-tool-btn is-danger" style="min-height:44px;">Confirmar Saida</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="azNexoModal" class="az-native-dialog" aria-labelledby="azNexoModalTitle">
   <div class="az-dialog-head">
-    <span id="azNexoModalTitle" class="az-dialog-title">NEXO • MOTOR TATICO &amp; CENTRAL WEB</span>
-    <button type="button" id="azNexoCloseBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal();" class="az-dialog-close" aria-label="Fechar NEXO">✕</button>
+    <span id="azNexoModalTitle" class="az-dialog-title">NOMAD • MOTOR TATICO &amp; CENTRAL TERRITORIAL</span>
+    <button type="button" id="azNexoCloseBtn" onclick="if (window.azCloseNexoModal) window.azCloseNexoModal();" class="az-dialog-close" aria-label="Fechar NOMAD">✕</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;font-family:monospace;">
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
@@ -3900,7 +4092,7 @@
     </div>
 
     <div id="azNexoPane_central" style="display:none;flex-direction:column;gap:8px;">
-      <div style="font-size:10.5px;color:#B0ACA1;line-height:1.35;">Informe cidade/destino e objetivo. O NEXO prepara coordenadas, clima verificavel (Open-Meteo), shards offline e distribui tarefas pelos modulos.</div>
+      <div style="font-size:10.5px;color:#B0ACA1;line-height:1.35;">Informe cidade/destino e objetivo. O NOMAD prepara coordenadas, clima verificavel (Open-Meteo), shards offline e distribui tarefas pelos modulos.</div>
       <div>
         <label for="azNexoWebCityInput" style="font-size:10px;color:#B0ACA1;display:block;margin-bottom:3px;">CIDADE, ENDERECO OU REGIAO</label>
         <div style="display:flex;gap:6px;">
@@ -3967,7 +4159,7 @@
       <div id="azNexoWebHistoryList" style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;"></div>
     </div>
 
-    <div id="azNexoWebStatusLine" style="font-size:10px;color:#C5A869;min-height:14px;">NEXO WEB v1.0 ativo em modo aditivo (Custo Zero).</div>
+    <div id="azNexoWebStatusLine" style="font-size:10px;color:#C5A869;min-height:14px;">NOMAD CENTRAL ativo em modo aditivo (Custo Zero).</div>
   </div>
 </dialog>
 
@@ -4076,7 +4268,7 @@
 
 <!-- BOTAO FLUTUANTE COMPACTO TIPO META AI: TOQUE ABRE / SEGURAR GRAVA AUDIO -->
 <div id="azNexoCopilotWidget" style="display:flex;position:fixed;left:calc(12px + var(--az-safe-left,0px));bottom:calc(74px + var(--az-safe-bottom,0px));z-index:var(--az-z-map-controls,100050);align-items:center;gap:8px;pointer-events:none;">
-  <button type="button" id="azNexoOrbBtn" aria-label="NEXO (Toque para comando rapido HUD, segure para falar)" title="NEXO • Toque para comando HUD ou segure para falar" style="pointer-events:auto;">
+  <button type="button" id="azNexoOrbBtn" aria-label="NOMAD (Toque para comando rapido HUD, segure para falar)" title="NOMAD • Toque para comando HUD ou segure para falar" style="pointer-events:auto;">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="8.5"></circle>
       <circle cx="12" cy="12" r="3.5"></circle>
@@ -4126,6 +4318,7 @@
     <script defer src="./js/modules/nexo/nexo-central.js"></script>
     <script defer src="./js/modules/nexo/nexo-ai-provider.js"></script>
     <script defer src="./js/modules/nexo/nexo-orchestrator.js"></script>
+    <script defer src="./js/modules/nexo/nomad-calendar.js"></script>
     <script defer src="./js/modules/dji-m3e-ingest.js"></script>
     <script defer src="./js/modules/drone-live-rx.js"></script>
     <script defer src="./js/modules/radio-converter.js"></script>
@@ -4139,6 +4332,7 @@
     <script defer src="./js/modules/ui/alvos-turno.js"></script>
     <script defer src="./js/modules/safety/operator-account.js"></script>
     <script defer src="./js/modules/safety/auth-access.js"></script>
+    <script defer src="./js/modules/safety/remote-device.js"></script>
     <script defer src="./js/modules/safety/emergency-stealth.js"></script>
     <script>
       window.azimuteLoadDronesModule = function () {
