@@ -850,6 +850,8 @@ function initAzimuteGeo() {
     return stableHeading;
   }
 
+  let _lastCamEaseUntilMs = 0;
+  let _lastCamEaseBearing = 0;
   function applyMapHeadingUp(headingDeg, forceInstant) {
     const tacSt = getTacState();
     if (!forceInstant && (tacSt.droneMode || tacSt._orbitActive || tacSt._searchCameraLock || Date.now() < userTouchPauseUntil || Date.now() < handlingFreezeUntil || isHeadingManuallyLocked)) {
@@ -857,19 +859,27 @@ function initAzimuteGeo() {
     }
     const clean = normalizeAngle(headingDeg);
     const diffFromLast = Math.abs(shortestAngleDiff(lastMapBearingApplied, clean));
-    const minBearingStep = isMovingCourseActive() ? 9 : 16;
+    const minBearingStep = isMovingCourseActive() ? 9 : 14;
     if (!forceInstant && diffFromLast < minBearingStep) return;
+    if (!forceInstant && Date.now() < _lastCamEaseUntilMs && Math.abs(shortestAngleDiff(_lastCamEaseBearing, clean)) < 12) {
+      return;
+    }
 
     lastMapBearingApplied = clean;
     const camTgt = tacSt.cameraFocusTarget;
     const shouldKeepOpCenter = (followGps || camTgt === "operator") && camTgt !== "drone" && !tacSt._searchCameraLock && !tacSt.droneMode && !tacSt._orbitActive && lastPos && Date.now() >= userTouchPauseUntil;
     if (forceInstant) {
+      _lastCamEaseUntilMs = 0;
+      _lastCamEaseBearing = clean;
       map.stop();
       map.setBearing(clean, { azInternalRotate: true });
     } else {
+      const durMs = isMovingCourseActive() ? 320 : 420;
+      _lastCamEaseUntilMs = Date.now() + Math.min(durMs, 340);
+      _lastCamEaseBearing = clean;
       const easeRot = {
         bearing: clean,
-        duration: isMovingCourseActive() ? 320 : 420,
+        duration: durMs,
         essential: true,
         easing: (t) => 1 - Math.pow(1 - t, 3)
       };
@@ -4647,7 +4657,7 @@ function initAzimuteGeo() {
       stableHeading = getTargetHeading();
       applyMapHeadingUp(stableHeading, false);
       updateDirectionalIcons(true);
-    } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+    } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= (isMovingCourseActive() ? 3 : 5)) {
       refreshStabilizedHeading(false);
     }
   }
@@ -4670,7 +4680,7 @@ function initAzimuteGeo() {
           stableHeading = getTargetHeading();
           applyMapHeadingUp(stableHeading, false);
           updateDirectionalIcons(true);
-        } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= 3) {
+        } else if (Math.abs(shortestAngleDiff(prevRaw, rawCompassHeading)) >= (isMovingCourseActive() ? 3 : 5)) {
           refreshStabilizedHeading(false);
         }
       });
@@ -5513,14 +5523,17 @@ function initAzimuteGeo() {
       const curB = map.getBearing ? map.getBearing() : 0;
       const camDistKm = curC ? calcDistanceKm(curC.lat, curC.lng, latitude, longitude) : 1;
       const camBearDiff = headingUpMode ? Math.abs(shortestAngleDiff(curB, stableHeading)) : 0;
-      if (!isNavigationStarted && isMobileGpu && camDistKm < 0.003 && camBearDiff < 3.5 && Date.now() >= centerZoomFloorUntil) {
-        // Sem necessidade de mover camera para micro-variacao
+      const easeBusy = Date.now() < _lastCamEaseUntilMs && camDistKm < 0.012 && camBearDiff < 12;
+      if ((!isNavigationStarted && camDistKm < 0.004 && camBearDiff < 5 && Date.now() >= centerZoomFloorUntil) || easeBusy) {
+        // Sem necessidade de reiniciar animacao de camera para micro-variacao
       } else {
         const camDur = animUseLinearEasing ? Math.min(720, animPosDuration) : 360;
         const camEase = animUseLinearEasing ? ((t) => t) : ((t) => 1 - Math.pow(1 - t, 2));
         if (isNavigationStarted) {
           const navPadTop = Math.round(((map.getContainer && map.getContainer().clientHeight) || 380) * 0.42);
           const navBearing = getActiveRouteBearing(latitude, longitude);
+          _lastCamEaseUntilMs = Date.now() + Math.min(camDur, 320);
+          _lastCamEaseBearing = navBearing;
           map.easeTo({
             center: [longitude, latitude],
             zoom: 17.5,
@@ -5543,7 +5556,9 @@ function initAzimuteGeo() {
           }
           if (headingUpMode && (hasAbsoluteCompass || isMovingCourseActive())) {
             easeOpts.bearing = stableHeading;
+            _lastCamEaseBearing = stableHeading;
           }
+          _lastCamEaseUntilMs = Date.now() + Math.min(camDur, 320);
           map.easeTo(easeOpts, { azInternalRotate: true });
         }
       }

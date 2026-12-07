@@ -523,7 +523,11 @@ try {
     if (document.body.classList.contains('az-map-expanded')) document.getElementById('azExpandMapScreenBtn').click();
     await new Promise(r => setTimeout(r, 250));
     window.azApplyMapTheme('dark');
-    await new Promise(r => setTimeout(r, 1500));
+    const m = window.azGeoMap;
+    for (let i = 0; i < 35; i++) {
+      await new Promise(r => setTimeout(r, 150));
+      if (m.getStyle() && m.getSource('az-local-src') && m.getSource('az-saved-pins-src')) break;
+    }
     window.AzTac.toggleSatelliteMode();
     await new Promise(r => setTimeout(r, 350));
     window.AzTac.toggleSatelliteMode();
@@ -533,10 +537,12 @@ try {
     const houseStartedOn = houseChip?.classList.contains('is-on');
     if (houseChip && !houseStartedOn) houseChip.click();
     await new Promise(r => setTimeout(r, 300));
-    const m = window.azGeoMap;
     window.azimuteSetBloodhoundTarget('Alpha', -19.915, -43.935, 'pin', 'k1');
     window.azimuteSetBloodhoundTarget('Bravo', -19.923, -43.942, 'pin', 'k2');
-    await new Promise(r => setTimeout(r, 250));
+    for (let i = 0; i < 15; i++) {
+      if ((m.getSource('az-bloodhound-src')?._data?.features?.length || 0) === 2) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
     const k9Lines = m.getSource('az-bloodhound-src')?._data?.features?.length;
     document.getElementById('azStopBloodhoundBtn')?.click();
     const aphNotInInitialDom = !document.getElementById('offlineAphProtocolModal');
@@ -1476,7 +1482,11 @@ try {
         hudItems, hudSearchRelevanceOk, hudClickStayedOk, backToGpsOk,
         orbB0: +orbB0.toFixed(1), orbB1: +orbB1.toFixed(1), orbPitch: +orbPitch.toFixed(1),
         pausedByDragOk, resumedOk, orbitClosedOk, orbitOk,
-        droneBarOpenOk, reconSetorOk, reconActive, reconPctText, droneClosedOk
+        droneBarOpenOk, reconSetorOk, reconActive, reconPctText, droneClosedOk,
+        hasStartOrbitFn: typeof window._azStartMapOrbitAround,
+        hasOpenDroneFn: typeof window._azOpenDroneMode,
+        orbitActiveAfterCall: Boolean(tState._orbitActive),
+        activeMapValid: Boolean(window.AzTac?.getActiveMap?.())
       };
     } finally {
       if (window.__azOrigAuditFetch) {
@@ -1491,9 +1501,9 @@ try {
     mapSearchDronePenOrbitCheck.hudSearchRelevanceOk &&
     mapSearchDronePenOrbitCheck.hudClickStayedOk &&
     mapSearchDronePenOrbitCheck.backToGpsOk,
-    'Search relevance/camera-hold check failed: ' + JSON.stringify(mapSearchDronePenOrbitCheck)
+    'Search relevance/camera-hold check failed: ' + JSON.stringify({ mapSearchDronePenOrbitCheck, exceptions: cdp.exceptions, consoleErrors: cdp.consoleErrors })
   );
-  assert(mapSearchDronePenOrbitCheck.orbitOk, 'Orbitar function check failed: ' + JSON.stringify(mapSearchDronePenOrbitCheck));
+  assert(mapSearchDronePenOrbitCheck.orbitOk, 'Orbitar function check failed: ' + JSON.stringify({ mapSearchDronePenOrbitCheck, exceptions: cdp.exceptions, consoleErrors: cdp.consoleErrors }));
   assert(
     mapSearchDronePenOrbitCheck.droneBarOpenOk &&
     mapSearchDronePenOrbitCheck.reconSetorOk &&
@@ -4040,15 +4050,37 @@ try {
     const otherSubAllowedEmerg = window.AzTac.isIncomingCommsAllowed('bravo', 'subroom', true);
     document.getElementById('azCloseTeamCommsBtn')?.click();
 
-    // 3. K9 direto no pin do operador no mapa (sem abrir Inspector)
+    // 3. Sem K9 automatico ao entrar na sala + 4+ operadores na mesma sala + K9 explicito sob demanda
+    const k9AutoOffOnEntry = Boolean(
+      tac.bloodhoundList.length === 0 &&
+      !document.getElementById('azK9HudBtn')?.classList.contains('has-targets') &&
+      !document.getElementById('azK9Popover')?.classList.contains('is-open')
+    );
+    window.AzTac.handleIncomingPacket({
+      kind: 'pos', uid: 'u_op3_e2e', qra: 'BRAVO-03', colorId: 'laranja',
+      shape: 'triangulo', subroomId: 'bravo', subroomName: 'BRAVO',
+      lat: -19.9212, lng: -43.9392, batteryPct: 79, qth: 'Rua da Bahia, 1400'
+    });
+    window.AzTac.handleIncomingPacket({
+      kind: 'pos', uid: 'u_op4_e2e', qra: 'CHARLIE-04', colorId: 'roxo',
+      shape: 'quadrado', subroomId: 'alfa', subroomName: 'ALFA',
+      lat: -19.9218, lng: -43.9396, batteryPct: 84, qth: 'Av. Brasil, 500'
+    });
+    const fiveOpsOnlineOk = window.AzTac.getRoomOnlineCount() >= 5 && Boolean(tac.teammates['u_op4_e2e']);
     const bravoPin = tac.teammates['u_bravo_e2e']?.markers?.[0]?.el;
     const bravoHasCircSvg = Boolean(bravoPin?.querySelector('.az-mate-arrow-svg circle'));
     const k9ChipBtn = bravoPin?.querySelector('.az-pin-k9-chip');
+    const k9HiddenByDefaultOk = Boolean(
+      k9ChipBtn &&
+      getComputedStyle(k9ChipBtn).opacity === '0' &&
+      getComputedStyle(k9ChipBtn).pointerEvents === 'none'
+    );
     document.getElementById('azMateInspectModal')?.classList.remove('is-open');
     k9ChipBtn?.click();
     const directK9Activated = Boolean(
       window.AzTac.isUidTrackedByBloodhound('u_bravo_e2e') &&
       k9ChipBtn?.classList.contains('is-active') &&
+      getComputedStyle(k9ChipBtn).opacity === '1' &&
       !document.getElementById('azMateInspectModal')?.classList.contains('is-open')
     );
 
@@ -4105,7 +4137,7 @@ try {
       selfSvgRect,
       emergIsRedEverywhere,
       scopeIsolated: !otherSubAllowedNormal && otherSubAllowedEmerg,
-      bravoHasCircSvg, directK9Activated,
+      bravoHasCircSvg, k9AutoOffOnEntry, k9HiddenByDefaultOk, fiveOpsOnlineOk, directK9Activated,
       lateJoinRecoveredOk, idbRestoredOk: Boolean(idbRes.restored && idbRecoveredPin),
       traceBarOpen, traceCloseTxt, pickedDrawColOk, becoHaloExists,
       barClosedAfterFinalizar, mapPanUnlockedAfterFinalizar,
@@ -4124,6 +4156,9 @@ try {
     teamFeaturesE2e.emergIsRedEverywhere &&
     teamFeaturesE2e.scopeIsolated &&
     teamFeaturesE2e.bravoHasCircSvg &&
+    teamFeaturesE2e.k9AutoOffOnEntry &&
+    teamFeaturesE2e.k9HiddenByDefaultOk &&
+    teamFeaturesE2e.fiveOpsOnlineOk &&
     teamFeaturesE2e.directK9Activated &&
     teamFeaturesE2e.lateJoinRecoveredOk &&
     teamFeaturesE2e.idbRestoredOk &&

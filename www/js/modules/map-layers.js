@@ -4112,8 +4112,14 @@
     const lblGj = { type: "FeatureCollection", features: labelFeatures || [] };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) {
-        if (m && typeof m.once === "function" && features && features.length > 0) {
-          m.once("idle", function () { renderBloodhoundLinesOnMaps(features, labelFeatures); });
+        if (m && typeof m.once === "function" && features && features.length > 0 && !m._azBhStyleWait) {
+          m._azBhStyleWait = true;
+          const retryBh = function () {
+            m._azBhStyleWait = false;
+            if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) updateBloodhoundVector(true);
+          };
+          m.once("style.load", retryBh);
+          m.once("idle", retryBh);
         }
         return;
       }
@@ -4361,6 +4367,7 @@
     renderK9PopoverList();
   }
 
+  let _lastBhEmptyCleared = false;
   function updateBloodhoundVector() {
     const banner = document.getElementById("azBloodhoundBanner");
     if (banner) banner.classList.remove("is-open");
@@ -4374,6 +4381,8 @@
     const k9Badge = document.getElementById("azK9CountBadge");
 
     if (tac.bloodhoundList.length === 0) {
+      if (_lastBhEmptyCleared) return;
+      _lastBhEmptyCleared = true;
       tac.bloodhoundTarget = null;
       clearBloodhoundMarker();
       renderBloodhoundLinesOnMaps([], []);
@@ -4384,6 +4393,7 @@
       renderK9PopoverList();
       return;
     }
+    _lastBhEmptyCleared = false;
 
     let needsMarkerRefresh = false;
     const map = getActiveMap();
@@ -6972,9 +6982,20 @@
     const effStatus = sig.offline && !mate.emergency ? (rawEffStatus === "EM PATRULHA" ? "SEM SINAL" : (rawEffStatus + " • OFF")) : rawEffStatus;
     const showPill = Boolean(mate.emergency || sig.offline || (rawEffStatus && rawEffStatus !== "EM PATRULHA"));
     const shapeSvgHtml = buildOperatorShapeSvg(shapeId, hex, 28, 0, { emergency: Boolean(mate.emergency) });
+    const visualSig = [
+      hex, Math.round(heading), sig.color, sig.opacity, sig.speed,
+      effStatus, showPill ? 1 : 0, subTag, isK9 ? 1 : 0,
+      (sig.offline && !mate.emergency) ? 1 : 0, mate.emergency ? 1 : 0, shapeId
+    ].join("|");
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     if (ex) {
-      ex.marker.setLngLat([mate.lng, mate.lat]);
+      if (ex._lastLat !== mate.lat || ex._lastLng !== mate.lng) {
+        ex._lastLat = mate.lat;
+        ex._lastLng = mate.lng;
+        ex.marker.setLngLat([mate.lng, mate.lat]);
+      }
+      if (ex._lastVisualSig === visualSig) return;
+      ex._lastVisualSig = visualSig;
       ex.el.classList.toggle("is-emergency-alert", Boolean(mate.emergency));
       ex.el.classList.toggle("is-offline-mate", Boolean(sig.offline && !mate.emergency));
       ex.el.classList.toggle("is-k9-target", isK9);
@@ -7040,7 +7061,7 @@
       openMateInspector(mate);
     });
     const marker = new window.maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([mate.lng, mate.lat]).addTo(mapInst);
-    mate.markers.push({ map: mapInst, marker: marker, el: el, _lastShapeKey: `${shapeId}:${hex}:${mate.emergency ? 1 : 0}` });
+    mate.markers.push({ map: mapInst, marker: marker, el: el, _lastLat: mate.lat, _lastLng: mate.lng, _lastVisualSig: visualSig, _lastShapeKey: `${shapeId}:${hex}:${mate.emergency ? 1 : 0}` });
   }
 
   // Inspeção do Aliado com Status Operacional, Distância em m/km, Bateria e Sinal
@@ -7242,9 +7263,16 @@
     const cleanQra = String(cfg.qra || "").trim().toUpperCase();
     const cleanRoom = String(cfg.room || "").trim().toUpperCase();
     const cleanPass = String(cfg.password || "").trim();
+    const setJoinErrUi = function (shortTxt, toastMsg) {
+      const stNet = document.getElementById("azLiveNetStatus");
+      if (stNet) { stNet.textContent = shortTxt; stNet.style.color = "#EF4444"; }
+      const stComms = document.getElementById("azCommsStatusText");
+      if (stComms && !isLocalOnlineInRoom()) { stComms.textContent = shortTxt; stComms.style.color = "#EF4444"; }
+      showToast(toastMsg, 4200, true);
+    };
     if (!cleanQra || !cleanRoom || !cleanPass) {
       const msg = "Preencha Nome, Sala e Senha (quem fizer o grupo cria a senha).";
-      showToast(msg, 3600);
+      setJoinErrUi("PREENCHA NOME, SALA E SENHA", msg);
       return { ok: false, reason: "missing_fields", error: msg };
     }
     const passHash = computeRoomPassHashSync(cleanRoom, cleanPass);
@@ -7254,8 +7282,12 @@
     const isFresh = Boolean(existing && existing.passHash && (now - (existing.createdAt || existing.ts || 0) < ROOM_META_TTL_MS));
     if (isFresh && existing.passHash !== passHash) {
       const errMsg = "Senha incorreta para a sala " + cleanRoom + ".";
-      showToast(errMsg, 4200);
+      setJoinErrUi("SENHA INCORRETA: " + cleanRoom, errMsg);
       return { ok: false, reason: "wrong_password", error: errMsg };
+    }
+    const prevRoom = String(tac.roomCode || "").trim().toUpperCase();
+    if (prevRoom && prevRoom !== cleanRoom && Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
+      setBloodhoundTarget(null);
     }
     const isCreator = !isFresh;
     if (isCreator) {
@@ -7275,6 +7307,9 @@
     });
     ["azRoomCodeInput", "azWaRoomInput", "azCommsRoomInput"].forEach(function (id) {
       const el = document.getElementById(id); if (el) el.value = cleanRoom;
+    });
+    ["azDockRoomPassInput", "azWaRoomPassInput", "azCommsRoomPassInput"].forEach(function (id) {
+      const el = document.getElementById(id); if (el && el.value !== cleanPass) el.value = cleanPass;
     });
     removeGhostForUid(tac.myId);
     if (window.AzTeamPanel && typeof window.AzTeamPanel.onRoomJoined === "function") {
@@ -7533,12 +7568,16 @@
       handleZombieSocketDetected("LINK TRAVADO / RECONECTANDO");
       return;
     }
-    tac._enlaceEchoTimeout = setTimeout(function () {
+    const checkAfterMs = function () {
       tac._enlaceEchoTimeout = null;
-      if (tac._pendingHbEchoId === echoId) {
-        handleZombieSocketDetected("LINK TRAVADO / RECONECTANDO");
+      if (tac._pendingHbEchoId !== echoId) return;
+      if (tac._lastMqttTrafficTs && (Date.now() - tac._lastMqttTrafficTs) < 6000) {
+        tac._pendingHbEchoId = "";
+        return;
       }
-    }, 3800);
+      handleZombieSocketDetected("LINK TRAVADO / RECONECTANDO");
+    };
+    tac._enlaceEchoTimeout = setTimeout(checkAfterMs, 9000);
   }
 
   const MQTT_RADIO_ENABLED_KEY = "az_mqtt_radio_enabled_v1";
@@ -7575,12 +7614,60 @@
     return on;
   }
 
+  function decodeMqttIncomingFrames(buf) {
+    const frames = [];
+    if (!buf || !buf.length) return frames;
+    let off = 0;
+    while (off + 2 <= buf.length) {
+      const headerByte = buf[off];
+      const ptype = (headerByte & 0xf0) >> 4;
+      let lenIdx = off + 1;
+      let mult = 1;
+      let remLen = 0;
+      let lenDone = false;
+      while (lenIdx < buf.length) {
+        const b = buf[lenIdx++];
+        remLen += (b & 0x7f) * mult;
+        mult *= 128;
+        if ((b & 0x80) === 0) { lenDone = true; break; }
+        if (mult > 2097152) break;
+      }
+      if (!lenDone) break;
+      const end = lenIdx + remLen;
+      if (end > buf.length) break;
+      if (ptype === 2 && remLen >= 2) {
+        frames.push({ type: "CONNACK", flags: headerByte & 0x0f, sessionPresent: buf[lenIdx] & 0x01, returnCode: buf[lenIdx + 1] });
+      } else if (ptype === 3 && remLen >= 3) {
+        const tLen = (buf[lenIdx] << 8) | buf[lenIdx + 1];
+        let pStart = lenIdx + 2 + tLen;
+        if (pStart <= end) {
+          const topic = new TextDecoder().decode(buf.slice(lenIdx + 2, lenIdx + 2 + tLen));
+          if ((headerByte & 0x06) > 0) pStart += 2;
+          if (pStart <= end) {
+            frames.push({ type: "PUBLISH", flags: headerByte & 0x0f, topic: topic, payload: buf.slice(pStart, end) });
+          }
+        }
+      } else if (ptype === 9) {
+        frames.push({ type: "SUBACK" });
+      } else if (ptype === 13) {
+        frames.push({ type: "PINGRESP" });
+      } else if (ptype === 14) {
+        frames.push({ type: "DISCONNECT" });
+      }
+      off = end;
+    }
+    return frames;
+  }
+
   function connectLiveRoom() {
     if (!tac.roomCode) return;
     if (!isMqttRadioEnabled()) {
       const stPaused = document.getElementById("azLiveNetStatus");
       if (stPaused) { stPaused.textContent = "PAUSADO (COLETE)"; stPaused.style.color = "#9CA3AF"; }
       return;
+    }
+    if (!window.AzCrypto || typeof window.AzCrypto.encryptJson !== "function") {
+      showToast("Criptografia WebCrypto indisponível — abra o AZIMUTE em HTTPS ou no APK.", 4800, true);
     }
     clearTimeout(tac._mqttReconnectTimer);
     clearInterval(tac._mqttPingTimer);
@@ -7602,11 +7689,74 @@
     const pcmTopic = ns + "/pcm/" + hash;
     const metaTopic = ns + "/meta/" + hash;
     let remoteMetaSeen = false;
-    const clientId = "az_" + tac.myId + "_" + Math.floor(Math.random() * 999);
+    let subscribedSent = false;
+    let connackTimer = null;
+    const cleanUidShort = String(tac.myId || "op").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 10) || "op";
+    const clientId = "az_" + cleanUidShort + "_" + Math.floor(1000 + Math.random() * 8999);
     try {
       const ws = new WebSocket(bCfg.wsUrl || "wss://broker.emqx.io:8084/mqtt", "mqtt");
       ws.binaryType = "arraybuffer";
       tac.ws = ws;
+      const sendSubscribesOnce = function () {
+        if (subscribedSent || ws.readyState !== 1) return;
+        subscribedSent = true;
+        if (connackTimer) { clearTimeout(connackTimer); connackTimer = null; }
+        const sub1 = [0x00, 0x01, ...mqttEncodeStr(jsonTopic), 0x00];
+        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub1.length), ...sub1]));
+        const sub2 = [0x00, 0x02, ...mqttEncodeStr(pcmTopic), 0x00];
+        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub2.length), ...sub2]));
+        const sub3 = [0x00, 0x03, ...mqttEncodeStr(metaTopic), 0x00];
+        ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub3.length), ...sub3]));
+        setTimeout(function () {
+          if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash && window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
+            const metaObj = { verifier: "azv3", passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() };
+            window.AzCrypto.encryptJson(metaObj, getRoomSecretKey()).then(function (cipherMeta) {
+              if (!cipherMeta || ws.readyState !== 1) return;
+              const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(cipherMeta)];
+              try { ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
+            }).catch(function () {});
+          }
+        }, 520);
+
+        clearInterval(tac._mqttPingTimer);
+        tac._mqttPingTimer = setInterval(function () {
+          if (tac.ws && tac.ws.readyState === 1) {
+            try { tac.ws.send(new Uint8Array([0xC0, 0x00])); } catch (_) {}
+          }
+        }, 25000);
+
+        clearInterval(tac._enlaceHeartbeatTimer);
+        tac._enlaceHeartbeatTimer = setInterval(runSilentHeartbeatEcho, 22000);
+
+        tac.roomJoined = true;
+        tac._lastMqttTrafficTs = Date.now();
+        if (!tac.roomJoinedAt) tac.roomJoinedAt = Date.now();
+        if (st) { st.textContent = `AO VIVO: ${tac.roomCode}`; st.style.color = "#4ADE80"; }
+        if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
+        renderOnlineMembersList();
+        if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+        if (typeof syncSinglePttMode === "function") syncSinglePttMode();
+        if (tac.myPos) {
+          const mRefInit = typeof window.azRefreshMovementReferenceUi === "function" ? window.azRefreshMovementReferenceUi() : window.azLatestMovementRef;
+          broadcastPacket(buildMyPosTelemetryPacket(tac.myPos.lat, tac.myPos.lng, tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(), mRefInit));
+        }
+        if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
+          const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
+          qFlush.forEach(function (qPkt) {
+            try { broadcastPacket(qPkt); } catch (_) {}
+          });
+        }
+        setTimeout(function () {
+          if (tac.roomJoined && ws.readyState === 1) {
+            if (window.AzTeamPanel && typeof window.AzTeamPanel.requestRoomStateSync === "function") {
+              window.AzTeamPanel.requestRoomStateSync("ws_open");
+            } else {
+              broadcastPacket({ kind: "sync_hello", sinceTs: Date.now(), joinedAt: tac.roomJoinedAt });
+            }
+          }
+        }, 380);
+        setTimeout(runSilentHeartbeatEcho, 3500);
+      };
       ws.onopen = function () {
         tac._mqttRetryCount = 0;
         const hasUser = Boolean(bCfg.username);
@@ -7616,132 +7766,95 @@
         if (hasUser) rem.push(...mqttEncodeStr(bCfg.username));
         if (hasPass) rem.push(...mqttEncodeStr(bCfg.password));
         ws.send(new Uint8Array([0x10, ...mqttEncodeVarLen(rem.length), ...rem]));
-        setTimeout(function () {
-          if (ws.readyState !== 1) return;
-          const sub1 = [0x00, 0x01, ...mqttEncodeStr(jsonTopic), 0x00];
-          ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub1.length), ...sub1]));
-          const sub2 = [0x00, 0x02, ...mqttEncodeStr(pcmTopic), 0x00];
-          ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub2.length), ...sub2]));
-          const sub3 = [0x00, 0x03, ...mqttEncodeStr(metaTopic), 0x00];
-          ws.send(new Uint8Array([0x82, ...mqttEncodeVarLen(sub3.length), ...sub3]));
-          setTimeout(function () {
-            if (!remoteMetaSeen && ws.readyState === 1 && tac.roomPassHash && window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
-              const metaObj = { verifier: "azv3", passHash: tac.roomPassHash, creatorId: tac.myId, creatorQra: tac.myQra || "CRIADOR", ts: Date.now() };
-              window.AzCrypto.encryptJson(metaObj, getRoomSecretKey()).then(function (cipherMeta) {
-                if (!cipherMeta || ws.readyState !== 1) return;
-                const mBody = [...mqttEncodeStr(metaTopic), ...new TextEncoder().encode(cipherMeta)];
-                try { ws.send(new Uint8Array([0x30, ...mqttEncodeVarLen(mBody.length), ...mBody])); } catch (_) {}
-              }).catch(function () {});
-            }
-          }, 520);
-
-          clearInterval(tac._mqttPingTimer);
-          tac._mqttPingTimer = setInterval(function () {
-            if (tac.ws && tac.ws.readyState === 1) {
-              try { tac.ws.send(new Uint8Array([0xC0, 0x00])); } catch (_) {}
-            }
-          }, 25000);
-
-          clearInterval(tac._enlaceHeartbeatTimer);
-          tac._enlaceHeartbeatTimer = setInterval(runSilentHeartbeatEcho, 20000);
-
-          tac.roomJoined = true;
-          if (!tac.roomJoinedAt) tac.roomJoinedAt = Date.now();
-          if (st) { st.textContent = `AO VIVO: ${tac.roomCode}`; st.style.color = "#4ADE80"; }
-          if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
-          renderOnlineMembersList();
-          if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
-          if (typeof syncSinglePttMode === "function") syncSinglePttMode();
-          if (tac.myPos) {
-            const mRefInit = typeof window.azRefreshMovementReferenceUi === "function" ? window.azRefreshMovementReferenceUi() : window.azLatestMovementRef;
-            broadcastPacket(buildMyPosTelemetryPacket(tac.myPos.lat, tac.myPos.lng, tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(), mRefInit));
-          }
-          if (Array.isArray(tac._pendingLiveQueue) && tac._pendingLiveQueue.length > 0) {
-            const qFlush = tac._pendingLiveQueue.splice(0, tac._pendingLiveQueue.length);
-            qFlush.forEach(function (qPkt) {
-              try { broadcastPacket(qPkt); } catch (_) {}
-            });
-          }
-          setTimeout(function () {
-            if (tac.roomJoined) {
-              broadcastPacket({ kind: "sync_hello", sinceTs: Date.now(), joinedAt: tac.roomJoinedAt });
-              if (window.AzTeamPanel && typeof window.AzTeamPanel.requestRoomStateSync === "function") {
-                window.AzTeamPanel.requestRoomStateSync("ws_open");
-              }
-            }
-          }, 420);
-          setTimeout(runSilentHeartbeatEcho, 900);
-        }, 120);
+        connackTimer = setTimeout(sendSubscribesOnce, 280);
       };
       ws.onmessage = function (ev) {
-        const buf = new Uint8Array(ev.data);
-        if (buf.length < 4 || (buf[0] & 0xf0) !== 0x30) return;
-        let idx = 1; while (idx < buf.length && (buf[idx] & 0x80)) idx++; idx++;
-        if (idx + 2 > buf.length) return;
-        const tLen = (buf[idx] << 8) | buf[idx + 1];
-        const topicStr = new TextDecoder().decode(buf.slice(idx + 2, idx + 2 + tLen));
-        idx += 2 + tLen;
-        if ((buf[0] & 0x06) > 0) idx += 2;
-        if (idx >= buf.length) return;
-
-        const payloadBytes = buf.slice(idx);
-        if (topicStr.indexOf("/meta/") !== -1) {
-          if (!payloadBytes.length) return;
-          const rawMeta = new TextDecoder().decode(payloadBytes);
-          if (rawMeta.indexOf("az1:") !== 0 || !window.AzCrypto || typeof window.AzCrypto.decryptJson !== "function") return;
-          window.AzCrypto.decryptJson(rawMeta, getRoomSecretKey()).then(function (meta) {
-            if (!meta || !meta.passHash || (Date.now() - (meta.ts || 0) >= ROOM_META_TTL_MS)) return;
-            remoteMetaSeen = true;
-            if (tac.roomPassHash && meta.passHash !== tac.roomPassHash) {
-              const deniedRoom = tac.roomCode;
-              ws._manualClose = true;
-              try { ws.close(); } catch (_) {}
-              tac.roomCode = "";
-              tac.roomPassHash = "";
+        const rawData = ev && ev.data ? new Uint8Array(ev.data) : null;
+        if (!rawData || !rawData.length) return;
+        tac._lastMqttTrafficTs = Date.now();
+        const frames = decodeMqttIncomingFrames(rawData);
+        for (let fi = 0; fi < frames.length; fi++) {
+          const frm = frames[fi];
+          if (frm.type === "CONNACK") {
+            if (frm.returnCode === 0) {
+              sendSubscribesOnce();
+            } else {
+              if (connackTimer) { clearTimeout(connackTimer); connackTimer = null; }
+              subscribedSent = true;
               tac.roomJoined = false;
-              clearRoomMetaEntry(deniedRoom);
-              try {
-                localStorage.removeItem("az_tac_room");
-                localStorage.removeItem("az_tac_room_passhash");
-              } catch (_) {}
-              if (st) { st.textContent = "SENHA INCORRETA"; st.style.color = "#EF4444"; }
-              renderOnlineMembersList();
-              if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
-              showToast("Senha incorreta para a sala " + deniedRoom + " (criada por " + (meta.creatorQra || "criador") + ").", 4800);
-            } else if (meta.passHash === tac.roomPassHash) {
-              writeRoomMetaEntry(tac.roomCode, meta);
+              const rejTxt = "SERVIDOR RECUSOU (" + frm.returnCode + ")";
+              if (st) { st.textContent = rejTxt; st.style.color = "#EF4444"; }
+              showToast("Broker MQTT recusou a conexão (código " + frm.returnCode + "). Tentando reconectar...", 4200, true);
+              try { ws.close(); } catch (_) {}
+              return;
             }
-          }).catch(function () {});
-          return;
-        }
-        if (topicStr.indexOf("/pcm/") !== -1) {
-          playBinaryPcmFrame(payloadBytes);
-          return;
-        }
-        const rawJson = new TextDecoder().decode(payloadBytes);
-        const handleDecPkt = function (pkt) {
-          if (!pkt) return;
-          if (pkt.uid === tac.myId) {
-            if (pkt.kind === "hb_echo" && pkt.echoId && pkt.echoId === tac._pendingHbEchoId) {
-              clearTimeout(tac._enlaceEchoTimeout);
-              tac._enlaceEchoTimeout = null;
-              tac._pendingHbEchoId = "";
-              const netEl = document.getElementById("azLiveNetStatus");
-              if (netEl && tac.roomCode) { netEl.textContent = `AO VIVO: ${tac.roomCode}`; netEl.style.color = "#4ADE80"; }
-            } else if (pkt.kind === "enlace_ping" && tac.enlaceActivePing && pkt.pingId === tac.enlaceActivePing.pingId) {
-              tac.enlaceActivePing.selfEchoMs = Math.max(1, Date.now() - tac.enlaceActivePing.sentAt);
-              clearTimeout(tac.enlaceActivePing.selfTimer);
-              if (typeof renderEnlaceResultsList === "function") renderEnlaceResultsList();
-            }
+            continue;
+          }
+          if (frm.type === "DISCONNECT") {
+            try { ws.close(); } catch (_) {}
             return;
           }
-          handleIncomingPacket(pkt);
-        };
-        const secretKey = getRoomSecretKey();
-        if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
-          window.AzCrypto.decryptJson(rawJson, secretKey).then(function (pkt) {
-            handleDecPkt(pkt);
-          }).catch(function () {});
+          if (frm.type !== "PUBLISH") continue;
+          const topicStr = frm.topic;
+          const payloadBytes = frm.payload;
+          if (topicStr.indexOf("/meta/") !== -1) {
+            if (!payloadBytes.length) continue;
+            const rawMeta = new TextDecoder().decode(payloadBytes);
+            if (rawMeta.indexOf("az1:") !== 0 || !window.AzCrypto || typeof window.AzCrypto.decryptJson !== "function") continue;
+            window.AzCrypto.decryptJson(rawMeta, getRoomSecretKey()).then(function (meta) {
+              if (!meta || !meta.passHash || (Date.now() - (meta.ts || 0) >= ROOM_META_TTL_MS)) return;
+              remoteMetaSeen = true;
+              if (tac.roomPassHash && meta.passHash !== tac.roomPassHash) {
+                const deniedRoom = tac.roomCode;
+                ws._manualClose = true;
+                try { ws.close(); } catch (_) {}
+                tac.roomCode = "";
+                tac.roomPassHash = "";
+                tac.roomJoined = false;
+                clearRoomMetaEntry(deniedRoom);
+                try {
+                  localStorage.removeItem("az_tac_room");
+                  localStorage.removeItem("az_tac_room_passhash");
+                } catch (_) {}
+                if (st) { st.textContent = "SENHA INCORRETA"; st.style.color = "#EF4444"; }
+                renderOnlineMembersList();
+                if (window.AzTac && typeof window.AzTac.syncWaGroupHeaderAndMembers === "function") window.AzTac.syncWaGroupHeaderAndMembers();
+                showToast("Senha incorreta para a sala " + deniedRoom + " (criada por " + (meta.creatorQra || "criador") + ").", 4800, true);
+              } else if (meta.passHash === tac.roomPassHash) {
+                writeRoomMetaEntry(tac.roomCode, meta);
+              }
+            }).catch(function () {});
+            continue;
+          }
+          if (topicStr.indexOf("/pcm/") !== -1) {
+            playBinaryPcmFrame(payloadBytes);
+            continue;
+          }
+          const rawJson = new TextDecoder().decode(payloadBytes);
+          const handleDecPkt = function (pkt) {
+            if (!pkt) return;
+            if (pkt.uid === tac.myId) {
+              if (pkt.kind === "hb_echo" && pkt.echoId && pkt.echoId === tac._pendingHbEchoId) {
+                clearTimeout(tac._enlaceEchoTimeout);
+                tac._enlaceEchoTimeout = null;
+                tac._pendingHbEchoId = "";
+                const netEl = document.getElementById("azLiveNetStatus");
+                if (netEl && tac.roomCode) { netEl.textContent = `AO VIVO: ${tac.roomCode}`; netEl.style.color = "#4ADE80"; }
+              } else if (pkt.kind === "enlace_ping" && tac.enlaceActivePing && pkt.pingId === tac.enlaceActivePing.pingId) {
+                tac.enlaceActivePing.selfEchoMs = Math.max(1, Date.now() - tac.enlaceActivePing.sentAt);
+                clearTimeout(tac.enlaceActivePing.selfTimer);
+                if (typeof renderEnlaceResultsList === "function") renderEnlaceResultsList();
+              }
+              return;
+            }
+            handleIncomingPacket(pkt);
+          };
+          const secretKey = getRoomSecretKey();
+          if (window.AzCrypto && typeof window.AzCrypto.decryptJson === "function") {
+            window.AzCrypto.decryptJson(rawJson, secretKey).then(function (pkt) {
+              handleDecPkt(pkt);
+            }).catch(function () {});
+          }
         }
       };
       ws.onerror = function () {
@@ -8593,12 +8706,15 @@
       if (window.azGeoMap && typeof window.azGeoMap.resize === "function") {
         window.azGeoMap.resize();
       }
+      tac.maps.forEach(function (m) {
+        Object.values(tac.teammates).forEach(function (mate) { renderMateOnMap(mate, m); });
+      });
     }
-    tac.maps.forEach(function (m) {
-      Object.values(tac.teammates).forEach(function (mate) { renderMateOnMap(mate, m); });
-    });
-    renderMateInspectorContent();
-    updateBloodhoundVector();
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
+      updateBloodhoundVector();
+    } else if (!_lastBhEmptyCleared) {
+      updateBloodhoundVector();
+    }
   }
 
   async function resolveAddr(lat, lng) {
@@ -8729,14 +8845,20 @@
       }
     }
     resolveAddr(lat, lng);
-    updateBloodhoundVector();
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
+      updateBloodhoundVector();
+    }
     checkGeofenceProximityAlerts();
     if (typeof followDroneTargetNow === "function" && tac.droneMode && !tac.droneFreeFlight && tac.droneFollowUid === "__SELF__") followDroneTargetNow(false);
     const myEffStatus = tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus();
     if (typeof window.azUpdateSelfStatusBadge === "function") {
       window.azUpdateSelfStatusBadge(myEffStatus, tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId));
     }
-    renderOnlineMembersList();
+    const dockGrp = document.getElementById("azDockGroupBox");
+    const sumMod = document.getElementById("azTeamSummaryModal");
+    if ((dockGrp && dockGrp.open) || (sumMod && sumMod.classList.contains("is-open"))) {
+      renderOnlineMembersList();
+    }
     const mRefLive = typeof window.azRefreshMovementReferenceUi === "function"
       ? window.azRefreshMovementReferenceUi()
       : (window.azLatestMovementRef || null);
@@ -10651,10 +10773,15 @@
       delete tac.teammates[uid];
     });
 
+    const oldRoom = tac.roomCode;
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length > 0) {
+      setBloodhoundTarget(null);
+    }
     tac.roomCode = "";
     tac.roomPassHash = "";
     tac.roomJoined = false;
     tac.roomJoinedAt = 0;
+    if (oldRoom) clearRoomMetaEntry(oldRoom);
     try {
       localStorage.removeItem("az_tac_room");
       localStorage.removeItem("az_tac_room_passhash");
@@ -10937,6 +11064,7 @@
     TERRAIN_TRACE_META: TERRAIN_TRACE_META,
     connectLiveRoom: connectLiveRoom,
     verifyAndJoinRoom: verifyAndJoinRoom,
+    decodeMqttIncomingFrames: decodeMqttIncomingFrames,
     computeRoomPassHashSync: computeRoomPassHashSync,
     clearRoomMetaEntry: clearRoomMetaEntry,
     readRoomMetaRegistry: readRoomMetaRegistry,

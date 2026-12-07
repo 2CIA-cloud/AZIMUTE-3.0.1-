@@ -928,7 +928,7 @@
     transform: translateX(-50%) !important;
     width: max-content !important;
     max-width: min(320px, calc(100vw - 24px)) !important;
-    z-index: 100062 !important;
+    z-index: 100118 !important;
     background: #161616 !important;
     color: #F2F0EA !important;
     border: 1.5px solid #C5A869 !important;

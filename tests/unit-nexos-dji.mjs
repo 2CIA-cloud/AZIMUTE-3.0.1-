@@ -3011,9 +3011,9 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.56') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.57') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js'),
-  'sw.js deve estar atualizado para v7.56 incluindo tac-team-panel.js'
+  'sw.js deve estar atualizado para v7.57 incluindo tac-team-panel.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3314,6 +3314,60 @@ await (async () => {
   );
 })();
 
+// Verificar parser multi-frame MQTT (CONNACK + SUBACK + multiplos PUBLISH), K9 oculto por padrao e estabilidade de mapa
+(() => {
+  const fnStart = mapLayersSrcAudit.indexOf('function decodeMqttIncomingFrames(buf)');
+  const fnEnd = mapLayersSrcAudit.indexOf('function connectLiveRoom()', fnStart);
+  assert(fnStart > 0 && fnEnd > fnStart, 'decodeMqttIncomingFrames deve existir em map-layers.js');
+  const mqttSandbox = vm.createContext({ Uint8Array, TextDecoder });
+  vm.runInContext(mapLayersSrcAudit.slice(fnStart, fnEnd), mqttSandbox, { filename: 'mqtt-frame-parser.js' });
+
+  function makePublish(topic, payloadStr) {
+    const tb = Buffer.from(topic, 'utf8');
+    const pb = Buffer.from(payloadStr, 'utf8');
+    const rem = 2 + tb.length + pb.length;
+    assert(rem < 128);
+    return Buffer.concat([
+      Buffer.from([0x30, rem, (tb.length >> 8) & 0xff, tb.length & 0xff]),
+      tb,
+      pb
+    ]);
+  }
+
+  // Quadro coalescido: CONNACK OK + SUBACK + 2 PUBLISH diferentes em um unico WebSocket frame
+  const connackOk = Buffer.from([0x20, 0x02, 0x00, 0x00]);
+  const suback = Buffer.from([0x90, 0x03, 0x00, 0x01, 0x00]);
+  const pub1 = makePublish('azimute/v3/turno/abc123', '{"kind":"pos","uid":"u4"}');
+  const pub2 = makePublish('azimute/v3/turno/abc123', '{"kind":"state_sync_res","ok":true}');
+  const combined = new Uint8Array(Buffer.concat([connackOk, suback, pub1, pub2]));
+  const decoded = mqttSandbox.decodeMqttIncomingFrames(combined);
+  assert.strictEqual(decoded.length, 4, 'Todos os 4 quadros MQTT coalescidos devem ser decodificados');
+  assert.strictEqual(decoded[0].type, 'CONNACK');
+  assert.strictEqual(decoded[0].returnCode, 0);
+  assert.strictEqual(decoded[1].type, 'SUBACK');
+  assert.strictEqual(decoded[2].type, 'PUBLISH');
+  assert.strictEqual(Buffer.from(decoded[2].payload).toString('utf8'), '{"kind":"pos","uid":"u4"}');
+  assert.strictEqual(decoded[3].type, 'PUBLISH');
+  assert.strictEqual(Buffer.from(decoded[3].payload).toString('utf8'), '{"kind":"state_sync_res","ok":true}');
+
+  // CONNACK recusado pelo broker (codigo 5)
+  const rej = mqttSandbox.decodeMqttIncomingFrames(new Uint8Array([0x20, 0x02, 0x00, 0x05]));
+  assert.strictEqual(rej[0].type, 'CONNACK');
+  assert.strictEqual(rej[0].returnCode, 5);
+
+  const mapCoreSrcAudit = fs.readFileSync(path.join(root, 'www/js/modules/map-core.js'), 'utf8');
+  assert(
+    modCssInspect.includes('#azTacHudToast') &&
+    modCssInspect.includes('z-index: 100120 !important') &&
+    modCssInspect.includes('pointer-events: none') &&
+    mapCoreSrcAudit.includes('_lastCamEaseUntilMs') &&
+    mapLayersSrcAudit.includes('_lastBhEmptyCleared') &&
+    mapLayersSrcAudit.includes('_lastVisualSig') &&
+    mapLayersSrcAudit.includes('clearRoomMetaEntry(oldRoom)'),
+    'Toast visivel acima dos modais, chip K9 oculto por padrao, protecao de easing e limpeza de sessao devem existir'
+  );
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   nexosOutbox: 'PASS',
@@ -3354,5 +3408,6 @@ console.log(JSON.stringify({
   mateInspectorSignalPhoneAndAutoEnlaceUnit: 'PASS',
   subsalasFormasLateJoinIdbAndContrastUnit: 'PASS',
   p2HeadsetPttBridgeAndNativeContractsUnit: 'PASS',
+  mqttMultiFrameK9AndMapStabilityUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

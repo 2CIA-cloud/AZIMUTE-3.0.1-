@@ -754,28 +754,43 @@
         ws.send(new Uint8Array([0x10, ...mqttVarLen(vh.length), ...vh]));
       };
       ws.onmessage = function (ev) {
-        const b = new Uint8Array(ev.data);
-        const ptype = b[0] >> 4;
-        if (ptype === 2) {
-          const subBody = [0x00, 0x02, ...mqttStrBytes(topic), 0x00];
-          ws.send(new Uint8Array([0x82, ...mqttVarLen(subBody.length), ...subBody]));
-          clearInterval(syncMqttPingTimer);
-          syncMqttPingTimer = setInterval(function () {
-            if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0x00]));
-          }, 28000);
-          pushAccountSyncSnapshot();
-          return;
+        const b = ev && ev.data ? new Uint8Array(ev.data) : null;
+        if (!b || !b.length) return;
+        let off = 0;
+        while (off + 2 <= b.length) {
+          const ptype = b[off] >> 4;
+          let idx = off + 1, mult = 1, rem = 0, lenDone = false;
+          while (idx < b.length) {
+            const byte = b[idx++];
+            rem += (byte & 127) * mult;
+            mult *= 128;
+            if ((byte & 128) === 0) { lenDone = true; break; }
+            if (mult > 2097152) break;
+          }
+          if (!lenDone) break;
+          const end = idx + rem;
+          if (end > b.length) break;
+          if (ptype === 2) {
+            const subBody = [0x00, 0x02, ...mqttStrBytes(topic), 0x00];
+            ws.send(new Uint8Array([0x82, ...mqttVarLen(subBody.length), ...subBody]));
+            clearInterval(syncMqttPingTimer);
+            syncMqttPingTimer = setInterval(function () {
+              if (ws.readyState === 1) ws.send(new Uint8Array([0xc0, 0x00]));
+            }, 28000);
+            pushAccountSyncSnapshot();
+          } else if (ptype === 3 && rem >= 3) {
+            const tLen = (b[idx] << 8) | b[idx + 1];
+            let pStart = idx + 2 + tLen;
+            if ((b[off] & 0x06) > 0) pStart += 2;
+            if (pStart <= end) {
+              const payload = new TextDecoder().decode(b.slice(pStart, end));
+              decodeSyncBundle(payload).then(function (obj) {
+                if (obj) applyIncomingSyncBundle(obj);
+              }).catch(function () {});
+            }
+          }
+          off = end;
         }
-        if (ptype !== 3) return;
-        let idx = 1, mult = 1, rem = 0, byte = 0;
-        do { byte = b[idx++]; rem += (byte & 127) * mult; mult *= 128; } while ((byte & 128) !== 0 && idx < b.length);
-        const tLen = (b[idx] << 8) | b[idx + 1];
-        idx += 2 + tLen;
-        if ((b[0] & 0x06) > 0) idx += 2;
-        const payload = new TextDecoder().decode(b.slice(idx));
-        decodeSyncBundle(payload).then(function (obj) {
-          if (obj) applyIncomingSyncBundle(obj);
-        }).catch(function () {});
       };
       ws.onclose = function () {
         clearInterval(syncMqttPingTimer);
@@ -1186,7 +1201,11 @@
       hydrateFromIdbIfNewer().then(function () {
         mirrorProfileToSubmodules(getAccount());
         renderRecurrentRosterLists();
-        if (getAccount().loggedIn) ensureAccountSyncTransport();
+        if (getAccount().loggedIn) {
+          setTimeout(function () {
+            if (getAccount().loggedIn) ensureAccountSyncTransport();
+          }, 1800);
+        }
       });
     };
     if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", bootInit);
