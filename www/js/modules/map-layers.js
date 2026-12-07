@@ -550,9 +550,26 @@
     }
   }
 
+  function isFreeDrawOrEraseToolArmed() {
+    return Boolean(tac.drawActive || tac.eraserActive);
+  }
+
+  function isPickOrTraceToolArmed() {
+    return Boolean(
+      tac.rulerActive ||
+      tac.crumbRouteActive ||
+      (tac.toolMode && tac.toolMode !== "null")
+    );
+  }
+
+  function isAnyCanvasInputToolArmed() {
+    return isFreeDrawOrEraseToolArmed() || isPickOrTraceToolArmed();
+  }
+
   function syncMapToolInteractionLock(m) {
     if (!m) return;
-    const drawOrErase = Boolean(tac.drawActive || tac.eraserActive);
+    const drawOrErase = isFreeDrawOrEraseToolArmed();
+    const anyCanvasTool = isAnyCanvasInputToolArmed();
     const fullLock = Boolean(tac.mapLocked);
     try {
       if (m.dragPan) (drawOrErase || fullLock) ? m.dragPan.disable() : m.dragPan.enable();
@@ -571,15 +588,19 @@
       if (m.boxZoom) fullLock ? m.boxZoom.disable() : m.boxZoom.enable();
       const c = typeof m.getContainer === "function" ? m.getContainer() : null;
       const cv = typeof m.getCanvas === "function" ? m.getCanvas() : null;
-      const ta = drawOrErase ? "none" : "";
+      const ta = anyCanvasTool ? "none" : "";
       if (c) c.style.touchAction = ta;
       if (cv) cv.style.touchAction = ta;
     } catch (_) {}
   }
 
   function syncAllMapsToolLocks() {
+    if (typeof scanAndCaptureExistingMaps === "function") {
+      try { scanAndCaptureExistingMaps(); } catch (_) {}
+    }
     if (document.body) {
-      document.body.classList.toggle("az-pen-drawing", Boolean(tac.drawActive || tac.eraserActive));
+      document.body.classList.toggle("az-pen-drawing", isFreeDrawOrEraseToolArmed());
+      document.body.classList.toggle("az-tool-armed", isAnyCanvasInputToolArmed());
     }
     tac.maps.forEach(syncMapToolInteractionLock);
   }
@@ -613,6 +634,9 @@
         if (typeof renderTerrainTracesOnMaps === "function") renderTerrainTracesOnMaps(true);
       }
     }
+    tac.maps.forEach(function (m) {
+      if (m && typeof m._azResetPointers === "function") m._azResetPointers();
+    });
     syncAllMapsToolLocks();
     if (typeof syncHamburgerAndDockToolsUi === "function") syncHamburgerAndDockToolsUi();
     if (typeof syncPenDockUi === "function") syncPenDockUi();
@@ -644,6 +668,7 @@
       const hasAnyRoute = Boolean(tac.hasActiveRoute || (Array.isArray(tac.breadcrumbs) && tac.breadcrumbs.length > 0));
       routePill.classList.toggle("is-open", hasAnyRoute);
     }
+    syncAllMapsToolLocks();
     syncHamburgerAndDockToolsUi();
     if (typeof syncPenDockUi === "function") syncPenDockUi();
     if (typeof syncWaspHudBar === "function") syncWaspHudBar();
@@ -1322,8 +1347,39 @@
   /* =====================================================================
      CAMADAS DO MAPA, CANETA MULTI-TRAÇO, BORRACHA & MIGALHAS DE PÃO
      ===================================================================== */
+  const _pendingStyleRehydrateMaps = typeof WeakSet === "function" ? new WeakSet() : null;
+  function scheduleStyleRehydrate(m) {
+    if (!m || typeof m.once !== "function" || !_pendingStyleRehydrateMaps) return;
+    if (_pendingStyleRehydrateMaps.has(m)) return;
+    _pendingStyleRehydrateMaps.add(m);
+    const retryFn = function () {
+      _pendingStyleRehydrateMaps.delete(m);
+      if (canDrawOnMap(m)) rehydrateAllMapLayers(m);
+    };
+    try { m.once("style.load", retryFn); } catch (_) { _pendingStyleRehydrateMaps.delete(m); }
+  }
+
   function canDrawOnMap(m) {
-    return Boolean(m && typeof m.getStyle === "function" && m.getStyle());
+    const ready = Boolean(m && typeof m.getStyle === "function" && m.getStyle());
+    if (!ready && m) scheduleStyleRehydrate(m);
+    return ready;
+  }
+
+  function saveLocalTacJson(key, data) {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function readLocalTacJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed !== null && parsed !== undefined ? parsed : fallback;
+    } catch (_) {
+      return fallback;
+    }
   }
 
   function applySatelliteLayer(map, enable) {
@@ -1529,14 +1585,20 @@
     }
     tac.circleCenter = { lng: lng, lat: lat };
     tac.circleRadius = rMeters;
+    tac.circleUpdatedAt = Date.now();
+    saveLocalTacJson("az_tac_circle_v1", { center: tac.circleCenter, radius: rMeters, updatedAt: tac.circleUpdatedAt });
     const gj = buildCircleGeoJson(lng, lat, rMeters);
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
-      if (m.getSource("az-tac-circle")) m.getSource("az-tac-circle").setData(gj);
-      else {
-        m.addSource("az-tac-circle", { type: "geojson", data: gj });
-        m.addLayer({ id: "az-tac-circle-fill", type: "fill", source: "az-tac-circle", paint: { "fill-color": "#EF4444", "fill-opacity": 0.16 } });
-        m.addLayer({ id: "az-tac-circle-line", type: "line", source: "az-tac-circle", paint: { "line-color": "#EF4444", "line-width": 2.5 } });
+      try {
+        if (m.getSource("az-tac-circle")) m.getSource("az-tac-circle").setData(gj);
+        else {
+          m.addSource("az-tac-circle", { type: "geojson", data: gj });
+          m.addLayer({ id: "az-tac-circle-fill", type: "fill", source: "az-tac-circle", paint: { "fill-color": "#EF4444", "fill-opacity": 0.16 } });
+          m.addLayer({ id: "az-tac-circle-line", type: "line", source: "az-tac-circle", paint: { "line-color": "#EF4444", "line-width": 2.5 } });
+        }
+      } catch (_) {
+        scheduleStyleRehydrate(m);
       }
     });
     refreshLeftControls();
@@ -1552,6 +1614,8 @@
       });
     }
     tac.circleCenter = null;
+    tac.circleUpdatedAt = Date.now();
+    saveLocalTacJson("az_tac_circle_v1", null);
     tac._suppressGeofenceSoundUntil = Date.now() + 800;
     if (tac.geofenceInsideMap) {
       Object.keys(tac.geofenceInsideMap).forEach(function (gk) {
@@ -1561,7 +1625,9 @@
     document.getElementById("azCircleRadiusPad").classList.remove("is-open");
     const gj = { type: "Feature", geometry: { type: "Polygon", coordinates: [[]] } };
     tac.maps.forEach(function (m) {
-      if (m.getSource && m.getSource("az-tac-circle")) m.getSource("az-tac-circle").setData(gj);
+      try {
+        if (m.getSource && m.getSource("az-tac-circle")) m.getSource("az-tac-circle").setData(gj);
+      } catch (_) {}
     });
     refreshLeftControls();
     if (!fromSync) broadcastPacket({ kind: "clear_circle" });
@@ -1574,27 +1640,31 @@
     const gj = { type: "Feature", geometry: { type: "LineString", coordinates: coords || [] } };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
-      if (m.getSource(sourceId)) {
-        m.getSource(sourceId).setData(gj);
-        if (m.getLayer(layerId)) {
-          try { m.setPaintProperty(layerId, "line-color", displayCol); } catch (_) {}
-          try { m.setPaintProperty(layerId, "line-width", wLine); } catch (_) {}
+      try {
+        if (m.getSource(sourceId)) {
+          m.getSource(sourceId).setData(gj);
+          if (m.getLayer(layerId)) {
+            try { m.setPaintProperty(layerId, "line-color", displayCol); } catch (_) {}
+            try { m.setPaintProperty(layerId, "line-width", wLine); } catch (_) {}
+          }
+          if (m.getLayer(haloId)) {
+            try { m.setPaintProperty(haloId, "line-width", wLine + 4); } catch (_) {}
+          }
+        } else if (coords && coords.length > 0) {
+          m.addSource(sourceId, { type: "geojson", data: gj });
+          m.addLayer({
+            id: haloId,
+            type: "line",
+            source: sourceId,
+            layout: { "line-cap": "round", "line-join": "round" },
+            paint: { "line-color": "#010101", "line-width": wLine + 4, "line-opacity": 0.9 }
+          });
+          const paint = { "line-color": displayCol, "line-width": wLine };
+          if (dashed) paint["line-dasharray"] = [2, 1.5];
+          m.addLayer({ id: layerId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: paint });
         }
-        if (m.getLayer(haloId)) {
-          try { m.setPaintProperty(haloId, "line-width", wLine + 4); } catch (_) {}
-        }
-      } else if (coords && coords.length > 0) {
-        m.addSource(sourceId, { type: "geojson", data: gj });
-        m.addLayer({
-          id: haloId,
-          type: "line",
-          source: sourceId,
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": "#010101", "line-width": wLine + 4, "line-opacity": 0.9 }
-        });
-        const paint = { "line-color": displayCol, "line-width": wLine };
-        if (dashed) paint["line-dasharray"] = [2, 1.5];
-        m.addLayer({ id: layerId, type: "line", source: sourceId, layout: { "line-cap": "round", "line-join": "round" }, paint: paint });
+      } catch (_) {
+        scheduleStyleRehydrate(m);
       }
     });
     if (labelText) showToast(labelText, 3600);
@@ -2089,8 +2159,31 @@
       });
     }
 
+    if (!fromSync) saveLocalTacJson("az_tac_crumbs_v1", tac.breadcrumbs || []);
     if (!fromSync) broadcastPacket({ kind: "crumb_route", crumbs: tac.breadcrumbs });
     refreshLeftControls();
+  }
+
+  function restoreBreadcrumbsFromStorage() {
+    if (tac._crumbsRestoredOnce) return;
+    tac._crumbsRestoredOnce = true;
+    if (Array.isArray(tac.breadcrumbs) && tac.breadcrumbs.length > 0) return;
+    const saved = readLocalTacJson("az_tac_crumbs_v1", []);
+    if (Array.isArray(saved) && saved.length > 0) {
+      tac.breadcrumbs = saved.filter(function (c) { return c && typeof c.lat === "number" && typeof c.lng === "number"; });
+      if (tac.breadcrumbs.length > 0) renderBreadcrumbRoute(true);
+    }
+  }
+
+  function restoreCircleFromStorage() {
+    if (tac._circleRestoredOnce) return;
+    tac._circleRestoredOnce = true;
+    if (tac.circleCenter) return;
+    const saved = readLocalTacJson("az_tac_circle_v1", null);
+    if (saved && saved.center && typeof saved.center.lat === "number" && typeof saved.center.lng === "number") {
+      tac.circleUpdatedAt = Number(saved.updatedAt || Date.now());
+      renderCircleOnMaps(saved.center.lng, saved.center.lat, Number(saved.radius) || 150, true, true);
+    }
   }
 
   async function followBreadcrumbsFromIndex(startIdx) {
@@ -2898,28 +2991,48 @@
     const lblGeo = { type: "FeatureCollection", features: lblFeatures };
     tac.maps.forEach(function (map) {
       if (!canDrawOnMap(map)) return;
-      if (map.getSource("az-tac-geom-src")) map.getSource("az-tac-geom-src").setData(polyGeo);
-      else {
-        map.addSource("az-tac-geom-src", { type: "geojson", data: polyGeo });
-        map.addLayer({ id: "az-tac-geom-fill", type: "fill", source: "az-tac-geom-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.22 } });
-        map.addLayer({ id: "az-tac-geom-halo", type: "line", source: "az-tac-geom-src", paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 3.5], 4], "line-opacity": 0.92 } });
-        map.addLayer({ id: "az-tac-geom-line", type: "line", source: "az-tac-geom-src", paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 3.5] } });
-      }
-      if (map.getSource("az-tac-geom-lbl-src")) map.getSource("az-tac-geom-lbl-src").setData(lblGeo);
-      else {
-        map.addSource("az-tac-geom-lbl-src", { type: "geojson", data: lblGeo });
-        map.addLayer({
-          id: "az-tac-geom-lbl-sym",
-          type: "symbol",
-          source: "az-tac-geom-lbl-src",
-          layout: { "text-field": ["get", "label"], "text-size": 11.5, "text-offset": [0, 1.3], "text-allow-overlap": true },
-          paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.6 }
-        });
+      try {
+        if (map.getSource("az-tac-geom-src")) map.getSource("az-tac-geom-src").setData(polyGeo);
+        else {
+          map.addSource("az-tac-geom-src", { type: "geojson", data: polyGeo });
+          map.addLayer({ id: "az-tac-geom-fill", type: "fill", source: "az-tac-geom-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.22 } });
+          map.addLayer({ id: "az-tac-geom-halo", type: "line", source: "az-tac-geom-src", paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 3.5], 4], "line-opacity": 0.92 } });
+          map.addLayer({ id: "az-tac-geom-line", type: "line", source: "az-tac-geom-src", paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 3.5] } });
+        }
+        if (map.getSource("az-tac-geom-lbl-src")) map.getSource("az-tac-geom-lbl-src").setData(lblGeo);
+        else {
+          map.addSource("az-tac-geom-lbl-src", { type: "geojson", data: lblGeo });
+          map.addLayer({
+            id: "az-tac-geom-lbl-sym",
+            type: "symbol",
+            source: "az-tac-geom-lbl-src",
+            layout: { "text-field": ["get", "label"], "text-size": 11.5, "text-offset": [0, 1.3], "text-allow-overlap": true },
+            paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.6 }
+          });
+        }
+      } catch (_) {
+        scheduleStyleRehydrate(map);
       }
     });
   }
 
+  function saveTacticalGeomsToStorage() {
+    saveLocalTacJson("az_tac_geoms_v1", tac.tacticalGeoms || []);
+  }
+
+  function restoreTacticalGeomsFromStorage() {
+    if (tac._geomsRestoredOnce) return;
+    tac._geomsRestoredOnce = true;
+    if (Array.isArray(tac.tacticalGeoms) && tac.tacticalGeoms.length > 0) return;
+    const saved = readLocalTacJson("az_tac_geoms_v1", []);
+    if (Array.isArray(saved) && saved.length > 0) {
+      tac.tacticalGeoms = saved.filter(function (g) { return g && g.id && typeof g.lat === "number" && typeof g.lng === "number"; });
+      if (tac.tacticalGeoms.length > 0) renderTacticalGeomsOnMaps();
+    }
+  }
+
   function renderTacticalGeomsOnMaps() {
+    saveTacticalGeomsToStorage();
     updateTacticalGeomsGeoJsonOnly();
     clearGeomHandles();
     if (!window.maplibregl || !tac.tacticalGeoms.length) return;
@@ -2979,6 +3092,7 @@
             updateTacticalGeomsGeoJsonOnly();
           });
           mk.on("dragend", function () {
+            g.updatedAt = Date.now();
             if (snapBefore) {
               pushUndoAction({ type: "geom_edit", id: g.id, prev: snapBefore, next: { lat: g.lat, lng: g.lng, widthM: g.widthM, heightM: g.heightM } });
             }
@@ -3116,40 +3230,44 @@
 
     tac.maps.forEach(function (map) {
       if (!canDrawOnMap(map)) return;
-      if (map.getSource("az-trc-src")) {
-        map.getSource("az-trc-src").setData(lineGeo);
-      } else {
-        map.addSource("az-trc-src", { type: "geojson", data: lineGeo });
-        map.addLayer({ id: "az-trc-escada-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6.5], "line-opacity": 0.94 } });
-        map.addLayer({ id: "az-trc-escada-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.68] } });
-        map.addLayer({ id: "az-trc-escada-steps", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 5.2], "line-dasharray": [0.35, 0.9] } });
+      try {
+        if (map.getSource("az-trc-src")) {
+          map.getSource("az-trc-src").setData(lineGeo);
+        } else {
+          map.addSource("az-trc-src", { type: "geojson", data: lineGeo });
+          map.addLayer({ id: "az-trc-escada-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6.5], "line-opacity": 0.94 } });
+          map.addLayer({ id: "az-trc-escada-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.68] } });
+          map.addLayer({ id: "az-trc-escada-steps", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "escada"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 5.2], "line-dasharray": [0.35, 0.9] } });
 
-        map.addLayer({ id: "az-trc-beco-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6], "line-opacity": 0.94 } });
-        map.addLayer({ id: "az-trc-beco-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 2.5], "line-opacity": 0.42 } });
-        map.addLayer({ id: "az-trc-beco-dash", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 6], "line-dasharray": [2.2, 1.1] } });
+          map.addLayer({ id: "az-trc-beco-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6], "line-opacity": 0.94 } });
+          map.addLayer({ id: "az-trc-beco-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 2.5], "line-opacity": 0.42 } });
+          map.addLayer({ id: "az-trc-beco-dash", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "beco"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["coalesce", ["get", "width"], 6], "line-dasharray": [2.2, 1.1] } });
 
-        map.addLayer({ id: "az-trc-cerca-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6], "line-opacity": 0.94 } });
-        map.addLayer({ id: "az-trc-cerca-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.72] } });
-        map.addLayer({ id: "az-trc-cerca-posts", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 4.8], "line-dasharray": [0.22, 1.25] } });
+          map.addLayer({ id: "az-trc-cerca-halo", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 5], 6], "line-opacity": 0.94 } });
+          map.addLayer({ id: "az-trc-cerca-base", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["*", ["coalesce", ["get", "width"], 5], 0.72] } });
+          map.addLayer({ id: "az-trc-cerca-posts", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "cerca"], paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 5], 4.8], "line-dasharray": [0.22, 1.25] } });
 
-        map.addLayer({ id: "az-trc-barricada-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6.5], "line-opacity": 0.96 } });
-        map.addLayer({ id: "az-trc-barricada-top", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 1.5], "line-dasharray": [1.3, 0.8] } });
-      }
-      if (map.getSource("az-trc-lbl-src")) {
-        map.getSource("az-trc-lbl-src").setData(lblGeo);
-        if (map.getLayer("az-trc-lbl-sym")) {
-          map.setPaintProperty("az-trc-lbl-sym", "text-color", "#FFFFFF");
-          map.setPaintProperty("az-trc-lbl-sym", "text-halo-color", "#010101");
+          map.addLayer({ id: "az-trc-barricada-bg", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#010101", "line-width": ["+", ["coalesce", ["get", "width"], 6], 6.5], "line-opacity": 0.96 } });
+          map.addLayer({ id: "az-trc-barricada-top", type: "line", source: "az-trc-src", filter: ["==", ["get", "kind"], "barricada"], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["+", ["coalesce", ["get", "width"], 6], 1.5], "line-dasharray": [1.3, 0.8] } });
         }
-      } else {
-        map.addSource("az-trc-lbl-src", { type: "geojson", data: lblGeo });
-        map.addLayer({
-          id: "az-trc-lbl-sym",
-          type: "symbol",
-          source: "az-trc-lbl-src",
-          layout: { "text-field": ["get", "text"], "text-size": 11.5, "text-offset": [0, -1.25], "text-allow-overlap": true },
-          paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.8 }
-        });
+        if (map.getSource("az-trc-lbl-src")) {
+          map.getSource("az-trc-lbl-src").setData(lblGeo);
+          if (map.getLayer("az-trc-lbl-sym")) {
+            map.setPaintProperty("az-trc-lbl-sym", "text-color", "#FFFFFF");
+            map.setPaintProperty("az-trc-lbl-sym", "text-halo-color", "#010101");
+          }
+        } else {
+          map.addSource("az-trc-lbl-src", { type: "geojson", data: lblGeo });
+          map.addLayer({
+            id: "az-trc-lbl-sym",
+            type: "symbol",
+            source: "az-trc-lbl-src",
+            layout: { "text-field": ["get", "text"], "text-size": 11.5, "text-offset": [0, -1.25], "text-allow-overlap": true },
+            paint: { "text-color": "#FFFFFF", "text-halo-color": "#010101", "text-halo-width": 2.8 }
+          });
+        }
+      } catch (_) {
+        scheduleStyleRehydrate(map);
       }
     });
   }
@@ -3815,16 +3933,36 @@
     const gj = { type: "FeatureCollection", features: ringFeatures };
     tac.maps.forEach(function (map) {
       if (!canDrawOnMap(map)) return;
-      if (map.getSource("az-tac-flags-src")) map.getSource("az-tac-flags-src").setData(gj);
-      else {
-        map.addSource("az-tac-flags-src", { type: "geojson", data: gj });
-        map.addLayer({ id: "az-tac-flags-fill", type: "fill", source: "az-tac-flags-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.14 } });
-        map.addLayer({ id: "az-tac-flags-line", type: "line", source: "az-tac-flags-src", paint: { "line-color": ["get", "color"], "line-width": 2, "line-dasharray": [2, 1.5] } });
+      try {
+        if (map.getSource("az-tac-flags-src")) map.getSource("az-tac-flags-src").setData(gj);
+        else {
+          map.addSource("az-tac-flags-src", { type: "geojson", data: gj });
+          map.addLayer({ id: "az-tac-flags-fill", type: "fill", source: "az-tac-flags-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.14 } });
+          map.addLayer({ id: "az-tac-flags-line", type: "line", source: "az-tac-flags-src", paint: { "line-color": ["get", "color"], "line-width": 2, "line-dasharray": [2, 1.5] } });
+        }
+      } catch (_) {
+        scheduleStyleRehydrate(map);
       }
     });
   }
 
+  function saveFlagsToStorage() {
+    saveLocalTacJson("az_tac_flags_v1", tac.flags || []);
+  }
+
+  function restoreFlagsFromStorage() {
+    if (tac._flagsRestoredOnce) return;
+    tac._flagsRestoredOnce = true;
+    if (Array.isArray(tac.flags) && tac.flags.length > 0) return;
+    const saved = readLocalTacJson("az_tac_flags_v1", []);
+    if (Array.isArray(saved) && saved.length > 0) {
+      tac.flags = saved.filter(function (f) { return f && f.id && typeof f.lat === "number" && typeof f.lng === "number"; });
+      if (tac.flags.length > 0) renderFlagsOnMaps(true);
+    }
+  }
+
   function renderFlagsOnMaps(fromSync) {
+    if (!fromSync) saveFlagsToStorage();
     clearFlagMarkers();
     updateFlagRingsGeoJsonOnly();
     tac.maps.forEach(function (map) {
@@ -3853,6 +3991,8 @@
             updateRemoteCoordReadout();
           });
           mk.on("dragend", function () {
+            f.updatedAt = Date.now();
+            if (!fromSync) saveFlagsToStorage();
             if (tac.fineTuneTarget && tac.fineTuneTarget.kind === "flag" && tac.fineTuneTarget.ref === f) {
               updateRemoteCoordReadout();
             }
@@ -4747,7 +4887,8 @@
         openTrailModal();
       } else if (actId === "new_flag") {
         tac.flagCounter = (tac.flagCounter || 0) + 1;
-        const newFlag = { id: "flag_" + Date.now(), label: "BANDEIRA " + tac.flagCounter, lat: c.lat, lng: c.lng, radiusM: 45, color: getColorHex(tac.myColorId) };
+        const nowFlagTs = Date.now();
+        const newFlag = { id: "flag_" + nowFlagTs, label: "BANDEIRA " + tac.flagCounter, lat: c.lat, lng: c.lng, radiusM: 45, color: getColorHex(tac.myColorId), updatedAt: nowFlagTs };
         tac.flags.push(newFlag);
         pushUndoAction({ type: "flag", flag: newFlag });
         renderFlagsOnMaps(false);
@@ -4925,7 +5066,23 @@
     tac.textMarkers = [];
   }
 
+  function saveMapTextsToStorage() {
+    saveLocalTacJson("az_tac_texts_v1", tac.mapTexts || []);
+  }
+
+  function restoreMapTextsFromStorage() {
+    if (tac._textsRestoredOnce) return;
+    tac._textsRestoredOnce = true;
+    if (Array.isArray(tac.mapTexts) && tac.mapTexts.length > 0) return;
+    const saved = readLocalTacJson("az_tac_texts_v1", []);
+    if (Array.isArray(saved) && saved.length > 0) {
+      tac.mapTexts = saved.filter(function (t) { return t && t.id && typeof t.lat === "number" && typeof t.lng === "number"; });
+      if (tac.mapTexts.length > 0) renderMapTextsOnMaps(true);
+    }
+  }
+
   function renderMapTextsOnMaps(fromSync) {
+    if (!fromSync) saveMapTextsToStorage();
     clearMapTextMarkers();
     if (!window.maplibregl) return;
     const isDarkBg = isCurrentViewerDarkBg();
@@ -4984,6 +5141,8 @@
           updateRemoteCoordReadout();
         });
         mk.on("dragend", function () {
+          t.updatedAt = Date.now();
+          saveMapTextsToStorage();
           updateRemoteCoordReadout();
         });
         mk._textId = t.id;
@@ -6333,6 +6492,11 @@
       if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();
       restoreDrawStrokesFromStorage();
       restoreTerrainTracesFromStorage();
+      restoreBreadcrumbsFromStorage();
+      restoreCircleFromStorage();
+      restoreFlagsFromStorage();
+      restoreMapTextsFromStorage();
+      restoreTacticalGeomsFromStorage();
       restoreFloorplansFromStorage();
       restoreWaspsFromStorage();
       if (typeof window.azimuteRefreshK9Routes === "function") {
@@ -6465,7 +6629,9 @@
       holdReady = false;
     };
     map._azResetPointers = function () {
+      if (isFreeDrawing) finishFreeStroke();
       activePointers.clear();
+      pendingTextPick = null;
       isFreeDrawing = false;
       isErasing = false;
       if (drawRafPending) {
@@ -6502,8 +6668,22 @@
     syncMapToolInteractionLock(map);
 
     container.addEventListener("touchstart", function (ev) {
-      if (ev.touches && ev.touches.length > 1) cancelHold();
+      if (ev.touches && ev.touches.length > 1) {
+        cancelHold();
+        return;
+      }
+      if (ev.touches && ev.touches.length === 1 && isAnyCanvasInputToolArmed()) {
+        const tgt = ev.target;
+        const onHandleOrPin = tgt && tgt.closest && tgt.closest(".az-fp-handle, .az-geom-handle, .az-trace-mid-handle, .maplibregl-popup, .az-tac-pin, .az-crumb-pin, .az-flag-pin, .az-map-text-pin, .az-wasp-pin");
+        if (!onHandleOrPin) ev.stopPropagation();
+      }
     }, { passive: true, capture: true });
+    container.addEventListener("touchmove", function (ev) {
+      if (ev.touches && ev.touches.length === 1 && (isFreeDrawing || isErasing || pendingTextPick || isFreeDrawOrEraseToolArmed())) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    }, { passive: false, capture: true });
     container.addEventListener("contextmenu", function (ev) {
       ev.preventDefault();
     });
@@ -6530,7 +6710,7 @@
 
     container.addEventListener("pointerdown", function (ev) {
       if (ev.pointerType === "mouse" && ev.button !== 0) return;
-      if ((tac.drawActive || tac.eraserActive) && ev.isPrimary !== false && !isFreeDrawing && !isErasing) {
+      if (ev.isPrimary !== false && !isFreeDrawing && !isErasing) {
         activePointers.clear();
       }
       activePointers.add(ev.pointerId);
@@ -6589,6 +6769,8 @@
       }
 
       if (tac.toolMode && tac.toolMode.startsWith("trace_")) {
+        ev.preventDefault();
+        ev.stopPropagation();
         const kind = tac.toolMode.slice(6);
         const meta = TERRAIN_TRACE_META[kind] || TERRAIN_TRACE_META.beco;
         let trc = tac.activeTraceId ? (tac.terrainTraces || []).find(function (t) { return t.id === tac.activeTraceId; }) : null;
@@ -6622,6 +6804,8 @@
 
       // Desenhar Rota (Migalhas de Pão)
       if (tac.crumbRouteActive) {
+        ev.preventDefault();
+        ev.stopPropagation();
         const crumbObj = { lng: ll.lng, lat: ll.lat };
         tac.breadcrumbs.push(crumbObj);
         pushUndoAction({ type: "crumb", crumb: crumbObj });
@@ -6631,15 +6815,19 @@
       }
 
       if (tac.toolMode === "flag_pick") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.toolMode = null;
         tac.flagCounter = (tac.flagCounter || 0) + 1;
+        const nowFlagPick = Date.now();
         const newFlag = {
-          id: "flag_" + Date.now(),
+          id: "flag_" + nowFlagPick,
           label: "BANDEIRA " + tac.flagCounter,
           lat: ll.lat,
           lng: ll.lng,
           radiusM: 45,
-          color: getColorHex(tac.myColorId)
+          color: getColorHex(tac.myColorId),
+          updatedAt: nowFlagPick
         };
         tac.flags.push(newFlag);
         pushUndoAction({ type: "flag", flag: newFlag });
@@ -6650,6 +6838,8 @@
       }
 
       if (tac.toolMode === "grg_home_pick") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.toolMode = null;
         refreshLeftControls();
         if (!tac.grgConfig) {
@@ -6670,6 +6860,8 @@
       }
 
       if (tac.toolMode === "pin_edit" || tac.toolMode === "vtr_pin") {
+        ev.preventDefault();
+        ev.stopPropagation();
         const defType = tac.toolMode === "vtr_pin" ? "vtr" : "custom";
         tac.toolMode = null;
         refreshLeftControls();
@@ -6677,6 +6869,8 @@
         return;
       }
       if (tac.toolMode === "wasp_pick") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.waspCounter = (tac.waspCounter || 0) + 1;
         const wCode = "W" + tac.waspCounter;
         const createdWasp = {
@@ -6688,6 +6882,7 @@
           note: "",
           qra: tac.myQra || "OP",
           updatedAtStr: formatWaspStampNow(),
+          updatedAt: Date.now(),
           floorplanId: tac.activeFloorplanId || ""
         };
         upsertWaspMarker(createdWasp, false);
@@ -6698,6 +6893,8 @@
         return;
       }
       if (tac.toolMode === "bloodhound_pick") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.toolMode = null;
         refreshLeftControls();
         setBloodhoundTarget({
@@ -6711,12 +6908,16 @@
         return;
       }
       if (tac.toolMode === "gpe") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.toolMode = null;
         refreshLeftControls();
         upsertTacticalPin({ id: "gpe_" + Date.now(), type: "gpe", label: "[PRIO] PRIORIDADE", rawTitle: "PRIORIDADE", colorHex: getColorHex(tac.myColorId), lng: ll.lng, lat: ll.lat }, false);
         return;
       }
       if (tac.toolMode === "circle_pick") {
+        ev.preventDefault();
+        ev.stopPropagation();
         tac.toolMode = null;
         refreshLeftControls();
         renderCircleOnMaps(ll.lng, ll.lat, tac.circleRadius, false);
@@ -6724,6 +6925,8 @@
         return;
       }
       if (tac.rulerActive) {
+        ev.preventDefault();
+        ev.stopPropagation();
         const rPt = [ll.lng, ll.lat];
         tac.rulerCoords.push(rPt);
         pushUndoAction({ type: "ruler_pt", coord: rPt });
@@ -9697,7 +9900,8 @@
     const widthM = Math.max(20, parseInt(document.getElementById("azGeomWidthInput").value, 10) || 250);
     const heightM = Math.max(20, parseInt(document.getElementById("azGeomHeightInput").value, 10) || 150);
     const targetUid = document.getElementById("azGeomTargetSelect").value || "ALL";
-    const g = { id: "geom_" + Date.now(), shape: shape, label: label, widthM: widthM, heightM: heightM, lat: lat, lng: lng, color: getColorHex(tac.myColorId) };
+    const nowGeomTs = Date.now();
+    const g = { id: "geom_" + nowGeomTs, shape: shape, label: label, widthM: widthM, heightM: heightM, lat: lat, lng: lng, color: getColorHex(tac.myColorId), updatedAt: nowGeomTs };
     tac.tacticalGeoms.push(g);
     pushUndoAction({ type: "geom", geom: g });
     renderTacticalGeomsOnMaps();
@@ -10157,6 +10361,7 @@
       ed.angleDeg = ang;
       ed.color = col;
       ed.bgColor = bgCol;
+      ed.updatedAt = Date.now();
       pushUndoAction({ type: "text_edit", id: ed.id, prev: prevSnap, next: { text: raw, sizePx: sz, angleDeg: ang, color: col, bgColor: bgCol } });
       renderMapTextsOnMaps(false);
       refreshLeftControls();
@@ -10165,15 +10370,17 @@
       return;
     }
     if (!tac.pendingTextCoords) return;
+    const nowTxtTs = Date.now();
     const newTxt = {
-      id: "txt_" + Date.now(),
+      id: "txt_" + nowTxtTs,
       text: raw,
       lat: tac.pendingTextCoords.lat,
       lng: tac.pendingTextCoords.lng,
       sizePx: sz,
       angleDeg: ang,
       color: col,
-      bgColor: bgCol
+      bgColor: bgCol,
+      updatedAt: nowTxtTs
     };
     tac.mapTexts.push(newTxt);
     pushUndoAction({ type: "text", text: cloneTacData(newTxt) });
@@ -11066,6 +11273,7 @@
     runEnlaceTest: runEnlaceTest,
     savePinsToStorage: savePinsToStorage,
     scanAndCaptureExistingMaps: scanAndCaptureExistingMaps,
+    syncAllMapsToolLocks: syncAllMapsToolLocks,
     syncPenDockUi: syncPenDockUi,
     finishActiveTacticalTool: finishActiveTacticalTool,
     TEAM_PALETTE: TEAM_PALETTE,
@@ -11080,6 +11288,9 @@
     renderOnlineMembersList: renderOnlineMembersList,
     renderFreehandStrokes: renderFreehandStrokes,
     saveDrawStrokesToStorage: saveDrawStrokesToStorage,
+    saveMapTextsToStorage: saveMapTextsToStorage,
+    saveFlagsToStorage: saveFlagsToStorage,
+    saveTacticalGeomsToStorage: saveTacticalGeomsToStorage,
     renderTacticalGeomsOnMaps: renderTacticalGeomsOnMaps,
     renderFlagsOnMaps: renderFlagsOnMaps,
     renderMapTextsOnMaps: renderMapTextsOnMaps,
@@ -11089,7 +11300,7 @@
     saveWaspsToStorage: saveWaspsToStorage,
     syncWaspHudBar: syncWaspHudBar,
     serializeWaspItems: serializeWaspItems,
-    saveBreadcrumbRouteToStorage: function () { scheduleRoomPersist(); },
+    saveBreadcrumbRouteToStorage: function () { saveLocalTacJson("az_tac_crumbs_v1", tac.breadcrumbs || []); scheduleRoomPersist(); },
     canDrawOnMap: canDrawOnMap,
     applySatelliteLayer: applySatelliteLayer,
     clearBloodhoundMarker: clearBloodhoundMarker,
@@ -11111,6 +11322,92 @@
     openTeamCommsModal: function () { if (typeof window._azOpenTeamCommsModal === 'function') window._azOpenTeamCommsModal(); },
     undoLastTacticalAction: undoLastTacticalAction,
     redoLastTacticalAction: redoLastTacticalAction,
+    clearActiveBarToolData: function () {
+      if (tac.drawActive) {
+        if (window.AzTac && typeof window.AzTac.clearFreehandStrokes === "function") window.AzTac.clearFreehandStrokes();
+        return;
+      }
+      if (tac.rulerActive) {
+        tac.rulerCoords = [];
+        renderLineOnMaps("az-tac-ruler", "az-tac-ruler-line", [], "#22C55E", true, null, "ruler");
+        refreshLeftControls();
+        showToast("Régua limpa.");
+        return;
+      }
+      if (tac.crumbRouteActive) {
+        if (Array.isArray(tac.breadcrumbs) && tac.breadcrumbs.length > 0) {
+          pushUndoAction({ type: "del_crumbs", crumbs: tac.breadcrumbs.map(function (c, i) { return { idx: i, crumb: cloneTacData(c) }; }) });
+          tac.breadcrumbs = [];
+          tac.activeCrumbIndex = -1;
+          renderBreadcrumbRoute(false);
+          showToast("Migalhas limpas (DESFAZER recupera).");
+        } else {
+          showToast("Nenhuma migalha para limpar.");
+        }
+        return;
+      }
+      if (tac.toolMode && tac.toolMode.startsWith("trace_")) {
+        const kind = tac.toolMode.slice(6);
+        const toDel = (tac.terrainTraces || []).filter(function (t) { return t && (!tac.activeTraceId ? t.kind === kind : t.id === tac.activeTraceId); });
+        if (toDel.length > 0) {
+          pushUndoAction({ type: "del_traces", traces: cloneTacData(toDel) });
+          const ids = new Set(toDel.map(function (t) { markTacItemDeleted(t.id); return t.id; }));
+          tac.terrainTraces = (tac.terrainTraces || []).filter(function (t) { return !ids.has(t.id); });
+          tac.activeTraceId = null;
+          renderTerrainTracesOnMaps(false);
+          refreshLeftControls();
+          showToast("Traçado limpo (DESFAZER recupera).");
+        } else {
+          showToast("Nenhum traçado para limpar.");
+        }
+        return;
+      }
+      if (tac.toolMode === "circle_pick") {
+        clearCircleFromMaps(false);
+        showToast("Perímetro removido.");
+        return;
+      }
+      if (tac.toolMode === "flag_pick") {
+        if (Array.isArray(tac.flags) && tac.flags.length > 0) {
+          pushUndoAction({ type: "del_flags", flags: cloneTacData(tac.flags) });
+          tac.flags = [];
+          renderFlagsOnMaps(false);
+          refreshLeftControls();
+          showToast("Bandeiras limpas (DESFAZER recupera).");
+        } else {
+          showToast("Nenhuma bandeira para limpar.");
+        }
+        return;
+      }
+      if (tac.toolMode === "text_pick") {
+        if (Array.isArray(tac.mapTexts) && tac.mapTexts.length > 0) {
+          pushUndoAction({ type: "del_texts", texts: cloneTacData(tac.mapTexts) });
+          tac.mapTexts = [];
+          renderMapTextsOnMaps(false);
+          refreshLeftControls();
+          showToast("Textos limpos (DESFAZER recupera).");
+        } else {
+          showToast("Nenhum texto para limpar.");
+        }
+        return;
+      }
+      if (tac.toolMode === "wasp_pick") {
+        if (Array.isArray(tac.waspItems) && tac.waspItems.length > 0) {
+          const snap = typeof serializeWaspItems === "function" ? serializeWaspItems() : cloneTacData(tac.waspItems);
+          tac.waspItems.forEach(function (w) { (w.markers || []).forEach(function (it) { try { it.marker.remove(); } catch (_) {} }); });
+          tac.waspItems = [];
+          if (typeof saveWaspsToStorage === "function") saveWaspsToStorage();
+          if (tac.roomCode) broadcastPacket({ kind: "wasp_sync_all", items: [] });
+          pushUndoAction({ type: "del_wasps", wasps: snap });
+          refreshLeftControls();
+          showToast("Marcações WASP limpas.");
+        } else {
+          showToast("Nenhum ponto WASP para limpar.");
+        }
+        return;
+      }
+      if (window.AzTac && typeof window.AzTac.clearFreehandStrokes === "function") window.AzTac.clearFreehandStrokes();
+    },
     clearFreehandStrokes: function () {
       if (Array.isArray(tac.drawStrokes) && tac.drawStrokes.length > 0) {
         const snapshot = tac.drawStrokes.map(function (st, i) { return { idx: i, stroke: cloneTacData(st) }; });
@@ -11167,6 +11464,9 @@
     window.AzTransport.bindResumeLifecycle({
       debounceMs: 80,
       onHidden: function () {
+        tac.maps.forEach(function (m) {
+          if (m && typeof m._azResetPointers === "function") m._azResetPointers();
+        });
         if (tac.droneRaf) { cancelAnimationFrame(tac.droneRaf); tac.droneRaf = 0; }
         if (tac.reconRaf) { cancelAnimationFrame(tac.reconRaf); tac.reconRaf = 0; }
         if (tac._orbitRaf) { cancelAnimationFrame(tac._orbitRaf); tac._orbitRaf = 0; }

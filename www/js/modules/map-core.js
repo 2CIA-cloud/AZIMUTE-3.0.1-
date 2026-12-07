@@ -258,8 +258,16 @@ function initAzimuteGeo() {
     } catch (_) {}
   }
 
+  function buildDarkOfflineFallbackStyle() {
+    return {
+      version: 8,
+      sources: {},
+      layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
+    };
+  }
+
   const initialMapStyle = (navigator.onLine === false)
-    ? (STYLE_URLS[mapTheme] || STYLE_URLS.dark)
+    ? buildDarkOfflineFallbackStyle()
     : (STYLE_URLS[mapTheme] || STYLE_URLS.dark);
   mapEl.style.backgroundColor = "#0D0D0D";
 
@@ -324,18 +332,12 @@ function initAzimuteGeo() {
     if (_fallbackStyleApplied || isStyleReady(map)) return;
     _fallbackStyleApplied = true;
     try {
-      map.setStyle({
-        version: 8,
-        sources: {},
-        layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
-      });
+      map.setStyle(buildDarkOfflineFallbackStyle());
     } catch (_) {}
   }
-  if (navigator.onLine === false) {
-    setTimeout(() => {
-      if (!isStyleReady(map)) applyDarkOfflineFallbackStyle();
-    }, 1500);
-  }
+  setTimeout(() => {
+    if (!isStyleReady(map)) applyDarkOfflineFallbackStyle();
+  }, navigator.onLine === false ? 800 : 4200);
   map.on("error", (ev) => {
     if (_fallbackStyleApplied || isStyleReady(map)) return;
     if (ev && ev.error && /style|fetch|network|failed/i.test(String(ev.error.message || ev.error))) {

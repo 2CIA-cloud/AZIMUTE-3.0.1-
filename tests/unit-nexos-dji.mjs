@@ -3016,10 +3016,10 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.61') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.62') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
-  'sw.js deve estar atualizado para v7.61 incluindo tac-team-panel.js e az-transport.js'
+  'sw.js deve estar atualizado para v7.62 incluindo tac-team-panel.js e az-transport.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3875,12 +3875,55 @@ await (async () => {
   rtCtx.AzRuntime.compass.stop();
 })();
 
+// Etapa 5: Ferramentas de desenho, Lapis, touch-action, estilo offline e persistencia local completa
+(() => {
+  const modulesCss5 = fs.readFileSync(path.join(root, 'www/css/modules.css'), 'utf8');
+  const mapCoreSrc5 = fs.readFileSync(path.join(root, 'www/js/modules/map-core.js'), 'utf8');
+  const penControlsSrc5 = fs.readFileSync(path.join(root, 'www/js/modules/tac/tac-pen-controls.js'), 'utf8');
+  const appJs5 = fs.readFileSync(path.join(root, 'www/js/app.js'), 'utf8');
+
+  assert(
+    modulesCss5.includes('body.az-tool-armed #azGeoStage') &&
+    modulesCss5.includes('touch-action: none !important;'),
+    'modules.css deve impor touch-action: none !important para body.az-tool-armed acima de az-map-pan-locked'
+  );
+  assert(
+    mapCoreSrc5.includes('buildDarkOfflineFallbackStyle()') &&
+    mapCoreSrc5.replace(/\r\n/g, '\n').includes('(navigator.onLine === false)\n    ? buildDarkOfflineFallbackStyle()') &&
+    mapCoreSrc5.includes('navigator.onLine === false ? 800 : 4200'),
+    'map-core.js deve inicializar imediatamente com estilo escuro offline quando offline e manter watchdog em rede travada'
+  );
+  assert(
+    mapLayersSrcAudit.includes('isAnyCanvasInputToolArmed') &&
+    mapLayersSrcAudit.includes('az-tool-armed') &&
+    mapLayersSrcAudit.includes('scheduleStyleRehydrate') &&
+    mapLayersSrcAudit.includes('saveLocalTacJson') &&
+    mapLayersSrcAudit.includes('az_tac_texts_v1') &&
+    mapLayersSrcAudit.includes('az_tac_flags_v1') &&
+    mapLayersSrcAudit.includes('az_tac_crumbs_v1') &&
+    mapLayersSrcAudit.includes('az_tac_geoms_v1') &&
+    mapLayersSrcAudit.includes('az_tac_circle_v1') &&
+    mapLayersSrcAudit.includes('clearActiveBarToolData') &&
+    mapLayersSrcAudit.includes('ev.touches && ev.touches.length === 1 && isAnyCanvasInputToolArmed()') &&
+    mapLayersSrcAudit.includes('container.addEventListener("touchmove"') &&
+    mapLayersSrcAudit.includes('if (ev.isPrimary !== false && !isFreeDrawing && !isErasing)'),
+    'map-layers.js deve travar touch-action/touchstart/touchmove para todas as ferramentas, reagendar style.load, limpar activePointers e persistir sem sala'
+  );
+  assert(
+    penControlsSrc5.includes('Az.clearActiveBarToolData') &&
+    penControlsSrc5.includes('st.updatedAt = Date.now()') &&
+    appJs5.includes('window.AzTac.syncAllMapsToolLocks'),
+    'tac-pen-controls.js deve limpar contextualmente e atualizar updatedAt; app.js deve ressincronizar locks ao entrar no mapa'
+  );
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
   layeringAndSafeAreaUnit: 'PASS',
   pttMicAndroidAndStealthUnit: 'PASS',
   compassAndHeadingDirectionUnit: 'PASS',
+  drawingToolsTouchAndPersistenceUnit: 'PASS',
   nexosOutbox: 'PASS',
   gpsKalmanAntiDrift: 'PASS',
   nativeAndroidEdgeDndLock: 'PASS',

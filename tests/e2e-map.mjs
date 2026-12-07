@@ -1583,6 +1583,52 @@ try {
     'Lapis draw/undo/redo/clear E2E failed: ' + JSON.stringify({ penSetup, penDrawCheck })
   );
 
+  // 6b. Lapis de Texto (text_pick) sobre Pan-Lock com toque CDP real + persistencia local + limpar contextual
+  const textToolSetup = await evalJs(`(() => {
+    const lockBtn = document.getElementById('azLockMapDrawBtn');
+    if (lockBtn && !window.azimuteTacState.mapLocked) lockBtn.click();
+    document.getElementById('azAtakHamburgerBtn')?.click();
+    document.querySelector('[data-grid-act="text_tool"]')?.click();
+    const cv = document.querySelector('#azGeoMap .maplibregl-canvas');
+    const r = document.getElementById('azGeoMap').getBoundingClientRect();
+    return {
+      armedCls: document.body.classList.contains('az-tool-armed'),
+      toolMode: window.azimuteTacState.toolMode,
+      touchAction: cv ? getComputedStyle(cv).touchAction : null,
+      x: Math.round(r.left + r.width * 0.45),
+      y: Math.round(r.top + r.height * 0.45)
+    };
+  })()`);
+  assert(
+    textToolSetup.armedCls && textToolSetup.toolMode === 'text_pick' && textToolSetup.touchAction === 'none',
+    'text_tool activation over pan-lock failed: ' + JSON.stringify(textToolSetup)
+  );
+  await sendTouch('touchStart', [{ x: textToolSetup.x, y: textToolSetup.y }]);
+  await sendTouch('touchMove', [{ x: textToolSetup.x + 3, y: textToolSetup.y + 4 }]);
+  await sendTouch('touchEnd', []);
+  await new Promise(r => setTimeout(r, 120));
+  const textPlotCheck = await evalJs(`(() => {
+    const compOpen = Boolean(document.getElementById('azMapTextComposer')?.classList.contains('is-open'));
+    const inp = document.getElementById('azMapTextInput');
+    if (inp) inp.value = 'PONTO TACTICO E2E';
+    document.getElementById('azSaveMapTextBtn')?.click();
+    const t = window.azimuteTacState;
+    const savedRaw = localStorage.getItem('az_tac_texts_v1') || '';
+    const hasUpdatedAt = Boolean(Array.isArray(t.mapTexts) && t.mapTexts.length >= 1 && Number(t.mapTexts[0].updatedAt || 0) > 0);
+    document.getElementById('azAtakHamburgerBtn')?.click();
+    document.querySelector('[data-grid-act="text_tool"]')?.click();
+    document.getElementById('azPenBarClearBtn')?.click();
+    const clearedCount = (t.mapTexts || []).length;
+    document.getElementById('azPenBarCloseBtn')?.click();
+    const lockBtn = document.getElementById('azLockMapDrawBtn');
+    if (lockBtn && t.mapLocked) lockBtn.click();
+    return { compOpen, savedLocalOk: savedRaw.includes('PONTO TACTICO E2E'), hasUpdatedAt, clearedCount };
+  })()`);
+  assert(
+    textPlotCheck.compOpen && textPlotCheck.savedLocalOk && textPlotCheck.hasUpdatedAt && textPlotCheck.clearedCount === 0,
+    'text_tool touch composer / persistence / clear failed: ' + JSON.stringify(textPlotCheck)
+  );
+
   // 7. Varredura 1-por-1 de TODOS os botoes da tela do Mapa (hit-test sem sobreposicao + sem erro)
   async function auditAllMapButtons(label) {
     return evalJs(`(async () => {

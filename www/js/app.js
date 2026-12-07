@@ -3862,6 +3862,9 @@
                                 if (gm.scrollZoom && typeof gm.scrollZoom.isEnabled === 'function' && !gm.scrollZoom.isEnabled()) gm.scrollZoom.enable();
                                 if (gm.touchZoomRotate && typeof gm.touchZoomRotate.isEnabled === 'function' && !gm.touchZoomRotate.isEnabled()) gm.touchZoomRotate.enable();
                             }
+                            if (window.AzTac && typeof window.AzTac.syncAllMapsToolLocks === 'function') {
+                                window.AzTac.syncAllMapsToolLocks();
+                            }
                         } catch (_) {}
                     }
                     const tPos = window.azimuteTacState && window.azimuteTacState.myPos;

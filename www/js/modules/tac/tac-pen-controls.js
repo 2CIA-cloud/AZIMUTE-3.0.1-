@@ -84,7 +84,11 @@
       if (typeof Az.redoLastTacticalAction === "function") Az.redoLastTacticalAction();
     });
     onClick("azPenBarClearBtn", function () {
-      if (typeof Az.clearFreehandStrokes === "function") Az.clearFreehandStrokes();
+      if (typeof Az.clearActiveBarToolData === "function") {
+        Az.clearActiveBarToolData();
+      } else if (typeof Az.clearFreehandStrokes === "function") {
+        Az.clearFreehandStrokes();
+      }
     });
     onClick("azPenBarCloseBtn", function () {
       if (typeof Az.finishActiveTacticalTool === "function") {
@@ -117,6 +121,7 @@
       const w = Math.max(2, Math.min(16, parseInt(wPx, 10) || 4));
       st.width = w;
       st.strokeWidth = w;
+      st.updatedAt = Date.now();
       const rd = document.getElementById("azStrokeWidthReadout");
       const rng = document.getElementById("azStrokeWidthRange");
       if (rd) rd.textContent = `${w}px`;
@@ -154,6 +159,7 @@
       stRange.addEventListener("change", function () {
         const st = getEditingStroke();
         if (!st) return;
+        st.updatedAt = Date.now();
         if (stPrev) pushUndoAction({ type: "stroke_edit", strokeId: st.id, prev: stPrev, next: cloneTacData(st) });
         stPrev = null;
         renderFreehandStrokes(false);
@@ -167,6 +173,7 @@
         const prev = cloneTacData(st);
         const col = btn.getAttribute("data-st-color") || "#FFFFFF";
         st.color = col;
+        st.updatedAt = Date.now();
         document.querySelectorAll("[data-st-color]").forEach(function (b) {
           b.classList.toggle("is-active", b === btn);
         });

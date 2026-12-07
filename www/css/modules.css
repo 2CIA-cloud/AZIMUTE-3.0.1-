@@ -238,7 +238,11 @@
     body.az-pen-drawing #azGeoStage,
     body.az-pen-drawing #azGeoMap,
     body.az-pen-drawing #azGeoMap .maplibregl-canvas-container,
-    body.az-pen-drawing #azGeoMap .maplibregl-canvas {
+    body.az-pen-drawing #azGeoMap .maplibregl-canvas,
+    body.az-tool-armed #azGeoStage,
+    body.az-tool-armed #azGeoMap,
+    body.az-tool-armed #azGeoMap .maplibregl-canvas-container,
+    body.az-tool-armed #azGeoMap .maplibregl-canvas {
       touch-action: none !important;
       cursor: crosshair !important;
     }
