@@ -3016,10 +3016,10 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.59') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.60') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
-  'sw.js deve estar atualizado para v7.59 incluindo tac-team-panel.js e az-transport.js'
+  'sw.js deve estar atualizado para v7.60 incluindo tac-team-panel.js e az-transport.js'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -3644,10 +3644,123 @@ await (async () => {
   );
 })();
 
+// Etapa 3: PTT, Permissoes WebView/Runtime Android, Handoff Wake Word e Gravacao Discreta (Stealth)
+await (async () => {
+  const mainJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/MainActivity.java'), 'utf8');
+  const nativePlugJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+  const buildApkYml = fs.readFileSync(path.join(root, '.github/workflows/build-apk.yml'), 'utf8');
+  const stealthSrc = fs.readFileSync(path.join(root, 'www/js/modules/safety/emergency-stealth.js'), 'utf8');
+  const voiceSrc = fs.readFileSync(path.join(root, 'www/js/modules/voice/voice-tactical.js'), 'utf8');
+
+  assert(
+    mainJava.includes('RequestMultiplePermissions') &&
+    mainJava.includes('webPermissionLauncher') &&
+    mainJava.includes('pendingWebPermissionRequest') &&
+    mainJava.includes('resolveWebPermissionRequest') &&
+    mainJava.includes('webPermissionLauncher.launch('),
+    'MainActivity.java deve solicitar permissoes de runtime RECORD_AUDIO/CAMERA ao interceptar PermissionRequest no WebView'
+  );
+  assert(
+    nativePlugJava.includes('call.getBoolean("destroy", false)') &&
+    nativePlugJava.includes('nativeSpeechRecognizer.cancel()') &&
+    nativePlugJava.includes('nativeSpeechRecognizer.destroy()') &&
+    nativePlugJava.includes('ret.put("permanentlyDenied", permanentlyDenied)') &&
+    nativePlugJava.includes('shouldShowRequestPermissionRationale') &&
+    nativePlugJava.includes('public void openAppSettings(PluginCall call)') &&
+    nativePlugJava.includes('Settings.ACTION_APPLICATION_DETAILS_SETTINGS'),
+    'AzimuteNativePlugin.java deve encerrar SpeechRecognizer antes de resolver stopNativeSpeech, sinalizar permanentlyDenied e expor openAppSettings'
+  );
+  assert(
+    buildApkYml.includes('android.hardware.microphone') &&
+    buildApkYml.includes('<uses-feature android:name="${f.name}" android:required="${f.required}" />'),
+    'build-apk.yml deve declarar uses-feature android.hardware.microphone opcional no AndroidManifest'
+  );
+  assert(
+    mapLayersSrcAudit.includes('permanentlyDenied: Boolean(res && res.permanentlyDenied)') &&
+    mapLayersSrcAudit.includes('window.AzVoiceTactical.releaseMicrophoneForPtt') &&
+    mapLayersSrcAudit.includes('openAppSettings') &&
+    !mapLayersSrcAudit.includes('} catch (e) {\n      return { granted: true, reason: "" };'),
+    'map-layers.js deve validar permissao nativa sem bypass silencioso no catch e liberar SpeechRecognizer antes do PTT'
+  );
+  assert(
+    stealthSrc.includes('releaseMicrophoneForPtt') &&
+    stealthSrc.includes('ensureMicrophoneAccess'),
+    'emergency-stealth.js deve liberar Wake Word e validar permissao nativa antes de chamar getUserMedia'
+  );
+
+  // Sandbox comportamental de voice-tactical.js para Etapa 3
+  let permMode = 'denied_permanent';
+  let stopResolvedOrder = [];
+  const capMock = {
+    isNativePlatform: () => true,
+    Plugins: {
+      AzimuteNative: {
+        ensureMicrophonePermission: async () => {
+          if (permMode === 'throw') throw new Error('bridge_offline');
+          if (permMode === 'denied_permanent') {
+            return { granted: false, alreadyGranted: false, permanentlyDenied: true, error: 'Bloqueado no Android' };
+          }
+          return { granted: true, alreadyGranted: true, permanentlyDenied: false };
+        },
+        stopNativeSpeech: (opts) => new Promise((resolve) => {
+          setTimeout(() => {
+            stopResolvedOrder.push('stopped:' + Boolean(opts && opts.destroy));
+            resolve({ ok: true, destroyed: Boolean(opts && opts.destroy) });
+          }, 15);
+        }),
+        startNativeSpeech: async () => ({ ok: true }),
+        addListener: () => ({ remove: () => {} })
+      }
+    }
+  };
+  const vtCtx = {
+    Capacitor: capMock,
+    navigator: { userAgent: 'Android', webdriver: false },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    CustomEvent: function (t, init) { this.type = t; this.detail = init && init.detail; },
+    dispatchEvent: () => true,
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    setTimeout,
+    clearTimeout,
+    URL: { revokeObjectURL: () => {} },
+    Audio: function () {}
+  };
+  vtCtx.window = vtCtx;
+  vtCtx.self = vtCtx;
+  vtCtx.globalThis = vtCtx;
+  vm.createContext(vtCtx);
+  vm.runInContext(voiceSrc, vtCtx);
+
+  const permBlocked = await vtCtx.AzVoiceTactical.ensureMicrophoneAccess();
+  assert.strictEqual(permBlocked.granted, false, 'Negacao nativa nunca pode virar granted=true');
+  assert.strictEqual(permBlocked.permanentlyDenied, true, 'permanentlyDenied deve ser preservado');
+
+  permMode = 'throw';
+  const permThrown = await vtCtx.AzVoiceTactical.ensureMicrophoneAccess();
+  assert.strictEqual(permThrown.granted, false, 'Excecao em ensureMicrophonePermission no nativo nunca pode dar bypass granted=true');
+
+  permMode = 'granted';
+  const permOk = await vtCtx.AzVoiceTactical.ensureMicrophoneAccess();
+  assert.strictEqual(permOk.granted, true);
+
+  vtCtx.AzVoiceTactical.startListening({ onResult: () => {}, onError: () => {} });
+  await new Promise((r) => setTimeout(r, 10));
+  await vtCtx.AzVoiceTactical.releaseMicrophoneForPtt();
+  stopResolvedOrder.push('after_release');
+  assert.strictEqual(stopResolvedOrder[0], 'stopped:true', 'releaseMicrophoneForPtt deve disparar stopNativeSpeech({ destroy: true })');
+  assert.strictEqual(stopResolvedOrder[stopResolvedOrder.length - 1], 'after_release', 'releaseMicrophoneForPtt deve aguardar encerramento antes de liberar getUserMedia');
+
+  capMock.isNativePlatform = () => false;
+  permMode = 'throw';
+  const webPerm = await vtCtx.AzVoiceTactical.ensureMicrophoneAccess();
+  assert.strictEqual(webPerm.granted, true, 'Web nao-nativo continua permitindo prompt padrao do navegador');
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
   layeringAndSafeAreaUnit: 'PASS',
+  pttMicAndroidAndStealthUnit: 'PASS',
   nexosOutbox: 'PASS',
   gpsKalmanAntiDrift: 'PASS',
   nativeAndroidEdgeDndLock: 'PASS',

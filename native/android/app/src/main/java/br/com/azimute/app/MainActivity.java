@@ -19,6 +19,8 @@ import android.media.AudioTrack;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +33,8 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -80,10 +84,13 @@ public class MainActivity extends BridgeActivity {
     private volatile int lastCssInsetRight = 0;
     private volatile int lastCssInsetBottom = 0;
     private volatile int lastCssInsetLeft = 0;
+    private PermissionRequest pendingWebPermissionRequest;
+    private ActivityResultLauncher<String[]> webPermissionLauncher;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         activeInstance = new WeakReference<>(this);
+        initWebPermissionLauncher();
         registerPlugin(AzimuteNativePlugin.class);
         super.onCreate(savedInstanceState);
         applyNativeWindowUi();
@@ -196,6 +203,10 @@ public class MainActivity extends BridgeActivity {
             .apply();
         restoreInterruptionFilterIfApplied();
         releaseP2AudioFocus();
+        if (pendingWebPermissionRequest != null) {
+            try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+            pendingWebPermissionRequest = null;
+        }
         MainActivity curRef = activeInstance != null ? activeInstance.get() : null;
         if (curRef == this) activeInstance = new WeakReference<>(null);
         if (pttMediaSession != null) {
@@ -527,43 +538,82 @@ public class MainActivity extends BridgeActivity {
                     if (request == null) return;
                     runOnUiThread(() -> {
                         try {
-                            String[] reqRes = request.getResources();
-                            if (reqRes == null || reqRes.length == 0) {
-                                super.onPermissionRequest(request);
-                                return;
-                            }
-                            boolean wantsAudio = false;
-                            boolean wantsVideo = false;
-                            for (String r : reqRes) {
-                                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsAudio = true;
-                                else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsVideo = true;
-                            }
-                            boolean hasAudio = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
-                                == PackageManager.PERMISSION_GRANTED;
-                            boolean hasCamera = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
-                                == PackageManager.PERMISSION_GRANTED;
-
-                            if (wantsAudio && !wantsVideo && hasAudio) {
-                                request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-                                return;
-                            }
-                            if (wantsVideo && !wantsAudio && hasCamera) {
-                                request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
-                                return;
-                            }
-                            if (wantsAudio && wantsVideo && hasAudio && hasCamera) {
-                                request.grant(new String[] {
-                                    PermissionRequest.RESOURCE_AUDIO_CAPTURE,
-                                    PermissionRequest.RESOURCE_VIDEO_CAPTURE
-                                });
+                            if (resolveWebPermissionRequest(request, false)) {
                                 return;
                             }
                         } catch (Exception ignored) {}
-                        super.onPermissionRequest(request);
+                        try {
+                            super.onPermissionRequest(request);
+                        } catch (Exception ignored) {
+                            try { request.deny(); } catch (Exception ignored2) {}
+                        }
                     });
                 }
             });
         } catch (Exception ignored) {}
+    }
+
+    private void initWebPermissionLauncher() {
+        webPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(),
+            grants -> runOnUiThread(() -> {
+                PermissionRequest pending = pendingWebPermissionRequest;
+                pendingWebPermissionRequest = null;
+                if (pending == null) return;
+                resolveWebPermissionRequest(pending, true);
+            })
+        );
+    }
+
+    private boolean resolveWebPermissionRequest(final PermissionRequest request, final boolean fromCallback) {
+        if (request == null) return true;
+        try {
+            String[] reqRes = request.getResources();
+            if (reqRes == null || reqRes.length == 0) {
+                return false;
+            }
+            boolean wantsAudio = false;
+            boolean wantsVideo = false;
+            for (String r : reqRes) {
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsAudio = true;
+                else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsVideo = true;
+            }
+            if (!wantsAudio && !wantsVideo) {
+                return false;
+            }
+            boolean hasAudio = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+            boolean hasCamera = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED;
+
+            List<String> missing = new ArrayList<>();
+            if (wantsAudio && !hasAudio) missing.add(Manifest.permission.RECORD_AUDIO);
+            if (wantsVideo && !hasCamera) missing.add(Manifest.permission.CAMERA);
+
+            if (missing.isEmpty()) {
+                List<String> grantedResources = new ArrayList<>();
+                if (wantsAudio) grantedResources.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                if (wantsVideo) grantedResources.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                request.grant(grantedResources.toArray(new String[0]));
+                return true;
+            }
+            if (!fromCallback && webPermissionLauncher != null) {
+                if (pendingWebPermissionRequest != null && pendingWebPermissionRequest != request) {
+                    try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+                }
+                pendingWebPermissionRequest = request;
+                webPermissionLauncher.launch(missing.toArray(new String[0]));
+                return true;
+            }
+            try { request.deny(); } catch (Exception ignored) {}
+            return true;
+        } catch (Exception ignored) {
+            if (fromCallback) {
+                try { request.deny(); } catch (Exception ignored2) {}
+                return true;
+            }
+            return false;
+        }
     }
 
     private boolean tryHandleExternalMapUri(Uri uri) {

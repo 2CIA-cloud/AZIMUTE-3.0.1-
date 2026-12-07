@@ -1097,24 +1097,48 @@
   }
 
   async function ensureMicrophoneAccess() {
+    const cap = global.Capacitor;
+    const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+    const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+    if (!isNative) {
+      return { granted: true, justRequested: false, permanentlyDenied: false, reason: "" };
+    }
+    if (!plug || typeof plug.ensureMicrophonePermission !== "function") {
+      return {
+        granted: false,
+        justRequested: false,
+        permanentlyDenied: false,
+        reason: "Ponte nativa de microfone indisponivel no APK."
+      };
+    }
     try {
-      const cap = global.Capacitor;
-      const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
-      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
-      if (isNative && plug && typeof plug.ensureMicrophonePermission === "function") {
-        const res = await plug.ensureMicrophonePermission();
-        if (res && res.granted === false) {
-          return { granted: false, justRequested: false, reason: "Autorize o acesso ao microfone nas configuracoes do Android." };
-        }
+      const res = await plug.ensureMicrophonePermission();
+      if (!res || res.granted !== true) {
+        const permanentlyDenied = Boolean(res && res.permanentlyDenied);
         return {
-          granted: true,
-          justRequested: Boolean(res && res.alreadyGranted === false),
-          reason: ""
+          granted: false,
+          justRequested: false,
+          permanentlyDenied: permanentlyDenied,
+          reason: (res && res.error) || (
+            permanentlyDenied
+              ? "Microfone bloqueado no Android. Libere em Configuracoes do App."
+              : "Autorize o acesso ao microfone nas configuracoes do Android."
+          )
         };
       }
-      return { granted: true, justRequested: false, reason: "" };
-    } catch (_) {
-      return { granted: true, justRequested: false, reason: "" };
+      return {
+        granted: true,
+        justRequested: Boolean(res.alreadyGranted === false),
+        permanentlyDenied: false,
+        reason: ""
+      };
+    } catch (err) {
+      return {
+        granted: false,
+        justRequested: false,
+        permanentlyDenied: false,
+        reason: (err && err.message) ? String(err.message) : "Falha ao validar permissao nativa de microfone."
+      };
     }
   }
 
@@ -1179,6 +1203,25 @@
     }
   }
 
+  let pendingNativeStopPromise = null;
+
+  function stopNativeSpeechSafe(destroyNow) {
+    try {
+      const cap = global.Capacitor;
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (plug && typeof plug.stopNativeSpeech === "function") {
+        const req = Promise.resolve(plug.stopNativeSpeech({ destroy: Boolean(destroyNow) })).catch(function () {
+          return { ok: false };
+        });
+        pendingNativeStopPromise = req.finally(function () {
+          if (pendingNativeStopPromise === req) pendingNativeStopPromise = null;
+        });
+        return pendingNativeStopPromise;
+      }
+    } catch (_) {}
+    return Promise.resolve({ ok: true });
+  }
+
   function cleanupNativeSpeechBridge() {
     if (typeof activeNativeSpeechCleanup === "function") {
       try { activeNativeSpeechCleanup(); } catch (_) {}
@@ -1196,6 +1239,31 @@
     if (typeof stopWakeWordWatcher === "function") {
       try { stopWakeWordWatcher(); } catch (_) {}
     }
+  }
+
+  async function releaseMicrophoneForPtt() {
+    clearArmedRestart();
+    const hadNativeOrHold = Boolean(
+      activeNativeSpeechCleanup || wakeNativeCleanup || pendingNativeStopPromise || holdMediaRecorder || holdMediaStream
+    );
+    stopAllRecognitionNow(true);
+    try {
+      if (holdMediaRecorder && holdMediaRecorder.state !== "inactive") {
+        try { holdMediaRecorder.stop(); } catch (_) {}
+      }
+      if (holdMediaStream && typeof holdMediaStream.getTracks === "function") {
+        holdMediaStream.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+      }
+    } catch (_) {}
+    holdMediaRecorder = null;
+    holdMediaStream = null;
+    holdCaptureStarting = false;
+    if (pendingNativeStopPromise) {
+      try { await pendingNativeStopPromise; } catch (_) {}
+    } else if (hadNativeOrHold) {
+      try { await stopNativeSpeechSafe(true); } catch (_) {}
+    }
+    return true;
   }
 
   function scheduleArmedRestart(delayMs) {
@@ -1480,7 +1548,7 @@
         }
         activeNativeSpeechCleanup = function () {
           listeners.forEach(function (l) { try { if (l && typeof l.remove === "function") l.remove(); } catch (_) {} });
-          try { if (typeof nativePlug.stopNativeSpeech === "function") nativePlug.stopNativeSpeech(); } catch (_) {}
+          stopNativeSpeechSafe(true);
         };
         nativePlug.startNativeSpeech({ partialResults: true, preferOffline: true }).then(function (res) {
           if (res && res.ok) {
@@ -2462,7 +2530,7 @@
           cleaned = true;
           listeners.forEach(function (l) { try { if (l && typeof l.remove === "function") l.remove(); } catch (_) {} });
           if (wakeNativeCleanup === clearNativeWake) wakeNativeCleanup = null;
-          try { if (typeof nativePlug.stopNativeSpeech === "function") nativePlug.stopNativeSpeech(); } catch (_) {}
+          stopNativeSpeechSafe(true);
         };
         wakeNativeCleanup = clearNativeWake;
         if (typeof nativePlug.addListener === "function") {
@@ -2593,6 +2661,8 @@
     matchWakeWordCommand: matchWakeWordCommand,
     isDirectAlexaCommand: isDirectAlexaCommand,
     isVoiceCaptureBlocked: isVoiceCaptureBlocked,
+    ensureMicrophoneAccess: ensureMicrophoneAccess,
+    releaseMicrophoneForPtt: releaseMicrophoneForPtt,
     refreshWakeWordState: syncWakeWordWatcher,
     stopListening: function () {
       stopAllRecognitionNow(true);

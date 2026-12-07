@@ -88,6 +88,15 @@ jobs:
           const add = perms.filter(perm => !xml.includes(perm))
             .map(perm => `    <uses-permission android:name="${perm}" />`).join("\n");
           if (add) xml = xml.replace("<application", add + "\n    <application");
+          const features = [
+            { name: "android.hardware.microphone", required: "false" },
+            { name: "android.hardware.camera.any", required: "false" }
+          ];
+          const addFeatures = features
+            .filter(f => !xml.includes(f.name))
+            .map(f => `    <uses-feature android:name="${f.name}" android:required="${f.required}" />`)
+            .join("\n");
+          if (addFeatures) xml = xml.replace("<application", addFeatures + "\n    <application");
           if (!xml.includes("android.intent.action.VIEW")) {
             const queries = "\n    <queries>\n        <intent>\n            <action android:name=\"android.intent.action.VIEW\" />\n            <data android:scheme=\"geo\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.intent.action.VIEW\" />\n            <data android:scheme=\"google.navigation\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.intent.action.VIEW\" />\n            <data android:scheme=\"https\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.media.action.IMAGE_CAPTURE\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.media.action.STILL_IMAGE_CAMERA\" />\n        </intent>\n        <package android:name=\"com.google.android.apps.maps\" />\n        <package android:name=\"com.waze\" />\n        <package android:name=\"br.gov.mg.policiamilitar.qapp2\" />\n    </queries>\n";
             xml = xml.replace("<application", queries + "    <application");

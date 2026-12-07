@@ -1,5 +1,6 @@
 package br.com.azimute.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -41,6 +42,7 @@ import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 import androidx.core.content.ContextCompat;
@@ -474,21 +476,43 @@ public class AzimuteNativePlugin extends Plugin {
 
     @PluginMethod
     public void stopNativeSpeech(PluginCall call) {
+        final boolean destroyRecognizer = call.getBoolean("destroy", false);
         try {
-            new Handler(Looper.getMainLooper()).post(() -> {
+            Handler mainHandler = new Handler(Looper.getMainLooper());
+            boolean posted = mainHandler.post(() -> {
                 try {
                     if (nativeSpeechRecognizer != null) {
-                        nativeSpeechRecognizer.stopListening();
+                        if (destroyRecognizer) {
+                            try { nativeSpeechRecognizer.cancel(); } catch (Throwable ignored) {}
+                            try { nativeSpeechRecognizer.destroy(); } catch (Throwable ignored) {}
+                            nativeSpeechRecognizer = null;
+                        } else {
+                            nativeSpeechRecognizer.stopListening();
+                        }
                     }
                     nativeSpeechActive = false;
                 } catch (Throwable ignored) {
                     nativeSpeechActive = false;
                 }
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("destroyed", destroyRecognizer);
+                call.resolve(ret);
             });
-        } catch (Throwable ignored) {}
-        JSObject ret = new JSObject();
-        ret.put("ok", true);
-        call.resolve(ret);
+            if (!posted) {
+                nativeSpeechActive = false;
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("destroyed", false);
+                call.resolve(ret);
+            }
+        } catch (Throwable err) {
+            nativeSpeechActive = false;
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage() != null ? err.getMessage() : "stop_speech_error");
+            call.resolve(ret);
+        }
     }
 
     @PluginMethod
@@ -498,6 +522,7 @@ public class AzimuteNativePlugin extends Plugin {
                 JSObject ret = new JSObject();
                 ret.put("granted", true);
                 ret.put("alreadyGranted", true);
+                ret.put("permanentlyDenied", false);
                 call.resolve(ret);
                 return;
             }
@@ -506,6 +531,7 @@ public class AzimuteNativePlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("granted", false);
             ret.put("alreadyGranted", false);
+            ret.put("permanentlyDenied", false);
             ret.put("error", err.getMessage() != null ? err.getMessage() : "mic_permission_error");
             call.resolve(ret);
         }
@@ -515,10 +541,48 @@ public class AzimuteNativePlugin extends Plugin {
     private void microphonePermCallback(PluginCall call) {
         if (call == null) return;
         boolean ok = getPermissionState("microphone") == PermissionState.GRANTED;
+        boolean permanentlyDenied = false;
+        if (!ok && getActivity() != null) {
+            try {
+                permanentlyDenied = !ActivityCompat.shouldShowRequestPermissionRationale(
+                    getActivity(),
+                    Manifest.permission.RECORD_AUDIO
+                );
+            } catch (Exception ignored) {}
+        }
         JSObject ret = new JSObject();
         ret.put("granted", ok);
         ret.put("alreadyGranted", false);
+        ret.put("permanentlyDenied", permanentlyDenied);
+        if (!ok) {
+            ret.put(
+                "error",
+                permanentlyDenied
+                    ? "Permissão de microfone bloqueada no Android. Libere nas Configurações do App."
+                    : "Permissão RECORD_AUDIO negada no Android."
+            );
+        }
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getContext().getPackageName())
+            );
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("error", err.getMessage() != null ? err.getMessage() : "open_app_settings_error");
+            call.resolve(ret);
+        }
     }
 
     @PluginMethod

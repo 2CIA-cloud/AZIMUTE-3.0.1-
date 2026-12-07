@@ -982,6 +982,10 @@
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
+    if (!tac.isRecordingPtt || tac._pttCancelRequested) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+      return;
+    }
     tac.pttStream = stream;
     const source = ctx.createMediaStreamSource(stream);
     const silentGain = ctx.createGain();
@@ -1047,9 +1051,14 @@
 
   async function ensureRtcLocalStream() {
     if (!tac.rtcLocalStream) {
-      tac.rtcLocalStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
       });
+      if (!tac.isRecordingPtt || tac._pttCancelRequested) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+        throw new Error("PTT cancelado durante captura de áudio");
+      }
+      tac.rtcLocalStream = stream;
     }
     return tac.rtcLocalStream;
   }
@@ -1130,20 +1139,41 @@
     broadcastPacket({ kind: "rtc_tx_state", speaking: false });
   }
 
+  let lastMicPermanentDenialAt = 0;
+
   async function ensureNativePttMicPermission() {
+    const cap = window.Capacitor;
+    const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+    if (!isNative) {
+      return { granted: true, permanentlyDenied: false, reason: "" };
+    }
+    if (window.AzVoiceTactical && typeof window.AzVoiceTactical.ensureMicrophoneAccess === "function") {
+      return await window.AzVoiceTactical.ensureMicrophoneAccess();
+    }
+    const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+    if (!plug || typeof plug.ensureMicrophonePermission !== "function") {
+      return {
+        granted: false,
+        permanentlyDenied: false,
+        reason: "Ponte nativa de microfone indisponível no APK."
+      };
+    }
     try {
-      const cap = window.Capacitor;
-      const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
-      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
-      if (isNative && plug && typeof plug.ensureMicrophonePermission === "function") {
-        const res = await plug.ensureMicrophonePermission();
-        if (res && res.granted === false) {
-          return { granted: false, reason: res.error || "Permissão RECORD_AUDIO negada no Android." };
-        }
+      const res = await plug.ensureMicrophonePermission();
+      if (!res || res.granted !== true) {
+        return {
+          granted: false,
+          permanentlyDenied: Boolean(res && res.permanentlyDenied),
+          reason: (res && res.error) || "Permissão RECORD_AUDIO negada no Android."
+        };
       }
-      return { granted: true, reason: "" };
+      return { granted: true, permanentlyDenied: false, reason: "" };
     } catch (e) {
-      return { granted: true, reason: "" };
+      return {
+        granted: false,
+        permanentlyDenied: false,
+        reason: (e && e.message) ? String(e.message) : "Falha ao validar permissão nativa de microfone."
+      };
     }
   }
 
@@ -1172,7 +1202,28 @@
       if (!nativeMic.granted) {
         tac._pttStarting = false;
         syncPttUi();
-        showToast(nativeMic.reason || "Autorize o microfone nas configurações do Android.", 3400, true);
+        if (nativeMic.permanentlyDenied) {
+          const now = Date.now();
+          const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+          if (now - lastMicPermanentDenialAt < 8000 && plug && typeof plug.openAppSettings === "function") {
+            lastMicPermanentDenialAt = 0;
+            try { await plug.openAppSettings(); } catch (_) {}
+            showToast("Abrindo Configurações do App para liberar o microfone.", 3200, true);
+          } else {
+            lastMicPermanentDenialAt = now;
+            showToast("Microfone bloqueado no Android. Toque novamente no PTT para abrir Configurações.", 4200, true);
+          }
+          return;
+        }
+        showToast(nativeMic.reason || "Autorize o microfone nas configurações do Android.", 3600, true);
+        return;
+      }
+      if (window.AzVoiceTactical && typeof window.AzVoiceTactical.releaseMicrophoneForPtt === "function") {
+        await window.AzVoiceTactical.releaseMicrophoneForPtt();
+      }
+      if (tac._pttCancelRequested) {
+        tac._pttStarting = false;
+        syncPttUi();
         return;
       }
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
@@ -1197,12 +1248,19 @@
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
         tac.pttStream = stream;
-        recordSingleWebmSegment();
+        if (tac.isRecordingPtt && !tac._pttCancelRequested) {
+          recordSingleWebmSegment();
+        }
       }
 
-      if (tac._pttCancelRequested) {
+      if (!tac.isRecordingPtt || tac._pttCancelRequested) {
         tac._pttCancelRequested = false;
-        stopSelectedPtt();
+        if (tac.pttStream) {
+          try { tac.pttStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+          tac.pttStream = null;
+        }
+        if (tac.isRecordingPtt) stopSelectedPtt();
+        else syncPttUi();
         return;
       }
 

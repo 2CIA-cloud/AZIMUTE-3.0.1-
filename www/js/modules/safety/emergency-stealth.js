@@ -678,16 +678,48 @@
     try {
       if (global.navigator && global.navigator.mediaDevices && typeof global.navigator.mediaDevices.getUserMedia === "function" &&
           !(global.navigator && global.navigator.webdriver)) {
+        let stealthMicAllowed = true;
         try {
-          stealthStream = await global.navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ torch: false }] },
-            audio: true
-          });
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.releaseMicrophoneForPtt === "function") {
+            await global.AzVoiceTactical.releaseMicrophoneForPtt();
+          }
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.ensureMicrophoneAccess === "function") {
+            const micPerm = await global.AzVoiceTactical.ensureMicrophoneAccess();
+            if (micPerm && micPerm.granted === false) {
+              stealthMicAllowed = false;
+              stealthRecordMeta.permissionError = micPerm.reason || "Permissao de microfone negada no Android.";
+            }
+          } else {
+            const cap = global.Capacitor;
+            const isNative = Boolean(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+            const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+            if (isNative) {
+              if (!plug || typeof plug.ensureMicrophonePermission !== "function") {
+                stealthMicAllowed = false;
+              } else {
+                const res = await plug.ensureMicrophonePermission();
+                if (!res || res.granted !== true) stealthMicAllowed = false;
+              }
+            }
+          }
         } catch (_) {
+          const cap = global.Capacitor;
+          if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()) {
+            stealthMicAllowed = false;
+          }
+        }
+        if (stealthMicAllowed) {
           try {
-            stealthStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
+            stealthStream = await global.navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ torch: false }] },
+              audio: true
+            });
           } catch (_) {
-            stealthStream = null;
+            try {
+              stealthStream = await global.navigator.mediaDevices.getUserMedia({ audio: true });
+            } catch (_) {
+              stealthStream = null;
+            }
           }
         }
         if (stealthStream) {
