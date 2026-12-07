@@ -21,6 +21,8 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.media.projection.MediaProjectionManager;
@@ -113,13 +115,17 @@ public class AzimuteNativePlugin extends Plugin {
     private volatile boolean compassWatchActive = false;
     private long lastCompassEmitMs = 0L;
     private float lastCompassHeading = Float.NaN;
-    private static final String CHANNEL_GROUP_MSGS = "azimute_group_msgs_v1";
-    private static final int NOTIF_ID_GROUP_MSGS = 4409;
+    public static final String CHANNEL_GROUP_MSGS = "azimute_group_msgs_v1";
+    public static final String CHANNEL_GROUP_MSGS_SOUND = "azimute_group_msgs_sound_v2";
+    public static final String CHANNEL_GROUP_MSGS_SILENT = "azimute_group_msgs_silent_v2";
+    public static final int NOTIF_ID_GROUP_MSGS = 4409;
+    private AudioDeviceCallback audioRouteCallback;
 
     @Override
     public void load() {
         super.load();
         prewarmNativeTts();
+        registerAudioRouteWatcher();
     }
 
     private void prewarmNativeTts() {
@@ -222,6 +228,7 @@ public class AzimuteNativePlugin extends Plugin {
         destroyNativeSpeechOnUi();
         compassWatchActive = false;
         unregisterNativeCompassListener();
+        unregisterAudioRouteWatcher();
         super.handleOnDestroy();
     }
 
@@ -2094,22 +2101,167 @@ public class AzimuteNativePlugin extends Plugin {
         call.resolve(ret);
     }
 
-    private void ensureGroupMessagesChannel(NotificationManager mgr) {
+    public static boolean hasConnectedHeadphones(Context ctx) {
+        if (ctx == null) return false;
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                AudioDeviceInfo[] outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                if (outs != null) {
+                    for (AudioDeviceInfo dev : outs) {
+                        if (dev == null) continue;
+                        int t = dev.getType();
+                        if (t == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                            || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                            || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                            || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                            || t == AudioDeviceInfo.TYPE_USB_HEADSET
+                            || t == 26 /* TYPE_BLE_HEADSET */
+                            || t == 27 /* TYPE_BLE_SPEAKER headset bridge */) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            @SuppressWarnings("deprecation")
+            boolean wiredLegacy = am.isWiredHeadsetOn();
+            @SuppressWarnings("deprecation")
+            boolean btA2dpLegacy = am.isBluetoothA2dpOn();
+            @SuppressWarnings("deprecation")
+            boolean btScoLegacy = am.isBluetoothScoOn();
+            return wiredLegacy || btA2dpLegacy || btScoLegacy;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static String getAudioRouteKind(Context ctx) {
+        if (ctx == null) return "speaker";
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return "speaker";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                AudioDeviceInfo[] outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                if (outs != null) {
+                    for (AudioDeviceInfo dev : outs) {
+                        if (dev == null) continue;
+                        int t = dev.getType();
+                        if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == 26) {
+                            return "bluetooth";
+                        }
+                        if (t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_USB_HEADSET) {
+                            return "wired";
+                        }
+                    }
+                }
+            }
+            @SuppressWarnings("deprecation")
+            boolean btLegacy = am.isBluetoothA2dpOn() || am.isBluetoothScoOn();
+            if (btLegacy) return "bluetooth";
+            @SuppressWarnings("deprecation")
+            boolean wiredLegacy = am.isWiredHeadsetOn();
+            if (wiredLegacy) return "wired";
+        } catch (Throwable ignored) {}
+        return "speaker";
+    }
+
+    private void emitAudioRouteToJs() {
+        try {
+            boolean hp = hasConnectedHeadphones(getContext());
+            String kind = getAudioRouteKind(getContext());
+            String lbl = hp ? ("bluetooth".equals(kind) ? "Fone Bluetooth" : "Fone com fio / USB") : "Alto-falante do aparelho";
+            String js = "try{window.dispatchEvent(new CustomEvent('az:audio-route-changed',{detail:{hasHeadphones:"
+                + (hp ? "true" : "false")
+                + ",kind:'" + kind + "',label:'" + lbl + "'}}));}catch(_){}";
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().post(() -> getBridge().getWebView().evaluateJavascript(js, null));
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void registerAudioRouteWatcher() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am == null || audioRouteCallback != null) return;
+            audioRouteCallback = new AudioDeviceCallback() {
+                @Override
+                public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    emitAudioRouteToJs();
+                }
+
+                @Override
+                public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                    emitAudioRouteToJs();
+                }
+            };
+            am.registerAudioDeviceCallback(audioRouteCallback, new Handler(Looper.getMainLooper()));
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterAudioRouteWatcher() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || audioRouteCallback == null) return;
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) am.unregisterAudioDeviceCallback(audioRouteCallback);
+        } catch (Throwable ignored) {}
+        audioRouteCallback = null;
+    }
+
+    @PluginMethod
+    public void getAudioRouteStatus(PluginCall call) {
+        boolean hp = hasConnectedHeadphones(getContext());
+        String kind = getAudioRouteKind(getContext());
+        JSObject ret = new JSObject();
+        ret.put("hasHeadphones", hp);
+        ret.put("kind", kind);
+        ret.put("label", hp ? ("bluetooth".equals(kind) ? "Fone Bluetooth" : "Fone com fio / USB") : "Alto-falante do aparelho");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestPostNotificationsPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "postNotifsOnlyPermCallback");
+    }
+
+    @PermissionCallback
+    private void postNotifsOnlyPermCallback(PluginCall call) {
+        boolean granted = getPermissionState("notifications") == PermissionState.GRANTED;
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    public static void ensureGroupMessagesChannels(NotificationManager mgr) {
         if (mgr == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel ch = new NotificationChannel(
-            CHANNEL_GROUP_MSGS,
-            "Mensagens do Grupo AZIMUTE",
+        try { mgr.deleteNotificationChannel(CHANNEL_GROUP_MSGS); } catch (Exception ignored) {}
+        NotificationChannel chSound = new NotificationChannel(
+            CHANNEL_GROUP_MSGS_SOUND,
+            "Mensagens do Grupo AZIMUTE (Com Fone)",
             NotificationManager.IMPORTANCE_HIGH
         );
-        ch.setDescription("Mensagens taticas e fotos recebidas do grupo visiveis na barra e tela bloqueada.");
-        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        ch.enableVibration(true);
-        ch.setVibrationPattern(new long[] { 0L, 140L, 70L, 140L });
-        ch.setShowBadge(true);
+        chSound.setDescription("Mensagens taticas e fotos recebidas com fone de ouvido ativo.");
+        chSound.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        chSound.enableVibration(true);
+        chSound.setVibrationPattern(new long[] { 0L, 140L, 70L, 140L });
+        chSound.setShowBadge(true);
         try {
             Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             if (snd != null) {
-                ch.setSound(
+                chSound.setSound(
                     snd,
                     new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
@@ -2118,7 +2270,19 @@ public class AzimuteNativePlugin extends Plugin {
                 );
             }
         } catch (Exception ignored) {}
-        mgr.createNotificationChannel(ch);
+        mgr.createNotificationChannel(chSound);
+
+        NotificationChannel chSilent = new NotificationChannel(
+            CHANNEL_GROUP_MSGS_SILENT,
+            "Mensagens do Grupo AZIMUTE (Sigilo / Sem Fone)",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        chSilent.setDescription("Notificacao visual Heads-Up silenciosa quando nenhum fone de ouvido estiver conectado.");
+        chSilent.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        chSilent.setSound(null, null);
+        chSilent.enableVibration(false);
+        chSilent.setShowBadge(true);
+        mgr.createNotificationChannel(chSilent);
     }
 
     @PluginMethod
@@ -2139,7 +2303,11 @@ public class AzimuteNativePlugin extends Plugin {
                 call.resolve(r);
                 return;
             }
-            ensureGroupMessagesChannel(mgr);
+            ensureGroupMessagesChannels(mgr);
+
+            boolean hasHp = hasConnectedHeadphones(getContext());
+            boolean silent = call.getBoolean("silent", !hasHp);
+            String channelId = silent ? CHANNEL_GROUP_MSGS_SILENT : CHANNEL_GROUP_MSGS_SOUND;
 
             String qra = call.getString("qra", "OPERADOR");
             String room = call.getString("room", "GRUPO");
@@ -2203,7 +2371,7 @@ public class AzimuteNativePlugin extends Plugin {
                 : PendingIntent.FLAG_UPDATE_CURRENT;
             PendingIntent pendingIntent = PendingIntent.getActivity(getContext(), 9401, openIntent, piFlags);
 
-            NotificationCompat.Builder b = new NotificationCompat.Builder(getContext(), CHANNEL_GROUP_MSGS)
+            NotificationCompat.Builder b = new NotificationCompat.Builder(getContext(), channelId)
                 .setSmallIcon(R.drawable.ic_stat_azimute)
                 .setColor(0xFFC5A869)
                 .setContentTitle(qra + " (" + room + ")")
@@ -2211,6 +2379,7 @@ public class AzimuteNativePlugin extends Plugin {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setSilent(silent)
                 .setNumber(Math.max(1, unreadCount))
                 .setAutoCancel(true)
                 .setWhen(ts)
@@ -2225,6 +2394,7 @@ public class AzimuteNativePlugin extends Plugin {
             mgr.notify(NOTIF_ID_GROUP_MSGS, b.build());
             JSObject ret = new JSObject();
             ret.put("ok", true);
+            ret.put("silent", silent);
             ret.put("unreadCount", unreadCount);
             call.resolve(ret);
         } catch (Throwable err) {

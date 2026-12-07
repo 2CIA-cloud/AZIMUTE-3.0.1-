@@ -8,6 +8,7 @@
 
   const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
   const ICE_CFG_KEY = "az_tac_ice_cfg_v1";
+  const DEVICE_UID_KEY = "az_device_uid_v1";
   const DEFAULT_WS_URL = "wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt";
   const DEFAULT_TLS_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
   const DEFAULT_TLS_PORT = 8883;
@@ -354,9 +355,38 @@
   }
 
   /**
-   * Monta quadro PUBLISH MQTT 3.1.1 para texto ou binario sem usar spread no payload.
+   * Retorna ou gera identificador unico persistente por aparelho no localStorage,
+   * evitando colisao de sessao MQTT entre PC e celular na mesma conta/sala.
    */
-  function buildMqttPublishFrame(topic, payload) {
+  function getPersistentDeviceUid() {
+    const ls = getStorage();
+    if (ls) {
+      try {
+        const existing = String(ls.getItem(DEVICE_UID_KEY) || "").replace(/[^a-zA-Z0-9]/g, "");
+        if (existing.length >= 8) return existing.slice(0, 16);
+        const generated = (
+          Date.now().toString(36).slice(-5) +
+          Math.floor(Math.random() * 0xFFFFFF).toString(36).padStart(5, "0")
+        ).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12);
+        ls.setItem(DEVICE_UID_KEY, generated);
+        return generated;
+      } catch (_) {}
+    }
+    return "dev" + Math.floor(100000 + Math.random() * 899999);
+  }
+
+  function getPersistentDeviceClientId(channelTag) {
+    const devUid = getPersistentDeviceUid();
+    const tag = String(channelTag || "cli").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 10) || "cli";
+    return ("azimute_" + devUid + "_" + tag).slice(0, 48);
+  }
+
+  /**
+   * Monta quadro PUBLISH MQTT 3.1.1 para texto ou binario com suporte opcional a retained/qos.
+   */
+  function buildMqttPublishFrame(topic, payload, options) {
+    const opts = (options && typeof options === "object") ? options : {};
+    const retainBit = (options === true || opts.retain === true) ? 0x01 : 0x00;
     const topicPart = encodeStrBytes(topic);
     let payloadPart;
     if (payload instanceof Uint8Array) {
@@ -368,7 +398,7 @@
     } else {
       payloadPart = toUtf8Bytes(payload);
     }
-    return buildMqttPacket(0x30, [topicPart, payloadPart]);
+    return buildMqttPacket(0x30 | retainBit, [topicPart, payloadPart]);
   }
 
   function buildMqttPingFrame() {
@@ -459,8 +489,10 @@
       const cidPrefix = String(opts.clientIdPrefix || "az_cli").replace(/[^a-zA-Z0-9_]/g, "");
       const suffix = typeof opts.clientIdSuffix === "function"
         ? String(opts.clientIdSuffix() || "").replace(/[^a-zA-Z0-9_]/g, "")
-        : String(Math.floor(1000 + Math.random() * 8999));
-      const clientId = (cidPrefix + "_" + (suffix || "0") + "_" + Math.floor(Math.random() * 999)).slice(0, 48);
+        : "";
+      const clientId = suffix
+        ? (cidPrefix + "_" + getPersistentDeviceUid().slice(0, 8) + "_" + suffix).slice(0, 48)
+        : getPersistentDeviceClientId(cidPrefix);
 
       try {
         const sock = new global.WebSocket(cfg.wsUrl || DEFAULT_WS_URL, "mqtt");
@@ -525,10 +557,10 @@
       }
     }
 
-    function publish(topic, payload) {
+    function publish(topic, payload, options) {
       if (!ws || ws.readyState !== 1 || !topic) return false;
       try {
-        ws.send(buildMqttPublishFrame(topic, payload));
+        ws.send(buildMqttPublishFrame(topic, payload, options));
         return true;
       } catch (_) {
         return false;
@@ -658,6 +690,9 @@
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
+    DEVICE_UID_KEY: DEVICE_UID_KEY,
+    getPersistentDeviceUid: getPersistentDeviceUid,
+    getPersistentDeviceClientId: getPersistentDeviceClientId,
     DEFAULT_WS_URL: DEFAULT_WS_URL,
     DEFAULT_TLS_HOST: DEFAULT_TLS_HOST,
     DEFAULT_TLS_PORT: DEFAULT_TLS_PORT,

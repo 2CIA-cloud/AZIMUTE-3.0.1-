@@ -1174,11 +1174,44 @@
     return lastPermissionError || "OFFLINE PRONTO";
   }
 
+  function syncStopVoiceButtons(speakingNow) {
+    if (typeof document === "undefined") return;
+    const isSpk = Boolean(speakingNow);
+    const viewBtn = document.getElementById("azNexoStopVoiceBtn");
+    if (viewBtn) viewBtn.classList.toggle("hidden", !isSpk);
+
+    const hudBtnGroup = document.getElementById("azNexoHudBtnGroup");
+    const existingHudStop = document.getElementById("azNexoHudStopVoiceBtn");
+    if (isSpk && hudBtnGroup && !existingHudStop) {
+      const sb = document.createElement("button");
+      sb.type = "button";
+      sb.id = "azNexoHudStopVoiceBtn";
+      sb.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;";
+      sb.textContent = "SILENCIAR";
+      sb.addEventListener("click", function () {
+        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
+          global.AzVoiceTactical.stopSpeech();
+        } else if (global.speechSynthesis) {
+          try { global.speechSynthesis.cancel(); } catch (_) {}
+        }
+      });
+      const speakSibling = hudBtnGroup.firstElementChild;
+      if (speakSibling && speakSibling.nextSibling) {
+        hudBtnGroup.insertBefore(sb, speakSibling.nextSibling);
+      } else {
+        hudBtnGroup.appendChild(sb);
+      }
+    } else if (!isSpk && existingHudStop && existingHudStop.parentNode) {
+      existingHudStop.parentNode.removeChild(existingHudStop);
+    }
+  }
+
   function setVoiceState(nextState, customLabel) {
     const allowed = nextState === "starting" || nextState === "listening" || nextState === "processing" || nextState === "speaking" ? nextState : "idle";
     voiceState = allowed;
     voiceHudStatus = String(customLabel || defaultLabelForVoiceState(allowed));
     syncVoiceHudStatusDom();
+    syncStopVoiceButtons(allowed === "speaking");
     if (rt && rt.events && typeof rt.events.emit === "function") {
       try { rt.events.emit("voice:state", { state: voiceState, label: voiceHudStatus }); } catch (_) {}
     }
@@ -2060,6 +2093,8 @@
         }
       } catch (_) {}
       this._isSpeaking = false;
+      syncStopVoiceButtons(false);
+      if (voiceState === "speaking") setVoiceState("idle");
       if (!keepSecondaryPaused) this._resumeSecondarySoundsIfAllowed();
     },
 
@@ -2104,12 +2139,14 @@
         pauseRecognitionForTts();
         this._pauseSecondarySounds();
         this._isSpeaking = true;
+        syncStopVoiceButtons(true);
 
         const finishSpeech = function () {
           if (self._spriteStopTimer) { clearTimeout(self._spriteStopTimer); self._spriteStopTimer = null; }
           self._isSpeaking = false;
           self._activeAudio = null;
           self._activeSource = null;
+          syncStopVoiceButtons(false);
           self._resumeSecondarySoundsIfAllowed();
           resumeRecognitionAfterTts();
         };

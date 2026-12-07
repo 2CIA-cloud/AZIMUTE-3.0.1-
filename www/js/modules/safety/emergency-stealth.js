@@ -1005,14 +1005,32 @@
       syncBigQthOverlayContent();
     }, 5000);
 
+    async function abortIfCancelled() {
+      if (emGen === emergencySeq) return false;
+      emergencyActive = false;
+      if (emergencyTimer) {
+        clearInterval(emergencyTimer);
+        emergencyTimer = null;
+      }
+      if (stealthRecordingActive && stealthStartedByEmergency) {
+        try { await stopStealthRecording(); } catch (_) {}
+      }
+      closeEnlargedQthOverlay();
+      syncStealthUiBadges();
+      return true;
+    }
+
     // Vibracao forte + gravacao discreta sem flash e sem voz
     runHapticPattern([0, 280, 110, 280, 110, 340]);
     await startStealthRecording({ trigger: "EMERGENCIA", fromEmergency: true, suppressHaptic: true });
+    if (await abortIfCancelled()) return { ok: false, active: false, cancelled: true };
 
     // Disparo/preparo de SMS para contatos cadastrados + discagem opcional
     const smsResult = await dispatchEmergencySms(resolvedContacts, smsText);
+    if (await abortIfCancelled()) return { ok: false, active: false, cancelled: true };
     if (emergencySession) emergencySession.smsResult = smsResult;
     const dialResult = await triggerAutoDialIfConfigured(Object.assign({}, cfg, { contacts: resolvedContacts }));
+    if (await abortIfCancelled()) return { ok: false, active: false, cancelled: true };
     if (emergencySession) emergencySession.dialResult = dialResult;
 
     // Exibe endereco ampliado de alto contraste imediatamente na tela

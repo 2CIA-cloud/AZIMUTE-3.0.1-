@@ -1649,27 +1649,47 @@
             window.azLatestMovementRef = ref;
 
             const showMoving = Boolean(ref && ref.moving && ref.courseSummary);
+            const curAccM = Math.round((cur && cur.accuracy) || (typeof azimuteLastGeoAcc === 'number' ? azimuteLastGeoAcc : 0) || 0);
+            let wifiMateQthNote = '';
+            if (!showMoving && curAccM > 50 && window.AzTac && window.AzTac.tac && window.AzTac.tac.teammates && typeof azimuteLastGeoLat === 'number' && typeof azimuteLastGeoLon === 'number') {
+                const peers = Object.values(window.AzTac.tac.teammates);
+                for (let pi = 0; pi < peers.length; pi++) {
+                    const pm = peers[pi];
+                    if (!pm || typeof pm.lat !== 'number' || typeof pm.lng !== 'number') continue;
+                    const pAcc = typeof pm.accuracyM === 'number' ? pm.accuracyM : 25;
+                    if (pAcc <= 50 && typeof calcDistMeters === 'function') {
+                        const dM = calcDistMeters(azimuteLastGeoLat, azimuteLastGeoLon, pm.lat, pm.lng);
+                        if (dM <= Math.max(80, curAccM + pAcc + 40)) {
+                            wifiMateQthNote = 'Mesmo QTH (Wi-Fi PC)' + (pm.qth ? (' • ' + pm.qth) : '');
+                            break;
+                        }
+                    }
+                }
+            }
+            const stationaryFallback = wifiMateQthNote || (curAccM > 250
+                ? 'QTH aproximado (Wi-Fi PC ±' + curAccM + 'm)'
+                : '');
             const hudBox = document.getElementById('azMicroTelemetryHud');
             const hudCourseEl = document.getElementById('azHudCourseLine');
             if (hudCourseEl) {
-                hudCourseEl.textContent = showMoving ? ref.courseSummary : '';
-                hudCourseEl.style.display = showMoving ? 'block' : 'none';
+                hudCourseEl.textContent = showMoving ? ref.courseSummary : stationaryFallback;
+                hudCourseEl.style.display = (showMoving || stationaryFallback) ? 'block' : 'none';
             }
             if (hudBox) {
-                hudBox.classList.toggle('has-course', showMoving);
+                hudBox.classList.toggle('has-course', Boolean(showMoving || stationaryFallback));
             }
 
             const sbCourseEl = document.getElementById('statusBarCourseLine');
             if (sbCourseEl) {
-                sbCourseEl.textContent = showMoving ? ref.courseSummary : '';
-                sbCourseEl.classList.toggle('hidden', !showMoving);
+                sbCourseEl.textContent = showMoving ? ref.courseSummary : stationaryFallback;
+                sbCourseEl.classList.toggle('hidden', !showMoving && !stationaryFallback);
             }
 
             const detCourseEl = document.getElementById('hudCurrentCourseLine');
             if (detCourseEl) {
                 const detTxt = showMoving
                     ? ref.courseSummary
-                    : (ref && ref.proxBairro ? ('Proximo ao bairro ' + ref.proxBairro) : '');
+                    : (stationaryFallback || (ref && ref.proxBairro ? ('Proximo ao bairro ' + ref.proxBairro) : ''));
                 detCourseEl.textContent = detTxt;
                 detCourseEl.classList.toggle('hidden', !detTxt);
             }
@@ -1678,7 +1698,7 @@
             if (sosCourseEl) {
                 const sosTxt = showMoving
                     ? ref.courseSummary
-                    : (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : '');
+                    : (stationaryFallback || (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : ''));
                 sosCourseEl.textContent = sosTxt;
                 sosCourseEl.classList.toggle('hidden', !sosTxt);
             }
@@ -1687,7 +1707,7 @@
             if (bigQthCourse) {
                 const bTxt = showMoving
                     ? ref.courseSummary
-                    : (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : '');
+                    : (stationaryFallback || (ref && ref.proxBairro ? ('PROX. ' + ref.proxBairro.toUpperCase()) : ''));
                 bigQthCourse.textContent = bTxt;
                 bigQthCourse.style.display = bTxt ? 'block' : 'none';
             }

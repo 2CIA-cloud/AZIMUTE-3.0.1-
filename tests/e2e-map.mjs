@@ -301,12 +301,70 @@ try {
     })()`);
   }
 
-  // 1) Boot + Direct Unified Entry (Zero login modal / zero flash / no chevron float) + Initial lightweight DOM budget (< 3500 nodes) + Single geolocation watch check
+  // 1) Boot + Auth Gate (Cadastro PENDENTE -> PIN Master Comando 190190) + DOM budget (< 3500) + Single geolocation watch check
   const boot = await evalJs(`(async () => {
     const initialDomElements = document.querySelectorAll('*').length;
     window.__azVoiceEvents = [];
     window.AzRuntime?.events?.on?.('voice:state', ev => window.__azVoiceEvents.push(ev));
     const bootVoiceChipVal = (document.getElementById('azNexoVoiceStatusChip')?.textContent || '').trim();
+
+    const authGateEl = document.getElementById('azAuthGate');
+    let authBootLocked = false;
+    for (let _i = 0; _i < 60; _i++) {
+      authBootLocked = Boolean(authGateEl && !authGateEl.classList.contains('hidden') && document.body.classList.contains('az-auth-locked'));
+      if (authBootLocked) break;
+      await new Promise(r => setTimeout(r, 25));
+    }
+    document.getElementById('azAuthTabRegister')?.click();
+    document.getElementById('azAuthRegName').value = 'Cb E2E';
+    document.getElementById('azAuthRegPol').value = '8877665';
+    document.getElementById('azAuthRegPhone').value = '(31) 99888-7777';
+    document.getElementById('azAuthRegIce').value = '(31) 97777-6666';
+    document.getElementById('azAuthRegPass').value = 'test123';
+    document.getElementById('azAuthRegBlood').value = 'AB+';
+    document.getElementById('azAuthRegAllergies').value = 'Sulfa';
+    document.getElementById('azAuthRegMedCond').value = 'Nenhuma';
+    document.getElementById('azAuthRegBtn')?.click();
+    let pendCardVisible = false;
+    for (let _i = 0; _i < 60; _i++) {
+      pendCardVisible = Boolean(
+        !document.getElementById('azAuthPendingCard')?.classList.contains('hidden') &&
+        (document.getElementById('azAuthPendingMsg')?.textContent || '').includes('Aguardando autorização do Comando')
+      );
+      if (pendCardVisible) break;
+      await new Promise(r => setTimeout(r, 25));
+    }
+    document.getElementById('azAuthPendingBackBtn')?.click();
+    document.getElementById('azAuthToggleMasterBtn')?.click();
+    document.getElementById('azAuthMasterPinInput').value = '190190';
+    document.getElementById('azAuthMasterPinBtn')?.click();
+    let authUnlockedOk = false;
+    for (let _i = 0; _i < 60; _i++) {
+      authUnlockedOk = Boolean(
+        authBootLocked &&
+        pendCardVisible &&
+        authGateEl?.classList.contains('hidden') &&
+        !document.body.classList.contains('az-auth-locked') &&
+        window.AzAuth?.isAuthenticated?.() === true &&
+        window.AzAuth?.isAdmin?.() === true
+      );
+      if (authUnlockedOk) break;
+      await new Promise(r => setTimeout(r, 25));
+    }
+    if (!authUnlockedOk) {
+      throw new Error('Auth Gate boot/registration/master unlock check failed: ' + JSON.stringify({
+        authBootLocked,
+        pendCardVisible,
+        gateHidden: Boolean(authGateEl?.classList.contains('hidden')),
+        bodyUnlocked: !document.body.classList.contains('az-auth-locked'),
+        isAuth: Boolean(window.AzAuth?.isAuthenticated?.()),
+        isAdmin: Boolean(window.AzAuth?.isAdmin?.()),
+        feedback: (document.getElementById('azAuthFeedback')?.textContent || '').trim(),
+        pendingMsg: (document.getElementById('azAuthPendingMsg')?.textContent || '').trim(),
+        masterWrapHidden: Boolean(document.getElementById('azAuthMasterPinWrap')?.classList.contains('hidden'))
+      }));
+    }
+
     const directNoLoginModal = !document.getElementById('azimuteLoginModal') && !document.getElementById('azNavChevronToggleBtn') && !document.getElementById('view-home')?.classList.contains('hidden');
     showView('gps');
     await new Promise(r => setTimeout(r, 120));
@@ -410,7 +468,9 @@ try {
   assert(zoomRes.pitch3d >= 45 && zoomRes.pitch2d < 5, 'Pitch transition unexpected: ' + JSON.stringify(zoomRes));
 
   // 3) 2-Finger Pinch & Rotation
-  const mc = await evalJs(`(() => {
+  const mc = await evalJs(`(async () => {
+    await new Promise(r => setTimeout(r, 150));
+    if (window.azGeoMap && window.azGeoMap.isMoving()) window.azGeoMap.stop();
     const r = document.getElementById('azGeoMap').getBoundingClientRect();
     return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, zoomBefore: window.azGeoMap.getZoom() };
   })()`);
@@ -419,9 +479,9 @@ try {
       type,
       touchPoints: pts.map((p, idx) => ({ x: Math.round(p.x), y: Math.round(p.y), id: idx + 1, radiusX: 10, radiusY: 10, force: 1 }))
     });
-  await sendTouch('touchStart', [{ x: mc.cx - 35, y: mc.cy }, { x: mc.cx + 35, y: mc.cy }]);
+  await sendTouch('touchStart', [{ x: mc.cx - 48, y: mc.cy }, { x: mc.cx + 48, y: mc.cy }]);
   for (let s = 1; s <= 12; s++) {
-    const d = 35 + s * 10;
+    const d = 48 + s * 10;
     await sendTouch('touchMove', [{ x: mc.cx - d, y: mc.cy }, { x: mc.cx + d, y: mc.cy }]);
     await new Promise(r => setTimeout(r, 20));
   }
@@ -692,11 +752,14 @@ try {
     await window.AzIdb.recordAddressSample({ lat: -19.92500, lon: -43.94840, street: 'Av. Contorno', number: '300', suburb: 'Prado', city: 'BH' });
     const e2eOffQth = await window.AzIdb.lookupOfflineQth(-19.92500, -43.94920);
 
-    // Direct unified boot check (no login modal gate, no floating chevron, no redundant view Voltar buttons), Stadiums, Limpeza de Dados
+    // Unified boot check (AuthGate unlocked, no legacy login modal, no footer collapse/discrete back), Stadiums, Limpeza de Dados
     const directUnifiedBootOk = !document.getElementById('azimuteLoginModal')
-      && localStorage.getItem('azimute_auth') === 'authenticated'
+      && window.AzAuth?.isAuthenticated?.() === true
       && !document.getElementById('azNavChevronToggleBtn')
-      && !document.getElementById('nexoCentralBackBtn');
+      && !document.getElementById('azDiscreteBackBtn')
+      && !document.getElementById('azFooterCollapseBtn')
+      && !document.getElementById('nexoCentralBackBtn')
+      && Boolean(document.getElementById('azUnifiedBackBtn'));
 
     await Promise.all([
       window.azimuteLoadViewModule?.('estadios'),
@@ -845,25 +908,25 @@ try {
       (document.getElementById('azCleanQthVal')?.textContent || '').startsWith('0 reg.')
     );
 
-    // Home clean UI/UX + Meta-AI Orb + Conversational NEXO + Direct AI/Voice Panel + Light & Satellite z=16.8 checks
+    // 5 Fixed Corridors Footer + Territories / NOMAD hub
     const unidadesEstadiosOk = Boolean(document.querySelector('#view-regioes #unidadesCardEstadios'));
-    const bnavNexoBtn = document.getElementById('bnav-nexo');
     const bnavGpsBtn = document.getElementById('bnav-gps');
-    const bnavEstBtn = document.getElementById('bnav-estadios');
+    const bnavRegBtn = document.getElementById('bnav-regioes');
     const visibleFooterIds = Array.from(document.querySelectorAll('#mobileBottomNavGrid > button'))
       .filter(el => !el.classList.contains('hidden'))
       .map(el => el.id);
-    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'];
+    const expectedFooterOrder = ['bnav-home', 'bnav-gps', 'bnav-regioes', 'bnav-saude', 'bnav-configuracoes'];
     const footerNexoSlotOk = Boolean(
-      bnavNexoBtn &&
-      !bnavNexoBtn.classList.contains('hidden') &&
-      (bnavNexoBtn.textContent || '').trim() === 'NOMAD' &&
       bnavGpsBtn && !bnavGpsBtn.classList.contains('hidden') &&
-      bnavEstBtn && bnavEstBtn.classList.contains('hidden') &&
+      bnavRegBtn && !bnavRegBtn.classList.contains('hidden') &&
+      !document.getElementById('azFooterCollapseBtn') &&
       JSON.stringify(visibleFooterIds) === JSON.stringify(expectedFooterOrder)
     );
     window.showView('estadios');
-    const estadiosHighlightsUnidadesOk = document.getElementById('bnav-regioes')?.classList.contains('bnav-active') === true;
+    const estadiosHighlightsUnidadesOk = Boolean(
+      document.getElementById('bnav-regioes')?.classList.contains('bnav-active') === true &&
+      !document.getElementById('azUnifiedBackBtn')?.classList.contains('hidden')
+    );
 
     window.showView('home');
     window.renderQuickAccessGrid?.();
@@ -1727,8 +1790,16 @@ try {
       document.querySelector('[data-grid-act="toggle_ruler"]')?.click();
       const rulerArmed = Boolean(window.azimuteTacState?.rulerActive);
       document.querySelector('[data-grid-act="toggle_ruler"]')?.click();
-      document.getElementById('azDockUndoBtn')?.click();
-      document.getElementById('azDockRedoBtn')?.click();
+      document.getElementById('azAtakHamburgerBtn')?.click();
+      document.querySelector('[data-grid-act="undo_redo_bar"]')?.click();
+      const floatingUndoOpened = Boolean(
+        document.getElementById('azFloatingUndoRedoBar')?.classList.contains('is-open') &&
+        !document.getElementById('azAtakRightDock')?.classList.contains('is-open')
+      );
+      document.getElementById('azFloatUndoBtn')?.click();
+      document.getElementById('azFloatRedoBtn')?.click();
+      document.getElementById('azFloatUndoCloseBtn')?.click();
+      const floatingUndoClosed = !document.getElementById('azFloatingUndoRedoBar')?.classList.contains('is-open');
       document.getElementById('azCloseDockXBtn')?.click();
       window.AzRuntime?.gps?.resetFilter?.();
       window.AzRuntime?.gps?.pushExternalFix?.({ latitude: -19.9191, longitude: -43.9386, accuracy: 8, speed: 0 });
@@ -1751,6 +1822,8 @@ try {
         geomOpened,
         wheelCfgOpened,
         rulerArmed,
+        floatingUndoOpened,
+        floatingUndoClosed,
         z0
       };
     })()`);
@@ -1771,7 +1844,9 @@ try {
     mapButtonsAuditPortrait.grgOpened &&
     mapButtonsAuditPortrait.geomOpened &&
     mapButtonsAuditPortrait.wheelCfgOpened &&
-    mapButtonsAuditPortrait.rulerArmed,
+    mapButtonsAuditPortrait.rulerArmed &&
+    mapButtonsAuditPortrait.floatingUndoOpened &&
+    mapButtonsAuditPortrait.floatingUndoClosed,
     'Portrait Map button audit failed: ' + JSON.stringify(mapButtonsAuditPortrait)
   );
   console.error('[E2E] Map Total Audit Portrait PASS, running onda1..landscape');
@@ -2454,7 +2529,19 @@ try {
       document.getElementById('azPhotoNumReparseBtn')?.click();
     }
     const cardSummaryTxt = document.getElementById('azPhotoNumList')?.textContent || '';
-    const civilSplitOk = rawCollapsedDefaultOk && rgCleanNoJunkOk && cardSummaryTxt.includes('Nome da Mãe') && cardSummaryTxt.includes('MARIA ALFA') && cardSummaryTxt.includes('Nome do Pai') && cardSummaryTxt.includes('JOAO ALFA') && cardSummaryTxt.includes('04829103890') && cardSummaryTxt.includes('529.982.247-25');
+    const cmpInpEl = document.getElementById('azScannerCompareInput');
+    let scannerConfrontoOk = false;
+    if (cmpInpEl) {
+      cmpInpEl.value = '9BWZZZ377VT004251';
+      cmpInpEl.dispatchEvent(new Event('input', { bubbles: true }));
+      const hitTxt = document.getElementById('azScannerCompareResult')?.textContent || '';
+      cmpInpEl.value = '9BWZZZ377VT0O4259';
+      cmpInpEl.dispatchEvent(new Event('input', { bubbles: true }));
+      const diffTxt = document.getElementById('azScannerCompareResult')?.textContent || '';
+      scannerConfrontoOk = hitTxt.includes('BATE 100%') && diffTxt.includes('DIVERGÊNCIA DETECTADA') && (document.getElementById('azPhotoNumCloseBtn')?.textContent || '').trim() === '✕';
+      document.getElementById('azScannerCompareClearBtn')?.click();
+    }
+    const civilSplitOk = rawCollapsedDefaultOk && rgCleanNoJunkOk && scannerConfrontoOk && cardSummaryTxt.includes('Nome da Mãe') && cardSummaryTxt.includes('MARIA ALFA') && cardSummaryTxt.includes('Nome do Pai') && cardSummaryTxt.includes('JOAO ALFA') && cardSummaryTxt.includes('04829103890') && cardSummaryTxt.includes('529.982.247-25');
     const copyBtns = Array.from(document.querySelectorAll('#azPhotoNumList .az-photo-num-copy-btn'));
     const copyBtnH = copyBtns[0] ? Math.round(copyBtns[0].getBoundingClientRect().height) : 0;
     if (copyBtns[0]) copyBtns[0].click();
@@ -3801,35 +3888,59 @@ try {
     const resetTop = feed.scrollTop;
     const feedScrollableOk = Boolean(feedCs.maxHeight !== 'none' && feed.scrollHeight > feed.clientHeight && midTop > 40 && resetTop < midTop);
 
-    // 2. Botoes Retornar em Views & Zero Colisao do Voltar Flutuante com Orbe NEXO
-    const backBtnIds = {};
-    for (const [vw, bid] of [
-      ['nexo', 'azNexoViewBackBtn'],
-      ['rpas', 'azRpasViewBackBtn'],
-      ['saude', 'azSaudeViewBackBtn'],
-      ['atalhos', 'azAtalhosViewBackBtn'],
-      ['configuracoes', 'azConfigViewBackBtn'],
-      ['alvos', 'azAlvosViewBackBtn'],
-      ['estadios', 'azEstadiosLobbyBackBtn']
-    ]) {
+    // 2. Navegacao Unificada (#azUnifiedBackBtn apenas em subpastas) + APH Saude Efetivo + Admin Ajustes + NOMAD Stop Voice + Radio "1"
+    const unifiedBackSubfoldersOk = {};
+    for (const vw of ['nexo', 'rpas', 'atalhos', 'alvos', 'estadios']) {
       window.showView(vw);
-      await new Promise(r => setTimeout(r, 180));
-      const el = document.getElementById(bid);
-      const rc = el ? el.getBoundingClientRect() : null;
-      backBtnIds[vw] = Boolean(el && rc && rc.width >= 40 && rc.height >= 32);
+      await new Promise(r => setTimeout(r, 120));
+      const ub = document.getElementById('azUnifiedBackBtn');
+      const rc = ub ? ub.getBoundingClientRect() : null;
+      unifiedBackSubfoldersOk[vw] = Boolean(ub && !ub.classList.contains('hidden') && rc && rc.width >= 40 && rc.height >= 32);
     }
+    window.showView('home');
+    await new Promise(r => setTimeout(r, 80));
+    const unifiedBackHiddenOnHome = Boolean(document.getElementById('azUnifiedBackBtn')?.classList.contains('hidden'));
     window.showView('nexo');
     await new Promise(r => setTimeout(r, 120));
-    const backFloatR = document.getElementById('azDiscreteBackBtn')?.getBoundingClientRect();
+    const backFloatR = document.getElementById('azUnifiedBackBtn')?.getBoundingClientRect();
     const orbFloatR = document.getElementById('azNexoOrbBtn')?.getBoundingClientRect();
     const backNoOrbCollision = Boolean(
       backFloatR && backFloatR.width > 0 &&
       (!orbFloatR || orbFloatR.width === 0 || backFloatR.right < orbFloatR.left || backFloatR.left > orbFloatR.right || backFloatR.bottom < orbFloatR.top || backFloatR.top > orbFloatR.bottom)
     );
+    const nomStopVoiceBtnOk = Boolean(document.getElementById('azNexoStopVoiceBtn'));
+    document.getElementById('azNexoStopVoiceBtn')?.click();
     const navBackFnType = typeof window.azimuteNavigateBack;
     const backNavAction = window.azimuteNavigateBack?.();
     await new Promise(r => setTimeout(r, 100));
     const backNavReturned = window.azimuteCurrentViewId && window.azimuteCurrentViewId !== 'nexo';
+
+    window.azOpenRadioConvModal?.();
+    await new Promise(r => setTimeout(r, 40));
+    const radioInitOneOk = document.getElementById('azRadioMotoQuickInput')?.value === '1';
+    document.getElementById('azCloseRadioConvBtn')?.click();
+
+    window.showView('configuracoes');
+    await new Promise(r => setTimeout(r, 120));
+    window.AzAuth?.syncUi?.();
+    const pendingListOk = Boolean(!document.getElementById('azAdminManagementSection')?.classList.contains('hidden') && (document.getElementById('azAdminPanelList')?.textContent || '').includes('8877665'));
+    document.querySelector('#azAdminPanelList [data-admin-act="auth"][data-pol="8877665"]')?.click();
+    document.querySelector('#azAdminManagementSection [data-admin-filter="AUTORIZADO"]')?.click();
+    const adminPanelOk = Boolean(pendingListOk && (document.getElementById('azAdminPanelList')?.textContent || '').includes('8877665'));
+    window.showView('saude');
+    await new Promise(r => setTimeout(r, 120));
+    window.AzAuth?.renderAphEfetivoHealthCards?.();
+    const aphHealthCardsOk = Boolean((document.getElementById('aphEfetivoHealthCardList')?.textContent || '').includes('Cb E2E') && (document.getElementById('aphEfetivoHealthCardList')?.textContent || '').includes('AB+'));
+    window.AzAudioRouteGuard?.setMockState?.({ hasHeadphones: false, kind: 'speaker', label: 'Speaker' });
+    const badgeMutedTxt = document.getElementById('azHeadphoneRouteBadge')?.textContent?.trim();
+    window.AzAudioRouteGuard?.setMockState?.({ hasHeadphones: true, kind: 'bluetooth', label: 'Buds' });
+    const badgeActiveTxt = document.getElementById('azHeadphoneRouteBadge')?.textContent?.trim();
+    window.AzAudioRouteGuard?.setMockState?.(null);
+    const hpGuardBadgeOk = badgeMutedTxt === 'SEM FONE (MUDO)' && badgeActiveTxt === 'FONE ATIVO';
+    const backBtnIds = unifiedBackSubfoldersOk;
+    if (!unifiedBackHiddenOnHome || !nomStopVoiceBtnOk || !radioInitOneOk || !aphHealthCardsOk || !adminPanelOk || !hpGuardBadgeOk) {
+      throw new Error('Etapa 7 E2E checks failed: ' + JSON.stringify({ unifiedBackHiddenOnHome, nomStopVoiceBtnOk, radioInitOneOk, aphHealthCardsOk, adminPanelOk, hpGuardBadgeOk, badgeMutedTxt, badgeActiveTxt }));
+    }
 
     // 3. Padronizacao de Fontes & Inputs Solidos
     window.showView('home');
@@ -4119,7 +4230,7 @@ try {
       lat: -19.9212, lng: -43.9392, batteryPct: 79, qth: 'Rua da Bahia, 1400'
     });
     window.AzTac.handleIncomingPacket({
-      kind: 'pos', uid: 'u_op4_e2e', qra: 'CHARLIE-04', colorId: 'roxo',
+      kind: 'pos', uid: 'u_op4_e2e', qra: 'CHARLIE-04', colorId: 'ouro',
       shape: 'quadrado', subroomId: 'alfa', subroomName: 'ALFA',
       lat: -19.9218, lng: -43.9396, batteryPct: 84, qth: 'Av. Brasil, 500'
     });

@@ -22,14 +22,14 @@
   };
 
   const TEAM_PALETTE = [
-    { id: "azul", name: "AZUL", hex: "#3B82F6" },
+    { id: "ouro", name: "OURO", hex: "#C5A869" },
     { id: "verde", name: "VERDE", hex: "#22C55E" },
-    { id: "laranja", name: "LARANJA", hex: "#F97316" },
     { id: "ciano", name: "CIANO", hex: "#06B6D4" },
-    { id: "roxo", name: "ROXO", hex: "#C084FC" },
-    { id: "amarelo", name: "AMARELO", hex: "#EAB308" },
-    { id: "safira", name: "SAFIRA", hex: "#6366F1" },
-    { id: "branco", name: "BRANCO", hex: "#F8FAFC" }
+    { id: "laranja", name: "LARANJA", hex: "#F97316" },
+    { id: "vermelho", name: "VERMELHO", hex: "#EF4444" },
+    { id: "branco", name: "BRANCO", hex: "#F8FAFC" },
+    { id: "azul", name: "AZUL", hex: "#3B82F6" },
+    { id: "amarelo", name: "AMARELO", hex: "#EAB308" }
   ];
 
   const ALL_WHEEL_ACTIONS = [
@@ -463,8 +463,8 @@
     const minRatio = role === "grg" ? 2.8 : 1.28;
     if (ratio >= minRatio) return raw;
 
-    const lightBgSafe = ["#1D4ED8", "#991B1B", "#047857", "#6B21A8", "#9A3412", "#831843", "#0F766E", "#B45309"];
-    const darkBgSafe = ["#38BDF8", "#F8FAFC", "#FDE047", "#FB7185", "#A78BFA", "#4ADE80", "#FB923C", "#2DD4BF"];
+    const lightBgSafe = ["#1D4ED8", "#991B1B", "#047857", "#B45309", "#9A3412", "#0F766E", "#0369A1", "#374151"];
+    const darkBgSafe = ["#38BDF8", "#F8FAFC", "#FDE047", "#C5A869", "#06B6D4", "#4ADE80", "#FB923C", "#2DD4BF"];
     const pool = isDarkBg ? darkBgSafe : lightBgSafe;
     const used = getUsedTeamHexSet();
 
@@ -538,8 +538,8 @@
       const tile = document.querySelector(`[data-grid-act="${actKey}"]`);
       if (tile) tile.classList.toggle("is-on", tileStates[actKey]);
     });
-    const undoBtn = document.getElementById("azDockUndoBtn");
-    const redoBtn = document.getElementById("azDockRedoBtn");
+    const undoBtn = document.getElementById("azFloatUndoBtn");
+    const redoBtn = document.getElementById("azFloatRedoBtn");
     if (undoBtn) {
       const hasU = Array.isArray(tac.undoHistory) && tac.undoHistory.length > 0;
       undoBtn.style.opacity = hasU ? "1" : "0.45";
@@ -547,6 +547,11 @@
     if (redoBtn) {
       const hasR = Array.isArray(tac.redoHistory) && tac.redoHistory.length > 0;
       redoBtn.style.opacity = hasR ? "1" : "0.45";
+    }
+    const barTile = document.querySelector('[data-grid-act="undo_redo_bar"]');
+    const undoBar = document.getElementById("azFloatingUndoRedoBar");
+    if (barTile && undoBar) {
+      barTile.classList.toggle("is-on", undoBar.classList.contains("is-open"));
     }
   }
 
@@ -569,19 +574,21 @@
   function syncMapToolInteractionLock(m) {
     if (!m) return;
     const drawOrErase = isFreeDrawOrEraseToolArmed();
+    const isTextPick = tac.toolMode === "text_pick";
+    const panLockTool = drawOrErase || isTextPick;
     const anyCanvasTool = isAnyCanvasInputToolArmed();
     const fullLock = Boolean(tac.mapLocked);
     try {
-      if (m.dragPan) (drawOrErase || fullLock) ? m.dragPan.disable() : m.dragPan.enable();
+      if (m.dragPan) (panLockTool || fullLock) ? m.dragPan.disable() : m.dragPan.enable();
       if (m.touchZoomRotate) {
-        if (drawOrErase || fullLock) {
+        if (panLockTool || fullLock) {
           m.touchZoomRotate.disable();
         } else {
           m.touchZoomRotate.enable();
           if (typeof m.touchZoomRotate.enableRotation === "function") m.touchZoomRotate.enableRotation();
         }
       }
-      if (m.doubleClickZoom) (drawOrErase || fullLock) ? m.doubleClickZoom.disable() : m.doubleClickZoom.enable();
+      if (m.doubleClickZoom) (panLockTool || fullLock) ? m.doubleClickZoom.disable() : m.doubleClickZoom.enable();
       if (m.dragRotate) fullLock ? m.dragRotate.disable() : m.dragRotate.enable();
       if (m.scrollZoom) fullLock ? m.scrollZoom.disable() : m.scrollZoom.enable();
       if (m.touchPitch) (drawOrErase || fullLock) ? m.touchPitch.disable() : m.touchPitch.enable();
@@ -682,7 +689,12 @@
     return [];
   }
 
-  function speakReceivedTacticalText(text) { if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text); }
+  function speakReceivedTacticalText(text) {
+    if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function" && !window.AzAudioRouteGuard.hasHeadphones()) {
+      return;
+    }
+    if (typeof window.azSpeakTacticalText === "function") window.azSpeakTacticalText(text);
+  }
 
   /* =====================================================================
      MOTORES DE RÁDIO PTT (3 OPÇÕES ISOLADAS: WEBM | PCM 16KHZ | WEBRTC P2P)
@@ -785,11 +797,40 @@
     return new Blob([arr], { type: mime });
   }
 
+  function notifyIncomingPttThrottled(qra, subroomId) {
+    if (!window.AzNotificationHub || typeof window.AzNotificationHub.notifyIncomingRoomEvent !== "function") return;
+    if (typeof document === "undefined" || !document.hidden) return;
+    const now = Date.now();
+    if (tac._lastPttNotifAt && now - tac._lastPttNotifAt < 5000) return;
+    tac._lastPttNotifAt = now;
+    window.AzNotificationHub.notifyIncomingRoomEvent({
+      kind: "ptt",
+      qra: qra || "OPERADOR",
+      room: tac.roomCode || "SALA",
+      subroomId: subroomId || "geral",
+      text: "Transmissao de Voz PTT"
+    });
+  }
+
+  function hasHeadphonesForAutoGroupAudio() {
+    if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function") {
+      return window.AzAudioRouteGuard.hasHeadphones();
+    }
+    return true;
+  }
+
   function enqueueWebmChunk(dataUrl, qra, uid, subroomId, scope) {
     if (tac.audioMuted || !dataUrl) return;
     if (uid && tac.audioBlockedUids && tac.audioBlockedUids.has(uid)) return;
     const mate = uid && tac.teammates ? tac.teammates[uid] : null;
     if (!isIncomingCommsAllowed(subroomId || (mate && mate.subroomId), scope, mate && mate.emergency)) return;
+    notifyIncomingPttThrottled(qra || (mate && mate.qra), subroomId);
+    if (!hasHeadphonesForAutoGroupAudio()) {
+      setSpeakerBanner((qra || "OPERADOR") + " (SIGILO SEM FONE)", true);
+      clearTimeout(tac._pcmBannerTimer);
+      tac._pcmBannerTimer = setTimeout(function () { setSpeakerBanner("", false); }, 1600);
+      return;
+    }
     tac.rxAudioQueue.push({ dataUrl: dataUrl, qra: qra });
     drainWebmQueue();
   }
@@ -943,6 +984,13 @@
 
     const pcmRaw = frameBytes.slice(hdrSize);
     pushRamPttReplay(senderQra, pcmRaw);
+    notifyIncomingPttThrottled(senderQra, senderSubroomId);
+    if (!hasHeadphonesForAutoGroupAudio()) {
+      setSpeakerBanner(senderQra + " (SIGILO SEM FONE)", true);
+      clearTimeout(tac._pcmBannerTimer);
+      tac._pcmBannerTimer = setTimeout(function () { setSpeakerBanner("", false); }, 1600);
+      return;
+    }
     scheduleInt16PcmPlayback(pcmRaw, senderQra);
   }
 
@@ -1853,7 +1901,7 @@
     const drawSwWrap = document.getElementById("azDrawColorSwatches");
     if (drawSwWrap) {
       if (barOpen && !drawSwWrap.children.length) {
-        drawSwWrap.innerHTML = ["#FFFFFF", "#F59E0B", "#38BDF8", "#22C55E", "#EF4444", "#C084FC", "#C5A869"].map(function (hex) {
+        drawSwWrap.innerHTML = ["#FFFFFF", "#C5A869", "#F59E0B", "#06B6D4", "#22C55E", "#F97316", "#EF4444"].map(function (hex) {
           return `<button type="button" class="az-draw-col-dot" data-draw-col="${hex}" style="background:${hex};" title="${hex}"></button>`;
         }).join("");
       } else if (!barOpen && drawSwWrap.children.length) {
@@ -3148,7 +3196,7 @@
   const TERRAIN_TRACE_META = {
     escada: { prefix: "ESCADA", defaultCol: "#F59E0B", defaultWidth: 5, tags: ["ÍNGREME", "ILUMINADA", "ESCORREGADIA", "ESCURA", "ESTREITA", "LANCES LONGOS"] },
     beco: { prefix: "BECO", defaultCol: "#38BDF8", defaultWidth: 6, tags: ["COM SAÍDA", "SEM SAÍDA", "PASSA MOTO", "SÓ A PÉ", "ESCURO", "ALAGADO"] },
-    cerca: { prefix: "CERCA", defaultCol: "#C084FC", defaultWidth: 5, tags: ["MURO ALTO", "ALAMBRADO", "CERCA ELÉTRICA", "CONCERTINA", "ARROMBADA", "VAZADA"] },
+    cerca: { prefix: "CERCA", defaultCol: "#06B6D4", defaultWidth: 5, tags: ["MURO ALTO", "ALAMBRADO", "CERCA ELÉTRICA", "CONCERTINA", "ARROMBADA", "VAZADA"] },
     barricada: { prefix: "BARRICADA", defaultCol: "#EF4444", defaultWidth: 6, tags: ["VIA TOTAL", "MEIA PISTA", "FOGO / ENTULHO", "ARAME / TRONCO", "TRANSPONÍVEL"] }
   };
 
@@ -3390,7 +3438,7 @@
     const trcSwWrap = document.getElementById("azTraceColorSwatches");
     if (trcSwWrap) {
       if (!trcSwWrap.children.length) {
-        trcSwWrap.innerHTML = ["#FFFFFF", "#F59E0B", "#38BDF8", "#22C55E", "#EF4444", "#C084FC"].map(function (hex) {
+        trcSwWrap.innerHTML = ["#FFFFFF", "#F59E0B", "#38BDF8", "#22C55E", "#EF4444", "#06B6D4"].map(function (hex) {
           return `<button type="button" class="az-draw-col-dot" data-trc-col="${hex}" style="background:${hex};" title="${hex}"></button>`;
         }).join("");
       }
@@ -5157,7 +5205,7 @@
     const bgRow = document.getElementById("azTextBgColorRow");
     const palette = [
       getColorHex(tac.myColorId),
-      "#F8FAFC", "#0D0D0D", "#C5A869", "#EF4444", "#22C55E", "#3B82F6", "#EAB308", "#F97316", "#C084FC"
+      "#F8FAFC", "#0D0D0D", "#C5A869", "#EF4444", "#22C55E", "#3B82F6", "#EAB308", "#F97316", "#06B6D4"
     ].filter(function (c, i, arr) {
       return arr.findIndex(function (x) { return x.toUpperCase() === c.toUpperCase(); }) === i;
     });
@@ -5455,7 +5503,7 @@
     if (delBtn) delBtn.style.display = editObj ? "inline-flex" : "none";
 
     if (colRow) {
-      const opts = [getColorHex(tac.myColorId), "#EF4444", "#C5A869", "#3B82F6", "#22C55E", "#F97316", "#C084FC", "#F8FAFC"]
+      const opts = [getColorHex(tac.myColorId), "#EF4444", "#C5A869", "#3B82F6", "#22C55E", "#F97316", "#06B6D4", "#F8FAFC"]
         .filter(function (c, i, a) { return a.findIndex(function (x) { return x.toUpperCase() === c.toUpperCase(); }) === i; });
       const curHex = (tac.editingPinColorHex || getColorHex(tac.myColorId)).toUpperCase();
       colRow.innerHTML = opts.map(function (hex) {
@@ -5522,7 +5570,7 @@
     if (tgt.kind === "pin" && tac.fineTunePin) {
       const p = tac.fineTunePin;
       const curHex = String(p.colorHex || getColorHex(tac.myColorId)).toUpperCase();
-      const swatches = [getColorHex(tac.myColorId), "#3B82F6", "#22C55E", "#EF4444", "#C5A869", "#F97316", "#C084FC", "#F8FAFC"]
+      const swatches = [getColorHex(tac.myColorId), "#3B82F6", "#22C55E", "#EF4444", "#C5A869", "#F97316", "#06B6D4", "#F8FAFC"]
         .filter(function (c, i, a) { return a.findIndex(function (x) { return x.toUpperCase() === c.toUpperCase(); }) === i; })
         .map(function (hex) {
           const act = hex.toUpperCase() === curHex ? " is-active" : "";
@@ -7597,13 +7645,16 @@
     const mateAcc = typeof mate.accuracyM === "number" && mate.accuracyM > 0 ? Math.round(mate.accuracyM) : 0;
     const marginM = myAcc + mateAcc;
     const samePlaceLikely = marginM > 0 && db.dist <= Math.max(25, Math.round(marginM * 1.15));
-    const compactDist = samePlaceLikely
-      ? `~${formatDistance(db.dist)} (±${marginM}m)`
-      : formatDistance(db.dist);
-    const fullText = samePlaceLikely
-      ? `~${formatDistance(db.dist)} (${db.bearing}°) • ±${marginM}m margem GPS/Wi-Fi (mesmo local provável)`
-      : `${formatDistance(db.dist)} (${db.bearing}°)`;
-    return { dist: db.dist, bearing: db.bearing, marginM: marginM, samePlaceLikely: samePlaceLikely, compactDist: compactDist, fullText: fullText };
+    const sameWifiQth = Boolean(samePlaceLikely && (myAcc > 50 || mateAcc > 50));
+    const compactDist = sameWifiQth
+      ? `Mesmo QTH (Wi-Fi PC) • ~${formatDistance(db.dist)}`
+      : (samePlaceLikely ? `~${formatDistance(db.dist)} (±${marginM}m)` : formatDistance(db.dist));
+    const fullText = sameWifiQth
+      ? `Mesmo QTH (Wi-Fi PC) • ~${formatDistance(db.dist)} (${db.bearing}°) • ±${marginM}m margem GPS/Wi-Fi`
+      : (samePlaceLikely
+        ? `~${formatDistance(db.dist)} (${db.bearing}°) • ±${marginM}m margem GPS/Wi-Fi (mesmo local provável)`
+        : `${formatDistance(db.dist)} (${db.bearing}°)`);
+    return { dist: db.dist, bearing: db.bearing, marginM: marginM, samePlaceLikely: samePlaceLikely, sameWifiQth: sameWifiQth, compactDist: compactDist, fullText: fullText };
   }
 
   function buildMyPosTelemetryPacket(lat, lng, effStatus, mRefLive) {
@@ -7680,7 +7731,11 @@
     list.innerHTML = mates.map(function (m) {
       const sig = getSignalVisuals(m);
       const prox = tac.myPos ? formatMateProximity(m) : null;
-      const distBadge = prox ? prox.compactDist : "";
+      const distBadge = prox
+        ? (prox.sameWifiQth
+          ? `<span style="color:#38BDF8;font-weight:900;">${prox.compactDist}</span>`
+          : prox.compactDist)
+        : "";
       const bat = typeof m.batteryPct === "number" ? `BAT ${m.batteryPct}%` : "";
       const offTag = sig.offline ? `<strong style="color:#EF4444;">[SEM SINAL] </strong>` : "";
       const sosTag = m.emergency ? `<strong style="color:#EF4444;">SOS </strong>` : "";
@@ -7909,7 +7964,9 @@
     let subscribedSent = false;
     let connackTimer = null;
     const cleanUidShort = String(tac.myId || "op").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 10) || "op";
-    const clientId = "az_" + cleanUidShort + "_" + Math.floor(1000 + Math.random() * 8999);
+    const clientId = (window.AzTransport && typeof window.AzTransport.getPersistentDeviceClientId === "function")
+      ? window.AzTransport.getPersistentDeviceClientId("live")
+      : ("az_" + cleanUidShort + "_" + Math.floor(1000 + Math.random() * 8999));
     try {
       const ws = new WebSocket(bCfg.wsUrl || window.AzTransport.DEFAULT_WS_URL, "mqtt");
       ws.binaryType = "arraybuffer";
@@ -8211,9 +8268,9 @@
         if (d.dist > 2) { heading = d.bearing; staticSince = Date.now(); movedNow = true; }
       }
       const incomingEmergency = typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency);
-      const baseColorId = pkt.colorId && pkt.colorId !== "vermelho"
+      const baseColorId = (pkt.colorId && (pkt.colorId !== "vermelho" || !incomingEmergency))
         ? pkt.colorId
-        : ((prev && prev._prevColorId) || (prev && prev.colorId !== "vermelho" && prev.colorId) || "ciano");
+        : ((prev && prev._prevColorId) || (prev && prev.colorId !== "vermelho" && prev.colorId) || "ouro");
       tac.teammates[pkt.uid] = {
         uid: pkt.uid,
         qra: pkt.qra,
@@ -9545,13 +9602,19 @@
   });
   onClick("azCloseDockXBtn", closeDock);
 
-  onClick("azDockUndoBtn", function (e) {
+  onClick("azFloatUndoBtn", function (e) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
     undoLastTacticalAction();
   });
-  onClick("azDockRedoBtn", function (e) {
+  onClick("azFloatRedoBtn", function (e) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
     redoLastTacticalAction();
+  });
+  onClick("azFloatUndoCloseBtn", function (e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const undoBar = document.getElementById("azFloatingUndoRedoBar");
+    if (undoBar) undoBar.classList.remove("is-open");
+    syncHamburgerAndDockToolsUi();
   });
 
   // Grade 3x3 (Controla armar e soltar ferramentas diretamente pelo Menu Hambúrguer - 1 por vez)
@@ -9561,6 +9624,15 @@
       const act = tile.getAttribute("data-grid-act");
       scanAndCaptureExistingMaps();
       closeDock();
+      if (act === "undo_redo_bar") {
+        const undoBar = document.getElementById("azFloatingUndoRedoBar");
+        if (undoBar) {
+          const nextOpen = !undoBar.classList.contains("is-open");
+          undoBar.classList.toggle("is-open", nextOpen);
+        }
+        syncHamburgerAndDockToolsUi();
+        return;
+      }
       if (act === "gpe") {
         const arm = tac.toolMode !== "gpe";
         disarmAllTacticalTools();

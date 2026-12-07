@@ -1425,6 +1425,10 @@
             if (card) {
                 card.classList.remove('hidden');
                 fetchRealtimeWeatherDetails(azimuteLastGeoLat, azimuteLastGeoLon);
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();
+                if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.syncUiBadges === 'function') window.AzAudioRouteGuard.syncUiBadges();
+                if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             }
         };
@@ -1568,6 +1572,10 @@
             const modal = document.getElementById('geoConnectivitySubpage');
             if (modal) {
                 modal.classList.remove('hidden');
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();
+                if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.syncUiBadges === 'function') window.AzAudioRouteGuard.syncUiBadges();
+                if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             }
         };
@@ -1772,6 +1780,10 @@
             if (modal) {
                 modal.classList.remove('hidden');
                 fetchRealtimeWeatherDetails(azimuteLastGeoLat, azimuteLastGeoLon);
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();
+                if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.syncUiBadges === 'function') window.AzAudioRouteGuard.syncUiBadges();
+                if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             }
         };
@@ -1857,18 +1869,15 @@
         // ALTERNADOR DOS 3 MODOS DE VISUALIZAÇÃO E PERSONALIZAÇÃO TOTAL (LOCALSTORAGE)
         const AZIMUTE_UI_SETTINGS_STORAGE_KEY = 'azimute_ui_settings_v3';
 
-        const AZIMUTE_FOOTER_MIN_ACTIVE = 3;
-        const AZIMUTE_FOOTER_MAX_ACTIVE = 7;
+        const AZIMUTE_FOOTER_MIN_ACTIVE = 5;
+        const AZIMUTE_FOOTER_MAX_ACTIVE = 5;
 
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
-            { id: 'regioes', label: 'Unid.', icon: 'shield', defaultEnabled: true },
             { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
-            { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
-            { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
-            { id: 'atalhos', label: 'Funções', icon: 'folder', defaultEnabled: true },
-            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
-            { id: 'estadios', label: 'Estád.', icon: 'trophy', defaultEnabled: false }
+            { id: 'regioes', label: 'Território', icon: 'compass', defaultEnabled: true },
+            { id: 'saude', label: 'APH/Drone', icon: 'cross', defaultEnabled: true },
+            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
         ];
 
         function getDefaultFooterButtonsConfig() {
@@ -1880,6 +1889,13 @@
 
         function normalizeFooterButtonsConfig(rawList) {
             const def = getDefaultFooterButtonsConfig();
+            // Migracao unica para os 5 Corredores limpos (Inicio, Mapa, Territorio, APH/Drone, Ajustes)
+            try {
+                if (localStorage.getItem('az_footer_corridors_v5') !== '1') {
+                    localStorage.setItem('az_footer_corridors_v5', '1');
+                    return def;
+                }
+            } catch (_) {}
             if (!Array.isArray(rawList) || rawList.length === 0) return def;
             const validIds = new Set(AZIMUTE_FOOTER_NAV_CATALOG.map(c => c.id));
             const seen = new Set();
@@ -1889,46 +1905,14 @@
                 seen.add(entry.id);
                 normalized.push({
                     id: entry.id,
-                    enabled: Boolean(entry.enabled)
+                    enabled: true
                 });
             });
-            const needsNexoMigration = !seen.has('nexo');
             AZIMUTE_FOOTER_NAV_CATALOG.forEach(c => {
                 if (!seen.has(c.id)) {
                     normalized.push({ id: c.id, enabled: c.defaultEnabled });
                 }
             });
-            if (needsNexoMigration) {
-                const estIdx = normalized.findIndex(x => x.id === 'estadios');
-                if (estIdx !== -1) normalized[estIdx].enabled = false;
-                const nxIdx = normalized.findIndex(x => x.id === 'nexo');
-                if (nxIdx !== -1) normalized[nxIdx].enabled = true;
-            }
-            // Migracao unica: ordem oficial (Início, Unid., Mapa, APH, NOMAD, Funções, Ajustes)
-            try {
-                if (localStorage.getItem('az_footer_order_v3') !== '1') {
-                    localStorage.setItem('az_footer_order_v3', '1');
-                    return getDefaultFooterButtonsConfig();
-                }
-            } catch (_) {}
-
-            // Garante mínimo de 3 botões ativos e máximo de 7 botões ativos
-            let activeCount = normalized.filter(x => x.enabled).length;
-            if (activeCount < AZIMUTE_FOOTER_MIN_ACTIVE) {
-                for (let i = 0; i < normalized.length && activeCount < AZIMUTE_FOOTER_MIN_ACTIVE; i++) {
-                    if (!normalized[i].enabled) {
-                        normalized[i].enabled = true;
-                        activeCount++;
-                    }
-                }
-            } else if (activeCount > AZIMUTE_FOOTER_MAX_ACTIVE) {
-                for (let i = normalized.length - 1; i >= 0 && activeCount > AZIMUTE_FOOTER_MAX_ACTIVE; i--) {
-                    if (normalized[i].enabled) {
-                        normalized[i].enabled = false;
-                        activeCount--;
-                    }
-                }
-            }
             return normalized;
         }
 
@@ -3080,9 +3064,9 @@
             const s = getAzimuteUiSettings();
             window.setLayoutMode(s.manualMode || 'app', false);
             try {
-                if (localStorage.getItem('az_footer_collapsed_v1') === '1') {
-                    window.azToggleBottomNavCollapsed(true);
-                }
+                if (window.AzNav && typeof window.AzNav.bindBackHandlers === 'function') window.AzNav.bindBackHandlers();
+                if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.bind === 'function') window.AzAudioRouteGuard.bind();
+                if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                 if (localStorage.getItem('az_immersive_fullscreen_v1') !== '0' && window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.isNative === 'function' && window.AzNexos.native.isNative()) {
                     azimuteImmersiveMode = true;
                     window.AzFullscreenManager.enter();
@@ -3619,22 +3603,37 @@
         };
         window.azimuteNavigateBack = window.azGoBackNavigation;
 
-        window.azToggleBottomNavCollapsed = function(forceCollapsed) {
-            const next = typeof forceCollapsed === 'boolean'
-                ? forceCollapsed
-                : !document.body.classList.contains('az-footer-collapsed');
-            document.body.classList.toggle('az-footer-collapsed', next);
-            const ch = document.getElementById('azFooterCollapseChevron');
-            if (ch) ch.style.transform = next ? 'rotate(180deg)' : 'rotate(0deg)';
-            try { localStorage.setItem('az_footer_collapsed_v1', next ? '1' : '0'); } catch (_) {}
+        window.azMapOrientationPref = 'auto';
+        window.azCycleMapOrientation = function() {
+            const order = ['auto', 'portrait', 'landscape'];
+            const idx = order.indexOf(window.azMapOrientationPref || 'auto');
+            const next = order[(idx + 1) % order.length];
+            window.azMapOrientationPref = next;
+            const btn = document.getElementById('azMapOrientationBtn');
+            if (btn) {
+                btn.textContent = next === 'portrait' ? 'VERT' : (next === 'landscape' ? 'HORIZ' : 'AUTO');
+            }
+            try {
+                if (window.screen && window.screen.orientation) {
+                    if (next === 'auto' && typeof window.screen.orientation.unlock === 'function') {
+                        window.screen.orientation.unlock();
+                    } else if (next === 'portrait' && typeof window.screen.orientation.lock === 'function') {
+                        window.screen.orientation.lock('portrait-primary').catch(() => {});
+                    } else if (next === 'landscape' && typeof window.screen.orientation.lock === 'function') {
+                        window.screen.orientation.lock('landscape-primary').catch(() => {});
+                    }
+                }
+            } catch (_) {}
+            if (typeof window.azimuteGeoInvalidate === 'function') setTimeout(window.azimuteGeoInvalidate, 120);
             return next;
         };
 
-        function syncDiscreteBackButton(viewId) {
-            const btn = document.getElementById('azDiscreteBackBtn');
-            if (!btn) return;
-            const show = Boolean(viewId && viewId !== 'home' && viewId !== 'gps');
-            btn.classList.toggle('is-visible', show);
+        function syncUnifiedBackButton(viewId) {
+            if (window.AzNav && typeof window.AzNav.syncBackButtonUi === 'function') {
+                window.AzNav.syncBackButtonUi();
+            }
+            const show = Boolean(window.AzNav && window.AzNav.isSubfolderView && window.AzNav.isSubfolderView(viewId) && viewId !== 'gps');
+            document.body.classList.toggle('az-subview-has-back', show);
         }
 
         function showView(viewId) {
@@ -3649,7 +3648,10 @@
             }
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
-            syncDiscreteBackButton(viewId);
+            if (window.AzNav && typeof window.AzNav.navigateTo === 'function') {
+                window.AzNav.navigateTo(viewId, { skipShowView: true });
+            }
+            syncUnifiedBackButton(viewId);
             if (viewId !== 'gps') {
                 document.body.classList.remove('az-map-expanded', 'az-map-fullscreen', 'az-map-interacting', 'az-gps-scrolled-down');
                 const expBtn = document.getElementById('azExpandMapScreenBtn');
@@ -3800,9 +3802,17 @@
                     if (typeof window.toggleSaudeHospitalNetworkListBox === 'function') window.toggleSaudeHospitalNetworkListBox(false);
                 };
                 if (!window.__azAphOfflineLoaded && typeof window.azimuteLoadAphModule === 'function') {
-                    window.azimuteLoadAphModule().then(closeAllAphBoxes);
+                    window.azimuteLoadAphModule().then(() => {
+                        closeAllAphBoxes();
+                        if (window.AzAuth && typeof window.AzAuth.renderAphEfetivoHealthCards === 'function') {
+                            window.AzAuth.renderAphEfetivoHealthCards();
+                        }
+                    });
                 } else {
                     closeAllAphBoxes();
+                    if (window.AzAuth && typeof window.AzAuth.renderAphEfetivoHealthCards === 'function') {
+                        window.AzAuth.renderAphEfetivoHealthCards();
+                    }
                 }
             } else if (viewId === 'rpas') {
                 if (typeof window.renderRpasFleetSelector === 'function') window.renderRpasFleetSelector();
@@ -3832,6 +3842,9 @@
                         if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
                         if (window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') window.AzShakeAction.syncUi();
                         if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncVoiceCloneUi === 'function') window.AzVoiceTactical.syncVoiceCloneUi();
+                        if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();
+                        if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.syncUiBadges === 'function') window.AzAudioRouteGuard.syncUiBadges();
+                        if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                     }
                     if (window.azimuteCurrentViewId !== viewId) return;
                     if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId) && typeof window.switchBattalionTab === 'function') window.switchBattalionTab(viewId.replace('bpm', ''), 'cias');
@@ -3891,14 +3904,17 @@
                 }, 30);
             }
 
-            const footerHasEstadiosBtn = Boolean(document.getElementById('bnav-estadios') && !document.getElementById('bnav-estadios').classList.contains('hidden'));
-            const isRegiaoSub = ['regioes', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].concat(footerHasEstadiosBtn ? [] : ['estadios']).includes(viewId);
+            const isRegiaoSub = ['regioes', 'nexo', 'estadios', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].includes(viewId);
 
-            // Atualiza o Menu Global Inferior de Abas (Início, Unid., Mapa, NEXO, APH, Funções, Ajustes [+ Estád. opcional])
-            ['home', 'regioes', 'gps', 'nexo', 'saude', 'estadios', 'atalhos', 'configuracoes'].forEach(id => {
+            // Atualiza os 5 Corredores no Menu Inferior (Início • Mapa • Território • APH/Drone • Ajustes)
+            ['home', 'gps', 'regioes', 'saude', 'configuracoes'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
-                const isActive = (id === viewId) || (id === 'regioes' && isRegiaoSub) || (id === 'atalhos' && viewId === 'alvos');
+                const isActive =
+                    (id === viewId) ||
+                    (id === 'regioes' && isRegiaoSub) ||
+                    (id === 'saude' && (viewId === 'saude' || viewId === 'rpas')) ||
+                    (id === 'configuracoes' && (viewId === 'configuracoes' || viewId === 'atalhos' || viewId === 'alvos'));
                 if (isActive) {
                     bBtn.classList.add('bnav-active');
                 } else {
@@ -3995,6 +4011,10 @@
                 if (typeof renderQuickAccessCustomizerList === 'function') {
                     renderQuickAccessCustomizerList();
                 }
+                if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
+                if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();
+                if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.syncUiBadges === 'function') window.AzAudioRouteGuard.syncUiBadges();
+                if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                 if (typeof lucide !== 'undefined') lucide.createIcons();
             }
 
@@ -4064,7 +4084,11 @@
         }
 
         window.azHandleAndroidBack = function() {
+            if (window.AzNav && typeof window.AzNav.handleBack === 'function') {
+                // Delegates open drawers/modals first while preserving specific runtime closers below
+            }
             const closeSelectors = [
+                { id: 'azFloatingUndoRedoBar', cls: 'is-open' },
                 { id: 'azTeamCommsModal', cls: 'is-open' },
                 { id: 'azMapSearchOverlay', cls: 'is-open' },
                 { id: 'azPinEditorModal', cls: 'is-open' },
@@ -4140,6 +4164,9 @@
                 return true;
             }
             if (azimuteCurrentViewId && azimuteCurrentViewId !== 'home') {
+                if (window.AzNav && typeof window.AzNav.handleBack === 'function' && window.AzNav.handleBack()) {
+                    return true;
+                }
                 const isBpmView = ['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton'].includes(azimuteCurrentViewId);
                 const isUnitBranch = ['rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios'].includes(azimuteCurrentViewId);
                 const backTarget = isBpmView ? (window._azLastUnitListView || 'regioes') : (isUnitBranch ? 'regioes' : 'home');

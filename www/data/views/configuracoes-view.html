@@ -1,9 +1,47 @@
 <div class="px-1 pt-0.5 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ajustes</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ferramentas &amp; Ajustes</span>
                     <span id="azAjustesAutoSaveHint" class="text-[10px] font-mono text-[#C5A869]">Ajustes aplicados automaticamente</span>
                 </div>
-                <button type="button" id="azConfigViewBackBtn" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[36px] min-w-[44px] px-3 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-pmmg-khaki text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1 cursor-pointer"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i><span>Retornar</span></button>
+                <div class="flex items-center gap-2">
+                    <span id="azCfgAuthSessionBadge" class="text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-[#C5A869]">OPERADOR</span>
+                    <button type="button" id="azCfgLogoutBtn" onclick="window.AzAuth && window.AzAuth.logout()" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#2A1215] border border-[#EF4444]/60 text-[#FCA5A5] text-[10px] font-mono font-bold uppercase cursor-pointer">Sair</button>
+                </div>
+            </div>
+
+            <!-- PAINEL ADMIN: GESTÃO DE EFETIVO & ACESSOS (VISÍVEL SOMENTE PARA ADMINISTRADOR) -->
+            <div id="azAdminManagementSection" class="hidden bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B24] pb-2.5">
+                    <div>
+                        <span class="text-[10px] font-mono font-extrabold uppercase tracking-widest text-[#C5A869] block">ADMINISTRAÇÃO DE COMANDO</span>
+                        <h3 class="text-base sm:text-lg font-extrabold text-white uppercase">Gestão de Efetivo &amp; Acessos</h3>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-admin-filter="PENDENTE" onclick="window.AzAuth && window.AzAuth.renderAdminPanel('PENDENTE')" class="min-h-[44px] px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer" style="background:#C5A869;color:#010101;border-color:#C5A869;">Pendentes</button>
+                        <button type="button" data-admin-filter="AUTORIZADO" onclick="window.AzAuth && window.AzAuth.renderAdminPanel('AUTORIZADO')" class="min-h-[44px] px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer" style="background:#0D0D0D;color:#E5E7EB;border-color:#3A362C;">Autorizados</button>
+                        <button type="button" data-admin-filter="BLOQUEADO" onclick="window.AzAuth && window.AzAuth.renderAdminPanel('BLOQUEADO')" class="min-h-[44px] px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer" style="background:#0D0D0D;color:#E5E7EB;border-color:#3A362C;">Bloqueados</button>
+                        <button type="button" data-admin-filter="ALL" onclick="window.AzAuth && window.AzAuth.renderAdminPanel('ALL')" class="min-h-[44px] px-2.5 py-1 rounded-lg border text-[10px] font-extrabold uppercase cursor-pointer" style="background:#0D0D0D;color:#E5E7EB;border-color:#3A362C;">Todos</button>
+                    </div>
+                </div>
+                <div id="azAdminPanelList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <!-- CORREDOR FERRAMENTAS OPERACIONAIS + NOTIFICAÇÕES & FONE DE OUVIDO -->
+            <div class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl p-3.5 sm:p-4 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Ferramentas Operacionais</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span id="azCfgHeadphoneStatusBadge" class="az-hp-badge is-headphones-off">SEM FONE (MUDO)</span>
+                        <span id="azCfgNotifPermStatus" class="text-[10px] font-mono font-bold px-2 py-1 rounded bg-[#0D0D0D] border border-[#2E2B24] text-[#F59E0B]">PENDENTE</span>
+                        <button type="button" id="azCfgRequestNotifBtn" onclick="window.AzNotificationHub && window.AzNotificationHub.requestPermission()" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[10px] font-extrabold uppercase cursor-pointer">Ativar Notificações</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button type="button" onclick="window.azOpenRadioConvModal && window.azOpenRadioConvModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover border border-[#C5A869]/50 text-xs font-extrabold text-white cursor-pointer">Conversor Rádio</button>
+                    <button type="button" onclick="window.AzQualificacao && window.AzQualificacao.openModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover border border-[#C5A869]/50 text-xs font-extrabold text-white cursor-pointer">Qualificação &amp; Trânsito</button>
+                    <button type="button" onclick="window.AzPhotoNumbers && window.AzPhotoNumbers.openModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover border border-[#C5A869]/50 text-xs font-extrabold text-white cursor-pointer">Scanner OCR</button>
+                    <button type="button" onclick="showView('atalhos')" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover border border-[#C5A869]/50 text-xs font-extrabold text-[#C5A869] cursor-pointer">Funções Extras</button>
+                </div>
             </div>
 
             <div id="configuracoesMainContainer" class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-3">

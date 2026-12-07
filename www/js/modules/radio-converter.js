@@ -87,7 +87,7 @@
       for (let i = 1; i <= 38; i++) cdHtml += `<option value="${i}">${i} • CTCSS ${CTCSS[i]} Hz</option>`;
       for (let i = 39; i <= 121; i++) cdHtml += `<option value="${i}">${i} • DCS ${DCS[i - 39]}</option>`;
       cdSel.innerHTML = cdHtml;
-      cdSel.value = "9";
+      cdSel.value = "0";
 
       let fqHtml = "";
       for (let i = 1; i <= 26; i++) fqHtml += `<option value="${CHANNELS[i]}">${CHANNELS[i]} MHz (Ch ${i})</option>`;
@@ -143,7 +143,7 @@
     function syncQuickFromSelects() {
       const c = parseInt(chSel.value, 10) || 1;
       const d = parseInt(cdSel.value, 10) || 0;
-      if (quickInp) quickInp.value = `${c}.${d}`;
+      if (quickInp) quickInp.value = d === 0 ? `${c}` : `${c}.${d}`;
       if (radioMode === "M2B") renderM2B(c, d);
     }
 
@@ -191,6 +191,6 @@
       setRadioMode(radioMode);
       document.getElementById("azRadioConvModal").classList.add("is-open");
     };
-    renderM2B(1, 9);
+    renderM2B(1, 0);
   })();
 })();

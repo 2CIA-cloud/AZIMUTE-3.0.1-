@@ -1053,6 +1053,7 @@ function initAzimuteGeo() {
     gpsArrowEl.className = "az-smooth-marker";
     gpsArrowEl.style.cursor = "pointer";
     gpsArrowEl.style.pointerEvents = "auto";
+    gpsArrowEl.style.touchAction = "none";
     gpsArrowEl.title = "Toque para mudar seu status";
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     const initShape = (tacRef && tacRef.myShape) || myArrowShape || "triangulo";
@@ -1125,10 +1126,11 @@ function initAzimuteGeo() {
     applyPulseVisualColor(visualCol);
   };
   (function syncInitialGroupColor() {
-    const tacMap = { azul: "#3B82F6", verde: "#22C55E", laranja: "#F97316", ciano: "#06B6D4", roxo: "#C084FC", amarelo: "#EAB308", safira: "#6366F1", branco: "#F8FAFC" };
+    const tacMap = { ouro: "#C5A869", verde: "#22C55E", ciano: "#06B6D4", laranja: "#F97316", vermelho: "#EF4444", branco: "#F8FAFC", azul: "#3B82F6", amarelo: "#EAB308" };
     const explicitArrow = safeGetLs("az_geo_arrow_color", "");
     const myColor = safeGetLs("az_tac_my_color", "");
-    const cid = myColor || (!explicitArrow ? "azul" : null);
+    const normalizedId = tacMap[myColor] ? myColor : (myColor ? "ouro" : null);
+    const cid = normalizedId || (!explicitArrow ? "ouro" : null);
     if (!explicitArrow && cid && tacMap[cid]) {
       window.azimuteApplyMyArrowColor(tacMap[cid]);
     } else if (cid && myColor && tacMap[cid]) {
@@ -2838,7 +2840,15 @@ function initAzimuteGeo() {
   const pauseAutoFollow = (ms) => {
     userTouchPauseUntil = Math.max(userTouchPauseUntil, Date.now() + (ms || 6000));
   };
-  map.on("touchstart", () => pauseAutoFollow(6000));
+  map.on("touchstart", () => {
+    pauseAutoFollow(6000);
+    try {
+      if (!isNavigationStarted && Date.now() < _lastCamEaseUntilMs && typeof map.stop === "function") {
+        _lastCamEaseUntilMs = 0;
+        map.stop();
+      }
+    } catch (_) {}
+  });
   map.on("mousedown", () => pauseAutoFollow(6000));
   map.on("wheel", () => pauseAutoFollow(6000));
   map.on("zoomstart", (ev) => { if (ev && ev.originalEvent) pauseAutoFollow(6000); });

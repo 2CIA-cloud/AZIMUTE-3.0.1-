@@ -2352,7 +2352,7 @@
     }
 
     const hdr = doc.createElement("div");
-    hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #2E2B24;padding-bottom:8px;margin-bottom:8px;";
+    hdr.style.cssText = "display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #2E2B24;padding-bottom:8px;margin-bottom:8px;";
     const ttlWrap = doc.createElement("div");
     ttlWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;";
     const ttl = doc.createElement("span");
@@ -2367,7 +2367,8 @@
     ttlWrap.appendChild(ttl);
     ttlWrap.appendChild(voiceStateChip);
     const hdrBtns = doc.createElement("div");
-    hdrBtns.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
+    hdrBtns.id = "azNexoHudBtnGroup";
+    hdrBtns.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;";
 
     if (!entry.pendingReply) {
       const speakBtn = doc.createElement("button");
@@ -2381,6 +2382,23 @@
         }
       });
       hdrBtns.appendChild(speakBtn);
+
+      const currentlySpeaking = Boolean((global.speechSynthesis && global.speechSynthesis.speaking) || (global.AzVoiceTactical && typeof global.AzVoiceTactical.getVoiceState === "function" && global.AzVoiceTactical.getVoiceState() === "speaking"));
+      if (currentlySpeaking) {
+        const stopVoiceBtn = doc.createElement("button");
+        stopVoiceBtn.type = "button";
+        stopVoiceBtn.id = "azNexoHudStopVoiceBtn";
+        stopVoiceBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;";
+        stopVoiceBtn.textContent = "SILENCIAR";
+        stopVoiceBtn.addEventListener("click", function () {
+          if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
+            global.AzVoiceTactical.stopSpeech();
+          } else if (global.speechSynthesis) {
+            try { global.speechSynthesis.cancel(); } catch (_) {}
+          }
+        });
+        hdrBtns.appendChild(stopVoiceBtn);
+      }
     }
 
     const chatBtn = doc.createElement("button");

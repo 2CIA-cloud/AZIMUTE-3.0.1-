@@ -1763,6 +1763,11 @@ assert.strictEqual(byTypeRg.cpf?.value, '529.982.247-25');
 
 const vinRec = sandbox.AzPhotoNumbers.reconstructVinCandidates('9BWZZZ377VT0O425I');
 assert(vinRec && vinRec.vin.length === 17 && vinRec.uncertainCount >= 2, 'VIN reconstruction must normalize O/I and flag uncertain chars');
+
+const cmpOk = sandbox.AzPhotoNumbers.compareIdentifiers('9BWZZZ377VT004251', '9bwzzz377vt004251');
+assert(cmpOk && cmpOk.ready && cmpOk.exactMatch && cmpOk.label === 'BATE 100%' && cmpOk.confusionAlerts.length === 0, 'compareIdentifiers match failed');
+const cmpDiff = sandbox.AzPhotoNumbers.compareIdentifiers('9BWZZZ377VT0O425I', '9BWZZZ377VT004251');
+assert(cmpDiff && !cmpDiff.exactMatch && cmpDiff.label === 'DIVERGÊNCIA DETECTADA' && cmpDiff.mismatchCount === 2 && cmpDiff.confusionAlerts.some(a => a.pair === 'O/0'), 'compareIdentifiers confusion diff failed: ' + JSON.stringify(cmpDiff));
 assert.strictEqual(vinRec.vin, '9BWZZZ377VT004251');
 
 const plM = sandbox.AzPhotoNumbers.normalizePlateCandidate('BR42E19');
@@ -2530,8 +2535,7 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must follow Início, Unid., Mapa, APH, NOMAD, Funções, Ajustes');
-assert(footerCatMatch[1].includes("id: 'nexo', label: 'NOMAD'"), 'Footer catalog nexo item must carry label NOMAD');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 5), ['home', 'gps', 'regioes', 'saude', 'configuracoes'], 'Footer catalog must follow 5 Corridors: Início, Mapa, Áreas, APH, Ajustes');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');
@@ -2545,14 +2549,15 @@ const simCardPos = idxHtml5.indexOf('id="rpasSim3dCard"');
 const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
 assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
 assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
-const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
-assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render home -> regioes -> gps -> saude -> nexo (NOMAD) -> atalhos -> configuracoes');
-assert(idxHtml5.includes('id="bnav-nexo"') && />NOMAD<\/span>/.test(idxHtml5), 'Footer nexo tab must display NOMAD');
+const footerOrderIdx = ['bnav-home', 'bnav-gps', 'bnav-regioes', 'bnav-saude', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 5 fixed corridors: home -> gps -> regioes -> saude -> configuracoes');
+assert(!idxHtml5.includes('id="azFooterCollapseBtn"') && !idxHtml5.includes('id="azDiscreteBackBtn"'), 'Legacy footer collapse and discrete back buttons must not exist');
+assert(idxHtml5.includes('id="azUnifiedBackBtn"') && idxHtml5.includes('id="azAuthGate"'), 'Unified back button and Auth Gate must exist in index.html');
 
 const cfgHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/configuracoes-view.html'), 'utf8');
 const lockCardSnippet = cfgHtml5.split('id="azAjustesLockQthTopCard"')[1]?.split('</div>')[0] || '';
 assert(lockCardSnippet.includes('text-pmmg-khaki') && !lockCardSnippet.includes('text-white'), 'Lock QTH top card title must be khaki, not white');
-assert(!cfgHtml5.includes('0. Conta do Operador') && ['1. ', '2. ', '3. ', '4. ', '5. ', '6. '].every(n => cfgHtml5.includes(n)), 'Ajustes boxes must be renumbered 1..6 without 0.');
+assert(!cfgHtml5.includes('0. Conta do Operador') && ['1. ', '2. ', '3. ', '4. ', '5. ', '6. '].every(n => cfgHtml5.includes(n)), 'Ajustes boxes must preserve numbered sections');
 
 const atalhosHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.html'), 'utf8');
 assert(/id="boxAtalhosSafetyBody"[^>]*class="hidden/.test(atalhosHtml5) && /id="boxAtalhosAccountBody"[^>]*class="hidden/.test(atalhosHtml5), 'Atalhos main boxes must start closed');
@@ -3016,10 +3021,14 @@ assert(
   'Grade 2x2 #azMateInspectActionsGrid e campo #azCfgMedPhoneInput devem estar configurados'
 );
 assert(
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.63') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('azimute-app-shell-v7.64') &&
   fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/tac/tac-team-panel.js') &&
-  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js'),
-  'sw.js deve estar atualizado para v7.63 incluindo tac-team-panel.js e az-transport.js'
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/az-transport.js') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/nav-manager.js') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/core/notification-audio-hub.js') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('./js/modules/safety/auth-access.js') &&
+  fs.readFileSync(path.join(root, 'www/sw.js'), 'utf8').includes('notificationclick'),
+  'sw.js deve estar atualizado para v7.64 incluindo nav-manager, notification-audio-hub, auth-access e notificationclick'
 );
 
 // Verificar Subsalas, Formas, Sync Late-Join (dedup + tombstones + IDB) e Trava/Tracados
@@ -4001,6 +4010,125 @@ await (async () => {
   );
 })();
 
+// Etapa 7: NavManager 5 Corredores, AudioRouteGuard + NotificationHub, AzAuth Gate/Saude/RBAC MQTT Retained, Radio=1, Sem Rosa/Pasta, AzimuteBgMqttService
+await (async () => {
+  const tr7 = sandbox.AzTransport;
+  const uidA = tr7.getPersistentDeviceUid();
+  const uidB = tr7.getPersistentDeviceUid();
+  assert(uidA && uidA === uidB && uidA.length >= 8, 'getPersistentDeviceUid deve ser persistente');
+  const cid1 = tr7.getPersistentDeviceClientId('live');
+  const cid2 = tr7.getPersistentDeviceClientId('live');
+  assert(cid1 && cid1 === cid2 && /^azimute_/.test(cid1), 'getPersistentDeviceClientId deve gerar clientId fixo por dispositivo');
+  const pubNormal = tr7.buildMqttPublishFrame('azimute/sys/auth/123', 'AUTORIZADO');
+  const pubRetain = tr7.buildMqttPublishFrame('azimute/sys/auth/123', 'AUTORIZADO', { retain: true });
+  assert.strictEqual(pubNormal[0] & 0x01, 0, 'Publish padrao nao deve marcar RETAIN');
+  assert.strictEqual(pubRetain[0] & 0x01, 1, 'Publish retained deve ligar bit RETAIN (0x01)');
+
+  const ev7Sandbox = vm.createContext({
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    JSON,
+    Error,
+    RegExp,
+    Uint8Array,
+    TextDecoder,
+    TextEncoder,
+    crypto: webcrypto,
+    localStorage: makeStorage(),
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Notification: Object.assign(
+      function MockNotif(title, opts) { ev7Notifs.push({ title, opts }); },
+      { permission: 'granted', requestPermission: async () => 'granted' }
+    ),
+    navigator: { onLine: true, mediaDevices: { addEventListener: () => {}, enumerateDevices: async () => [] } },
+    addEventListener: () => {},
+    AzTransport: tr7,
+    AzRuntime: sandbox.AzRuntime
+  });
+  const ev7Notifs = [];
+  ev7Sandbox.window = ev7Sandbox;
+  ev7Sandbox.globalThis = ev7Sandbox;
+  for (const rel7 of ['js/core/nav-manager.js', 'js/core/notification-audio-hub.js', 'js/modules/safety/auth-access.js']) {
+    vm.runInContext(fs.readFileSync(path.join(wwwDir, rel7), 'utf8'), ev7Sandbox, { filename: 'www/' + rel7 });
+  }
+
+  // NavManager 5 Corredores + mapeamento subpastas
+  const nav = ev7Sandbox.AzNav;
+  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'gps', 'regioes', 'saude', 'configuracoes']);
+  assert.strictEqual(nav.getCorridorForView('nexo'), 'regioes');
+  assert.strictEqual(nav.getCorridorForView('18bpm'), 'regioes');
+  assert.strictEqual(nav.getCorridorForView('atalhos'), 'configuracoes');
+  assert.strictEqual(nav.getCorridorForView('rpas'), 'saude');
+  assert.strictEqual(nav.isSubfolderView('nexo'), true);
+  assert.strictEqual(nav.isSubfolderView('home'), false);
+
+  // AudioRouteGuard + NotificationHub sigilo sem fone vs com fone
+  const arg = ev7Sandbox.AzAudioRouteGuard;
+  assert.strictEqual(arg.classifyMediaDevices([{ kind: 'audiooutput', label: 'Speaker' }]).hasHeadphones, false);
+  const btRoute = arg.classifyMediaDevices([{ kind: 'audiooutput', label: 'Buds2 Pro Bluetooth Headset' }]);
+  assert.strictEqual(btRoute.hasHeadphones, true);
+  assert.strictEqual(btRoute.kind, 'bluetooth');
+
+  arg.setMockState({ hasHeadphones: false, kind: 'speaker', label: 'Speaker' });
+  assert.strictEqual(arg.canPlayGroupAudio(false), false, 'Sem fone: bloqueia audio automatico de grupo');
+  assert.strictEqual(arg.canPlayGroupAudio(true), true, 'Sem fone: permite reproducao manual ao toque');
+  ev7Sandbox.AzNotificationHub.notifyIncomingRoomEvent({ kind: 'alert', alertKind: 'CERCO', qra: 'ALFA1', room: 'OPS01', text: 'CERCO QTH', modalVisible: false });
+  assert(ev7Notifs.length === 1 && ev7Notifs[0].opts.silent === true, 'Notificacao externa sem fone deve ir com silent=true');
+
+  arg.setMockState({ hasHeadphones: true, kind: 'wired', label: 'Fone P2' });
+  assert.strictEqual(arg.canPlayGroupAudio(false), true, 'Com fone: audio automatico de grupo liberado');
+
+  // Auth Gate, Cadastro PENDENTE, SHA-256 (sem PIN texto plano), Aprovacao Master, Bloqueio, Cartao Saude
+  const authSrcRaw = fs.readFileSync(path.join(wwwDir, 'js/modules/safety/auth-access.js'), 'utf8');
+  assert(!authSrcRaw.includes('"190190"') && !authSrcRaw.includes("'190190'"), 'auth-access.js nao deve conter PIN Master em texto plano');
+  const auth = ev7Sandbox.AzAuth;
+  const regRes = await auth.submitRegistration({
+    name: 'Sd Silva',
+    policeNumber: '9988776',
+    phone: '(31) 99999-1111',
+    iceContact: '(31) 98888-2222',
+    password: 'op9988',
+    bloodType: 'O-',
+    allergies: 'Dipirona',
+    medicalConditions: 'Asma leve'
+  });
+  assert(regRes.ok && regRes.user.status === 'PENDENTE', 'Novo cadastro deve nascer PENDENTE');
+  const pendLogin = await auth.loginOperator('9988776', 'op9988');
+  assert(pendLogin && pendLogin.ok === false && pendLogin.status === 'PENDENTE', 'Operador PENDENTE nao pode entrar');
+  const wrongMaster = await auth.loginMasterAdmin('000000');
+  assert(wrongMaster && wrongMaster.ok === false, 'PIN Master errado deve falhar');
+  const okMaster = await auth.loginMasterAdmin('190190');
+  assert(okMaster && okMaster.ok === true && auth.isAdmin() === true, 'PIN Master valido deve liberar Administrador');
+  assert.strictEqual(auth.adminAuthorizeUser('9988776'), true, 'Admin deve aprovar operador');
+  const authCards = auth.getRegisteredUsers('AUTORIZADO');
+  const opHtml = auth.buildOperatorHealthCardHtml(authCards.find(u => u.policeNumber === '9988776'));
+  assert(opHtml.includes('O-') && opHtml.includes('Dipirona') && opHtml.includes('Asma leve') && opHtml.includes('tel:'), 'Cartao de Saude do Efetivo deve renderizar ABO, alergias, condicoes e link tel:');
+  assert.strictEqual(auth.adminBlockUser('9988776'), true, 'Admin deve bloquear operador');
+  const blkLogin = await auth.loginOperator('9988776', 'op9988');
+  assert(blkLogin && blkLogin.ok === false && blkLogin.status === 'BLOQUEADO', 'Operador BLOQUEADO deve ser impedido de acessar');
+
+  // Radio padrao "1", sem cores rosa/pasta no dock, e camada Android background MQTT
+  const radioSrc7 = fs.readFileSync(path.join(wwwDir, 'js/modules/radio-converter.js'), 'utf8');
+  assert(/cdSel\.value\s*=\s*["']0["']/.test(radioSrc7) && /renderM2B\s*\(\s*1\s*,\s*0\s*\)/.test(radioSrc7), 'radio-converter.js deve iniciar exatamente no canal 1 sem subtom');
+  assert(!mapLayersSrcAudit.includes('#C084FC') && !mapLayersSrcAudit.includes('#FB7185'), 'map-layers.js nao deve conter tons rosa');
+  const bgJava7 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteBgMqttService.java'), 'utf8');
+  const pluginJava7 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');
+  const overlayJava7 = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'), 'utf8');
+  assert(bgJava7.includes('PARTIAL_WAKE_LOCK') && bgJava7.includes('hasConnectedHeadphones'), 'AzimuteBgMqttService deve manter TLS em segundo plano com guarda de fone');
+  assert(pluginJava7.includes('AudioDeviceCallback') && pluginJava7.includes('azimute_group_msgs_silent_v2') && overlayJava7.includes('hasConnectedHeadphones'), 'AzimuteNativePlugin e OverlayService devem aplicar AudioRouteGuard e canais silencioso vs som');
+  auth.logout();
+})();
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
@@ -4049,5 +4177,6 @@ console.log(JSON.stringify({
   p2HeadsetPttBridgeAndNativeContractsUnit: 'PASS',
   mqttMultiFrameK9AndMapStabilityUnit: 'PASS',
   androidReleaseSigningAndVersioningUnit: 'PASS',
+  etapa7SecurityAndNavUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

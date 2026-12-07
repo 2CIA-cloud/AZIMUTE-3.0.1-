@@ -125,6 +125,13 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
             overlayAutoStarted = false;
         }
+        if (AzimuteBgMqttService.isRunning()) {
+            try {
+                Intent stopBg = new Intent(this, AzimuteBgMqttService.class);
+                stopBg.setAction(AzimuteBgMqttService.ACTION_STOP);
+                startService(stopBg);
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
@@ -134,27 +141,42 @@ public class MainActivity extends BridgeActivity {
         if (!isChangingConfigurations()
             && overlaySessionActive
             && !overlayRoomCode.isEmpty()
-            && !AzimuteOverlayService.isRunning()
-            && canOverlay) {
-            try {
-                Intent svc = new Intent(this, AzimuteOverlayService.class);
-                svc.setAction(AzimuteOverlayService.ACTION_START);
-                svc.putExtra("roomCode", overlayRoomCode);
-                svc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
-                svc.putExtra("uid", overlayUid);
-                svc.putExtra("qra", overlayQra);
-                svc.putExtra("brokerHost", overlayBrokerHost);
-                svc.putExtra("brokerPort", overlayBrokerPort);
-                svc.putExtra("brokerUser", overlayBrokerUser);
-                svc.putExtra("brokerPass", overlayBrokerPass);
-                svc.putExtra("tenantPrefix", overlayTenantPrefix);
-                if (!Double.isNaN(overlayLat) && !Double.isNaN(overlayLng)) {
-                    svc.putExtra("lat", overlayLat);
-                    svc.putExtra("lng", overlayLng);
-                }
-                ContextCompat.startForegroundService(this, svc);
-                overlayAutoStarted = true;
-            } catch (Exception ignored) {}
+            && !AzimuteOverlayService.isRunning()) {
+            if (canOverlay) {
+                try {
+                    Intent svc = new Intent(this, AzimuteOverlayService.class);
+                    svc.setAction(AzimuteOverlayService.ACTION_START);
+                    svc.putExtra("roomCode", overlayRoomCode);
+                    svc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
+                    svc.putExtra("uid", overlayUid);
+                    svc.putExtra("qra", overlayQra);
+                    svc.putExtra("brokerHost", overlayBrokerHost);
+                    svc.putExtra("brokerPort", overlayBrokerPort);
+                    svc.putExtra("brokerUser", overlayBrokerUser);
+                    svc.putExtra("brokerPass", overlayBrokerPass);
+                    svc.putExtra("tenantPrefix", overlayTenantPrefix);
+                    if (!Double.isNaN(overlayLat) && !Double.isNaN(overlayLng)) {
+                        svc.putExtra("lat", overlayLat);
+                        svc.putExtra("lng", overlayLng);
+                    }
+                    ContextCompat.startForegroundService(this, svc);
+                    overlayAutoStarted = true;
+                } catch (Exception ignored) {}
+            } else {
+                try {
+                    Intent bgSvc = new Intent(this, AzimuteBgMqttService.class);
+                    bgSvc.setAction(AzimuteBgMqttService.ACTION_START);
+                    bgSvc.putExtra("roomCode", overlayRoomCode);
+                    bgSvc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
+                    bgSvc.putExtra("uid", overlayUid);
+                    bgSvc.putExtra("brokerHost", overlayBrokerHost);
+                    bgSvc.putExtra("brokerPort", overlayBrokerPort);
+                    bgSvc.putExtra("brokerUser", overlayBrokerUser);
+                    bgSvc.putExtra("brokerPass", overlayBrokerPass);
+                    bgSvc.putExtra("tenantPrefix", overlayTenantPrefix);
+                    ContextCompat.startForegroundService(this, bgSvc);
+                } catch (Exception ignored) {}
+            }
         }
     }
 
@@ -298,6 +320,13 @@ public class MainActivity extends BridgeActivity {
                 startService(stopSvc);
             } catch (Exception ignored) {}
             overlayAutoStarted = false;
+        }
+        if (!this.overlaySessionActive && AzimuteBgMqttService.isRunning()) {
+            try {
+                Intent stopBg = new Intent(this, AzimuteBgMqttService.class);
+                stopBg.setAction(AzimuteBgMqttService.ACTION_STOP);
+                startService(stopBg);
+            } catch (Exception ignored) {}
         }
     }
 

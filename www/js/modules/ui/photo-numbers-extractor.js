@@ -3371,6 +3371,164 @@
     }
   }
 
+  const COMPARE_CONFUSION_PAIRS = {
+    "0": ["O", "Q", "D"],
+    "O": ["0", "Q", "D"],
+    "Q": ["0", "O"],
+    "1": ["I", "L", "7"],
+    "I": ["1", "L"],
+    "L": ["1", "I"],
+    "5": ["S"],
+    "S": ["5"],
+    "8": ["B"],
+    "B": ["8"],
+    "2": ["Z"],
+    "Z": ["2"],
+    "6": ["G"],
+    "G": ["6"]
+  };
+
+  function normalizeCompareCode(raw) {
+    return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function compareIdentifiers(capturedRaw, systemRefRaw) {
+    const cap = normalizeCompareCode(capturedRaw);
+    const ref = normalizeCompareCode(systemRefRaw);
+    if (!ref) {
+      return {
+        ready: false,
+        exactMatch: false,
+        lengthMismatch: false,
+        captured: cap,
+        ref: "",
+        diffs: [],
+        mismatchCount: 0,
+        confusionAlerts: [],
+        label: ""
+      };
+    }
+    const maxLen = Math.max(cap.length, ref.length);
+    const diffs = [];
+    const confusionAlerts = [];
+    let mismatchCount = 0;
+    for (let i = 0; i < maxLen; i++) {
+      const cCh = i < cap.length ? cap.charAt(i) : "";
+      const rCh = i < ref.length ? ref.charAt(i) : "";
+      const isMatch = Boolean(cCh && rCh && cCh === rCh);
+      let isConfusion = false;
+      if (!isMatch) {
+        mismatchCount++;
+        const pairs = COMPARE_CONFUSION_PAIRS[cCh];
+        if (pairs && pairs.indexOf(rCh) !== -1) {
+          isConfusion = true;
+          confusionAlerts.push({
+            pos: i + 1,
+            capturedChar: cCh,
+            refChar: rCh,
+            pair: cCh + "/" + rCh
+          });
+        }
+      }
+      diffs.push({
+        pos: i + 1,
+        capturedChar: cCh || "∅",
+        refChar: rCh || "∅",
+        match: isMatch,
+        confusion: isConfusion
+      });
+    }
+    const exactMatch = Boolean(cap && ref && cap === ref);
+    return {
+      ready: true,
+      exactMatch: exactMatch,
+      lengthMismatch: cap.length !== ref.length,
+      captured: cap,
+      ref: ref,
+      diffs: diffs,
+      mismatchCount: mismatchCount,
+      confusionAlerts: confusionAlerts,
+      label: !cap
+        ? "AGUARDANDO LEITURA"
+        : (exactMatch ? "BATE 100%" : "DIVERGÊNCIA DETECTADA")
+    };
+  }
+
+  function pickPrimaryCompareCandidate(analysis) {
+    if (!analysis) return "";
+    const cards = Array.isArray(analysis.cards) ? analysis.cards : [];
+    const priority = ["chassi", "vin", "placa", "motor", "imei", "cnh_reg", "cpf", "rg"];
+    for (let p = 0; p < priority.length; p++) {
+      const k = priority[p];
+      const found = cards.find(function (c) {
+        return String(c.type || c.id || "").toLowerCase().indexOf(k) !== -1;
+      });
+      if (found && (found.value || (found.meta && found.meta.digits))) {
+        return String((found.meta && found.meta.digits) || found.value);
+      }
+    }
+    if (cards.length > 0 && cards[0].value) return String(cards[0].value);
+    if (Array.isArray(analysis.numbers) && analysis.numbers.length > 0) return String(analysis.numbers[0]);
+    return String(analysis.rawText || "").trim();
+  }
+
+  function updateScannerCompareUi() {
+    if (!doc) return;
+    const inp = doc.getElementById("azScannerCompareInput");
+    const capEl = doc.getElementById("azScannerCompareCaptured");
+    const resEl = doc.getElementById("azScannerCompareResult");
+    if (!inp || !resEl) return;
+
+    const capturedRaw = pickPrimaryCompareCandidate(lastExtractedState);
+    const capNorm = normalizeCompareCode(capturedRaw);
+    if (capEl) {
+      capEl.textContent = capNorm ? ("LIDO: " + capNorm) : "LIDO: (nenhuma leitura ativa)";
+    }
+
+    const refRaw = inp.value || "";
+    const cmp = compareIdentifiers(capNorm, refRaw);
+    if (!cmp.ready) {
+      resEl.style.display = "none";
+      resEl.innerHTML = "";
+      return;
+    }
+
+    resEl.style.display = "flex";
+    const statusBg = cmp.exactMatch ? "rgba(34,197,94,0.16)" : "rgba(239,68,68,0.16)";
+    const statusBorder = cmp.exactMatch ? "#22C55E" : "#EF4444";
+    const statusColor = cmp.exactMatch ? "#4ADE80" : "#FCA5A5";
+
+    const charHtml = cmp.diffs.map(function (d) {
+      const bg = d.match ? "#0F291A" : "#2D1214";
+      const bd = d.match ? "#22C55E" : (d.confusion ? "#F59E0B" : "#EF4444");
+      const fg = d.match ? "#4ADE80" : (d.confusion ? "#FCD34D" : "#FCA5A5");
+      return '<div title="Pos ' + d.pos + ': Lido ' + escapeHtml(d.capturedChar) + ' vs Sist ' + escapeHtml(d.refChar) + '" style="display:flex;flex-direction:column;align-items:center;min-width:20px;padding:3px 4px;border-radius:6px;background:' + bg + ';border:1px solid ' + bd + ';font-family:monospace;font-size:11px;font-weight:900;color:' + fg + ';">' +
+        '<span>' + escapeHtml(d.capturedChar) + '</span>' +
+        '<span style="font-size:9px;opacity:0.85;border-top:1px solid rgba(255,255,255,0.12);margin-top:1px;padding-top:1px;">' + escapeHtml(d.refChar) + '</span>' +
+      '</div>';
+    }).join("");
+
+    const confHtml = cmp.confusionAlerts.length > 0
+      ? '<div style="font-size:10px;font-weight:800;color:#FCD34D;background:rgba(245,158,11,0.12);border:1px solid #F59E0B;border-radius:7px;padding:4px 8px;">ALERTA CONFUSÃO ÓPTICA (0/O, 1/I/L, 5/S, 8/B): ' +
+        cmp.confusionAlerts.map(function (a) { return 'Pos ' + a.pos + ' (' + escapeHtml(a.pair) + ')'; }).join(', ') +
+        '</div>'
+      : '';
+
+    const lenWarn = cmp.lengthMismatch
+      ? '<div style="font-size:10px;color:#FCA5A5;">Comprimento distinto: Lido (' + cmp.captured.length + ') x Sistema (' + cmp.ref.length + ').</div>'
+      : '';
+
+    resEl.innerHTML = [
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:' + statusBg + ';border:1.5px solid ' + statusBorder + ';">',
+        '<strong style="font-size:11.5px;color:' + statusColor + ';letter-spacing:0.04em;">' + escapeHtml(cmp.label) + '</strong>',
+        '<span style="font-size:10px;font-weight:800;color:' + statusColor + ';">' + (cmp.exactMatch ? 'SEM DIVERGÊNCIAS' : (cmp.mismatchCount + ' DIVERGÊNCIA(S)')) + '</span>',
+      '</div>',
+      lenWarn,
+      confHtml,
+      '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + charHtml + '</div>'
+    ].join("");
+  }
+
   function renderStructuredCards(analysis) {
     if (!doc) return;
     const listEl = doc.getElementById("azPhotoNumList");
@@ -3414,6 +3572,7 @@
       if (copyAllBtn) copyAllBtn.style.display = "none";
       if (sendQualifBtn) sendQualifBtn.style.display = "none";
       listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>';
+      updateScannerCompareUi();
       return;
     }
 
@@ -3555,6 +3714,7 @@
 
       listEl.appendChild(row);
     });
+    updateScannerCompareUi();
   }
 
   function renderHistoryList(items) {
@@ -3887,7 +4047,7 @@
             '</div>',
             '<div style="display:flex;gap:6px;align-items:center;">',
               '<button type="button" id="azScannerDocGuideBtn" style="min-height:44px;padding:0 9px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Guia Doc.</button>',
-              '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
+              '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">✕</button>',
             '</div>',
           '</div>',
           '<div id="azScannerDocGuideBox" style="display:none;background:#0D0D0D;border-bottom:1px solid #2A2820;padding:8px 12px;font-size:10.5px;color:#D6D3C9;line-height:1.45;">',
@@ -3948,6 +4108,17 @@
             '</div>',
             '<div id="azPhotoNumList" style="display:flex;flex-direction:column;gap:8px;">',
               '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>',
+            '</div>',
+            '<div id="azScannerCompareBox" style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
+                '<label for="azScannerCompareInput" style="font-size:10px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;">CONFRONTAR COM SISTEMA (REDS / HÉLIOS / SENATRAN)</label>',
+                '<span id="azScannerCompareCaptured" style="font-size:9.5px;color:#B0ACA1;font-family:monospace;">LIDO: --</span>',
+              '</div>',
+              '<div style="display:flex;gap:6px;align-items:center;">',
+                '<input type="text" id="azScannerCompareInput" autocomplete="off" spellcheck="false" placeholder="Digite ou cole placa, chassi VIN, IMEI ou RG do sistema..." style="flex:1;min-width:0;min-height:40px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-family:monospace;font-size:12px;text-transform:uppercase;">',
+                '<button type="button" id="azScannerCompareClearBtn" style="min-height:40px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:10px;font-weight:800;cursor:pointer;">Limpar</button>',
+              '</div>',
+              '<div id="azScannerCompareResult" style="display:none;flex-direction:column;gap:6px;"></div>',
             '</div>',
             '<div id="azPhotoNumRawWrap" style="display:none;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:6px 8px;">',
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">',
@@ -4115,6 +4286,18 @@
         renderStructuredCards(base);
       });
 
+      const cmpInp = doc.getElementById("azScannerCompareInput");
+      if (cmpInp) {
+        cmpInp.addEventListener("input", updateScannerCompareUi);
+      }
+      const cmpClr = doc.getElementById("azScannerCompareClearBtn");
+      if (cmpClr) {
+        cmpClr.addEventListener("click", function () {
+          if (cmpInp) cmpInp.value = "";
+          updateScannerCompareUi();
+        });
+      }
+
       doc.getElementById("azPhotoNumCopyAllBtn").addEventListener("click", function () {
         const list = lastExtractedState && lastExtractedState.cards ? lastExtractedState.cards : [];
         if (!list.length) return;
@@ -4268,6 +4451,7 @@
     autoDetectFaceCrop: autoDetectFaceCrop,
     compareFaceCanvases: compareFaceCanvases,
     compareFacesNow: compareFacesNow,
+    compareIdentifiers: compareIdentifiers,
     syncQuickImeiUi: syncQuickImeiUi,
     getInstitutionalImeiUrl: getInstitutionalImeiUrl,
     setInstitutionalImeiUrl: setInstitutionalImeiUrl,

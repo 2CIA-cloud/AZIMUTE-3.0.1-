@@ -796,7 +796,6 @@
             '</div>',
           '</div>',
           '<div class="flex items-center gap-2 flex-wrap">',
-            '<button type="button" id="azAlvosViewBackBtn" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[40px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869]/70 text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Retornar</button>',
             '<button type="button" id="azAlvosOpenMapBtn" class="min-h-[40px] px-3 py-2 rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">Ver Alfinetes no Mapa</button>',
           '</div>',
         '</div>',

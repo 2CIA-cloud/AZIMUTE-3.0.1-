@@ -201,6 +201,10 @@
       .az-geo-stage {
         height: 230px;
       }
+      body.az-map-fullscreen .az-geo-stage,
+      body.az-map-expanded .az-geo-stage {
+        height: calc(var(--az-vv-h, 100dvh) - var(--az-bnav-h, 56px)) !important;
+      }
     }
 
     #azGeoMap,
@@ -1352,12 +1356,13 @@
   }
   #azPenActiveChipBar {
     position: fixed !important;
-    bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 12px) !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
+    bottom: calc(max(18px, var(--az-bnav-h, 0px)) + var(--az-safe-bottom, 0px) + 56px) !important;
+    right: calc(10px + var(--az-safe-right, 0px)) !important;
+    left: auto !important;
+    transform: none !important;
     z-index: var(--az-z-map-controls, 100050) !important;
-    width: 312px;
-    max-width: calc(100vw - 16px - var(--az-safe-left, 0px) - var(--az-safe-right, 0px));
+    width: 296px;
+    max-width: calc(100vw - 20px - var(--az-safe-left, 0px) - var(--az-safe-right, 0px));
     background: rgba(13, 13, 13, 0.95) !important;
     border: 1.5px solid #C5A869 !important;
     border-radius: 10px;

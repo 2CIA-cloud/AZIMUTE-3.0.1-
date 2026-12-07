@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.63';
+const CACHE_NAME = 'azimute-app-shell-v7.64';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
@@ -42,6 +42,8 @@ const ASSETS = [
   './js/core/gps-kalman-filter.js',
   './js/core/az-crypto.js',
   './js/core/az-transport.js',
+  './js/core/nav-manager.js',
+  './js/core/notification-audio-hub.js',
   './js/core/az-idb.js',
   './js/core/nexos-sdk.js',
   './js/core/storage-state.js',
@@ -80,6 +82,7 @@ const ASSETS = [
   './js/modules/ui/photo-numbers-extractor.js',
   './js/modules/ui/qualificacao-transito.js',
   './js/modules/ui/alvos-turno.js',
+  './js/modules/safety/auth-access.js',
   './js/modules/safety/operator-account.js',
   './js/modules/safety/emergency-stealth.js',
   './js/modules/drones-reports.js',
@@ -248,4 +251,30 @@ self.addEventListener('message', (event) => {
       }).catch(() => reply({ ok: false, stored: 0 }))
     );
   }
+});
+
+self.addEventListener('notificationclick', (event) => {
+  try { event.notification.close(); } catch (_) {}
+  const payload = (event.notification && event.notification.data) || {};
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
+      for (const client of clientsArr) {
+        if ('focus' in client) {
+          client.focus();
+        }
+        try {
+          client.postMessage({
+            type: 'AZ_OPEN_GROUP_CHAT',
+            roomCode: payload.roomCode || '',
+            kind: payload.kind || 'chat'
+          });
+        } catch (_) {}
+        return client;
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow('./index.html');
+      }
+      return null;
+    })
+  );
 });

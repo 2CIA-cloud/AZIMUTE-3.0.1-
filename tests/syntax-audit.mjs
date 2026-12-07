@@ -52,6 +52,8 @@ if (!azContractsJs.includes('AzContracts') || !azContractsJs.includes('AZIMUTE_B
 // Verify lazy assets & offloaded DOM modules are present on disk and cached in sw.js
 const lazyAssets = [
   './js/core/az-idb.js',
+  './js/core/nav-manager.js',
+  './js/core/notification-audio-hub.js',
   './js/modules/nexo/nexo-engine.js',
   './js/modules/tac/tac-qr-sync.js',
   './js/modules/tac/tac-kml-export.js',
@@ -62,6 +64,7 @@ const lazyAssets = [
   './js/modules/aph/aph-offline.js',
   './js/modules/comms/ptt-worklet.js',
   './js/modules/voice/voice-tactical.js',
+  './js/modules/safety/auth-access.js',
   './js/map/pmtiles-adapter.js',
   './js/core/az-crypto.js',
   './vendor/maplibre-gl.js',
@@ -104,7 +107,8 @@ const nativeJavaFiles = [
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java',
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteQthService.java',
   'native/android/app/src/main/java/br/com/azimute/app/AzimuteScreenCaptureService.java',
-  'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java'
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteOverlayService.java',
+  'native/android/app/src/main/java/br/com/azimute/app/AzimuteBgMqttService.java'
 ];
 for (const rel of nativeJavaFiles) {
   if (!fs.existsSync(path.join(root, rel))) throw new Error('Missing native Android Java source: ' + rel);
@@ -168,11 +172,14 @@ if (!apkWf.includes('native/android/app/src/main/res/')) {
   throw new Error('Missing custom res copy step in build-apk.yml');
 }
 
-// Verify direct unified startup (no login modal gate, no floating chevron toggle, no redundant Voltar-to-home/units buttons)
-if (indexHtml.includes('id="azimuteLoginModal"') || indexHtml.includes('id="azNavChevronToggleBtn"') || indexHtml.includes('id="nexoCentralBackBtn"')) {
-  throw new Error('Login gate, floating chevron toggle, or redundant nexoCentralBackBtn still present in www/index.html');
+// Verify unified auth gate + unified top-left back navigation (no redundant view-level Voltar buttons or footer collapse)
+if (indexHtml.includes('id="azimuteLoginModal"') || indexHtml.includes('id="azNavChevronToggleBtn"') || indexHtml.includes('id="nexoCentralBackBtn"') || indexHtml.includes('id="azDiscreteBackBtn"') || indexHtml.includes('id="azFooterCollapseBtn"')) {
+  throw new Error('Legacy login modal, chevron toggle, discrete back, footer collapse, or nexoCentralBackBtn still present in www/index.html');
 }
-if (allUiHtml.includes('Voltar ao Início') || allUiHtml.includes('Voltar às Unidades')) {
+if (!indexHtml.includes('id="azAuthGate"') || !indexHtml.includes('id="azUnifiedBackBtn"') || !indexHtml.includes('id="azFloatingUndoRedoBar"') || !indexHtml.includes('id="azHeadphoneRouteBadge"')) {
+  throw new Error('Required v3.1+ architecture elements missing in www/index.html (#azAuthGate, #azUnifiedBackBtn, #azFloatingUndoRedoBar, #azHeadphoneRouteBadge)');
+}
+if (allUiHtml.includes('Voltar ao Início') || allUiHtml.includes('Voltar às Unidades') || allUiHtml.includes('azNexoViewBackBtn')) {
   throw new Error('Redundant view-level Voltar buttons still present in UI HTML');
 }
 
@@ -194,10 +201,10 @@ for (const deadJs of ['elevationGrid5x5', 'startEspectro3dLoop', 'azimuteToggleI
 if (layoutCss.includes('azIncursionOverlay') || modulesCss.includes('az-terrain-modal')) {
   throw new Error('Legacy ESPECTRO/Incursion CSS still present');
 }
-if (!apkWf.includes('FOREGROUND_SERVICE_MICROPHONE') || !apkWf.includes('specialUse|microphone|location') || apkWf.includes('WAKE_LOCK')) {
-  throw new Error('Invalid Android FGS or leftover WAKE_LOCK permission in build-apk.yml');
+if (!apkWf.includes('FOREGROUND_SERVICE_MICROPHONE') || !apkWf.includes('specialUse|microphone|location') || !apkWf.includes('WAKE_LOCK') || !apkWf.includes('POST_NOTIFICATIONS') || !apkWf.includes('AzimuteBgMqttService')) {
+  throw new Error('Invalid Android background service, WAKE_LOCK, POST_NOTIFICATIONS, or FGS declaration in build-apk.yml');
 }
-for (const svcFile of ['AzimuteQthService.java', 'AzimuteScreenCaptureService.java', 'AzimuteOverlayService.java']) {
+for (const svcFile of ['AzimuteQthService.java', 'AzimuteScreenCaptureService.java', 'AzimuteOverlayService.java', 'AzimuteBgMqttService.java']) {
   const svcSrc = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app', svcFile), 'utf8');
   if (!svcSrc.includes('R.drawable.ic_stat_azimute')) {
     throw new Error('Missing monochrome R.drawable.ic_stat_azimute icon in ' + svcFile);

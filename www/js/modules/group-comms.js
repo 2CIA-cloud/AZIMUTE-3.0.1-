@@ -469,7 +469,6 @@ carregarUnidades1RPM();
 
   function dispatchExternalAndLockscreenNotification(item) {
     if (!item || !item.qra) return;
-    const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
     const recentHist = waChatHistory
       .filter(function (m) { return m && m.uid !== tac.myId; })
       .slice(-6)
@@ -481,14 +480,41 @@ carregarUnidades1RPM();
         };
       });
 
+    const msgTxt = String(item.text || (item.dataUrl ? "Foto enviada no grupo" : "Nova mensagem"));
+    const upperTxt = msgTxt.toUpperCase();
+    const alertMatch = upperTxt.match(/\b(APOIO|CERCO|QAP|ATEN[ÇC][ÃA]O)\b/);
+    const alertKind = alertMatch ? alertMatch[1].replace("ATENCAO", "ATENÇÃO") : "";
+
+    if (window.AzNotificationHub && typeof window.AzNotificationHub.notifyIncomingRoomEvent === "function") {
+      window.AzNotificationHub.notifyIncomingRoomEvent({
+        kind: alertKind ? "alert" : "chat",
+        alertKind: alertKind,
+        qra: String(item.qra || "OPERADOR"),
+        room: String(tac.roomCode || "GRUPO"),
+        subroomId: item.subroomId || "geral",
+        text: msgTxt,
+        ts: Number(item.ts || Date.now()),
+        unreadCount: unreadGroupMsgs.length,
+        modalVisible: isWaModalVisible(),
+        imageDataUrl: (item.dataUrl && item.dataUrl.length <= 90000) ? item.dataUrl : "",
+        historyJson: JSON.stringify(recentHist)
+      });
+      return;
+    }
+
+    const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    const silent = window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function"
+      ? !window.AzAudioRouteGuard.hasHeadphones()
+      : true;
     if (capPlugin && typeof capPlugin.showGroupMessageNotification === "function") {
       try {
         capPlugin.showGroupMessageNotification({
           qra: String(item.qra || "OPERADOR"),
           room: String(tac.roomCode || "GRUPO"),
-          text: String(item.text || (item.dataUrl ? "Foto enviada no grupo" : "Nova mensagem")),
+          text: msgTxt,
           ts: Number(item.ts || Date.now()),
           unreadCount: unreadGroupMsgs.length,
+          silent: silent,
           imageDataUrl: (item.dataUrl && item.dataUrl.length <= 90000) ? item.dataUrl : "",
           historyJson: JSON.stringify(recentHist)
         }).catch(function () {});
@@ -502,6 +528,7 @@ carregarUnidades1RPM();
         body: bodyText || `${item.qra}: ${item.text || "Foto"}`,
         tag: "az-group-chat-" + String(tac.roomCode || "sala"),
         renotify: true,
+        silent: silent,
         requireInteraction: false
       };
       if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === "function") {
@@ -522,6 +549,10 @@ carregarUnidades1RPM();
   }
 
   function requestWebNotificationPermissionSafe() {
+    if (window.AzNotificationHub && typeof window.AzNotificationHub.requestPermission === "function") {
+      window.AzNotificationHub.requestPermission().catch(function () {});
+      return;
+    }
     try {
       if (typeof window.Notification === "function" && window.Notification.permission === "default" && (!navigator.webdriver)) {
         window.Notification.requestPermission().catch(function () {});
@@ -622,6 +653,10 @@ carregarUnidades1RPM();
       const cm = document.getElementById("azTeamCommsModal");
       return Boolean(cm && cm.classList.contains("is-open"));
     }
+    if (wrapId === "azWaColorSwatches") {
+      const wm = document.getElementById("azWhatsappGroupModal");
+      return Boolean(wm && (wm.classList.contains("is-open") || wm.style.display === "flex"));
+    }
     return true;
   }
 
@@ -665,6 +700,7 @@ carregarUnidades1RPM();
     }
     renderSwatchesIntoContainer("azDockColorSwatches", 22);
     renderSwatchesIntoContainer("azCommsColorSwatches", 22);
+    renderSwatchesIntoContainer("azWaColorSwatches", 22);
   }
 
   function renderWaColorSwatches() {

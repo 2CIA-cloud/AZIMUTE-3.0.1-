@@ -1,7 +1,10 @@
-            <div class="flex items-center justify-between gap-2 px-1">
-                <div class="flex items-center gap-2">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH / Saúde</span>
-                    <button type="button" id="azSaudeViewBackBtn" onclick="window.azimuteNavigateBack && window.azimuteNavigateBack()" class="min-h-[36px] min-w-[44px] px-3 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/60 text-pmmg-khaki text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1 cursor-pointer"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i><span>Retornar</span></button>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH &amp; Drone</span>
+                    <div class="inline-flex rounded-xl bg-[#0D0D0D] border border-[#C5A869]/60 p-0.5 gap-1">
+                        <button type="button" onclick="showView('saude')" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#C5A869] text-[#010101] text-[10.5px] font-extrabold uppercase cursor-pointer">APH &amp; Saúde</button>
+                        <button type="button" id="azAphOpenDronesTabBtn" onclick="showView('rpas')" class="min-h-[38px] px-3 py-1 rounded-lg bg-[#161616] text-gray-300 hover:text-white text-[10.5px] font-bold uppercase cursor-pointer">Drones / RPAS</button>
+                    </div>
                 </div>
                 <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-white border-2 border-red-500 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
                     <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500 shrink-0">
@@ -9,6 +12,20 @@
                     </svg>
                     <span>MODO PRIORIDADE</span>
                 </button>
+            </div>
+
+            <!-- CARTÃO DE SAÚDE DO EFETIVO (DESTAQUE DE EMERGÊNCIA INTEGRADO AO CADASTRO) -->
+            <div id="aphEfetivoHealthSection" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-xl">
+                <div class="flex items-center justify-between gap-2 border-b border-[#2E2B24] pb-2">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#EF4444] block">SOCORRO IMEDIATO • M.A.R.C.H.</span>
+                        <h3 class="text-base sm:text-lg font-extrabold text-white uppercase tracking-wide leading-tight">Cartão de Saúde do Efetivo</h3>
+                    </div>
+                    <button type="button" onclick="window.AzAuth && window.AzAuth.renderAphEfetivoHealthCards()" class="min-h-[38px] px-3 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold uppercase cursor-pointer">Atualizar</button>
+                </div>
+                <div id="aphEfetivoHealthCardList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <p style="font-size:11px;color:#9CA3AF;">Carregando fichas médicas...</p>
+                </div>
             </div>
 
             <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->

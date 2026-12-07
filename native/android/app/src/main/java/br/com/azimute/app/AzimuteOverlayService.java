@@ -897,6 +897,13 @@ public class AzimuteOverlayService extends Service {
 
     private synchronized void playRxPcmChunk(byte[] buf, int offset, int len, String qra) {
         try {
+            if (!AzimuteNativePlugin.hasConnectedHeadphones(this)) {
+                activeSpeakerQra = qra;
+                mainHandler.removeCallbacks(clearSpeakerRunnable);
+                mainHandler.postDelayed(clearSpeakerRunnable, 750);
+                refreshOverlayUi();
+                return;
+            }
             if (rxAudioTrack == null) {
                 int minBuf = AudioTrack.getMinBufferSize(16000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 int trackBuf = Math.max(minBuf * 2, 12800);

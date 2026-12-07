@@ -247,8 +247,8 @@
         `</div>` +
         `<div class="az-shape-row">` +
           `<div class="az-shape-btns">${shapesHtml}</div>` +
-          `<button type="button" class="az-atak-tool-btn az-scope-toggle-btn${isSubScope ? " is-active" : ""}" title="Alternar Chat/PTT entre Geral da Sala e Apenas Subsala">` +
-            `${isSubScope ? "SÓ SUBSALA" : "GERAL SALA"}` +
+          `<button type="button" class="az-atak-tool-btn az-scope-toggle-btn${isSubScope ? " is-active" : ""}" title="Alternar escopo entre Toda a Sala e Apenas Subsala">` +
+            `${isSubScope ? "SÓ SUBSALA" : "TODA SALA"}` +
           `</button>` +
         `</div>` +
       `</div>`;
@@ -831,7 +831,9 @@
       const distText = prox ? prox.fullText : (typeof m.lat === "number" ? "GPS ativo" : "--");
       const mCol = m.emergency ? "#EF4444" : Az.getColorHex(m.colorId);
       const qthParts = [m.qth, m.sentidoVia, m.suburb].filter(Boolean);
-      const qthStr = qthParts.length ? qthParts[0] : (typeof m.lat === "number" ? `${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : "Sem coordenadas");
+      const qthStr = (prox && prox.sameWifiQth)
+        ? ("Mesmo QTH (Wi-Fi PC)" + (m.qth ? (" • " + m.qth) : ""))
+        : (qthParts.length ? qthParts[0] : (typeof m.lat === "number" ? `${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : "Sem coordenadas"));
       list.push({
         isSelf: false,
         uid: m.uid,
@@ -877,7 +879,7 @@
         `</div>` +
         `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">` +
           `<button type="button" id="azTeamSummaryRefreshBtn" class="az-atak-tool-btn" style="min-height:36px !important;padding:0 9px !important;font-size:9px !important;border-color:#C5A869 !important;color:#C5A869 !important;">SINCRONIZAR</button>` +
-          `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">X</button>` +
+          `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">✕</button>` +
         `</div>` +
       `</div>` +
       `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
@@ -922,11 +924,12 @@
       activeSummaryFilter = "ALL";
     }
     if (filterWrap) {
+      const showSubChips = subrooms.length > 1 || (subrooms[0] && subrooms[0].id !== "geral");
       filterWrap.innerHTML = `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === "ALL" ? " is-active" : ""}" data-sum-filter="ALL">TODOS (${allOps.length})</button>` +
-        subrooms.map(function (s) {
+        (showSubChips ? subrooms.map(function (s) {
           const n = allOps.filter(function (o) { return o.subroomId === s.id; }).length;
           return `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === s.id ? " is-active" : ""}" data-sum-filter="${esc(s.id)}">${esc(s.name)} (${n})</button>`;
-        }).join("");
+        }).join("") : "");
       filterWrap.querySelectorAll("[data-sum-filter]").forEach(function (b) {
         b.addEventListener("click", function () {
           activeSummaryFilter = b.getAttribute("data-sum-filter") || "ALL";
