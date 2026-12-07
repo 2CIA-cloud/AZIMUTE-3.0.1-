@@ -1,0 +1,6 @@
+[build]
+  publish = "www"
+  command = ""
+
+[build.environment]
+  NPM_FLAGS = "--version"
