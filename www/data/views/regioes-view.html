@@ -4,17 +4,10 @@
                     <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Unidades Policiais &amp; Estádios</span>
                 </div>
 
-                <div id="azTerritorioUnifiedHub" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <button type="button" id="azTerritorioOpenNomadBtn" onclick="showView('nexo')" class="min-h-[48px] bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer">
-                        <div class="min-w-0">
-                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">COPILOTO, IA &amp; ESCALA</span>
-                            <strong class="text-sm font-extrabold text-white block truncate">NOMAD</strong>
-                        </div>
-                        <span class="text-[10px] font-bold text-[#C5A869] shrink-0">ABRIR</span>
-                    </button>
+                <div id="azTerritorioUnifiedHub" class="grid grid-cols-1 gap-2">
                     <button type="button" id="azTerritorioFocusCommsBtn" onclick="var i=document.getElementById('unidadesSearchInput');if(i){i.focus();i.value='hospital';syncUnitsSearchWithGlobal('hospital','unidadesSearchResultsDropdown');}" class="min-h-[48px] bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/50 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer">
                         <div class="min-w-0">
-                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">HOSPITAIS &amp; COMERCIO</span>
+                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">HOSPITAIS &amp; COMÉRCIO</span>
                             <strong class="text-sm font-extrabold text-white block truncate">Buscar Pontos</strong>
                         </div>
                         <span class="text-[10px] font-bold text-[#C5A869] shrink-0">BUSCAR</span>
@@ -40,16 +33,16 @@
                 </div>
             </div>
 
-            <!-- CAIXA ÚNICA: RMBH (BATALHÕES) ABERTA POR PADRÃO, SEM ESPECIALIZADAS DENTRO -->
+            <!-- CAIXA ÚNICA: RMBH (BATALHÕES) INICIANDO FECHADA POR PADRÃO -->
             <div class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 space-y-3">
                 <button type="button" onclick="(function(){ var b=document.getElementById('rmbhUnitsBody'), c=document.getElementById('rmbhChevron'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)'; })()" class="w-full min-h-[44px] py-2 flex items-center justify-between text-left cursor-pointer">
                     <div class="flex items-center gap-2">
                         <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase tracking-wider leading-none">RMBH — BATALHÕES</h3>
                         <span class="text-[11px] font-mono font-bold text-pmmg-gold bg-pmmg-dark px-2 py-0.5 rounded border border-pmmg-gold/40">1ª • 2ª • 3ª RPM</span>
                     </div>
-                    <i data-lucide="chevron-down" id="rmbhChevron" class="w-4 h-4 text-pmmg-gold transition-transform" style="transform:rotate(180deg);"></i>
+                    <i data-lucide="chevron-down" id="rmbhChevron" class="w-4 h-4 text-pmmg-gold transition-transform" style="transform:rotate(0deg);"></i>
                 </button>
-                <div id="rmbhUnitsBody" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-pmmg-border">
+                <div id="rmbhUnitsBody" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-pmmg-border">
                     <!-- 1. 1ª RPM (Capital) -->
                     <div onclick="showView('rpm1')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
                         <div class="space-y-1">

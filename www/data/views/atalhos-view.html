@@ -3,36 +3,41 @@
                 <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Funções &amp; Apoio Operacional</span>
             </div>
 
-            <!-- ALVOS & PLANEJAMENTO DE TURNO EM DESTAQUE + CRIACAO COM 1 TOQUE -->
+            <!-- ALVOS & PLANEJAMENTO DE TURNO (INICIA RECOLHIDA POR PADRAO) -->
             <div id="azFuncoesAlvosHighlightCard" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" id="btnToggleAtalhosAlvos" onclick="(function(){ var b=document.getElementById('boxAtalhosAlvosBody'), c=document.getElementById('icoAtalhosAlvos'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)'; })()" class="w-full min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
                             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS &amp; Planejamento do Turno</h3>
-                            <p class="text-[11px] text-gray-300 font-semibold mt-1">Crie alvos ou pontos de patrulha com 1 toque e acompanhe no mapa e itinerário.</p>
+                            <p class="text-[11px] text-gray-300 font-semibold mt-1">Toque para expandir criação 1-toque ou abrir o painel completo.</p>
                         </div>
                     </div>
-                    <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-xs font-extrabold text-[#C5A869] uppercase shrink-0 cursor-pointer">Painel Completo</button>
-                </div>
+                    <i data-lucide="chevron-down" id="icoAtalhosAlvos" class="w-4 h-4 text-[#C5A869] shrink-0 transition-transform" style="transform:rotate(0deg);"></i>
+                </button>
 
-                <div class="bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5 text-[11px] font-mono text-[#FDE68A]">
-                    Dica rápida: Informe o nome do alvo e o endereço (ou deixe em branco para usar seu GPS atual) e toque em Criar para fixar no Mapa.
-                </div>
+                <div id="boxAtalhosAlvosBody" class="hidden space-y-3 pt-2 border-t border-pmmg-border">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex-1 min-w-[180px] bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5 text-[11px] font-mono text-[#FDE68A]">
+                            Dica rápida: Informe o nome do alvo e o endereço (ou deixe em branco para usar seu GPS atual) e toque em Criar para fixar no Mapa.
+                        </div>
+                        <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-xs font-extrabold text-[#C5A869] uppercase shrink-0 cursor-pointer">Painel Completo</button>
+                    </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do Alvo / Ponto" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
-                    <select id="azFuncoesQuickTargetType" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
-                        <option value="principal">Alvo / Mandado</option>
-                        <option value="trabalho">Ponto de Patrulha</option>
-                        <option value="familiar">Referência / Familiar</option>
-                        <option value="expedicao">Cerco / Vistoria</option>
-                    </select>
-                    <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio p/ GPS atual)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do Alvo / Ponto" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <select id="azFuncoesQuickTargetType" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
+                            <option value="principal">Alvo / Mandado</option>
+                            <option value="trabalho">Ponto de Patrulha</option>
+                            <option value="familiar">Referência / Familiar</option>
+                            <option value="expedicao">Cerco / Vistoria</option>
+                        </select>
+                        <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio p/ GPS atual)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                    </div>
+                    <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">+ Criar Alvo / Ponto (1 Toque) &amp; Ver no Mapa</button>
                 </div>
-                <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">+ Criar Alvo / Ponto (1 Toque) &amp; Ver no Mapa</button>
             </div>
 
             <!-- DRONES / RPAS (MAVIC 3 ENTERPRISE) -->

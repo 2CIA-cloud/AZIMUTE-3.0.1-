@@ -2428,3 +2428,154 @@
   body.az-tv-visor-fullscreen #azNexoCopilotWidget {
     display: none !important;
   }
+
+  /* Ocultar marca d'agua / drawer flutuante injetado pelo Netlify sobre o rodape */
+  #__netlify-drawer,
+  [data-netlify-deploy-id],
+  iframe[src*="netlify"],
+  div[style*="z-index: 2147483647"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    opacity: 0 !important;
+  }
+
+  /* Calendario Anual Dinamico do NOMAD — Grid responsivo sem sobreposicoes */
+  #azNomadCalendarMount {
+    padding-bottom: 84px;
+    min-width: 0;
+  }
+  .az-nomad-cal-root {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #F4F4F5;
+    min-width: 0;
+  }
+  .az-nomad-cal-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-end;
+    background: #18181B;
+    border: 1px solid rgba(197, 168, 105, 0.35);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .az-nomad-cal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    color: #D4D4D8;
+    min-width: 0;
+    flex: 1 1 130px;
+  }
+  .az-nomad-cal-input {
+    width: 100%;
+    min-height: 40px;
+    background: #09090B;
+    border: 1px solid #3F3F46;
+    color: #FFFFFF;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    box-sizing: border-box;
+  }
+  .az-nomad-cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    background: #141416;
+    border: 1px solid #27272A;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .az-nomad-cal-legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .az-nomad-cal-inspector {
+    background: #18181B;
+    border: 1.5px solid rgba(197, 168, 105, 0.55);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .az-nomad-cal-months-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    min-width: 0;
+  }
+  @media (min-width: 640px) {
+    .az-nomad-cal-months-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .az-nomad-cal-months-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .az-nomad-cal-month-card {
+    background: #141416;
+    border: 1px solid #27272A;
+    border-radius: 10px;
+    padding: 10px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .az-nomad-cal-weekdays,
+  .az-nomad-cal-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .az-nomad-cal-day-cell {
+    min-height: 44px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 2px;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    box-sizing: border-box;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .az-nomad-cal-day-indicators {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 8px;
+  }
+  .az-nomad-cal-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .az-nomad-cal-panels {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    min-width: 0;
+  }
+  @media (min-width: 768px) {
+    .az-nomad-cal-panels {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }

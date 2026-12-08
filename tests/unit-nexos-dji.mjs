@@ -2543,7 +2543,7 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes'], 'Footer catalog must follow 7 restored tabs: Inicio, Unidades, Mapa, NOMAD, Funcoes, APH, Ajustes');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must follow 7 official tabs: Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');
@@ -2557,8 +2557,8 @@ const simCardPos = idxHtml5.indexOf('id="rpasSim3dCard"');
 const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
 assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
 assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
-const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-nexo', 'bnav-atalhos', 'bnav-saude', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
-assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 7 restored corridors: home -> regioes -> gps -> nexo -> atalhos -> saude -> configuracoes');
+const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 7 official corridors: home -> regioes -> gps -> saude -> nexo -> atalhos -> configuracoes');
 assert(!idxHtml5.includes('id="azFooterCollapseBtn"') && !idxHtml5.includes('id="azDiscreteBackBtn"'), 'Legacy footer collapse and discrete back buttons must not exist');
 assert(idxHtml5.includes('id="azUnifiedBackBtn"') && idxHtml5.includes('id="azAuthGate"'), 'Unified back button and Auth Gate must exist in index.html');
 
@@ -4073,9 +4073,9 @@ await (async () => {
     vm.runInContext(fs.readFileSync(path.join(wwwDir, rel7), 'utf8'), ev7Sandbox, { filename: 'www/' + rel7 });
   }
 
-  // NavManager 7 Corredores Restaurados + mapeamento subpastas
+  // NavManager 7 Corredores Oficiais + mapeamento subpastas
   const nav = ev7Sandbox.AzNav;
-  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes']);
+  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes']);
   assert.strictEqual(nav.getCorridorForView('nexo'), 'nexo');
   assert.strictEqual(nav.getCorridorForView('18bpm'), 'regioes');
   assert.strictEqual(nav.getCorridorForView('atalhos'), 'atalhos');
@@ -4150,9 +4150,15 @@ await (async () => {
   // 21a) NOMAD Config priority order (API -> Voz + PARAR VOZ -> Liberdade) & UI cleanup
   const posApi21 = idxHtml21.indexOf('1. Configurar API');
   const posVoz21 = idxHtml21.indexOf('2. Selecionar Voz');
-  const posLib21 = idxHtml21.indexOf('3. Nivel de Liberdade de Interacao');
+  const posLib21 = idxHtml21.indexOf('3. Nível de Liberdade de Interação');
   assert(posApi21 > 0 && posVoz21 > posApi21 && posLib21 > posVoz21, 'NOMAD Config must be ordered 1. Configurar API -> 2. Selecionar Voz -> 3. Liberdade');
   assert(idxHtml21.includes('id="azNomadConfigStopVoiceBtn"'), 'NOMAD Config must include immediate PARAR VOZ button');
+  assert(idxHtml21.includes('id="azNomadHeaderBackBtn"') && idxHtml21.includes('← VOLTAR'), 'NOMAD header must include functional VOLTAR button');
+  const regHtml21 = fs.readFileSync(path.join(wwwDir, 'data/views/regioes-view.html'), 'utf8');
+  assert(!regHtml21.includes('azTerritorioOpenNomadBtn') && !/\bNOMAD\b/.test(regHtml21), 'Unidades view must not contain any NOMAD card or reference');
+  assert(/id="rmbhUnitsBody"[^>]*class="hidden/.test(regHtml21) && /id="boxAtalhosAlvosBody"[^>]*class="hidden/.test(atalhosHtml21), 'Expandable boxes (RMBH and ALVOS) must start collapsed');
+  const layoutCss21 = fs.readFileSync(path.join(wwwDir, 'css/layout.css'), 'utf8');
+  assert(layoutCss21.includes('#__netlify-drawer') && layoutCss21.includes('[data-netlify-deploy-id]'), 'CSS must hide Netlify floating drawer');
   assert(!cfgHtml21.includes('Colete Modular') && !cfgHtml21.includes('boxAjustesSec-sistema_drones'), 'Item 6 Colete Modular must be removed');
   assert(atalhosHtml21.includes('azFuncoesQuickTargetName') && atalhosHtml21.includes('azFuncoesQuickTargetCreateBtn'), 'Funcoes must expose 1-touch Alvos');
 
@@ -4268,8 +4274,41 @@ await (async () => {
   secSandbox.AzTeamPanel.setShapeTeamName('triangulo', 'Alfa-Norte');
   assert.strictEqual(secSandbox.AzTeamPanel.getShapeTeamNames().triangulo, 'Alfa-Norte');
 
-  // 21c) NOMAD Dynamic Annual Calendar (scales, vacations, BH matches, group silence)
+  // 21c) NOMAD Dynamic Annual Calendar (Escala Dobradinha default 14d cycle, other scales, vacations, BH matches, Cassacao spelling, group silence)
   const cal = secSandbox.AzNomadCalendar;
+  assert.strictEqual(cal.loadConfig().scaleType, 'dobradinha', 'Default calendar scale must be Escala Dobradinha');
+  const dobExpected = [
+    ['2026-12-08', 'trabalho'], // Dia 0 Ter
+    ['2026-12-09', 'folga'],    // Dia 1 Qua
+    ['2026-12-10', 'trabalho'], // Dia 2 Qui
+    ['2026-12-11', 'trabalho'], // Dia 3 Sex
+    ['2026-12-12', 'folga'],    // Dia 4 Sab
+    ['2026-12-13', 'folga'],    // Dia 5 Dom
+    ['2026-12-14', 'trabalho'], // Dia 6 Seg
+    ['2026-12-15', 'folga'],    // Dia 7 Ter
+    ['2026-12-16', 'trabalho'], // Dia 8 Qua
+    ['2026-12-17', 'folga'],    // Dia 9 Qui
+    ['2026-12-18', 'folga'],    // Dia 10 Sex
+    ['2026-12-19', 'trabalho'], // Dia 11 Sab
+    ['2026-12-20', 'trabalho'], // Dia 12 Dom
+    ['2026-12-21', 'folga'],    // Dia 13 Seg
+    ['2026-12-22', 'trabalho'], // Ciclo repete Dia 0 Ter
+    ['2026-12-23', 'folga']     // Ciclo repete Dia 1 Qua
+  ];
+  for (const [dtStr, expSt] of dobExpected) {
+    assert.strictEqual(cal.getDayScheduleStatus(dtStr).status, expSt, `Dobradinha mismatch on ${dtStr}`);
+  }
+  const calSrc21 = fs.readFileSync(path.join(wwwDir, 'js/modules/nexo/nomad-calendar.js'), 'utf8');
+  assert(calSrc21.includes('Risco de Cassação de Folga') && !calSrc21.includes('Risco de Cassacao'), 'Calendar UI must spell Cassacao with cedilla and tilde (Cassação)');
+
+  // Synthetic E2E test data purge on boot
+  secStore.set('az_auth_registry_v1', JSON.stringify({
+    '8877665': { policeNumber: '8877665', name: 'Cb E2E', phone: '(31) 99888-7777', status: 'AUTORIZADO' },
+    '5544332': { policeNumber: '5544332', name: 'Sd Mendes', status: 'AUTORIZADO', passwordHash: await a21.hashOperatorPassword('5544332', 'newPass21') }
+  }));
+  const purged21 = a21.purgeSyntheticTestUsers();
+  assert(purged21 >= 1 && !a21.getRegisteredUsers('ALL').some(u => u.policeNumber === '8877665'), 'purgeSyntheticTestUsers must remove synthetic Cb E2E / 8877665 records');
+
   cal.saveConfig({ year: 2026, scaleType: '12x36', anchorDate: '2026-06-01', shiftStartHour: '07:00', autoShiftAlarm: false, vacations: [] });
   assert.strictEqual(cal.getDayScheduleStatus('2026-06-01').status, 'trabalho');
   assert.strictEqual(cal.getDayScheduleStatus('2026-06-02').status, 'folga');

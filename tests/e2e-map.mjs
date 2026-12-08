@@ -918,7 +918,7 @@ try {
     const visibleFooterIds = Array.from(document.querySelectorAll('#mobileBottomNavGrid > button'))
       .filter(el => !el.classList.contains('hidden'))
       .map(el => el.id);
-    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-nexo', 'bnav-atalhos', 'bnav-saude', 'bnav-configuracoes'];
+    const expectedFooterOrder = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'];
     const footerNexoSlotOk = Boolean(
       bnavGpsBtn && !bnavGpsBtn.classList.contains('hidden') &&
       bnavRegBtn && !bnavRegBtn.classList.contains('hidden') &&
@@ -2812,6 +2812,9 @@ try {
     window.showView('regioes');
     if (window.azimuteLoadViewModule) await window.azimuteLoadViewModule('regioes');
     await new Promise(r => setTimeout(r, 60));
+    const rmbhClosedDefaultOk = Boolean(document.getElementById('rmbhUnitsBody')?.classList.contains('hidden'));
+    document.querySelector('#view-regioes button[onclick*="rmbhUnitsBody"]')?.click();
+    await new Promise(r => setTimeout(r, 40));
     const rpm2AcessarSpan = Array.from(document.querySelectorAll('#view-regioes span')).find(s => /^Acessar/i.test((s.textContent || '').trim()));
     const rpmAcessarRange = rpm2AcessarSpan ? (() => { const r = document.createRange(); r.selectNodeContents(rpm2AcessarSpan.firstChild || rpm2AcessarSpan); return r.getClientRects().length; })() : 99;
     document.querySelector('#view-regioes [onclick*="rpm1"]')?.click();
@@ -2827,7 +2830,7 @@ try {
     window.showView('nexo');
     await new Promise(r => setTimeout(r, 40));
     const nexoInpW = document.getElementById('nexoCentralPromptInput')?.getBoundingClientRect()?.width || 0;
-    const unitsAndNexoOk = rpmAcessarRange === 1 && sk1Title.includes('22º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
+    const unitsAndNexoOk = rmbhClosedDefaultOk && rpmAcessarRange === 1 && sk1Title.includes('22º BPM') && skCiaClosed && skCiaOpened && nexoInpW >= 150;
 
     // Verify ORBE button removed from map, '+' config button replaces gear, Scroll-down button works cleanly & zero bottom control overlap
     window.showView('gps');
@@ -3821,6 +3824,82 @@ try {
     'Landscape layout or Onda 2 E2E failed 844x390: ' + JSON.stringify(landscapeCheck)
   );
 
+  // Auditoria de layout da aba NOMAD (Calendario Anual Dobradinha) em Retrato (390x844) e Paisagem (844x390)
+  const auditNomadLayoutFn = `(async () => {
+    window.showView('nexo');
+    await new Promise(r => setTimeout(r, 80));
+    const backBtn = document.getElementById('azNomadHeaderBackBtn');
+    const backBtnOk = Boolean(backBtn && !backBtn.classList.contains('hidden') && backBtn.getBoundingClientRect().width >= 50);
+    window.AzNexoOrchestrator?.openNomadTab?.('calendario');
+    await new Promise(r => setTimeout(r, 100));
+    const scaleSel = document.getElementById('azNomadCalScale');
+    const defaultDobradinhaOk = Boolean(scaleSel && scaleSel.value === 'dobradinha');
+    const matchDayBtn = document.querySelector('#azNomadCalendarMount [data-az-cal-date="2026-05-10"]');
+    if (matchDayBtn) matchDayBtn.click();
+    await new Promise(r => setTimeout(r, 50));
+    const inspTxt = (document.getElementById('azNomadCalInspector')?.textContent || '');
+    const cassacaoSpellingOk = inspTxt.includes('Risco de Cassação de Folga');
+    const rectsOverlap = (a, b) => !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
+    const ctrlEls = ['azNomadCalYear', 'azNomadCalScale', 'azNomadCalAnchor', 'azNomadCalShiftHour']
+      .map(id => document.getElementById(id)).filter(Boolean);
+    let ctrlOverlaps = 0;
+    for (let i = 0; i < ctrlEls.length; i++) {
+      const ra = ctrlEls[i].getBoundingClientRect();
+      for (let j = i + 1; j < ctrlEls.length; j++) {
+        if (rectsOverlap(ra, ctrlEls[j].getBoundingClientRect())) ctrlOverlaps++;
+      }
+    }
+    const monthCards = Array.from(document.querySelectorAll('#azNomadCalendarMount .az-nomad-cal-month-card'));
+    let monthOverlaps = 0;
+    let dayOverlaps = 0;
+    for (let i = 0; i < monthCards.length; i++) {
+      const ma = monthCards[i].getBoundingClientRect();
+      for (let j = i + 1; j < monthCards.length; j++) {
+        if (rectsOverlap(ma, monthCards[j].getBoundingClientRect())) monthOverlaps++;
+      }
+      const cells = Array.from(monthCards[i].querySelectorAll('.az-nomad-cal-day-cell'));
+      for (let ci = 0; ci < cells.length; ci++) {
+        const ca = cells[ci].getBoundingClientRect();
+        for (let cj = ci + 1; cj < cells.length; cj++) {
+          if (rectsOverlap(ca, cells[cj].getBoundingClientRect())) dayOverlaps++;
+        }
+      }
+    }
+    const overflowX = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+    window.AzNexoOrchestrator?.openNomadTab?.('chat');
+    return { backBtnOk, defaultDobradinhaOk, cassacaoSpellingOk, monthCount: monthCards.length, ctrlOverlaps, monthOverlaps, dayOverlaps, overflowX };
+  })()`;
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const nomadPortraitAudit = await evalJs(auditNomadLayoutFn);
+  assert(
+    nomadPortraitAudit.backBtnOk &&
+    nomadPortraitAudit.defaultDobradinhaOk &&
+    nomadPortraitAudit.cassacaoSpellingOk &&
+    nomadPortraitAudit.monthCount === 12 &&
+    nomadPortraitAudit.ctrlOverlaps === 0 &&
+    nomadPortraitAudit.monthOverlaps === 0 &&
+    nomadPortraitAudit.dayOverlaps === 0 &&
+    nomadPortraitAudit.overflowX === 0,
+    'NOMAD Portrait (390x844) layout audit failed: ' + JSON.stringify(nomadPortraitAudit)
+  );
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+  await new Promise(r => setTimeout(r, 120));
+  const nomadLandscapeAudit = await evalJs(auditNomadLayoutFn);
+  assert(
+    nomadLandscapeAudit.backBtnOk &&
+    nomadLandscapeAudit.defaultDobradinhaOk &&
+    nomadLandscapeAudit.cassacaoSpellingOk &&
+    nomadLandscapeAudit.monthCount === 12 &&
+    nomadLandscapeAudit.ctrlOverlaps === 0 &&
+    nomadLandscapeAudit.monthOverlaps === 0 &&
+    nomadLandscapeAudit.dayOverlaps === 0 &&
+    nomadLandscapeAudit.overflowX === 0,
+    'NOMAD Landscape (844x390) layout audit failed: ' + JSON.stringify(nomadLandscapeAudit)
+  );
+
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
   await new Promise(r => setTimeout(r, 150));
   const mapButtonsAuditLandscape = await auditAllMapButtons('landscape_844x390');
@@ -3947,6 +4026,10 @@ try {
     await new Promise(r => setTimeout(r, 120));
     window.AzAuth?.renderAphEfetivoHealthCards?.();
     const aphHealthCardsOk = Boolean((document.getElementById('aphEfetivoHealthCardList')?.textContent || '').includes('Cb E2E') && (document.getElementById('aphEfetivoHealthCardList')?.textContent || '').includes('AB+'));
+    // Limpa registro sintetico de teste apos validar Cartao de Saude
+    window.AzAuth?.adminDeleteUser?.('8877665');
+    window.AzAuth?.renderAphEfetivoHealthCards?.();
+    const aphHealthCleanedOk = !(document.getElementById('aphEfetivoHealthCardList')?.textContent || '').includes('Cb E2E');
     window.AzAudioRouteGuard?.setMockState?.({ hasHeadphones: false, kind: 'speaker', label: 'Speaker' });
     const badgeMutedTxt = document.getElementById('azHeadphoneRouteBadge')?.textContent?.trim();
     window.AzAudioRouteGuard?.setMockState?.({ hasHeadphones: true, kind: 'bluetooth', label: 'Buds' });
@@ -3954,8 +4037,8 @@ try {
     window.AzAudioRouteGuard?.setMockState?.(null);
     const hpGuardBadgeOk = badgeMutedTxt === 'SEM FONE (MUDO)' && badgeActiveTxt === 'FONE ATIVO';
     const backBtnIds = unifiedBackSubfoldersOk;
-    if (!unifiedBackHiddenOnHome || !nomStopVoiceBtnOk || !radioInitOneOk || !aphHealthCardsOk || !adminPanelOk || !hpGuardBadgeOk) {
-      throw new Error('Etapa 7 E2E checks failed: ' + JSON.stringify({ unifiedBackHiddenOnHome, nomStopVoiceBtnOk, radioInitOneOk, aphHealthCardsOk, adminPanelOk, hpGuardBadgeOk, badgeMutedTxt, badgeActiveTxt }));
+    if (!unifiedBackHiddenOnHome || !nomStopVoiceBtnOk || !radioInitOneOk || !aphHealthCardsOk || !aphHealthCleanedOk || !adminPanelOk || !hpGuardBadgeOk) {
+      throw new Error('Etapa 7 E2E checks failed: ' + JSON.stringify({ unifiedBackHiddenOnHome, nomStopVoiceBtnOk, radioInitOneOk, aphHealthCardsOk, aphHealthCleanedOk, adminPanelOk, hpGuardBadgeOk, badgeMutedTxt, badgeActiveTxt }));
     }
 
     // 3. Padronizacao de Fontes & Inputs Solidos

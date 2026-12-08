@@ -9,7 +9,7 @@
 
   if (global.AzNav && global.AzNav.__initialized) return;
 
-  const CORRIDORS = ["home", "regioes", "gps", "nexo", "atalhos", "saude", "configuracoes"];
+  const CORRIDORS = ["home", "regioes", "gps", "saude", "nexo", "atalhos", "configuracoes"];
   const CORRIDOR_OF_VIEW = {
     home: "home",
     gps: "gps",

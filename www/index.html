@@ -1868,6 +1868,7 @@
                 <!-- Cabecalho unico NOMAD -->
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2.5">
                     <div class="flex items-center gap-2 min-w-0">
+                        <button type="button" id="azNomadHeaderBackBtn" onclick="if (window.azimuteNavigateBack) window.azimuteNavigateBack(); else if (window.showView) window.showView('home');" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-cardHover border border-[#C5A869] text-[#C5A869] text-[11px] font-mono font-extrabold uppercase tracking-wider shrink-0 cursor-pointer">← VOLTAR</button>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <h2 class="text-base sm:text-lg font-mono font-bold text-white uppercase tracking-wide leading-none m-0">NOMAD</h2>
@@ -1925,7 +1926,7 @@
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                             <button type="button" onclick="window.azOpenDeslocamentoModal && window.azOpenDeslocamentoModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-white text-xs font-bold text-left cursor-pointer">Planejador de Viagem &amp; Deslocamento</button>
-                            <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('calendario')" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-xs font-bold text-left cursor-pointer">Escala, Ferias &amp; Jogos em BH</button>
+                            <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('calendario')" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-xs font-bold text-left cursor-pointer">Escala, Férias &amp; Jogos em BH</button>
                         </div>
                     </div>
                 </div>
@@ -1999,7 +2000,7 @@
                     <!-- 3. NIVEL DE LIBERDADE DE INTERACAO -->
                     <div id="azNomadFreedomBox" class="bg-[#0D0D0D] border border-pmmg-border rounded-xl p-3 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold">3. Nivel de Liberdade de Interacao</span>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-gold">3. Nível de Liberdade de Interação</span>
                             <span id="azNomadFreedomBadge" class="text-[10px] font-mono font-bold text-[#C5A869]">Durante o Turno</span>
                         </div>
                         <div id="azNomadFreedomGroup" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -2066,7 +2067,7 @@
         <span>VOLTAR</span>
     </button>
 
-    <!-- MENU GLOBAL INFERIOR RESTAURADO (7 ABAS: INÍCIO • UNIDADES • MAPA • NOMAD • FUNÇÕES • APH • AJUSTES) -->
+    <!-- MENU GLOBAL INFERIOR (7 ABAS: INÍCIO • UNIDADES • MAPAS • APH • NOMAD • FUNÇÕES • AJUSTES) -->
     <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1 py-1.5 shadow-2xl">
         <div id="mobileBottomNavGrid" class="max-w-4xl mx-auto grid grid-cols-7 gap-0.5 text-[9px] sm:text-[10.5px] font-bold items-center" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
             <!-- 1. Início -->
@@ -2079,26 +2080,26 @@
                 <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Unidades</span>
             </button>
-            <!-- 3. Mapa -->
-            <button type="button" onclick="showView('gps')" id="bnav-gps" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapa">
+            <!-- 3. Mapas -->
+            <button type="button" onclick="showView('gps')" id="bnav-gps" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapas">
                 <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Mapa</span>
+                <span class="truncate">Mapas</span>
                 <span id="azBnavMapNotifBadge" class="hidden" aria-hidden="true">0</span>
             </button>
-            <!-- 4. NOMAD (Cérebro Único: IA, Voz, Rotas & Calendário) -->
+            <!-- 4. APH -->
+            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="APH &amp; Saúde M.A.R.C.H.">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                <span class="truncate">APH</span>
+            </button>
+            <!-- 5. NOMAD (Cérebro Único: IA, Voz, Rotas & Calendário) -->
             <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="NOMAD: Inteligência, Voz &amp; Escala">
                 <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">NOMAD</span>
             </button>
-            <!-- 5. Funções -->
+            <!-- 6. Funções -->
             <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções Operacionais, Alvos e Turno">
                 <i data-lucide="grid" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Funções</span>
-            </button>
-            <!-- 6. APH -->
-            <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="APH &amp; Saúde M.A.R.C.H.">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
-                <span class="truncate">APH</span>
             </button>
             <!-- 7. Ajustes -->
             <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Ajustes">

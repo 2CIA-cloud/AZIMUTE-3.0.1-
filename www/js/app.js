@@ -1878,10 +1878,10 @@
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
             { id: 'regioes', label: 'Unidades', icon: 'shield', defaultEnabled: true },
-            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
+            { id: 'gps', label: 'Mapas', icon: 'locate-fixed', defaultEnabled: true },
+            { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
             { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'grid', defaultEnabled: true },
-            { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
             { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
         ];
 
@@ -1894,10 +1894,10 @@
 
         function normalizeFooterButtonsConfig(rawList) {
             const def = getDefaultFooterButtonsConfig();
-            // Migracao unica para as 7 Abas Restauradas (Inicio, Unidades, Mapa, NOMAD, Funcoes, APH, Ajustes)
+            // Migracao unica para as 7 Abas na ordem oficial (Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes)
             try {
-                if (localStorage.getItem('az_footer_corridors_v7') !== '1') {
-                    localStorage.setItem('az_footer_corridors_v7', '1');
+                if (localStorage.getItem('az_footer_corridors_v8') !== '1') {
+                    localStorage.setItem('az_footer_corridors_v8', '1');
                     return def;
                 }
             } catch (_) {}
@@ -3799,6 +3799,12 @@
 
             if (viewId === 'regioes' || viewId === 'rpm1' || viewId === 'rpm2' || viewId === 'rpm3' || viewId === 'especializadas') {
                 window._azLastUnitListView = viewId;
+                if (viewId === 'regioes') {
+                    const rmbhBody = document.getElementById('rmbhUnitsBody');
+                    const rmbhChev = document.getElementById('rmbhChevron');
+                    if (rmbhBody) rmbhBody.classList.add('hidden');
+                    if (rmbhChev) rmbhChev.style.transform = 'rotate(0deg)';
+                }
                 if (viewId === 'rpm1' && typeof window.azSyncRpm1BattalionCards === 'function') {
                     window.azSyncRpm1BattalionCards();
                 }
@@ -3923,7 +3929,7 @@
             const activeCorridor = (window.AzNav && typeof window.AzNav.getCorridorForView === 'function')
                 ? window.AzNav.getCorridorForView(viewId)
                 : (isRegiaoSub ? 'regioes' : (viewId === 'alvos' || viewId === 'rpas' || viewId === 'atalhos' ? 'atalhos' : (viewId === 'nomad' ? 'nexo' : viewId)));
-            ['home', 'regioes', 'gps', 'nexo', 'atalhos', 'saude', 'configuracoes'].forEach(id => {
+            ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
                 const isActive = (id === activeCorridor);
@@ -3991,6 +3997,10 @@
             } else if (viewId === 'atalhos') {
                 if (activeBadge) activeBadge.classList.remove('hidden');
                 if (activeName) activeName.textContent = 'Funções';
+                const alvosBody = document.getElementById('boxAtalhosAlvosBody');
+                const alvosIco = document.getElementById('icoAtalhosAlvos');
+                if (alvosBody) alvosBody.classList.add('hidden');
+                if (alvosIco) alvosIco.style.transform = 'rotate(0deg)';
                 if (typeof window.toggleAtalhosModuleBox === 'function') {
                     window.toggleAtalhosModuleBox('safety', false);
                     window.toggleAtalhosModuleBox('account', false);

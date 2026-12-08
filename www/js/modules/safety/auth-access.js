@@ -1,7 +1,7 @@
 /* ==========================================================================
    AZIMUTE — www/js/modules/safety/auth-access.js
    Autenticacao SHA-256, Cadastro com Cartao de Saude, Autorizacao via MQTT Retained
-   e Painel Admin de Gestao de Efetivo & Metricas de Uso.
+   (QoS 1), Redefinicao de Senha via PIN e Painel Admin de Gestao de Efetivo.
    ========================================================================== */
 (function (global) {
   "use strict";
@@ -23,6 +23,7 @@
   let usageTicker = null;
   let adminFilter = "PENDENTE";
   let listenersBound = false;
+  const syncWaiters = new Map();
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)
@@ -45,6 +46,15 @@
   function formatTelHref(phone) {
     const clean = String(phone || "").replace(/[^\d+]/g, "");
     return clean.length >= 3 ? ("tel:" + clean) : "";
+  }
+
+  function formatTimeShort(ts) {
+    try {
+      const d = new Date(ts || Date.now());
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    } catch (_) {
+      return "--:--";
+    }
   }
 
   function readStorageJson(key, fallback) {
@@ -219,11 +229,15 @@
         phone: "",
         iceContact: "",
         passwordHash: "",
+        recoveryHash: "",
         bloodType: "Não informado",
         allergies: "Nenhuma",
         medicalConditions: "",
+        deviceRole: "colete",
         role: "OPERADOR",
         status: "PENDENTE",
+        reviewedBy: "",
+        reviewedAt: 0,
         accessCount: 0,
         lastAccessAt: 0,
         totalMinutes: 0,
@@ -237,26 +251,108 @@
   }
 
   /* -------------------- MQTT Retained Sync (Users, Auth, Stats) -------------------- */
+  function isSysMqttConnected() {
+    return Boolean(sysMqttClient && typeof sysMqttClient.isConnected === "function" && sysMqttClient.isConnected());
+  }
+
+  function notifySyncWaiters(pol) {
+    const cleanPol = normPoliceNumber(pol);
+    if (!cleanPol) return;
+    const list = syncWaiters.get(cleanPol);
+    if (list && list.length) {
+      syncWaiters.delete(cleanPol);
+      list.forEach(function (fn) {
+        try { fn(); } catch (_) {}
+      });
+    }
+  }
+
+  function subscribeOperatorTopics(pol) {
+    const cleanPol = normPoliceNumber(pol);
+    if (!cleanPol || !isSysMqttConnected()) return;
+    try {
+      if (typeof sysMqttClient.subscribe === "function") {
+        sysMqttClient.subscribe(SYS_TOPIC_USERS + cleanPol, 1);
+        sysMqttClient.subscribe(SYS_TOPIC_AUTH + cleanPol, 1);
+      }
+    } catch (_) {}
+  }
+
+  function waitForOperatorSync(pol, timeoutMs) {
+    const cleanPol = normPoliceNumber(pol);
+    if (!cleanPol) return Promise.resolve(false);
+    if (global.navigator && global.navigator.webdriver) return Promise.resolve(false);
+    if (global.navigator && global.navigator.onLine === false) return Promise.resolve(false);
+
+    ensureSysMqttConnected();
+    const waitMs = Math.max(800, Number(timeoutMs || 3200));
+
+    return new Promise(function (resolve) {
+      let settled = false;
+      let subTimer = null;
+      const done = function (gotMsg) {
+        if (settled) return;
+        settled = true;
+        if (subTimer) clearInterval(subTimer);
+        clearTimeout(timer);
+        const arr = syncWaiters.get(cleanPol);
+        if (arr) {
+          const next = arr.filter(function (f) { return f !== onMsg; });
+          if (next.length) syncWaiters.set(cleanPol, next);
+          else syncWaiters.delete(cleanPol);
+        }
+        resolve(Boolean(gotMsg));
+      };
+      const onMsg = function () {
+        setTimeout(function () { done(true); }, 220);
+      };
+
+      const existing = syncWaiters.get(cleanPol) || [];
+      existing.push(onMsg);
+      syncWaiters.set(cleanPol, existing);
+
+      if (isSysMqttConnected()) {
+        subscribeOperatorTopics(cleanPol);
+      } else {
+        subTimer = setInterval(function () {
+          if (isSysMqttConnected()) {
+            subscribeOperatorTopics(cleanPol);
+            clearInterval(subTimer);
+            subTimer = null;
+          }
+        }, 250);
+      }
+
+      const timer = setTimeout(function () { done(false); }, waitMs);
+    });
+  }
+
   function publishRetained(topic, payloadObjOrEmpty) {
-    if (!sysMqttClient || !sysMqttClient.isConnected()) return false;
+    if (!isSysMqttConnected()) return false;
     const payload = payloadObjOrEmpty === "" ? "" : JSON.stringify(payloadObjOrEmpty);
-    return sysMqttClient.publish(topic, payload, { retain: true });
+    return sysMqttClient.publish(topic, payload, { retain: true, qos: 1 });
   }
 
   function publishUserRecordToMqtt(rec) {
-    if (!rec || !rec.policeNumber) return;
+    if (!rec || !rec.policeNumber) return false;
     const pol = normPoliceNumber(rec.policeNumber);
-    publishRetained(SYS_TOPIC_USERS + pol, {
+    const devRole = String(rec.deviceRole || "").toLowerCase();
+    return publishRetained(SYS_TOPIC_USERS + pol, {
       policeNumber: pol,
       name: rec.name || ("OPERADOR " + pol),
       qra: rec.qra || rec.name || pol,
       phone: rec.phone || "",
       iceContact: rec.iceContact || "",
       passwordHash: rec.passwordHash || "",
+      recoveryHash: rec.recoveryHash || "",
       bloodType: normBlood(rec.bloodType),
       allergies: rec.allergies || "Nenhuma",
       medicalConditions: rec.medicalConditions || "",
+      deviceRole: (devRole === "bolso" || devRole === "pc") ? devRole : "colete",
       role: rec.role || "OPERADOR",
+      status: rec.status || "PENDENTE",
+      reviewedBy: rec.reviewedBy || "",
+      reviewedAt: Number(rec.reviewedAt || 0),
       createdAt: Number(rec.createdAt || Date.now()),
       updatedAt: Number(rec.updatedAt || Date.now())
     });
@@ -264,8 +360,8 @@
 
   function publishAuthStatusToMqtt(pol, status, reviewedBy) {
     const cleanPol = normPoliceNumber(pol);
-    if (!cleanPol) return;
-    publishRetained(SYS_TOPIC_AUTH + cleanPol, {
+    if (!cleanPol) return false;
+    return publishRetained(SYS_TOPIC_AUTH + cleanPol, {
       policeNumber: cleanPol,
       status: status,
       reviewedBy: reviewedBy || "COMANDO",
@@ -274,9 +370,9 @@
   }
 
   function publishUsageStatsToMqtt(rec, isOnline) {
-    if (!rec || !rec.policeNumber) return;
+    if (!rec || !rec.policeNumber) return false;
     const cleanPol = normPoliceNumber(rec.policeNumber);
-    publishRetained(SYS_TOPIC_STATS + cleanPol, {
+    return publishRetained(SYS_TOPIC_STATS + cleanPol, {
       policeNumber: cleanPol,
       accessCount: Number(rec.accessCount || 0),
       lastAccessAt: Number(rec.lastAccessAt || 0),
@@ -287,10 +383,19 @@
     });
   }
 
+  function updatePendingConnectionBanner() {
+    if (!doc) return;
+    const connBadge = doc.getElementById("azAuthPendingConnBadge");
+    if (!connBadge) return;
+    const online = isSysMqttConnected();
+    connBadge.textContent = online ? "CENTRAL ONLINE (EMQX)" : "CONECTANDO A CENTRAL...";
+    connBadge.style.color = online ? "#4ADE80" : "#FBBF24";
+    connBadge.style.borderColor = online ? "#22C55E" : "#F59E0B";
+  }
+
   function handleSysMqttMessage(topic, payloadText) {
     if (!topic) return;
     if (!payloadText) {
-      // Payload vazio em topic retained indica exclusao de registro
       if (topic.indexOf(SYS_TOPIC_USERS) === 0) {
         const pol = normPoliceNumber(topic.slice(SYS_TOPIC_USERS.length));
         if (pol) {
@@ -301,6 +406,7 @@
             renderAdminPanel();
             renderAphEfetivoHealthCards();
           }
+          notifySyncWaiters(pol);
         }
       }
       return;
@@ -316,18 +422,27 @@
     const rec = ensureDefaultRecord(reg, pol);
 
     if (topic.indexOf(SYS_TOPIC_USERS) === 0) {
-      if (Number(data.updatedAt || 0) >= Number(rec.updatedAt || 0) || !rec.name) {
+      if (Number(data.updatedAt || 0) >= Number(rec.updatedAt || 0) || !rec.passwordHash) {
         rec.name = String(data.name || rec.name || ("OPERADOR " + pol)).trim();
         rec.qra = String(data.qra || rec.name || pol).trim();
         rec.phone = String(data.phone || rec.phone || "").trim();
         rec.iceContact = String(data.iceContact || rec.iceContact || "").trim();
         if (data.passwordHash) rec.passwordHash = String(data.passwordHash);
+        if (data.recoveryHash) rec.recoveryHash = String(data.recoveryHash);
         rec.bloodType = normBlood(data.bloodType || rec.bloodType);
         rec.allergies = String(data.allergies || rec.allergies || "Nenhuma").trim();
         rec.medicalConditions = String(data.medicalConditions || rec.medicalConditions || "").trim();
+        if (data.deviceRole === "bolso" || data.deviceRole === "pc" || data.deviceRole === "colete") {
+          rec.deviceRole = data.deviceRole;
+        }
         rec.role = data.role === "ADMIN" ? "ADMIN" : "OPERADOR";
+        if (data.status === "AUTORIZADO" && rec.status !== "BLOQUEADO") {
+          rec.status = "AUTORIZADO";
+        }
+        if (data.reviewedBy) rec.reviewedBy = String(data.reviewedBy);
+        if (data.reviewedAt) rec.reviewedAt = Number(data.reviewedAt);
         rec.createdAt = Number(data.createdAt || rec.createdAt || Date.now());
-        rec.updatedAt = Number(data.updatedAt || Date.now());
+        rec.updatedAt = Math.max(Number(rec.updatedAt || 0), Number(data.updatedAt || Date.now()));
         writeRegistry(reg);
       }
     } else if (topic.indexOf(SYS_TOPIC_AUTH) === 0) {
@@ -341,18 +456,27 @@
         }
         renderAdminPanel();
         renderAphEfetivoHealthCards();
+        notifySyncWaiters(pol);
         return;
       }
       if (nextSt === "AUTORIZADO" || nextSt === "PENDENTE" || nextSt === "BLOQUEADO") {
         rec.status = nextSt;
+        if (data.reviewedBy) rec.reviewedBy = String(data.reviewedBy);
+        rec.reviewedAt = Number(data.updatedAt || Date.now());
         rec.updatedAt = Math.max(Number(rec.updatedAt || 0), Number(data.updatedAt || Date.now()));
         writeRegistry(reg);
+
         const curSess = readSession();
         if (curSess && curSess.policeNumber === pol && curSess.role !== "ADMIN") {
           if (nextSt === "AUTORIZADO") {
             unlockAuthorizedSession(rec, { skipAccessBump: curSess.status === "AUTORIZADO" });
           } else if (nextSt === "BLOQUEADO") {
             forceRevokeCurrentSession("Sua sessao foi encerrada pelo Comando.");
+          }
+        } else if (nextSt === "AUTORIZADO" && doc) {
+          const lPol = doc.getElementById("azAuthLoginPol");
+          if (lPol && normPoliceNumber(lPol.value) === pol) {
+            setAuthFeedback("Acesso autorizado pela Central! Informe sua senha para entrar.", false);
           }
         }
       }
@@ -365,6 +489,7 @@
       writeRegistry(reg);
     }
 
+    notifySyncWaiters(pol);
     renderAdminPanel();
     renderAphEfetivoHealthCards();
     syncOperatorAccountFromAuth(readSession());
@@ -374,14 +499,14 @@
     if (global.navigator && global.navigator.webdriver) return;
     if (global.navigator && global.navigator.onLine === false) return;
     if (!global.AzTransport || typeof global.AzTransport.createMqttClient !== "function") return;
-    if (sysMqttClient && sysMqttClient.isConnected()) return;
+    if (isSysMqttConnected()) return;
 
     if (!sysMqttClient) {
       sysMqttClient = global.AzTransport.createMqttClient({
         clientIdPrefix: "az_sys",
         keepAliveSec: 60,
         pingIntervalMs: 28000,
-        reconnectDelayMs: 5000,
+        reconnectDelayMs: 4000,
         canConnect: function () {
           if (global.navigator && global.navigator.webdriver) return false;
           if (global.navigator && global.navigator.onLine === false) return false;
@@ -390,26 +515,37 @@
         shouldReconnect: function () { return true; },
         getTopics: function () {
           return [
-            { topic: "azimute/sys/users/#", qos: 0 },
-            { topic: "azimute/sys/auth/#", qos: 0 },
+            { topic: "azimute/sys/users/#", qos: 1 },
+            { topic: "azimute/sys/auth/#", qos: 1 },
             { topic: "azimute/sys/stats/#", qos: 0 }
           ];
         },
         onConnack: function () {
+          updatePendingConnectionBanner();
           const sess = readSession();
           if (sess && sess.policeNumber) {
             const reg = readRegistry();
             const rec = reg[sess.policeNumber];
             if (rec) {
               publishUserRecordToMqtt(rec);
+              if (rec.status === "PENDENTE") {
+                publishAuthStatusToMqtt(rec.policeNumber, "PENDENTE", "CADASTRO_INICIAL");
+              }
               publishUsageStatsToMqtt(rec, sess.status === "AUTORIZADO" || sess.role === "ADMIN");
             }
+          }
+          if (doc) {
+            const lPol = normPoliceNumber(doc.getElementById("azAuthLoginPol")?.value || "");
+            const rPol = normPoliceNumber(doc.getElementById("azAuthResetPolInput")?.value || "");
+            if (lPol) subscribeOperatorTopics(lPol);
+            if (rPol && rPol !== lPol) subscribeOperatorTopics(rPol);
           }
         },
         onPublish: handleSysMqttMessage
       });
     }
     sysMqttClient.connect();
+    updatePendingConnectionBanner();
   }
 
   /* -------------------- Sessao, Telemetria & Integracao Cartao de Saude -------------------- */
@@ -522,6 +658,55 @@
     return sessionObj;
   }
 
+  function enhancePendingCardControls(pol) {
+    if (!doc) return;
+    const pendCard = doc.getElementById("azAuthPendingCard");
+    if (!pendCard) return;
+
+    let wrap = doc.getElementById("azAuthPendingLiveBox");
+    if (!wrap) {
+      wrap = doc.createElement("div");
+      wrap.id = "azAuthPendingLiveBox";
+      wrap.style.cssText = "margin-top:10px;display:flex;flex-direction:column;gap:8px;";
+      wrap.innerHTML = [
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:#0D0D0D;border:1px solid #2A2820;">',
+          '<span id="azAuthPendingConnBadge" style="font-size:10px;font-weight:900;font-family:monospace;padding:2px 7px;border-radius:6px;border:1px solid #F59E0B;color:#FBBF24;">CONECTANDO A CENTRAL...</span>',
+          '<span id="azAuthPendingStatusBadge" style="font-size:10px;font-weight:900;font-family:monospace;color:#FBBF24;">STATUS: EM ANALISE</span>',
+        '</div>',
+        '<button type="button" id="azAuthPendingCheckNowBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;letter-spacing:0.04em;cursor:pointer;">VERIFICAR AUTORIZACAO AGORA</button>',
+        '<div id="azAuthPendingLastCheck" style="font-size:10.5px;color:#9CA3AF;text-align:center;">A liberacao ocorre automaticamente assim que o Administrador aprovar.</div>'
+      ].join("");
+      const backBtn = doc.getElementById("azAuthPendingBackBtn");
+      if (backBtn && backBtn.parentNode === pendCard) {
+        pendCard.insertBefore(wrap, backBtn);
+      } else {
+        pendCard.appendChild(wrap);
+      }
+
+      const checkBtn = doc.getElementById("azAuthPendingCheckNowBtn");
+      if (checkBtn) {
+        checkBtn.addEventListener("click", async function () {
+          const activePol = normPoliceNumber(checkBtn.getAttribute("data-pol") || (readSession() && readSession().policeNumber) || "");
+          if (!activePol) return;
+          checkBtn.disabled = true;
+          checkBtn.textContent = "CONSULTANDO CENTRAL...";
+          const res = await checkAuthorizationNow(activePol);
+          checkBtn.disabled = false;
+          checkBtn.textContent = "VERIFICAR AUTORIZACAO AGORA";
+          const lastEl = doc.getElementById("azAuthPendingLastCheck");
+          if (lastEl && !res.unlocked) {
+            lastEl.textContent = "Verificado as " + formatTimeShort(Date.now()) + " - " + (res.message || "Ainda aguardando liberacao do Administrador.");
+            lastEl.style.color = res.status === "BLOQUEADO" ? "#FCA5A5" : "#FBBF24";
+          }
+        });
+      }
+    }
+
+    const checkBtnEl = doc.getElementById("azAuthPendingCheckNowBtn");
+    if (checkBtnEl && pol) checkBtnEl.setAttribute("data-pol", pol);
+    updatePendingConnectionBanner();
+  }
+
   function showPendingScreen(rec, messageOverride) {
     if (!doc) return;
     const pol = rec ? normPoliceNumber(rec.policeNumber) : "";
@@ -548,17 +733,26 @@
     const pendMeta = doc.getElementById("azAuthPendingMeta");
     if (formsWrap) formsWrap.classList.add("hidden");
     if (pendCard) pendCard.classList.remove("hidden");
+    enhancePendingCardControls(pol);
+
+    const stBadge = doc.getElementById("azAuthPendingStatusBadge");
+    if (stBadge) {
+      const blocked = rec && rec.status === "BLOQUEADO";
+      stBadge.textContent = blocked ? "STATUS: BLOQUEADO" : "STATUS: EM ANALISE";
+      stBadge.style.color = blocked ? "#FCA5A5" : "#FBBF24";
+    }
     if (pendMsg) {
       pendMsg.textContent = messageOverride || (
         (rec && rec.status === "BLOQUEADO")
-          ? "Acesso desautorizado pelo Comando."
-          : "Cadastro enviado. Aguardando autorização do Comando."
+          ? "Acesso desautorizado pelo Administrador."
+          : "Solicitacao enviada a Central. Aguardando autorizacao do Administrador."
       );
     }
     if (pendMeta && rec) {
       pendMeta.textContent = (rec.name || "Operador") + " • Nº Polícia " + (rec.policeNumber || pol);
     }
     ensureSysMqttConnected();
+    if (pol) subscribeOperatorTopics(pol);
   }
 
   function forceRevokeCurrentSession(reasonText) {
@@ -626,6 +820,35 @@
   }
 
   /* -------------------- Operacoes Publicas: Cadastro, Login, Admin -------------------- */
+  async function checkAuthorizationNow(policeNumber) {
+    const pol = normPoliceNumber(policeNumber);
+    if (!pol) return { ok: false, unlocked: false, message: "Matricula invalida." };
+
+    const regBefore = readRegistry();
+    const recBefore = regBefore[pol];
+    if (recBefore && recBefore.status === "AUTORIZADO") {
+      unlockAuthorizedSession(recBefore);
+      return { ok: true, unlocked: true, status: "AUTORIZADO" };
+    }
+
+    await waitForOperatorSync(pol, 3200);
+    const regAfter = readRegistry();
+    const recAfter = regAfter[pol];
+    if (!recAfter) {
+      return { ok: false, unlocked: false, status: "NAO_ENCONTRADO", message: "Cadastro nao localizado na Central." };
+    }
+    if (recAfter.status === "AUTORIZADO") {
+      unlockAuthorizedSession(recAfter);
+      return { ok: true, unlocked: true, status: "AUTORIZADO" };
+    }
+    if (recAfter.status === "BLOQUEADO") {
+      return { ok: false, unlocked: false, status: "BLOQUEADO", message: "Acesso bloqueado pelo Administrador." };
+    }
+    publishUserRecordToMqtt(recAfter);
+    publishAuthStatusToMqtt(pol, "PENDENTE", "CADASTRO_INICIAL");
+    return { ok: true, unlocked: false, status: "PENDENTE", message: "Solicitacao na fila. Aguardando liberacao do Administrador." };
+  }
+
   async function submitRegistration(form) {
     const f = form || {};
     const name = String(f.name || "").trim();
@@ -645,7 +868,14 @@
     if (!phone || phone.replace(/\D/g, "").length < 8) return { ok: false, error: "Informe um Telefone valido." };
     if (!pass || pass.length < 4) return { ok: false, error: "Crie uma senha com pelo menos 4 caracteres." };
 
-    const reg = readRegistry();
+    setAuthFeedback("Sincronizando solicitacao com a Central...", false);
+
+    let reg = readRegistry();
+    if (!reg[pol] || reg[pol].status !== "AUTORIZADO") {
+      await waitForOperatorSync(pol, 1800);
+      reg = readRegistry();
+    }
+
     const existing = reg[pol];
     const passwordHash = await hashOperatorPassword(pol, pass);
     const recoveryHash = recoveryPin ? await hashRecoveryCode(pol, recoveryPin) : "";
@@ -672,7 +902,7 @@
 
     ensureSysMqttConnected();
     publishUserRecordToMqtt(rec);
-    publishAuthStatusToMqtt(pol, rec.status, "CADASTRO_INICIAL");
+    publishAuthStatusToMqtt(pol, rec.status, rec.status === "AUTORIZADO" ? (rec.reviewedBy || "COMANDO") : "CADASTRO_INICIAL");
     renderAdminPanel();
     renderAphEfetivoHealthCards();
 
@@ -689,23 +919,40 @@
     const pass = String(password || "");
     if (!pol || !pass) return { ok: false, error: "Preencha Numero de Policia e Senha." };
 
-    const reg = readRegistry();
-    const rec = reg[pol];
-    if (!rec || !rec.passwordHash) {
-      return { ok: false, error: "Operador nao encontrado neste aparelho. Solicite cadastro ou aguarde sincronizacao." };
+    let reg = readRegistry();
+    let rec = reg[pol];
+
+    if (!rec || !rec.passwordHash || rec.status === "PENDENTE") {
+      setAuthFeedback("Sincronizando credenciais com a Central...", false);
+      await waitForOperatorSync(pol, 3200);
+      reg = readRegistry();
+      rec = reg[pol];
     }
+
+    if (!rec || !rec.passwordHash) {
+      return { ok: false, error: "Operador nao encontrado na Central. Verifique o Numero de Policia ou solicite cadastro." };
+    }
+
     const candidateHash = await hashOperatorPassword(pol, pass);
     if (candidateHash !== rec.passwordHash) {
-      return { ok: false, error: "Senha incorreta." };
+      setAuthFeedback("Verificando atualizacao de senha na Central...", false);
+      await waitForOperatorSync(pol, 2200);
+      rec = readRegistry()[pol] || rec;
+      if (candidateHash !== rec.passwordHash) {
+        return { ok: false, error: "Senha incorreta." };
+      }
     }
+
     if (rec.status === "PENDENTE") {
       showPendingScreen(rec);
-      return { ok: false, status: "PENDENTE", error: "Cadastro pendente de autorizacao do Comando." };
+      return { ok: false, status: "PENDENTE", error: "Cadastro pendente de autorizacao do Administrador." };
     }
     if (rec.status === "BLOQUEADO") {
-      showPendingScreen(rec, "Acesso desautorizado pelo Comando.");
-      return { ok: false, status: "BLOQUEADO", error: "Acesso desautorizado pelo Comando." };
+      showPendingScreen(rec, "Acesso desautorizado pelo Administrador.");
+      return { ok: false, status: "BLOQUEADO", error: "Acesso desautorizado pelo Administrador." };
     }
+
+    setAuthFeedback("", false);
     const sess = unlockAuthorizedSession(rec);
     return { ok: true, status: "AUTORIZADO", session: sess, user: rec };
   }
@@ -719,9 +966,15 @@
     if (!code) return { ok: false, error: "Informe o PIN de recuperacao ou 4 ultimos digitos do telefone." };
     if (!newPass || newPass.length < 4) return { ok: false, error: "A nova senha precisa de pelo menos 4 caracteres." };
 
-    const reg = readRegistry();
-    const rec = reg[pol];
-    if (!rec) return { ok: false, error: "Perfil nao encontrado neste aparelho." };
+    let reg = readRegistry();
+    let rec = reg[pol];
+    if (!rec || (!rec.recoveryHash && !rec.phone)) {
+      setAuthFeedback("Buscando perfil na Central...", false);
+      await waitForOperatorSync(pol, 3200);
+      reg = readRegistry();
+      rec = reg[pol];
+    }
+    if (!rec) return { ok: false, error: "Perfil nao encontrado. Verifique o Numero de Policia." };
 
     const candHash = await hashRecoveryCode(pol, code);
     const phoneLast4 = String(rec.phone || "").replace(/\D/g, "").slice(-4);
@@ -730,15 +983,20 @@
     const matchCustom = Boolean(rec.recoveryHash && candHash === rec.recoveryHash);
     const matchPhone = Boolean((phoneLast4 && cleanCodeDigits === phoneLast4) || (iceLast4 && cleanCodeDigits === iceLast4));
     if (!matchCustom && !matchPhone) {
-      return { ok: false, error: "PIN ou verificacao de telefone nao confere." };
+      return { ok: false, error: "PIN de recuperacao ou verificacao de telefone nao confere." };
     }
+
     rec.passwordHash = await hashOperatorPassword(pol, newPass);
     rec.updatedAt = Date.now();
     reg[pol] = rec;
     writeRegistry(reg);
+
     ensureSysMqttConnected();
     publishUserRecordToMqtt(rec);
-    return { ok: true, policeNumber: pol };
+    if (rec.status === "AUTORIZADO") {
+      publishAuthStatusToMqtt(pol, "AUTORIZADO", rec.reviewedBy || "COMANDO");
+    }
+    return { ok: true, policeNumber: pol, status: rec.status };
   }
 
   function findOperatorByPoliceNumber(queryStr) {
@@ -810,11 +1068,15 @@
     const reg = readRegistry();
     const rec = reg[pol];
     if (!rec) return false;
+    const adminId = (readSession() && (readSession().qra || readSession().policeNumber)) || "COMANDO";
     rec.status = "AUTORIZADO";
+    rec.reviewedBy = adminId;
+    rec.reviewedAt = Date.now();
     rec.updatedAt = Date.now();
     writeRegistry(reg);
     ensureSysMqttConnected();
-    publishAuthStatusToMqtt(pol, "AUTORIZADO", (readSession() && readSession().policeNumber) || "COMANDO");
+    publishUserRecordToMqtt(rec);
+    publishAuthStatusToMqtt(pol, "AUTORIZADO", adminId);
     renderAdminPanel();
     renderAphEfetivoHealthCards();
     return true;
@@ -826,12 +1088,16 @@
     const reg = readRegistry();
     const rec = reg[pol];
     if (!rec) return false;
+    const adminId = (readSession() && (readSession().qra || readSession().policeNumber)) || "COMANDO";
     rec.status = "BLOQUEADO";
+    rec.reviewedBy = adminId;
+    rec.reviewedAt = Date.now();
     rec.online = false;
     rec.updatedAt = Date.now();
     writeRegistry(reg);
     ensureSysMqttConnected();
-    publishAuthStatusToMqtt(pol, "BLOQUEADO", (readSession() && readSession().policeNumber) || "COMANDO");
+    publishUserRecordToMqtt(rec);
+    publishAuthStatusToMqtt(pol, "BLOQUEADO", adminId);
     publishUsageStatsToMqtt(rec, false);
     const curSess = readSession();
     if (curSess && curSess.policeNumber === pol && curSess.role !== "ADMIN") {
@@ -839,6 +1105,23 @@
     }
     renderAdminPanel();
     renderAphEfetivoHealthCards();
+    return true;
+  }
+
+  async function adminResetUserPin(policeNumber, newPin) {
+    if (!isAdmin()) return false;
+    const pol = normPoliceNumber(policeNumber);
+    const cleanPin = String(newPin || "").trim();
+    if (!pol || cleanPin.length < 4) return false;
+    const reg = readRegistry();
+    const rec = reg[pol];
+    if (!rec) return false;
+    rec.recoveryHash = await hashRecoveryCode(pol, cleanPin);
+    rec.updatedAt = Date.now();
+    writeRegistry(reg);
+    ensureSysMqttConnected();
+    publishUserRecordToMqtt(rec);
+    renderAdminPanel();
     return true;
   }
 
@@ -1012,6 +1295,7 @@
             '<span>Acessos: <strong style="color:#FFF;">' + count + '</strong></span>',
             '<span>Ultimo: <strong style="color:#FFF;">' + formatLastAccess(u.lastAccessAt) + '</strong></span>',
             '<span>Uso: <strong style="color:#C5A869;">' + mins + ' min</strong></span>',
+            (u.reviewedBy ? '<span>Lib.: <strong style="color:#9CA3AF;">' + escapeHtml(u.reviewedBy) + '</strong></span>' : ''),
           '</div>',
           '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
             (st !== "AUTORIZADO"
@@ -1019,6 +1303,9 @@
               : ''),
             (st !== "BLOQUEADO" && u.role !== "ADMIN"
               ? '<button type="button" data-admin-act="block" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;flex:1;min-width:110px;border-radius:8px;background:#2A1215;border:1px solid #EF4444;color:#FCA5A5;font-size:10.5px;font-weight:900;cursor:pointer;">DESAUTORIZAR</button>'
+              : ''),
+            (u.role !== "ADMIN"
+              ? '<button type="button" data-admin-act="reset_pin" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;">REDEFINIR PIN</button>'
               : ''),
             (u.role !== "ADMIN"
               ? '<button type="button" data-admin-act="delete" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 12px;border-radius:8px;background:#161616;border:1px solid #4B5563;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">EXCLUIR</button>'
@@ -1029,12 +1316,21 @@
     }).join("");
 
     listEl.querySelectorAll("[data-admin-act]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", async function () {
         const act = btn.getAttribute("data-admin-act");
         const pol = btn.getAttribute("data-pol");
         if (act === "auth") adminAuthorizeUser(pol);
         else if (act === "block") adminBlockUser(pol);
         else if (act === "delete") adminDeleteUser(pol);
+        else if (act === "reset_pin" && typeof global.prompt === "function") {
+          const novoPin = global.prompt("Informe o novo PIN de recuperacao (4 a 6 digitos) para Nº Policia " + pol + ":");
+          if (novoPin && String(novoPin).trim().length >= 4) {
+            const ok = await adminResetUserPin(pol, novoPin);
+            if (ok && typeof global.alert === "function") {
+              global.alert("PIN redefinido e sincronizado para o operador " + pol + ".");
+            }
+          }
+        }
       });
     });
   }
@@ -1086,10 +1382,19 @@
     const loginBtn = doc.getElementById("azAuthLoginBtn");
     if (loginBtn) {
       loginBtn.addEventListener("click", async function () {
+        if (loginBtn.disabled) return;
         const pol = doc.getElementById("azAuthLoginPol")?.value || "";
         const pass = doc.getElementById("azAuthLoginPass")?.value || "";
-        const res = await loginOperator(pol, pass);
-        if (!res.ok) setAuthFeedback(res.error || "Falha ao entrar.", true);
+        const origLabel = loginBtn.textContent;
+        loginBtn.disabled = true;
+        loginBtn.textContent = "SINCRONIZANDO...";
+        try {
+          const res = await loginOperator(pol, pass);
+          if (!res.ok) setAuthFeedback(res.error || "Falha ao entrar.", true);
+        } finally {
+          loginBtn.disabled = false;
+          loginBtn.textContent = origLabel;
+        }
       });
     }
 
@@ -1105,19 +1410,28 @@
     const regBtn = doc.getElementById("azAuthRegBtn");
     if (regBtn) {
       regBtn.addEventListener("click", async function () {
-        const res = await submitRegistration({
-          name: doc.getElementById("azAuthRegName")?.value || "",
-          policeNumber: doc.getElementById("azAuthRegPol")?.value || "",
-          phone: doc.getElementById("azAuthRegPhone")?.value || "",
-          iceContact: doc.getElementById("azAuthRegIce")?.value || "",
-          password: doc.getElementById("azAuthRegPass")?.value || "",
-          bloodType: doc.getElementById("azAuthRegBlood")?.value || "Não informado",
-          allergies: doc.getElementById("azAuthRegAllergies")?.value || "",
-          medicalConditions: doc.getElementById("azAuthRegMedCond")?.value || "",
-          deviceRole: doc.getElementById("azAuthRegDeviceRole")?.value || "colete",
-          recoveryPin: doc.getElementById("azAuthRegRecoveryPin")?.value || ""
-        });
-        if (!res.ok) setAuthFeedback(res.error || "Erro ao enviar cadastro.", true);
+        if (regBtn.disabled) return;
+        const origLabel = regBtn.textContent;
+        regBtn.disabled = true;
+        regBtn.textContent = "ENVIANDO...";
+        try {
+          const res = await submitRegistration({
+            name: doc.getElementById("azAuthRegName")?.value || "",
+            policeNumber: doc.getElementById("azAuthRegPol")?.value || "",
+            phone: doc.getElementById("azAuthRegPhone")?.value || "",
+            iceContact: doc.getElementById("azAuthRegIce")?.value || "",
+            password: doc.getElementById("azAuthRegPass")?.value || "",
+            bloodType: doc.getElementById("azAuthRegBlood")?.value || "Não informado",
+            allergies: doc.getElementById("azAuthRegAllergies")?.value || "",
+            medicalConditions: doc.getElementById("azAuthRegMedCond")?.value || "",
+            deviceRole: doc.getElementById("azAuthRegDeviceRole")?.value || "colete",
+            recoveryPin: doc.getElementById("azAuthRegRecoveryPin")?.value || ""
+          });
+          if (!res.ok) setAuthFeedback(res.error || "Erro ao enviar cadastro.", true);
+        } finally {
+          regBtn.disabled = false;
+          regBtn.textContent = origLabel;
+        }
       });
     }
 
@@ -1140,20 +1454,29 @@
     }
     if (resetConfirm) {
       resetConfirm.addEventListener("click", async function () {
-        const pol = doc.getElementById("azAuthResetPolInput")?.value || "";
-        const verifyCode = doc.getElementById("azAuthResetVerifyInput")?.value || "";
-        const newPassword = doc.getElementById("azAuthResetNewPassInput")?.value || "";
-        const res = await resetPasswordWithPin({ policeNumber: pol, verifyCode: verifyCode, newPassword: newPassword });
-        if (!res.ok) {
-          setAuthFeedback(res.error || "Falha ao redefinir senha.", true);
-          return;
+        if (resetConfirm.disabled) return;
+        const origLabel = resetConfirm.textContent;
+        resetConfirm.disabled = true;
+        resetConfirm.textContent = "SALVANDO...";
+        try {
+          const pol = doc.getElementById("azAuthResetPolInput")?.value || "";
+          const verifyCode = doc.getElementById("azAuthResetVerifyInput")?.value || "";
+          const newPassword = doc.getElementById("azAuthResetNewPassInput")?.value || "";
+          const res = await resetPasswordWithPin({ policeNumber: pol, verifyCode: verifyCode, newPassword: newPassword });
+          if (!res.ok) {
+            setAuthFeedback(res.error || "Falha ao redefinir senha.", true);
+            return;
+          }
+          if (resetBox) resetBox.classList.add("hidden");
+          const lPol = doc.getElementById("azAuthLoginPol");
+          const lPass = doc.getElementById("azAuthLoginPass");
+          if (lPol) lPol.value = res.policeNumber;
+          if (lPass) lPass.value = "";
+          setAuthFeedback("Senha redefinida com sucesso. Seu acesso permanece ativo — entre com a nova senha.", false);
+        } finally {
+          resetConfirm.disabled = false;
+          resetConfirm.textContent = origLabel;
         }
-        if (resetBox) resetBox.classList.add("hidden");
-        const lPol = doc.getElementById("azAuthLoginPol");
-        const lPass = doc.getElementById("azAuthLoginPass");
-        if (lPol) lPol.value = res.policeNumber;
-        if (lPass) lPass.value = "";
-        setAuthFeedback("Senha redefinida com sucesso. Entre com a nova senha.", false);
       });
     }
 
@@ -1172,12 +1495,15 @@
     const pendBack = doc.getElementById("azAuthPendingBackBtn");
     if (pendBack) {
       pendBack.addEventListener("click", function () {
+        const cur = readSession();
+        const savedPol = cur && cur.policeNumber ? cur.policeNumber : "";
         writeSession(null);
         switchAuthTab("login");
+        const lPol = doc.getElementById("azAuthLoginPol");
+        if (lPol && savedPol) lPol.value = savedPol;
       });
     }
 
-    // Restaura sessao existente no boot respeitando reautenticacao periodica
     const curSess = readSession();
     if (curSess) {
       const reg = readRegistry();
@@ -1198,6 +1524,7 @@
     if (doc && typeof doc.addEventListener === "function") {
       doc.addEventListener("visibilitychange", function () {
         if (doc.hidden) return;
+        ensureSysMqttConnected();
         const s = readSession();
         if (s && isReauthExpired(s)) triggerPeriodicReauthLock(s);
       });
@@ -1205,6 +1532,7 @@
 
     ensureSysMqttConnected();
     if (typeof global.addEventListener === "function") {
+      global.addEventListener("online", ensureSysMqttConnected);
       global.addEventListener("beforeunload", function () {
         const s = readSession();
         if (s && s.policeNumber) {
@@ -1215,6 +1543,57 @@
     }
   }
 
+  function isSyntheticE2eRecord(rec) {
+    if (!rec || typeof rec !== "object") return false;
+    const pol = normPoliceNumber(rec.policeNumber || rec.pol || "");
+    const name = String(rec.name || rec.qra || rec.indicativo || "").trim().toLowerCase();
+    const phoneDigits = String(rec.phone || "").replace(/\D/g, "");
+    const iceDigits = String(rec.iceContact || "").replace(/\D/g, "");
+    return (
+      pol === "8877665" ||
+      name === "cb e2e" ||
+      phoneDigits.endsWith("998887777") ||
+      iceDigits.endsWith("977776666")
+    );
+  }
+
+  function purgeSyntheticTestUsers() {
+    let purgedCount = 0;
+    try {
+      const reg = readRegistry();
+      let changed = false;
+      Object.keys(reg).forEach(function (k) {
+        if (k === "8877665" || isSyntheticE2eRecord(reg[k])) {
+          delete reg[k];
+          changed = true;
+          purgedCount++;
+        }
+      });
+      if (changed) writeRegistry(reg);
+      const sess = readSession();
+      if (sess && isSyntheticE2eRecord(sess)) {
+        writeSession(null);
+        purgedCount++;
+      }
+      if (global.localStorage) {
+        const matesRaw = global.localStorage.getItem("az_guarnicao_mates_v1");
+        if (matesRaw) {
+          const mates = JSON.parse(matesRaw);
+          if (Array.isArray(mates)) {
+            const cleanMates = mates.filter(function (m) { return !isSyntheticE2eRecord(m); });
+            if (cleanMates.length !== mates.length) {
+              global.localStorage.setItem("az_guarnicao_mates_v1", JSON.stringify(cleanMates));
+              purgedCount += (mates.length - cleanMates.length);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return purgedCount;
+  }
+
+  purgeSyntheticTestUsers();
+
   if (doc) {
     if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", bindAuthGateUi);
     else bindAuthGateUi();
@@ -1222,6 +1601,7 @@
 
   global.AzAuth = {
     __initialized: true,
+    purgeSyntheticTestUsers: purgeSyntheticTestUsers,
     DEFAULT_MASTER_PIN_SHA256: DEFAULT_MASTER_PIN_SHA256,
     normPoliceNumber: normPoliceNumber,
     hashOperatorPassword: hashOperatorPassword,
@@ -1230,6 +1610,7 @@
     loginOperator: loginOperator,
     loginMasterAdmin: loginMasterAdmin,
     resetPasswordWithPin: resetPasswordWithPin,
+    checkAuthorizationNow: checkAuthorizationNow,
     findOperatorByPoliceNumber: findOperatorByPoliceNumber,
     getReauthIntervalHours: getReauthIntervalHours,
     setReauthIntervalHours: setReauthIntervalHours,
@@ -1238,6 +1619,7 @@
     closeLogoutConfirm: closeLogoutConfirm,
     adminAuthorizeUser: adminAuthorizeUser,
     adminBlockUser: adminBlockUser,
+    adminResetUserPin: adminResetUserPin,
     adminDeleteUser: adminDeleteUser,
     forceRevokeCurrentSession: forceRevokeCurrentSession,
     logout: function () { forceRevokeCurrentSession("Sessao encerrada pelo operador."); },
