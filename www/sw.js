@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.68';
+const CACHE_NAME = 'azimute-app-shell-v7.70';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 const MAP_CACHE_MAX = 6000;
@@ -33,6 +33,8 @@ const ASSETS = [
   './data/views/34bpm-view.html',
   './data/views/5bpm-view.html',
   './data/views/1bpm-view.html',
+  './data/views/16bpm-view.html',
+  './data/views/16bpm-view.html',
   './data/views/41bpm-view.html',
   './data/views/49bpm-view.html',
   './data/views/configuracoes-view.html',

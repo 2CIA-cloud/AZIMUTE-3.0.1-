@@ -72,6 +72,8 @@
             '34bpm': './data/views/34bpm-view.html',
             '5bpm': './data/views/5bpm-view.html',
             '1bpm': './data/views/1bpm-view.html',
+  '16bpm': './data/views/16bpm-view.html',
+  '16bpm': './data/views/16bpm-view.html',
             '41bpm': './data/views/41bpm-view.html',
             '49bpm': './data/views/49bpm-view.html',
             configuracoes: './data/views/configuracoes-view.html'
@@ -93,7 +95,7 @@
                             window.azimuteLoadViewModule(v).catch(() => {});
                         });
                     }
-                } else if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId)) {
+                } else if (['18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].includes(viewId)) {
                     const unitNum = viewId.replace('bpm', '');
                     if (document.getElementById(`notepad${unitNum}`) && typeof window.azLoadUnitNotepad === 'function') {
                         window.azLoadUnitNotepad(unitNum);
@@ -202,7 +204,7 @@
             if (window._azSearchViewsWarmed) return Promise.resolve();
             window._azSearchViewsWarmed = true;
             return Promise.all(
-                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].map(v =>
+                ['estadios', 'atalhos', 'regioes', 'rpm1', 'rpm2', 'especializadas', '18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].map(v =>
                     window.azimuteLoadViewModule(v).catch(() => {})
                 )
             );
@@ -3731,7 +3733,7 @@
                     searchContainer.style.setProperty('display', 'none', 'important');
                 }
             }
-            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'alvos', 'saude', 'skeleton', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'gps', 'configuracoes'];
+            const views = ['home', 'nexo', 'regioes', 'rpm1', 'rpm2', 'rpm3', 'especializadas', 'estadios', 'rpas', 'atalhos', 'alvos', 'saude', 'skeleton', '18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm', 'gps', 'configuracoes'];
             views.forEach(v => {
                 const el = document.getElementById(`view-${v}`);
                 if (el) {
@@ -3866,7 +3868,7 @@
                         if (window.AzNotificationHub && typeof window.AzNotificationHub.syncUiStatus === 'function') window.AzNotificationHub.syncUiStatus();
                     }
                     if (window.azimuteCurrentViewId !== viewId) return;
-                    if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId) && typeof window.switchBattalionTab === 'function') window.switchBattalionTab(viewId.replace('bpm', ''), 'cias');
+                    if (['18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].includes(viewId) && typeof window.switchBattalionTab === 'function') window.switchBattalionTab(viewId.replace('bpm', ''), 'cias');
                     else if (viewId === '18bpm' && typeof switch18Tab === 'function') switch18Tab('cias');
                     else if (viewId === '34bpm' && typeof switch34Tab === 'function') switch34Tab('cias');
                     else if (viewId === '5bpm' && typeof switch5Tab === 'function') switch5Tab('cias');
@@ -3923,7 +3925,7 @@
                 }, 30);
             }
 
-            const isRegiaoSub = ['regioes', 'estadios', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].includes(viewId);
+            const isRegiaoSub = ['regioes', 'estadios', 'rpm1', 'rpm2', 'rpm3', '18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm', 'skeleton', 'especializadas'].includes(viewId);
 
             // Atualiza as 7 Abas Restauradas no Menu Inferior
             const activeCorridor = (window.AzNav && typeof window.AzNav.getCorridorForView === 'function')
@@ -4064,7 +4066,7 @@
                     : 'flex items-center rounded-xl bg-pmmg-dark border border-pmmg-border overflow-hidden transition-all';
             }
             if (subRpm1) {
-                subRpm1.className = ['rpm1', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId)
+                subRpm1.className = ['rpm1', '16bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId)
                     ? 'flex-1 px-2.5 py-2 text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 truncate'
                     : 'flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate';
             }

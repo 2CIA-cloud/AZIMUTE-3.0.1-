@@ -6,29 +6,211 @@
   "validUntil": "2027-12-31T23:59:59Z",
   "source": "offline-shard-rmbh",
   "hospitals": [
-    { "id": "joao23", "nome": "Hospital João XXIII", "lat": -19.9242, "lon": -43.9317 },
-    { "id": "hmc", "nome": "Hosp. Municipal de Contagem (HMC)", "lat": -19.9322, "lon": -44.0758 },
-    { "id": "risoleta", "nome": "Hosp. Risoleta Tolentino Neves", "lat": -19.8195, "lon": -43.9535 },
-    { "id": "odilon", "nome": "Hosp. Municipal Odilon Behrens", "lat": -19.9048, "lon": -43.9482 },
-    { "id": "jk", "nome": "Hosp. Júlia Kubitschek", "lat": -19.9897, "lon": -44.0114 },
-    { "id": "betim", "nome": "Hosp. Regional de Betim", "lat": -19.9567, "lon": -44.1925 },
-    { "id": "upa-pampulha", "nome": "UPA Pampulha / Santa Terezinha", "lat": -19.8586, "lon": -43.9648 }
+    {
+      "id": "joao23",
+      "nome": "Hospital João XXIII",
+      "lat": -19.9242,
+      "lon": -43.9317
+    },
+    {
+      "id": "hmc",
+      "nome": "Hosp. Municipal de Contagem (HMC)",
+      "lat": -19.9322,
+      "lon": -44.0758
+    },
+    {
+      "id": "risoleta",
+      "nome": "Hosp. Risoleta Tolentino Neves",
+      "lat": -19.8195,
+      "lon": -43.9535
+    },
+    {
+      "id": "odilon",
+      "nome": "Hosp. Municipal Odilon Behrens",
+      "lat": -19.9048,
+      "lon": -43.9482
+    },
+    {
+      "id": "jk",
+      "nome": "Hosp. Júlia Kubitschek",
+      "lat": -19.9897,
+      "lon": -44.0114
+    },
+    {
+      "id": "betim",
+      "nome": "Hosp. Regional de Betim",
+      "lat": -19.9567,
+      "lon": -44.1925
+    },
+    {
+      "id": "upa-pampulha",
+      "nome": "UPA Pampulha / Santa Terezinha",
+      "lat": -19.8586,
+      "lon": -43.9648
+    },
+    {
+      "id": "hpm-bh",
+      "nome": "Hospital da Polícia Militar (HPM)",
+      "lat": -19.9219,
+      "lon": -43.9248
+    },
+    {
+      "id": "upa-leste",
+      "nome": "UPA Leste (Vera Cruz)",
+      "lat": -19.9189,
+      "lon": -43.8975
+    },
+    {
+      "id": "upa-nordeste",
+      "nome": "UPA Nordeste (São Paulo)",
+      "lat": -19.8732,
+      "lon": -43.9235
+    }
   ],
   "units": [
-    { "id": "18bpm", "nome": "18º BPM • Sede / 133ª e 283ª Cia", "lat": -19.9162, "lon": -44.0809, "tipo": "unidade" },
-    { "id": "131cia", "nome": "131ª Cia PM (18º BPM - Ressaca)", "lat": -19.8885, "lon": -44.0405, "tipo": "unidade" },
-    { "id": "38cia", "nome": "38ª Cia PM Especial (Nova Contagem)", "lat": -19.8350, "lon": -44.1480, "tipo": "unidade" },
-    { "id": "39cia", "nome": "39ª Cia PM (Kennedy / Ceasa)", "lat": -19.8690, "lon": -44.0430, "tipo": "unidade" },
-    { "id": "ger", "nome": "Batalhão GER (2ª RPM - Contagem)", "lat": -19.8895, "lon": -44.0390, "tipo": "unidade" },
-    { "id": "39bpm", "nome": "39º BPM (Industrial / Eldorado)", "lat": -19.9540, "lon": -44.0320, "tipo": "unidade" },
-    { "id": "34bpm", "nome": "34º BPM (Av. Américo Vespúcio, 2391 - Caiçara)", "lat": -19.9032, "lon": -43.9636, "tipo": "unidade" },
-    { "id": "rotam", "nome": "Batalhão ROTAM (Centro - BH)", "lat": -19.9142, "lon": -43.9378, "tipo": "unidade" },
-    { "id": "mineirao-sede", "nome": "Estádio Mineirão (Pampulha)", "endereco": "Av. Antônio Abrahão Caram, 1001 - São José", "lat": -19.8658, "lon": -43.9711, "tipo": "estadio" },
-    { "id": "mineirao-norte", "nome": "Esplanada Norte Mineirão (Abrahão Caram)", "endereco": "Av. Antônio Abrahão Caram - Portões E/F e G1 Norte", "lat": -19.8622, "lon": -43.9708, "tipo": "estadio" },
-    { "id": "mineirao-sul", "nome": "Esplanada Sul Mineirão (Carlos Luz / Rei Pelé)", "endereco": "Av. Carlos Luz / Rei Pelé - Portões B/C/D e G1 Sul", "lat": -19.8696, "lon": -43.9713, "tipo": "estadio" },
-    { "id": "mineirinho-visitante", "nome": "Portão 03 Mineirinho (Visitante Chaffir Ferreira)", "endereco": "Av. Chaffir Ferreira - Acesso Torcida Visitante -> Portão A", "lat": -19.8642, "lon": -43.9746, "tipo": "estadio" },
-    { "id": "mineirao-oeste", "nome": "Hall Principal / Cel. Oscar Paschoal (Mineirão)", "endereco": "Av. Cel. Oscar Paschoal - Hall VIP e Acesso Oeste", "lat": -19.8668, "lon": -43.9748, "tipo": "estadio" },
-    { "id": "arena-mrv", "nome": "Arena MRV (Camargos - BH)", "endereco": "Via Expressa, 3100 - Camargos", "lat": -19.9301, "lon": -44.0176, "tipo": "estadio" },
-    { "id": "independencia", "nome": "Arena Independência (Horto - BH)", "endereco": "Rua Pitangui, 3230 - Horto", "lat": -19.9085, "lon": -43.9178, "tipo": "estadio" }
+    {
+      "id": "18bpm",
+      "nome": "18º BPM • Sede / 133ª e 283ª Cia",
+      "lat": -19.9162,
+      "lon": -44.0809,
+      "tipo": "unidade"
+    },
+    {
+      "id": "131cia",
+      "nome": "131ª Cia PM (18º BPM - Ressaca)",
+      "lat": -19.8885,
+      "lon": -44.0405,
+      "tipo": "unidade"
+    },
+    {
+      "id": "38cia",
+      "nome": "38ª Cia PM Especial (Nova Contagem)",
+      "lat": -19.835,
+      "lon": -44.148,
+      "tipo": "unidade"
+    },
+    {
+      "id": "39cia",
+      "nome": "39ª Cia PM (Kennedy / Ceasa)",
+      "lat": -19.869,
+      "lon": -44.043,
+      "tipo": "unidade"
+    },
+    {
+      "id": "ger",
+      "nome": "Batalhão GER (2ª RPM - Contagem)",
+      "lat": -19.8895,
+      "lon": -44.039,
+      "tipo": "unidade"
+    },
+    {
+      "id": "39bpm",
+      "nome": "39º BPM (Industrial / Eldorado)",
+      "lat": -19.954,
+      "lon": -44.032,
+      "tipo": "unidade"
+    },
+    {
+      "id": "34bpm",
+      "nome": "34º BPM (Av. Américo Vespúcio, 2391 - Caiçara)",
+      "lat": -19.9032,
+      "lon": -43.9636,
+      "tipo": "unidade"
+    },
+    {
+      "id": "rotam",
+      "nome": "Batalhão ROTAM (Centro - BH)",
+      "lat": -19.9142,
+      "lon": -43.9378,
+      "tipo": "unidade"
+    },
+    {
+      "id": "mineirao-sede",
+      "nome": "Estádio Mineirão (Pampulha)",
+      "endereco": "Av. Antônio Abrahão Caram, 1001 - São José",
+      "lat": -19.8658,
+      "lon": -43.9711,
+      "tipo": "estadio"
+    },
+    {
+      "id": "mineirao-norte",
+      "nome": "Esplanada Norte Mineirão (Abrahão Caram)",
+      "endereco": "Av. Antônio Abrahão Caram - Portões E/F e G1 Norte",
+      "lat": -19.8622,
+      "lon": -43.9708,
+      "tipo": "estadio"
+    },
+    {
+      "id": "mineirao-sul",
+      "nome": "Esplanada Sul Mineirão (Carlos Luz / Rei Pelé)",
+      "endereco": "Av. Carlos Luz / Rei Pelé - Portões B/C/D e G1 Sul",
+      "lat": -19.8696,
+      "lon": -43.9713,
+      "tipo": "estadio"
+    },
+    {
+      "id": "mineirinho-visitante",
+      "nome": "Portão 03 Mineirinho (Visitante Chaffir Ferreira)",
+      "endereco": "Av. Chaffir Ferreira - Acesso Torcida Visitante -> Portão A",
+      "lat": -19.8642,
+      "lon": -43.9746,
+      "tipo": "estadio"
+    },
+    {
+      "id": "mineirao-oeste",
+      "nome": "Hall Principal / Cel. Oscar Paschoal (Mineirão)",
+      "endereco": "Av. Cel. Oscar Paschoal - Hall VIP e Acesso Oeste",
+      "lat": -19.8668,
+      "lon": -43.9748,
+      "tipo": "estadio"
+    },
+    {
+      "id": "arena-mrv",
+      "nome": "Arena MRV (Camargos - BH)",
+      "endereco": "Via Expressa, 3100 - Camargos",
+      "lat": -19.9301,
+      "lon": -44.0176,
+      "tipo": "estadio"
+    },
+    {
+      "id": "independencia",
+      "nome": "Arena Independência (Horto - BH)",
+      "endereco": "Rua Pitangui, 3230 - Horto",
+      "lat": -19.9085,
+      "lon": -43.9178,
+      "tipo": "estadio"
+    },
+    {
+      "id": "16bpm",
+      "nome": "16º BPM • Sede / 19ª Cia TM / 20ª Cia",
+      "endereco": "Rua Tenente Vitorino, 71 - Santa Tereza",
+      "lat": -19.9154,
+      "lon": -43.9168,
+      "tipo": "unidade"
+    },
+    {
+      "id": "22cia-16bpm",
+      "nome": "22ª Cia PM (16º BPM - São Paulo)",
+      "endereco": "Rua Maria Pietra Machado, 125 - São Paulo",
+      "lat": -19.8749,
+      "lon": -43.9241,
+      "tipo": "unidade"
+    },
+    {
+      "id": "23cia-16bpm",
+      "nome": "23ª Cia PM (16º BPM - Santa Inês)",
+      "endereco": "Rua Conceição do Pará, 487 - Santa Inês",
+      "lat": -19.9038,
+      "lon": -43.9022,
+      "tipo": "unidade"
+    },
+    {
+      "id": "24cia-16bpm",
+      "nome": "24ª Cia PM (16º BPM - São Gabriel)",
+      "endereco": "Rua Valter Ianni, 80 - São Gabriel",
+      "lat": -19.8608,
+      "lon": -43.9245,
+      "tipo": "unidade"
+    }
   ]
 }

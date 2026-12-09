@@ -25,6 +25,8 @@
     "34bpm": "regioes",
     "5bpm": "regioes",
     "1bpm": "regioes",
+  "16bpm": "regioes",
+  "16bpm": "regioes",
     "41bpm": "regioes",
     "49bpm": "regioes",
     nexo: "nexo",
@@ -38,7 +40,7 @@
 
   const SUBFOLDER_VIEWS = new Set([
     "estadios", "rpm1", "rpm2", "rpm3", "especializadas", "skeleton",
-    "18bpm", "34bpm", "5bpm", "1bpm", "41bpm", "49bpm", "rpas", "alvos"
+    "18bpm", "34bpm", "5bpm", "1bpm", "16bpm", "41bpm", "49bpm", "rpas", "alvos"
   ]);
 
   const modalRegistry = new Map();

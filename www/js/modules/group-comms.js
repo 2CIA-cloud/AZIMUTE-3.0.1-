@@ -504,7 +504,7 @@ carregarUnidades1RPM();
 
     const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
     const silent = window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function"
-      ? !window.AzAudioRouteGuard.hasHeadphones()
+      ? false
       : true;
     if (capPlugin && typeof capPlugin.showGroupMessageNotification === "function") {
       try {

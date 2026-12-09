@@ -370,7 +370,7 @@
                     longPressFired = false;
                     return;
                 }
-                if (typeof window.showView === 'function') window.showView('gps');
+                if (typeof window.openGpsTelemetryModal === 'function') window.openGpsTelemetryModal();
             });
         }
         if (document.readyState === 'loading') {
@@ -389,13 +389,13 @@
                 ind.textContent = 'GPS';
                 if (level === 'green') {
                     ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/70 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
-                    ind.title = 'GPS Bom • Toque: Mapa | Segure: Conectividade';
+                    ind.title = 'GPS Bom • Toque: Telemetria GPS | Segure: Conectividade';
                 } else if (level === 'yellow') {
                     ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#FACC15] border-[#C5A869] shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
-                    ind.title = 'GPS Moderado • Toque: Mapa | Segure: Conectividade';
+                    ind.title = 'GPS Moderado • Toque: Telemetria GPS | Segure: Conectividade';
                 } else {
                     ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#1C0C0C] text-[#F87171] border-red-500/80 animate-pulse shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
-                    ind.title = 'GPS Sem Sinal / Offline • Toque: Mapa | Segure: Conectividade';
+                    ind.title = 'GPS Sem Sinal / Offline • Toque: Telemetria GPS | Segure: Conectividade';
                 }
             }
             if (gBadge && gDot && gTxt) {
@@ -2081,7 +2081,7 @@
 
         function openBattalionPlaceholder(name, region, address) {
             const targetNorm = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(targetNorm)) {
+            if (['18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].includes(targetNorm)) {
                 if (typeof window.showView === 'function') window.showView(targetNorm);
                 return;
             }
@@ -3377,7 +3377,7 @@
         const originalOpenPlaceholder = window.openBattalionPlaceholder;
         window.openBattalionPlaceholder = async function(unitName, city, address) {
             const directNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (['18bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(directNorm)) {
+            if (['18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].includes(directNorm)) {
                 if (typeof window.showView === 'function') window.showView(directNorm);
                 return;
             }
@@ -3544,3 +3544,11 @@
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
+window.switch16Tab=function(t){document.querySelectorAll('.sub16-content').forEach(e=>e.classList.add('hidden'));document.querySelectorAll('.nav-16-tab').forEach(b=>b.className='nav-16-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border');const s=document.getElementById('sub16-'+t),a=document.getElementById('tab-16-'+t);if(s)s.classList.remove('hidden');if(a)a.className='nav-16-tab px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold';};
+window.toggle16CiaAccordion=function(id){const b=document.getElementById('ciaBody-16-'+id);if(b)b.classList.toggle('hidden');};
+window.filter16BpmContent=function(q){const s=String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');document.querySelectorAll('#view-16bpm [data-cia-card]').forEach(c=>{const ok=!s||c.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(s);c.classList.toggle('hidden',!ok);if(ok&&s){const b=c.querySelector('.az-cia-acc-body');if(b)b.classList.remove('hidden');}});};
+window.save16NotepadContent=function(){const t=document.getElementById('notepad16');if(t)localStorage.setItem('pmmg_16bpm_notepad',t.value);};
+window.clear16NotepadContent=function(){const t=document.getElementById('notepad16');if(t){t.value='';localStorage.removeItem('pmmg_16bpm_notepad');}};
+function azInfoModal(){let m=document.getElementById('azQuickTelemetryQthModal');if(!m){m=document.createElement('div');m.id='azQuickTelemetryQthModal';m.className='hidden fixed inset-0 z-[100090] bg-black/80 flex items-center justify-center p-3';m.innerHTML='<div class="bg-[#121212] border-2 border-[#C5A869] rounded-2xl max-w-md w-full p-4 space-y-3 text-white font-mono"><div class="flex justify-between items-center border-b border-[#C5A869]/40 pb-2"><h3 id="azQuickModalTitle" class="text-sm font-extrabold text-[#C5A869]"></h3><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\')" class="w-9 h-9 rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-bold">X</button></div><div id="azQuickModalBody" class="space-y-2 text-xs"></div></div>';document.body.appendChild(m);}return m;}
+window.openGpsTelemetryModal=function(){const m=azInfoModal(),p=(window.AzRuntime&&window.AzRuntime.telemetry&&window.AzRuntime.telemetry.gps)||window.lastKnownPosition||{};const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.lng??p.longitude);const cs=Number.isFinite(lat)&&Number.isFinite(lon)?lat.toFixed(6)+', '+lon.toFixed(6):'Aguardando GPS...';document.getElementById('azQuickModalTitle').textContent='TELEMETRIA GPS';document.getElementById('azQuickModalBody').innerHTML='<div class="grid grid-cols-2 gap-2"><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">PRECISÃO</span><strong class="text-[#4ADE80]">'+(p.accuracy!=null?Math.round(p.accuracy)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">VELOCIDADE</span><strong>'+(p.speed!=null?(p.speed*3.6).toFixed(1)+' km/h':'0 km/h')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">ALTITUDE</span><strong>'+(p.altitude!=null?Math.round(p.altitude)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">RUMO</span><strong class="text-[#C5A869]">'+(p.heading!=null?Math.round(p.heading)+'°':'--')+'</strong></div></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">COORDENADAS</span><strong>'+cs+'</strong></div><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'gps\')" class="w-full py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">ABRIR MAPA</button>';m.classList.remove('hidden');};
+window.openCurrentQthDetailsModal=function(){const m=azInfoModal();const q=(document.getElementById('statusBarQth')&&document.getElementById('statusBarQth').textContent||'').trim();const r=(document.getElementById('statusBarRedeText')&&document.getElementById('statusBarRedeText').textContent||'').trim();const n=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let rpm='1ª RPM',bpm=r||'16º BPM',cia='Consultar Cia',dep='DEPLAN / CEFLAN da área';if(['santa tereza','floresta','sagrada familia','horto','lagoinha','concordia','cachoeirinha','renascenca'].some(b=>n.includes(b))){bpm='16º BPM';cia='20ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao paulo','santa cruz','ipiranga','goiania','uniao','palmares','ouro minas'].some(b=>n.includes(b))){bpm='16º BPM';cia='22ª Cia PM';dep='DEPLAN 2 (R. Conselheiro Rocha, 321)';}else if(['santa ines','cidade nova','boa vista','sao geraldo','nova vista','vera cruz','mariano de abreu'].some(b=>n.includes(b))){bpm='16º BPM';cia='23ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao gabriel','nazare','jardim vitoria','ribeiro de abreu','paulo vi','capitao eduardo','belmonte'].some(b=>n.includes(b))){bpm='16º BPM';cia='24ª Cia PM';dep='DEPLAN 2 (R. Conselheiro Rocha, 321)';}document.getElementById('azQuickModalTitle').textContent='DADOS DO QTH ATUAL';document.getElementById('azQuickModalBody').innerHTML='<div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/50 space-y-1"><div>RPM: <strong class="text-[#C5A869]">'+rpm+'</strong></div><div>BPM: <strong>'+bpm+'</strong></div><div>CIA: <strong class="text-[#4ADE80]">'+cia+'</strong></div><div>QTH: <strong>'+(q||'--')+'</strong></div><div>DEPLAN: <strong class="text-[#C5A869]">'+dep+'</strong></div></div><div class="flex gap-2"><button type="button" onclick="window.copyCurrentQth&&window.copyCurrentQth()" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">COPIAR QTH</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'16bpm\')" class="flex-1 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-bold">16º BPM</button></div>';m.classList.remove('hidden');};

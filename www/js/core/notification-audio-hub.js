@@ -126,28 +126,21 @@
   }
 
   function syncRouteUiBadges() {
-    if (typeof document === "undefined") return;
-    const active = Boolean(routeState.hasHeadphones);
-    const labelText = active ? "FONE ATIVO" : "SEM FONE (MUDO)";
-    const titleText = active
-      ? ("Fone detectado (" + routeState.label + "): alerta sonoro e audio automatico liberados.")
-      : "Nenhum fone detectado: alertas externos visuais e PTT em sigilo (mudo). Conecte um fone para liberar som automatico.";
-
-    ["azHeadphoneRouteBadge", "azWaHeadphoneRouteBadge", "azCfgHeadphoneStatusBadge"].forEach(function (id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.textContent = labelText;
-      el.title = titleText;
-      el.classList.toggle("is-headphones-on", active);
-      el.classList.toggle("is-headphones-off", !active);
-    });
-  }
+  if (typeof document === "undefined") return;
+  const active = Boolean(routeState.hasHeadphones);
+  const svg = active ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  const tip = active ? "Fone ativo" : "Sem fone: PTT e áudio liberados no alto-falante.";
+  ["azHeadphoneRouteBadge", "azWaHeadphoneRouteBadge", "azCfgHeadphoneStatusBadge"].forEach(id => {
+    const el = document.getElementById(id); if (!el) return;
+    el.innerHTML = svg; el.title = tip;
+    el.classList.toggle("is-headphones-on", active);
+    el.classList.toggle("is-headphones-off", !active);
+  });
+}
 
   const AudioRouteGuard = {
     hasHeadphones: function () { return Boolean(routeState.hasHeadphones); },
-    canPlayGroupAudio: function (isManualUserTap) {
-      return Boolean(isManualUserTap || routeState.hasHeadphones);
-    },
+    canPlayGroupAudio: function () { return true; },
     getRouteInfo: function () { return Object.assign({}, routeState); },
     classifyMediaDevices: classifyMediaDevices,
     refresh: refreshAudioRoute,
@@ -221,7 +214,7 @@
   }
 
   function playGroupChimeWithHeadphoneGuard() {
-    if (!AudioRouteGuard.hasHeadphones()) return false;
+    
     const now = Date.now();
     if (now - lastChimeAt < 1200) return false;
     lastChimeAt = now;
@@ -273,7 +266,7 @@
       bodyText = "Nova atividade no grupo";
     }
 
-    const silent = !AudioRouteGuard.hasHeadphones();
+    const silent = false;
     const isHidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
     const modalOpen = Boolean(typeof ev.modalVisible === "boolean" ? ev.modalVisible : false);
 
