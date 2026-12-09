@@ -115,9 +115,9 @@
       return { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 };
     }
     if (gpsProfile === "eco") {
-      return { enableHighAccuracy: false, maximumAge: 8000, timeout: 15000 };
+      return { enableHighAccuracy: false, maximumAge: 0, timeout: 15000 };
     }
-    return { enableHighAccuracy: true, maximumAge: 1500, timeout: 10000 };
+    return { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
   }
 
   function setGpsProfile(nextProfile) {
@@ -345,7 +345,7 @@
         emit("gps:error", err);
         if (typeof onErr === "function") onErr(err);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 1500 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   }
 
@@ -401,7 +401,7 @@
 
     const tLen = Math.hypot(tE, tN);
     const bLen = Math.hypot(bE, bN);
-    const sign = tUp >= 0 ? 1 : -1;
+    const sign = (bUp > 0.35 && tUp < -0.35) ? -1 : 1;
     const w = (bUp > 0 && tUp > 0)
       ? 1
       : Math.max(0, Math.min(1, (Math.abs(tUp) - 0.55) / 0.30));
@@ -454,7 +454,7 @@
       screenHeading = normalizeDeg(e.webkitCompassHeading + screenAngle);
     } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
       isAbs = Boolean(fromAbsoluteEvent || e.absolute === true);
-      if (!isAbs && hasAbsoluteCompass) {
+      if (!isAbs) {
         return;
       }
       if (isAbs) {

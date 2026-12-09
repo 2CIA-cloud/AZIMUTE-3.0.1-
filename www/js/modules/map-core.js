@@ -609,7 +609,7 @@ function initAzimuteGeo() {
   let gpsPulseEl2 = null;
   let destMarker = null;
   let pinMarkers = [];
-  let followGps = true;
+  let followGps = safeGetLs("az_geo_follow_gps", "1") !== "0";
   let preferHeadingUp = safeGetLs("az_geo_heading_up", "1") !== "0";
   let headingUpMode = preferHeadingUp;
   let hasCompassReading = false;
@@ -2661,6 +2661,7 @@ function initAzimuteGeo() {
     }
     updateDirectionalIcons(true);
   }
+  setFollowState(followGps);
   setHeadingUpState(headingUpMode, false);
 
   function clearCityHighlight() {
@@ -3099,7 +3100,7 @@ function initAzimuteGeo() {
     setHeadingLockState(false);
     try { requestCompassPermissionIfNeeded(); } catch (_) {}
     setFollowState(true);
-    setHeadingUpState(true);
+    setHeadingUpState(preferHeadingUp);
     refreshStabilizedHeading(true);
     updateRouteSources();
 
@@ -3464,7 +3465,7 @@ function initAzimuteGeo() {
       userTouchPauseUntil = 0;
       preferHeadingUp = !preferHeadingUp;
       try { localStorage.setItem("az_geo_heading_up", preferHeadingUp ? "1" : "0"); } catch (_) {}
-      setHeadingUpState(preferHeadingUp, !preferHeadingUp ? false : undefined);
+      setHeadingUpState(preferHeadingUp, !preferHeadingUp ? true : undefined);
       if (headingUpMode) refreshStabilizedHeading(true);
     });
   }

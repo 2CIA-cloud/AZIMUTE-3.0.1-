@@ -388,7 +388,7 @@
                 '<button type="button" id="azWebViewerAuxBtn" style="min-height:40px;padding:6px 14px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Abrir em Janela Auxiliar</button>',
               '</div>',
             '</div>',
-            '<iframe id="azWebViewerFrame" sandbox="allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads" sandbox="allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-downloads" title="Conteudo Externo AZIMUTE" style="width:100%;height:100%;border:0;background:#0D0D0D;display:block;" referrerpolicy="no-referrer-when-downgrade" allow="geolocation; camera; clipboard-read; clipboard-write"></iframe>',
+            '<iframe id="azWebViewerFrame" title="Conteudo Externo AZIMUTE" style="width:100%;height:100%;border:0;background:#0D0D0D;display:block;" referrerpolicy="no-referrer-when-downgrade" allow="geolocation; camera; clipboard-read; clipboard-write"></iframe>',
             '<button type="button" id="azWebViewerCornerExpandBottomBtn" aria-label="Expandir ou recolher visor" aria-pressed="false" style="position:absolute;right:8px;bottom:8px;z-index:5;min-height:44px;min-width:44px;border-radius:9px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.75);">',
               '<svg id="azWebViewerCornerExpandBottomSvg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + buildExpandSvgMarkup(false) + '</svg>',
             '</button>',
@@ -406,7 +406,9 @@
         const cur = activeUrl;
         openExternally(cur, { useCustomTab: true });
       });
-      doc.getElementById("azWebViewerAuxBtn").addEventListener("click", function () { const b = doc.getElementById("azWebViewerBlockedBanner"); if (b) b.style.display = "none"; if (currentStage < 3) { currentStage = 3; applyViewerGeometry(); } });
+      doc.getElementById("azWebViewerAuxBtn").addEventListener("click", function () {
+        const cur = activeUrl;
+        openExternally(cur, { useCustomTab: true });
       });
       doc.getElementById("azWebViewerRetryFrameBtn").addEventListener("click", function () {
         const ban = doc.getElementById("azWebViewerBlockedBanner");

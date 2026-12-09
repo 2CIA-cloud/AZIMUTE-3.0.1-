@@ -26,7 +26,7 @@
     const minSpeedKmh = Number.isFinite(Number(cfg.minSpeedKmh)) ? Number(cfg.minSpeedKmh) : 1.2;
     const minSpeedMps = minSpeedKmh / 3.6;
     const highAccGateM = Number.isFinite(Number(cfg.highAccGateM)) ? Number(cfg.highAccGateM) : 20.0;
-    const maxAcceptableAccM = Number.isFinite(Number(cfg.maxAcceptableAccM)) ? Number(cfg.maxAcceptableAccM) : 180.0;
+    const maxAcceptableAccM = Number.isFinite(Number(cfg.maxAcceptableAccM)) ? Number(cfg.maxAcceptableAccM) : 55.0;
 
     let anchor = null;
     let provisionalAnchor = false;
