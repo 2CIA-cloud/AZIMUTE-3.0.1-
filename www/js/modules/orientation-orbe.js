@@ -141,7 +141,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
                                 ? data.compensatedDeg
                                 : (typeof data.rawDeg === 'number' ? ((data.rawDeg + screenOffset + 360) % 360) : NaN));
                         if (typeof headingVal !== 'number' || isNaN(headingVal)) return;
-                        updateCompassUiWithValidHeading(headingVal);
+                        updateCompassUiWithValidHeading(getAzimuteFinalHeadingOr(headingVal));
                     });
                 }
                 if (!window.AzRuntime.compass.start()) {
@@ -169,6 +169,24 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
                 }
             }, 2500);
         }
+
+        // Rumo final (sensor + 180 nativo + offset CAL) vindo do map-core; fallback = leitura crua
+        function getAzimuteFinalHeadingOr(fallbackDeg) {
+            try {
+                if (typeof window.AzimuteGetFinalHeading === 'function') {
+                    const v = window.AzimuteGetFinalHeading();
+                    if (typeof v === 'number' && isFinite(v)) return v;
+                }
+            } catch (_) {}
+            return fallbackDeg;
+        }
+
+        // Pulso do ORBE: le o mesmo rumo final compensado, atualiza o dial e dispara o sonar do map-core
+        window.azOrbePulse = function() {
+            const h = getAzimuteFinalHeadingOr(null);
+            if (h !== null) updateCompassUiWithValidHeading(h);
+            if (typeof window.AzimuteOrbePulse === 'function') window.AzimuteOrbePulse();
+        };
 
         window.azSetCompassEnabled = function(enabled) {
             const on = Boolean(enabled);

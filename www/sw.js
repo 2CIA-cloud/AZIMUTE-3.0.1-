@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.76';
+const CACHE_NAME = 'azimute-app-shell-v7.77';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 const MAP_CACHE_MAX = 6000;

@@ -730,6 +730,19 @@ function initAzimuteGeo() {
     return isLandscapeMode() ? calOffsetLandscape : calOffsetPortrait;
   }
 
+  // native_rotation_vector chega 180 graus defasado: compensa ANTES do offset CAL (portrait/landscape)
+  let nativeHeadingCompDeg = 0;
+  function setCompassSourceComp(source) {
+    nativeHeadingCompDeg = source === "native_rotation_vector" ? 180 : 0;
+  }
+  function getCompensatedSensorHeading() {
+    return normalizeAngle(rawCompassHeading + nativeHeadingCompDeg);
+  }
+  function getFinalHeading() {
+    return normalizeAngle(getCompensatedSensorHeading() + getActiveCalibrationOffset());
+  }
+  window.AzimuteGetFinalHeading = getFinalHeading;
+
   function setActiveCalibrationOffset(val) {
     let clean = ((val + 180) % 360 + 360) % 360 - 180;
     if (isLandscapeMode()) {
@@ -768,7 +781,7 @@ function initAzimuteGeo() {
       calScreenBadge.textContent = landscape ? "Modo: Horizontal (GRID)" : "Modo: Vertical (Em pé)";
     }
     if (calRawDegEl) {
-      calRawDegEl.textContent = `${String(Math.round(rawCompassHeading)).padStart(3, "0")}°`;
+      calRawDegEl.textContent = `${String(Math.round(getCompensatedSensorHeading())).padStart(3, "0")}°`;
     }
     if (calOffsetDegEl) {
       calOffsetDegEl.textContent = `${off >= 0 ? "+" : ""}${off}°`;
@@ -827,7 +840,7 @@ function initAzimuteGeo() {
   if (calAlignFrontBtn) {
     calAlignFrontBtn.classList.add("subtle");
     calAlignFrontBtn.addEventListener("click", () => {
-      const baseSensor = normalizeAngle(rawCompassHeading);
+      const baseSensor = getCompensatedSensorHeading();
       const diffToCurrentMap = Math.round(shortestAngleDiff(baseSensor, getMapBearing()));
       setActiveCalibrationOffset(diffToCurrentMap);
       notifyCalibratorSaved();
@@ -917,7 +930,7 @@ function initAzimuteGeo() {
   }
 
   function getTargetHeading(preferCompassOnFoot) {
-    const compassVal = normalizeAngle(rawCompassHeading + getActiveCalibrationOffset());
+    const compassVal = getFinalHeading();
     const compassReliable = hasCompassReading && hasAbsoluteCompass;
     if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && compassReliable && lastSpeed < 2.2) {
       return compassVal;
@@ -2397,7 +2410,7 @@ function initAzimuteGeo() {
   function triggerOrbeSonarAnimation() {
     if (document.hidden) return;
     orbePingWaveRadius = 8;
-    if (orbePingAnimId) cancelAnimationFrame(orbePingAnimId);
+    if (orbePingAnimId) { cancelAnimationFrame(orbePingAnimId); orbePingAnimId = null; }
     function step() {
       if (document.hidden) {
         orbePingWaveRadius = 0;
@@ -2405,7 +2418,7 @@ function initAzimuteGeo() {
         return;
       }
       orbePingWaveRadius += 3.2;
-      drawOrbeVectorAndRing();
+      try { drawOrbeVectorAndRing(); } catch (_) { orbePingWaveRadius = 0; orbePingAnimId = null; return; }
       if (orbePingWaveRadius < 110) {
         orbePingAnimId = requestAnimationFrame(step);
       } else {
@@ -2416,6 +2429,8 @@ function initAzimuteGeo() {
     }
     orbePingAnimId = requestAnimationFrame(step);
   }
+
+  window.AzimuteOrbePulse = triggerOrbeSonarAnimation;
 
   function runExactOrbeRecenter(moveCameraToCursor) {
     const recBtn = document.getElementById("azOrbeRecenterBtn");
@@ -2439,6 +2454,7 @@ function initAzimuteGeo() {
         ? window.AzRuntime.compass.getLastHeading()
         : null;
       if (rtCompass && typeof rtCompass.rawDeg === "number" && Number.isFinite(rtCompass.rawDeg)) {
+        setCompassSourceComp(rtCompass.source);
         rawCompassHeading = normalizeAngle(rtCompass.rawDeg);
         hasAbsoluteCompass = Boolean(rtCompass.isAbsolute);
         hasCompassReading = true;
@@ -4674,6 +4690,7 @@ function initAzimuteGeo() {
     if (window.AzRuntime && window.AzRuntime.compass) {
       compassUnsub = window.AzRuntime.compass.subscribe((data) => {
         if (!data || data.isAbsolute !== true) return;
+        setCompassSourceComp(data.source);
         const headingVal = typeof data.headingDeg === "number"
           ? data.headingDeg
           : (typeof data.compensatedDeg === "number"
