@@ -140,7 +140,7 @@
 
   const AudioRouteGuard = {
     hasHeadphones: function () { return Boolean(routeState.hasHeadphones); },
-    canPlayGroupAudio: function () { return true; },
+    canPlayGroupAudio: function (userInitiated) { return Boolean(userInitiated) || Boolean(routeState.hasHeadphones); },
     getRouteInfo: function () { return Object.assign({}, routeState); },
     classifyMediaDevices: classifyMediaDevices,
     refresh: refreshAudioRoute,
@@ -266,7 +266,7 @@
       bodyText = "Nova atividade no grupo";
     }
 
-    const silent = false;
+    const silent = !Boolean(routeState.hasHeadphones);
     const isHidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
     const modalOpen = Boolean(typeof ev.modalVisible === "boolean" ? ev.modalVisible : false);
 

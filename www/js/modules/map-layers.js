@@ -7610,6 +7610,7 @@
       localStorage.setItem("az_tac_my_qra", cleanQra);
       localStorage.setItem("az_tac_room", cleanRoom);
       localStorage.setItem("az_tac_room_passhash", passHash);
+      try { sessionStorage.setItem("az_tac_room_pass_session", cleanPass); } catch (_) {}
     } catch (_) {}
     ["azMyQraInput", "azWaQraInput", "azCommsQraInput"].forEach(function (id) {
       const el = document.getElementById(id); if (el) el.value = cleanQra;
@@ -8314,6 +8315,29 @@
         ts: Date.now(),
         markers: prev ? prev.markers : []
       };
+      const mateCol = tac.teammates[pkt.uid].colorId;
+      if (mateCol && mateCol !== "vermelho" && tac.myColorId && tac.myColorId !== "vermelho" && mateCol === tac.myColorId) {
+        const myJ = Number(tac.roomJoinedAt || 0);
+        const mateJ = Number(tac.teammates[pkt.uid].joinedAt || 0);
+        const shouldYield = (myJ > mateJ) || (myJ === mateJ && String(tac.myId || "") > String(pkt.uid || ""));
+        if (shouldYield) {
+          const taken = new Set(Object.values(tac.teammates).map((m) => m && m.colorId).filter(Boolean));
+          const paletteOrder = ["azul", "ouro", "verde", "laranja", "ciano", "roxo", "lima", "branco"];
+          const freeCid = paletteOrder.find((cid) => !taken.has(cid)) || "ouro";
+          if (freeCid !== tac.myColorId) {
+            tac.myColorId = freeCid;
+            try { localStorage.setItem("az_tac_my_color", freeCid); } catch (_) {}
+            const nextHex = typeof getColorHex === "function" ? getColorHex(freeCid) : "#EAB308";
+            try { localStorage.setItem("az_geo_arrow_color", nextHex); } catch (_) {}
+            if (typeof window.azimuteApplyMyArrowColor === "function") window.azimuteApplyMyArrowColor(nextHex);
+            if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
+            if (tac.myPos && typeof broadcastPacket === "function") {
+              broadcastPacket({ kind: "pos", lat: tac.myPos.lat, lng: tac.myPos.lng, colorId: tac.myColorId, batteryPct: tac.myBatteryPct, status: typeof getEffectiveMyStatus === "function" ? getEffectiveMyStatus() : "EM PATRULHA" });
+            }
+            if (typeof showToast === "function") showToast("Cor ja em uso na sala — sua cor foi ajustada automaticamente.", 3800);
+          }
+        }
+      }
       if (window.AzOperatorAccount) {
         const opPayload = {
           uid: pkt.uid,

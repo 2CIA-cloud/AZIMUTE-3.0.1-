@@ -401,7 +401,7 @@
 
     const tLen = Math.hypot(tE, tN);
     const bLen = Math.hypot(bE, bN);
-    const sign = (bUp > 0.35 && tUp < -0.35) ? -1 : 1;
+    const sign = tUp >= 0 ? 1 : -1;
     const w = (bUp > 0 && tUp > 0)
       ? 1
       : Math.max(0, Math.min(1, (Math.abs(tUp) - 0.55) / 0.30));
