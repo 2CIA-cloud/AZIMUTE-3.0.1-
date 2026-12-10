@@ -798,6 +798,106 @@
     }
   }
 
+  function operatorInviteTopic(rawId) {
+    const clean = String(rawId || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!clean) return "";
+    const h = (global.AzCrypto && typeof global.AzCrypto.sha256HexSync === "function")
+      ? global.AzCrypto.sha256HexSync("az_inv_v1|" + clean).slice(0, 24)
+      : clean;
+    return "azimute/inv/" + h;
+  }
+
+  function getMyInviteTopics() {
+    const ids = new Set();
+    const acc = getAccount();
+    if (acc && acc.policeNumber) ids.add(acc.policeNumber);
+    if (acc && acc.indicativo) ids.add(acc.indicativo);
+    const authU = (global.AzAuth && typeof global.AzAuth.getCurrentUser === "function") ? global.AzAuth.getCurrentUser() : null;
+    if (authU && authU.policeNumber) ids.add(authU.policeNumber);
+    if (authU && authU.qra) ids.add(authU.qra);
+    if (authU && authU.name) ids.add(authU.name);
+    try { const q = localStorage.getItem("az_tac_my_qra"); if (q) ids.add(q); } catch (_) {}
+    const topics = [];
+    ids.forEach((v) => { const t = operatorInviteTopic(v); if (t && !topics.includes(t)) topics.push(t); });
+    return topics;
+  }
+
+  const seenInviteKeys = new Set();
+  const pendingInvitePublishes = [];
+
+  function handleIncomingRoomInvite(inv) {
+    if (!inv || inv.kind !== "az_room_invite_v1" || !inv.roomCode) return;
+    const room = String(inv.roomCode).trim().toUpperCase();
+    const fromQra = String(inv.fromQra || "OPERADOR").trim().toUpperCase();
+    const pass = String(inv.password || "").trim();
+    const dedupKey = room + "|" + fromQra + "|" + Math.floor(Number(inv.ts || Date.now()) / 15000);
+    if (seenInviteKeys.has(dedupKey)) return;
+    seenInviteKeys.add(dedupKey);
+    const curRoom = String((global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) || "").trim().toUpperCase();
+    if (curRoom === room) return;
+    if (global.AzNotificationHub && typeof global.AzNotificationHub.notifyIncomingRoomEvent === "function") {
+      try { global.AzNotificationHub.notifyIncomingRoomEvent({ kind: "invite", qra: fromQra, room: room, text: "Convite de " + fromQra + " para a Sala " + room, modalVisible: false }); } catch (_) {}
+    }
+    if (typeof global.showToast === "function") global.showToast("Convite recebido de " + fromQra + " para a Sala " + room + "!", 5000);
+    if (typeof document === "undefined" || !document.body) return;
+    const oldCard = document.getElementById("azIncomingRoomInviteCard");
+    if (oldCard) oldCard.remove();
+    const card = document.createElement("div");
+    card.id = "azIncomingRoomInviteCard";
+    card.style.cssText = "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;width:min(92vw,410px);background:#121212;border:1.5px solid #C5A869;border-radius:12px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.85);color:#F2F0EA;font-family:inherit;";
+    card.innerHTML =
+      '<div style="font-size:10px;font-weight:900;letter-spacing:0.6px;color:#C5A869;margin-bottom:4px;">CONVITE DE SALA TATICA</div>' +
+      '<div style="font-size:12.5px;font-weight:700;margin-bottom:10px;"><strong>' + escapeHtml(fromQra) + '</strong> convidou voce para a Sala <strong>' + escapeHtml(room) + '</strong>.</div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+        '<button type="button" id="azInvDeclineBtn" style="min-height:38px;padding:0 12px;border-radius:8px;background:#1E1E1E;border:1px solid #3A362C;color:#9CA3AF;font-size:11px;font-weight:800;cursor:pointer;">IGNORAR</button>' +
+        '<button type="button" id="azInvAcceptBtn" style="min-height:38px;padding:0 14px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#050505;font-size:11px;font-weight:900;cursor:pointer;">ENTRAR NA SALA</button>' +
+      '</div>';
+    document.body.appendChild(card);
+    card.querySelector("#azInvDeclineBtn")?.addEventListener("click", () => card.remove());
+    card.querySelector("#azInvAcceptBtn")?.addEventListener("click", () => {
+      card.remove();
+      const authU = (global.AzAuth && typeof global.AzAuth.getCurrentUser === "function") ? global.AzAuth.getCurrentUser() : null;
+      const myQra = String((global.AzTac && global.AzTac.tac && global.AzTac.tac.myQra) || (authU && (authU.qra || authU.name)) || getAccount().indicativo || "OPERADOR").trim().toUpperCase();
+      if (global.AzTac && typeof global.AzTac.verifyAndJoinRoom === "function") {
+        global.AzTac.verifyAndJoinRoom({ qra: myQra, room: room, password: pass });
+      }
+    });
+  }
+
+  function publishRoomInvite(targetIdentifier, meta) {
+    const m = meta || {};
+    const room = String(m.roomCode || (global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) || "").trim().toUpperCase();
+    if (!room) return false;
+    const fromQra = String(m.fromQra || (global.AzTac && global.AzTac.tac && global.AzTac.tac.myQra) || getAccount().indicativo || "OPERADOR").trim().toUpperCase();
+    const pass = String(m.password || "").trim();
+    const rawTarget = String(targetIdentifier || "").trim();
+    const topics = new Set();
+    const tDirect = operatorInviteTopic(rawTarget);
+    if (tDirect) topics.add(tDirect);
+    if (rawTarget && global.AzAuth && typeof global.AzAuth.findOperatorByPoliceNumber === "function") {
+      (global.AzAuth.findOperatorByPoliceNumber(rawTarget) || []).forEach((u) => {
+        if (u && u.policeNumber) topics.add(operatorInviteTopic(u.policeNumber));
+        if (u && u.qra) topics.add(operatorInviteTopic(u.qra));
+        if (u && u.name) topics.add(operatorInviteTopic(u.name));
+      });
+    }
+    readRecurrentRoster().forEach((op) => {
+      if (!op) return;
+      if (normFold(op.policeNumber) === normFold(rawTarget) || normFold(op.indicativo) === normFold(rawTarget)) {
+        if (op.policeNumber) topics.add(operatorInviteTopic(op.policeNumber));
+        if (op.indicativo) topics.add(operatorInviteTopic(op.indicativo));
+      }
+    });
+    const payload = JSON.stringify({ kind: "az_room_invite_v1", roomCode: room, password: pass, fromQra: fromQra, ts: Date.now() });
+    topics.forEach((topic) => {
+      if (!topic) return;
+      if (syncMqttClient && syncMqttClient.isConnected()) syncMqttClient.publish(topic, payload);
+      else pendingInvitePublishes.push({ topic: topic, payload: payload });
+    });
+    connectMqttAccountSync();
+    return topics.size > 0;
+  }
+
   function accountSyncTopic(accountId) {
     const h = (global.AzCrypto && typeof global.AzCrypto.sha256HexSync === "function")
       ? global.AzCrypto.sha256HexSync("az_acct_v1|" + String(accountId || "").toLowerCase()).slice(0, 24)
@@ -813,7 +913,8 @@
 
   function connectMqttAccountSync() {
     const acc = getAccount();
-    if (!acc.loggedIn || !acc.accountId) return;
+      const hasAuthUser = Boolean(global.AzAuth && typeof global.AzAuth.getCurrentUser === "function" && global.AzAuth.getCurrentUser());
+      if ((!acc.loggedIn || !acc.accountId) && !hasAuthUser && pendingInvitePublishes.length === 0) return;
     if (global.navigator && global.navigator.webdriver) return;
     if (global.navigator && global.navigator.onLine === false) return;
     if (!global.AzTransport || typeof global.AzTransport.createMqttClient !== "function") return;
@@ -837,17 +938,25 @@
           return Boolean(getAccount().loggedIn);
         },
         getTopics: function () {
-          const curAcc = getAccount();
-          return (curAcc.loggedIn && curAcc.accountId) ? [accountSyncTopic(curAcc.accountId)] : [];
-        },
-        onConnack: function () {
-          pushAccountSyncSnapshot();
-        },
-        onPublish: function (_topic, payloadText) {
-          decodeSyncBundle(payloadText).then(function (obj) {
-            if (obj) applyIncomingSyncBundle(obj);
-          }).catch(function () {});
-        }
+            const curAcc = getAccount();
+            const list = (curAcc.loggedIn && curAcc.accountId) ? [accountSyncTopic(curAcc.accountId)] : [];
+            getMyInviteTopics().forEach((t) => { if (!list.includes(t)) list.push(t); });
+            return list;
+          },
+          onConnack: function () {
+            pushAccountSyncSnapshot();
+            while (pendingInvitePublishes.length > 0 && syncMqttClient && syncMqttClient.isConnected()) {
+              const item = pendingInvitePublishes.shift();
+              if (item) syncMqttClient.publish(item.topic, item.payload);
+            }
+          },
+          onPublish: function (_topic, payloadText) {
+            try {
+              const parsed = JSON.parse(String(payloadText || ""));
+              if (parsed && parsed.kind === "az_room_invite_v1") { handleIncomingRoomInvite(parsed); return; }
+            } catch (_) {}
+            decodeSyncBundle(payloadText).then(function (obj) { if (obj) applyIncomingSyncBundle(obj); }).catch(function () {});
+          }
       });
     }
     syncMqttClient.connect();
@@ -1318,6 +1427,8 @@
     readRecurrentRoster: readRecurrentRoster,
     upsertRecurrentOperator: upsertRecurrentOperator,
     connectExistingOperatorProfile: connectExistingOperatorProfile,
+      publishRoomInvite: publishRoomInvite,
+      ensureInviteListener: connectMqttAccountSync,
     recordSharedShiftWithMate: recordSharedShiftWithMate,
     updateConnectionMetadata: updateConnectionMetadata,
     removeRecurrentOperator: removeRecurrentOperator,

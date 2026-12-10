@@ -2012,16 +2012,28 @@ carregarUnidades1RPM();
         }).join("") : `<span style="font-size:10px;color:#9CA3AF;">Nenhum perfil salvo. Use Enviar Convite ou busque pelo N. de Policia.</span>`) +
       `</div>`;
     picker.querySelector("#azWaPickerCloseBtn")?.addEventListener("click", function () { picker.style.display = "none"; });
+    const getActiveRoomPass = function () {
+      return String(
+        document.getElementById("azWaRoomPassInput")?.value ||
+        document.getElementById("azDockRoomPassInput")?.value ||
+        document.getElementById("azCommsRoomPassInput")?.value ||
+        sessionStorage.getItem("az_tac_room_pass_session") || ""
+      ).trim();
+    };
     picker.querySelector("#azWaAddInviteBtn")?.addEventListener("click", function () {
       const target = (picker.querySelector("#azWaAddPolInp")?.value || "").trim();
       const inv = buildRoomInviteText() + (target ? ` (Operador: ${target})` : "");
       if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         navigator.clipboard.writeText(inv).catch(function () {});
       }
-      if (target && window.AzOperatorAccount && typeof window.AzOperatorAccount.connectExistingOperatorProfile === "function") {
-        window.AzOperatorAccount.connectExistingOperatorProfile(target);
+      let sentLive = false;
+      if (target && window.AzOperatorAccount) {
+        if (typeof window.AzOperatorAccount.connectExistingOperatorProfile === "function") window.AzOperatorAccount.connectExistingOperatorProfile(target);
+        if (typeof window.AzOperatorAccount.publishRoomInvite === "function") {
+          sentLive = window.AzOperatorAccount.publishRoomInvite(target, { roomCode: tac.roomCode, password: getActiveRoomPass(), fromQra: tac.myQra });
+        }
       }
-      showToast(target ? `Convite preparado para ${target}.` : "Convite da sala copiado.");
+      showToast(target ? (sentLive ? `Convite enviado em tempo real para ${target} (Sala ${tac.roomCode || ""}).` : `Convite preparado para ${target}.`) : "Convite da sala copiado.");
       picker.style.display = "none";
     });
     picker.querySelectorAll("[data-add-pol]").forEach(function (b) {
@@ -2031,7 +2043,11 @@ carregarUnidades1RPM();
         if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
           navigator.clipboard.writeText(inv).catch(function () {});
         }
-        showToast(`Convite copiado para ${who}.`);
+        let sentLive = false;
+        if (who && window.AzOperatorAccount && typeof window.AzOperatorAccount.publishRoomInvite === "function") {
+          sentLive = window.AzOperatorAccount.publishRoomInvite(who, { roomCode: tac.roomCode, password: getActiveRoomPass(), fromQra: tac.myQra });
+        }
+        showToast(sentLive ? `Convite enviado em tempo real para ${who} (Sala ${tac.roomCode || ""}).` : `Convite copiado para ${who}.`);
         picker.style.display = "none";
       });
     });
