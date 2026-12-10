@@ -1,4 +1,4 @@
-/* AZIMUTE — js/modules/map-core.js (Mapa base MapLibre, gestos, GPS/Bussola, camadas, ORBE e roteamento) */
+﻿/* AZIMUTE — js/modules/map-core.js (Mapa base MapLibre, gestos, GPS/Bussola, camadas, ORBE e roteamento) */
 
 /* AZIMUTE — js/modules/map-layers.js (MapLibre, camadas, transicao leve sem blur, controles e interacoes do mapa) */
 
@@ -5707,3 +5707,4 @@ if (document.readyState === "loading") {
 } else if (typeof azimuteCurrentViewId !== "undefined" && azimuteCurrentViewId === "gps") {
   initAzimuteGeo();
 }
+
