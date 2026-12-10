@@ -930,10 +930,12 @@ function initAzimuteGeo() {
   }
 
   function getTargetHeading(preferCompassOnFoot) {
-    const compassVal = getFinalHeading();
+    const baseSensor = normalizeAngle(rawCompassHeading);
+    const compassVal = normalizeAngle(rawCompassHeading + getActiveCalibrationOffset());
+    const finalCompassVal = getFinalHeading();
     const compassReliable = hasCompassReading && hasAbsoluteCompass;
     if ((preferCompassOnFoot || Date.now() < compassPriorityUntil) && compassReliable && lastSpeed < 2.2) {
-      return compassVal;
+      return finalCompassVal;
     }
     if (isMovingCourseActive()) {
       if (computedGpsCourse !== null) {
@@ -951,7 +953,7 @@ function initAzimuteGeo() {
     }
     // Parado: so gira com bussola absoluta real; sem norte magnetico real, mantem rumo estavel sem girar/inverter
     if (compassReliable) {
-      return compassVal;
+      return finalCompassVal;
     }
     return stableHeading;
   }
@@ -5707,4 +5709,5 @@ if (document.readyState === "loading") {
 } else if (typeof azimuteCurrentViewId !== "undefined" && azimuteCurrentViewId === "gps") {
   initAzimuteGeo();
 }
+
 
