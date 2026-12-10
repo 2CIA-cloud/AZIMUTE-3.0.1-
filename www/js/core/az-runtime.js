@@ -487,7 +487,7 @@
           hasAbsoluteCompass = true;
           lastCompassTickMs = typeof performance !== "undefined" ? performance.now() : Date.now();
           const scAngle = typeof ev.screenAngle === "number" ? ev.screenAngle : getScreenAngle();
-          emitCompassSample(ev.headingDeg, scAngle, true, "native_rotation_vector");
+          emitCompassSample(normalizeDeg(ev.headingDeg + 180), scAngle, true, "native_rotation_vector");
         });
         nativeCompassRemove = function () {
           try {
