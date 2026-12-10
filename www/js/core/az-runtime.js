@@ -112,12 +112,12 @@
 
   function getGpsWatchOptions() {
     if (gpsProfile === "high") {
-      return { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 };
+      return { enableHighAccuracy: true, maximumAge: 8000, timeout: 8000 };
     }
     if (gpsProfile === "eco") {
-      return { enableHighAccuracy: false, maximumAge: 0, timeout: 15000 };
+      return { enableHighAccuracy: false, maximumAge: 8000, timeout: 15000 };
     }
-    return { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 };
+    return { enableHighAccuracy: true, maximumAge: 8000, timeout: 10000 };
   }
 
   function setGpsProfile(nextProfile) {
@@ -214,7 +214,7 @@
         heading: fix.heading,
         altitude: fix.altitude,
         ts: fix.ts,
-        force: Boolean(coords && coords.force)
+        force: Boolean((coords && coords.force) || (lastFix && lastFix.accuracy > 22 && fix.accuracy < lastFix.accuracy * 0.75))
       });
       if (filt) {
         fix.filtered = true;
@@ -345,7 +345,7 @@
         emit("gps:error", err);
         if (typeof onErr === "function") onErr(err);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 8000 }
     );
   }
 

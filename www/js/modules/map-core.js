@@ -716,6 +716,16 @@ function initAzimuteGeo() {
     return window.innerWidth > window.innerHeight;
   }
 
+  try {
+    if (!localStorage.getItem("az_cal_v773_clean")) {
+      calOffsetPortrait = 0;
+      calOffsetLandscape = 0;
+      localStorage.setItem("az_cal_offset_portrait", "0");
+      localStorage.setItem("az_cal_offset_landscape", "0");
+      localStorage.setItem("az_cal_v773_clean", "1");
+    }
+  } catch (_) {}
+
   function getActiveCalibrationOffset() {
     return isLandscapeMode() ? calOffsetLandscape : calOffsetPortrait;
   }
