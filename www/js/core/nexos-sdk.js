@@ -63,10 +63,65 @@
     return getSession();
   }
 
+  function isCriticalEventKind(kind, payload) {
+    const k = String(kind || "").toUpperCase();
+    const p = (payload && typeof payload === "object") ? String(payload.eventType || payload.kind || "").toUpperCase() : "";
+    return k.indexOf("REAGRUPAR") >= 0 || k.indexOf("SOS") >= 0 || k.indexOf("EMERGENCY") >= 0 || k.indexOf("CONVERG") >= 0 ||
+           p.indexOf("REAGRUPAR") >= 0 || p.indexOf("SOS") >= 0 || p.indexOf("CONVERG") >= 0;
+  }
+
+  function rehydrateAndDedupeOutbox() {
+    const stored = store.getJson(OUTBOX_KEY, []);
+    const merged = Array.isArray(stored) ? stored.concat(outbox) : outbox.slice();
+    const byId = new Map();
+    const latestPosByOp = new Map();
+    for (let i = 0; i < merged.length; i++) {
+      const it = merged[i];
+      if (!it || !it.id) continue;
+      const prev = byId.get(it.id);
+      byId.set(it.id, prev ? Object.assign({}, prev, it, { _rfSent: Boolean(prev._rfSent || it._rfSent) }) : it);
+    }
+    const deduped = [];
+    byId.forEach(function (it) {
+      const k = String(it.kind || "").toLowerCase();
+      if (k === "pos" || k === "gps_pos") {
+        const opKey = String(it.operatorId || (it.payload && it.payload.uid) || "local");
+        const prevPos = latestPosByOp.get(opKey);
+        if (!prevPos || (Number(it.ts) || 0) >= (Number(prevPos.ts) || 0)) {
+          latestPosByOp.set(opKey, it);
+        }
+      } else {
+        deduped.push(it);
+      }
+    });
+    latestPosByOp.forEach(function (posIt) { deduped.push(posIt); });
+    deduped.sort(function (a, b) {
+      const ca = a.priority === "critical" ? 0 : 1;
+      const cb = b.priority === "critical" ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      return (Number(a.ts) || 0) - (Number(b.ts) || 0);
+    });
+    outbox = deduped.slice(-MAX_OUTBOX);
+    return outbox;
+  }
+
+  function requestSwBackgroundSync(tag) {
+    try {
+      if (typeof navigator === "undefined" || !navigator.serviceWorker || typeof navigator.serviceWorker.ready !== "object") return;
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (reg && reg.sync && typeof reg.sync.register === "function") {
+          reg.sync.register(tag || "az-outbox-reconcile").catch(function () {});
+        }
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
   function enqueueEvent(kind, payload) {
+    const critical = isCriticalEventKind(kind, payload);
     const item = {
       id: "nx_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
       kind: String(kind || "telemetry"),
+      priority: critical ? "critical" : "normal",
       missionId: session.missionId || "",
       operatorId: session.operatorId || "",
       ts: Date.now(),
@@ -75,6 +130,20 @@
     outbox.push(item);
     persistOutbox();
     emit("nexos:event_enqueued", item);
+
+    const isHidden = typeof document !== "undefined" && Boolean(document.hidden);
+    const isOff = (typeof navigator !== "undefined" && navigator.onLine === false) || !session.endpoint;
+    if ((critical || isHidden) && isOff && getRadioAprsAdapter()) {
+      const rfImmediate = dispatchOutboxViaRadioAprsK1([item]);
+      if (rfImmediate.sent > 0) {
+        if (!session.endpoint) {
+          outbox = outbox.filter(function (it) { return !it._rfSent; });
+        }
+        persistOutbox();
+      }
+    } else if (isOff && session.endpoint) {
+      requestSwBackgroundSync("az-outbox-reconcile");
+    }
     return item;
   }
 
@@ -203,32 +272,102 @@
     return false;
   }
 
+  function getHybridLinkHealth() {
+    const netOnline = typeof navigator === "undefined" ? true : (navigator.onLine !== false);
+    const has4gEndpoint = netOnline && Boolean(session.endpoint);
+    const radioAdapter = getRadioAprsAdapter();
+    const radioReady = Boolean(radioAdapter);
+    return {
+      online: netOnline,
+      has4gEndpoint: has4gEndpoint,
+      radioReady: radioReady,
+      offGrid: !netOnline,
+      mode: has4gEndpoint ? (radioReady ? "hybrid-4g-rf" : "4g") : (radioReady ? "off-grid-rf" : "local-queue"),
+      pendingOutbox: outbox.length,
+      wakeLockHeld: Boolean(wakeLockRef)
+    };
+  }
+
+  let _reconcileBusy = false;
+  async function reconcileBackgroundState(reason) {
+    if (_reconcileBusy) return { ok: true, busy: true, link: getHybridLinkHealth() };
+    _reconcileBusy = true;
+    try {
+      const isHidden = typeof document !== "undefined" && Boolean(document.hidden);
+      if (!isHidden && keepAwakeDesired && !wakeLockRef) {
+        keepAwake(true).catch(function () {});
+      }
+      rehydrateAndDedupeOutbox();
+      persistOutbox();
+      const link = getHybridLinkHealth();
+      let flushResult = { flushed: 0, remaining: outbox.length };
+      if (outbox.length > 0) {
+        if (link.online && session.endpoint) {
+          flushResult = await flushOutbox();
+        } else if (link.radioReady) {
+          const rfRes = dispatchOutboxViaRadioAprsK1(outbox);
+          if (!session.endpoint && rfRes.sent > 0) {
+            outbox = outbox.filter(function (it) { return !it._rfSent; });
+          }
+          persistOutbox();
+          flushResult = { flushed: session.endpoint ? 0 : rfRes.sent, flushedRf: rfRes.sent, remaining: outbox.length, transport: "radio-aprs-k1" };
+        }
+      }
+      const report = {
+        ok: true,
+        reason: String(reason || "reconcile"),
+        link: getHybridLinkHealth(),
+        flushed: flushResult.flushed || 0,
+        flushedRf: flushResult.flushedRf || 0,
+        remaining: outbox.length,
+        ts: Date.now()
+      };
+      emit("nexos:reconciled", report);
+      return report;
+    } finally {
+      _reconcileBusy = false;
+    }
+  }
+
+  function pumpBackgroundOutboxCycle(source) {
+    if (outbox.length === 0) return;
+    const isOff = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (isOff || !session.endpoint) {
+      if (getRadioAprsAdapter()) {
+        const rfRes = dispatchOutboxViaRadioAprsK1(outbox);
+        if (!session.endpoint && rfRes.sent > 0) {
+          outbox = outbox.filter(function (it) { return !it._rfSent; });
+        }
+        persistOutbox();
+      }
+      return;
+    }
+    persistOutbox();
+    flushOutbox().catch(function () {});
+  }
+
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) {
-        if (keepAwakeDesired && !wakeLockRef) keepAwake(true);
-        if (outbox.length > 0 && session.endpoint) {
-          persistOutbox();
-          flushOutbox();
-        }
+        reconcileBackgroundState("visibility_visible").catch(function () {});
+      } else {
+        pumpBackgroundOutboxCycle("visibility_hidden");
       }
+    });
+  }
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("online", function () {
+      reconcileBackgroundState("network_online").catch(function () {});
     });
   }
 
   if (typeof global.setInterval === "function") {
-    global.setInterval(function () {
-      if (outbox.length === 0) return;
-      const isOff = typeof navigator !== "undefined" && navigator.onLine === false;
-      if (isOff || !session.endpoint) {
-        if (getRadioAprsAdapter()) {
-          dispatchOutboxViaRadioAprsK1(outbox);
-          persistOutbox();
-        }
-        return;
-      }
-      persistOutbox();
-      flushOutbox();
+    const _outboxDrainTimer = global.setInterval(function () {
+      pumpBackgroundOutboxCycle("interval_15s");
     }, 15000);
+    if (_outboxDrainTimer && typeof _outboxDrainTimer.unref === "function") {
+      _outboxDrainTimer.unref();
+    }
   }
 
   function attachNativeCapacitorGpsPlugin() {
@@ -948,7 +1087,9 @@
       getOutbox: function () { return outbox.slice(); },
       clearOutbox: function () { outbox = []; persistOutbox(); },
       flush: flushOutbox,
-      flushRadioFallback: function () { return dispatchOutboxViaRadioAprsK1(outbox); }
+      flushRadioFallback: function () { return dispatchOutboxViaRadioAprsK1(outbox); },
+      reconcile: reconcileBackgroundState,
+      getLinkHealth: getHybridLinkHealth
     },
     radioBridge: {
       transportId: "radio-aprs-k1",
@@ -1039,6 +1180,12 @@
         item._rfSent = true;
         flushOutbox().catch(function () {});
       }
+    });
+    rt.events.on("runtime:background_tick", function () {
+      pumpBackgroundOutboxCycle("runtime_bg_tick");
+    });
+    rt.events.on("runtime:foreground_reconcile", function (ev) {
+      reconcileBackgroundState((ev && ev.reason) || "foreground_reconcile").catch(function () {});
     });
     rt.events.emit("nexos:ready", { version: "3.0.0", native: isCapacitorNative() });
   }

@@ -2148,15 +2148,16 @@ carregarUnidades1RPM();
   updateHud();
   if (typeof syncSinglePttMode === "function") syncSinglePttMode();
   monitorGps();
-  setInterval(function () {
+  const _hudSyncTimer = setInterval(function () {
     const isHidden = typeof document !== "undefined" && document.hidden;
-    if (isHidden && !tac.roomCode) return;
+    if (isHidden && !tac.roomCode && !window.AzMeshCodec) return;
     if (!isHidden) {
       if (tac.maps.length === 0) scanAndCaptureExistingMaps();
       updateHud();
     }
     if (tac.roomCode) syncWaGroupHeaderAndMembers();
   }, 3500);
+  if (_hudSyncTimer && typeof _hudSyncTimer.unref === "function") _hudSyncTimer.unref();
 
   window._azRenderAllTeamColorSwatches = renderAllTeamColorSwatches;
   window._azSyncWaGroupHeaderAndMembers = syncWaGroupHeaderAndMembers;
@@ -2239,25 +2240,134 @@ carregarUnidades1RPM();
         };
       }
 
-      // 1) Injeta localmente no mapa/equipe (opera 100% off-grid sem internet)
+      // 1) Injeta localmente no mapa/equipe (100% off-grid sem internet, inclusive em segundo plano)
       try {
         if (typeof Az.handleIncomingPacket === "function") Az.handleIncomingPacket(roomPkt);
         else if (typeof Az.onIncomingPacket === "function") Az.onIncomingPacket(roomPkt);
       } catch (_) {}
 
-      // 2) Ponte Radio -> 4G quando houver internet e sala ativa
-      if (is4gAvailable() && typeof broadcastPacket === "function") {
+      if (rfPkt.eventType === "PONTO_FUTURO" && window.AzTacPontoFuturo && typeof window.AzTacPontoFuturo.handlePacket === "function") {
+        try {
+          window.AzTacPontoFuturo.handlePacket({
+            kind: "ponto_futuro",
+            id: "rf_pf_" + rfPkt.senderHash + "_" + rfPkt.seq,
+            ownerUid: rfPkt.senderId,
+            qra: rfPkt.qra,
+            colorId: rfPkt.colorId,
+            lat: rfPkt.lat,
+            lng: rfPkt.lng,
+            viaMesh: true,
+            ts: rfPkt.ts
+          });
+        } catch (_) {}
+      }
+
+      if (rfPkt.eventType === "REAGRUPAR" && typeof document !== "undefined" && document.hidden) {
+        if (window.AzNotificationHub && typeof window.AzNotificationHub.playUrgentAlert === "function") {
+          try {
+            window.AzNotificationHub.playUrgentAlert({
+              id: roomPkt.id,
+              alertKind: "REAGRUPAR",
+              qra: rfPkt.qra || "EQUIPE",
+              roomCode: (tac && tac.roomCode) || "RADIO-MESH",
+              lat: rfPkt.lat,
+              lng: rfPkt.lng,
+              text: "REAGRUPAR via Radio AFSK — gere a rota ate o ponto."
+            });
+          } catch (_) {}
+        }
+      }
+
+      if (window.AzRuntime && window.AzRuntime.events && typeof window.AzRuntime.events.emit === "function") {
+        try { window.AzRuntime.events.emit("mesh:packet_rx", rfPkt); } catch (_) {}
+      }
+
+      // 2) Ponte Radio -> 4G quando houver internet e sala ativa; se offline com sala, fila para reconciliacao
+      if (is4gAvailable() && is4gSocketReady() && typeof broadcastPacket === "function") {
         try {
           broadcastPacket(Object.assign({}, roomPkt, { bridgedFromRadio: true }));
         } catch (_) {}
+      } else if (tac && tac.roomCode) {
+        enqueueCommsBgPacket(Object.assign({}, roomPkt, { bridgedFromRadio: true }));
       }
+    }
+
+    const COMMS_BG_OUTBOX_KEY = "az_comms_bg_outbox_v1";
+    let _codecAttached = false;
+    let _reconcileRetryTimer = null;
+
+    function is4gSocketReady() {
+      return Boolean(tac && tac.ws && tac.ws.readyState === 1);
+    }
+
+    function readCommsBgOutbox() {
+      try {
+        if (typeof localStorage === "undefined") return [];
+        const arr = JSON.parse(localStorage.getItem(COMMS_BG_OUTBOX_KEY) || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function writeCommsBgOutbox(items) {
+      try {
+        if (typeof localStorage === "undefined") return;
+        localStorage.setItem(COMMS_BG_OUTBOX_KEY, JSON.stringify((items || []).slice(-64)));
+      } catch (_) {}
+    }
+
+    function enqueueCommsBgPacket(pkt) {
+      if (!pkt || typeof pkt !== "object") return false;
+      const k = String(pkt.kind || "").toLowerCase();
+      const trackable = k === "reagrupar" || k === "reagrupar_cancel" || k === "reagrupar_ack" ||
+                        k === "ponto_futuro" || k === "ponto_futuro_convergir" || k === "ponto_futuro_cancel" ||
+                        k === "emergency_sos" || k === "pin" || k === "pos";
+      if (!trackable) return false;
+      const list = readCommsBgOutbox();
+      const sender = String(pkt.uid || pkt.ownerUid || (tac && tac.myId) || "local");
+      let filtered = list;
+      if (k === "pos") {
+        filtered = list.filter(function (it) {
+          return !(String(it.kind || "").toLowerCase() === "pos" && String(it.uid || it.ownerUid || "local") === sender);
+        });
+      } else if (pkt.id) {
+        filtered = list.filter(function (it) { return it.id !== pkt.id; });
+      }
+      filtered.push(Object.assign({}, pkt, { _queuedAt: Date.now() }));
+      writeCommsBgOutbox(filtered);
+      return true;
+    }
+
+    function flushCommsBgOutbox() {
+      const queue = readCommsBgOutbox();
+      if (!queue.length) return { flushed: 0, remaining: 0 };
+      if (!is4gAvailable() || !is4gSocketReady() || typeof Az.broadcastPacket !== "function") {
+        return { flushed: 0, remaining: queue.length, deferred: true };
+      }
+      const now = Date.now();
+      let sent = 0;
+      const remaining = [];
+      for (let i = 0; i < queue.length; i++) {
+        const pkt = queue[i];
+        if (!pkt || (now - (Number(pkt.ts || pkt._queuedAt) || now) > 7200000)) continue;
+        try {
+          const ok = Az.broadcastPacket(Object.assign({}, pkt, { _fromBgReconcile: true }));
+          if (ok) sent++;
+          else remaining.push(pkt);
+        } catch (_) {
+          remaining.push(pkt);
+        }
+      }
+      writeCommsBgOutbox(remaining);
+      return { flushed: sent, remaining: remaining.length };
     }
 
     function bridge4gPacketToRadio(pkt) {
       if (!pkt || pkt._viaRadioAprsK1 || pkt.bridgedFromRadio) return;
       if (!window.AzMeshCodec || typeof window.AzMeshCodec.transmitPacket !== "function") return;
       const k = String(pkt.kind || "").toLowerCase();
-      if (k !== "pos" && k !== "reagrupar" && k !== "pin") return;
+      if (k !== "pos" && k !== "reagrupar" && k !== "pin" && k !== "ponto_futuro" && k !== "ponto_futuro_convergir") return;
 
       const target = (k === "pin" && pkt.pin) ? pkt.pin : pkt;
       const lat = Number(target.lat);
@@ -2271,7 +2381,9 @@ carregarUnidades1RPM();
         if (now - lastAt < 8000) return; // controla ocupacao do Canal B
         last4gToRfBySender.set(sender, now);
       }
-      const evType = k === "reagrupar" ? "REAGRUPAR" : (k === "pin" ? "PONTO_FUTURO" : "POS");
+      const evType = k === "reagrupar"
+        ? "REAGRUPAR"
+        : ((k === "pin" || k === "ponto_futuro" || k === "ponto_futuro_convergir") ? "PONTO_FUTURO" : "POS");
       try {
         window.AzMeshCodec.transmitPacket({
           eventType: evType,
@@ -2293,21 +2405,30 @@ carregarUnidades1RPM();
       if (tac && tac.myId && typeof window.AzMeshCodec.setLocalIdentity === "function") {
         window.AzMeshCodec.setLocalIdentity(tac.myId);
       }
-      window.AzMeshCodec.onPacket(onRadioMeshPacket);
+      if (!_codecAttached && typeof window.AzMeshCodec.onPacket === "function") {
+        window.AzMeshCodec.onPacket(onRadioMeshPacket);
+        _codecAttached = true;
+      }
       return true;
     }
 
     if (!attachCodec()) {
-      setTimeout(attachCodec, 600);
+      const _attachTimer = setTimeout(attachCodec, 600);
+      if (_attachTimer && typeof _attachTimer.unref === "function") _attachTimer.unref();
     }
 
-    // Intercepta broadcastPacket e handleIncomingPacket da sala 4G para ponte 4G -> Radio
+    // Intercepta broadcastPacket e handleIncomingPacket da sala 4G para ponte 4G <-> Radio e fila em segundo plano
     if (Az && typeof Az.broadcastPacket === "function" && !Az.broadcastPacket._azRfWrapped) {
       const origBp = Az.broadcastPacket;
       const wrappedBp = function (pkt, opts) {
         let r = false;
         try { r = origBp.apply(this, arguments); } catch (_) {}
-        bridge4gPacketToRadio(pkt);
+        if (!pkt || !pkt._fromBgReconcile) {
+          bridge4gPacketToRadio(pkt);
+          if (!r && pkt && !pkt._fromBgReconcile && !is4gSocketReady()) {
+            enqueueCommsBgPacket(pkt);
+          }
+        }
         return r;
       };
       wrappedBp._azRfWrapped = true;
@@ -2326,8 +2447,111 @@ carregarUnidades1RPM();
       Az.handleIncomingPacket = wrappedIn;
     }
 
-    // Beacon periodico off-grid no Canal B quando frequencia e PTT estiverem livres (25s)
+    function getCommsHybridLinkState() {
+      const netUp = typeof navigator === "undefined" ? true : (navigator.onLine !== false);
+      const localOff = typeof Az.isLocalNetworkOffline === "function" ? Boolean(Az.isLocalNetworkOffline()) : !netUp;
+      const wsUp = !localOff && is4gSocketReady();
+      const rfUp = Boolean(window.AzMeshCodec);
+      return {
+        online4g: wsUp,
+        networkPresent: netUp && !localOff,
+        radioMeshReady: rfUp,
+        offGrid: !netUp || localOff,
+        pendingCommsOutbox: readCommsBgOutbox().length,
+        reagruparActive: Boolean(tac && tac.reagrupar && tac.reagrupar.active)
+      };
+    }
+
+    function ensureBackgroundAudioAndRadioContinuity() {
+      attachCodec();
+      const shouldKeepAlive = Boolean((tac && tac.roomCode) || window.AzMeshCodec || (tac && tac.reagrupar && tac.reagrupar.active));
+      if (shouldKeepAlive && window.AzNotificationHub && typeof window.AzNotificationHub.keepAudioBusAlive === "function") {
+        window.AzNotificationHub.keepAudioBusAlive(true);
+      }
+      if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.keepAwake === "function" && shouldKeepAlive) {
+        window.AzNexos.native.keepAwake(true).catch(function () {});
+      }
+    }
+
+    function reconcileCommsAndAlerts(reason) {
+      attachCodec();
+      const state = getCommsHybridLinkState();
+      if (window.AzNotificationHub && typeof window.AzNotificationHub.reconcilePendingAlerts === "function") {
+        try { window.AzNotificationHub.reconcilePendingAlerts(reason || "comms_reconcile"); } catch (_) {}
+      }
+      if (window.AzNexos && window.AzNexos.sync && typeof window.AzNexos.sync.reconcile === "function") {
+        try { window.AzNexos.sync.reconcile(reason || "comms_reconcile").catch(function () {}); } catch (_) {}
+      }
+      if (tac && tac.reagrupar && tac.reagrupar.active && !tac.reagrupar.ackedByMe) {
+        if (Date.now() - (tac.reagrupar.ts || 0) <= 2700000) {
+          if (typeof window.azimuteRepublishNow === "function") {
+            try { window.azimuteRepublishNow("reconcile_reagrupar"); } catch (_) {}
+          }
+        }
+      }
+      let drainRes = { flushed: 0, remaining: state.pendingCommsOutbox };
+      if (!state.offGrid && tac && tac.roomCode) {
+        if (state.online4g) {
+          drainRes = flushCommsBgOutbox();
+        } else {
+          if (typeof Az.connectLiveRoom === "function") {
+            try { Az.connectLiveRoom(); } catch (_) {}
+          }
+          if (!_reconcileRetryTimer && state.pendingCommsOutbox > 0) {
+            _reconcileRetryTimer = setTimeout(function () {
+              _reconcileRetryTimer = null;
+              flushCommsBgOutbox();
+            }, 1800);
+            if (_reconcileRetryTimer && typeof _reconcileRetryTimer.unref === "function") _reconcileRetryTimer.unref();
+          }
+        }
+      }
+      if (typeof document === "undefined" || !document.hidden) {
+        if (tac && tac.roomCode) syncWaGroupHeaderAndMembers();
+        if (typeof syncSinglePttMode === "function") syncSinglePttMode();
+      }
+      return {
+        ok: true,
+        reason: String(reason || "reconcile"),
+        link: getCommsHybridLinkState(),
+        flushed: drainRes.flushed || 0,
+        remaining: drainRes.remaining || 0
+      };
+    }
+
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) ensureBackgroundAudioAndRadioContinuity();
+        else reconcileCommsAndAlerts("visibility_visible");
+      });
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("online", function () { reconcileCommsAndAlerts("network_online"); });
+      window.addEventListener("az:app-resume", function (ev) {
+        reconcileCommsAndAlerts((ev && ev.detail && ev.detail.reason) || "app_resume");
+      });
+    }
+    if (window.AzRuntime && window.AzRuntime.events && typeof window.AzRuntime.events.on === "function") {
+      window.AzRuntime.events.on("runtime:background_enter", ensureBackgroundAudioAndRadioContinuity);
+      window.AzRuntime.events.on("runtime:background_tick", function () {
+        attachCodec();
+        if (!window.AzMeshCodec || (tac && (tac.isRecordingPtt || tac._pttStarting))) return;
+        const q = readCommsBgOutbox();
+        const crit = q.find(function (p) { return p && !p._bgRfReplayed && (p.kind === "reagrupar" || p.kind === "ponto_futuro_convergir"); });
+        if (crit) {
+          crit._bgRfReplayed = true;
+          writeCommsBgOutbox(q);
+          bridge4gPacketToRadio(crit);
+        }
+      });
+      window.AzRuntime.events.on("runtime:foreground_reconcile", function (ev) {
+        reconcileCommsAndAlerts((ev && ev.reason) || "runtime_reconcile");
+      });
+    }
+
+    // Beacon periodico off-grid no Canal B quando frequencia e PTT estiverem livres (25s), ativo inclusive com tela bloqueada
     const _rfBeaconTimer = setInterval(function () {
+      attachCodec();
       if (!window.AzMeshCodec || (tac && (tac.isRecordingPtt || tac._pttStarting))) return;
       const st = window.AzMeshCodec.getStats ? window.AzMeshCodec.getStats() : null;
       if (st && st.pttVoiceBusy) return;
@@ -2335,6 +2559,11 @@ carregarUnidades1RPM();
       if (payload) window.AzMeshCodec.transmitPacket(payload);
     }, 25000);
     if (_rfBeaconTimer && typeof _rfBeaconTimer.unref === "function") _rfBeaconTimer.unref();
+
+    window._azCommsReconcile = reconcileCommsAndAlerts;
+    window._azCommsFlushBgOutbox = flushCommsBgOutbox;
+    window._azCommsReadBgOutbox = readCommsBgOutbox;
+    window._azCommsGetHybridLinkState = getCommsHybridLinkState;
   })();
   window.AzGroupComms = {
     getHistory: function () { return waChatHistory.slice(); },
@@ -2344,6 +2573,10 @@ carregarUnidades1RPM();
     sendText: sendWaGroupText,
     sendPhotoDataUrl: sendWaPhotoDataUrl,
     renderWaStatusTicksSvg: renderWaStatusTicksSvg,
-    updateWaMsgStatus: updateWaMsgStatus
+    updateWaMsgStatus: updateWaMsgStatus,
+    reconcile: function (reason) { return typeof window._azCommsReconcile === "function" ? window._azCommsReconcile(reason) : null; },
+    flushBgOutbox: function () { return typeof window._azCommsFlushBgOutbox === "function" ? window._azCommsFlushBgOutbox() : { flushed: 0, remaining: 0 }; },
+    getBgOutbox: function () { return typeof window._azCommsReadBgOutbox === "function" ? window._azCommsReadBgOutbox() : []; },
+    getLinkState: function () { return typeof window._azCommsGetHybridLinkState === "function" ? window._azCommsGetHybridLinkState() : null; }
   };
 })();

@@ -262,28 +262,116 @@
     return permState;
   }
 
-  function playGroupChimeWithHeadphoneGuard() {
-    
+  const CRITICAL_ALERTS_KEY = "az_pending_critical_alerts_v1";
+  const CRITICAL_ALERT_TTL_MS = 45 * 60 * 1000;
+  let sharedAudioCtx = null;
+  let keepAliveOsc = null;
+  let keepAliveGain = null;
+  let keepAudioBusDesired = false;
+
+  function readPendingCriticalAlerts() {
+    try {
+      if (typeof localStorage === "undefined") return [];
+      const arr = JSON.parse(localStorage.getItem(CRITICAL_ALERTS_KEY) || "[]");
+      if (!Array.isArray(arr)) return [];
+      const now = Date.now();
+      return arr.filter(function (a) { return a && (now - (Number(a.ts) || 0) <= CRITICAL_ALERT_TTL_MS); });
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writePendingCriticalAlerts(list) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(CRITICAL_ALERTS_KEY, JSON.stringify((list || []).slice(-20)));
+    } catch (_) {}
+  }
+
+  function recordPendingCriticalAlert(entry) {
+    if (!entry) return;
+    const list = readPendingCriticalAlerts();
+    const dedupId = String(entry.id || (entry.alertKind + "_" + entry.qra + "_" + Math.floor((entry.ts || Date.now()) / 10000)));
+    const filtered = list.filter(function (a) { return String(a.id) !== dedupId; });
+    filtered.push(Object.assign({}, entry, { id: dedupId, ts: Number(entry.ts) || Date.now() }));
+    writePendingCriticalAlerts(filtered);
+  }
+
+  function ackPendingCriticalAlerts(alertKind) {
+    const list = readPendingCriticalAlerts();
+    if (!alertKind) {
+      writePendingCriticalAlerts([]);
+      return 0;
+    }
+    const target = String(alertKind).toUpperCase();
+    const rem = list.filter(function (a) { return String(a.alertKind || "").toUpperCase() !== target; });
+    writePendingCriticalAlerts(rem);
+    return rem.length;
+  }
+
+  function keepAudioBusAlive(enable) {
+    keepAudioBusDesired = Boolean(enable);
+    const AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      if (!enable) {
+        if (keepAliveOsc) { try { keepAliveOsc.stop(); keepAliveOsc.disconnect(); } catch (_) {} keepAliveOsc = null; }
+        if (keepAliveGain) { try { keepAliveGain.disconnect(); } catch (_) {} keepAliveGain = null; }
+        return true;
+      }
+      if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+        sharedAudioCtx = new AC();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(function () {});
+      }
+      if (!keepAliveOsc && typeof sharedAudioCtx.createOscillator === "function") {
+        keepAliveOsc = sharedAudioCtx.createOscillator();
+        keepAliveGain = sharedAudioCtx.createGain();
+        keepAliveOsc.type = "sine";
+        keepAliveOsc.frequency.setValueAtTime(24, sharedAudioCtx.currentTime || 0);
+        keepAliveGain.gain.setValueAtTime(0.00001, sharedAudioCtx.currentTime || 0);
+        keepAliveOsc.connect(keepAliveGain);
+        keepAliveGain.connect(sharedAudioCtx.destination);
+        keepAliveOsc.start();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function playGroupChimeWithHeadphoneGuard(urgentDoublePulse) {
     const now = Date.now();
-    if (now - lastChimeAt < 1200) return false;
+    if (!urgentDoublePulse && (now - lastChimeAt < 1200)) return false;
     lastChimeAt = now;
     try {
       const AC = global.AudioContext || global.webkitAudioContext;
       if (!AC) return false;
-      const ctx = new AC();
+      const useShared = Boolean(sharedAudioCtx && sharedAudioCtx.state !== "closed");
+      const ctx = useShared ? sharedAudioCtx : new AC();
       if (ctx.state === "suspended") ctx.resume().catch(function () {});
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(1180, ctx.currentTime + 0.09);
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+      osc.type = urgentDoublePulse ? "triangle" : "sine";
+      const t0 = ctx.currentTime || 0;
+      osc.frequency.setValueAtTime(urgentDoublePulse ? 960 : 880, t0);
+      osc.frequency.exponentialRampToValueAtTime(urgentDoublePulse ? 1320 : 1180, t0 + 0.09);
+      if (urgentDoublePulse) {
+        osc.frequency.setValueAtTime(960, t0 + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(1420, t0 + 0.24);
+      }
+      const dur = urgentDoublePulse ? 0.28 : 0.16;
+      gain.gain.setValueAtTime(urgentDoublePulse ? 0.14 : 0.08, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.17);
-      setTimeout(function () { try { ctx.close(); } catch (_) {} }, 300);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
+      if (!useShared) {
+        const closeTimer = setTimeout(function () { try { ctx.close(); } catch (_) {} }, 380);
+        if (closeTimer && typeof closeTimer.unref === "function") closeTimer.unref();
+      }
       return true;
     } catch (_) {
       return false;
@@ -321,10 +409,43 @@
     const isUrgentAlert = kind === "alert" || Boolean(ev.forceAudio);
 
     if ((!silent && !isHidden) || (isUrgentAlert && (!silent || ev.forceAudio))) {
-      playGroupChimeWithHeadphoneGuard();
+      playGroupChimeWithHeadphoneGuard(isUrgentAlert);
     }
-    if (isUrgentAlert && typeof global.navigator !== "undefined" && typeof global.navigator.vibrate === "function") {
-      try { global.navigator.vibrate([260, 110, 260]); } catch (_) {}
+    if (isUrgentAlert) {
+      const vibPattern = String(ev.alertKind || "").toUpperCase() === "REAGRUPAR"
+        ? [500, 200, 500, 200, 800]
+        : [260, 110, 260];
+      if (typeof global.navigator !== "undefined" && typeof global.navigator.vibrate === "function") {
+        try { global.navigator.vibrate(vibPattern); } catch (_) {}
+      }
+      if (isHidden) {
+        recordPendingCriticalAlert({
+          id: ev.id || "",
+          alertKind: String(ev.alertKind || "ALERTA").toUpperCase(),
+          qra: qra,
+          room: room,
+          text: bodyText,
+          lat: ev.lat,
+          lng: ev.lng,
+          ts: Number(ev.ts || Date.now())
+        });
+        try {
+          if (global.navigator && global.navigator.serviceWorker && global.navigator.serviceWorker.controller) {
+            global.navigator.serviceWorker.controller.postMessage({
+              type: "AZ_BG_CRITICAL_ALERT",
+              id: ev.id || "",
+              alertKind: String(ev.alertKind || "ALERTA").toUpperCase(),
+              qra: qra,
+              roomCode: room,
+              text: bodyText,
+              lat: ev.lat,
+              lng: ev.lng,
+              silent: Boolean(silent && !ev.forceAudio),
+              ts: Number(ev.ts || Date.now())
+            });
+          }
+        } catch (_) {}
+      }
     }
 
     // 1. Nativo Android Capacitor (Heads-up banner sobre qualquer app com canal com som ou silencioso)
@@ -365,13 +486,14 @@
       const title = qra + " • " + room;
       const nOpts = {
         body: bodyText,
-        tag: "az-room-" + room,
+        tag: isUrgentAlert ? ("az-crit-" + String(ev.alertKind || room)) : ("az-room-" + room),
         renotify: true,
-        requireInteraction: false,
-        silent: silent,
+        requireInteraction: Boolean(isUrgentAlert),
+        silent: Boolean(silent && !ev.forceAudio),
+        vibrate: isUrgentAlert ? [500, 200, 500, 200, 800] : undefined,
         icon: "./icon-192x192.png",
         badge: "./favicon-32x32.png",
-        data: { openGroupChat: true, roomCode: room, kind: kind }
+        data: { openGroupChat: !isUrgentAlert, roomCode: room, kind: kind, alertKind: ev.alertKind || "" }
       };
       if (global.navigator && global.navigator.serviceWorker && typeof global.navigator.serviceWorker.getRegistration === "function") {
         global.navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -397,12 +519,49 @@
     return false;
   }
 
+  function reconcilePendingAlerts(reason) {
+    if (keepAudioBusDesired && sharedAudioCtx && sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(function () {});
+    }
+    const tac = global.azTacState || global.azimuteTacState || null;
+    if (tac && tac.reagrupar && (!tac.reagrupar.active || tac.reagrupar.ackedByMe)) {
+      ackPendingCriticalAlerts("REAGRUPAR");
+    }
+    const pending = readPendingCriticalAlerts();
+    writePendingCriticalAlerts(pending);
+    if (pending.length > 0) {
+      try {
+        if (typeof global.dispatchEvent === "function" && typeof global.CustomEvent === "function") {
+          global.dispatchEvent(new global.CustomEvent("az:critical-alerts-reconciled", {
+            detail: { reason: reason || "focus", count: pending.length, alerts: pending }
+          }));
+        }
+      } catch (_) {}
+    }
+    return { count: pending.length, alerts: pending };
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        reconcilePendingAlerts("visibility_visible");
+      } else if (keepAudioBusDesired) {
+        keepAudioBusAlive(true);
+      }
+    });
+  }
+
   // Listener de clique vindo do Service Worker notificationclick
   if (global.navigator && global.navigator.serviceWorker && typeof global.navigator.serviceWorker.addEventListener === "function") {
     try {
       global.navigator.serviceWorker.addEventListener("message", function (ev) {
-        if (ev && ev.data && ev.data.type === "AZ_OPEN_GROUP_CHAT") {
+        if (!ev || !ev.data) return;
+        if (ev.data.type === "AZ_OPEN_GROUP_CHAT") {
           openGroupChatTarget();
+        } else if (ev.data.type === "AZ_OPEN_CRITICAL_ALERT") {
+          try { global.focus(); } catch (_) {}
+          if (typeof global.showView === "function") global.showView("gps");
+          reconcilePendingAlerts("sw_notification_click");
         }
       });
     } catch (_) {}
@@ -413,6 +572,10 @@
     requestPermission: requestNotificationPermission,
     getPermissionStatus: getWebPermission,
     syncUiStatus: syncNotificationUiStatus,
+    keepAudioBusAlive: keepAudioBusAlive,
+    getPendingCriticalAlerts: readPendingCriticalAlerts,
+    ackPendingCriticalAlerts: ackPendingCriticalAlerts,
+    reconcilePendingAlerts: reconcilePendingAlerts,
     playGroupChimeIfHeadphones: playGroupChimeWithHeadphoneGuard,
     playUrgentAlert: function (ev) {
       return notifyIncomingRoomEvent(Object.assign({ kind: "alert", forceAudio: true }, ev || {}));

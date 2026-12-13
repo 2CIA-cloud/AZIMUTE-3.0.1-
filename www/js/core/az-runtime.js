@@ -287,21 +287,62 @@
     }
   }
 
+  const bgState = {
+    hidden: false,
+    hiddenSinceMs: 0,
+    lastHeartbeatAtMs: 0,
+    lastReconcileAtMs: 0,
+    resumeCount: 0
+  };
+
+  function postBgHeartbeatToServiceWorker(reason) {
+    try {
+      if (typeof navigator === "undefined" || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+      const tac = global.azTacState || global.azimuteTacState || {};
+      navigator.serviceWorker.controller.postMessage({
+        type: "AZ_BG_TELEMETRY_HEARTBEAT",
+        reason: reason || "bg_tick",
+        roomCode: String(tac.roomCode || ""),
+        qra: String(tac.myQra || ""),
+        reagruparActive: Boolean(tac.reagrupar && tac.reagrupar.active),
+        lastFix: lastFix ? { lat: lastFix.lat, lng: lastFix.lng, speed: lastFix.speed, accuracy: lastFix.accuracy, ts: lastFix.ts } : null,
+        ts: Date.now()
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function startBgGpsFallback() {
     if (gpsBgFallbackTimer || !gpsRunning) return;
-    if (typeof navigator === "undefined" || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") return;
+    const hasGeo = typeof navigator !== "undefined" && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === "function";
     gpsBgFallbackTimer = global.setInterval(function () {
-      if (!gpsRunning || typeof document === "undefined" || !document.hidden) return;
-      try {
-        navigator.geolocation.getCurrentPosition(
-          function (pos) {
-            if (pos && pos.coords) handleFix(pos.coords, "bg_getCurrentPosition");
-          },
-          function () {},
-          { enableHighAccuracy: true, maximumAge: 3000, timeout: 8000 }
-        );
-      } catch (_) {}
+      const isHidden = (typeof document !== "undefined" && Boolean(document.hidden)) || bgState.hidden;
+      if (!gpsRunning && !isHidden) return;
+      const now = Date.now();
+      bgState.lastHeartbeatAtMs = now;
+      if (gpsRunning && hasGeo && isHidden) {
+        const fixAgeMs = lastFix && lastFix.ts ? (now - lastFix.ts) : Infinity;
+        if (fixAgeMs > 20000 && !nativeWatchActive) {
+          try { startGps(true); } catch (_) {}
+        }
+        try {
+          navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              if (pos && pos.coords) handleFix(pos.coords, "bg_getCurrentPosition");
+            },
+            function () {},
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 8000 }
+          );
+        } catch (_) {}
+      }
+      if (isHidden) {
+        postBgHeartbeatToServiceWorker("bg_interval");
+        emit("runtime:background_tick", { ts: now, lastFixTs: lastFix ? lastFix.ts : 0 });
+      }
     }, 4000);
+    if (gpsBgFallbackTimer && typeof gpsBgFallbackTimer.unref === "function") gpsBgFallbackTimer.unref();
   }
 
   function scheduleGpsRetry() {
@@ -310,6 +351,7 @@
       gpsRetryTimer = null;
       if (gpsRunning) startGps(true);
     }, 5000);
+    if (gpsRetryTimer && typeof gpsRetryTimer.unref === "function") gpsRetryTimer.unref();
   }
 
   function startGps(forceRestart) {
@@ -594,23 +636,79 @@
     return "granted";
   }
 
-  if (typeof document !== "undefined") {
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) {
-        if (gpsRunning) {
-          if (gpsWatchId === null) startGps(false);
-          startBgGpsFallback();
-        }
-      } else {
-        stopBgGpsFallback();
-        if (gpsRunning) requestImmediateFix();
-      }
+  function enterBackgroundLifecycle(reason) {
+    bgState.hidden = true;
+    if (!bgState.hiddenSinceMs) bgState.hiddenSinceMs = Date.now();
+    if (gpsRunning) {
+      if (gpsWatchId === null && !nativeWatchActive) startGps(false);
+      startBgGpsFallback();
+    }
+    postBgHeartbeatToServiceWorker(reason || "hidden");
+    emit("runtime:background_enter", { reason: reason || "hidden", ts: Date.now() });
+  }
+
+  function reconcileForegroundLifecycle(reason) {
+    const now = Date.now();
+    const hiddenDur = bgState.hiddenSinceMs ? Math.max(0, now - bgState.hiddenSinceMs) : 0;
+    bgState.hidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
+    if (!bgState.hidden) {
+      bgState.hiddenSinceMs = 0;
+      stopBgGpsFallback();
+    }
+    if (now - bgState.lastReconcileAtMs < 220 && reason !== "manual" && reason !== "online") return false;
+    bgState.lastReconcileAtMs = now;
+    bgState.resumeCount += 1;
+    if (gpsRunning) {
+      if (gpsWatchId === null && !nativeWatchActive) startGps(false);
+      requestImmediateFix();
+    }
+    const online = typeof navigator === "undefined" ? true : (navigator.onLine !== false);
+    emit("runtime:foreground_reconcile", {
+      reason: reason || "resume",
+      hiddenDurationMs: hiddenDur,
+      online: online,
+      offGrid: !online,
+      ts: now
     });
+    try {
+      if (typeof global.dispatchEvent === "function" && typeof global.CustomEvent === "function") {
+        global.dispatchEvent(new global.CustomEvent("az:app-resume", { detail: { reason: reason || "resume", hiddenDurationMs: hiddenDur, online: online } }));
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) enterBackgroundLifecycle("visibility_hidden");
+      else reconcileForegroundLifecycle("visibility_visible");
+    });
+    document.addEventListener("freeze", function () { enterBackgroundLifecycle("page_freeze"); });
+    document.addEventListener("resume", function () { reconcileForegroundLifecycle("page_resume"); });
   }
   if (typeof global.addEventListener === "function") {
-    global.addEventListener("online", function () {
-      if (gpsRunning) requestImmediateFix();
+    global.addEventListener("pagehide", function () { enterBackgroundLifecycle("pagehide"); });
+    global.addEventListener("pageshow", function () { reconcileForegroundLifecycle("pageshow"); });
+    global.addEventListener("focus", function () {
+      if (typeof document === "undefined" || !document.hidden) reconcileForegroundLifecycle("window_focus");
     });
+    global.addEventListener("online", function () {
+      reconcileForegroundLifecycle("online");
+    });
+    global.addEventListener("offline", function () {
+      emit("runtime:network_offline", { offGrid: true, ts: Date.now() });
+    });
+  }
+  if (typeof navigator !== "undefined" && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === "function") {
+    try {
+      navigator.serviceWorker.addEventListener("message", function (ev) {
+        const d = ev && ev.data;
+        if (!d || !d.type) return;
+        if (d.type === "AZ_SW_RECONCILE_OUTBOX" || d.type === "AZ_SW_WAKE_PULSE") {
+          reconcileForegroundLifecycle(d.type === "AZ_SW_WAKE_PULSE" ? "sw_wake_pulse" : "sw_sync");
+        }
+      });
+    } catch (_) {}
   }
 
   /* -------------------- Ponte Nexos / Capacitor -------------------- */
@@ -688,6 +786,17 @@
         }
         return on("compass:heading", fn);
       }
+    },
+    background: {
+      getState: function () {
+        return Object.assign({}, bgState, {
+          hidden: typeof document !== "undefined" ? Boolean(document.hidden) : bgState.hidden,
+          online: typeof navigator === "undefined" ? true : (navigator.onLine !== false)
+        });
+      },
+      enterBackground: enterBackgroundLifecycle,
+      reconcile: reconcileForegroundLifecycle,
+      sendSwHeartbeat: postBgHeartbeatToServiceWorker
     },
     nexos: {
       getSnapshot: getSnapshot,

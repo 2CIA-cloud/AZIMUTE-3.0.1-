@@ -1,6 +1,7 @@
 const CACHE_NAME = 'azimute-app-shell-v7.77';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
+let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
 const MAP_CACHE_MAX = 6000;
 const ASSETS = [
   './',
@@ -261,12 +262,81 @@ self.addEventListener('message', (event) => {
       alarms: Array.isArray(data.alarms) ? data.alarms : []
     };
     reply({ ok: true, count: swNomadAlarmsState.alarms.length, silenced: swNomadAlarmsState.silencedByActiveGroup });
+  } else if (data.type === 'AZ_BG_TELEMETRY_HEARTBEAT') {
+    swBgSessionState.active = true;
+    swBgSessionState.roomCode = String(data.roomCode || swBgSessionState.roomCode || '');
+    swBgSessionState.qra = String(data.qra || swBgSessionState.qra || '');
+    swBgSessionState.reagruparActive = Boolean(data.reagruparActive);
+    if (data.lastFix) swBgSessionState.lastFix = data.lastFix;
+    swBgSessionState.lastHeartbeatAt = Date.now();
+    reply({ ok: true, ts: swBgSessionState.lastHeartbeatAt, pendingAlerts: swBgSessionState.pendingAlerts.length });
+  } else if (data.type === 'AZ_BG_CRITICAL_ALERT') {
+    const alertId = String(data.id || ((data.alertKind || 'ALERTA') + '_' + (data.qra || 'OPR') + '_' + Math.floor((data.ts || Date.now()) / 10000)));
+    swBgSessionState.pendingAlerts = swBgSessionState.pendingAlerts
+      .filter((a) => a && a.id !== alertId && (Date.now() - (a.ts || 0) <= 2700000))
+      .concat([{
+        id: alertId,
+        alertKind: String(data.alertKind || 'REAGRUPAR'),
+        qra: String(data.qra || 'EQUIPE'),
+        roomCode: String(data.roomCode || ''),
+        text: String(data.text || 'Solicitacao critica de equipe'),
+        lat: data.lat,
+        lng: data.lng,
+        ts: Number(data.ts || Date.now())
+      }])
+      .slice(-20);
+    if (self.registration && typeof self.registration.showNotification === 'function') {
+      const title = '[' + String(data.alertKind || 'ALERTA') + '] ' + String(data.qra || 'EQUIPE') + (data.roomCode ? (' • ' + data.roomCode) : '');
+      event.waitUntil(
+        self.registration.showNotification(title, {
+          body: String(data.text || 'Solicitacao imediata da equipe'),
+          tag: 'az-crit-' + String(data.alertKind || 'ALERTA'),
+          renotify: true,
+          requireInteraction: true,
+          silent: Boolean(data.silent),
+          vibrate: [500, 200, 500, 200, 800],
+          icon: './icon-192x192.png',
+          badge: './favicon-32x32.png',
+          data: {
+            kind: 'alert',
+            alertKind: String(data.alertKind || 'REAGRUPAR'),
+            roomCode: String(data.roomCode || ''),
+            lat: data.lat,
+            lng: data.lng
+          }
+        }).then(() => reply({ ok: true, shown: true })).catch(() => reply({ ok: true, shown: false }))
+      );
+    } else {
+      reply({ ok: true, shown: false });
+    }
+  } else if (data.type === 'AZ_BG_RECONCILE_PULL') {
+    const snap = Object.assign({}, swBgSessionState, { pendingAlerts: swBgSessionState.pendingAlerts.slice() });
+    if (data.ackAlerts) swBgSessionState.pendingAlerts = [];
+    reply({ ok: true, state: snap });
+  }
+});
+
+function notifyClientsToReconcile(tag) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
+    for (const client of clientsArr) {
+      try {
+        client.postMessage({ type: 'AZ_SW_RECONCILE_OUTBOX', tag: String(tag || 'sync'), ts: Date.now() });
+      } catch (_) {}
+    }
+  });
+}
+
+self.addEventListener('sync', (event) => {
+  if (!event) return;
+  if (event.tag === 'az-outbox-reconcile' || event.tag === 'az-telemetry-keepalive') {
+    event.waitUntil(notifyClientsToReconcile(event.tag));
   }
 });
 
 self.addEventListener('notificationclick', (event) => {
   try { event.notification.close(); } catch (_) {}
   const payload = (event.notification && event.notification.data) || {};
+  const msgType = payload.kind === 'alert' ? 'AZ_OPEN_CRITICAL_ALERT' : 'AZ_OPEN_GROUP_CHAT';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
       for (const client of clientsArr) {
@@ -275,9 +345,12 @@ self.addEventListener('notificationclick', (event) => {
         }
         try {
           client.postMessage({
-            type: 'AZ_OPEN_GROUP_CHAT',
+            type: msgType,
             roomCode: payload.roomCode || '',
-            kind: payload.kind || 'chat'
+            kind: payload.kind || 'chat',
+            alertKind: payload.alertKind || '',
+            lat: payload.lat,
+            lng: payload.lng
           });
         } catch (_) {}
         return client;
