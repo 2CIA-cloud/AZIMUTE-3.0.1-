@@ -5741,6 +5741,9 @@ function initAzimuteGeo() {
       if (typeof window.azimuteOnOperatorMoved === "function") {
         try { window.azimuteOnOperatorMoved(p.lat, p.lng, p.spd); } catch (_) {}
       }
+      try {
+        window.dispatchEvent(new CustomEvent("az:gps-motion-tick", { detail: { lat: p.lat, lng: p.lng, speedMps: typeof p.spd === "number" ? p.spd : 0, accuracyM: p.acc, ts: Date.now() } }));
+      } catch (_) {}
       if (p.fromMain || !p.acc || p.acc <= 150) {
         try { fetchNearbyStreets(p.lat, p.lng, false); } catch (_) {}
       } else {
@@ -5756,6 +5759,79 @@ function initAzimuteGeo() {
 
   window.azimuteOnMainGpsFix = (coords) => handleIncomingGpsCoords(coords, false);
   window._azGetGpsMarkerLngLat = () => (gpsMarker && typeof gpsMarker.getLngLat === "function" ? gpsMarker.getLngLat() : null);
+
+  let _pfStalledSinceMs = 0;
+  window.azimuteGetLiveMotionSnapshot = function () {
+    const now = Date.now();
+    const spdAge = lastGpsSpeedTimestamp > 0 ? (now - lastGpsSpeedTimestamp) : Infinity;
+    const spdMps = (typeof lastSpeed === "number" && Number.isFinite(lastSpeed) && lastSpeed >= 0 && spdAge < 25000) ? lastSpeed : 0;
+    if (spdMps >= 0.42) {
+      _pfStalledSinceMs = 0;
+    } else if (!_pfStalledSinceMs) {
+      _pfStalledSinceMs = lastMoveTimestamp > 0 ? lastMoveTimestamp : now;
+    }
+    return {
+      lat: Array.isArray(lastPos) ? lastPos[0] : (typeof window.azimuteLastGeoLat === "number" ? window.azimuteLastGeoLat : null),
+      lng: Array.isArray(lastPos) ? lastPos[1] : (typeof window.azimuteLastGeoLon === "number" ? window.azimuteLastGeoLon : null),
+      speedMps: spdMps,
+      speedKmh: Math.round(spdMps * 36) / 10,
+      accuracyM: typeof lastAccuracy === "number" ? lastAccuracy : null,
+      headingDeg: typeof getFinalHeading === "function" ? getFinalHeading() : 0,
+      travelMode: currentTravelMode || null,
+      speedTs: lastGpsSpeedTimestamp || 0,
+      moveTs: lastMoveTimestamp || 0,
+      stalledSinceMs: _pfStalledSinceMs
+    };
+  };
+
+  window.azimuteFetchRouteDirect = function (origLat, origLng, destLat, destLng, isWalking) {
+    return fetchOsrmRoute(origLat, origLng, destLat, destLng, Boolean(isWalking));
+  };
+
+  window.azimuteInspectSectorRoadContext = function (lat, lng) {
+    let roadName = "";
+    let roadClass = "";
+    let isAlley = false;
+    try {
+      if (map && typeof map.isStyleLoaded === "function" && map.isStyleLoaded()) {
+        const layerIds = getTransportLayerIdsForStyle();
+        if (layerIds.length) {
+          const pt = map.project([lng, lat]);
+          const bbox = [[pt.x - 52, pt.y - 52], [pt.x + 52, pt.y + 52]];
+          const feats = map.queryRenderedFeatures(bbox, { layers: layerIds }) || [];
+          for (let i = 0; i < feats.length; i++) {
+            const pr = (feats[i] && feats[i].properties) || {};
+            const cls = String(pr.subclass || pr.service || pr.highway || pr.class || "").toLowerCase();
+            const nm = String(pr.name || pr["name:pt"] || "").trim();
+            if (!roadClass && cls) roadClass = cls;
+            if (!roadName && nm) roadName = nm;
+            if (/^(alley|footway|path|steps|pedestrian|track|corridor|bridleway)$/.test(cls)) {
+              isAlley = true;
+            }
+          }
+        }
+        if (!roadName) {
+          const near = extractStreetsFromMapLibre(lat, lng);
+          if (near && Array.isArray(near.list) && near.list[0]) {
+            roadName = String(near.list[0].name || near.list[0] || "").trim();
+          }
+        }
+      }
+    } catch (_) {}
+    if (!roadName && cachedNearbyStreets && cachedNearbyStreets.length) {
+      const firstNear = cachedNearbyStreets[0];
+      roadName = String((firstNear && firstNear.name) || firstNear || "").trim();
+    }
+    if (/\b(beco|viela|escada|escadaria|travessa|passagem|servidao|servidão|trilha)\b/i.test(roadName)) {
+      isAlley = true;
+    }
+    return {
+      roadName: roadName,
+      roadClass: roadClass,
+      isAlley: isAlley,
+      hasVehicularAccess: !isAlley
+    };
+  };
 
   syncFromMainAzimuteGps(true);
   setInterval(() => {

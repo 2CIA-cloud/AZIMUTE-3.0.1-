@@ -686,8 +686,398 @@
     return null;
   }
 
+  /* ---------- FASE 3: MOTOR PONTO FUTURO (ETA DINAMICO + CACHE STREET VIEW + VIELAS) ---------- */
+  const PF_ROUTE_CACHE_KEY = "az_pf_route_cache_v1";
+  const PF_SV_CACHE_KEY = "az_pf_sv_cache_v1";
+  const STANDARD_PACE_FOOT_MPS = 1.39;      // 5,0 km/h padrao a pe
+  const STANDARD_PACE_VEHICLE_MPS = 11.11;  // 40,0 km/h padrao embarcado urbano
+  const _pfRouteMemCache = new Map();
+  const _pfSvMemCache = new Map();
+
+  function readJsonCacheMap(lsKey) {
+    try {
+      if (typeof localStorage === "undefined") return {};
+      const parsed = JSON.parse(localStorage.getItem(lsKey) || "{}");
+      return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeJsonCacheEntry(lsKey, entryKey, val, maxEntries) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const mapObj = readJsonCacheMap(lsKey);
+      mapObj[entryKey] = Object.assign({}, val, { cachedAt: Date.now() });
+      const keys = Object.keys(mapObj);
+      if (keys.length > (maxEntries || 20)) {
+        keys.sort(function (a, b) { return (Number(mapObj[a] && mapObj[a].cachedAt) || 0) - (Number(mapObj[b] && mapObj[b].cachedAt) || 0); });
+        while (keys.length > (maxEntries || 20)) {
+          const drop = keys.shift();
+          delete mapObj[drop];
+        }
+      }
+      localStorage.setItem(lsKey, JSON.stringify(mapObj));
+    } catch (_) {}
+  }
+
+  function isAlleyRoadHint(roadName, explicitFlag) {
+    if (explicitFlag === true) return true;
+    const s = normStr(roadName || "");
+    if (!s) return false;
+    return /\b(beco|viela|escada|escadaria|travessa|passagem|servidao|trilha|pedestre|galeria)\b/.test(s);
+  }
+
+  function computePontoFuturoMetrics(opts) {
+    const o = (opts && typeof opts === "object") ? opts : {};
+    const distM = Math.max(0, Number(o.distanceM) || 0);
+    const mode = (o.mode === "carro" || o.mode === "embarcado") ? "embarcado" : "pe";
+    const stdFootMps = STANDARD_PACE_FOOT_MPS;
+    const stdVehicleMps = STANDARD_PACE_VEHICLE_MPS;
+    const stdMps = mode === "embarcado" ? stdVehicleMps : stdFootMps;
+    const etaFootSec = distM <= 5 ? 0 : Math.max(1, Math.round(distM / stdFootMps));
+    const etaVehicleSec = distM <= 5 ? 0 : Math.max(1, Math.round(distM / stdVehicleMps));
+    const rawSpd = Number(o.gpsSpeedMps);
+    const realMps = (Number.isFinite(rawSpd) && rawSpd >= 0) ? rawSpd : 0;
+    const hasMovingSpeed = realMps >= 0.42;
+    const effectiveMps = hasMovingSpeed ? Math.min(48, Math.max(0.42, realMps)) : stdMps;
+    const etaDynamicSec = distM <= 5 ? 0 : Math.max(1, Math.round(distM / effectiveMps));
+    const nowMs = Number(o.nowMs) || Date.now();
+    const stalledSec = (!hasMovingSpeed && distM > 25 && Number(o.stalledSinceMs) > 0)
+      ? Math.max(0, Math.round((nowMs - Number(o.stalledSinceMs)) / 1000))
+      : 0;
+    const stopAlert = Boolean(distM > 25 && !hasMovingSpeed && stalledSec >= 20);
+    const ratioVsModePct = hasMovingSpeed ? Math.round(((realMps - stdMps) / stdMps) * 100) : 0;
+    const realSpeedKmh = Math.round(realMps * 36) / 10;
+    const etaFootLabel = distM <= 5 ? "0 min" : formatDuration(etaFootSec);
+    const etaVehicleLabel = distM <= 5 ? "0 min" : formatDuration(etaVehicleSec);
+    const etaDynamicLabel = distM <= 5 ? "NO DESTINO" : formatDuration(etaDynamicSec);
+    let paceComparisonText = "";
+    if (distM <= 5) {
+      paceComparisonText = "Destino alcancado (<= 5 m)";
+    } else if (hasMovingSpeed) {
+      const sign = ratioVsModePct >= 0 ? "+" : "";
+      const refName = mode === "embarcado" ? "embarcado 40 km/h" : "a pe 5 km/h";
+      paceComparisonText = realSpeedKmh.toFixed(1).replace(".", ",") + " km/h GPS (" + sign + ratioVsModePct + "% vs padrao " + refName + ")";
+    } else if (stopAlert) {
+      paceComparisonText = "PARADA DETECTADA (" + stalledSec + "s) | Padrao a pe " + etaFootLabel + " / emb. " + etaVehicleLabel;
+    } else {
+      paceComparisonText = "GPS 0,0 km/h | Padrao a pe " + etaFootLabel + " / emb. " + etaVehicleLabel;
+    }
+    return {
+      distanceM: Math.round(distM),
+      mode: mode,
+      realSpeedMps: realMps,
+      realSpeedKmh: realSpeedKmh,
+      hasMovingSpeed: hasMovingSpeed,
+      etaDynamicSec: etaDynamicSec,
+      etaDynamicLabel: etaDynamicLabel,
+      etaFootSec: etaFootSec,
+      etaFootLabel: etaFootLabel,
+      etaVehicleSec: etaVehicleSec,
+      etaVehicleLabel: etaVehicleLabel,
+      ratioVsModePct: ratioVsModePct,
+      stalledSec: stalledSec,
+      stopAlert: stopAlert,
+      paceComparisonText: paceComparisonText
+    };
+  }
+
+  function decimateLngLat(coords, maxPts) {
+    if (!Array.isArray(coords) || coords.length <= (maxPts || 140)) return coords || [];
+    const cap = Math.max(8, maxPts || 140);
+    const out = [];
+    const step = (coords.length - 1) / (cap - 1);
+    for (let i = 0; i < cap; i++) out.push(coords[Math.round(i * step)]);
+    return out;
+  }
+
+  async function tracePontoFuturoRoute(origLat, origLng, destLat, destLng, mode, opts) {
+    const o = (opts && typeof opts === "object") ? opts : {};
+    const m = (mode === "carro" || mode === "embarcado") ? "embarcado" : "pe";
+    if (![origLat, origLng, destLat, destLng].every(Number.isFinite)) {
+      return { ok: false, reason: "invalid_coords", coordsLngLat: [], distanceM: 0, durationSec: 0, mode: m, source: "none" };
+    }
+    const rKey = "pfr_" + m + "_" + origLat.toFixed(4) + "_" + origLng.toFixed(4) + "_" + destLat.toFixed(4) + "_" + destLng.toFixed(4);
+    const memHit = _pfRouteMemCache.get(rKey);
+    const isOffline = Boolean(o.forceOffline) || (typeof navigator !== "undefined" && navigator.onLine === false);
+    if (isOffline && memHit) return Object.assign({}, memHit, { source: "cache" });
+
+    if (!isOffline) {
+      let osrmRoute = null;
+      if (typeof global.azimuteFetchRouteDirect === "function") {
+        try { osrmRoute = await global.azimuteFetchRouteDirect(origLat, origLng, destLat, destLng, m === "pe"); } catch (_) {}
+      } else if (typeof fetch === "function") {
+        const profileUrl = m === "pe"
+          ? ("https://routing.openstreetmap.de/routed-foot/route/v1/foot/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson")
+          : ("https://router.project-osrm.org/route/v1/driving/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson");
+        try {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tId = ctrl ? setTimeout(function () { ctrl.abort(); }, 4200) : null;
+          const resp = await fetch(profileUrl, ctrl ? { signal: ctrl.signal } : undefined);
+          if (tId) clearTimeout(tId);
+          if (resp && resp.ok) {
+            const data = await resp.json();
+            if (data && Array.isArray(data.routes) && data.routes[0]) osrmRoute = data.routes[0];
+          }
+        } catch (_) {}
+      }
+      if (osrmRoute && osrmRoute.geometry && Array.isArray(osrmRoute.geometry.coordinates) && osrmRoute.geometry.coordinates.length >= 2) {
+        const coords = decimateLngLat(osrmRoute.geometry.coordinates, 140);
+        const rec = {
+          ok: true,
+          coordsLngLat: coords,
+          distanceM: Math.max(1, Math.round(Number(osrmRoute.distance) || haversineMeters(origLat, origLng, destLat, destLng))),
+          durationSec: Math.max(1, Math.round(Number(osrmRoute.duration) || 60)),
+          mode: m,
+          source: "osrm"
+        };
+        _pfRouteMemCache.set(rKey, rec);
+        writeJsonCacheEntry(PF_ROUTE_CACHE_KEY, rKey, rec, 20);
+        return rec;
+      }
+    }
+
+    const lsMap = readJsonCacheMap(PF_ROUTE_CACHE_KEY);
+    if (memHit || (lsMap[rKey] && Array.isArray(lsMap[rKey].coordsLngLat) && lsMap[rKey].coordsLngLat.length >= 2)) {
+      const hit = memHit || lsMap[rKey];
+      _pfRouteMemCache.set(rKey, hit);
+      return Object.assign({}, hit, { ok: true, source: "cache" });
+    }
+
+    const geoCoords = buildOfflineGeometry({ lat: origLat, lon: origLng }, { lat: destLat, lon: destLng }, 1);
+    const approxDistM = Math.max(1, Math.round(haversineMeters(origLat, origLng, destLat, destLng) * 1.12));
+    const stdSpd = m === "embarcado" ? STANDARD_PACE_VEHICLE_MPS : STANDARD_PACE_FOOT_MPS;
+    const fallbackRec = {
+      ok: true,
+      coordsLngLat: geoCoords,
+      distanceM: approxDistM,
+      durationSec: Math.max(1, Math.round(approxDistM / stdSpd)),
+      mode: m,
+      source: "offline"
+    };
+    _pfRouteMemCache.set(rKey, fallbackRec);
+    writeJsonCacheEntry(PF_ROUTE_CACHE_KEY, rKey, fallbackRec, 20);
+    return fallbackRec;
+  }
+
+  function buildSectorSchematicSvgDataUrl(lat, lng, meta) {
+    const m = (meta && typeof meta === "object") ? meta : {};
+    const accent = String(m.colorHex || "#C5A869").replace(/[^#A-Za-z0-9]/g, "") || "#C5A869";
+    const isAlley = Boolean(m.isAlley);
+    const roadRaw = String(m.roadName || (isAlley ? "VIELA / PASSAGEM ESTREITA" : "SETOR SEM CAPTURA VEICULAR")).slice(0, 38);
+    const safeRoad = roadRaw.replace(/[&<>"']/g, "");
+    const brg = Number.isFinite(Number(m.bearingDeg)) ? Math.round(((Number(m.bearingDeg) % 360) + 360) % 360) : 0;
+    const badge = isAlley ? "FALLBACK VIELA / ACESSO ESTREITO" : (m.offline ? "CACHE ESQUEMATICO OFFLINE" : "ESQUEMA VETORIAL DE SETOR");
+    const coordTxt = Number(lat).toFixed(5) + ", " + Number(lng).toFixed(5) + " | AZ " + String(brg).padStart(3, "0") + " GRAUS";
+    const corridorWalls = isAlley
+      ? '<line x1="128" y1="150" x2="162" y2="54" stroke="#C5A869" stroke-width="2" stroke-dasharray="5 3"/><line x1="232" y1="150" x2="198" y2="54" stroke="#C5A869" stroke-width="2" stroke-dasharray="5 3"/><rect x="86" y="42" width="42" height="108" fill="#161616" stroke="#2A2A2A" stroke-width="1"/><rect x="232" y="42" width="42" height="108" fill="#161616" stroke="#2A2A2A" stroke-width="1"/>'
+      : '<line x1="76" y1="150" x2="152" y2="56" stroke="#C5A869" stroke-opacity="0.55" stroke-width="1.6"/><line x1="284" y1="150" x2="208" y2="56" stroke="#C5A869" stroke-opacity="0.55" stroke-width="1.6"/><line x1="180" y1="150" x2="180" y2="60" stroke="' + accent + '" stroke-width="1.6" stroke-dasharray="6 4"/>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="164" viewBox="0 0 360 164">' +
+      '<rect width="360" height="164" fill="#0D0D0D"/>' +
+      '<rect x="1" y="1" width="358" height="162" rx="8" fill="none" stroke="#262626" stroke-width="1.5"/>' +
+      '<line x1="0" y1="54" x2="360" y2="54" stroke="#1F1F1F" stroke-width="1"/>' +
+      '<line x1="40" y1="98" x2="320" y2="98" stroke="#191919" stroke-width="1"/>' +
+      corridorWalls +
+      '<polygon points="180,44 191,55 180,66 169,55" fill="' + accent + '" stroke="#0D0D0D" stroke-width="2"/>' +
+      '<circle cx="180" cy="55" r="3" fill="#0D0D0D"/>' +
+      '<rect x="8" y="8" width="234" height="20" rx="4" fill="#161616" stroke="#C5A869" stroke-width="1"/>' +
+      '<text x="15" y="21" fill="#C5A869" font-family="monospace" font-size="9.5" font-weight="700">' + badge + '</text>' +
+      '<rect x="294" y="8" width="58" height="20" rx="4" fill="#161616" stroke="' + accent + '" stroke-width="1"/>' +
+      '<text x="323" y="21" text-anchor="middle" fill="' + accent + '" font-family="monospace" font-size="9.5" font-weight="700">AZ ' + String(brg).padStart(3, "0") + '</text>' +
+      '<rect x="8" y="122" width="344" height="34" rx="5" fill="#161616" fill-opacity="0.94" stroke="#292929" stroke-width="1"/>' +
+      '<text x="16" y="136" fill="#F5F5F5" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700">' + safeRoad + '</text>' +
+      '<text x="16" y="149" fill="#C5A869" font-family="monospace" font-size="9.2">' + coordTxt + '</text>' +
+      '</svg>';
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  async function fetchImageAsDataUrl(url, timeoutMs) {
+    if (typeof fetch !== "function") return null;
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 3800) : null;
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (!res || !res.ok) return null;
+      const cType = (res.headers && res.headers.get && res.headers.get("content-type")) || "image/jpeg";
+      if (!/^image\//i.test(cType)) return null;
+      if (typeof res.arrayBuffer === "function") {
+        const buf = await res.arrayBuffer();
+        if (!buf || buf.byteLength < 250 || buf.byteLength > 260000) return null;
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        if (typeof btoa === "function") return "data:" + cType + ";base64," + btoa(bin);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function resolveStreetViewPreview(lat, lng, opts) {
+    const o = (opts && typeof opts === "object") ? opts : {};
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return { ok: false, imageUrl: "", cached: false, isAlleyFallback: true, source: "invalid", label: "COORDENADA INVALIDA" };
+    }
+    const svKey = "pfsv_" + Number(lat).toFixed(4) + "_" + Number(lng).toFixed(4);
+    const roadName = String(o.roadName || "").trim();
+    const alleyDetected = isAlleyRoadHint(roadName, o.isAlley);
+    const bearingDeg = Number.isFinite(Number(o.bearingDeg)) ? Number(o.bearingDeg) : 0;
+    const colorHex = o.colorHex || "#C5A869";
+
+    let cachedEntry = _pfSvMemCache.get(svKey) || null;
+    if (!cachedEntry) {
+      const lsMap = readJsonCacheMap(PF_SV_CACHE_KEY);
+      if (lsMap[svKey] && lsMap[svKey].imageUrl) cachedEntry = lsMap[svKey];
+    }
+    if (!cachedEntry && global.AzIdb && typeof global.AzIdb.get === "function") {
+      try {
+        const idbVal = await global.AzIdb.get("kv", svKey);
+        if (idbVal && idbVal.imageUrl) cachedEntry = idbVal;
+      } catch (_) {}
+    }
+
+    if (cachedEntry && cachedEntry.imageUrl && !o.bypassCache) {
+      _pfSvMemCache.set(svKey, cachedEntry);
+      return {
+        ok: true,
+        imageUrl: cachedEntry.imageUrl,
+        cached: true,
+        isAlleyFallback: Boolean(cachedEntry.isAlleyFallback),
+        source: cachedEntry.isAlleyFallback ? "viela_cache" : "cache_offline",
+        roadName: cachedEntry.roadName || roadName,
+        label: cachedEntry.isAlleyFallback ? "CACHE LOCAL • FALLBACK VIELA" : "STREET VIEW • CACHE OFFLINE"
+      };
+    }
+
+    async function persistPreviewEntry(rec) {
+      _pfSvMemCache.set(svKey, rec);
+      writeJsonCacheEntry(PF_SV_CACHE_KEY, svKey, rec, 18);
+      if (global.AzIdb && typeof global.AzIdb.put === "function") {
+        try { await global.AzIdb.put("kv", { key: svKey, imageUrl: rec.imageUrl, isAlleyFallback: rec.isAlleyFallback, roadName: rec.roadName, cachedAt: Date.now() }); } catch (_) {}
+      }
+    }
+
+    if (alleyDetected) {
+      const alleyUrl = buildSectorSchematicSvgDataUrl(lat, lng, { isAlley: true, roadName: roadName || "Viela / Beco sem acesso veicular", bearingDeg: bearingDeg, colorHex: colorHex });
+      const rec = { imageUrl: alleyUrl, isAlleyFallback: true, roadName: roadName || "Viela / Beco", source: "viela_fallback" };
+      await persistPreviewEntry(rec);
+      return {
+        ok: true,
+        imageUrl: alleyUrl,
+        cached: false,
+        isAlleyFallback: true,
+        source: "viela_fallback",
+        roadName: rec.roadName,
+        label: "FALLBACK VIELA • SEM COBERTURA VEICULAR"
+      };
+    }
+
+    const isOffline = Boolean(o.forceOffline) || (typeof navigator !== "undefined" && navigator.onLine === false);
+    if (!isOffline) {
+      let gsvApiKey = "";
+      try {
+        gsvApiKey = String(global.AZIMUTE_GSV_KEY || (typeof localStorage !== "undefined" && localStorage.getItem("az_gsv_api_key")) || "").trim();
+      } catch (_) {}
+      if (gsvApiKey && typeof fetch === "function") {
+        try {
+          const metaUrl = "https://maps.googleapis.com/maps/api/streetview/metadata?location=" + lat + "," + lng + "&radius=35&source=outdoor&key=" + encodeURIComponent(gsvApiKey);
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tm = ctrl ? setTimeout(function () { ctrl.abort(); }, 3200) : null;
+          const mRes = await fetch(metaUrl, ctrl ? { signal: ctrl.signal } : undefined);
+          if (tm) clearTimeout(tm);
+          const mJson = (mRes && mRes.ok) ? await mRes.json() : null;
+          if (mJson && mJson.status === "OK") {
+            const imgUrl = "https://maps.googleapis.com/maps/api/streetview?size=360x164&location=" + lat + "," + lng + "&heading=" + Math.round(bearingDeg) + "&pitch=0&fov=85&source=outdoor&key=" + encodeURIComponent(gsvApiKey);
+            const dataUrl = await fetchImageAsDataUrl(imgUrl, 4000);
+            const finalImg = dataUrl || imgUrl;
+            const rec = { imageUrl: finalImg, isAlleyFallback: false, roadName: roadName, source: "streetview_live" };
+            await persistPreviewEntry(rec);
+            return {
+              ok: true,
+              imageUrl: finalImg,
+              cached: Boolean(dataUrl),
+              isAlleyFallback: false,
+              source: "streetview_live",
+              roadName: roadName,
+              label: "STREET VIEW • CACHE LOCAL ATIVO"
+            };
+          }
+        } catch (_) {}
+      }
+
+      if (typeof fetch === "function") {
+        try {
+          const wikiUrl = "https://commons.wikimedia.org/w/api.php?origin=*&action=query&format=json&generator=geosearch&ggsprimary=all&ggsnamespace=6&ggsradius=95&ggscoord=" + lat + "|" + lng + "&ggslimit=1&prop=imageinfo&iiprop=url&iiurlwidth=360";
+          const ctrlW = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const tmW = ctrlW ? setTimeout(function () { ctrlW.abort(); }, 3000) : null;
+          const wRes = await fetch(wikiUrl, ctrlW ? { signal: ctrlW.signal } : undefined);
+          if (tmW) clearTimeout(tmW);
+          if (wRes && wRes.ok) {
+            const wJson = await wRes.json();
+            const pages = wJson && wJson.query && wJson.query.pages ? Object.values(wJson.query.pages) : [];
+            const thumb = pages[0] && pages[0].imageinfo && pages[0].imageinfo[0] && (pages[0].imageinfo[0].thumburl || pages[0].imageinfo[0].url);
+            if (thumb) {
+              const dataUrl = await fetchImageAsDataUrl(thumb, 3800);
+              if (dataUrl) {
+                const rec = { imageUrl: dataUrl, isAlleyFallback: false, roadName: roadName, source: "street_photo_live" };
+                await persistPreviewEntry(rec);
+                return {
+                  ok: true,
+                  imageUrl: dataUrl,
+                  cached: true,
+                  isAlleyFallback: false,
+                  source: "street_photo_live",
+                  roadName: roadName,
+                  label: "VISTA DE VIA • SALVA EM CACHE LOCAL"
+                };
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    const fallbackSvg = buildSectorSchematicSvgDataUrl(lat, lng, {
+      isAlley: !isOffline,
+      offline: isOffline,
+      roadName: roadName || (isOffline ? "Setor Offline (Cache Local)" : "Via Estreita / Sem Captura Street View"),
+      bearingDeg: bearingDeg,
+      colorHex: colorHex
+    });
+    const fallbackRec = {
+      imageUrl: fallbackSvg,
+      isAlleyFallback: true,
+      roadName: roadName,
+      source: isOffline ? "offline_schematic" : "viela_fallback"
+    };
+    await persistPreviewEntry(fallbackRec);
+    return {
+      ok: true,
+      imageUrl: fallbackSvg,
+      cached: false,
+      isAlleyFallback: true,
+      source: fallbackRec.source,
+      roadName: roadName,
+      label: isOffline ? "OFFLINE • ESQUEMA DE SETOR EM CACHE" : "SEM CAPTURA STREET VIEW • FALLBACK VIELA"
+    };
+  }
+
+  function clearPontoFuturoCache() {
+    _pfRouteMemCache.clear();
+    _pfSvMemCache.clear();
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(PF_ROUTE_CACHE_KEY);
+        localStorage.removeItem(PF_SV_CACHE_KEY);
+      }
+    } catch (_) {}
+  }
+
   global.AzDeslocamento = {
-    version: "1.0.0",
+    version: "1.1.0",
+    STANDARD_PACE_FOOT_MPS: STANDARD_PACE_FOOT_MPS,
+    STANDARD_PACE_VEHICLE_MPS: STANDARD_PACE_VEHICLE_MPS,
     resolvePlace: resolvePlace,
     findCityProfile: findCityProfile,
     planTrip: planTrip,
@@ -695,6 +1085,11 @@
     startActiveTrip: startActiveTrip,
     stopActiveTrip: stopActiveTrip,
     updateTripProgressFromFix: updateTripProgressFromFix,
+    computePontoFuturoMetrics: computePontoFuturoMetrics,
+    tracePontoFuturoRoute: tracePontoFuturoRoute,
+    resolveStreetViewPreview: resolveStreetViewPreview,
+    buildSectorSchematicSvgDataUrl: buildSectorSchematicSvgDataUrl,
+    clearPontoFuturoCache: clearPontoFuturoCache,
     getCurrentPlan: function () { return currentPlan; },
     getActiveTrip: function () { return activeTrip; },
     openModal: openModal,
