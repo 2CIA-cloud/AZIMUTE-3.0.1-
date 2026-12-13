@@ -278,6 +278,32 @@
     }
   }
 
+  let gpsBgFallbackTimer = null;
+
+  function stopBgGpsFallback() {
+    if (gpsBgFallbackTimer) {
+      global.clearInterval(gpsBgFallbackTimer);
+      gpsBgFallbackTimer = null;
+    }
+  }
+
+  function startBgGpsFallback() {
+    if (gpsBgFallbackTimer || !gpsRunning) return;
+    if (typeof navigator === "undefined" || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") return;
+    gpsBgFallbackTimer = global.setInterval(function () {
+      if (!gpsRunning || typeof document === "undefined" || !document.hidden) return;
+      try {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            if (pos && pos.coords) handleFix(pos.coords, "bg_getCurrentPosition");
+          },
+          function () {},
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 8000 }
+        );
+      } catch (_) {}
+    }, 4000);
+  }
+
   function scheduleGpsRetry() {
     if (gpsRetryTimer || !gpsRunning) return;
     gpsRetryTimer = global.setTimeout(function () {
@@ -311,6 +337,9 @@
         },
         getGpsWatchOptions()
       );
+      if (typeof document !== "undefined" && document.hidden) {
+        startBgGpsFallback();
+      }
       return true;
     } catch (err) {
       emit("gps:error", err);
@@ -321,6 +350,7 @@
 
   function stopGps() {
     gpsRunning = false;
+    stopBgGpsFallback();
     if (gpsRetryTimer) {
       global.clearTimeout(gpsRetryTimer);
       gpsRetryTimer = null;
@@ -566,8 +596,14 @@
 
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && gpsRunning) {
-        requestImmediateFix();
+      if (document.hidden) {
+        if (gpsRunning) {
+          if (gpsWatchId === null) startGps(false);
+          startBgGpsFallback();
+        }
+      } else {
+        stopBgGpsFallback();
+        if (gpsRunning) requestImmediateFix();
       }
     });
   }

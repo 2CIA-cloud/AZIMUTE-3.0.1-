@@ -1,4 +1,4 @@
-/* AZIMUTE v3.0.2 — www/js/core/gps-kalman-filter.js
+﻿/* AZIMUTE v3.0.2 — www/js/core/gps-kalman-filter.js
  * Filtro Kalman 2D leve + Âncora Estacionaria (Anti-Drift).
  * Trava posicao e rumo de deslocamento GPS quando o operador esta parado,
  * preservando a bussola magnetica 100% livre para girar no mesmo eixo/centro.
@@ -28,6 +28,8 @@
     const highAccGateM = Number.isFinite(Number(cfg.highAccGateM)) ? Number(cfg.highAccGateM) : 20.0;
     const maxAcceptableAccM = Number.isFinite(Number(cfg.maxAcceptableAccM)) ? Number(cfg.maxAcceptableAccM) : 55.0;
 
+    const alleyAccRejectM = Number.isFinite(Number(cfg.alleyAccRejectM)) ? Number(cfg.alleyAccRejectM) : 35.0;
+    const alleyJumpMaxMps = Number.isFinite(Number(cfg.alleyJumpMaxMps)) ? Number(cfg.alleyJumpMaxMps) : 14.0;
     let anchor = null;
     let provisionalAnchor = false;
     let kalmanLat = null;
@@ -85,6 +87,22 @@
         };
       }
 
+      // Becos/vielas: multipath gera leituras com accuracy ruim e saltos laterais. Ignora accuracy > 35 m
+      // quando existe historico recente valido (ultimas leituras <= 35 m em ate 20 s).
+      const recentValidHistory = lastAcc <= alleyAccRejectM && (now - lastTs) <= 20000;
+      if (!force && rawAcc > alleyAccRejectM && recentValidHistory) {
+        return {
+          lat: anchor.lat,
+          lon: anchor.lon,
+          moved: false,
+          stationaryLocked: true,
+          suppressCourse: true,
+          rejectedSpike: true,
+          distanceFromAnchorM: 0,
+          accuracy: lastAcc
+        };
+      }
+
       if (!force && rawAcc > maxAcceptableAccM && lastAcc <= 45) {
         return {
           lat: anchor.lat,
@@ -101,6 +119,23 @@
       const distM = haversineMeters(anchor.lat, anchor.lon, fix.lat, fix.lon);
       const dtSec = Math.max(0.25, Math.min(30, (now - lastTs) / 1000));
       const estSpeedMps = speedMps !== null ? speedMps : (distM / dtSec);
+
+      // Salto multipath: deslocamento fisicamente impossivel para a velocidade reportada, com accuracy medio/ruim.
+      // Nao trava deslocamento curto (distM < 25 m passa pela suavizacao normal).
+      const reportedMps = speedMps !== null ? speedMps : 0;
+      const impliedMps = distM / dtSec;
+      if (!force && distM >= 25 && rawAcc > 15 && impliedMps > Math.max(alleyJumpMaxMps, reportedMps * 3 + 4) && dtSec <= 8 && lastAcc <= 45) {
+        return {
+          lat: anchor.lat,
+          lon: anchor.lon,
+          moved: false,
+          stationaryLocked: true,
+          suppressCourse: true,
+          rejectedSpike: true,
+          distanceFromAnchorM: 0,
+          accuracy: lastAcc
+        };
+      }
 
       const accuracySignificantlyImproved = (provisionalAnchor && rawAcc <= highAccGateM)
         || (rawAcc <= 28 && lastAcc > rawAcc * 1.45)

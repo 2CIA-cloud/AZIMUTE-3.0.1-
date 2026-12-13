@@ -35,6 +35,7 @@
 
   let outbox = Array.isArray(store.getJson(OUTBOX_KEY, [])) ? store.getJson(OUTBOX_KEY, []) : [];
   let wakeLockRef = null;
+  let keepAwakeDesired = false;
   let lastDroneTelemetry = null;
   const capturedMediaFrames = [];
 
@@ -102,9 +103,57 @@
       emit("nexos:outbox_flushed", { flushed: snapshot.length });
       return { flushed: snapshot.length, remaining: 0 };
     } catch (err) {
+      if (typeof customTransport !== "function") {
+        const rfRes = dispatchOutboxViaRadioAprsK1(snapshot);
+        if (rfRes.sent > 0) {
+          if (!session.endpoint) {
+            outbox = outbox.filter(function (it) { return !it._rfSent; });
+            persistOutbox();
+          }
+          emit("nexos:outbox_flushed_rf", { sent: rfRes.sent, transport: "radio-aprs-k1", remaining: outbox.length });
+          return { flushed: session.endpoint ? 0 : rfRes.sent, flushedRf: rfRes.sent, remaining: outbox.length, transport: "radio-aprs-k1" };
+        }
+      }
       emit("nexos:sync_error", { error: String(err && err.message || err), remaining: outbox.length });
       return { flushed: 0, remaining: outbox.length, error: String(err && err.message || err) };
     }
+  }
+
+  function getRadioAprsAdapter() {
+    if (global.AzMeshCodec && typeof global.AzMeshCodec.transmitPacket === "function") return global.AzMeshCodec;
+    if (rt && rt.nexos && typeof rt.nexos.getAdapter === "function") return rt.nexos.getAdapter("radio-aprs-k1");
+    return null;
+  }
+
+  function dispatchOutboxViaRadioAprsK1(items) {
+    const codec = getRadioAprsAdapter();
+    if (!codec || !Array.isArray(items) || items.length === 0) return { sent: 0 };
+    let sent = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || it._rfSent) continue;
+      const p = it.payload || {};
+      const lat = Number(p.lat != null ? p.lat : p.latitude);
+      const lng = Number(p.lng != null ? p.lng : p.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const kindUpper = String(p.eventType || p.kind || it.kind || "POS").toUpperCase();
+      const evType = kindUpper.indexOf("REAGRUPAR") >= 0 ? "REAGRUPAR" : (kindUpper.indexOf("FUTURO") >= 0 ? "PONTO_FUTURO" : "POS");
+      codec.transmitPacket({
+        eventType: evType,
+        senderId: session.operatorId || p.uid || "LOCAL",
+        qra: session.qra || p.qra || "OPR",
+        colorId: p.colorId || "gold",
+        lat: lat,
+        lng: lng,
+        speedKmh: p.speedKmh != null ? p.speedKmh : ((Number(p.speed) || 0) * 3.6),
+        heading: Number(p.heading) || 0,
+        ts: it.ts || Date.now(),
+        ttl: typeof p.ttl === "number" ? p.ttl : 2
+      }, { delayMs: sent * 260 });
+      it._rfSent = true;
+      sent++;
+    }
+    return { sent: sent };
   }
 
   /* -------------------- Hardware / Capacitor Bridge -------------------- */
@@ -129,6 +178,7 @@
   }
 
   async function keepAwake(enable) {
+    keepAwakeDesired = Boolean(enable);
     const plugin = getCapacitorPlugin("KeepAwake");
     if (plugin) {
       try {
@@ -138,11 +188,47 @@
     }
     if (typeof navigator !== "undefined" && navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
       try {
-        if (enable && !wakeLockRef) { wakeLockRef = await navigator.wakeLock.request("screen"); return true; }
+        if (enable && !wakeLockRef) {
+          wakeLockRef = await navigator.wakeLock.request("screen");
+          if (wakeLockRef && typeof wakeLockRef.addEventListener === "function") {
+            try {
+              wakeLockRef.addEventListener("release", function () { wakeLockRef = null; });
+            } catch (_) {}
+          }
+          return true;
+        }
         if (!enable && wakeLockRef) { await wakeLockRef.release(); wakeLockRef = null; return true; }
       } catch (_) {}
     }
     return false;
+  }
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) {
+        if (keepAwakeDesired && !wakeLockRef) keepAwake(true);
+        if (outbox.length > 0 && session.endpoint) {
+          persistOutbox();
+          flushOutbox();
+        }
+      }
+    });
+  }
+
+  if (typeof global.setInterval === "function") {
+    global.setInterval(function () {
+      if (outbox.length === 0) return;
+      const isOff = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (isOff || !session.endpoint) {
+        if (getRadioAprsAdapter()) {
+          dispatchOutboxViaRadioAprsK1(outbox);
+          persistOutbox();
+        }
+        return;
+      }
+      persistOutbox();
+      flushOutbox();
+    }, 15000);
   }
 
   function attachNativeCapacitorGpsPlugin() {
@@ -861,7 +947,16 @@
       enqueue: enqueueEvent,
       getOutbox: function () { return outbox.slice(); },
       clearOutbox: function () { outbox = []; persistOutbox(); },
-      flush: flushOutbox
+      flush: flushOutbox,
+      flushRadioFallback: function () { return dispatchOutboxViaRadioAprsK1(outbox); }
+    },
+    radioBridge: {
+      transportId: "radio-aprs-k1",
+      isAvailable: function () { return Boolean(getRadioAprsAdapter()); },
+      sendCompact: function (pkt, opts) {
+        const c = getRadioAprsAdapter();
+        return c ? c.transmitPacket(pkt, opts) : { ok: false, reason: "adapter_missing" };
+      }
     },
     native: {
       isCapacitor: isCapacitorNative,
@@ -936,6 +1031,15 @@
       global.addEventListener("focus", flushPendingSimLog);
     }
     flushPendingSimLog();
+    rt.events.on("mesh:packet_rx", function (rfPkt) {
+      if (!rfPkt || rfPkt._bridgedToNexos) return;
+      const online4g = (typeof navigator === "undefined" || navigator.onLine !== false) && Boolean(session.endpoint);
+      if (online4g) {
+        const item = enqueueEvent("mesh_bridge_" + String(rfPkt.eventType || "POS").toLowerCase(), Object.assign({}, rfPkt, { _bridgedToNexos: true }));
+        item._rfSent = true;
+        flushOutbox().catch(function () {});
+      }
+    });
     rt.events.emit("nexos:ready", { version: "3.0.0", native: isCapacitorNative() });
   }
 })(window);

@@ -8,7 +8,7 @@
 
   if (global.AzNotificationHub && global.AzAudioRouteGuard) return;
 
-  const HEADPHONE_RE = /\b(headphone|headphones|headset|earphone|earphones|earbud|earbuds|airpod|airpods|buds|fone|bluetooth|a2dp|hands-?free|hfp|usb\s*audio|usb-?c|wired)\b/i;
+  const HEADPHONE_RE = /\b(headphone|headphones|headset|earphone|earphones|earbud|earbuds|airpod|airpods|buds|fone|bluetooth|a2dp|hands-?free|hfp|usb\s*audio|usb-?c|dac|ctia|trrs|aprs|k1|wired)\b/i;
   const SPEAKER_ONLY_RE = /^(speaker|alto-?falante|phone\s*speaker|earpiece|default|communications)$/i;
 
   let routeState = {
@@ -21,6 +21,8 @@
   let routeListenersBound = false;
   let mockRouteOverride = null;
   const routeSubscribers = new Set();
+  let p2VoicePttActive = false;
+  const activeMonitorGates = new Set();
 
   function classifyMediaDevices(list) {
     const arr = Array.isArray(list) ? list : [];
@@ -155,6 +157,53 @@
       mockRouteOverride = nextState ? Object.assign({}, nextState, { source: "mock" }) : null;
       if (mockRouteOverride) return applyRouteState(mockRouteOverride);
       return refreshAudioRoute();
+    },
+    isPttVoiceActive: function () { return Boolean(p2VoicePttActive); },
+    setPttVoiceActive: function (active) {
+      p2VoicePttActive = Boolean(active);
+      if (global.AzMeshCodec && typeof global.AzMeshCodec.setPttVoiceBusy === "function") {
+        global.AzMeshCodec.setPttVoiceBusy(p2VoicePttActive);
+      }
+      activeMonitorGates.forEach(function (g) {
+        try { g.setVoiceActive(p2VoicePttActive); } catch (_) {}
+      });
+      return p2VoicePttActive;
+    },
+    createP2MonitorFilter: function (audioCtx, sourceNode, destNode) {
+      if (!audioCtx || !sourceNode) return null;
+      const notchMark = audioCtx.createBiquadFilter();
+      notchMark.type = "peaking";
+      notchMark.frequency.value = 1700;
+      notchMark.Q.value = 1.1;
+      notchMark.gain.value = 0;
+      const gateGain = audioCtx.createGain();
+      gateGain.gain.value = 1.0;
+      sourceNode.connect(notchMark);
+      notchMark.connect(gateGain);
+      if (destNode) gateGain.connect(destNode);
+      const ctrl = {
+        input: notchMark,
+        output: gateGain,
+        setDigitalBurstMute: function (muted) {
+          const now = audioCtx.currentTime || 0;
+          const suppress = Boolean(muted) && !p2VoicePttActive;
+          notchMark.gain.setTargetAtTime(suppress ? -28 : 0, now, 0.004);
+          gateGain.gain.setTargetAtTime(suppress ? 0.006 : 1.0, now, 0.004);
+        },
+        setVoiceActive: function (voiceOn) {
+          const now = audioCtx.currentTime || 0;
+          if (voiceOn) {
+            notchMark.gain.setTargetAtTime(0, now, 0.003);
+            gateGain.gain.setTargetAtTime(1.0, now, 0.003);
+          }
+        },
+        dispose: function () {
+          activeMonitorGates.delete(ctrl);
+          try { notchMark.disconnect(); gateGain.disconnect(); } catch (_) {}
+        }
+      };
+      activeMonitorGates.add(ctrl);
+      return ctrl;
     }
   };
 
@@ -269,9 +318,13 @@
     const silent = !Boolean(routeState.hasHeadphones);
     const isHidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
     const modalOpen = Boolean(typeof ev.modalVisible === "boolean" ? ev.modalVisible : false);
+    const isUrgentAlert = kind === "alert" || Boolean(ev.forceAudio);
 
-    if (!silent && !isHidden) {
+    if ((!silent && !isHidden) || (isUrgentAlert && (!silent || ev.forceAudio))) {
       playGroupChimeWithHeadphoneGuard();
+    }
+    if (isUrgentAlert && typeof global.navigator !== "undefined" && typeof global.navigator.vibrate === "function") {
+      try { global.navigator.vibrate([260, 110, 260]); } catch (_) {}
     }
 
     // 1. Nativo Android Capacitor (Heads-up banner sobre qualquer app com canal com som ou silencioso)
@@ -361,6 +414,9 @@
     getPermissionStatus: getWebPermission,
     syncUiStatus: syncNotificationUiStatus,
     playGroupChimeIfHeadphones: playGroupChimeWithHeadphoneGuard,
+    playUrgentAlert: function (ev) {
+      return notifyIncomingRoomEvent(Object.assign({ kind: "alert", forceAudio: true }, ev || {}));
+    },
     notifyIncomingRoomEvent: notifyIncomingRoomEvent
   };
 })(typeof window !== "undefined" ? window : globalThis);

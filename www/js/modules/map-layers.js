@@ -58,6 +58,7 @@
     { id: "radio_conv_tool", label: "RÁDIO", svg: '<svg viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M9 7V2"/><rect x="9" y="10" width="6" height="4"/></svg>' },
     { id: "copy_qth", label: "QTH", svg: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' },
     { id: "route_here", label: "ROTA", svg: SVG_ICONS.route },
+    { id: "new_reagrupar", label: "REAGRUPAR", cls: "is-hunt", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></svg>' },
     { id: "clear_route", label: "APG ROTA", cls: "is-trash", svg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><path d="M8.5 16.5L13 12"/><line x1="15" y1="5" x2="21" y2="11"/><line x1="21" y1="5" x2="15" y2="11"/></svg>' },
     { id: "orbit_point", label: "ORBITAR", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg>' },
     { id: "drone_mode", label: "DRONE", svg: '<svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7 7l3 3"/><path d="M17 7l-3 3"/><path d="M7 17l3-3"/><path d="M17 17l-3-3"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>' }
@@ -1073,7 +1074,7 @@
         }
         const workletNode = new AudioWorkletNode(ctx, "az-ptt-processor");
         workletNode.port.onmessage = function (ev) {
-          if (ev.data && ev.data.pcm) broadcastBinaryPcmFrame(ev.data.pcm);
+          if (ev.data && ev.data.pcm) broadcastBinaryPcmFrame(ev.data.pcm); if (ev.data && ev.data.meshBurstPcm && window.AzMeshCodec && typeof window.AzMeshCodec.ingestPcmBurst === "function") window.AzMeshCodec.ingestPcmBurst(ev.data.meshBurstPcm, 16000);
         };
         source.connect(workletNode);
         workletNode.connect(silentGain);
@@ -4589,12 +4590,23 @@
           t._groundCoords = data.routes[0].geometry.coordinates;
           t._groundDistM = Number(data.routes[0].distance) || dist;
           t._groundFallback = false;
+          t._lastGoodGround = t._groundCoords;
+          t._lastGoodGroundDist = t._groundDistM;
+          t._lastGoodGroundTarget = [t.lat, t.lng];
           resolved = true;
           break;
         }
       } catch (_) {}
     }
 
+    if (!resolved && Array.isArray(t._lastGoodGround) && t._lastGoodGround.length >= 2 && t._lastGoodGroundTarget
+      && calcDistAndBearing(t._lastGoodGroundTarget[0], t._lastGoodGroundTarget[1], t.lat, t.lng).dist < 120) {
+      // Fallback local: sem rede/OSRM, mantem a ultima rota terrestre valida (reancorada na posicao atual) em vez da linha aerea
+      t._groundCoords = [[oLng, oLat]].concat(t._lastGoodGround.slice(1));
+      t._groundDistM = Number.isFinite(t._lastGoodGroundDist) ? t._lastGoodGroundDist : dist;
+      t._groundFallback = false;
+      resolved = true;
+    }
     if (!resolved) {
       t._groundCoords = null;
       t._groundDistM = null;
@@ -4626,6 +4638,7 @@
       tac.bloodhoundTarget = null;
       clearBloodhoundMarker();
       renderBloodhoundLinesOnMaps([], []);
+      publishK9Share(true);
       if (k9Btn) { k9Btn.classList.remove("has-targets"); k9Btn.classList.remove("is-open"); }
       if (k9Badge) { k9Badge.style.display = "none"; k9Badge.textContent = "0"; }
       const popEmpty = document.getElementById("azK9Popover");
@@ -4710,6 +4723,7 @@
     tac.bloodhoundTarget = tac.bloodhoundList[tac.bloodhoundList.length - 1];
     if (needsMarkerRefresh || !tac.bloodhoundMarker) renderBloodhoundTargetMarker();
     renderBloodhoundLinesOnMaps(features, labelFeatures);
+    publishK9Share(false);
 
     if (k9Btn) k9Btn.classList.add("has-targets");
     if (k9Badge) {
@@ -4740,7 +4754,7 @@
     }
   };
 
-  async function generateRouteToTarget(tLat, tLng, name) {
+  async function generateRouteToTarget(tLat, tLng, name, opts) {
     const label = name || "Alfinete";
     tac.activeRouteTarget = { lat: tLat, lng: tLng, name: label };
     tac.hasActiveRoute = true;
@@ -4749,13 +4763,32 @@
     if (typeof window.azimuteGeoShowDest === "function") {
       window.azimuteGeoShowDest(label, "Destino selecionado", tLat, tLng);
     }
-    const mode = typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null;
-    if (mode && typeof window.azimuteGeoRouteTo === "function") {
-      await window.azimuteGeoRouteTo(tLat, tLng, label, false);
+    // Alfinete REAGRUPAR: tocar em GERAR ROTA ate o ponto encerra a vibracao periodica deste operador
+    const rg = tac.reagrupar;
+    if (rg && rg.active && !rg.ackedByMe && calcDistAndBearing(rg.lat, rg.lng, tLat, tLng).dist <= 30) {
+      ackReagrupar("route_click");
+    }
+    // Sempre exige escolha explicita CARRO / A PE ANTES de calcular e de exibir INICIAR ROTA
+    if (typeof window.azimuteRequestRoute === "function") {
+      window.azimuteRequestRoute(tLat, tLng, label, { follow: opts && typeof opts.follow === "function" ? opts.follow : null });
     } else if (typeof window.azimuteGeoRouteTo === "function") {
       await window.azimuteGeoRouteTo(tLat, tLng, label, false);
-      showToast("Selecione A PE ou CARRO e toque em GERAR ROTA.");
     }
+  }
+
+  // Gerar rota ate um militar (destino dinamico = ultima posicao conhecida do operador)
+  function generateRouteToMate(uid) {
+    const mate = tac.teammates && tac.teammates[uid];
+    if (!mate || !Number.isFinite(mate.lat) || !Number.isFinite(mate.lng)) {
+      showToast("Posição do militar indisponível.");
+      return;
+    }
+    return generateRouteToTarget(mate.lat, mate.lng, mate.qra || "MILITAR", {
+      follow: function () {
+        const m = tac.teammates && tac.teammates[uid];
+        return m && Number.isFinite(m.lat) && Number.isFinite(m.lng) ? { lat: m.lat, lng: m.lng, name: m.qra || "MILITAR" } : null;
+      }
+    });
   }
 
   window._azClearTacRouteOnly = function () {
@@ -4992,6 +5025,8 @@
           navigator.clipboard.writeText(txt).catch(function () {});
         }
         showToast("QTH copiado: " + txt);
+      } else if (actId === "new_reagrupar") {
+        launchReagrupar(c.lat, c.lng);
       } else if (actId === "route_here") {
         generateRouteToTarget(c.lat, c.lng, "ALVO NO MAPA");
       } else if (actId === "clear_route") {
@@ -8552,7 +8587,7 @@
       }
     } else if (pkt.kind === "run") {
       vibratePattern([180, 90, 180]);
-      showToast(`ALERTA: ${pkt.qra} EM DESLOCAMENTO RÁPIDO (≥7 km/h)`, 3800);
+      showToast(`${pkt.qra || "OPERADOR"} iniciou uma corrida (6–11 km/h)`, 3800);
     } else if (pkt.kind === "emergency_sos") {
       vibratePattern([240, 80, 240, 80, 320]);
       const mRec = tac.teammates[pkt.uid] || {
@@ -8644,6 +8679,10 @@
         const batTxt = typeof pkt.batteryPct === "number" ? ` • Bat ${pkt.batteryPct}%` : "";
         showToast(`PRIORIDADE SOCORRO: ${pkt.qra || "EQUIPE"}${pkt.qth ? " (" + pkt.qth + ")" : ""}${batTxt}`, 6500, true);
       }
+    } else if (pkt.kind === "k9_sync") {
+      handleK9Sync(pkt);
+    } else if (pkt.kind === "reagrupar" || pkt.kind === "reagrupar_cancel" || pkt.kind === "reagrupar_ack") {
+      handleReagruparPacket(pkt);
     } else if (pkt.kind === "pin" && pkt.pin) {
       upsertTacticalPin(pkt.pin, true);
     } else if (pkt.kind === "wasp_sync" && pkt.item) {
@@ -9722,6 +9761,17 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         openPhotoModal(null, null);
+      } else if (act === "reagrupar_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (tac.reagrupar && tac.reagrupar.active && tac.reagrupar.ownerUid === tac.myId) {
+          cancelReagrupar(true);
+          showToast("REAGRUPAR cancelado.");
+        } else if (tac.myPos) {
+          launchReagrupar(tac.myPos.lat, tac.myPos.lng);
+        } else {
+          showToast("Aguardando GPS para lançar REAGRUPAR (ou use o menu de pressão no mapa).");
+        }
       } else if (act === "flag_tool") {
         const arm = tac.toolMode !== "flag_pick";
         disarmAllTacticalTools();
@@ -11014,8 +11064,7 @@
   });
   onClick("azMateInspectRouteBtn", function () {
     document.getElementById("azMateInspectModal").classList.remove("is-open");
-    const mate = tac.teammates[tac.selectedMateUid];
-    if (mate) generateRouteToTarget(mate.lat, mate.lng, mate.qra);
+    if (tac.selectedMateUid) generateRouteToMate(tac.selectedMateUid);
   });
   onClick("azMateFollowDroneBtn", function () {
     document.getElementById("azMateInspectModal").classList.remove("is-open");
@@ -11542,6 +11591,380 @@
     }
   }
   window.azTogglePilotOverlayHud = togglePilotOverlayHud;
+
+  /* =====================================================================
+     REPUBLICAÇÃO NO RESUME + K9 COMPARTILHADO (MQTT) + ALFINETE REAGRUPAR
+     ===================================================================== */
+  function vibrateAlertNative(pattern) {
+    vibratePattern(pattern);
+    try {
+      const cap = window.Capacitor;
+      const plug = cap && cap.Plugins && cap.Plugins.AzimuteNative;
+      if (plug && typeof plug.vibrateAlert === "function") {
+        Promise.resolve(plug.vibrateAlert({ pattern: Array.isArray(pattern) ? pattern : [pattern] })).catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  // Forca GPS imediato + republica posicao (e reconecta MQTT se o socket caiu com a tela bloqueada)
+  function republishMyPositionNow(reason) {
+    try {
+      if (window.AzRuntime && window.AzRuntime.gps && typeof window.AzRuntime.gps.requestImmediateFix === "function") {
+        window.AzRuntime.gps.requestImmediateFix();
+      }
+    } catch (_) {}
+    if (!tac.roomCode) return false;
+    const wsReady = Boolean(tac.ws && tac.ws.readyState === 1);
+    if (!wsReady && typeof connectLiveRoom === "function") {
+      try { connectLiveRoom(); } catch (_) {}
+    }
+    if (!tac.myPos) return false;
+    const mRef = typeof window.azRefreshMovementReferenceUi === "function"
+      ? window.azRefreshMovementReferenceUi()
+      : (window.azLatestMovementRef || null);
+    const st = tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus();
+    const ok = broadcastPacket(buildMyPosTelemetryPacket(tac.myPos.lat, tac.myPos.lng, st, mRef));
+    if (tac.reagrupar && tac.reagrupar.active) reagruparOnResume();
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length) publishK9Share(true);
+    return ok;
+  }
+
+  /* ---------- K9 compartilhado ---------- */
+  tac.sharedK9 = tac.sharedK9 || {};
+  let _k9PubAt = 0, _k9PubSig = "", _k9PubTimer = null, _k9WasEmpty = true, _k9SharedMarkers = [];
+
+  function decimateCoords(coords, maxPts) {
+    if (!Array.isArray(coords) || coords.length <= maxPts) {
+      return (coords || []).map(function (c) { return [Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5]; });
+    }
+    const out = [];
+    const step = (coords.length - 1) / (maxPts - 1);
+    for (let i = 0; i < maxPts; i++) {
+      const c = coords[Math.round(i * step)];
+      out.push([Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5]);
+    }
+    return out;
+  }
+
+  function publishK9Share(force) {
+    if (!tac.roomCode) return;
+    const list = Array.isArray(tac.bloodhoundList) ? tac.bloodhoundList : [];
+    if (!list.length && _k9WasEmpty && !force) return;
+    const now = Date.now();
+    const targets = list.map(function (t) {
+      const useGround = !tac.k9VectorMode && Array.isArray(t._groundCoords) && t._groundCoords.length >= 2 && !t._groundFallback;
+      return {
+        id: String(t.id || ""),
+        type: t.type || "point",
+        label: String(t.label || "ALVO K9").slice(0, 40),
+        lat: Math.round(t.lat * 1e6) / 1e6,
+        lng: Math.round(t.lng * 1e6) / 1e6,
+        ground: useGround,
+        distM: Number.isFinite(t._groundDistM) ? Math.round(t._groundDistM) : null,
+        coords: useGround ? decimateCoords(t._groundCoords, 70) : null
+      };
+    });
+    const o = tac.myPos ? [Math.round(tac.myPos.lng * 1e6) / 1e6, Math.round(tac.myPos.lat * 1e6) / 1e6] : null;
+    const sig = JSON.stringify(targets.map(function (t) { return [t.id, t.lat, t.lng, t.coords ? t.coords.length : 0, t.distM]; })) + (o ? o.map(function (v) { return v.toFixed(4); }).join() : "");
+    if (!force && sig === _k9PubSig && now - _k9PubAt < 20000) return;
+    if (!force && now - _k9PubAt < 3000) {
+      clearTimeout(_k9PubTimer);
+      _k9PubTimer = setTimeout(function () { publishK9Share(false); }, 3200 - (now - _k9PubAt));
+      return;
+    }
+    _k9PubAt = now;
+    _k9PubSig = sig;
+    _k9WasEmpty = list.length === 0;
+    broadcastPacket({
+      kind: "k9_sync",
+      colorId: tac.myColorId,
+      origin: o,
+      mode: tac.k9VectorMode ? "vetor" : "terrestre",
+      targets: targets
+    });
+  }
+
+  function clearSharedK9Markers() {
+    _k9SharedMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
+    _k9SharedMarkers = [];
+  }
+
+  function renderSharedK9() {
+    const feats = [];
+    clearSharedK9Markers();
+    Object.keys(tac.sharedK9).forEach(function (uid) {
+      const s = tac.sharedK9[uid];
+      if (!s || !Array.isArray(s.targets)) return;
+      const col = getColorHex(s.colorId) || "#F97316";
+      s.targets.forEach(function (t) {
+        const line = (Array.isArray(t.coords) && t.coords.length >= 2)
+          ? t.coords
+          : (s.origin ? [s.origin, [t.lng, t.lat]] : null);
+        if (line) feats.push({ type: "Feature", geometry: { type: "LineString", coordinates: line }, properties: { color: col, ground: Boolean(t.ground) } });
+        tac.maps.forEach(function (m) {
+          try {
+            const el = document.createElement("div");
+            el.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none;";
+            el.innerHTML = '<div style="width:22px;height:22px;border-radius:50%;border:2.5px solid ' + col + ';background:rgba(249,115,22,0.22);box-shadow:0 0 0 3px rgba(13,13,13,0.85);display:flex;align-items:center;justify-content:center;"><div style="width:6px;height:6px;border-radius:50%;background:' + col + ';"></div></div>' +
+              '<div style="margin-top:2px;padding:1px 5px;border-radius:5px;background:rgba(13,13,13,0.88);color:' + col + ';font:900 9px system-ui;white-space:nowrap;">K9 ' + escapeHtmlTac(s.qra || "") + " → " + escapeHtmlTac(t.label || "") + (t.distM ? " • " + formatDistance(t.distM) : "") + "</div>";
+            _k9SharedMarkers.push(new window.maplibregl.Marker({ element: el, anchor: "top" }).setLngLat([t.lng, t.lat]).addTo(m));
+          } catch (_) {}
+        });
+      });
+    });
+    const gj = { type: "FeatureCollection", features: feats };
+    tac.maps.forEach(function (m) {
+      if (!canDrawOnMap(m)) return;
+      try {
+        if (m.getSource("az-tac-k9-shared")) m.getSource("az-tac-k9-shared").setData(gj);
+        else {
+          m.addSource("az-tac-k9-shared", { type: "geojson", data: gj });
+          m.addLayer({ id: "az-tac-k9-shared-halo", type: "line", source: "az-tac-k9-shared", paint: { "line-color": "#0D0D0D", "line-width": 6.5, "line-opacity": 0.85 }, layout: { "line-cap": "round", "line-join": "round" } });
+          m.addLayer({ id: "az-tac-k9-shared-line", type: "line", source: "az-tac-k9-shared", paint: { "line-color": ["coalesce", ["get", "color"], "#F97316"], "line-width": 3.6, "line-dasharray": [2, 1.4] }, layout: { "line-cap": "round", "line-join": "round" } });
+        }
+      } catch (_) { scheduleStyleRehydrate(m); }
+    });
+  }
+
+  function handleK9Sync(pkt) {
+    if (!pkt || !pkt.uid || pkt.uid === tac.myId) return;
+    const targets = Array.isArray(pkt.targets) ? pkt.targets.filter(function (t) {
+      return t && Number.isFinite(t.lat) && Number.isFinite(t.lng);
+    }) : [];
+    if (!targets.length) delete tac.sharedK9[pkt.uid];
+    else {
+      const mate = tac.teammates[pkt.uid];
+      tac.sharedK9[pkt.uid] = {
+        qra: pkt.qra || (mate && mate.qra) || "OPERADOR",
+        colorId: pkt.colorId || (mate && mate.colorId) || "laranja",
+        origin: Array.isArray(pkt.origin) && pkt.origin.length === 2 ? pkt.origin : null,
+        targets: targets,
+        ts: Date.now()
+      };
+      if (!tac._sharedK9Announced) tac._sharedK9Announced = {};
+      if (!tac._sharedK9Announced[pkt.uid]) {
+        tac._sharedK9Announced[pkt.uid] = true;
+        showToast("K9 de " + (pkt.qra || "OPERADOR") + " compartilhado no mapa.", 2600);
+      }
+    }
+    if (!targets.length && tac._sharedK9Announced) delete tac._sharedK9Announced[pkt.uid];
+    renderSharedK9();
+  }
+
+  setInterval(function () {
+    const now = Date.now();
+    let changed = false;
+    Object.keys(tac.sharedK9).forEach(function (uid) {
+      if (now - (tac.sharedK9[uid].ts || 0) > 75000) { delete tac.sharedK9[uid]; changed = true; }
+    });
+    if (changed) renderSharedK9();
+    if (Array.isArray(tac.bloodhoundList) && tac.bloodhoundList.length && tac.roomCode) publishK9Share(false);
+  }, 15000);
+
+  /* ---------- Alfinete REAGRUPAR (onda 1 km + vibracao 30 s) ---------- */
+  const REAGRUPAR_RADIUS_M = 1000;
+  const REAGRUPAR_VIBRATE_MS = 30000;
+  const REAGRUPAR_TTL_MS = 45 * 60 * 1000;
+  const REAGRUPAR_PATTERN = [500, 200, 500, 200, 800];
+  tac.reagrupar = tac.reagrupar || null;
+  let _reagWaveTimer = null, _reagVibTimer = null, _reagRepubTimer = null, _reagMarkers = [];
+
+  function stopReagruparVibration() {
+    if (_reagVibTimer) { clearInterval(_reagVibTimer); _reagVibTimer = null; }
+    try { if (navigator.vibrate) navigator.vibrate(0); } catch (_) {}
+  }
+
+  function clearReagruparVisuals() {
+    if (_reagWaveTimer) { clearInterval(_reagWaveTimer); _reagWaveTimer = null; }
+    _reagMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
+    _reagMarkers = [];
+    const empty = { type: "FeatureCollection", features: [] };
+    tac.maps.forEach(function (m) {
+      try { if (m.getSource && m.getSource("az-reagrupar-wave")) m.getSource("az-reagrupar-wave").setData(empty); } catch (_) {}
+    });
+  }
+
+  function buildReagruparWaveData(r, nowMs) {
+    const feats = [];
+    const period = 3200;
+    for (let i = 0; i < 3; i++) {
+      const p = (((nowMs % period) / period) + i / 3) % 1;
+      const g = buildCircleGeoJson(r.lng, r.lat, Math.max(8, REAGRUPAR_RADIUS_M * p));
+      g.properties = { op: Math.max(0.02, 0.34 * (1 - p)), lop: Math.max(0.1, 0.9 * (1 - p)) };
+      feats.push(g);
+    }
+    const edge = buildCircleGeoJson(r.lng, r.lat, REAGRUPAR_RADIUS_M);
+    edge.properties = { op: 0, lop: 0.95, edge: 1 };
+    feats.push(edge);
+    return { type: "FeatureCollection", features: feats };
+  }
+
+  function drawReagruparWaveFrame() {
+    const r = tac.reagrupar;
+    if (!r || !r.active) return;
+    const gj = buildReagruparWaveData(r, Date.now());
+    tac.maps.forEach(function (m) {
+      if (!canDrawOnMap(m)) return;
+      try {
+        if (m.getSource("az-reagrupar-wave")) m.getSource("az-reagrupar-wave").setData(gj);
+        else {
+          m.addSource("az-reagrupar-wave", { type: "geojson", data: gj });
+          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": "#22C55E", "fill-opacity": ["coalesce", ["get", "op"], 0.1] } });
+          m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": "#22C55E", "line-width": ["case", ["==", ["get", "edge"], 1], 2.6, 1.6], "line-opacity": ["coalesce", ["get", "lop"], 0.5] } });
+        }
+      } catch (_) { scheduleStyleRehydrate(m); }
+    });
+  }
+
+  function renderReagruparMarkers() {
+    _reagMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
+    _reagMarkers = [];
+    const r = tac.reagrupar;
+    if (!r || !r.active) return;
+    tac.maps.forEach(function (m) {
+      try {
+        const el = document.createElement("div");
+        el.className = "az-reagrupar-pin";
+        el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;";
+        el.innerHTML = '<div style="padding:3px 8px;border-radius:7px;background:#22C55E;color:#06210F;font:900 11px system-ui;letter-spacing:.5px;box-shadow:0 0 0 2px #0D0D0D,0 0 14px #22C55E;">REAGRUPAR</div>' +
+          '<div style="width:3px;height:14px;background:#22C55E;"></div><div style="width:12px;height:12px;border-radius:50%;background:#22C55E;border:2px solid #0D0D0D;"></div>' +
+          '<div style="margin-top:2px;font:800 9px system-ui;color:#22C55E;text-shadow:0 0 3px #000;">' + escapeHtmlTac(r.qra || "") + "</div>";
+        el.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          if (r.ownerUid === tac.myId) {
+            if (window.confirm("Cancelar o alfinete REAGRUPAR para toda a equipe?")) cancelReagrupar(true);
+          } else {
+            generateRouteToTarget(r.lat, r.lng, "REAGRUPAR");
+          }
+        });
+        _reagMarkers.push(new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([r.lng, r.lat]).addTo(m));
+      } catch (_) {}
+    });
+  }
+
+  function startReagruparVibrationIfNeeded() {
+    const r = tac.reagrupar;
+    stopReagruparVibration();
+    if (!r || !r.active || r.ownerUid === tac.myId || r.ackedByMe) return;
+    vibrateAlertNative(REAGRUPAR_PATTERN);
+    _reagVibTimer = setInterval(function () {
+      const cur = tac.reagrupar;
+      if (!cur || !cur.active || cur.ackedByMe || Date.now() - cur.ts > REAGRUPAR_TTL_MS) { stopReagruparVibration(); return; }
+      vibrateAlertNative(REAGRUPAR_PATTERN);
+    }, REAGRUPAR_VIBRATE_MS);
+  }
+
+  function applyReagrupar(data, isOwner) {
+    const prev = tac.reagrupar;
+    const sameId = prev && prev.id === data.id;
+    tac.reagrupar = {
+      id: data.id, lat: data.lat, lng: data.lng, ts: data.ts || Date.now(),
+      ownerUid: data.ownerUid, qra: data.qra || "OPERADOR", active: true,
+      ackedByMe: sameId ? Boolean(prev.ackedByMe) : Boolean(isOwner)
+    };
+    renderReagruparMarkers();
+    if (_reagWaveTimer) clearInterval(_reagWaveTimer);
+    drawReagruparWaveFrame();
+    _reagWaveTimer = setInterval(drawReagruparWaveFrame, 100);
+    if (!sameId) {
+      if (!isOwner) {
+        showToast("REAGRUPAR: " + tac.reagrupar.qra + " — gere a rota até o ponto de reagrupamento.", 7000, true);
+        startReagruparVibrationIfNeeded();
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try { navigator.vibrate(REAGRUPAR_PATTERN); } catch (_) {}
+        }
+        if (window.AzNotificationHub && typeof window.AzNotificationHub.playUrgentAlert === "function") {
+          window.AzNotificationHub.playUrgentAlert({
+            alertKind: "REAGRUPAR",
+            qra: tac.reagrupar.qra,
+            text: "REAGRUPAR acionado — gere a rota até o ponto."
+          });
+        } else if (window.AzNotificationHub && typeof window.AzNotificationHub.playGroupChimeIfHeadphones === "function") {
+          window.AzNotificationHub.playGroupChimeIfHeadphones();
+        }
+      }
+    } else if (!isOwner && !tac.reagrupar.ackedByMe && !_reagVibTimer) {
+      startReagruparVibrationIfNeeded();
+    }
+  }
+
+  function launchReagrupar(lat, lng) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) { showToast("Sem posição para lançar REAGRUPAR."); return false; }
+    const data = {
+      id: "reagr_" + tac.myId + "_" + Date.now(),
+      lat: lat, lng: lng, ts: Date.now(), ownerUid: tac.myId, qra: tac.myQra || "OPERADOR"
+    };
+    applyReagrupar(data, true);
+    broadcastPacket({ kind: "reagrupar", id: data.id, lat: lat, lng: lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: tac.myId });
+    clearInterval(_reagRepubTimer);
+    _reagRepubTimer = setInterval(function () {
+      const r = tac.reagrupar;
+      if (!r || !r.active || r.ownerUid !== tac.myId || Date.now() - r.ts > REAGRUPAR_TTL_MS) { clearInterval(_reagRepubTimer); return; }
+      broadcastPacket({ kind: "reagrupar", id: r.id, lat: r.lat, lng: r.lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: r.ownerUid, ts: r.ts });
+    }, 45000);
+    showToast("REAGRUPAR lançado — raio 1 km. Equipe notificada.", 4200, true);
+    return true;
+  }
+
+  function cancelReagrupar(fromLocal) {
+    const r = tac.reagrupar;
+    stopReagruparVibration();
+    clearReagruparVisuals();
+    clearInterval(_reagRepubTimer);
+    tac.reagrupar = null;
+    if (fromLocal && r) broadcastPacket({ kind: "reagrupar_cancel", id: r.id });
+  }
+
+  function ackReagrupar(reason) {
+    const r = tac.reagrupar;
+    if (!r || !r.active || r.ackedByMe) return;
+    r.ackedByMe = true;
+    stopReagruparVibration();
+    broadcastPacket({ kind: "reagrupar_ack", id: r.id, reason: reason || "route" });
+    showToast("REAGRUPAR: rota gerada — alerta de vibração encerrado.", 3200);
+  }
+
+  function reagruparOnResume() {
+    const r = tac.reagrupar;
+    if (!r || !r.active) return;
+    if (Date.now() - r.ts > REAGRUPAR_TTL_MS) { cancelReagrupar(false); return; }
+    renderReagruparMarkers();
+    if (!_reagWaveTimer) _reagWaveTimer = setInterval(drawReagruparWaveFrame, 100);
+    if (r.ownerUid !== tac.myId && !r.ackedByMe && !_reagVibTimer) startReagruparVibrationIfNeeded();
+  }
+
+  function handleReagruparPacket(pkt) {
+    if (pkt.kind === "reagrupar" && pkt.active !== false && Number.isFinite(pkt.lat) && Number.isFinite(pkt.lng)) {
+      if (Date.now() - (pkt.ts || Date.now()) > REAGRUPAR_TTL_MS) return;
+      applyReagrupar({ id: pkt.id, lat: pkt.lat, lng: pkt.lng, ts: pkt.ts, ownerUid: pkt.ownerUid || pkt.uid, qra: pkt.qra }, false);
+    } else if (pkt.kind === "reagrupar_cancel") {
+      if (tac.reagrupar && (!pkt.id || tac.reagrupar.id === pkt.id)) {
+        cancelReagrupar(false);
+        showToast("REAGRUPAR cancelado por " + (pkt.qra || "OPERADOR") + ".", 3200);
+      }
+    } else if (pkt.kind === "reagrupar_ack") {
+      if (tac.reagrupar && tac.reagrupar.ownerUid === tac.myId && tac.reagrupar.id === pkt.id) {
+        showToast((pkt.qra || "OPERADOR") + " a caminho do ponto de REAGRUPAR.", 2800);
+      }
+    }
+  }
+
+  window.addEventListener("az:route-generated", function (ev) {
+    const r = tac.reagrupar;
+    const d = ev && ev.detail;
+    if (!r || !r.active || !d || r.ackedByMe) return;
+    if (calcDistAndBearing(r.lat, r.lng, d.lat, d.lng).dist <= 30) ackReagrupar("route_generated");
+  });
+
+  window.AzTacReagrupar = { launch: launchReagrupar, cancel: function () { cancelReagrupar(true); }, ack: ackReagrupar, state: function () { return tac.reagrupar; } };
+
+  window.azimuteRepublishNow = republishMyPositionNow;
+  window.addEventListener("az:app-resume", function (ev) { republishMyPositionNow((ev && ev.detail && ev.detail.reason) || "resume"); });
+
+  // Heartbeat em segundo plano: republica posicao a cada 30 s com a tela bloqueada / app minimizado
+  setInterval(function () {
+    if (document.hidden && tac.roomCode && tac.myPos) republishMyPositionNow("bg_heartbeat");
+  }, 30000);
 
   window.AzTac = Object.assign(window.AzTac || {}, {
     _hooks: {
