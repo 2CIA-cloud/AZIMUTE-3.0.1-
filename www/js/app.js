@@ -1875,7 +1875,7 @@
         const AZIMUTE_UI_SETTINGS_STORAGE_KEY = 'azimute_ui_settings_v3';
 
         const AZIMUTE_FOOTER_MIN_ACTIVE = 7;
-        const AZIMUTE_FOOTER_MAX_ACTIVE = 7;
+        const AZIMUTE_FOOTER_MAX_ACTIVE = 8;
 
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
@@ -1884,7 +1884,8 @@
             { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
             { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'grid', defaultEnabled: true },
-            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
+            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
+            { id: 'rede', label: 'Rede', icon: 'message-square', defaultEnabled: true }
         ];
 
         function getDefaultFooterButtonsConfig() {
@@ -3150,6 +3151,15 @@
 
         const AZIMUTE_QUICK_ACCESS_CATALOG = [
             {
+                id: 'rede_mensagens',
+                label: 'REDE / MENSAGENS',
+                defaultEnabled: true,
+                type: 'action',
+                onClick: "showView('rede')",
+                iconType: 'lucide',
+                icon: 'message-square'
+            },
+            {
                 id: 'geolocalizacao',
                 label: 'MAPA',
                 defaultEnabled: true,
@@ -3931,7 +3941,7 @@
             const activeCorridor = (window.AzNav && typeof window.AzNav.getCorridorForView === 'function')
                 ? window.AzNav.getCorridorForView(viewId)
                 : (isRegiaoSub ? 'regioes' : (viewId === 'alvos' || viewId === 'rpas' || viewId === 'atalhos' ? 'atalhos' : (viewId === 'nomad' ? 'nexo' : viewId)));
-            ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'].forEach(id => {
+            ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes', 'rede'].forEach(id => {
                 const bBtn = document.getElementById(`bnav-${id}`);
                 if (!bBtn) return;
                 const isActive = (id === activeCorridor);
@@ -3951,6 +3961,12 @@
                 if (activeBadge) activeBadge.classList.remove('hidden');
                 if (activeName) activeName.textContent = 'NOMAD • Copiloto';
                 if (typeof window.azRefreshNexoCentralView === 'function') window.azRefreshNexoCentralView();
+            } else if (viewId === 'rede') {
+                if (activeBadge) activeBadge.classList.remove('hidden');
+                if (activeName) activeName.textContent = 'REDE / MENSAGENS';
+                if (window.AzRedeMensagens && typeof window.AzRedeMensagens.onShowView === 'function') {
+                    window.AzRedeMensagens.onShowView();
+                }
             } else if (isRegiaoSub) {
                 if (viewId === '18bpm') {
                     if (activeBadge) activeBadge.classList.remove('hidden');

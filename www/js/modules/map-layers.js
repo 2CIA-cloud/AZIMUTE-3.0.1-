@@ -258,32 +258,57 @@
   localStorage.setItem("az_tac_uid", tac.myId);
 
   const TEAM_SHAPES = [
-    { id: "triangulo", label: "Triângulo" },
-    { id: "quadrado", label: "Quadrado" },
-    { id: "circulo", label: "Círculo" }
+    { id: "losango", label: "Losango (ADM/Comando)" },
+    { id: "triangulo", label: "Triângulo (Viatura)" },
+    { id: "quadrado_cruz", label: "Quadrado Cruz (Drone)" },
+    { id: "hexagono", label: "Hexágono (K9)" },
+    { id: "circulo", label: "Círculo (A Pé)" },
+    { id: "quadrado", label: "Quadrado" }
   ];
 
   function normalizeOperatorShape(shapeId) {
-    return shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+    const s = String(shapeId || "").trim().toLowerCase();
+    if (s === "losango" || s === "quadrado_cruz" || s === "hexagono" || s === "circulo" || s === "quadrado") return s;
+    return "triangulo";
+  }
+
+  function resolveShapeForFunctionRole(roleRaw, fallbackShape) {
+    const r = String(roleRaw || "").trim().toUpperCase();
+    if (!r) return normalizeOperatorShape(fallbackShape);
+    if (r.indexOf("ADM") >= 0 || r.indexOf("COMANDO") >= 0 || r.indexOf("CMT") === 0) return "losango";
+    if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return "quadrado_cruz";
+    if (r.indexOf("K9") >= 0 || r.indexOf("CAO") >= 0) return "hexagono";
+    if (r.indexOf("PE") >= 0 || r.indexOf("PÉ") >= 0 || r === "PATRULHEIRO" || r === "P1" || r === "P2") {
+      if (r.indexOf("VTR") < 0 && r.indexOf("VIATURA") < 0) return "circulo";
+    }
+    if (r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r === "MOT") return "triangulo";
+    return normalizeOperatorShape(fallbackShape);
   }
 
   function buildOperatorShapeSvg(shapeId, colorHex, sizePx, headingDeg, opts) {
-    const sh = normalizeOperatorShape(shapeId);
-    const sz = Number(sizePx) || 26;
     const o = opts || {};
+    const sh = o.funcRole ? resolveShapeForFunctionRole(o.funcRole, shapeId) : normalizeOperatorShape(shapeId);
+    const sz = Number(sizePx) || 26;
     const fillCol = o.emergency ? "#EF4444" : (colorHex || "#C5A869");
     const strokeCol = o.emergency ? "#FFFFFF" : (o.strokeColor || "#0D0D0D");
     const rot = Number.isFinite(Number(headingDeg)) ? Number(headingDeg) : 0;
     const tfAttr = rot ? ` style="transform:rotate(${rot}deg);display:block;"` : ` style="display:block;"`;
+    const tip = `<polygon points="16,0.8 20.4,7.2 11.6,7.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.5" stroke-linejoin="round"/>`;
     let body = "";
-    if (sh === "quadrado") {
+    if (sh === "losango") {
+      body = `${tip}<polygon points="16,7.5 26.5,18.5 16,29.5 5.5,18.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+    } else if (sh === "quadrado_cruz") {
+      body = `${tip}<rect x="7" y="9" width="18" height="18" rx="2.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/><line x1="16" y1="11.5" x2="16" y2="24.5" stroke="${strokeCol}" stroke-width="2"/><line x1="9.5" y1="18" x2="22.5" y2="18" stroke="${strokeCol}" stroke-width="2"/>`;
+    } else if (sh === "hexagono") {
+      body = `${tip}<polygon points="16,8 25.5,13.2 25.5,23.8 16,29 6.5,23.8 6.5,13.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+    } else if (sh === "quadrado") {
       body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><rect x="7" y="9" width="18" height="18" rx="2.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
     } else if (sh === "circulo") {
       body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="18.5" r="9" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
     } else {
       body = `<polygon points="16,2 27,28 16,22 5,28" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
     }
-    return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32"${tfAttr}>${body}</svg>`;
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" data-shape="${sh}"${tfAttr}>${body}</svg>`;
   }
 
   function isIncomingCommsAllowed(senderSubroomId, senderScope, senderIsEmergency) {
@@ -7358,7 +7383,7 @@
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
     const relHeading = computeRelativeMateHeading(heading, mapInst);
     const sig = getSignalVisuals(mate);
-    const shapeId = normalizeOperatorShape(mate.shape || "triangulo");
+    const shapeId = mate.funcRole ? resolveShapeForFunctionRole(mate.funcRole, mate.shape) : (mate.crewRole ? resolveShapeForFunctionRole(mate.crewRole, mate.shape) : normalizeOperatorShape(mate.shape || "triangulo"));
     const subTag = (mate.subroomName && mate.subroomId && mate.subroomId !== "geral")
       ? String(mate.subroomName).toUpperCase().slice(0, 10)
       : "";
@@ -7524,9 +7549,18 @@
       : "";
     const shapeMeta = TEAM_SHAPES.find(function (s) { return s.id === normalizeOperatorShape(mate.shape); }) || TEAM_SHAPES[0];
     const subroomLbl = mate.subroomName || "GERAL";
+    const mateTransport = mate._viaRadioAprsK1 ? "RADIO-P2" : (sig.offline ? "FILA-OFFLINE" : "4G");
+    const mateVtrPrefix = mate.viaturaPrefixo || "";
+    const mateFuncLabel = mate.funcRole || mate.crewRole || shapeMeta.label;
+    const mateEmblemHtml = mate.emblemaDataUrl
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:5px 7px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;"><img src="${escapeHtmlTac(mate.emblemaDataUrl)}" alt="Emblema" style="width:30px;height:30px;border-radius:6px;object-fit:cover;border:1px solid #C5A869;" /><div><strong style="color:#C5A869;">${escapeHtmlTac(mate.qra || "INTEGRANTE")}</strong><div style="font-size:10px;color:#D1D5DB;">${escapeHtmlTac(mateFuncLabel)}${mateVtrPrefix ? " • " + escapeHtmlTac(mateVtrPrefix) : ""}</div></div></div>`
+      : "";
+    const dmQuickBtnHtml = `<div style="margin-top:7px;"><button type="button" id="azMateDirectMsgBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;">MENSAGEM DIRETA (REDE / MENSAGENS)</button></div>`;
     body.innerHTML =
-      `Status: <strong style="color:${stCol};">${mateStatus}</strong><br>` +
-      `Equipe / Subsalsa: <strong style="color:#C5A869;">${escapeHtmlTac(subroomLbl)} • ${shapeMeta.label}</strong><br>` +
+      mateEmblemHtml +
+      `Status: <strong style="color:${stCol};">${mateStatus}</strong> • Transporte: <strong style="color:#C5A869;">${mateTransport}</strong><br>` +
+      `Função / Setor: <strong style="color:#C5A869;">${escapeHtmlTac(mateFuncLabel)} • ${escapeHtmlTac(subroomLbl)}</strong><br>` +
+      (mateVtrPrefix ? `Viatura / Prefixo: <strong style="color:#C5A869;">${escapeHtmlTac(mateVtrPrefix)}</strong><br>` : "") +
       (mateSense ? `Desloc.: <strong style="color:#C5A869;">${mateSense}</strong><br>` : "") +
       (unitTxt && unitTxt !== "--" ? `Unidade: <strong>${unitTxt}</strong><br>` : "") +
       (roleTxt ? `Aparelho: <strong>${roleTxt}</strong><br>` : "") +
@@ -7537,7 +7571,10 @@
       `Bateria real: <strong>${batStr}</strong><br>` +
       `Estático há: <strong>${staticLabel}</strong><br>` +
       `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>` +
-      medHtml;
+      medHtml +
+      dmQuickBtnHtml;
+    const dmBtnEl = document.getElementById("azMateDirectMsgBtn");
+    if (dmBtnEl) { dmBtnEl.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (window.AzRedeMensagens && typeof window.AzRedeMensagens.openDirectChat === "function") window.AzRedeMensagens.openDirectChat(mate.uid, mate.qra); }; }
     const k9InspBtn = document.getElementById("azMateInspectBloodhoundBtn");
     if (k9InspBtn) {
       const k9Active = isUidTrackedByBloodhound(mate.uid);
@@ -8819,6 +8856,21 @@
     } else if (pkt.kind === "subrooms_sync") {
       if (window.AzTeamPanel && typeof window.AzTeamPanel.handleSubroomsSync === "function") {
         window.AzTeamPanel.handleSubroomsSync(pkt);
+      }
+    } else if (pkt.kind === "rede_pkt" || pkt.kind === "rede_profile_sync" || pkt.kind === "rede_member_kick") {
+      if (pkt.kind === "rede_profile_sync" && pkt.uid && pkt.uid !== tac.myId) {
+        const tm = tac.teammates[pkt.uid] || { uid: pkt.uid, markers: [] };
+        if (pkt.qra) tm.qra = String(pkt.qra).toUpperCase().slice(0, 20);
+        if (pkt.funcRole) { tm.funcRole = String(pkt.funcRole).slice(0, 28); tm.crewRole = tm.funcRole; tm.shape = resolveShapeForFunctionRole(tm.funcRole, tm.shape); }
+        if (pkt.viaturaPrefixo != null) tm.viaturaPrefixo = String(pkt.viaturaPrefixo).slice(0, 24);
+        if (pkt.emblemaDataUrl != null) tm.emblemaDataUrl = String(pkt.emblemaDataUrl).slice(0, 85000);
+        if (pkt.status) tm.status = String(pkt.status).slice(0, 32);
+        tac.teammates[pkt.uid] = tm;
+        if (Number.isFinite(tm.lat) && Number.isFinite(tm.lng)) tac.maps.forEach(function (mp) { renderMateOnMap(tm, mp); });
+        renderOnlineMembersList();
+      }
+      if (window.AzRedeMensagens && typeof window.AzRedeMensagens.handlePacket === "function") {
+        window.AzRedeMensagens.handlePacket(pkt);
       }
     } else if (pkt.kind === "msg" && pkt.text) {
       const senderMateMsg = tac.teammates && tac.teammates[pkt.uid];
@@ -12753,9 +12805,10 @@
   window.addEventListener("az:app-resume", function (ev) { republishMyPositionNow((ev && ev.detail && ev.detail.reason) || "resume"); });
 
   // Heartbeat em segundo plano: republica posicao a cada 30 s com a tela bloqueada / app minimizado
-  setInterval(function () {
+  const _bgPosHeartbeatTimer = setInterval(function () {
     if (document.hidden && tac.roomCode && tac.myPos) republishMyPositionNow("bg_heartbeat");
   }, 30000);
+  if (_bgPosHeartbeatTimer && typeof _bgPosHeartbeatTimer.unref === "function") _bgPosHeartbeatTimer.unref();
 
   window.AzTac = Object.assign(window.AzTac || {}, {
     _hooks: {
@@ -12810,6 +12863,9 @@
     verifyAndJoinRoom: verifyAndJoinRoom,
     leaveRoom: leaveRoomNow,
     applyCrewRole: applyCrewRole,
+    normalizeOperatorShape: normalizeOperatorShape,
+    resolveShapeForFunctionRole: resolveShapeForFunctionRole,
+    buildOperatorShapeSvg: buildOperatorShapeSvg,
     getShiftStats: function () { return Object.assign({}, shiftStats, { qths: shiftStats.qths.slice() }); },
     getShiftHistory: getShiftHistory,
     finalizeSessionQuantitativeReport: finalizeSessionQuantitativeReport,

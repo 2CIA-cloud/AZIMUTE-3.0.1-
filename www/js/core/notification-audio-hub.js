@@ -403,15 +403,19 @@
       bodyText = "Nova atividade no grupo";
     }
 
-    const silent = !Boolean(routeState.hasHeadphones);
+    const tacRef = global.azTacState || global.azimuteTacState || null;
+    const stealthOn = Boolean(ev.stealthMode || (tacRef && tacRef.stealthSilent));
+    const silentSend = Boolean(ev.silentSend);
+    const silent = stealthOn || silentSend || !Boolean(routeState.hasHeadphones);
     const isHidden = typeof document !== "undefined" ? Boolean(document.hidden) : false;
     const modalOpen = Boolean(typeof ev.modalVisible === "boolean" ? ev.modalVisible : false);
-    const isUrgentAlert = kind === "alert" || Boolean(ev.forceAudio);
+    const isUrgentAlert = !stealthOn && !silentSend && (kind === "alert" || Boolean(ev.forceAudio));
+    const transportTag = ev.transport ? (" [" + String(ev.transport).toUpperCase() + "]") : "";
 
-    if ((!silent && !isHidden) || (isUrgentAlert && (!silent || ev.forceAudio))) {
+    if (!stealthOn && !silentSend && ((!silent && !isHidden) || (isUrgentAlert && (!silent || ev.forceAudio)))) {
       playGroupChimeWithHeadphoneGuard(isUrgentAlert);
     }
-    if (isUrgentAlert) {
+    if (isUrgentAlert && !stealthOn && !silentSend) {
       const vibPattern = String(ev.alertKind || "").toUpperCase() === "REAGRUPAR"
         ? [500, 200, 500, 200, 800]
         : [260, 110, 260];
@@ -465,17 +469,29 @@
       } catch (_) {}
     }
 
-    // 2. Suporte Capacitor LocalNotifications se instalado no runtime nativo
+    // 2. Suporte Capacitor LocalNotifications (agrupadas por sala/remetente, resposta rapida e Marcar como Lida)
     const localNotifs = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
-    if (!capPlugin && localNotifs && typeof localNotifs.schedule === "function") {
+    if (localNotifs && typeof localNotifs.schedule === "function") {
       try {
+        ensureLocalNotifActionsRegistered(localNotifs);
+        const groupKey = "az_rede_" + room;
+        const notifId = 4400 + (Math.abs(hashNotifKey(room + ":" + (ev.senderUid || qra))) % 500);
         localNotifs.schedule({
           notifications: [{
-            id: 4409,
-            title: qra + " • " + room,
+            id: notifId,
+            title: qra + " • " + room + transportTag,
             body: bodyText,
+            group: groupKey,
+            actionTypeId: "AZ_REDE_MSG_ACTIONS",
             channelId: silent ? "azimute_group_msgs_silent_v2" : "azimute_group_msgs_sound_v2",
-            extra: { roomCode: room, openGroupChat: true }
+            extra: {
+              roomCode: room,
+              msgId: ev.msgId || "",
+              senderUid: ev.senderUid || "",
+              senderQra: qra,
+              transport: ev.transport || "4G",
+              openGroupChat: true
+            }
           }]
         }).catch(function () {});
       } catch (_) {}
@@ -486,14 +502,18 @@
       const title = qra + " • " + room;
       const nOpts = {
         body: bodyText,
-        tag: isUrgentAlert ? ("az-crit-" + String(ev.alertKind || room)) : ("az-room-" + room),
-        renotify: true,
+        tag: isUrgentAlert ? ("az-crit-" + String(ev.alertKind || room)) : ("az-rede-" + room + "-" + String(ev.senderUid || qra)),
+        renotify: !stealthOn && !silentSend,
         requireInteraction: Boolean(isUrgentAlert),
-        silent: Boolean(silent && !ev.forceAudio),
-        vibrate: isUrgentAlert ? [500, 200, 500, 200, 800] : undefined,
+        silent: Boolean(stealthOn || silentSend || (silent && !ev.forceAudio)),
+        vibrate: (!stealthOn && !silentSend && isUrgentAlert) ? [500, 200, 500, 200, 800] : undefined,
+        actions: [
+          { action: "reply_quick", title: "Responder" },
+          { action: "mark_read", title: "Marcar como Lida" }
+        ],
         icon: "./icon-192x192.png",
         badge: "./favicon-32x32.png",
-        data: { openGroupChat: !isUrgentAlert, roomCode: room, kind: kind, alertKind: ev.alertKind || "" }
+        data: { openGroupChat: !isUrgentAlert, roomCode: room, kind: kind, alertKind: ev.alertKind || "", msgId: ev.msgId || "", senderUid: ev.senderUid || "", senderQra: qra }
       };
       if (global.navigator && global.navigator.serviceWorker && typeof global.navigator.serviceWorker.getRegistration === "function") {
         global.navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -567,6 +587,87 @@
     } catch (_) {}
   }
 
+  let _localNotifActionsReady = false;
+  function hashNotifKey(s) {
+    let h = 0;
+    const str = String(s || "");
+    for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+    return h;
+  }
+
+  function dispatchNotificationMarkRead(meta) {
+    if (!meta) return false;
+    if (global.AzRedeMensagens && typeof global.AzRedeMensagens.markMessageReadFromNotification === "function") {
+      global.AzRedeMensagens.markMessageReadFromNotification(meta.msgId, meta.senderUid, meta.roomCode);
+    } else if (global.AzGroupComms && typeof global.AzGroupComms.markSpecificMessageRead === "function") {
+      global.AzGroupComms.markSpecificMessageRead(meta.msgId, meta.senderUid);
+    }
+    return true;
+  }
+
+  function dispatchNotificationQuickReply(meta, replyText) {
+    const txt = String(replyText || "").trim();
+    if (!txt) return false;
+    dispatchNotificationMarkRead(meta);
+    if (global.AzRedeMensagens && typeof global.AzRedeMensagens.sendQuickReplyFromNotification === "function") {
+      return global.AzRedeMensagens.sendQuickReplyFromNotification(txt, meta);
+    }
+    if (global.AzGroupComms && typeof global.AzGroupComms.sendText === "function") {
+      global.AzGroupComms.sendText(txt);
+      return true;
+    }
+    return false;
+  }
+
+  function ensureLocalNotifActionsRegistered(plugin) {
+    if (_localNotifActionsReady || !plugin) return;
+    _localNotifActionsReady = true;
+    try {
+      if (typeof plugin.registerActionTypes === "function") {
+        plugin.registerActionTypes({
+          types: [{
+            id: "AZ_REDE_MSG_ACTIONS",
+            actions: [
+              { id: "reply_quick", title: "Responder", input: true, inputButtonTitle: "Enviar", inputPlaceholder: "Resposta rapida..." },
+              { id: "mark_read", title: "Marcar como Lida", foreground: false }
+            ]
+          }]
+        }).catch(function () {});
+      }
+      if (typeof plugin.addListener === "function") {
+        plugin.addListener("localNotificationActionPerformed", function (evt) {
+          if (!evt) return;
+          const actId = evt.actionId || "";
+          const extra = (evt.notification && evt.notification.extra) || {};
+          if (actId === "mark_read") {
+            dispatchNotificationMarkRead(extra);
+          } else if (actId === "reply_quick") {
+            if (evt.inputValue) dispatchNotificationQuickReply(extra, evt.inputValue);
+            else openGroupChatTarget();
+          } else {
+            openGroupChatTarget();
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  if (global.navigator && global.navigator.serviceWorker && typeof global.navigator.serviceWorker.addEventListener === "function") {
+    try {
+      global.navigator.serviceWorker.addEventListener("message", function (ev) {
+        if (!ev || !ev.data) return;
+        if (ev.data.type === "AZ_MARK_MSG_READ") {
+          dispatchNotificationMarkRead(ev.data);
+        } else if (ev.data.type === "AZ_QUICK_REPLY_PROMPT") {
+          openGroupChatTarget();
+          if (global.AzRedeMensagens && typeof global.AzRedeMensagens.focusQuickReply === "function") {
+            global.AzRedeMensagens.focusQuickReply(ev.data);
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
   global.AzAudioRouteGuard = AudioRouteGuard;
   global.AzNotificationHub = {
     requestPermission: requestNotificationPermission,
@@ -580,6 +681,8 @@
     playUrgentAlert: function (ev) {
       return notifyIncomingRoomEvent(Object.assign({ kind: "alert", forceAudio: true }, ev || {}));
     },
+    markReadFromNotification: dispatchNotificationMarkRead,
+    quickReplyFromNotification: dispatchNotificationQuickReply,
     notifyIncomingRoomEvent: notifyIncomingRoomEvent
   };
 })(typeof window !== "undefined" ? window : globalThis);

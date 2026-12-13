@@ -778,6 +778,16 @@
   }
 
   function applyImportedTarget(rawStr) {
+    const sTrim = String(rawStr || "").trim();
+    if (sTrim.startsWith("AZINV1|") || sTrim.indexOf("az_invite=") >= 0 || /^TRN-[A-Z0-9]{4,10}$/i.test(sTrim)) {
+      const inv = parseShiftInvite(sTrim);
+      if (!inv || !inv.ok) return { ok: false, error: (inv && inv.error) || "Convite invalido." };
+      if (global.AzRedeMensagens && typeof global.AzRedeMensagens.openInvitePrompt === "function") {
+        global.AzRedeMensagens.openInvitePrompt(inv);
+        return { ok: true, invite: inv };
+      }
+      return acceptShiftInvite(inv, {});
+    }
     const parsed = parseTacticalPayload(rawStr);
     if (!parsed) return { ok: false, error: "Código QR Tático inválido." };
     const tacApi = global.AzTac;
@@ -1002,6 +1012,278 @@
     }
   }
 
+  /* -------------------- FASE 5: CONVITES DE TURNO POR QR CODE / CODIGO TEMPORARIO / LINK -------------------- */
+  const SHIFT_INVITES_KEY = "az_shift_invites_v1";
+  const DEFAULT_SHIFT_HOURS = 12;
+
+  function readShiftInvitesMap() {
+    try {
+      if (typeof localStorage === "undefined") return {};
+      const obj = JSON.parse(localStorage.getItem(SHIFT_INVITES_KEY) || "{}");
+      return (obj && typeof obj === "object" && !Array.isArray(obj)) ? obj : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeShiftInvitesMap(mapObj) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const now = Date.now();
+      const cleaned = {};
+      Object.keys(mapObj || {}).forEach(function (k) {
+        const it = mapObj[k];
+        if (it && (Number(it.expiresAt) || 0) > now - 3600000) cleaned[k] = it;
+      });
+      localStorage.setItem(SHIFT_INVITES_KEY, JSON.stringify(cleaned));
+    } catch (_) {}
+  }
+
+  function randomUpperCode(len) {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let out = "";
+    for (let i = 0; i < (len || 6); i++) {
+      out += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+    }
+    return out;
+  }
+
+  function buildInviteShareLink(qrPayload) {
+    let base = "https://azimute.local/";
+    try {
+      if (typeof location !== "undefined" && location.origin && location.origin !== "null") {
+        base = location.origin + (location.pathname || "/");
+      }
+    } catch (_) {}
+    return base + (base.indexOf("?") >= 0 ? "&" : "?") + "az_invite=" + encodeURIComponent(qrPayload);
+  }
+
+  function createShiftInvite(opts) {
+    const o = (opts && typeof opts === "object") ? opts : {};
+    const tac = global.azTacState || global.azimuteTacState || {};
+    const roomCode = String(o.roomCode || tac.roomCode || ("TRN" + randomUpperCode(4))).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 18) || "TURNO01";
+    const tempCode = String(o.tempCode || ("TRN-" + randomUpperCode(6))).trim().toUpperCase();
+    const shiftHours = Math.max(1, Math.min(36, Number(o.shiftHours) || DEFAULT_SHIFT_HOURS));
+    const now = Date.now();
+    const expiresAt = Number(o.expiresAt) > now ? Number(o.expiresAt) : (now + Math.round(shiftHours * 3600000));
+    const garrisonColorId = String(o.garrisonColorId || tac.myGarrisonColorId || tac.myColorId || "ouro").trim().toLowerCase().slice(0, 16);
+    const pttChannel = String(o.pttChannel || tac.mySubroomId || "geral").trim().toLowerCase().replace(/\|/g, "").slice(0, 20) || "geral";
+    const admUid = String(o.admUid || tac.myId || "adm_local").replace(/\|/g, "").slice(0, 32);
+    const admQra = String(o.admQra || tac.myQra || "CMT").replace(/\|/g, "").slice(0, 20);
+    const requireAdmApproval = o.requireAdmApproval !== false;
+    const preViewKey = String(o.viewKey || "").trim().toUpperCase().replace(/\|/g, "").slice(0, 16);
+
+    const qrPayload = [
+      "AZINV1",
+      roomCode,
+      tempCode,
+      String(expiresAt),
+      garrisonColorId,
+      pttChannel,
+      admUid,
+      requireAdmApproval ? "1" : "0",
+      admQra,
+      preViewKey
+    ].join("|");
+
+    const shareUrl = buildInviteShareLink(qrPayload);
+    let qrSvg = "";
+    try { qrSvg = renderQrSvg(qrPayload, { moduleSize: 4, margin: 2, dark: "#0D0D0D", light: "#C5A869" }); } catch (_) {}
+
+    const record = {
+      kind: "SHIFT_INVITE",
+      roomCode: roomCode,
+      tempCode: tempCode,
+      createdAt: now,
+      expiresAt: expiresAt,
+      shiftHours: shiftHours,
+      garrisonColorId: garrisonColorId,
+      pttChannel: pttChannel,
+      admUid: admUid,
+      admQra: admQra,
+      requireAdmApproval: requireAdmApproval,
+      viewKey: preViewKey,
+      qrPayload: qrPayload,
+      shareUrl: shareUrl,
+      qrSvg: qrSvg
+    };
+
+    const mapObj = readShiftInvitesMap();
+    mapObj[tempCode] = record;
+    writeShiftInvitesMap(mapObj);
+
+    if (global.AzTeamPanel && typeof global.AzTeamPanel.claimRoomAdm === "function") {
+      global.AzTeamPanel.claimRoomAdm(roomCode);
+    }
+    return record;
+  }
+
+  function parseShiftInvite(rawOrUrl) {
+    let s = String(rawOrUrl || "").trim();
+    if (!s) return null;
+
+    if (s.indexOf("az_invite=") >= 0) {
+      const m = s.match(/[?&]az_invite=([^&#]+)/);
+      if (m && m[1]) {
+        try { s = decodeURIComponent(m[1]); } catch (_) { s = m[1]; }
+      }
+    }
+
+    if (/^TRN-[A-Z0-9]{4,10}$/i.test(s)) {
+      const mapObj = readShiftInvitesMap();
+      const hit = mapObj[s.toUpperCase()];
+      if (hit && hit.qrPayload) s = hit.qrPayload;
+      else {
+        return {
+          ok: false,
+          error: "Codigo temporario nao localizado neste dispositivo — escaneie o QR ou use o link completo."
+        };
+      }
+    }
+
+    if (!s.startsWith("AZINV1|")) return null;
+    const parts = s.split("|");
+    if (parts.length < 8) return { ok: false, error: "Convite de turno malformado." };
+    const roomCode = String(parts[1] || "").trim().toUpperCase();
+    const tempCode = String(parts[2] || "").trim().toUpperCase();
+    const expiresAt = Number(parts[3] || 0);
+    if (!roomCode || !tempCode || !Number.isFinite(expiresAt)) {
+      return { ok: false, error: "Dados do convite de turno incompletos." };
+    }
+    const now = Date.now();
+    const expired = now > expiresAt;
+    return {
+      ok: !expired,
+      expired: expired,
+      error: expired ? "Convite de turno expirado (validade encerrada)." : "",
+      roomCode: roomCode,
+      tempCode: tempCode,
+      expiresAt: expiresAt,
+      remainingMin: expired ? 0 : Math.max(1, Math.round((expiresAt - now) / 60000)),
+      garrisonColorId: String(parts[4] || "ouro").trim().toLowerCase(),
+      pttChannel: String(parts[5] || "geral").trim().toLowerCase(),
+      admUid: String(parts[6] || ""),
+      requireAdmApproval: parts[7] !== "0",
+      admQra: String(parts[8] || "ADM"),
+      viewKey: String(parts[9] || ""),
+      qrPayload: s
+    };
+  }
+
+  async function shareShiftInviteLink(inviteObj) {
+    const inv = (inviteObj && inviteObj.qrPayload) ? inviteObj : createShiftInvite(inviteObj || {});
+    const text = "Convite Guarnicao AZIMUTE | Sala: " + inv.roomCode + " | Codigo de Turno: " + inv.tempCode + " | Canal PTT: " + inv.pttChannel.toUpperCase() + " | Link: " + inv.shareUrl;
+    let shared = false;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: "Convite Turno " + inv.roomCode, text: text, url: inv.shareUrl });
+        shared = true;
+      }
+    } catch (_) {}
+    if (!shared) {
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+          shared = true;
+        }
+      } catch (_) {}
+    }
+    if (global.AzTac && typeof global.AzTac.showToast === "function") {
+      global.AzTac.showToast("Link e codigo de turno (" + inv.tempCode + ") prontos para envio.");
+    }
+    return { ok: true, shared: shared, text: text, invite: inv };
+  }
+
+  function acceptShiftInvite(rawOrInvite, acceptOpts) {
+    const parsed = (rawOrInvite && typeof rawOrInvite === "object" && rawOrInvite.roomCode)
+      ? (rawOrInvite.qrPayload ? parseShiftInvite(rawOrInvite.qrPayload) : Object.assign({ ok: Date.now() <= (Number(rawOrInvite.expiresAt) || Infinity) }, rawOrInvite))
+      : parseShiftInvite(rawOrInvite);
+    if (!parsed || !parsed.ok) {
+      return { ok: false, error: (parsed && parsed.error) || "Convite de turno invalido ou expirado." };
+    }
+    const o = (acceptOpts && typeof acceptOpts === "object") ? acceptOpts : {};
+    const tac = global.azTacState || global.azimuteTacState || null;
+    const tacApi = global.AzTac || null;
+    const qra = String(o.indicativo || o.qra || (tac && tac.myQra) || "INTEGRANTE").trim().toUpperCase().slice(0, 20) || "INTEGRANTE";
+    const colorId = String(o.colorId || parsed.garrisonColorId || (tac && tac.myColorId) || "ouro").trim().toLowerCase();
+    const garrisonColorId = String(o.garrisonColorId || parsed.garrisonColorId || colorId).trim().toLowerCase();
+    const pttChannel = String(o.pttChannel || parsed.pttChannel || "geral").trim().toLowerCase() || "geral";
+    const crewRole = String(o.crewRole || (tac && tac.myCrewRole) || "P1").trim().toUpperCase();
+
+    if (tac) {
+      tac.myQra = qra;
+      tac.myColorId = colorId;
+      tac.myGarrisonColorId = garrisonColorId;
+      try {
+        localStorage.setItem("az_tac_qra", qra);
+        localStorage.setItem("az_tac_color", colorId);
+        localStorage.setItem("az_tac_garrison_color_v1", garrisonColorId);
+      } catch (_) {}
+    }
+
+    if (tacApi && typeof tacApi.applyCrewRole === "function") {
+      tacApi.applyCrewRole(crewRole);
+    } else if (tac) {
+      tac.myCrewRole = crewRole;
+    }
+
+    if (tacApi && typeof tacApi.verifyAndJoinRoom === "function") {
+      tacApi.verifyAndJoinRoom({ qra: qra, room: parsed.roomCode, password: String(o.password || ""), bypassPassFromInvite: true });
+    } else if (tac) {
+      tac.roomCode = parsed.roomCode;
+      tac.roomJoined = true;
+    }
+
+    if (global.AzTeamPanel) {
+      if (pttChannel && pttChannel !== "geral" && typeof global.AzTeamPanel.addOrRenameSubroom === "function") {
+        const subList = (tac && Array.isArray(tac.subrooms)) ? tac.subrooms : [];
+        if (!subList.some(function (s) { return s.id === pttChannel; })) {
+          global.AzTeamPanel.addOrRenameSubroom(null, pttChannel.toUpperCase(), true);
+        } else if (typeof global.AzTeamPanel.setMySubroom === "function") {
+          global.AzTeamPanel.setMySubroom(pttChannel);
+        }
+      } else if (typeof global.AzTeamPanel.setMySubroom === "function") {
+        global.AzTeamPanel.setMySubroom("geral");
+      }
+
+      if (parsed.requireAdmApproval && typeof global.AzTeamPanel.submitJoinAccessRequest === "function") {
+        global.AzTeamPanel.submitJoinAccessRequest({
+          roomCode: parsed.roomCode,
+          tempCode: parsed.tempCode,
+          admUid: parsed.admUid,
+          qra: qra,
+          crewRole: crewRole,
+          colorId: colorId,
+          pttChannel: pttChannel,
+          viewKey: String(o.viewKey || parsed.viewKey || ""),
+          requestedScopes: Array.isArray(o.requestedScopes) ? o.requestedScopes : ["pins", "flags", "stagePlans"]
+        });
+      }
+    }
+
+    if (typeof global.azimuteRepublishNow === "function") {
+      try { global.azimuteRepublishNow("invite_accepted"); } catch (_) {}
+    }
+    if (tacApi && typeof tacApi.renderOnlineMembersList === "function") {
+      tacApi.renderOnlineMembersList();
+    }
+    if (tacApi && typeof tacApi.showToast === "function") {
+      tacApi.showToast("Integrado na sala " + parsed.roomCode + " (" + qra + " • " + crewRole + " • PTT " + pttChannel.toUpperCase() + ").");
+    }
+
+    return {
+      ok: true,
+      roomCode: parsed.roomCode,
+      tempCode: parsed.tempCode,
+      qra: qra,
+      crewRole: crewRole,
+      colorId: colorId,
+      garrisonColorId: garrisonColorId,
+      pttChannel: pttChannel,
+      awaitingAdmApproval: Boolean(parsed.requireAdmApproval)
+    };
+  }
+
   global.AzQrSync = {
     generateQrMatrix: generateQrMatrix,
     renderQrSvg: renderQrSvg,
@@ -1010,7 +1292,12 @@
     parseTacticalPayload: parseTacticalPayload,
     applyImportedTarget: applyImportedTarget,
     openShareModal: openShareCurrentContext,
-    stopCamera: stopQrCamera
+    stopCamera: stopQrCamera,
+    createShiftInvite: createShiftInvite,
+    parseShiftInvite: parseShiftInvite,
+    buildInviteShareLink: buildInviteShareLink,
+    shareShiftInviteLink: shareShiftInviteLink,
+    acceptShiftInvite: acceptShiftInvite
   };
 
   if (typeof document !== "undefined") {

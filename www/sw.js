@@ -81,6 +81,7 @@ const ASSETS = [
   './js/modules/radio-converter.js',
   './js/modules/perf-ui.js',
   './js/modules/group-comms.js',
+  './js/modules/rede-mensagens.js',
   './js/modules/shake-action.js',
   './js/modules/ui/tactical-landscape-kb.js',
   './js/modules/ui/external-web-viewer.js',
@@ -336,7 +337,27 @@ self.addEventListener('sync', (event) => {
 self.addEventListener('notificationclick', (event) => {
   try { event.notification.close(); } catch (_) {}
   const payload = (event.notification && event.notification.data) || {};
-  const msgType = payload.kind === 'alert' ? 'AZ_OPEN_CRITICAL_ALERT' : 'AZ_OPEN_GROUP_CHAT';
+  const act = String(event.action || '');
+  if (act === 'mark_read') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
+        for (const client of clientsArr) {
+          try {
+            client.postMessage({
+              type: 'AZ_MARK_MSG_READ',
+              roomCode: payload.roomCode || '',
+              msgId: payload.msgId || '',
+              senderUid: payload.senderUid || ''
+            });
+          } catch (_) {}
+        }
+      })
+    );
+    return;
+  }
+  const msgType = act === 'reply_quick'
+    ? 'AZ_QUICK_REPLY_PROMPT'
+    : (payload.kind === 'alert' ? 'AZ_OPEN_CRITICAL_ALERT' : 'AZ_OPEN_GROUP_CHAT');
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {
       for (const client of clientsArr) {
@@ -349,6 +370,9 @@ self.addEventListener('notificationclick', (event) => {
             roomCode: payload.roomCode || '',
             kind: payload.kind || 'chat',
             alertKind: payload.alertKind || '',
+            msgId: payload.msgId || '',
+            senderUid: payload.senderUid || '',
+            senderQra: payload.senderQra || '',
             lat: payload.lat,
             lng: payload.lng
           });

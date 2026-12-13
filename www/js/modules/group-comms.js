@@ -370,7 +370,7 @@ carregarUnidades1RPM();
       return '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9E9A8F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" title="Enviado (1 tick)" aria-label="Enviado"><polyline points="4 13 9 18 20 6"/></svg>';
     }
     const isRead = st === "read";
-    const strokeCol = isRead ? "#4ADE80" : "#B0ACA1";
+    const strokeCol = isRead ? "#C5A869" : "#E5E7EB";
     const ttl = isRead ? "Visualizado no grupo (2 ticks)" : "Entregue no aparelho da equipe (2 ticks)";
     return `<svg width="17" height="15" viewBox="0 0 24 24" fill="none" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" title="${ttl}" aria-label="${ttl}"><polyline points="2 13 7 18 16 7"/><polyline points="8.5 13 13 18 22 7"/></svg>`;
   }
@@ -978,12 +978,20 @@ carregarUnidades1RPM();
 
     if (pkt.kind === "msg_ack" && pkt.msgId && (!pkt.targetUid || pkt.targetUid === tac.myId)) {
       updateWaMsgStatus(pkt.msgId, "delivered");
+      if (window.AzRedeMensagens && typeof window.AzRedeMensagens.onExternalReceipt === "function") {
+        window.AzRedeMensagens.onExternalReceipt(pkt.msgId, "delivered", pkt);
+      }
       return;
     }
 
     if (pkt.kind === "msg_read" && (!pkt.targetUid || pkt.targetUid === tac.myId)) {
       const ids = Array.isArray(pkt.msgIds) ? pkt.msgIds : (pkt.msgId ? [pkt.msgId] : []);
-      ids.forEach(function (id) { updateWaMsgStatus(id, "read"); });
+      ids.forEach(function (id) {
+        updateWaMsgStatus(id, "read");
+        if (window.AzRedeMensagens && typeof window.AzRedeMensagens.onExternalReceipt === "function") {
+          window.AzRedeMensagens.onExternalReceipt(id, "read", pkt);
+        }
+      });
       return;
     }
 
@@ -2565,7 +2573,21 @@ carregarUnidades1RPM();
     window._azCommsReadBgOutbox = readCommsBgOutbox;
     window._azCommsGetHybridLinkState = getCommsHybridLinkState;
   })();
+  if (typeof document !== "undefined") {
+    const _waNativeInp = document.getElementById("azWaMsgInput");
+    if (_waNativeInp && typeof window.azBindNativeAutocorrectInput === "function") {
+      window.azBindNativeAutocorrectInput(_waNativeInp);
+    }
+  }
   window.AzGroupComms = {
+    markSpecificMessageRead: function (msgId, senderUid) {
+      if (!msgId) return false;
+      updateWaMsgStatus(msgId, "read");
+      if (tac && tac.roomCode && typeof broadcastPacket === "function") {
+        broadcastPacket({ kind: "msg_read", msgIds: [msgId], targetUid: senderUid || "", readerQra: tac.myQra || "OPERADOR", readAt: Date.now() });
+      }
+      return true;
+    },
     getHistory: function () { return waChatHistory.slice(); },
     getUnreadCount: function () { return unreadGroupMsgs.length; },
     markAllRead: markAllGroupMessagesRead,

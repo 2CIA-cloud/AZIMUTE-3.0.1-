@@ -73,7 +73,7 @@
 
   function isEditableTextField(el) {
     if (!el || el.disabled || el.readOnly) return false;
-    if (el.getAttribute && el.getAttribute("data-no-tkb") === "1") return false;
+    if (el.getAttribute && (el.getAttribute("data-no-tkb") === "1" || el.getAttribute("data-native-kb") === "1")) return false;
     const tag = String(el.tagName || "").toUpperCase();
     if (tag === "TEXTAREA") return true;
     if (tag !== "INPUT") return false;
@@ -117,8 +117,16 @@
       el.value = val.slice(0, start) + val.slice(end);
       try { el.setSelectionRange(start, start); } catch (_) {}
     } else if (start > 0) {
-      el.value = val.slice(0, start - 1) + val.slice(start);
-      try { el.setSelectionRange(start - 1, start - 1); } catch (_) {}
+      if (el._azImeComposing) return false;
+      const nowBk = Date.now();
+      if (el._azLastSyntheticBkspAt && (nowBk - el._azLastSyntheticBkspAt < 28)) return false;
+      el._azLastSyntheticBkspAt = nowBk;
+      const headChars = Array.from(val.slice(0, start));
+      const dropped = headChars.pop() || "";
+      const stepBack = dropped.length || 1;
+      const nextPos = Math.max(0, start - stepBack);
+      el.value = headChars.join("") + val.slice(start);
+      try { el.setSelectionRange(nextPos, nextPos); } catch (_) {}
     }
     emitInputEvents(el);
     return true;
@@ -413,6 +421,46 @@
       syncBodyMetrics();
     }
   }
+
+  function bindNativeAutocorrectInput(el) {
+    if (!el || el._azNativeSpellGuardBound) return el;
+    el._azNativeSpellGuardBound = true;
+    el.setAttribute("data-native-kb", "1");
+    el.setAttribute("data-no-tkb", "1");
+    el.setAttribute("autocorrect", "on");
+    el.setAttribute("spellcheck", "true");
+    el.setAttribute("autocapitalize", "sentences");
+    el.setAttribute("autocomplete", "on");
+    if (el.getAttribute("inputmode") === "none") el.removeAttribute("inputmode");
+    el.addEventListener("compositionstart", function () { el._azImeComposing = true; });
+    el.addEventListener("compositionend", function () {
+      el._azImeComposing = false;
+      el._azImeEndedAt = Date.now();
+    });
+    el.addEventListener("keydown", function (ev) {
+      if (!ev) return;
+      if (ev.isComposing || ev.keyCode === 229 || el._azImeComposing) {
+        if (ev.key === "Backspace") {
+          el._azNativeImeBkspAt = Date.now();
+        }
+        return;
+      }
+      if (ev.key === "Backspace") {
+        const now = Date.now();
+        if (el._azNativeImeBkspAt && (now - el._azNativeImeBkspAt < 35)) {
+          ev.preventDefault();
+          return;
+        }
+        if (el._azImeEndedAt && (now - el._azImeEndedAt < 25) && ev.repeat) {
+          ev.preventDefault();
+          return;
+        }
+      }
+    });
+    return el;
+  }
+
+  global.azBindNativeAutocorrectInput = bindNativeAutocorrectInput;
 
   if (global.document) {
     global.document.addEventListener("focusin", function (ev) {

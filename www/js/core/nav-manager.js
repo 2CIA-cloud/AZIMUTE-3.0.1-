@@ -35,7 +35,8 @@
     alvos: "atalhos",
     rpas: "atalhos",
     saude: "saude",
-    configuracoes: "configuracoes"
+    configuracoes: "configuracoes",
+    rede: "rede"
   };
 
   const SUBFOLDER_VIEWS = new Set([

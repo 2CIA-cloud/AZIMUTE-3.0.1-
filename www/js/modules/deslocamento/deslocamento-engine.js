@@ -1074,7 +1074,152 @@
     } catch (_) {}
   }
 
+  /* ---------- FASE 5: PACOTES DE TERRENO DO SETOR (REDE FECHADA + PRE-CACHE OFFLINE) ---------- */
+  const TERRAIN_PACKAGES_KEY = "az_terrain_packages_v1";
+
+  function lon2tileX(lon, z) {
+    return Math.floor(((lon + 180) / 360) * Math.pow(2, z));
+  }
+
+  function lat2tileY(lat, z) {
+    const rad = (lat * Math.PI) / 180;
+    return Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * Math.pow(2, z));
+  }
+
+  function buildSectorTileUrlList(centerLat, centerLng, radiusM, zooms) {
+    const urls = [];
+    const zList = Array.isArray(zooms) && zooms.length ? zooms : [14, 15, 16];
+    const degDelta = Math.min(0.045, Math.max(0.004, (Number(radiusM) || 800) / 111320));
+    for (let zi = 0; zi < zList.length; zi++) {
+      const z = zList[zi];
+      const xMin = lon2tileX(centerLng - degDelta, z);
+      const xMax = lon2tileX(centerLng + degDelta, z);
+      const yMin = lat2tileY(centerLat + degDelta, z);
+      const yMax = lat2tileY(centerLat - degDelta, z);
+      for (let x = xMin; x <= xMax && urls.length < 42; x++) {
+        for (let y = yMin; y <= yMax && urls.length < 42; y++) {
+          urls.push("https://tile.openstreetmap.org/" + z + "/" + x + "/" + y + ".png");
+        }
+      }
+    }
+    return urls;
+  }
+
+  function listTerrainPackages() {
+    const mapObj = readJsonCacheMap(TERRAIN_PACKAGES_KEY);
+    return Object.values(mapObj)
+      .filter(function (p) { return p && p.id && Number.isFinite(Number(p.centerLat)) && Number.isFinite(Number(p.centerLng)); })
+      .sort(function (a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
+  }
+
+  async function buildTerrainPackageForSector(opts) {
+    const o = (opts && typeof opts === "object") ? opts : {};
+    const gps = getCurrentGpsPoint();
+    const cLat = Number.isFinite(Number(o.centerLat)) ? Number(o.centerLat) : gps.lat;
+    const cLng = Number.isFinite(Number(o.centerLng)) ? Number(o.centerLng) : gps.lon;
+    const radiusM = Math.max(150, Math.min(5000, Number(o.radiusM) || 900));
+    const tac = global.azTacState || global.azimuteTacState || {};
+    const traces = Array.isArray(o.alleyTraces)
+      ? o.alleyTraces
+      : (Array.isArray(tac.terrainTraces) ? tac.terrainTraces.filter(function (t) {
+          const c0 = t && Array.isArray(t.coords) && t.coords[0];
+          return c0 && haversineMeters(cLat, cLng, c0[1], c0[0]) <= radiusM * 1.5;
+        }).slice(0, 24) : []);
+    const flags = Array.isArray(o.triggerFlags)
+      ? o.triggerFlags
+      : (Array.isArray(tac.flags) ? tac.flags.filter(function (f) {
+          return f && Number.isFinite(f.lat) && haversineMeters(cLat, cLng, f.lat, f.lng) <= radiusM * 1.5;
+        }).slice(0, 20) : []);
+    const tileUrls = buildSectorTileUrlList(cLat, cLng, radiusM, o.zooms || [14, 15, 16]);
+    const pkg = {
+      id: String(o.id || ("pkg_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5))),
+      name: String(o.name || ("SETOR " + cLat.toFixed(3) + " / " + cLng.toFixed(3))).trim().slice(0, 42),
+      centerLat: cLat,
+      centerLng: cLng,
+      radiusM: radiusM,
+      tileCount: tileUrls.length,
+      tileUrls: tileUrls,
+      alleyTraces: JSON.parse(JSON.stringify(traces)),
+      triggerFlags: JSON.parse(JSON.stringify(flags)),
+      corridorNotes: String(o.corridorNotes || "").trim().slice(0, 180),
+      authorQra: String(o.authorQra || tac.myQra || "GUARNICAO").trim().slice(0, 24),
+      createdAt: Date.now()
+    };
+    writeJsonCacheEntry(TERRAIN_PACKAGES_KEY, pkg.id, pkg, 16);
+    if (global.AzIdb && typeof global.AzIdb.put === "function") {
+      try { await global.AzIdb.put("kv", { key: "terrain_pkg_" + pkg.id, value: pkg, cachedAt: Date.now() }); } catch (_) {}
+    }
+    if (o.precacheTiles !== false) {
+      precacheTerrainPackageTiles(pkg.id);
+    }
+    return pkg;
+  }
+
+  function precacheTerrainPackageTiles(pkgId) {
+    const mapObj = readJsonCacheMap(TERRAIN_PACKAGES_KEY);
+    const pkg = mapObj[pkgId];
+    if (!pkg || !Array.isArray(pkg.tileUrls) || !pkg.tileUrls.length) return false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({
+          type: "PRECACHE_MAP_URLS",
+          urls: pkg.tileUrls
+        });
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function importTerrainPackage(pkgObj, applyToMap) {
+    if (!pkgObj || typeof pkgObj !== "object" || !Number.isFinite(Number(pkgObj.centerLat)) || !Number.isFinite(Number(pkgObj.centerLng))) {
+      return { ok: false, error: "Pacote de terreno invalido." };
+    }
+    const clean = {
+      id: String(pkgObj.id || ("pkg_imp_" + Date.now().toString(36))),
+      name: String(pkgObj.name || "PACOTE DE SETOR").trim().slice(0, 42),
+      centerLat: Number(pkgObj.centerLat),
+      centerLng: Number(pkgObj.centerLng),
+      radiusM: Math.max(150, Number(pkgObj.radiusM) || 900),
+      tileCount: Array.isArray(pkgObj.tileUrls) ? pkgObj.tileUrls.length : (Number(pkgObj.tileCount) || 0),
+      tileUrls: Array.isArray(pkgObj.tileUrls) ? pkgObj.tileUrls.slice(0, 48) : [],
+      alleyTraces: Array.isArray(pkgObj.alleyTraces) ? pkgObj.alleyTraces.slice(0, 24) : [],
+      triggerFlags: Array.isArray(pkgObj.triggerFlags) ? pkgObj.triggerFlags.slice(0, 20) : [],
+      corridorNotes: String(pkgObj.corridorNotes || "").slice(0, 180),
+      authorQra: String(pkgObj.authorQra || "REDE FECHADA").slice(0, 24),
+      createdAt: Number(pkgObj.createdAt) || Date.now()
+    };
+    writeJsonCacheEntry(TERRAIN_PACKAGES_KEY, clean.id, clean, 16);
+    precacheTerrainPackageTiles(clean.id);
+    if (applyToMap !== false && global.AzTeamPanel && typeof global.AzTeamPanel.mergeRoomStateSnapshot === "function") {
+      try {
+        global.AzTeamPanel.mergeRoomStateSnapshot({
+          terrainTraces: clean.alleyTraces,
+          flags: clean.triggerFlags
+        }, { silent: true });
+      } catch (_) {}
+    }
+    return { ok: true, pkg: clean };
+  }
+
+  function deleteTerrainPackage(pkgId) {
+    try {
+      if (typeof localStorage === "undefined") return false;
+      const mapObj = readJsonCacheMap(TERRAIN_PACKAGES_KEY);
+      delete mapObj[pkgId];
+      localStorage.setItem(TERRAIN_PACKAGES_KEY, JSON.stringify(mapObj));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   global.AzDeslocamento = {
+    listTerrainPackages: listTerrainPackages,
+    buildTerrainPackageForSector: buildTerrainPackageForSector,
+    precacheTerrainPackageTiles: precacheTerrainPackageTiles,
+    importTerrainPackage: importTerrainPackage,
+    deleteTerrainPackage: deleteTerrainPackage,
     version: "1.1.0",
     STANDARD_PACE_FOOT_MPS: STANDARD_PACE_FOOT_MPS,
     STANDARD_PACE_VEHICLE_MPS: STANDARD_PACE_VEHICLE_MPS,
