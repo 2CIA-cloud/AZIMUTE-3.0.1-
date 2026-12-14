@@ -919,6 +919,15 @@
     return false;
   }
 
+  function leaveRoomChannel() {
+    _activeRoomCode = "";
+    if (_roomClient) {
+      try { _roomClient.dispose(); } catch (_) {}
+      _roomClient = null;
+    }
+    return true;
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -949,6 +958,7 @@
     publishInviteSignal: publishInviteSignal,
     isInviteChannelConnected: function () { return Boolean(_inviteClient && _inviteClient.isConnected()); },
     joinRoomChannel: joinRoomChannel,
+    leaveRoomChannel: leaveRoomChannel,
     publishRoomMessage: publishRoomMessage,
     flushRoomOutbox: flushRoomOutbox,
     normalizeRoomCode: normalizeRoomCode,

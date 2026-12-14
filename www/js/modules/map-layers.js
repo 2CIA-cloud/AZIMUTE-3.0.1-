@@ -1266,6 +1266,10 @@
 
   // --- CONTROLADOR UNIFICADO DO BOTÃO PTT ---
   async function startSelectedPtt() {
+    const nowPtt = Date.now();
+    if (tac._pttStarting && !tac.isRecordingPtt && tac._pttStartTs && (nowPtt - tac._pttStartTs > 6000)) {
+      tac._pttStarting = false;
+    }
     if (tac.isRecordingPtt || tac._pttStarting) return;
     unlockAudioOutput();
     if (!tac.roomCode) { showToast("Entre na equipe antes de acionar o PTT."); return; }
@@ -1276,6 +1280,7 @@
     }
 
     tac._pttStarting = true;
+    tac._pttStartTs = nowPtt;
     tac._pttCancelRequested = false;
     syncPttUi();
 
