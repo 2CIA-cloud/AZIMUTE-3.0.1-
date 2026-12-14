@@ -580,28 +580,25 @@
           const angle = (-Math.PI / 2) + (idx * (Math.PI * 2)) / Math.max(1, pageIds.length);
           const x = Math.round(Math.cos(angle) * radius);
           const y = Math.round(Math.sin(angle) * radius);
-          return '<button type="button" data-az-rad-tool="' + def.id + '" title="' + def.label + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:54px;height:54px;border-radius:50%;background:#161616;border:1.5px solid #C5A869;color:#F5F5F5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.85);">' +
-            '<span style="width:17px;height:17px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + def.svg.replace("<svg ", '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ') + '</span>' +
-            '<span style="font:800 7.5px/1 system-ui,sans-serif;color:#F5F5F5;max-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + def.label + '</span>' +
+          return '<button type="button" data-az-rad-tool="' + def.id + '" title="' + def.label + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:54px;height:44px;background:transparent;border:none;color:#F5F5F5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;cursor:pointer;">' +
+            '<span style="width:18px;height:18px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + def.svg.replace("<svg ", '<svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" ') + '</span>' +
+            '<span style="font:800 7.5px/1.1 system-ui,sans-serif;color:#F5F5F5;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0.2px;">' + def.label + '</span>' +
           '</button>';
         }).join("");
 
-        wheel.style.width = "auto";
-        wheel.style.height = "auto";
+        wheel.style.width = "236px";
+        wheel.style.height = "236px";
         wheel.style.background = "transparent";
         wheel.style.border = "none";
         wheel.style.boxShadow = "none";
         wheel.style.overflow = "visible";
-        wheel.style.display = "flex";
-        wheel.style.flexDirection = "column";
-        wheel.style.alignItems = "center";
 
         wheel.innerHTML =
-          '<div id="azRadialDisc" style="position:relative;width:236px;height:236px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;box-shadow:0 12px 32px rgba(0,0,0,0.88);flex-shrink:0;">' +
+          '<div id="azRadialDisc" style="position:relative;width:236px;height:236px;border-radius:50%;background:#0D0D0D;border:1px solid rgba(197,168,105,0.45);box-shadow:0 12px 32px rgba(0,0,0,0.88);">' +
             slotsHtml +
-            '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;color:#C5A869;font:900 9.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.9);">CONFIG</button>' +
+            '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 9.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.9);">CONFIG</button>' +
           '</div>' +
-          '<div id="azRadialPagerBar" style="margin-top:12px;display:inline-flex;align-items:center;gap:10px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:4px 12px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
+          '<div id="azRadialPagerBar" style="position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);display:inline-flex;align-items:center;gap:10px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:4px 12px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
             '<button type="button" id="azRadialPrevPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&lt;</button>' +
             '<span style="font:800 10px monospace;color:#F5F5F5;">' + (currentRadialPage + 1) + ' / ' + totalPages + '</span>' +
             '<button type="button" id="azRadialNextPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&gt;</button>' +
