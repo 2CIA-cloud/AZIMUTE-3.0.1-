@@ -3814,7 +3814,8 @@ function initAzimuteGeo() {
             const [lng, lat] = f.geometry.coordinates;
             const pr = f.properties || {};
             const svBtnHtml = '<div style="margin-top:6px;"><button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + Number(lat) + ',' + Number(lng) + ')" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button></div>';
-            new maplibregl.Popup({ offset: 14 })
+            clearActiveCoordPopup();
+            _azActiveCoordPopup = new maplibregl.Popup({ offset: 14 })
               .setLngLat([lng, lat])
               .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null) + svBtnHtml)
               .addTo(map);
@@ -3948,6 +3949,9 @@ function initAzimuteGeo() {
 
   let _azActiveCoordPopup = null;
   let _azSv360Marker = null;
+  let _azSv360Heading = 0;
+  let _azSv360Lat = null;
+  let _azSv360Lng = null;
 
   function clearActiveCoordPopup() {
     if (_azActiveCoordPopup) {
@@ -3961,23 +3965,56 @@ function initAzimuteGeo() {
     }
   }
 
+  function buildSv360Url(lt, ln, headingDeg) {
+    let savedKey = null;
+    try { if (typeof localStorage !== "undefined") savedKey = localStorage.getItem("az_gmaps_embed_key"); } catch (_) {}
+    const keyVal = savedKey === null ? "AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo" : String(savedKey).trim();
+    const h = Math.round(((headingDeg % 360) + 360) % 360);
+    return keyVal
+      ? ("https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(keyVal) + "&location=" + lt + "," + ln + "&heading=" + h + "&pitch=0&fov=90")
+      : ("https://maps.google.com/maps?q=" + lt + "," + ln + "&layer=c&cbll=" + lt + "," + ln + "&cbp=12," + h + ",,0,0&output=svembed");
+  }
+
+  function syncSv360ConeAndIframe() {
+    const cone = typeof document !== "undefined" ? document.getElementById("azSv360ConeSvg") : null;
+    if (cone) cone.style.transform = "rotate(" + _azSv360Heading + "deg)";
+    const hdgTxt = typeof document !== "undefined" ? document.getElementById("azSv360HeadingText") : null;
+    if (hdgTxt) hdgTxt.textContent = String(_azSv360Heading).padStart(3, "0") + "\u00B0";
+    const ifr = typeof document !== "undefined" ? document.getElementById("azSv360Iframe") : null;
+    if (ifr && Number.isFinite(_azSv360Lat) && Number.isFinite(_azSv360Lng)) {
+      ifr.src = buildSv360Url(_azSv360Lat, _azSv360Lng, _azSv360Heading);
+    }
+  }
+
   window.azOpenStreetView360 = function (lat, lng) {
     if (typeof document === "undefined") return;
     const lt = Number(lat), ln = Number(lng);
     if (!Number.isFinite(lt) || !Number.isFinite(ln)) return;
+    _azSv360Lat = lt;
+    _azSv360Lng = ln;
 
     clearActiveCoordPopup();
 
     if (!_azSv360Marker && typeof maplibregl !== "undefined" && map) {
       const mkEl = document.createElement("div");
-      mkEl.style.cssText = "width:30px;height:30px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 3px 10px rgba(0,0,0,0.78);";
+      mkEl.style.cssText = "position:relative;width:30px;height:30px;pointer-events:none;";
       mkEl.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
-          '<circle cx="12" cy="13" r="4"/>' +
+        '<svg id="azSv360ConeSvg" width="110" height="110" viewBox="0 0 110 110" aria-hidden="true" style="position:absolute;left:50%;top:50%;width:110px;height:110px;margin-left:-55px;margin-top:-55px;pointer-events:none;transform:rotate(' + _azSv360Heading + 'deg);transition:transform 0.15s ease;">' +
+          '<defs>' +
+            '<radialGradient id="azSv360ConeGrad" cx="50%" cy="50%" r="50%">' +
+              '<stop offset="0%" stop-color="rgba(197, 168, 105, 0.38)"/>' +
+              '<stop offset="100%" stop-color="rgba(197, 168, 105, 0)"/>' +
+            '</radialGradient>' +
+          '</defs>' +
+          '<path d="M55,55 L27.5,7.4 A55,55 0 0,1 82.5,7.4 Z" fill="url(#azSv360ConeGrad)"/>' +
         '</svg>' +
-        '<span style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #C5A869;"></span>';
-      _azSv360Marker = new maplibregl.Marker({ element: mkEl, anchor: "bottom", offset: [0, -6] }).setLngLat([ln, lt]).addTo(map);
+        '<div style="position:relative;z-index:2;width:30px;height:30px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.82);box-sizing:border-box;">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
+            '<circle cx="12" cy="13" r="4"/>' +
+          '</svg>' +
+        '</div>';
+      _azSv360Marker = new maplibregl.Marker({ element: mkEl, anchor: "center" }).setLngLat([ln, lt]).addTo(map);
     } else if (_azSv360Marker) {
       _azSv360Marker.setLngLat([ln, lt]);
     }
@@ -3992,29 +4029,35 @@ function initAzimuteGeo() {
       document.body.appendChild(panel);
     }
     const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
-    let savedKey = null;
-    try { if (typeof localStorage !== "undefined") savedKey = localStorage.getItem("az_gmaps_embed_key"); } catch (_) {}
-    const keyVal = savedKey === null ? "AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo" : String(savedKey).trim();
-    const iframeUrl = keyVal
-      ? ("https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(keyVal) + "&location=" + lt + "," + ln + "&heading=0&pitch=0&fov=90")
-      : ("https://maps.google.com/maps?q=" + lt + "," + ln + "&layer=c&cbll=" + lt + "," + ln + "&cbp=12,0,,0,0&output=svembed");
+    const iframeUrl = buildSv360Url(lt, ln, _azSv360Heading);
     panel.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
-        '<div>' +
+        '<div style="min-width:0;">' +
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
           '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
         '</div>' +
-        '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+        '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+          '<button type="button" id="azSv360RotLeftBtn" title="Girar -45 graus" style="padding:5px 8px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25C4</button>' +
+          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:#C5A869;min-width:30px;text-align:center;">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0</span>' +
+          '<button type="button" id="azSv360RotRightBtn" title="Girar +45 graus" style="padding:5px 8px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25BA</button>' +
+          '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+        '</div>' +
       '</div>' +
       (isOnline
         ? ('<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
         : '<div style="margin-top:8px;padding:18px 12px;border-radius:8px;background:#161616;border:1px solid #2A2A2A;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>');
     panel.style.display = "block";
+    syncSv360ConeAndIframe();
+    const leftBtn = document.getElementById("azSv360RotLeftBtn");
+    const rightBtn = document.getElementById("azSv360RotRightBtn");
+    if (leftBtn) leftBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 315) % 360; syncSv360ConeAndIframe(); };
+    if (rightBtn) rightBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 45) % 360; syncSv360ConeAndIframe(); };
     const closeBtn = document.getElementById("azSv360CloseBtn");
     if (closeBtn) {
       closeBtn.onclick = function () {
         panel.style.display = "none";
         panel.innerHTML = "";
+        clearActiveCoordPopup();
         if (_azSv360Marker) {
           try { _azSv360Marker.remove(); } catch (_) {}
           _azSv360Marker = null;
