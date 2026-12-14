@@ -12583,82 +12583,24 @@
 
     const col = pf.colorHex || "#C5A869";
     const met = computeMetricsForPf(pf);
-    const link = getPontoFuturoLinkState(pf);
     const isMine = pf.ownerUid === tac.myId;
-    const peActive = pf.mode !== "embarcado";
+    const distLabel = formatDistance(met.distanceM);
 
     card.style.borderColor = col;
     card.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid #262626;">' +
         '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
-          '<svg width="18" height="18" viewBox="0 0 20 20" style="flex-shrink:0;"><polygon points="10,1 19,10 10,19 1,10" fill="' + col + '" stroke="#C5A869" stroke-width="1.4"/><circle cx="10" cy="10" r="2.6" fill="#0D0D0D"/></svg>' +
+          '<svg width="16" height="16" viewBox="0 0 20 20" style="flex-shrink:0;"><polygon points="10,1 19,10 10,19 1,10" fill="' + col + '" stroke="#C5A869" stroke-width="1.4"/><circle cx="10" cy="10" r="2.6" fill="#0D0D0D"/></svg>' +
           '<div style="min-width:0;">' +
-            '<div style="font-size:12px;font-weight:900;letter-spacing:.6px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DESTINO • ' + escapeHtmlTac(pf.qra || "INTEGRANTE") + '</div>' +
-            '<div style="font-size:10px;font-family:monospace;color:#C5A869;">' + pf.lat.toFixed(5) + ', ' + pf.lng.toFixed(5) + '  <span id="azPfRouteSrc" style="opacity:.85;">ROTA: ' + escapeHtmlTac(String(pf.routeSource || "AUTO").toUpperCase()) + '</span></div>' +
+            '<div style="font-size:11.5px;font-weight:900;letter-spacing:.5px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DESTINO • ' + escapeHtmlTac(pf.roadName || pf.qra || "MARCADO") + '</div>' +
+            '<div style="font-size:10px;font-family:monospace;color:#8E8E93;">Autor: ' + escapeHtmlTac(pf.qra || "Integrante") + ' • ' + escapeHtmlTac(distLabel) + '</div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" id="azPfCloseBtn" aria-label="Fechar" style="width:28px;height:28px;border-radius:7px;border:1px solid #333;background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
-        '</button>' +
+        '<button type="button" id="azPfCloseBtn" aria-label="Fechar" style="width:26px;height:26px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:900;">×</button>' +
       '</div>' +
-
       '<div style="display:flex;gap:6px;margin-top:8px;">' +
-        '<button type="button" data-pf-mode="pe" style="flex:1;padding:6px 8px;border-radius:7px;border:1.5px solid ' + (peActive ? '#C5A869' : '#2A2A2A') + ';background:#161616;color:' + (peActive ? '#C5A869' : '#9CA3AF') + ';font:800 10.5px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;">RITMO A PE (5 KM/H)</button>' +
-        '<button type="button" data-pf-mode="embarcado" style="flex:1;padding:6px 8px;border-radius:7px;border:1.5px solid ' + (!peActive ? '#C5A869' : '#2A2A2A') + ';background:#161616;color:' + (!peActive ? '#C5A869' : '#9CA3AF') + ';font:800 10.5px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;">EMBARCADO (40 KM/H)</button>' +
-      '</div>' +
-
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;">' +
-        '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:7px 9px;">' +
-          '<div style="font-size:9.5px;font-weight:800;color:#9CA3AF;letter-spacing:.5px;">DISTANCIA RESTANTE</div>' +
-          '<div id="azPfDistVal" style="margin-top:2px;font-size:13px;font-weight:900;color:#F5F5F5;font-family:monospace;">' + escapeHtmlTac(formatDistance(met.distanceM) + " • AZ " + String(met.bearingDeg || 0).padStart(3, "0") + "°") + '</div>' +
-        '</div>' +
-        '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;">' +
-          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;letter-spacing:.5px;">CHEGADA ESTIMADA (GPS)</div>' +
-          '<div id="azPfEtaVal" style="margin-top:2px;font-size:14px;font-weight:900;color:#C5A869;font-family:monospace;">' + escapeHtmlTac(met.etaDynamicLabel) + '</div>' +
-        '</div>' +
-      '</div>' +
-
-      '<div style="margin-top:6px;background:#161616;border:1px solid #262626;border-radius:8px;padding:6px 9px;">' +
-        '<div id="azPfSpeedCompare" style="font-size:10.5px;font-weight:800;color:#F5F5F5;">' + escapeHtmlTac(met.paceComparisonText) + '</div>' +
-        '<div id="azPfStdCompare" style="margin-top:2px;font-size:10px;color:#C5A869;font-family:monospace;">Padrao A pe (5 km/h): ' + escapeHtmlTac(met.etaFootLabel) + '  |  Embarcado (40 km/h): ' + escapeHtmlTac(met.etaVehicleLabel) + '</div>' +
-        '<div id="azPfStopAlert" style="display:' + (met.stopAlert ? 'flex' : 'none') + ';margin-top:5px;padding:4px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #EF4444;color:#EF4444;font-size:10px;font-weight:900;letter-spacing:.4px;">ALERTA DE PARADA: SEM DESLOCAMENTO HA ' + met.stalledSec + 'S</div>' +
-      '</div>' +
-
-      '<div style="margin-top:8px;position:relative;border-radius:8px;overflow:hidden;background:#161616;border:1px solid #2A2A2A;height:146px;">' +
-        '<img id="azPfStreetViewImg" alt="Previa de setor Destino" style="width:100%;height:146px;object-fit:cover;display:block;background:#0D0D0D;" />' +
-        '<div id="azPfStreetViewBadge" style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:4px;background:rgba(13,13,13,0.92);border:1px solid #C5A869;color:#C5A869;font:800 9px monospace;letter-spacing:.4px;">CARREGANDO PREVIA...</div>' +
-        '<div id="azPfStreetViewRoad" style="position:absolute;left:6px;right:6px;bottom:6px;padding:3px 7px;border-radius:4px;background:rgba(13,13,13,0.9);border:1px solid #262626;color:#F5F5F5;font:700 10px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtmlTac(pf.roadName || "Inspecionando via / viela...") + '</div>' +
-      '</div>' +
-
-      '<div style="margin-top:8px;background:#161616;border:1px solid #262626;border-radius:8px;padding:7px 9px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">' +
-          '<span style="font-size:9.5px;font-weight:800;color:#9CA3AF;letter-spacing:.5px;">ESTADO DO ENLACE</span>' +
-          '<span id="azPfLinkSummary" style="font-size:9.5px;font-weight:900;color:' + (link.mateFailed ? '#EF4444' : '#C5A869') + ';font-family:monospace;">' + escapeHtmlTac(link.summary) + '</span>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-          '<div style="padding:4px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #262626;display:flex;align-items:center;gap:5px;">' +
-            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg>' +
-            '<span id="azPfLink4g" style="font:800 9.5px monospace;color:' + link.lteColor + ';">' + escapeHtmlTac(link.lteLabel) + '</span>' +
-          '</div>' +
-          '<div style="padding:4px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #262626;display:flex;align-items:center;gap:5px;">' +
-            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2"><rect x="6" y="7" width="12" height="14" rx="2"/><path d="M9 7V2"/><line x1="9" y1="12" x2="15" y2="12"/></svg>' +
-            '<span id="azPfLinkRadio" style="font:800 9.5px monospace;color:' + link.radioColor + ';">' + escapeHtmlTac(link.radioLabel) + '</span>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-
-      '<div style="display:flex;flex-direction:column;gap:6px;margin-top:9px;">' +
-        '<button type="button" id="azPfStreetMapsBtn" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;">' +
-          '<span>VISÃO DA RUA (MAPS)</span>' +
-        '</button>' +
-        '<button type="button" id="azPfConvergeBtn" style="width:100%;padding:9px 10px;border-radius:8px;border:1.5px solid #C5A869;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;letter-spacing:.6px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M3 3l6 6"/><path d="M21 3l-6 6"/><path d="M3 21l6-6"/><path d="M21 21l-6-6"/></svg>' +
-          '<span>ROTA DE CONVERGENCIA (EQUIPE)</span>' +
-        '</button>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<button type="button" id="azPfMyRouteBtn" style="flex:1;padding:8px 9px;border-radius:8px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:800 10.5px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;">GERAR ROTA</button>' +
-          (isMine ? '<button type="button" id="azPfRemoveBtn" style="padding:8px 10px;border-radius:8px;border:1.5px solid #EF4444;background:#161616;color:#EF4444;font:800 10.5px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;">REMOVER</button>' : '') +
-        '</div>' +
+        '<button type="button" id="azPfMyRouteBtn" style="flex:1;padding:8px 10px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Tra\u00E7ar rota at\u00E9 aqui</button>' +
+        (isMine ? '<button type="button" id="azPfRemoveBtn" style="padding:8px 10px;border-radius:8px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Remover</button>' : '') +
       '</div>';
 
     card.style.display = "block";
@@ -12666,46 +12608,19 @@
     const closeBtn = document.getElementById("azPfCloseBtn");
     if (closeBtn) closeBtn.onclick = closePontoFuturoCard;
 
-    card.querySelectorAll("button[data-pf-mode]").forEach(function (b) {
-      b.onclick = function () {
-        const nextMode = b.getAttribute("data-pf-mode") === "embarcado" ? "embarcado" : "pe";
-        pf.mode = nextMode;
-        traceAndRenderPontoFuturoRoute(pf, true);
-        openPontoFuturoCard(pf.ownerUid);
-      };
-    });
-
-    const streetMapsBtn = document.getElementById("azPfStreetMapsBtn");
-    if (streetMapsBtn) {
-      streetMapsBtn.onclick = function () {
-        window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + pf.lat + "," + pf.lng + "&heading=" + Math.round(met.bearingDeg || 0), "_blank");
-      };
-    }
-
-    const convBtn = document.getElementById("azPfConvergeBtn");
-    if (convBtn) {
-      convBtn.onclick = function () {
-        triggerPontoFuturoConvergence(pf.ownerUid);
-      };
-    }
-
     const myRouteBtn = document.getElementById("azPfMyRouteBtn");
     if (myRouteBtn) {
       myRouteBtn.onclick = function () {
-        generateRouteToTarget(pf.lat, pf.lng, "DESTINO • " + (pf.qra || "DESTINO"));
+        closePontoFuturoCard();
+        generateRouteToTarget(pf.lat, pf.lng, pf.roadName || ("DESTINO • " + (pf.qra || "EQUIPE")));
       };
     }
 
     const remBtn = document.getElementById("azPfRemoveBtn");
     if (remBtn) {
-      remBtn.onclick = function () {
-        cancelPontoFuturo(pf.ownerUid, true);
-      };
+      remBtn.onclick = function () { cancelPontoFuturo(pf.ownerUid, true); };
     }
-
-    loadStreetViewIntoCard(pf, met.bearingDeg);
   }
-
   function ensurePontoFuturoTickLoop() {
     if (_pfTickTimer) return;
     _pfTickTimer = setInterval(function () {
@@ -12796,7 +12711,7 @@
         ts: pf.ts
       });
       dispatchPontoFuturoRadioMesh(pf, "PONTO_FUTURO");
-      showToast("PONTO FUTURO marcado • Rota automatica tracada.", 3200);
+      showToast("Destino compartilhado com a sala.", 2600);
     }
     return pf;
   }
@@ -12850,7 +12765,7 @@
     if (!ownerUid) return;
     if (pkt.kind === "ponto_futuro_cancel") {
       cancelPontoFuturo(ownerUid, false);
-      showToast("Ponto Futuro removido por " + (pkt.qra || "integrante") + ".", 2600);
+      showToast("Destino removido por " + (pkt.qra || "integrante") + ".", 2400);
       return;
     }
     if (!Number.isFinite(Number(pkt.lat)) || !Number.isFinite(Number(pkt.lng))) return;
@@ -12867,7 +12782,7 @@
       mode: pkt.mode,
       viaMesh: Boolean(pkt.viaMesh),
       ts: pkt.ts || Date.now(),
-      openCard: pkt.kind === "ponto_futuro_convergir"
+      openCard: false
     }, false);
 
     if (pkt.kind === "ponto_futuro_convergir" && pf && ownerUid !== tac.myId) {
@@ -12878,7 +12793,7 @@
       }
       generateRouteToTarget(pf.lat, pf.lng, "CONVERGENCIA • " + (pf.qra || "EQUIPE"));
     } else if (pf && ownerUid !== tac.myId) {
-      showToast("Ponto Futuro recebido de " + (pf.qra || "integrante") + ".", 2800);
+      showToast("Destino recebido de " + (pf.qra || "integrante") + ".", 2600);
     }
   }
 

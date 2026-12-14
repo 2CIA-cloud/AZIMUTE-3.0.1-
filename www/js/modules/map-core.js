@@ -3438,39 +3438,84 @@ function initAzimuteGeo() {
     if (!el) {
       el = document.createElement("div");
       el.id = "azRouteModeChooser";
-      el.style.cssText = "position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99990;min-width:240px;max-width:92vw;padding:10px 12px;border-radius:14px;background:rgba(13,13,13,0.96);border:1.5px solid #C5A869;box-shadow:0 8px 28px rgba(0,0,0,0.6);color:#F5F5F5;font-family:system-ui,sans-serif;text-align:center;";
+      el.style.cssText = "position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99990;width:min(420px,94vw);max-height:22dvh;padding:10px 12px;border-radius:14px;background:#0D0D0D;border:1px solid #C5A869;box-shadow:0 8px 28px rgba(0,0,0,0.72);color:#F5F5F5;font-family:system-ui,sans-serif;box-sizing:border-box;";
       document.body.appendChild(el);
     }
     const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
-    const btn = "flex:1;padding:10px 8px;border-radius:10px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font-weight:900;font-size:12px;letter-spacing:.5px;";
-    if (stage === "choose") {
-      el.innerHTML = '<div style="font-size:11px;font-weight:900;color:#C5A869;margin-bottom:2px;">GERAR ROTA &rarr; ' + esc(info.name) + '</div>' +
-        '<div style="font-size:11px;opacity:.85;margin-bottom:8px;">Escolha o modo de deslocamento</div>' +
-        '<div style="display:flex;gap:8px;"><button type="button" data-rm="carro" style="' + btn + '">CARRO</button><button type="button" data-rm="pe" style="' + btn + '">A PÉ</button></div>' +
-        '<button type="button" data-rm="cancel" style="margin-top:8px;background:none;border:none;color:#9CA3AF;font-size:11px;font-weight:700;">cancelar</button>';
-    } else if (stage === "calculating") {
-      el.innerHTML = '<div style="font-size:12px;font-weight:900;color:#C5A869;">Calculando rota...</div>';
-    } else if (stage === "ready") {
-      el.innerHTML = '<div style="font-size:11px;font-weight:900;color:#C5A869;margin-bottom:6px;">' + esc(info.summary) + '</div>' +
-        '<button type="button" data-rm="start" style="' + btn + 'width:100%;background:#C5A869;color:#0D0D0D;">INICIAR ROTA</button>' +
-        '<button type="button" data-rm="cancel" style="margin-top:6px;background:none;border:none;color:#9CA3AF;font-size:11px;font-weight:700;">fechar</button>';
-    } else if (stage === "error") {
-      el.innerHTML = '<div style="font-size:12px;font-weight:800;color:#EF4444;margin-bottom:6px;">' + esc(info.summary) + '</div>' +
-        '<button type="button" data-rm="cancel" style="' + btn + 'width:100%;">FECHAR</button>';
+    const lt = Number((info && info.lat) || (pendingModeRoute && pendingModeRoute.lat) || 0);
+    const ln = Number((info && info.lng) || (pendingModeRoute && pendingModeRoute.lng) || 0);
+    const destTitle = (info && info.name) || (pendingModeRoute && pendingModeRoute.name) || (Number.isFinite(lt) ? (lt.toFixed(5) + ", " + ln.toFixed(5)) : "Destino");
+    const selMode = (pendingModeRoute && pendingModeRoute.mode) || "carro";
+
+    if (stage === "calculating") {
+      el.innerHTML = '<div style="font-size:11.5px;font-weight:800;color:#C5A869;text-align:center;padding:8px 0;">Calculando rota...</div>';
+      return;
     }
+    if (stage === "ready") {
+      hideRouteModeChooser();
+      window.azimuteStartActiveNavigation();
+      return;
+    }
+    if (stage === "error") {
+      el.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="font-size:11.5px;font-weight:800;color:#EF4444;">' + esc(info.summary) + '</span><button type="button" data-rm="cancel" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Fechar</button></div>';
+    } else {
+      let distEst = "";
+      if (lastPos && Number.isFinite(lt) && Number.isFinite(ln)) {
+        const dKm = haversineMeters(lastPos[0], lastPos[1], lt, ln) / 1000;
+        const estMin = Math.max(1, Math.round((dKm / (selMode === "pe" ? 5 : 40)) * 60));
+        distEst = dKm.toFixed(1) + " km • ~" + estMin + " min";
+      }
+      el.innerHTML =
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="font:900 10px monospace;color:#C5A869;letter-spacing:.5px;">DESTINO' + (distEst ? (' • ' + esc(distEst)) : '') + '</div>' +
+            '<div style="font:700 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(destTitle) + '</div>' +
+          '</div>' +
+          '<button type="button" data-rm="cancel" aria-label="Fechar" style="width:26px;height:26px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:900 14px/1 sans-serif;cursor:pointer;flex-shrink:0;">×</button>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<div style="display:inline-flex;background:#161616;border:1px solid #2A2A2A;border-radius:8px;padding:2px;flex-shrink:0;">' +
+            '<button type="button" data-rm-mode="carro" style="padding:5px 8px;border-radius:6px;border:none;background:' + (selMode === "carro" ? '#C5A869' : 'transparent') + ';color:' + (selMode === "carro" ? '#0D0D0D' : '#8E8E93') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">Carro</button>' +
+            '<button type="button" data-rm-mode="pe" style="padding:5px 8px;border-radius:6px;border:none;background:' + (selMode === "pe" ? '#C5A869' : 'transparent') + ';color:' + (selMode === "pe" ? '#0D0D0D' : '#8E8E93') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">A p\u00E9</button>' +
+          '</div>' +
+          '<button type="button" data-rm="go" style="flex:1;padding:7px 10px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">Gerar Rota</button>' +
+          '<button type="button" data-rm="sv360" style="padding:7px 9px;border-radius:8px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">360\u00B0</button>' +
+          '<button type="button" data-rm="save" style="padding:7px 9px;border-radius:8px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Salvar</button>' +
+        '</div>';
+    }
+
+    el.querySelectorAll("button[data-rm-mode]").forEach(function (mb) {
+      mb.addEventListener("click", function (ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (pendingModeRoute) pendingModeRoute.mode = mb.getAttribute("data-rm-mode") || "carro";
+        renderRouteModeChooser("choose", info);
+      });
+    });
     el.querySelectorAll("button[data-rm]").forEach(function (b) {
       b.addEventListener("click", function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
+        ev.preventDefault(); ev.stopPropagation();
         const act = b.getAttribute("data-rm");
-        if (act === "carro" || act === "pe") {
-          window.azimutePickRouteMode(act);
-        } else if (act === "start") {
+        if (act === "go") {
+          const modeToRun = (pendingModeRoute && pendingModeRoute.mode) || "carro";
+          if (pendingModeRoute) pendingModeRoute.autoStart = true;
+          window.azimutePickRouteMode(modeToRun);
+        } else if (act === "sv360") {
           hideRouteModeChooser();
-          window.azimuteStartActiveNavigation();
+          if (Number.isFinite(lt) && Number.isFinite(ln) && typeof window.azOpenStreetView360 === "function") {
+            window.azOpenStreetView360(lt, ln);
+          }
+        } else if (act === "save") {
+          if (Number.isFinite(lt) && Number.isFinite(ln)) {
+            savedPins.push({ id: "pin_" + Date.now(), title: destTitle, note: "", color: getActiveOperatorColorHex(), lat: lt, lng: ln });
+            persistPins();
+            renderSavedPins();
+            if (typeof showToast === "function") showToast("Destino salvo nos alfinetes.", 2000);
+          }
+          hideRouteModeChooser();
         } else {
           hideRouteModeChooser();
-          if (act === "cancel" && pendingModeRoute) pendingModeRoute = null;
+          if (pendingModeRoute) pendingModeRoute = null;
+          if (destMarker) { try { destMarker.remove(); } catch (_) {} destMarker = null; }
         }
       });
     });
@@ -3626,7 +3671,7 @@ function initAzimuteGeo() {
     if (startNavBtn) {
       // INICIAR ROTA so aparece depois da escolha explicita do modo + rota calculada
       startNavBtn.disabled = false;
-      startNavBtn.style.display = "inline-flex";
+      startNavBtn.style.display = "none";
       startNavBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg><span>INICIAR ROTA</span>`;
     }
     try {
@@ -4295,15 +4340,10 @@ function initAzimuteGeo() {
     if (feats && feats.length) return;
     const lt = e.lngLat.lat, ln = e.lngLat.lng;
     clearActiveCoordPopup();
-    _azActiveCoordPopup = new maplibregl.Popup({ offset: 10 })
-      .setLngLat([ln, lt])
-      .setHTML(
-        '<div style="background:#161616;color:#F5F5F5;padding:6px;border-radius:6px;font-family:system-ui,sans-serif;">' +
-          '<div style="font:700 10px monospace;color:#C5A869;margin-bottom:5px;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
-          '<button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + lt + ',' + ln + ')" style="width:100%;padding:6px 10px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button>' +
-        '</div>'
-      )
-      .addTo(map);
+    if (destMarker) { try { destMarker.remove(); } catch (_) {} }
+    destMarker = new maplibregl.Marker({ color: getActiveOperatorColorHex() }).setLngLat([ln, lt]).addTo(map);
+    pendingModeRoute = { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5), mode: "carro", autoStart: true };
+    renderRouteModeChooser("choose", { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5) });
   });
 
   if (savePinBtn) {
