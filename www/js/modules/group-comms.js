@@ -2036,7 +2036,7 @@ carregarUnidades1RPM();
     const rm = tac.roomCode || "AZIMUTE";
     const base = (typeof location !== "undefined" && location.origin && location.origin !== "null")
       ? location.origin
-      : "https://preeminent-taffy-437c0a.netlify.app";
+      : "https://2CIA-cloud.github.io/AZIMUTE-3.0.1-/";
     return `Convite AZIMUTE — Entre na sala ${rm} com sua conta em ${base}`;
   }
 

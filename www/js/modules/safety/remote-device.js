@@ -11,7 +11,22 @@
   const LAST_POS_KEY = "az_remote_last_known_pos_v1";
   const REMOTE_CFG_KEY = "az_remote_security_cfg_v1";
   const CMD_LOG_KEY = "az_remote_cmd_log_v1";
-  const WEB_APP_URL = "https://preeminent-taffy-437c0a.netlify.app";
+  const WEB_APP_URL = "https://NOVO-NOME.netlify.app";
+
+  function getWebAppUrl() {
+    try {
+      const cap = global.Capacitor;
+      const isNative = Boolean(cap && (typeof cap.isNativePlatform === "function" ? cap.isNativePlatform() : cap.isNative));
+      const loc = global.location;
+      if (!isNative && loc && /^https?:$/i.test(loc.protocol || "")) {
+        const host = String(loc.hostname || "").toLowerCase();
+        if (host && host !== "localhost" && host !== "127.0.0.1" && host !== "::1" && host !== "[::1]" && host !== "0.0.0.0") {
+          return String(loc.origin || WEB_APP_URL);
+        }
+      }
+    } catch (_) {}
+    return WEB_APP_URL;
+  }
 
   let mqttClient = null;
   let activePol = "";
@@ -572,26 +587,33 @@
   }
 
   function copyOrShareWebAppLink(mode) {
+    const targetUrl = getWebAppUrl();
     if (mode === "share" && global.navigator && typeof global.navigator.share === "function") {
       global.navigator.share({
         title: "AZIMUTE Tatico Web & Rastreio",
         text: "Acesse sua conta AZIMUTE pelo navegador para rastreio, grupo e planejamento:",
-        url: WEB_APP_URL
+        url: targetUrl
       }).catch(function () {});
       return true;
     }
     try {
       if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === "function") {
-        global.navigator.clipboard.writeText(WEB_APP_URL).catch(function () {});
+        global.navigator.clipboard.writeText(targetUrl).catch(function () {});
       }
     } catch (_) {}
-    if (typeof global.showToast === "function") global.showToast("Link Web copiado: " + WEB_APP_URL);
+    if (typeof global.showToast === "function") global.showToast("Link Web copiado: " + targetUrl);
     return true;
   }
 
   function syncRemoteStatusUi() {
     const doc = global.document;
     if (!doc) return;
+    const webLinkEl = doc.getElementById("azCfgWebAppLink");
+    if (webLinkEl) {
+      const targetUrl = getWebAppUrl();
+      webLinkEl.href = targetUrl;
+      webLinkEl.textContent = targetUrl;
+    }
     const sess = getSession();
     const pol = normPol((sess && sess.policeNumber) || readCfg().targetPol);
     const topicEl = doc.getElementById("azRemoteTopicBadge");
@@ -690,6 +712,7 @@
 
   global.AzRemoteSecurity = {
     WEB_APP_URL: WEB_APP_URL,
+    getWebAppUrl: getWebAppUrl,
     LAST_POS_KEY: LAST_POS_KEY,
     getCommandTopic: getCommandTopic,
     getAckTopic: getAckTopic,

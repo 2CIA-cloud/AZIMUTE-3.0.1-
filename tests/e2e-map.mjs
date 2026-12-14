@@ -2104,7 +2104,7 @@ try {
       window.AzShakeAction?.getConfig?.()?.enabled === true &&
       Boolean(document.getElementById('azDiagBatteryVal')?.textContent) &&
       Boolean(document.getElementById('azDiagModulesVal')?.textContent) &&
-      Boolean(document.getElementById('azCfgWebAppLink')?.getAttribute('href')?.includes('preeminent-taffy-437c0a.netlify.app'))
+      Boolean(document.getElementById('azCfgWebAppLink')?.getAttribute('href')?.includes('NOVO-NOME.netlify.app'))
     );
     window.toggleAjustesSectionBox('inicio_exibicao', false);
 
