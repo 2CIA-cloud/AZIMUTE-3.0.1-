@@ -4030,12 +4030,22 @@ function initAzimuteGeo() {
     return dirs[idx];
   }
 
+  let _azSv360RotateBound = false;
+  function sync360ConeTransform() {
+    const mapBrg = (map && typeof map.getBearing === "function" && Number.isFinite(map.getBearing())) ? map.getBearing() : 0;
+    const relDeg = ((_azSv360Heading - mapBrg) % 360 + 360) % 360;
+    const cone = typeof document !== "undefined" ? document.getElementById("azSv360ConeSvg") : null;
+    if (cone) {
+      cone.style.transformOrigin = "60px 60px";
+      cone.style.transform = "rotate(" + relDeg.toFixed(1) + "deg)";
+    }
+    const binoc = typeof document !== "undefined" ? document.getElementById("azSv360BinocSvg") : null;
+    if (binoc) binoc.style.transform = "rotate(" + relDeg.toFixed(1) + "deg)";
+  }
+
   function syncSv360VisualOnly() {
     const h = Math.round(((_azSv360Heading % 360) + 360) % 360);
-    const cone = typeof document !== "undefined" ? document.getElementById("azSv360ConeSvg") : null;
-    if (cone) cone.style.transform = "rotate(" + h + "deg)";
-    const binoc = typeof document !== "undefined" ? document.getElementById("azSv360BinocSvg") : null;
-    if (binoc) binoc.style.transform = "rotate(" + h + "deg)";
+    sync360ConeTransform();
     const hdgTxt = typeof document !== "undefined" ? document.getElementById("azSv360HeadingText") : null;
     if (hdgTxt) hdgTxt.textContent = String(h).padStart(3, "0") + "\u00B0 " + headingToCardinal(h);
   }
@@ -4181,8 +4191,10 @@ function initAzimuteGeo() {
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
           '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + coordsStr + '</div>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
-          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:' + opCol + ';">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0 ' + headingToCardinal(_azSv360Heading) + '</span>' +
+        '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+          '<button type="button" id="azSv360RotLeftBtn" title="Girar -45 graus" style="padding:4px 7px;border-radius:6px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25C4</button>' +
+          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:' + opCol + ';min-width:46px;text-align:center;">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0 ' + headingToCardinal(_azSv360Heading) + '</span>' +
+          '<button type="button" id="azSv360RotRightBtn" title="Girar +45 graus" style="padding:4px 7px;border-radius:6px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25BA</button>' +
           '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
       '</div>' +
@@ -4235,10 +4247,22 @@ function initAzimuteGeo() {
       });
     }
 
+    if (map && typeof map.on === "function" && !_azSv360RotateBound) {
+      _azSv360RotateBound = true;
+      map.on("rotate", sync360ConeTransform);
+    }
+    const leftBtn = document.getElementById("azSv360RotLeftBtn");
+    const rightBtn = document.getElementById("azSv360RotRightBtn");
+    if (leftBtn) leftBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 315) % 360; syncSv360VisualOnly(); syncSv360PanoramaOrIframe(); };
+    if (rightBtn) rightBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 45) % 360; syncSv360VisualOnly(); syncSv360PanoramaOrIframe(); };
     const closeBtn = document.getElementById("azSv360CloseBtn");
     if (closeBtn) {
       closeBtn.onclick = function () {
         _azSv360Panorama = null;
+        if (map && typeof map.off === "function" && _azSv360RotateBound) {
+          _azSv360RotateBound = false;
+          map.off("rotate", sync360ConeTransform);
+        }
         panel.style.display = "none";
         panel.innerHTML = "";
         clearActiveCoordPopup();

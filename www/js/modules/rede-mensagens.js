@@ -867,25 +867,24 @@
       ? "max-height:0;opacity:0;overflow:hidden;padding:0;margin:0;transition:all .16s ease;"
       : "max-height:160px;opacity:1;overflow:hidden;padding:5px 8px;transition:all .16s ease;";
 
+    const attachItem = function (id, lbl, svgInner) {
+      return '<button type="button" data-rm-attach="' + id + '" style="background:none;border:none;padding:2px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;">' +
+        '<span style="width:54px;height:38px;border-radius:19px;background:#161616;border:1px solid rgba(197,168,105,0.4);display:inline-flex;align-items:center;justify-content:center;color:#C5A869;">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + svgInner + '</svg>' +
+        '</span>' +
+        '<span style="font:600 11px/1.1 system-ui,sans-serif;color:#D1D5DB;">' + lbl + '</span>' +
+      '</button>';
+    };
     const plusMenuHtml = ui.plusMenuOpen
-      ? ('<div id="azRedePlusActionsTray" style="flex-shrink:0;background:#161616;border-top:1px solid #2A2A2A;padding:7px 8px;display:flex;flex-direction:column;gap:6px;">' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-            '<button type="button" id="azRedeQuickPollBtn" style="' + btnCss + 'white-space:nowrap;text-align:center;">ENQUETE RAPIDA</button>' +
-            '<button type="button" id="azRedeSendPinBtn" style="' + btnCss + 'white-space:nowrap;text-align:center;">PIN / P. FUTURO</button>' +
-          '</div>' +
-          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-            '<select id="azRedeSendModeSel" style="' + inpCss + 'width:100%;padding:4px 6px;font-size:10.5px;">' +
-              '<option value="normal"' + (ui.sendMode === 'normal' ? ' selected' : '') + '>Envio Normal</option>' +
-              '<option value="silent"' + (ui.sendMode === 'silent' ? ' selected' : '') + '>Envio Silencioso</option>' +
-              '<option value="reagrupar"' + (ui.sendMode === 'reagrupar' ? ' selected' : '') + '>Alerta Reagrupar</option>' +
-            '</select>' +
-            '<select id="azRedeTtlSel" style="' + inpCss + 'width:100%;padding:4px 6px;font-size:10.5px;">' +
-              '<option value="none"' + (ui.ttlMode === 'none' ? ' selected' : '') + '>Sem autodestruicao</option>' +
-              '<option value="1h"' + (ui.ttlMode === '1h' ? ' selected' : '') + '>Autodestruir: 1h</option>' +
-              '<option value="6h"' + (ui.ttlMode === '6h' ? ' selected' : '') + '>Autodestruir: 6h</option>' +
-              '<option value="turno"' + (ui.ttlMode === 'turno' ? ' selected' : '') + '>Fim do turno</option>' +
-            '</select>' +
-          '</div>' +
+      ? ('<div id="azRedePlusActionsTray" style="flex-shrink:0;background:#0D0D0D;border-top:1px solid rgba(197,168,105,0.25);padding:12px 10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;transition:all 0.18s ease;">' +
+          attachItem("galeria", "Galeria", '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>') +
+          attachItem("camera", "C\u00E2mera", '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>') +
+          attachItem("localizacao", "Localiza\u00E7\u00E3o", '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>') +
+          attachItem("contato", "Contato", '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>') +
+          attachItem("documento", "Documento", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>') +
+          attachItem("enquete", "Enquete", '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>') +
+          attachItem("evento", "Evento", '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>') +
+          attachItem("rota_ponto", "Rota / Ponto", '<circle cx="12" cy="12" r="3"/><path d="M3 12h6"/><path d="M15 12h6"/><path d="M12 3v6"/><path d="M12 15v6"/>') +
         '</div>')
       : '';
 
@@ -916,11 +915,20 @@
       '</div>' +
       (replyBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#121212;border-top:1px solid #222;">' + replyBarHtml + '</div>') : '') +
       plusMenuHtml +
-      '<footer id="azRedeComposerFooter" style="flex-shrink:0;background:#0D0D0D;border-top:1px solid #222222;padding:6px 8px;display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap;">' +
-        '<button type="button" id="azRedePlusMenuBtn" aria-label="Anexos e opcoes" title="Anexos e opcoes" style="flex-shrink:0;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid #2C2C2C;background:' + (ui.plusMenuOpen ? '#C5A869' : '#161616') + ';color:' + (ui.plusMenuOpen ? '#0D0D0D' : '#C5A869') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>' +
-        '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" data-native-kb="1" data-no-tkb="1" placeholder="Mensagem..." style="flex:1;min-width:0;height:38px;box-sizing:border-box;padding:0 12px;border-radius:18px;border:1px solid #2C2C2C;background:#141414;color:#F5F5F5;font-size:12.5px;outline:none;" />' +
-        renderQuickPttButtonHtml() +
-        '<button type="button" id="azRedeSendMsgBtn" aria-label="Enviar mensagem" title="Enviar" style="flex-shrink:0;width:38px;height:38px;padding:0;border-radius:50%;border:none;background:#C5A869;color:#0D0D0D;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>' +
+      '<input type="file" id="azRedeAttachGalleryInp" accept="image/*" style="display:none;" />' +
+      '<input type="file" id="azRedeAttachCameraInp" accept="image/*" capture="environment" style="display:none;" />' +
+      '<input type="file" id="azRedeAttachDocInp" accept="*/*" style="display:none;" />' +
+      '<footer id="azRedeComposerFooter" style="flex-shrink:0;background:#0D0D0D;border-top:1px solid #222222;padding:6px 8px;display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:nowrap;">' +
+        '<div style="flex:1;min-width:0;height:46px;background:#161616;border:1px solid rgba(197,168,105,0.35);border-radius:24px;display:flex;align-items:center;padding:0 8px 0 14px;gap:6px;box-sizing:border-box;">' +
+          '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" data-native-kb="1" data-no-tkb="1" placeholder="Mensagem" style="flex:1;min-width:0;height:100%;border:none;background:transparent;color:#F5F5F5;font-size:13px;outline:none;" />' +
+          '<button type="button" id="azRedePlusMenuBtn" aria-label="Anexar" title="Anexar" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:' + (ui.plusMenuOpen ? '#FFFFFF' : '#C5A869') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>' +
+          '<button type="button" id="azRedeCamQuickBtn" aria-label="C\u00E2mera" title="C\u00E2mera" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>' +
+        '</div>' +
+        '<button type="button" id="azRedeActionBtn" aria-label="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" title="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" style="flex-shrink:0;width:46px;height:46px;padding:0;border-radius:50%;border:none;background:' + (ui.pttRecording ? '#EF4444' : '#C5A869') + ';color:' + (ui.pttRecording ? '#FFFFFF' : '#0D0D0D') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;">' +
+          ((ui.composerDraft || '').trim()
+            ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>'
+            : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>') +
+        '</button>' +
       '</footer>';
   }
   function renderMuralSubView(inpCss, btnCss) {
@@ -1450,25 +1458,131 @@
         sendPinOrPontoFuturoMessage({ pinKind: "PONTO_FUTURO" });
       };
     }
-    const sendBtn = byId("azRedeSendMsgBtn"), compInp = byId("azRedeComposerInput");
+    const actBtn = byId("azRedeActionBtn"), compInp = byId("azRedeComposerInput");
+    const micSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>';
+    const sendSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>';
+    const syncActionBtnIcon = function () {
+      if (!actBtn || !compInp) return;
+      const hasTxt = Boolean(compInp.value.trim());
+      actBtn.innerHTML = hasTxt ? sendSvg : micSvg;
+      actBtn.setAttribute("aria-label", hasTxt ? "Enviar" : "Segure para falar");
+      actBtn.title = hasTxt ? "Enviar" : "Segure para falar";
+    };
+    const sendCurrentText = function () {
+      if (!compInp) return;
+      const v = compInp.value.trim();
+      if (!v) return;
+      compInp.value = "";
+      ui.composerDraft = "";
+      ui.plusMenuOpen = false;
+      syncActionBtnIcon();
+      sendMessage({ text: v });
+    };
     if (compInp) {
-      compInp.oninput = function () { ui.composerDraft = compInp.value; };
+      compInp.oninput = function () { ui.composerDraft = compInp.value; syncActionBtnIcon(); };
       compInp.onkeydown = function (ev) {
         if (ev.key === "Enter" && !ev.shiftKey) {
           ev.preventDefault();
-          if (sendBtn) sendBtn.click();
+          sendCurrentText();
         }
       };
     }
-    if (sendBtn && compInp) {
-      sendBtn.onclick = function () {
-        const v = compInp.value.trim();
-        if (!v) return;
-        compInp.value = "";
-        ui.composerDraft = "";
+    const galInp = byId("azRedeAttachGalleryInp"), camInp = byId("azRedeAttachCameraInp"), docInp = byId("azRedeAttachDocInp");
+    const camQuickBtn = byId("azRedeCamQuickBtn");
+    if (camQuickBtn && camInp) camQuickBtn.onclick = function () { camInp.click(); };
+    [galInp, camInp].forEach(function (inpEl) {
+      if (!inpEl) return;
+      inpEl.onchange = function () {
+        const f = inpEl.files && inpEl.files[0]; if (!f) return;
         ui.plusMenuOpen = false;
-        sendMessage({ text: v });
+        sendMessage({ text: "[Imagem] " + String(f.name || "foto.jpg") });
+        inpEl.value = "";
       };
+    });
+    if (docInp) {
+      docInp.onchange = function () {
+        const f = docInp.files && docInp.files[0]; if (!f) return;
+        ui.plusMenuOpen = false;
+        sendMessage({ text: "[Documento] " + String(f.name || "arquivo") });
+        docInp.value = "";
+      };
+    }
+    host.querySelectorAll("[data-rm-attach]").forEach(function (b) {
+      b.onclick = function () {
+        const kind = b.getAttribute("data-rm-attach");
+        ui.plusMenuOpen = false;
+        if (kind === "galeria" && galInp) { galInp.click(); return; }
+        if (kind === "camera" && camInp) { camInp.click(); return; }
+        if (kind === "documento" && docInp) { docInp.click(); return; }
+        if (kind === "localizacao") {
+          const tacRef = getTac();
+          const p = (tacRef && tacRef.myPos) || global.azimuteCurrentGps || null;
+          if (p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))) {
+            sendMessage({ text: "Localizacao GNSS atual", pinAttachment: { kind: "PIN", label: "Minha Posicao", lat: Number(p.lat), lng: Number(p.lng) } });
+          } else {
+            const Az = getAz(); if (Az && Az.showToast) Az.showToast("Aguardando sinal GNSS...", 2000);
+            renderView();
+          }
+          return;
+        }
+        if (kind === "contato") {
+          const tacRef = getTac();
+          const mates = (tacRef && tacRef.teammates) ? Object.values(tacRef.teammates).filter(function (m) { return m && m.qra; }).map(function (m) { return m.qra; }) : [];
+          sendMessage({ text: mates.length ? ("Contatos na sala: " + mates.join(", ")) : ("Contato: " + myProfile.indicativo) });
+          return;
+        }
+        if (kind === "enquete") {
+          const q = (compInp && compInp.value.trim()) || "Confirmar situacao no setor?";
+          if (compInp) compInp.value = "";
+          ui.composerDraft = "";
+          createQuickPoll(q);
+          return;
+        }
+        if (kind === "evento") {
+          const txt = (compInp && compInp.value.trim()) || "Evento registrado no setor";
+          if (compInp) compInp.value = "";
+          ui.composerDraft = "";
+          sendMessage({ priorityAlert: "EVENTO", text: txt });
+          return;
+        }
+        if (kind === "rota_ponto") {
+          sendPinOrPontoFuturoMessage({ pinKind: "PONTO_FUTURO" });
+        }
+      };
+    });
+    if (actBtn) {
+      const cancelHold = function () { if (ui._pttHoldTimer) { clearTimeout(ui._pttHoldTimer); ui._pttHoldTimer = null; } };
+      actBtn.onpointerdown = function (ev) {
+        if (compInp && compInp.value.trim()) return;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        cancelHold();
+        ui._pttPressDownAt = Date.now();
+        ui._pttHoldTimer = setTimeout(function () {
+          ui._pttHoldTimer = null;
+          triggerQuickFloatingPtt(true);
+          actBtn.style.background = "#EF4444";
+          actBtn.style.color = "#FFFFFF";
+        }, 400);
+      };
+      const releaseAct = function (isTapUp) {
+        if (compInp && compInp.value.trim()) {
+          if (isTapUp) sendCurrentText();
+          return;
+        }
+        cancelHold();
+        const heldMs = Date.now() - (ui._pttPressDownAt || Date.now());
+        if (ui.pttRecording) {
+          triggerQuickFloatingPtt(false);
+          actBtn.style.background = "#C5A869";
+          actBtn.style.color = "#0D0D0D";
+        } else if (isTapUp && heldMs < 400) {
+          const Az = getAz();
+          if (Az && typeof Az.showToast === "function") Az.showToast("Segure para falar", 2000);
+        }
+      };
+      actBtn.onpointerup = function () { releaseAct(true); };
+      actBtn.onpointercancel = function () { releaseAct(false); };
+      actBtn.onpointerleave = function () { if (ui.pttRecording || ui._pttHoldTimer) releaseAct(false); };
     }
 
     const saveProfBtn = byId("azRedeProfSaveBtn");
