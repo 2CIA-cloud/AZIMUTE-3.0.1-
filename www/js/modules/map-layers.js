@@ -2451,6 +2451,7 @@
       tac.bloodhoundTarget = null;
       tac.bloodhoundList = [];
       clearBloodhoundMarker();
+      if (typeof renderK9DiscreetPill === "function") renderK9DiscreetPill(null);
     } else {
       const obj = Object.assign({}, targetObj);
       if (obj.type === "mate" && tac.teammates[obj.id]) {
@@ -4675,7 +4676,7 @@
       ? calcDistAndBearing(t._groundRouteLastPos[0], t._groundRouteLastPos[1], oLat, oLng).dist
       : Infinity;
     const targetMoved = t._groundTargetLastPos
-      ? (Math.abs(t._groundTargetLastPos[0] - t.lat) > 0.00004 || Math.abs(t._groundTargetLastPos[1] - t.lng) > 0.00004)
+      ? (calcDistAndBearing(t._groundTargetLastPos[0], t._groundTargetLastPos[1], t.lat, t.lng).dist > 5)
       : true;
     const preferFoot = true;
     const modeKey = "foot";
@@ -4813,6 +4814,7 @@
         : (activeMode === "moto" ? 11.5 : (Number(tac.mySpeedMps) > 2 ? Number(tac.mySpeedMps) : 9.4));
       const etaMin = Math.max(1, Math.round((activeDistM / spdMps) / 60));
 
+      const creatorCol = (typeof window.getActiveOperatorColorHex === "function" ? window.getActiveOperatorColorHex() : getColorHex(tac.myColorId)) || "#C5A869";
       features.push({
         type: "Feature",
         geometry: {
@@ -4821,7 +4823,7 @@
         },
         properties: {
           id: t.id,
-          color: "#C5A869",
+          color: creatorCol,
           isGroundRoute: useGround
         }
       });
@@ -4848,6 +4850,15 @@
     if (needsMarkerRefresh || !tac.bloodhoundMarker) renderBloodhoundTargetMarker();
     renderBloodhoundLinesOnMaps(features, labelFeatures);
     publishK9Share(false);
+
+    if (typeof renderK9DiscreetPill === "function" && tac.bloodhoundList.length > 0) {
+      const f0 = tac.bloodhoundList[0];
+      const d0 = calcDistAndBearing(oLat, oLng, f0.lat, f0.lng).dist;
+      const dist0 = (!tac.k9VectorMode && Number.isFinite(f0._groundDistM) && f0._groundDistM > 0) ? f0._groundDistM : d0;
+      const myCol = (typeof window.getActiveOperatorColorHex === "function" ? window.getActiveOperatorColorHex() : getColorHex(tac.myColorId)) || "#C5A869";
+      const myName = (typeof getMyCallsign === "function" ? getMyCallsign() : (tac.myQra || tac.myName || "EQUIPE"));
+      renderK9DiscreetPill(myName, f0.label || "ALVO", formatDistance(dist0), myCol, true);
+    }
 
     if (k9Btn) k9Btn.classList.add("has-targets");
     if (k9Badge) {
@@ -11867,11 +11878,15 @@
   function renderSharedK9() { const _sharedColFallback = "#C5A869";
     const feats = [];
     clearSharedK9Markers();
+    let firstSharedPill = null;
     Object.keys(tac.sharedK9).forEach(function (uid) {
       const s = tac.sharedK9[uid];
       if (!s || !Array.isArray(s.targets)) return;
-      const col = getColorHex(s.colorId) || "#F97316";
+      const col = s.creatorColor || getColorHex(s.colorId) || _sharedColFallback;
       s.targets.forEach(function (t) {
+        if (!firstSharedPill) {
+          firstSharedPill = { creatorName: s.creatorName || s.qra || "EQUIPE", targetName: t.label || "ALVO", distText: t.distM ? formatDistance(t.distM) : "--", col: col };
+        }
         const line = (Array.isArray(t.coords) && t.coords.length >= 2)
           ? t.coords
           : (s.origin ? [s.origin, [t.lng, t.lat]] : null);
@@ -11880,13 +11895,17 @@
           try {
             const el = document.createElement("div");
             el.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none;";
-            el.innerHTML = '<div style="width:22px;height:22px;border-radius:50%;border:2.5px solid ' + col + ';background:rgba(249,115,22,0.22);box-shadow:0 0 0 3px rgba(13,13,13,0.85);display:flex;align-items:center;justify-content:center;"><div style="width:6px;height:6px;border-radius:50%;background:' + col + ';"></div></div>' +
-              '<div style="margin-top:2px;padding:1px 5px;border-radius:5px;background:rgba(13,13,13,0.88);color:' + col + ';font:900 9px system-ui;white-space:nowrap;">K9 ' + escapeHtmlTac(s.qra || "") + " → " + escapeHtmlTac(t.label || "") + (t.distM ? " • " + formatDistance(t.distM) : "") + "</div>";
+            el.innerHTML = '<div style="width:22px;height:22px;border-radius:50%;border:2.5px solid ' + col + ';background:rgba(13,13,13,0.85);box-shadow:0 0 0 3px rgba(13,13,13,0.85);display:flex;align-items:center;justify-content:center;"><div style="width:6px;height:6px;border-radius:50%;background:' + col + ';"></div></div>' +
+              '<div style="margin-top:2px;padding:1px 5px;border-radius:5px;background:rgba(13,13,13,0.88);color:' + col + ';font:900 9px system-ui;white-space:nowrap;">K9 ' + escapeHtmlTac(s.creatorName || s.qra || "") + " \u2192 " + escapeHtmlTac(t.label || "") + (t.distM ? " \u2022 " + formatDistance(t.distM) : "") + "</div>";
             _k9SharedMarkers.push(new window.maplibregl.Marker({ element: el, anchor: "top" }).setLngLat([t.lng, t.lat]).addTo(m));
           } catch (_) {}
         });
       });
     });
+    if ((!Array.isArray(tac.bloodhoundList) || tac.bloodhoundList.length === 0) && typeof renderK9DiscreetPill === "function") {
+      if (firstSharedPill) renderK9DiscreetPill(firstSharedPill.creatorName, firstSharedPill.targetName, firstSharedPill.distText, firstSharedPill.col, false);
+      else renderK9DiscreetPill(null);
+    }
     const gj = { type: "FeatureCollection", features: feats };
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
@@ -11910,8 +11929,10 @@
     else {
       const mate = tac.teammates[pkt.uid];
       tac.sharedK9[pkt.uid] = {
-        qra: pkt.qra || (mate && mate.qra) || "OPERADOR",
-        colorId: pkt.colorId || (mate && mate.colorId) || "laranja",
+        qra: pkt.creatorName || pkt.qra || (mate && mate.qra) || "OPERADOR",
+        creatorName: pkt.creatorName || pkt.qra || (mate && mate.qra) || "OPERADOR",
+        creatorColor: pkt.creatorColor || getColorHex(pkt.colorId || (mate && mate.colorId)) || "#C5A869",
+        colorId: pkt.colorId || (mate && mate.colorId) || "dourado",
         origin: Array.isArray(pkt.origin) && pkt.origin.length === 2 ? pkt.origin : null,
         targets: targets,
         ts: Date.now()
@@ -11979,16 +12000,18 @@ function renderK9DiscreetPill(creatorName, targetName, distText, colorHex, canSt
 
 function checkReagruparProximity() {
   const r = tac.reagrupar;
-  if (!r || !Number.isFinite(r.lat) || !Number.isFinite(r.lng)) return;
+  if (!r || !r.active || !Number.isFinite(r.lat) || !Number.isFinite(r.lng)) return;
   const now = Date.now();
-  if (r.createdAt && (now - r.createdAt) < 4000) return;
+  const createdMs = r.ts || r.createdAt || 0;
+  if (createdMs && (now - createdMs) < 4000) return;
   const myId = typeof getMyId === "function" ? getMyId() : (tac.myId || "");
+  const ownerId = r.ownerUid || r.ownerId || "";
   let gathered = false;
   if (tac.myPos && Number.isFinite(tac.myPos.lat) && Number.isFinite(tac.myPos.lng)) {
-    const isCreator = r.ownerId && myId && r.ownerId === myId;
+    const isCreator = ownerId && myId && ownerId === myId;
     if (!isCreator) {
       const d = calcDistAndBearing(r.lat, r.lng, tac.myPos.lat, tac.myPos.lng);
-      if (d && Number.isFinite(d.distM) && d.distM < 2) gathered = true;
+      if (d && Number.isFinite(d.dist) && d.dist < 2) gathered = true;
     }
   }
   if (!gathered && tac.teammates && typeof tac.teammates === "object") {
@@ -11996,9 +12019,10 @@ function checkReagruparProximity() {
     for (let i = 0; i < peers.length; i++) {
       const p = peers[i];
       if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
-      if (r.ownerId && p.id === r.ownerId) continue;
+      const pId = p.uid || p.id || "";
+      if (ownerId && pId === ownerId) continue;
       const d = calcDistAndBearing(r.lat, r.lng, p.lat, p.lng);
-      if (d && Number.isFinite(d.distM) && d.distM < 2) {
+      if (d && Number.isFinite(d.dist) && d.dist < 2) {
         gathered = true;
         break;
       }
@@ -12006,7 +12030,7 @@ function checkReagruparProximity() {
   }
   if (gathered) {
     if (typeof cancelReagrupar === "function") cancelReagrupar(true);
-    if (typeof showToast === "function") showToast("Reagrupar concluído", 2800);
+    if (typeof showToast === "function") showToast("Reagrupar conclu\u00EDdo", 2800);
   }
 }
   const REAGRUPAR_VIBRATE_MS = 30000;
@@ -12033,14 +12057,16 @@ function checkReagruparProximity() {
   function buildReagruparWaveData(r, nowMs) {
     const feats = [];
     const period = 3200;
+    const rCol = r.colorHex || "#C5A869";
     for (let i = 0; i < 3; i++) {
       const p = (((nowMs % period) / period) + i / 3) % 1;
-      const g = buildCircleGeoJson(r.lng, r.lat, Math.max(8, REAGRUPAR_RADIUS_M * p));
-      g.properties = { op: Math.max(0.02, 0.34 * (1 - p)), lop: Math.max(0.1, 0.9 * (1 - p)) };
+      const invP = 1 - p;
+      const g = buildCircleGeoJson(r.lng, r.lat, Math.max(8, REAGRUPAR_RADIUS_M * invP));
+      g.properties = { op: Math.max(0.02, 0.28 * p), lop: Math.max(0.12, 0.9 * p), col: rCol };
       feats.push(g);
     }
     const edge = buildCircleGeoJson(r.lng, r.lat, REAGRUPAR_RADIUS_M);
-    edge.properties = { op: 0, lop: 0.95, edge: 1 };
+    edge.properties = { op: 0, lop: 0.95, edge: 1, col: rCol };
     feats.push(edge);
     return { type: "FeatureCollection", features: feats };
   }
@@ -12048,21 +12074,28 @@ function checkReagruparProximity() {
   function drawReagruparWaveFrame() {
     const r = tac.reagrupar;
     if (!r || !r.active) return;
+    const rCol = r.colorHex || "#C5A869";
     const gj = buildReagruparWaveData(r, Date.now());
     tac.maps.forEach(function (m) {
       if (!canDrawOnMap(m)) return;
       try {
-        if (m.getSource("az-reagrupar-wave")) m.getSource("az-reagrupar-wave").setData(gj);
-        else {
+        if (m.getSource("az-reagrupar-wave")) {
+          m.getSource("az-reagrupar-wave").setData(gj);
+          try {
+            m.setPaintProperty("az-reagrupar-wave-fill", "fill-color", rCol);
+            m.setPaintProperty("az-reagrupar-wave-line", "line-color", rCol);
+          } catch (_) {}
+        } else {
           m.addSource("az-reagrupar-wave", { type: "geojson", data: gj });
-          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": (tac.reagrupar && tac.reagrupar.colorHex ? tac.reagrupar.colorHex : "#C5A869"), "fill-opacity": ["coalesce", ["get", "op"], 0.09] } });
-          m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": "#C5A869", "line-width": ["case", ["==", ["get", "edge"], 1], 2.4, 1.5], "line-opacity": ["coalesce", ["get", "lop"], 0.55] } });
+          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": rCol, "fill-opacity": ["coalesce", ["get", "op"], 0.09] } });
+          m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": rCol, "line-width": ["case", ["==", ["get", "edge"], 1], 2.4, 1.5], "line-opacity": ["coalesce", ["get", "lop"], 0.55] } });
         }
       } catch (_) { scheduleStyleRehydrate(m); }
     });
   }
 
-  function renderReagruparMarkers() { const rCol = (tac.reagrupar && tac.reagrupar.colorHex) ? tac.reagrupar.colorHex : "#C5A869";
+  function renderReagruparMarkers() {
+    const rCol = (tac.reagrupar && tac.reagrupar.colorHex) ? tac.reagrupar.colorHex : "#C5A869";
     _reagMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
     _reagMarkers = [];
     const r = tac.reagrupar;
@@ -12071,20 +12104,20 @@ function checkReagruparProximity() {
       try {
         const el = document.createElement("div");
         el.className = "az-reagrupar-pin";
-        el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;";
+        el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;z-index:22;";
         el.innerHTML =
-          '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.6px;box-shadow:0 3px 12px rgba(0,0,0,0.85);">REAGRUPAR</div>' +
-          '<div style="width:2px;height:10px;background:#C5A869;"></div>' +
-          '<svg width="28" height="28" viewBox="0 0 28 28" style="display:block;overflow:visible;">' +
-            '<circle cx="14" cy="14" r="12" fill="#0D0D0D" fill-opacity="0.55" stroke="#C5A869" stroke-width="1.8"/>' +
-            '<circle cx="14" cy="14" r="7.5" fill="none" stroke="#C5A869" stroke-width="1.6"/>' +
-            '<circle cx="14" cy="14" r="3.2" fill="#C5A869" stroke="#0D0D0D" stroke-width="1.4"/>' +
-          '</svg>' +
-          '<div style="margin-top:2px;padding:1px 5px;border-radius:4px;background:#161616;border:1px solid #C5A869;font:800 9px system-ui,sans-serif;color:#C5A869;">' + escapeHtmlTac(r.qra || "") + '</div>';
+          '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid ' + rCol + ';color:' + rCol + ';font:900 10px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.85);white-space:nowrap;">REAGRUPAR \u2022 ' + escapeHtmlTac(r.qra || "EQUIPE") + '</div>' +
+          '<div style="width:2px;height:8px;background:' + rCol + ';"></div>' +
+          '<svg width="30" height="30" viewBox="0 0 28 28" style="display:block;overflow:visible;">' +
+            '<circle cx="14" cy="14" r="12" fill="#0D0D0D" fill-opacity="0.55" stroke="' + rCol + '" stroke-width="1.6" stroke-dasharray="6 4" style="transform-origin:14px 14px;animation:azReagruparSpin 3.2s linear infinite;"/>' +
+            '<circle cx="14" cy="14" r="7.5" fill="none" stroke="' + rCol + '" stroke-width="1.5"/>' +
+            '<circle cx="14" cy="14" r="3.2" fill="' + rCol + '" stroke="#0D0D0D" stroke-width="1.4"/>' +
+          '</svg>';
         el.addEventListener("click", function (ev) {
           ev.stopPropagation();
           if (r.ownerUid === tac.myId) {
-            if (window.confirm("Cancelar o alfinete REAGRUPAR para toda a equipe?")) cancelReagrupar(true);
+            cancelReagrupar(true);
+            showToast("REAGRUPAR encerrado.", 2400);
           } else {
             generateRouteToTarget(r.lat, r.lng, "REAGRUPAR");
           }
@@ -12111,7 +12144,8 @@ function checkReagruparProximity() {
     const sameId = prev && prev.id === data.id;
     tac.reagrupar = {
       id: data.id, lat: data.lat, lng: data.lng, ts: data.ts || Date.now(),
-      ownerUid: data.ownerUid, qra: data.qra || "OPERADOR", active: true,
+      ownerUid: data.ownerUid, qra: data.qra || "OPERADOR",
+      colorHex: data.colorHex || "#C5A869", active: true,
       ackedByMe: sameId ? Boolean(prev.ackedByMe) : Boolean(isOwner)
     };
     renderReagruparMarkers();
@@ -12142,19 +12176,20 @@ function checkReagruparProximity() {
 
   function launchReagrupar(lat, lng) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) { showToast("Sem posição para lançar REAGRUPAR."); return false; }
+    const activeCol = (typeof window.getActiveOperatorColorHex === "function" ? window.getActiveOperatorColorHex() : getColorHex(tac.myColorId)) || "#C5A869";
     const data = {
       id: "reagr_" + tac.myId + "_" + Date.now(),
-      lat: lat, lng: lng, ts: Date.now(), ownerUid: tac.myId, qra: tac.myQra || "OPERADOR"
+      lat: lat, lng: lng, ts: Date.now(), ownerUid: tac.myId, qra: tac.myQra || "OPERADOR", colorHex: activeCol
     };
     applyReagrupar(data, true);
-    broadcastPacket({ kind: "reagrupar", id: data.id, lat: lat, lng: lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: tac.myId });
+    broadcastPacket({ kind: "reagrupar", id: data.id, lat: lat, lng: lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: tac.myId, colorHex: activeCol });
     clearInterval(_reagRepubTimer);
     _reagRepubTimer = setInterval(function () {
       const r = tac.reagrupar;
       if (!r || !r.active || r.ownerUid !== tac.myId || Date.now() - r.ts > REAGRUPAR_TTL_MS) { clearInterval(_reagRepubTimer); return; }
-      broadcastPacket({ kind: "reagrupar", id: r.id, lat: r.lat, lng: r.lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: r.ownerUid, ts: r.ts });
+      broadcastPacket({ kind: "reagrupar", id: r.id, lat: r.lat, lng: r.lng, radiusM: REAGRUPAR_RADIUS_M, active: true, ownerUid: r.ownerUid, ts: r.ts, colorHex: r.colorHex || activeCol });
     }, 45000);
-    showToast("REAGRUPAR lançado — raio 1 km. Equipe notificada.", 4200, true);
+    showToast("REAGRUPAR lançado — raio 800 m. Equipe notificada.", 4200, true);
     return true;
   }
 
@@ -12188,7 +12223,7 @@ function checkReagruparProximity() {
   function handleReagruparPacket(pkt) {
     if (pkt.kind === "reagrupar" && pkt.active !== false && Number.isFinite(pkt.lat) && Number.isFinite(pkt.lng)) {
       if (Date.now() - (pkt.ts || Date.now()) > REAGRUPAR_TTL_MS) return;
-      applyReagrupar({ id: pkt.id, lat: pkt.lat, lng: pkt.lng, ts: pkt.ts, ownerUid: pkt.ownerUid || pkt.uid, qra: pkt.qra }, false);
+      applyReagrupar({ id: pkt.id, lat: pkt.lat, lng: pkt.lng, ts: pkt.ts, ownerUid: pkt.ownerUid || pkt.uid, qra: pkt.qra, colorHex: pkt.colorHex || (tac.teammates && tac.teammates[pkt.ownerUid || pkt.uid] ? getColorHex(tac.teammates[pkt.ownerUid || pkt.uid].colorId) : "#C5A869") }, false);
     } else if (pkt.kind === "reagrupar_cancel") {
       if (tac.reagrupar && (!pkt.id || tac.reagrupar.id === pkt.id)) {
         cancelReagrupar(false);
