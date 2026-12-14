@@ -50,6 +50,22 @@
     }
   }
 
+  try {
+    const _stBeep = getStorage();
+    if (_stBeep && _stBeep.getItem("az_radio_beep") === null) {
+      _stBeep.setItem("az_radio_beep", "false");
+    }
+  } catch (_) {}
+
+  function isRadioBeepEnabled() {
+    try {
+      const st = getStorage();
+      return Boolean(st && st.getItem("az_radio_beep") === "true");
+    } catch (_) {
+      return false;
+    }
+  }
+
   function emitRuntimeEvent(name, detail) {
     try {
       if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.emit === "function") {

@@ -317,8 +317,26 @@
                                     <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-pmmg-khaki block">Configuracao Unica no NOMAD</span>
                                     <span class="text-[10px] font-mono text-gray-300 block">API, Selecao de Voz (com PARAR VOZ) e Liberdade de Interacao ficam unificados na aba NOMAD &gt; Configurar.</span>
                                 </div>
-                                <button type="button" id="azNexoVozGoAiKeyBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#C5A869] text-[#010101] text-[10.5px] font-mono font-extrabold uppercase cursor-pointer">Abrir Configuracoes NOMAD</button>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="window.AzVoiceTactical && window.AzVoiceTactical.stopSpeech && window.AzVoiceTactical.stopSpeech(); try{speechSynthesis.cancel();}catch(_){}" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#EF4444] text-[#FCA5A5] text-[10.5px] font-mono font-bold uppercase cursor-pointer">Apagar voz Nomad</button>
+                                    <button type="button" onclick="window.AzVoiceTactical && window.AzVoiceTactical.speak && window.AzVoiceTactical.speak('Teste de voz concluido.')" class="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[10.5px] font-mono font-bold uppercase cursor-pointer">Testar voz</button>
+                                    <button type="button" id="azNexoVozGoAiKeyBtn" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.toggleAiConfigPanel && window.AzNexoOrchestrator.toggleAiConfigPanel(true)" class="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#C5A869] text-[#010101] text-[10.5px] font-mono font-extrabold uppercase cursor-pointer">Abrir Configuracoes NOMAD</button>
+                                </div>
                             </div>
+                        </div>
+                        <div class="bg-[#0D0D0D] border border-[#2E2B24] rounded-2xl p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#C5A869]">PTT / Radio</span>
+                                <label class="inline-flex items-center gap-2 text-xs text-gray-200 cursor-pointer">
+                                    <input type="checkbox" id="azCfgRadioBeepToggle" onchange="try{localStorage.setItem('az_radio_beep', this.checked ? 'true' : 'false');}catch(_){}" class="accent-[#C5A869]" />
+                                    <span>Bip pos-cambio (silenciado por padrao)</span>
+                                </label>
+                            </div>
+                            <select id="azCfgPttEngineSel" onchange="try{localStorage.setItem('az_tac_ptt_engine', this.value); if(window.AzTac&&window.AzTac.tac) window.AzTac.tac.pttEngine=this.value;}catch(_){}" class="w-full min-h-[42px] px-3 py-2 bg-[#161616] text-white text-xs font-mono rounded-xl border border-pmmg-border">
+                                <option value="pcm_binary">AudioWorklet 16kHz + AES-GCM (Padrao)</option>
+                                <option value="webm_blocks">Blocos Opus WebM cifrados AES-GCM</option>
+                                <option value="webrtc_p2p">WebRTC P2P Opus</option>
+                            </select>
                         </div>
                     </div>
                 </div>

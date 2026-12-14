@@ -192,6 +192,9 @@
         const qra = global.localStorage.getItem("az_tac_my_qra");
         if (qra) parsed.profile.indicativo = qra.trim().toUpperCase();
       }
+      if (parsed.profile.indicativo && parsed.profile.indicativo.indexOf("-") === -1 && parsed.profile.funcao) {
+        parsed.profile.indicativo = parsed.profile.indicativo + " - " + String(parsed.profile.funcao).toUpperCase();
+      }
       if (parsed.profile.emergencyContacts.length === 0 && global.localStorage) {
         const emRaw = global.localStorage.getItem(EMERG_CFG_KEY);
         if (emRaw) {
