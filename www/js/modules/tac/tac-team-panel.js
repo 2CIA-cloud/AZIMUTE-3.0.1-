@@ -1185,7 +1185,471 @@
     if (savedRoom) {
       restoreRoomStateFromIdb(savedRoom).catch(function () {});
     }
+    if (typeof initStructuredPinsAndModal === "function") initStructuredPinsAndModal();
   }
+
+  /* =====================================================================
+     MARCADORES NUMERADOS (#01, #02...), OLHEIRO, BIQUEIRA, CRACOLANDIA E TELA PINS
+     ===================================================================== */
+  const STRUCTURED_PINS_KEY = "az_structured_pins_v1";
+  let _structuredPins = [];
+  let _structuredMarkers = [];
+  let _pinsFilterType = "Todos";
+  let _pinsFilterRegion = "";
+
+  function loadStructuredPins() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STRUCTURED_PINS_KEY) || "[]");
+      _structuredPins = Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      _structuredPins = [];
+    }
+  }
+
+  function saveStructuredPins() {
+    try { localStorage.setItem(STRUCTURED_PINS_KEY, JSON.stringify(_structuredPins)); } catch (_) {}
+  }
+
+  function escPinHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function getPinSvgIcon(type) {
+    if (type === "Olheiro") {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    }
+    if (type === "Biqueira") {
+      // Cigarro minimalista
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/><path d="M22 10c0-1.5-1.2-2-1.2-3.5"/></svg>';
+    }
+    if (type === "Cracolândia") {
+      // Caixa de papelao minimalista
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>';
+    }
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  }
+
+  function buildOlheiroConePoly(lng, lat, angleDeg, spreadDeg, rangeM) {
+    const ang = Number.isFinite(Number(angleDeg)) ? Number(angleDeg) : 0;
+    const spread = Number.isFinite(Number(spreadDeg)) ? Number(spreadDeg) : 60;
+    const dist = Number.isFinite(Number(rangeM)) ? Number(rangeM) : 130;
+    const half = spread / 2;
+    const steps = 18;
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const ring = [[lng, lat]];
+    for (let i = 0; i <= steps; i++) {
+      const brg = ang - half + (spread * i) / steps;
+      const rad = (brg * Math.PI) / 180;
+      const dLat = (Math.cos(rad) * dist) / 111320;
+      const dLng = (Math.sin(rad) * dist) / (111320 * cosLat);
+      ring.push([lng + dLng, lat + dLat]);
+    }
+    ring.push([lng, lat]);
+    return { type: "Feature", properties: { color: "#C5A869" }, geometry: { type: "Polygon", coordinates: [ring] } };
+  }
+
+  function getAllUnifiedPinsList() {
+    const list = [];
+    const seen = new Set();
+    _structuredPins.forEach(function (p) {
+      if (!p || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lng))) return;
+      seen.add(p.id);
+      list.push(p);
+    });
+    try {
+      const geoPins = JSON.parse(localStorage.getItem("az_geo_pins_v1") || "[]");
+      if (Array.isArray(geoPins)) {
+        geoPins.forEach(function (gp) {
+          if (!gp || !Number.isFinite(Number(gp.lat)) || !Number.isFinite(Number(gp.lng)) || seen.has(gp.id)) return;
+          seen.add(gp.id);
+          list.push({
+            id: gp.id || ("geo_" + Math.random().toString(36).slice(2, 7)),
+            type: "Pin",
+            name: gp.title || "Alfinete",
+            region: gp.region || "",
+            lat: Number(gp.lat),
+            lng: Number(gp.lng),
+            color: gp.color || "#C5A869",
+            description: gp.note || "",
+            source: "geo"
+          });
+        });
+      }
+    } catch (_) {}
+    const tac = getTac();
+    if (tac && Array.isArray(tac.pins)) {
+      tac.pins.forEach(function (tp) {
+        if (!tp || tp.isGhost || !Number.isFinite(Number(tp.lat)) || !Number.isFinite(Number(tp.lng)) || seen.has(tp.id)) return;
+        seen.add(tp.id);
+        list.push({
+          id: tp.id,
+          type: tp.type === "ponto_futuro" ? "Destino" : "Pin",
+          name: tp.rawTitle || tp.label || "Marcador",
+          region: tp.region || "",
+          lat: Number(tp.lat),
+          lng: Number(tp.lng),
+          color: tp.colorHex || "#C5A869",
+          description: tp.note || "",
+          source: "tac"
+        });
+      });
+    }
+    if (tac && tac.pontosFuturos) {
+      Object.values(tac.pontosFuturos).forEach(function (pf) {
+        if (!pf || !pf.active || !Number.isFinite(Number(pf.lat)) || !Number.isFinite(Number(pf.lng)) || seen.has(pf.id)) return;
+        seen.add(pf.id);
+        list.push({
+          id: pf.id,
+          type: "Destino",
+          name: pf.roadName || ("Destino " + (pf.qra || "")),
+          region: pf.region || "",
+          lat: Number(pf.lat),
+          lng: Number(pf.lng),
+          color: pf.colorHex || "#C5A869",
+          description: "",
+          source: "destino"
+        });
+      });
+    }
+    return list.map(function (item, idx) {
+      const numStr = "#" + String(idx + 1).padStart(2, "0");
+      return Object.assign({}, item, { seqNum: numStr });
+    });
+  }
+
+  function updatePinsBadgeCount() {
+    const badge = typeof document !== "undefined" ? document.getElementById("azTopPinsCount") : null;
+    if (badge) badge.textContent = String(getAllUnifiedPinsList().length);
+  }
+
+  function renderStructuredPinsOnMap() {
+    updatePinsBadgeCount();
+    const tac = getTac();
+    const maps = (tac && Array.isArray(tac.maps) && tac.maps.length) ? tac.maps : (global.azGeoMap ? [global.azGeoMap] : []);
+    _structuredMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
+    _structuredMarkers = [];
+
+    const allUnified = getAllUnifiedPinsList();
+    const numMap = {};
+    allUnified.forEach(function (it) { numMap[it.id] = it.seqNum; });
+
+    const coneFeats = [];
+    _structuredPins.forEach(function (p) {
+      if (!p || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lng))) return;
+      const numStr = numMap[p.id] || "#01";
+      p.seqNum = numStr;
+      if (p.type === "Olheiro") {
+        coneFeats.push(buildOlheiroConePoly(Number(p.lng), Number(p.lat), Number(p.coneDeg) || 0, 60, 130));
+      }
+      if (!global.maplibregl) return;
+      maps.forEach(function (m) {
+        if (!m) return;
+        try {
+          const el = document.createElement("div");
+          el.className = "az-structured-pin";
+          el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;";
+          const shortName = String(p.name || p.type || "PONTO").slice(0, 18);
+          el.innerHTML =
+            '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#F5F5F5;font:800 10px system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
+              escPinHtml(numStr + " • " + shortName) +
+            '</div>' +
+            '<div style="width:28px;height:28px;margin-top:2px;border-radius:50%;background:#161616;border:1.5px solid #C5A869;color:#C5A869;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
+              getPinSvgIcon(p.type) +
+            '</div>';
+          el.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            openStructuredPinDetailCard(p.id);
+          });
+          _structuredMarkers.push(new global.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([Number(p.lng), Number(p.lat)]).addTo(m));
+        } catch (_) {}
+      });
+    });
+
+    const fc = { type: "FeatureCollection", features: coneFeats };
+    maps.forEach(function (m) {
+      if (!m || !m.isStyleLoaded || !m.isStyleLoaded()) return;
+      try {
+        if (m.getSource("az-olheiro-cones-src")) {
+          m.getSource("az-olheiro-cones-src").setData(fc);
+        } else {
+          m.addSource("az-olheiro-cones-src", { type: "geojson", data: fc });
+          m.addLayer({ id: "az-olheiro-cones-fill", type: "fill", source: "az-olheiro-cones-src", paint: { "fill-color": "#C5A869", "fill-opacity": 0.24 } });
+          m.addLayer({ id: "az-olheiro-cones-line", type: "line", source: "az-olheiro-cones-src", paint: { "line-color": "#C5A869", "line-width": 1.6, "line-opacity": 0.85 } });
+        }
+      } catch (_) {}
+    });
+  }
+
+  function openStructuredPinDetailCard(pinId) {
+    if (typeof document === "undefined") return;
+    const p = _structuredPins.find(function (x) { return x.id === pinId; });
+    if (!p) return;
+    let modal = document.getElementById("azStructuredPinCardModal");
+    if (!modal) {
+      modal = document.createElement("aside");
+      modal.id = "azStructuredPinCardModal";
+      modal.setAttribute("role", "dialog");
+      modal.style.cssText = "position:fixed;inset:auto 12px 76px 12px;max-width:440px;max-height:74dvh;margin:0 auto;z-index:100085;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:12px;padding:12px;color:#F5F5F5;overflow-y:auto;box-shadow:0 16px 38px rgba(0,0,0,0.9);font-family:system-ui,sans-serif;";
+      document.body.appendChild(modal);
+    }
+
+    const detStyle = "background:#161616;border:1px solid #2A2A2A;border-radius:8px;padding:8px 10px;margin-top:8px;";
+    const sumStyle = "font:800 11px system-ui,sans-serif;color:#C5A869;cursor:pointer;list-style:none;";
+    const inpStyle = "width:100%;box-sizing:border-box;margin-top:4px;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;";
+    const lblStyle = "display:block;margin-top:6px;font:700 10px system-ui,sans-serif;color:#9CA3AF;";
+    const abordados = Array.isArray(p.abordados) ? p.abordados : [];
+
+    const dadosSection = p.type === "Olheiro"
+      ? ('<details style="' + detStyle + '">' +
+          '<summary style="' + sumStyle + '">Dados do Posto</summary>' +
+          '<label style="' + lblStyle + '">Nome<input id="azSpNameInp" type="text" value="' + escPinHtml(p.name || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Posto<input id="azSpPostoInp" type="text" value="' + escPinHtml(p.posto || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Turno<select id="azSpTurnoSel" style="' + inpStyle + '">' +
+            '<option value="Diurno"' + (p.turno === "Diurno" ? " selected" : "") + '>Diurno</option>' +
+            '<option value="Noturno"' + (p.turno === "Noturno" ? " selected" : "") + '>Noturno</option>' +
+            '<option value="24h"' + (p.turno === "24h" ? " selected" : "") + '>24h</option>' +
+          '</select></label>' +
+          '<label style="' + lblStyle + '">Canal de R\u00E1dio<input id="azSpRadioInp" type="text" value="' + escPinHtml(p.radio || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Batalh\u00E3o / Regi\u00E3o<input id="azSpRegionInp" type="text" value="' + escPinHtml(p.region || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Dire\u00E7\u00E3o do Cone (<span id="azSpConeVal">' + (Number(p.coneDeg) || 0) + '\u00B0</span>)<input id="azSpConeSlider" type="range" min="0" max="359" value="' + (Number(p.coneDeg) || 0) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;"/></label>' +
+        '</details>')
+      : ('<details style="' + detStyle + '">' +
+          '<summary style="' + sumStyle + '">Dados do Ponto</summary>' +
+          '<label style="' + lblStyle + '">Nome<input id="azSpNameInp" type="text" value="' + escPinHtml(p.name || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Batalh\u00E3o / Regi\u00E3o<input id="azSpRegionInp" type="text" value="' + escPinHtml(p.region || "") + '" style="' + inpStyle + '"/></label>' +
+          '<label style="' + lblStyle + '">Turno / Movimento<select id="azSpTurnoSel" style="' + inpStyle + '">' +
+            '<option value="24h"' + (p.turno === "24h" ? " selected" : "") + '>24h</option>' +
+            '<option value="Diurno"' + (p.turno === "Diurno" ? " selected" : "") + '>Diurno</option>' +
+            '<option value="Noturno"' + (p.turno === "Noturno" ? " selected" : "") + '>Noturno</option>' +
+          '</select></label>' +
+        '</details>');
+
+    modal.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
+        '<div style="min-width:0;">' +
+          '<div style="font:900 10px monospace;color:#C5A869;">' + escPinHtml((p.seqNum || "#01") + " • " + (p.type || "PONTO").toUpperCase()) + '</div>' +
+          '<div style="font:800 13px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(p.name || p.type) + '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:5px;flex-shrink:0;">' +
+          '<button type="button" id="azSp360Btn" style="padding:5px 9px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10.5px system-ui,sans-serif;cursor:pointer;">360\u00B0</button>' +
+          '<button type="button" id="azSpDelBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
+          '<button type="button" id="azSpCloseBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:900 12px sans-serif;cursor:pointer;">\u00D7</button>' +
+        '</div>' +
+      '</div>' +
+      dadosSection +
+      '<details style="' + detStyle + '">' +
+        '<summary style="' + sumStyle + '">Abordados / Presos Vinculados (' + abordados.length + ')</summary>' +
+        '<div id="azSpAbordList" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#D1D5DB;">' +
+          (abordados.length ? abordados.map(function (ab, i) {
+            return '<div style="display:flex;justify-content:space-between;background:#0D0D0D;padding:4px 7px;border-radius:5px;"><span>' + escPinHtml(ab) + '</span><button type="button" data-sp-rm-ab="' + i + '" style="background:none;border:none;color:#EF4444;font-weight:900;cursor:pointer;">\u00D7</button></div>';
+          }).join("") : '<span style="color:#8E8E93;">Nenhum registro vinculado.</span>') +
+        '</div>' +
+        '<div style="display:flex;gap:5px;margin-top:6px;">' +
+          '<input id="azSpAbordAddInp" type="text" placeholder="Nome / CPF / ocorr\u00EAncia..." style="' + inpStyle + 'margin-top:0;flex:1;" />' +
+          '<button type="button" id="azSpAbordAddBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 10.5px system-ui,sans-serif;cursor:pointer;">+</button>' +
+        '</div>' +
+      '</details>' +
+      '<details style="' + detStyle + '">' +
+        '<summary style="' + sumStyle + '">Descri\u00E7\u00E3o</summary>' +
+        '<textarea id="azSpDescInp" rows="3" placeholder="Relate o que observam, pontos cegos, hor\u00E1rios, funcion\u00E1rios e rotas de fuga..." style="' + inpStyle + 'resize:vertical;">' + escPinHtml(p.description || "") + '</textarea>' +
+      '</details>' +
+      '<button type="button" id="azSpSaveBtn" style="margin-top:10px;width:100%;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11.5px system-ui,sans-serif;cursor:pointer;">Salvar Altera\u00E7\u00F5es</button>';
+
+    modal.style.display = "block";
+    document.getElementById("azSpCloseBtn").onclick = function () { modal.style.display = "none"; };
+    document.getElementById("azSp360Btn").onclick = function () {
+      modal.style.display = "none";
+      if (typeof global.azOpenStreetView360 === "function") global.azOpenStreetView360(p.lat, p.lng);
+    };
+    document.getElementById("azSpDelBtn").onclick = function () {
+      _structuredPins = _structuredPins.filter(function (x) { return x.id !== p.id; });
+      saveStructuredPins();
+      renderStructuredPinsOnMap();
+      modal.style.display = "none";
+    };
+    const coneSlider = document.getElementById("azSpConeSlider");
+    if (coneSlider) {
+      coneSlider.oninput = function () {
+        p.coneDeg = Number(coneSlider.value) || 0;
+        const valEl = document.getElementById("azSpConeVal");
+        if (valEl) valEl.textContent = p.coneDeg + "\u00B0";
+        renderStructuredPinsOnMap();
+      };
+    }
+    document.getElementById("azSpAbordAddBtn").onclick = function () {
+      const v = (document.getElementById("azSpAbordAddInp")?.value || "").trim();
+      if (!v) return;
+      if (!Array.isArray(p.abordados)) p.abordados = [];
+      p.abordados.push(v);
+      saveStructuredPins();
+      openStructuredPinDetailCard(p.id);
+    };
+    modal.querySelectorAll("[data-sp-rm-ab]").forEach(function (rb) {
+      rb.onclick = function () {
+        const idx = parseInt(rb.getAttribute("data-sp-rm-ab"), 10);
+        if (Array.isArray(p.abordados)) p.abordados.splice(idx, 1);
+        saveStructuredPins();
+        openStructuredPinDetailCard(p.id);
+      };
+    });
+    document.getElementById("azSpSaveBtn").onclick = function () {
+      p.name = (document.getElementById("azSpNameInp")?.value || "").trim() || p.type;
+      p.region = (document.getElementById("azSpRegionInp")?.value || "").trim();
+      p.turno = document.getElementById("azSpTurnoSel")?.value || p.turno || "24h";
+      if (document.getElementById("azSpPostoInp")) p.posto = document.getElementById("azSpPostoInp").value.trim();
+      if (document.getElementById("azSpRadioInp")) p.radio = document.getElementById("azSpRadioInp").value.trim();
+      if (document.getElementById("azSpConeSlider")) p.coneDeg = Number(document.getElementById("azSpConeSlider").value) || 0;
+      p.description = (document.getElementById("azSpDescInp")?.value || "").trim();
+      saveStructuredPins();
+      renderStructuredPinsOnMap();
+      modal.style.display = "none";
+    };
+  }
+
+  function addStructuredPin(type, lat, lng, extra) {
+    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
+    const all = getAllUnifiedPinsList();
+    const seqNum = "#" + String(all.length + 1).padStart(2, "0");
+    const item = Object.assign({
+      id: "sp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      type: type || "Olheiro",
+      name: (extra && extra.name) || (type || "Ponto"),
+      posto: "",
+      turno: "24h",
+      radio: "",
+      region: "",
+      coneDeg: 0,
+      abordados: [],
+      description: "",
+      lat: Number(lat),
+      lng: Number(lng),
+      createdAt: Date.now(),
+      seqNum: seqNum
+    }, extra || {});
+    _structuredPins.push(item);
+    saveStructuredPins();
+    renderStructuredPinsOnMap();
+    openStructuredPinDetailCard(item.id);
+    return item;
+  }
+
+  function renderPinsSummaryModal() {
+    if (typeof document === "undefined") return;
+    const modal = document.getElementById("azPinsSummaryModal");
+    if (!modal) return;
+    const allPins = getAllUnifiedPinsList();
+    updatePinsBadgeCount();
+    const types = ["Todos", "Olheiro", "Biqueira", "Cracol\u00E2ndia", "Destino", "Pin"];
+    const filtered = allPins.filter(function (p) {
+      if (_pinsFilterType !== "Todos" && p.type !== _pinsFilterType) return false;
+      if (_pinsFilterRegion.trim()) {
+        const q = _pinsFilterRegion.trim().toLowerCase();
+        const hay = ((p.region || "") + " " + (p.name || "") + " " + (p.description || "")).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    modal.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#161616;border-bottom:1px solid #262626;">' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span style="font:900 12px system-ui,sans-serif;color:#C5A869;letter-spacing:.5px;">PINS E MARCADORES</span>' +
+          '<span style="font:800 10px monospace;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">' + allPins.length + '</span>' +
+        '</div>' +
+        '<button type="button" id="azClosePinsSummaryBtn" style="min-width:34px;min-height:34px;border-radius:8px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:900 13px sans-serif;cursor:pointer;">\u00D7</button>' +
+      '</div>' +
+      '<div style="padding:8px 12px;background:#121212;border-bottom:1px solid #222;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
+          types.map(function (tp) {
+            const act = _pinsFilterType === tp;
+            return '<button type="button" data-pins-ftype="' + escPinHtml(tp) + '" style="padding:4px 9px;border-radius:999px;border:1px solid ' + (act ? '#C5A869' : '#2A2A2A') + ';background:' + (act ? '#C5A869' : '#161616') + ';color:' + (act ? '#0D0D0D' : '#D1D5DB') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' + escPinHtml(tp) + '</button>';
+          }).join("") +
+        '</div>' +
+        '<input id="azPinsRegionFilterInp" type="text" value="' + escPinHtml(_pinsFilterRegion) + '" placeholder="Filtrar por Batalh\u00E3o / Regi\u00E3o ou nome..." style="width:100%;box-sizing:border-box;padding:6px 10px;border-radius:8px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+      '</div>' +
+      '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">' +
+        (filtered.length ? filtered.map(function (p) {
+          return '<button type="button" data-pins-jump="' + escPinHtml(p.id) + '" style="width:100%;text-align:left;background:#161616;border:1px solid #262626;border-left:3px solid #C5A869;border-radius:9px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:#F5F5F5;">' +
+            '<div style="min-width:0;flex:1;">' +
+              '<div style="font:900 10px monospace;color:#C5A869;">' + escPinHtml(p.seqNum + " • " + p.type.toUpperCase() + (p.region ? (" • " + p.region) : "")) + '</div>' +
+              '<div style="font:800 12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(p.name) + '</div>' +
+              '<div style="font:600 10px monospace;color:#8E8E93;">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '</div>' +
+            '</div>' +
+            '<span style="font:800 10px system-ui,sans-serif;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:4px 8px;flex-shrink:0;">Ver</span>' +
+          '</button>';
+        }).join("") : '<div style="padding:20px;text-align:center;color:#8E8E93;font-size:11.5px;">Nenhum marcador encontrado.</div>') +
+      '</div>';
+
+    document.getElementById("azClosePinsSummaryBtn").onclick = function () { modal.style.display = "none"; };
+    modal.querySelectorAll("[data-pins-ftype]").forEach(function (b) {
+      b.onclick = function () {
+        _pinsFilterType = b.getAttribute("data-pins-ftype") || "Todos";
+        renderPinsSummaryModal();
+      };
+    });
+    const regInp = document.getElementById("azPinsRegionFilterInp");
+    if (regInp) {
+      regInp.oninput = function () {
+        _pinsFilterRegion = regInp.value;
+        renderPinsSummaryModal();
+        const fInp = document.getElementById("azPinsRegionFilterInp");
+        if (fInp) { fInp.focus(); fInp.setSelectionRange(fInp.value.length, fInp.value.length); }
+      };
+    }
+    modal.querySelectorAll("[data-pins-jump]").forEach(function (jb) {
+      jb.onclick = function () {
+        const pid = jb.getAttribute("data-pins-jump");
+        const target = allPins.find(function (x) { return x.id === pid; });
+        if (!target) return;
+        modal.style.display = "none";
+        const tac = getTac();
+        const m = (tac && tac.maps && tac.maps[0]) || global.azGeoMap;
+        if (m && typeof m.flyTo === "function") m.flyTo({ center: [target.lng, target.lat], zoom: 17, essential: true });
+        if (_structuredPins.some(function (sp) { return sp.id === pid; })) {
+          openStructuredPinDetailCard(pid);
+        } else if (target.type === "Destino" && typeof global.azimuteRequestRoute === "function") {
+          global.azimuteRequestRoute(target.lat, target.lng, target.name, {});
+        } else if (typeof global.azOpenStreetView360 === "function") {
+          global.azOpenStreetView360(target.lat, target.lng);
+        }
+      };
+    });
+  }
+
+  function initStructuredPinsAndModal() {
+    loadStructuredPins();
+    renderStructuredPinsOnMap();
+    const openBtn = typeof document !== "undefined" ? document.getElementById("azPinsSummaryOpenBtn") : null;
+    if (openBtn && !openBtn._azBound) {
+      openBtn._azBound = true;
+      openBtn.addEventListener("click", function () {
+        const modal = document.getElementById("azPinsSummaryModal");
+        if (!modal) return;
+        renderPinsSummaryModal();
+        modal.style.display = "flex";
+      });
+    }
+    if (typeof global !== "undefined") {
+      global.addEventListener("az:map-style-load", function () {
+        setTimeout(renderStructuredPinsOnMap, 120);
+      });
+    }
+  }
+
+  global.AzPinsManager = {
+    addStructuredPin: addStructuredPin,
+    openDetailCard: openStructuredPinDetailCard,
+    renderOnMap: renderStructuredPinsOnMap,
+    getAllPins: getAllUnifiedPinsList,
+    openPinsModal: function () {
+      const modal = document.getElementById("azPinsSummaryModal");
+      if (!modal) return;
+      renderPinsSummaryModal();
+      modal.style.display = "flex";
+    }
+  };
 
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") {

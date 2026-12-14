@@ -2834,6 +2834,7 @@ function initAzimuteGeo() {
           <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('pe')">A PÉ</button>
           <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('carro')">CARRO</button>
           <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', false)">GERAR ROTA</button>
+          <button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(${lat}, ${lng})">360°</button>
           ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover Chegada</button>` : ""}
           ${saveBtnHtml}
           <a href="${gmaps}" target="_blank" rel="noopener">Maps</a>
@@ -3888,18 +3889,23 @@ function initAzimuteGeo() {
     } else {
       const features = savedPins
         .filter((pin) => typeof pin.lat === "number" && typeof pin.lng === "number")
-        .map((pin) => ({
-          type: "Feature",
-          geometry: { type: "Point", coordinates: [pin.lng, pin.lat] },
-          properties: {
-            id: pin.id || "",
-            title: pin.title || "Alfinete",
-            note: pin.note || "",
-            color: pin.color || "#C5A869",
-            lat: pin.lat,
-            lng: pin.lng
-          }
-        }));
+        .map((pin, idx) => {
+          const seqNum = "#" + String(idx + 1).padStart(2, "0");
+          const baseTitle = pin.title || "Alfinete";
+          const numberedTitle = /^#\d+\s*[•\-]/.test(baseTitle) ? baseTitle : (seqNum + " • " + baseTitle);
+          return {
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [pin.lng, pin.lat] },
+            properties: {
+              id: pin.id || "",
+              title: numberedTitle,
+              note: pin.note || "",
+              color: pin.color || "#C5A869",
+              lat: pin.lat,
+              lng: pin.lng
+            }
+          };
+        });
       const src = map.getSource("az-saved-pins-src");
       if (src) src.setData({ type: "FeatureCollection", features });
     }
@@ -4105,7 +4111,7 @@ function initAzimuteGeo() {
     if (!bodyEl) return;
     _azSv360Panorama = null;
     const iframeUrl = buildSv360Url(lt, ln, headingDeg);
-    bodyEl.innerHTML = '<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>';
+    bodyEl.innerHTML = '<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="width:100%;height:100%;flex:1;border:0;border-radius:8px;background:#161616;display:block;"></iframe>';
   }
 
   function loadGoogleMapsJsApi(keyVal) {
@@ -4249,7 +4255,7 @@ function initAzimuteGeo() {
           '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
       '</div>' +
-      '<div id="azSv360Body" style="margin-top:8px;width:100%;height:300px;border-radius:8px;overflow:hidden;background:#161616;"></div>';
+      '<div id="azSv360Body" style="margin-top:8px;width:100%;height:280px;min-height:240px;display:flex;flex-direction:column;position:relative;z-index:95;border-radius:8px;overflow:hidden;background:#161616;"></div>';
     panel.style.display = "block";
     syncSv360VisualOnly();
 

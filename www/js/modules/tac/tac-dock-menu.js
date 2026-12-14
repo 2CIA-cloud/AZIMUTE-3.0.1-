@@ -312,3 +312,298 @@
 
     renderDockLayout();
   })();
+
+  /* =====================================================================
+     MENU RADIAL PAGINADO (< 1/N >), CONFIG REORGANIZAVEL, 360, OLHEIRO, BIQUEIRA, CRACOLANDIA
+     ===================================================================== */
+  (function initPaginatedRadialWheel() {
+    if (typeof document === "undefined") return;
+    const Az = window.AzTac;
+    if (!Az || !Az.tac) return;
+    const tac = Az.tac;
+    const RADIAL_PAGES_KEY = "az_radial_pages_v1";
+
+    const RADIAL_TOOLS = [
+      { id: "new_ponto_futuro", label: "DESTINO", svg: '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 7-7-7 7-7z"/><circle cx="12" cy="9" r="2.2"/><path d="M12 16v6"/></svg>' },
+      { id: "sv360_tool", label: "360\u00B0", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M2 12h20"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>' },
+      { id: "olheiro_tool", label: "OLHEIRO", svg: '<svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>' },
+      { id: "biqueira_tool", label: "BIQUEIRA", svg: '<svg viewBox="0 0 24 24"><rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/><path d="M22 10c0-1.5-1.2-2-1.2-3.5"/></svg>' },
+      { id: "cracolandia_tool", label: "CRACOL\u00C2NDIA", svg: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>' },
+      { id: "new_pin", label: "PIN", svg: '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' },
+      { id: "new_prio", label: "PRIO", svg: '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' },
+      { id: "new_photo", label: "FOTO", svg: '<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>' },
+      { id: "new_reagrupar", label: "REAGRUPAR", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></svg>' },
+      { id: "new_bloodhound", label: "C\u00C3O K9", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="2"/></svg>' },
+      { id: "new_circle", label: "DOMO", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/></svg>' },
+      { id: "new_flag", label: "BANDEIRA", svg: '<svg viewBox="0 0 24 24"><path d="M4 21V4"/><path d="M4 4h11l-1.5 4L15 12H4"/></svg>' },
+      { id: "orbit_point", label: "ORBITAR", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/></svg>' },
+      { id: "route_here", label: "ROTA", svg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>' },
+      { id: "clear_route", label: "APG ROTA", svg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><path d="M8.5 16.5L13 12"/><line x1="15" y1="5" x2="21" y2="11"/><line x1="21" y1="5" x2="15" y2="11"/></svg>' },
+      { id: "copy_qth", label: "QTH", svg: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' },
+      { id: "draw_free", label: "CANETA", svg: '<svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>' },
+      { id: "toggle_ruler", label: "R\u00C9GUA", svg: '<svg viewBox="0 0 24 24"><path d="M21.3 8.7L8.7 21.3c-1 1-2.5 1-3.4 0l-2.6-2.6c-1-1-1-2.5 0-3.4L15.3 2.7c1-1 2.5-1 3.4 0l2.6 2.6c1 1 1 2.5 0 3.4z"/></svg>' },
+      { id: "trail_tool", label: "PEGADAS", svg: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.5"/><circle cx="16" cy="14" r="2.5"/></svg>' },
+      { id: "trace_escada", label: "ESCADA", svg: '<svg viewBox="0 0 24 24"><path d="M4 20h4v-4h4v-4h4V8h4V4"/></svg>' },
+      { id: "trace_beco", label: "BECO", svg: '<svg viewBox="0 0 24 24"><path d="M5 20c0-6 6-4 6-10s6-4 6-6"/></svg>' },
+      { id: "planta_tool", label: "PLANTA", svg: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 11h8v9"/></svg>' },
+      { id: "wasp_tool", label: "WASP", svg: '<svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
+      { id: "drone_mode", label: "DRONE", svg: '<svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>' }
+    ];
+
+    const DEFAULT_RADIAL_PAGES = {
+      p1: ["new_ponto_futuro", "sv360_tool", "olheiro_tool", "biqueira_tool", "cracolandia_tool", "new_pin", "new_prio", "new_photo"],
+      p2: ["new_reagrupar", "new_bloodhound", "new_circle", "new_flag", "orbit_point", "route_here", "clear_route", "copy_qth"],
+      p3: ["draw_free", "toggle_ruler", "trail_tool", "trace_escada", "trace_beco", "planta_tool", "wasp_tool", "drone_mode"]
+    };
+
+    function loadRadialPages() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(RADIAL_PAGES_KEY) || "null");
+        if (raw && Array.isArray(raw.p1) && Array.isArray(raw.p2)) {
+          return {
+            p1: raw.p1.slice(0, 8),
+            p2: raw.p2.slice(0, 8),
+            p3: Array.isArray(raw.p3) ? raw.p3 : []
+          };
+        }
+      } catch (_) {}
+      return {
+        p1: DEFAULT_RADIAL_PAGES.p1.slice(),
+        p2: DEFAULT_RADIAL_PAGES.p2.slice(),
+        p3: DEFAULT_RADIAL_PAGES.p3.slice()
+      };
+    }
+
+    function saveRadialPages(pagesObj) {
+      try { localStorage.setItem(RADIAL_PAGES_KEY, JSON.stringify(pagesObj)); } catch (_) {}
+    }
+
+    let radialPages = loadRadialPages();
+    let currentRadialPage = 0;
+
+    function getRadialChunks() {
+      const p1 = radialPages.p1.slice(0, 8);
+      const p2 = radialPages.p2.slice(0, 8);
+      const rest = radialPages.p3.slice();
+      const chunks = [p1, p2];
+      for (let i = 0; i < rest.length; i += 8) {
+        chunks.push(rest.slice(i, i + 8));
+      }
+      return chunks.filter(function (c) { return c.length > 0; });
+    }
+
+    function executeRadialTool(id) {
+      const wheel = document.getElementById("azRadialWheel");
+      if (wheel) wheel.classList.remove("is-open");
+      const coords = tac.pendingPinCoords || (Az.getActiveMap() && Az.getActiveMap().getCenter ? Az.getActiveMap().getCenter() : null);
+      const lat = coords ? Number(coords.lat) : null;
+      const lng = coords ? Number(coords.lng) : null;
+
+      if (id === "sv360_tool") {
+        if (Number.isFinite(lat) && Number.isFinite(lng) && typeof window.azOpenStreetView360 === "function") {
+          window.azOpenStreetView360(lat, lng);
+        }
+        return;
+      }
+      if (id === "olheiro_tool" || id === "biqueira_tool" || id === "cracolandia_tool") {
+        const typeLabel = id === "olheiro_tool" ? "Olheiro" : (id === "biqueira_tool" ? "Biqueira" : "Cracol\u00E2ndia");
+        if (window.AzPinsManager && typeof window.AzPinsManager.addStructuredPin === "function" && Number.isFinite(lat) && Number.isFinite(lng)) {
+          window.AzPinsManager.addStructuredPin(typeLabel, lat, lng, {});
+        }
+        return;
+      }
+      if (id === "new_ponto_futuro") {
+        if (Number.isFinite(lat) && Number.isFinite(lng) && typeof window.azimuteRequestRoute === "function") {
+          window.azimuteRequestRoute(lat, lng, lat.toFixed(5) + ", " + lng.toFixed(5), { autoStart: true });
+        } else if (typeof Az.launchPontoFuturo === "function" && Number.isFinite(lat) && Number.isFinite(lng)) {
+          Az.launchPontoFuturo(lat, lng);
+        }
+        return;
+      }
+      if (id === "new_reagrupar") {
+        if (window.AzTacReagrupar && typeof window.AzTacReagrupar.launch === "function" && Number.isFinite(lat) && Number.isFinite(lng)) {
+          window.AzTacReagrupar.launch(lat, lng);
+        }
+        return;
+      }
+      if (id === "new_pin" && typeof Az.openPinEditorModal === "function") {
+        Az.openPinEditorModal(null, coords, "custom");
+        return;
+      }
+      if (id === "new_prio" && typeof Az.upsertTacticalPin === "function" && Number.isFinite(lat)) {
+        Az.upsertTacticalPin({ id: "gpe_" + Date.now(), type: "gpe", label: "[PRIO] PRIORIDADE", rawTitle: "PRIORIDADE", colorHex: Az.getColorHex(tac.myColorId), lng: lng, lat: lat }, false);
+        return;
+      }
+      if (id === "new_bloodhound" && typeof Az.setBloodhoundTarget === "function" && Number.isFinite(lat)) {
+        Az.setBloodhoundTarget({ type: "point", id: "bh_" + Date.now(), label: lat.toFixed(5) + ", " + lng.toFixed(5), lat: lat, lng: lng });
+        return;
+      }
+      if (id === "route_here" && Number.isFinite(lat) && typeof window.azimuteRequestRoute === "function") {
+        window.azimuteRequestRoute(lat, lng, "DESTINO", { autoStart: true });
+        return;
+      }
+      if (id === "clear_route" && typeof window.azimuteClearDestinationAndRoute === "function") {
+        window.azimuteClearDestinationAndRoute();
+        return;
+      }
+      if (id === "orbit_point" && typeof Az.startMapOrbitAround === "function" && Number.isFinite(lat)) {
+        Az.startMapOrbitAround(lng, lat);
+        return;
+      }
+      if (id === "copy_qth" && typeof window.copyCurrentQth === "function") {
+        window.copyCurrentQth();
+        return;
+      }
+      const gridFallback = document.querySelector('[data-grid-act="' + id + '"]');
+      if (gridFallback) gridFallback.click();
+    }
+
+    function openRadialPageOrganizerModal() {
+      const cfgModal = document.getElementById("azWheelConfigModal");
+      if (!cfgModal) return;
+      const favList = document.getElementById("azWheelMapFavList");
+      const countBadge = document.getElementById("azWheelMapCountBadge");
+      const saveBtn = document.getElementById("azSaveWheelCfgBtn");
+      if (countBadge) countBadge.textContent = "P\u00E1gina 1: " + radialPages.p1.length + "/8";
+      const findPage = function (tid) {
+        if (radialPages.p1.indexOf(tid) !== -1) return "p1";
+        if (radialPages.p2.indexOf(tid) !== -1) return "p2";
+        return "p3";
+      };
+      if (favList) {
+        favList.innerHTML = RADIAL_TOOLS.map(function (t) {
+          const curP = findPage(t.id);
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;background:#161616;border:1px solid #28271F;border-radius:6px;">' +
+            '<span style="font-weight:800;color:#F5F5F5;">' + t.label + '</span>' +
+            '<select data-radial-page-sel="' + t.id + '" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:5px;padding:2px 6px;font:700 10px system-ui,sans-serif;">' +
+              '<option value="p1"' + (curP === "p1" ? " selected" : "") + '>P\u00E1gina 1 (Favoritas)</option>' +
+              '<option value="p2"' + (curP === "p2" ? " selected" : "") + '>P\u00E1gina 2 (Secund\u00E1rias)</option>' +
+              '<option value="p3"' + (curP === "p3" ? " selected" : "") + '>P\u00E1gina 3+ (Demais)</option>' +
+            '</select>' +
+          '</div>';
+        }).join("");
+      }
+      if (saveBtn) {
+        saveBtn.onclick = function () {
+          const next = { p1: [], p2: [], p3: [] };
+          if (favList) {
+            favList.querySelectorAll("[data-radial-page-sel]").forEach(function (sel) {
+              const tid = sel.getAttribute("data-radial-page-sel");
+              const pg = sel.value || "p3";
+              if (pg === "p1" && next.p1.length < 8) next.p1.push(tid);
+              else if (pg === "p2" && next.p2.length < 8) next.p2.push(tid);
+              else next.p3.push(tid);
+            });
+          }
+          radialPages = next;
+          saveRadialPages(radialPages);
+          currentRadialPage = 0;
+          cfgModal.classList.remove("is-open");
+          showToast("Menu radial salvo.");
+        };
+      }
+      cfgModal.classList.add("is-open");
+    }
+
+    let _renderingWheel = false;
+    function renderPaginatedRadialWheel() {
+      const wheel = document.getElementById("azRadialWheel");
+      if (!wheel || !wheel.classList.contains("is-open")) return;
+      if (tac.wheelMode !== "new_press") {
+        // Garante botao 360 e substitui qualquer P. FUTURO residual em existing_pin
+        wheel.querySelectorAll("button, span").forEach(function (el) {
+          if (el.textContent && /P\.\s*FUTU|PONTO\s+FUTURO/i.test(el.textContent)) {
+            el.textContent = "DESTINO";
+          }
+        });
+        if (!wheel.querySelector("[data-rad-360]") && tac.activePin) {
+          const b360 = document.createElement("button");
+          b360.type = "button";
+          b360.setAttribute("data-rad-360", "1");
+          b360.style.cssText = "position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:4px 12px;font:900 10px system-ui,sans-serif;cursor:pointer;white-space:nowrap;";
+          b360.textContent = "360\u00B0";
+          b360.onclick = function (ev) {
+            ev.stopPropagation();
+            wheel.classList.remove("is-open");
+            if (typeof window.azOpenStreetView360 === "function") {
+              window.azOpenStreetView360(tac.activePin.lat, tac.activePin.lng);
+            }
+          };
+          wheel.appendChild(b360);
+        }
+        return;
+      }
+
+      _renderingWheel = true;
+      try {
+        const chunks = getRadialChunks();
+        if (currentRadialPage >= chunks.length) currentRadialPage = 0;
+        const pageIds = chunks[currentRadialPage] || [];
+        const totalPages = Math.max(1, chunks.length);
+        const radius = 84;
+        const slotsHtml = pageIds.map(function (tid, idx) {
+          const def = RADIAL_TOOLS.find(function (x) { return x.id === tid; });
+          if (!def) return "";
+          const angle = (-Math.PI / 2) + (idx * (Math.PI * 2)) / Math.max(1, pageIds.length);
+          const x = Math.round(Math.cos(angle) * radius);
+          const y = Math.round(Math.sin(angle) * radius);
+          return '<button type="button" data-az-rad-tool="' + def.id + '" title="' + def.label + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:54px;height:54px;border-radius:50%;background:#161616;border:1.5px solid #C5A869;color:#F5F5F5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.85);">' +
+            '<span style="width:17px;height:17px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + def.svg.replace("<svg ", '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" ') + '</span>' +
+            '<span style="font:800 7.5px/1 system-ui,sans-serif;color:#F5F5F5;max-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + def.label + '</span>' +
+          '</button>';
+        }).join("");
+
+        wheel.innerHTML =
+          slotsHtml +
+          '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;color:#C5A869;font:900 9.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.9);">CONFIG</button>' +
+          '<div id="azRadialPagerBar" style="position:absolute;left:50%;top:calc(50% + 122px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:3px 10px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
+            '<button type="button" id="azRadialPrevPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&lt;</button>' +
+            '<span style="font:800 10px monospace;color:#F5F5F5;">' + (currentRadialPage + 1) + ' / ' + totalPages + '</span>' +
+            '<button type="button" id="azRadialNextPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&gt;</button>' +
+          '</div>';
+
+        wheel.querySelectorAll("[data-az-rad-tool]").forEach(function (b) {
+          b.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            executeRadialTool(b.getAttribute("data-az-rad-tool"));
+          });
+        });
+        const cfgBtn = document.getElementById("azRadialCenterConfigBtn");
+        if (cfgBtn) {
+          cfgBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            wheel.classList.remove("is-open");
+            openRadialPageOrganizerModal();
+          });
+        }
+        const prevBtn = document.getElementById("azRadialPrevPageBtn");
+        const nextBtn = document.getElementById("azRadialNextPageBtn");
+        if (prevBtn) {
+          prevBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            currentRadialPage = (currentRadialPage - 1 + totalPages) % totalPages;
+            renderPaginatedRadialWheel();
+          });
+        }
+        if (nextBtn) {
+          nextBtn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            currentRadialPage = (currentRadialPage + 1) % totalPages;
+            renderPaginatedRadialWheel();
+          });
+        }
+      } finally {
+        _renderingWheel = false;
+      }
+    }
+
+    const wheelEl = document.getElementById("azRadialWheel");
+    if (wheelEl && typeof MutationObserver !== "undefined") {
+      const obs = new MutationObserver(function () {
+        if (!_renderingWheel && wheelEl.classList.contains("is-open")) {
+          renderPaginatedRadialWheel();
+        }
+      });
+      obs.observe(wheelEl, { attributes: true, attributeFilter: ["class"] });
+    }
+  })();
