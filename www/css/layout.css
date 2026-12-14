@@ -2661,3 +2661,26 @@ main#mainContainer > section#view-rede.azimute-active-view {
   max-width: 100%;
   min-width: 0;
 }
+/* Cabecalho: exibir nome completo do batalhao sem reticencias */
+#mainTopHeader #statusBarBtnRede {
+  flex: 0 0 auto !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+#mainTopHeader #statusBarRedeText {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+}
+/* Acesso Rapido compacto */
+#homeQuickAccessGrid > * {
+  min-height: 46px !important;
+  padding: 6px 4px !important;
+}
+#homeQuickAccessGrid svg {
+  width: 16px !important;
+  height: 16px !important;
+  margin-bottom: 2px !important;
+}

@@ -663,6 +663,48 @@
     return palette[Math.abs(h) % palette.length];
   }
 
+  function getRoomAvatarUrl(convId) {
+    try {
+      if (typeof localStorage === "undefined") return "";
+      return localStorage.getItem("az_rede_room_avatar_" + String(convId || "__GUARNICAO__")) || "";
+    } catch (_) { return ""; }
+  }
+
+  function setRoomAvatarUrl(convId, dataUrl) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const k = "az_rede_room_avatar_" + String(convId || "__GUARNICAO__");
+      if (dataUrl) localStorage.setItem(k, String(dataUrl));
+      else localStorage.removeItem(k);
+    } catch (_) {}
+  }
+
+  function resizeImageFileToDataUrl(file, size, cb) {
+    if (!file || typeof FileReader === "undefined") return;
+    const dim = Number(size) || 128;
+    const rd = new FileReader();
+    rd.onload = function () {
+      const raw = String(rd.result || "");
+      if (typeof Image === "undefined" || typeof document === "undefined") { cb(raw); return; }
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = dim; cv.height = dim;
+          const ctx = cv.getContext("2d");
+          const s = Math.min(img.width || dim, img.height || dim);
+          const sx = Math.max(0, ((img.width || dim) - s) / 2);
+          const sy = Math.max(0, ((img.height || dim) - s) / 2);
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, dim, dim);
+          cb(cv.toDataURL("image/jpeg", 0.82));
+        } catch (_) { cb(raw); }
+      };
+      img.onerror = function () { cb(raw); };
+      img.src = raw;
+    };
+    rd.readAsDataURL(file);
+  }
+
   function renderBubbleAvatarHtml(msg, accentCol, tac) {
     const mate = (!msg.mine && tac && tac.teammates && msg.uid) ? tac.teammates[msg.uid] : null;
     const imgUrl = msg.emblemaDataUrl || (msg.mine ? myProfile.emblemaDataUrl : (mate && mate.emblemaDataUrl)) || "";
@@ -851,7 +893,21 @@
         (topicStripHtml ? ('<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;margin-top:2px;">TOPICOS</div>' + topicStripHtml) : '') +
       '</div>';
 
-    return (pinnedBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' + pinnedBarHtml + '</div>') : '') +
+    const roomAvatarUrl = getRoomAvatarUrl(activeConv.id);
+    const roomAvatarInner = (roomAvatarUrl && /^data:image\/|^https?:\/\//i.test(roomAvatarUrl))
+      ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+      : renderRoleGeometrySvg("VIATURA", "#C5A869", 14);
+    const roomHeaderHtml =
+      '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
+        '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
+          '<button type="button" id="azRedeRoomAvatarBtn" title="Alterar foto da sala" aria-label="Alterar foto da sala" style="width:30px;height:30px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
+          '<span style="font:800 11.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span>' +
+        '</div>' +
+        '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
+      '</div>';
+
+    return roomHeaderHtml +
+      (pinnedBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' + pinnedBarHtml + '</div>') : '') +
       '<div id="azRedeMessagesScroller" style="flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:7px;background:#0D0D0D;">' +
         threadHtml +
       '</div>' +
@@ -941,7 +997,12 @@
           '<input id="azRedeProfVtr" type="text" value="' + escHtml(myProfile.viaturaPrefixo) + '" placeholder="Viatura / Prefixo (ex: VP-1842)" style="' + fieldCss + '" />' +
           '<input id="azRedeProfStatus" type="text" value="' + escHtml(myProfile.status) + '" placeholder="Status" autocorrect="on" spellcheck="true" data-native-kb="1" style="' + fieldCss + '" />' +
         '</div>' +
-        '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+          '<div style="width:36px;height:36px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+            ((myProfile.emblemaDataUrl && /^data:image\/|^https?:\/\//i.test(myProfile.emblemaDataUrl))
+              ? ('<img id="azRedeProfPhotoPreview" src="' + escHtml(myProfile.emblemaDataUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+              : ('<span style="font:900 11px system-ui,sans-serif;color:#C5A869;">' + escHtml(String(myProfile.indicativo || "OP").slice(0, 2).toUpperCase()) + '</span>')) +
+          '</div>' +
           '<input type="file" id="azRedeProfPhotoInp" accept="image/*" style="display:none;" />' +
           '<button type="button" id="azRedeProfPhotoBtn" style="' + btnCss + '">FOTO / EMBLEMA</button>' +
           '<button type="button" id="azRedeProfSaveBtn" style="' + btnCss + 'flex:1;background:#C5A869;color:#0D0D0D;">ATUALIZAR PERFIL NO MAPA E REDE</button>' +
@@ -1148,6 +1209,7 @@
               '</div>' +
             '</div>' + (ui._convDrawerHtml || '')
           ) : '<div style="font:700 10px monospace;color:#8E8E93;">' + escHtml(headerLabel) + ' • ' + escHtml(roomName) + '</div>') +
+          '<button type="button" id="azRedeMenuRoomPhotoBtn" style="' + btnCss + 'width:100%;text-align:center;">Foto da Sala</button>' +
         '</div>')
       : '';
 
@@ -1173,6 +1235,13 @@
         (ui.subView !== "conversas" && ui.subView !== "sala"
           ? ('<div id="azRedePttDockRow" style="flex-shrink:0;display:flex;justify-content:flex-end;align-items:center;padding:5px 10px;background:#0D0D0D;border-top:1px solid #1C1C1C;">' + renderQuickPttButtonHtml() + '</div>')
           : '') +
+        '<div style="flex-shrink:0;display:flex;justify-content:center;background:#0D0D0D;border-top:1px solid #1C1C1C;padding:2px 0;">' +
+          '<button type="button" id="azRedeToggleFooterBtn" style="background:#161616;border:1px solid #2A2A2A;border-radius:10px;padding:2px 12px;color:#8E8E93;font:700 11px/1.2 system-ui,sans-serif;display:inline-flex;align-items:center;gap:5px;cursor:pointer;">' +
+            (ui.footerCollapsed
+              ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg><span>Exibir Rodap\u00E9</span>'
+              : '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg><span>Ocultar Rodap\u00E9</span>') +
+          '</button>' +
+        '</div>' +
         memberModalHtml +
       '</div>';
 
@@ -1370,8 +1439,42 @@
     if (photoBtn && photoInp) {
       photoBtn.onclick = function () { photoInp.click(); };
       photoInp.onchange = function () {
-        const f = photoInp.files && photoInp.files[0]; if (!f || typeof FileReader === "undefined") return;
-        const rd = new FileReader(); rd.onload = function () { saveUnifiedOperatorProfile({ emblemaDataUrl: String(rd.result || "") }); }; rd.readAsDataURL(f);
+        const f = photoInp.files && photoInp.files[0]; if (!f) return;
+        resizeImageFileToDataUrl(f, 128, function (dataUrl) {
+          saveUnifiedOperatorProfile({ emblemaDataUrl: dataUrl });
+          renderView();
+        });
+      };
+    }
+    const roomAvBtn = byId("azRedeRoomAvatarBtn"), roomMenuPhotoBtn = byId("azRedeMenuRoomPhotoBtn"), roomPhotoInp = byId("azRedeRoomPhotoInp");
+    if (roomPhotoInp) {
+      if (roomAvBtn) roomAvBtn.onclick = function () { roomPhotoInp.click(); };
+      if (roomMenuPhotoBtn) roomMenuPhotoBtn.onclick = function () { roomPhotoInp.click(); };
+      roomPhotoInp.onchange = function () {
+        const f = roomPhotoInp.files && roomPhotoInp.files[0]; if (!f) return;
+        resizeImageFileToDataUrl(f, 128, function (dataUrl) {
+          setRoomAvatarUrl(ui.activeConvId, dataUrl);
+          ui.topDrawerOpen = false;
+          renderView();
+        });
+      };
+    } else if (roomMenuPhotoBtn) {
+      roomMenuPhotoBtn.onclick = function () { ui.subView = "conversas"; ui.topDrawerOpen = false; renderView(); };
+    }
+    const applyFooterCollapse = function () {
+      const nav = byId("mobileBottomNav");
+      if (nav) nav.style.display = ui.footerCollapsed ? "none" : "";
+      host.style.paddingBottom = ui.footerCollapsed
+        ? "6px"
+        : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+    };
+    applyFooterCollapse();
+    const toggleFooterBtn = byId("azRedeToggleFooterBtn");
+    if (toggleFooterBtn) {
+      toggleFooterBtn.onclick = function () {
+        ui.footerCollapsed = !ui.footerCollapsed;
+        applyFooterCollapse();
+        renderView();
       };
     }
     const genInvBtn = byId("azRedeGenInvBtn"); if (genInvBtn) genInvBtn.onclick = generateAdmInvite;
@@ -1570,7 +1673,7 @@
         } else {
           host.classList.add("hidden");
           host.classList.remove("azimute-active-view", "app-screen-animate");
-          host.style.setProperty("display", "none", "important");
+          host.style.setProperty("display", "none", "important"); const navEl = document.getElementById("mobileBottomNav"); if (navEl) navEl.style.display = "";
         }
       });
     }

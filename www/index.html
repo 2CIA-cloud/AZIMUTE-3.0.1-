@@ -205,7 +205,7 @@
                     </button>
                     <span id="headerRedePipe" class="text-pmmg-khaki/50 font-light text-base sm:text-lg select-none shrink-0">|</span>
                     <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-0 max-w-full px-2 sm:px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-[11px] sm:text-sm flex items-center justify-center overflow-hidden shadow-sm transition-all cursor-pointer" style="min-width:0;max-width:100%;" title="Ver dados do Batalhão da Rede atual">
-                        <span id="statusBarRedeText" class="tracking-wide truncate block">Aguardando GPS</span>
+                        <span id="statusBarRedeText" class="tracking-wide whitespace-nowrap block">Aguardando GPS</span>
                     </button>
                 </div>
 
@@ -255,25 +255,31 @@
                 </div>
             </div>
 
-            <!-- LINHA 3 (ABAIXO DO QTH): CAIXA DE PESQUISA GLOBAL ("Buscar rua, bairro, drone...") -->
-            <div id="homeSearchBoxContainer" class="w-full relative">
-                <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
-                <input 
-                    type="text" 
-                    id="globalSearch" 
-                    autocomplete="off"
-                    placeholder="Buscar rua, bairro, drone, gasolina, bnmp, cia..." 
-                    class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-[#E0E0E0] opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all"
-                    oninput="debouncedGlobalSearch()"
-                    onfocus="handleGlobalSearch()"
-                >
-                <button id="clearGlobalSearchBtn" onclick="clearGlobalSearch()" class="hidden w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center cursor-pointer" title="Limpar pesquisa">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+            <!-- LINHA 3 (ABAIXO DO QTH): BOTÃO COMPACTO DE BUSCA QUE EXPANDE AO TOCAR -->
+            <div id="homeSearchBoxContainer" class="w-full relative flex items-center justify-end">
+                <button type="button" id="homeSearchToggleBtn" onclick="var w=document.getElementById('homeSearchExpandedWrap');if(w){w.classList.remove('hidden');this.classList.add('hidden');var i=document.getElementById('globalSearch');if(i)i.focus();}" class="h-9 px-3 rounded-xl bg-[#0D0D0D] hover:bg-[#161616] text-[#C5A869] border border-[#C5A869]/60 inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer transition-all" title="Abrir pesquisa">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <span>Buscar</span>
                 </button>
+                <div id="homeSearchExpandedWrap" class="hidden w-full relative">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-3.5 pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input 
+                        type="text" 
+                        id="globalSearch" 
+                        autocomplete="off"
+                        placeholder="Buscar rua, bairro, drone, gasolina, bnmp, cia..." 
+                        class="w-full min-h-[42px] pl-10 pr-12 py-2 bg-[#161616] text-xs text-white placeholder-[#E0E0E0] opacity-100 rounded-xl border border-[#C5A869] focus:outline-none focus:border-pmmg-gold transition-all"
+                        oninput="debouncedGlobalSearch()"
+                        onfocus="handleGlobalSearch()"
+                    >
+                    <button id="clearGlobalSearchBtn" onclick="clearGlobalSearch();var w=document.getElementById('homeSearchExpandedWrap');var b=document.getElementById('homeSearchToggleBtn');if(w&&b){w.classList.add('hidden');b.classList.remove('hidden');}" class="w-10 h-10 absolute right-0.5 top-0.5 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center cursor-pointer" title="Fechar pesquisa">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
 
-                <!-- PAINEL SUSPENSO DE RESULTADOS DA BUSCA INTELIGENTE -->
-                <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-[#161616] border-2 border-[#C5A869]/80 rounded-xl shadow-2xl max-h-[68vh] overflow-y-auto divide-y divide-pmmg-border">
-                    <!-- Preenchido dinamicamente pelo motor de busca -->
+                    <!-- PAINEL SUSPENSO DE RESULTADOS DA BUSCA INTELIGENTE -->
+                    <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-[#161616] border-2 border-[#C5A869]/80 rounded-xl shadow-2xl max-h-[68vh] overflow-y-auto divide-y divide-pmmg-border">
+                        <!-- Preenchido dinamicamente pelo motor de busca -->
+                    </div>
                 </div>
             </div>
 
@@ -387,7 +393,7 @@
                 </div>
             </div>
 
-            <!-- COLUNA 3 (DIREITA ORGANIZADA): ACESSO RÁPIDO + APOIO MAIS PRÓXIMO (GPS) + COPIAR QTH & LOCALIZAÇÃO EXATA -->
+            <!-- COLUNA 3 (DIREITA ORGANIZADA): ACESSO RÁPIDO + PROXIMIDADE (GPS) + COPIAR QTH & LOCALIZAÇÃO EXATA -->
             <div id="gridCol3Container" class="bg-[#161616] border border-[#C5A869]/45 rounded-xl p-3 flex flex-col justify-between space-y-2.5 shadow-lg">
                 <!-- 1. TOPO DA COLUNA 3: BLOCO "ACESSO RÁPIDO" (COM BOTÃO PERSONALIZAR E ATALHOS EM GRADE LIMPA, SEM BÚSSOLA DIGITAL) -->
                 <div id="gridQuickAccessBlockCard" class="bg-[#0D0D0D] border border-pmmg-border rounded-xl p-2.5 space-y-2">
@@ -403,11 +409,11 @@
                     </div>
                 </div>
 
-                <!-- 2. MEIO DA COLUNA 3: CARD "APOIO MAIS PRÓXIMO (GPS)" COM ÍCONE DISCRETO DA CRUZ VERMELHA / ROTA HOSPITALAR -->
+                <!-- 2. MEIO DA COLUNA 3: CARD "PROXIMIDADE (GPS)" COM ÍCONE DISCRETO DA CRUZ VERMELHA / ROTA HOSPITALAR -->
                 <div id="gridNearestSupportBlockCard" class="bg-[#0D0D0D] border border-[#C5A869]/40 rounded-xl p-2.5 space-y-2">
                     <div class="flex items-center justify-between gap-2 border-b border-pmmg-border/80 pb-1.5">
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-1.5">
-                            <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold"></i>APOIO MAIS PRÓXIMO (GPS)
+                            <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold"></i>PROXIMIDADE (GPS)
                         </span>
                         <a id="gridBtnHospRoute" href="https://www.google.com/maps/dir/?api=1&destination=-19.9322,-44.0758&travelmode=driving" onclick="return window.azHandleRedCrossClick ? window.azHandleRedCrossClick(event, 'grid') : true;" target="_blank" class="px-2 py-1 rounded bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/50 flex items-center gap-1.5 text-[10px] font-bold text-gray-200 transition-all active:scale-95 shrink-0" title="Rota para o Hospital Mais Próximo">
                             <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-red-500 shrink-0">
@@ -1107,8 +1113,8 @@
             <div id="homeQuickAccessSection" class="max-w-7xl mx-auto space-y-2">
                 <div class="flex items-center justify-between px-1">
                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-pmmg-khaki">ACESSO RÁPIDO</span>
-                    <button type="button" onclick="toggleQuickAccessCustomizer()" id="btnToggleQuickAccessCustomizer" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869] text-[10px] font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm" title="Ativar/desativar atalhos e alterar a ordem de exibição">
-                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-pmmg-gold"></i>
+                    <button type="button" onclick="toggleQuickAccessCustomizer()" id="btnToggleQuickAccessCustomizer" class="px-2 py-1 rounded bg-[#0D0D0D] hover:bg-[#161616] text-[#8E8E93] hover:text-[#C5A869] border border-[#262626] text-[9.5px] font-bold flex items-center gap-1 transition-all cursor-pointer" title="Ativar/desativar atalhos e alterar a ordem de exibição">
+                        <i data-lucide="sliders-horizontal" class="w-3 h-3 text-[#C5A869]"></i>
                         <span id="lblQuickAccessCustomizerBtn">Personalizar</span>
                     </button>
                 </div>
@@ -1138,57 +1144,48 @@
                 <!-- GRADE DINÂMICA DE BOTÕES DO ACESSO RÁPIDO -->
                 <div id="homeQuickAccessGrid" class="grid grid-cols-5 gap-2 sm:gap-3">
                     <!-- 1º Mapa -->
-                    <button type="button" onclick="showView('gps')" class="min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <i data-lucide="locate-fixed" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
+                    <button type="button" onclick="showView('gps')" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="locate-fixed" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">Mapa</span>
                     </button>
 
                     <!-- 2º REDS -->
-                    <a href="https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL" target="_blank" rel="noopener noreferrer" class="min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <i data-lucide="file-text" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
+                    <a href="https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL" target="_blank" rel="noopener noreferrer" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="file-text" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">REDS</span>
                     </a>
 
                     <!-- 3º Consultar IMEI -->
-                    <a href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <i data-lucide="smartphone" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
+                    <a href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="smartphone" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">IMEI</span>
                     </a>
 
                     <!-- 4º APH/SAÚDE -->
-                    <button type="button" onclick="showView('saude')" class="min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                    <button type="button" onclick="showView('saude')" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">APH</span>
                     </button>
 
                     <!-- 5º Estádios (Substitui Drones no padrão inicial; personalizável) -->
-                    <button type="button" onclick="showView('estadios')" class="min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
-                        <i data-lucide="trophy" stroke-width="1.5" class="w-5 h-5 sm:w-6 sm:h-6 text-pmmg-gold mb-1.5 group-hover:scale-105 transition-transform"></i>
+                    <button type="button" onclick="showView('estadios')" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="trophy" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">Estádios</span>
                     </button>
                 </div>
             </div>
 
-            <!-- 2. FAIXA ENXUTA: APOIO MAIS PRÓXIMO (GPS) — SEM REPETICAO DE REDE DO TOPO -->
+            <!-- 2. FAIXA ENXUTA: PROXIMIDADE (GPS) — SEM REPETICAO DE REDE DO TOPO -->
             <div id="homeNearestSupportSection" class="bg-pmmg-card border border-pmmg-khaki/45 rounded-2xl p-3 sm:p-3.5 shadow-xl max-w-7xl w-full mx-auto space-y-2.5">
                 <div class="flex items-center justify-between gap-2 border-b border-pmmg-border pb-2">
                     <div class="min-w-0 flex-1">
                         <span class="text-[10px] font-extrabold uppercase tracking-wider text-pmmg-khaki flex items-center gap-1.5">
-                            <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>Apoio Mais Próximo (GPS)
+                            <i data-lucide="radar" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>PROXIMIDADE (GPS)
                         </span>
                         <div id="homeJurisdictionBanner" class="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-gray-300 mt-0.5">
                             <span id="homeQuickArea" class="break-words leading-snug">Setor em sincronização</span>
                             <span id="homeQuickRadio" class="hidden"></span>
                         </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" onclick="toggleHomeQuickCommerceBar()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869] text-[10px] font-extrabold flex items-center gap-1 transition-all cursor-pointer" title="Cadastrar comércio ou serviço para busca rápida via GPS">
-                            <i data-lucide="plus" class="w-3.5 h-3.5 text-pmmg-gold"></i>
-                            <span>Comércio</span>
-                        </button>
-                        <button type="button" onclick="toggleHomeNearestSupportTools()" id="btnToggleNearestSupportTools" class="w-11 h-11 min-w-[44px] min-h-[44px] p-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869] transition-all cursor-pointer shrink-0 flex items-center justify-center" title="Ferramentas: Personalizar exibição e salvar endereços">
-                            <i data-lucide="wrench" class="w-4 h-4 text-pmmg-gold"></i>
-                        </button>
                     </div>
                 </div>
 
