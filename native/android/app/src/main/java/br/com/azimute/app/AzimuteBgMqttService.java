@@ -963,7 +963,27 @@ public class AzimuteBgMqttService extends Service {
             String kind = pkt.optString("kind", "");
             String qra = pkt.optString("qra", "OPERADOR");
             boolean isEm = pkt.optBoolean("emergency", false) || pkt.optBoolean("isEmergency", false);
-            if ("msg".equals(kind) || "photo_msg".equals(kind) || "alert".equals(kind) || isEm) {
+            if ("enlace_ping".equals(kind)) {
+                String pingId = pkt.optString("pingId", "");
+                String targetUid = pkt.optString("targetUid", "");
+                if (!pingId.isEmpty() && (targetUid.isEmpty() || targetUid.equals(selfUid)) && out != null) {
+                    JSONObject ack = new JSONObject();
+                    ack.put("kind", "enlace_ack");
+                    ack.put("pingId", pingId);
+                    ack.put("uid", selfUid);
+                    ack.put("qra", (selfQra != null && !selfQra.isEmpty()) ? selfQra : "OPERADOR");
+                    ack.put("targetUid", uid);
+                    ack.put("colorId", selfEmergency ? "vermelho" : selfColorId);
+                    ack.put("audioReady", false);
+                    ack.put("ts", System.currentTimeMillis());
+                    String ackTok = encryptToken(ack.toString());
+                    if (ackTok != null) {
+                        String hash = roomTopicHash(roomCode, tenantPrefix);
+                        String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                        sendMqttPublish(out, ns + "/turno/" + hash, ackTok);
+                    }
+                }
+            } else if ("msg".equals(kind) || "photo_msg".equals(kind) || "alert".equals(kind) || isEm) {
                 String txt = pkt.optString("text", "photo_msg".equals(kind) ? "Registro fotografico" : (isEm ? "ALERTA PRIORIDADE SOCORRO" : "Alerta na sala"));
                 dispatchHeadsUpNotification(qra, txt, System.currentTimeMillis());
             } else if ("pos".equals(kind) && "PRIORIDADE SOCORRO".equalsIgnoreCase(pkt.optString("status", ""))) {

@@ -8025,9 +8025,8 @@
     Object.values(tac.teammates).forEach(function (mate) {
       if (!mate || !mate.uid) return;
       const ageSec = Math.max(0, Math.round((now - (mate.ts || now)) / 1000));
-      const staticSec = Math.max(0, Math.round((now - (mate.staticSince || mate.ts || now)) / 1000));
-      if (staticSec >= 60 || ageSec >= 60) {
-        const res = triggerAutoEnlaceCheckForMate(mate, staticSec >= 60 ? "static_60s" : "age_60s");
+      if (ageSec >= 60) {
+        const res = triggerAutoEnlaceCheckForMate(mate, "age_60s");
         if (res && res.dispatched) triggered.push(mate.uid);
       }
     });
