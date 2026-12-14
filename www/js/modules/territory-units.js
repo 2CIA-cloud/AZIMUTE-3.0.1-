@@ -37,7 +37,8 @@
             { nome: "41º BPM (Barreiro - BH)", endereco: "Av. Afonso Vaz de Melo, 650 - Barreiro, BH", lat: -19.9760, lon: -44.0180, tipo: "unidade" },
             { nome: "13º BPM (Planalto - BH)", endereco: "Av. Dr. Cristiano Guimarães, 2300 - Planalto, BH", lat: -19.8320, lon: -43.9450, tipo: "unidade" },
             { nome: "49º BPM (Venda Nova - BH)", endereco: "Av. Érico Veríssimo, 561 - São João Batista, BH", lat: -19.8140, lon: -43.9680, tipo: "unidade" },
-            { nome: "BOPE / ROCCA (Prado - BH)", endereco: "Rua Diabase, 200 - Prado, BH", lat: -19.9265, lon: -43.9615, tipo: "unidade" },
+            { nome: "Batalhão ROCCA (Rondas Ostensivas com Cães) PMMG", endereco: "Rua Padre Feijó, 917 — Vera Cruz, Belo Horizonte - MG, CEP 30285-350", telefone: "(31) 2123-1622", bairro: "Vera Cruz", lat: -19.914688, lon: -43.895495, tipo: "unidade" },
+            { nome: "Batalhão de Operações Policiais Especiais - BOPE PMMG", endereco: "Rua Engenheiro Felipe Caldas, 510 — Gameleira, Belo Horizonte - MG, CEP 30510-060", bairro: "Gameleira", lat: -19.933922, lon: -43.984234, tipo: "unidade" },
             { nome: "RCAT Cavalaria (Prado - BH)", endereco: "Rua Platina, 580 - Prado, BH", lat: -19.9240, lon: -43.9640, tipo: "unidade" }
         ];
 
