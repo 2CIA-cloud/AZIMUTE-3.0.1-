@@ -11,7 +11,7 @@
   const LAST_POS_KEY = "az_remote_last_known_pos_v1";
   const REMOTE_CFG_KEY = "az_remote_security_cfg_v1";
   const CMD_LOG_KEY = "az_remote_cmd_log_v1";
-  const WEB_APP_URL = "https://NOVO-NOME.netlify.app";
+  const WEB_APP_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/";
 
   function getWebAppUrl() {
     try {
