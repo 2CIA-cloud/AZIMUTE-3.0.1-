@@ -48,7 +48,7 @@ jobs:
 
       - name: Initialize Capacitor Android Project
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/background-geolocation@1.2.15
           npx cap add android
           npx cap sync android
           mkdir -p android/app/src/main/java/br/com/azimute/app
@@ -69,6 +69,7 @@ jobs:
           const perms = [
             "android.permission.ACCESS_COARSE_LOCATION",
             "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.ACCESS_BACKGROUND_LOCATION",
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_LOCATION",

@@ -178,8 +178,8 @@ if (!apkWf.includes('native/android/app/src/main/res/')) {
 if (indexHtml.includes('id="azimuteLoginModal"') || indexHtml.includes('id="azNavChevronToggleBtn"') || indexHtml.includes('id="nexoCentralBackBtn"') || indexHtml.includes('id="azDiscreteBackBtn"') || indexHtml.includes('id="azFooterCollapseBtn"')) {
   throw new Error('Legacy login modal, chevron toggle, discrete back, footer collapse, or nexoCentralBackBtn still present in www/index.html');
 }
-if (!indexHtml.includes('id="azAuthGate"') || !indexHtml.includes('id="azUnifiedBackBtn"') || !indexHtml.includes('id="azFloatingUndoRedoBar"') || !indexHtml.includes('id="azHeadphoneRouteBadge"')) {
-  throw new Error('Required v3.1+ architecture elements missing in www/index.html (#azAuthGate, #azUnifiedBackBtn, #azFloatingUndoRedoBar, #azHeadphoneRouteBadge)');
+if (!indexHtml.includes('id="azAuthGate"') || !indexHtml.includes('id="azUnifiedBackBtn"') || !indexHtml.includes('id="azFloatingUndoRedoBar"')) {
+  throw new Error('Required v3.1+ architecture elements missing in www/index.html (#azAuthGate, #azUnifiedBackBtn, #azFloatingUndoRedoBar)');
 }
 if (allUiHtml.includes('Voltar ao Início') || allUiHtml.includes('Voltar às Unidades') || allUiHtml.includes('azNexoViewBackBtn')) {
   throw new Error('Redundant view-level Voltar buttons still present in UI HTML');

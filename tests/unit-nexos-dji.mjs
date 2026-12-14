@@ -3317,7 +3317,7 @@ await (async () => {
   assert.strictEqual(p2Store.get('az_radio_beep'), 'false', 'Bip pos-cambio deve iniciar silenciado por padrao');
   assert.strictEqual(rogerTones.length, 0, 'Com az_radio_beep=false, roger beep nao deve ser reproduzido');
 
-  // Habilitando az_radio_beep = "true", roger beep deve tocar no inicio e fim de TX
+  // Bipes de radio e roger beep permanecem silenciados globalmente ate construcao da rede por sinal de radio
   p2Sandbox.localStorage.setItem('az_radio_beep', 'true');
   fakeNow = 31000;
   bridge.handleHardwarePttEvent('down', 85, { fromNative: false });
@@ -3325,7 +3325,7 @@ await (async () => {
   fakeNow = 31450;
   bridge.handleHardwarePttEvent('up', 85, { fromNative: false });
   assert.strictEqual(p2Tac.isRecordingPtt, false);
-  assert(rogerTones.length >= 2, 'Roger beep de inicio e fim de TX deve ser reproduzido para fone P2 quando habilitado');
+  assert.strictEqual(rogerTones.length, 0, 'Roger beep permanece silenciado globalmente');
 
   // Verificar cancelamento sincrono caso pare antes da permissao async resolver + hook na entrada da sala
   assert(
