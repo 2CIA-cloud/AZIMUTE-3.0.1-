@@ -3478,8 +3478,8 @@ function initAzimuteGeo() {
   async function fetchOsrmRoute(origLat, origLng, destLat, destLng, isWalking) {
     const endpoints = isWalking
       ? [
-          `https://router.project-osrm.org/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
-          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
+          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
+          `https://router.project-osrm.org/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
         ]
       : [
           `https://router.project-osrm.org/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,

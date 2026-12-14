@@ -956,7 +956,8 @@
   }
   body.az-map-fullscreen:not(.az-map-expanded) #azMapScrollDownBtn {
     position: fixed !important;
-    left: calc(184px + var(--az-safe-left, 0px)) !important;
+    left: calc(12px + var(--az-safe-left, 0px)) !important;
+    right: auto !important;
     bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 12px) !important;
     z-index: var(--az-z-map-controls, 100050) !important;
     width: 44px !important;
@@ -975,8 +976,8 @@
     cursor: pointer;
   }
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azMapScrollDownBtn {
-    left: auto !important;
-    right: calc(12px + var(--az-safe-right, 0px)) !important;
+    left: calc(12px + var(--az-safe-left, 0px)) !important;
+    right: auto !important;
     bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 12px) !important;
     width: auto !important;
     padding: 0 12px !important;

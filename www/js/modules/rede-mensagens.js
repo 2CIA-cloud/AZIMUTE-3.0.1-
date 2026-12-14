@@ -1014,6 +1014,15 @@
       }
       return true;
     }
+    if (pkt.subKind === "room_rename" && pkt.title) {
+      const gConv = state.conversations["__GUARNICAO__"];
+      if (gConv) {
+        gConv.title = String(pkt.title).trim().slice(0, 32) || gConv.title;
+        persistState();
+        renderView();
+      }
+      return true;
+    }
     if (pkt.subKind === "chat_msg" && pkt.msg) {
       const m = pkt.msg;
       const myNumNow = getOrCreateUserNumber();
@@ -1357,6 +1366,7 @@
           '</div>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
+        '<div id="azRedeConvTabsStrip" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;">' + convChipsHtml + '</div>' +
         '<div id="azRedeRoomPhotoMenu" style="display:none;gap:6px;align-items:center;padding:4px 0;">' +
           '<button type="button" id="azRedeViewRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;">Ver foto da sala</button>' +
           '<button type="button" id="azRedeEditRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;background:#C5A869;color:#0D0D0D;">Alterar foto da sala</button>' +
@@ -1538,9 +1548,10 @@
               '<div style="font:900 11.5px system-ui,sans-serif;color:#E5DEC9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || ("USER " + fr.userNumber)) + '</div>' +
               '<div style="font:700 10px monospace;color:#8E8E93;">#' + escHtml(fr.userNumber) + '</div>' +
             '</div>' +
-            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
-              '<button type="button" data-rm-friend-dm="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:5px 9px;">Conversar</button>' +
-              '<button type="button" data-rm-friend-room="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'padding:5px 9px;">Convidar Sala</button>' +
+            '<div style="display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;">' +
+              '<button type="button" data-rm-friend-dm="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:5px 8px;">Conversar</button>' +
+              '<button type="button" data-rm-friend-room="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'padding:5px 8px;">Convidar</button>' +
+              '<button type="button" data-rm-unfriend="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'padding:5px 8px;border-color:#EF4444;color:#EF4444;">Excluir</button>' +
             '</div>' +
           '</div>';
         }).join("")
@@ -1855,6 +1866,7 @@
             '<div style="font:700 10px monospace;color:#D1D5DB;">Fun\u00E7\u00E3o: ' + escHtml(resolveRoleMeta(ct.role).label) + (ct.vtr ? ' • ' + escHtml(ct.vtr) : '') + '</div>' +
             '<button type="button" id="azRedeCardOpenDmBtn" style="' + btnCss + 'width:100%;background:#C5A869;color:#0D0D0D;">MENSAGEM DIRETA</button>' +
             '<button type="button" id="azRedeCardSeeMapBtn" style="' + btnCss + 'width:100%;">VER NO MAPA</button>' +
+            '<button type="button" data-rm-kick="' + escHtml(ct.uid + "|" + ct.qra) + '" style="' + btnCss + 'width:100%;border-color:#EF4444;color:#EF4444;">REMOVER DO GRUPO</button>' +
           '</div></div>')
       : '';
 
@@ -2631,6 +2643,14 @@
         if (conv) {
           conv.title = newTitle;
           persistState();
+          if (conv.id === "__GUARNICAO__") {
+            const tacObj = getTac();
+            const rc = normalizeRoomCodeRede(tacObj && tacObj.roomCode);
+            broadcastRedeWirePacket({ kind: "rede_pkt", subKind: "room_rename", title: newTitle, roomCode: rc, ts: Date.now() });
+            if (rc && global.AzTransport && typeof global.AzTransport.publishRoomMessage === "function") {
+              global.AzTransport.publishRoomMessage(rc, { kind: "room_rename", title: newTitle, roomCode: rc, ts: Date.now() });
+            }
+          }
           const Az = getAz(); if (Az && Az.showToast) Az.showToast("Sala renomeada: " + newTitle, 2000);
           renderView();
         }
@@ -2737,7 +2757,23 @@
     }
     host.querySelectorAll("[data-rm-approve]").forEach(function (b) { b.onclick = function () { decideJoinApproval(b.getAttribute("data-rm-approve"), true); }; });
     host.querySelectorAll("[data-rm-reject]").forEach(function (b) { b.onclick = function () { decideJoinApproval(b.getAttribute("data-rm-reject"), false); }; });
-    host.querySelectorAll("[data-rm-kick]").forEach(function (b) { b.onclick = function () { const p = String(b.getAttribute("data-rm-kick") || "").split("|"); removeGarrisonMember(p[0], p[1]); }; });
+    host.querySelectorAll("[data-rm-kick]").forEach(function (b) { b.onclick = function () { const p = String(b.getAttribute("data-rm-kick") || "").split("|"); removeGarrisonMember(p[0], p[1]); ui.memberCardTarget = null; renderView(); }; });
+    host.querySelectorAll("[data-rm-unfriend]").forEach(function (b) {
+      b.onclick = function () {
+        const num = String(b.getAttribute("data-rm-unfriend") || "");
+        if (!num) return;
+        const fr = (state.friends || []).find(function (f) { return String(f.userNumber) === num; });
+        state.friends = (state.friends || []).filter(function (f) { return String(f.userNumber) !== num; });
+        const dmId = "dm_" + ((fr && fr.uid) ? fr.uid : ("num_" + num));
+        if (state.conversations[dmId]) delete state.conversations[dmId];
+        if (state.conversations["dm_num_" + num]) delete state.conversations["dm_num_" + num];
+        if (ui.activeConvId === dmId || ui.activeConvId === ("dm_num_" + num)) ui.activeConvId = "__GUARNICAO__";
+        persistState();
+        const Az = getAz();
+        if (Az && Az.showToast) Az.showToast("Amigo excluído.", 2000);
+        renderView();
+      };
+    });
     const muralBtn = byId("azRedeMuralPostBtn");
     if (muralBtn) {
       muralBtn.onclick = function () {
@@ -2928,7 +2964,17 @@
   }
 
   function handleRoomMessage(pkt) {
-    if (!pkt || typeof pkt !== "object" || !pkt.msg) return false;
+    if (!pkt || typeof pkt !== "object") return false;
+    if (pkt.kind === "room_rename" && pkt.title) {
+      const gConv = state.conversations["__GUARNICAO__"];
+      if (gConv) {
+        gConv.title = String(pkt.title).trim().slice(0, 32) || gConv.title;
+        persistState();
+        renderView();
+      }
+      return true;
+    }
+    if (!pkt.msg) return false;
     const m = pkt.msg;
     const mid = String(m.id || m.msgId || "");
     const tac = getTac();
