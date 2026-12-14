@@ -35,6 +35,35 @@
     <script defer src="./vendor/lucide.min.js"></script>
     <!-- Fonts (Monospace tatica com fallback offline local) -->
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style id="azRedeViewLayoutStyle">
+        main#mainContainer:has(> section#view-rede.azimute-active-view) {
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            height: 100dvh !important;
+            overflow: hidden !important;
+        }
+        main#mainContainer > section#view-rede.azimute-active-view {
+            display: flex !important;
+            flex-direction: column !important;
+            height: 100dvh !important;
+            padding-top: max(6px, var(--az-safe-top, env(safe-area-inset-top, 0px))) !important;
+            padding-bottom: calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px) !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
+        #view-rede #azRedeMessagesScroller {
+            flex: 1 1 0% !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+        }
+        #view-rede #azRedeComposerFooter {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            gap: 6px !important;
+        }
+    </style>
     </head>
 <body class="bg-pmmg-black text-gray-200 font-mono min-h-screen pb-16 antialiased selection:bg-pmmg-khaki selection:text-pmmg-black mode-app az-auth-locked">
     <!-- TELA INICIAL DE AUTENTICACAO, CADASTRO E CARTAO DE SAUDE -->
@@ -2051,7 +2080,7 @@
 
         <!-- ================= VIEW EXCLUSIVA: CONFIGURAÇÕES (5 BLOCOS CONSOLIDADOS ONDA 2) ================= -->
         <section id="view-configuracoes" class="hidden space-y-4" data-lazy-view="1"></section>
-            <section id="view-rede" class="hidden" aria-label="REDE / MENSAGENS"></section>
+        <section id="view-rede" class="hidden" aria-label="REDE / MENSAGENS" style="display: flex; flex-direction: column; height: 100dvh; overflow: hidden;"></section>
 
     </main>
 
@@ -2219,9 +2248,9 @@
     <span>EFETIVO</span>
     <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
   </button>
-  <button type="button" class="az-hud-glass-btn" id="azWhatsappGroupOpenBtn" title="Grupo da Equipe (Chat, Fotos e PTT)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:var(--az-theme-accent, #C5A869) !important;">
+  <button type="button" class="az-hud-glass-btn" id="azWhatsappGroupOpenBtn" title="REDE / MENSAGENS" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:var(--az-theme-accent, #C5A869) !important;">
     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    <span id="azTopGroupBadge">GRUPO</span>
+    <span id="azTopGroupBadge">REDE</span>
   </button>
   <button type="button" class="az-hud-glass-btn" id="azSlimLayersBtn" title="Camadas (Toque: Satélite | Segure: Claro/Escuro)" aria-label="Camadas">
     <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
@@ -2522,7 +2551,8 @@
       <button type="button" class="az-pen-preset-btn" data-pen-preset="11" style="height:24px;padding:0 5px;">11</button>
       <button type="button" id="azPenBarUndoBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Desfazer último traço">DESF.</button>
       <button type="button" id="azPenBarRedoBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Refazer traço">REF.</button>
-      <button type="button" id="azPenBarClearBtn" class="az-atak-tool-btn is-danger" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Limpar traços da caneta">LIMP.</button>
+      <button type="button" id="azPenBarSelectiveEraserBtn" class="az-atak-tool-btn" style="height:24px !important;padding:0 6px !important;font-size:8px !important;border-color:#C5A869 !important;color:#C5A869 !important;display:inline-flex;align-items:center;gap:3px;" title="Borracha Seletiva"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0l5 5c.8.8.8 2 0 2.8L12 20"/></svg><span>BORRACHA</span></button>
+        <button type="button" id="azPenBarClearBtn" class="az-atak-tool-btn is-danger" style="height:24px !important;padding:0 6px !important;font-size:8px !important;" title="Limpar traços da caneta">LIMP.</button>
       <button type="button" id="azPenBarCloseBtn" class="az-atak-tool-btn is-active" style="height:26px !important;padding:0 9px !important;font-size:8.5px !important;font-weight:900 !important;">FINALIZAR</button>
     </div>
   </div>
@@ -3043,11 +3073,11 @@
   </div>
   <div style="font-size:9px;font-weight:800;color:#C5A869;text-transform:uppercase;">Função na Guarnição</div>
   <div class="az-team-chips" id="azMyCrewRoleChips">
-    <button type="button" class="az-qra-chip" data-crew-role="CMT">CMT</button>
-    <button type="button" class="az-qra-chip" data-crew-role="P1">P1</button>
-    <button type="button" class="az-qra-chip" data-crew-role="P2">P2</button>
-    <button type="button" class="az-qra-chip" data-crew-role="MOT">MOT</button>
-  </div>
+        <button type="button" class="az-qra-chip" data-crew-role="01 · CMT">01 · CMT</button>
+        <button type="button" class="az-qra-chip" data-crew-role="02 · P1">02 · P1</button>
+        <button type="button" class="az-qra-chip" data-crew-role="03 · MOT">03 · MOT</button>
+        <button type="button" class="az-qra-chip" data-crew-role="04 · P2">04 · P2</button>
+      </div>
   <div class="az-team-row">
     <input type="text" id="azMyCrewRoleInput" class="az-team-input" placeholder="Função customizada (ex: PILOTO, SOCORRISTA)" maxlength="20" autocomplete="off">
     <button type="button" class="az-atak-tool-btn is-active" id="azSaveCrewRoleBtn">APLICAR</button>

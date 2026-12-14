@@ -154,7 +154,9 @@
     profileModalOpen: false,
     activeInvite: null,
     pttRecording: false,
-    embeddedMap: null
+    plusMenuOpen: false,
+    activeMsgMenuId: null,
+    composerDraft: ""
   };
 
   function persistState() { try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state)); } catch (_) {} }
@@ -652,6 +654,24 @@
     });
   }
 
+  function getIndicativoColor(qra) {
+    const palette = ["#C5A869", "#4ADE80", "#38BDF8", "#F59E0B", "#A78BFA", "#FB7185", "#2DD4BF", "#FBBF24"];
+    const s = String(qra || "OP").trim().toUpperCase();
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return palette[Math.abs(h) % palette.length];
+  }
+
+  function renderBubbleAvatarHtml(msg, accentCol, tac) {
+    const mate = (!msg.mine && tac && tac.teammates && msg.uid) ? tac.teammates[msg.uid] : null;
+    const imgUrl = msg.emblemaDataUrl || (msg.mine ? myProfile.emblemaDataUrl : (mate && mate.emblemaDataUrl)) || "";
+    if (imgUrl && /^data:image\/|^https?:\/\//i.test(imgUrl)) {
+      return '<img src="' + escHtml(imgUrl) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid ' + accentCol + ';background:#161616;display:block;flex-shrink:0;" />';
+    }
+    const initials = escHtml(String(msg.qra || "OP").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "OP");
+    return '<div style="width:28px;height:28px;border-radius:50%;background:#161616;border:1.5px solid ' + accentCol + ';color:' + accentCol + ';display:flex;align-items:center;justify-content:center;font:900 10px system-ui,sans-serif;letter-spacing:.3px;flex-shrink:0;">' + initials + '</div>';
+  }
+
   function renderConversasSubView(inpCss, btnCss) {
     const convs = getFilteredConversationList();
     const activeConv = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
@@ -697,8 +717,20 @@
         '</div>')
       : '';
 
-    const threadHtml = msgs.length ? msgs.map(function (m) {
+    const tacRef = getTac();
+    const threadHtml = msgs.length ? msgs.map(function (m, idx) {
+      const prevM = idx > 0 ? msgs[idx - 1] : null;
+      const sameAuthor = Boolean(prevM && (
+        (prevM.uid && m.uid && prevM.uid === m.uid) ||
+        (prevM.qra && m.qra && prevM.qra === m.qra && Boolean(prevM.mine) === Boolean(m.mine))
+      ));
+      const senderCol = getIndicativoColor(m.qra);
       const isPinned = (activeConv.pinnedMsgIds || []).includes(m.id);
+      const menuOpen = ui.activeMsgMenuId === m.id;
+      const avatarSlotHtml = sameAuthor
+        ? '<div style="width:28px;flex-shrink:0;"></div>'
+        : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + m.qra + '|' + (m.funcRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>');
+
       const quoteHtml = m.replyTo
         ? ('<div style="padding:3px 6px;margin-bottom:4px;border-left:2px solid #C5A869;background:#0D0D0D;border-radius:4px;font-size:9.5px;color:#D1D5DB;"><strong>' + escHtml(m.replyTo.qra) + ':</strong> ' + escHtml(m.replyTo.excerpt) + '</div>')
         : '';
@@ -713,16 +745,15 @@
         : '';
       const pinCardHtml = m.pinAttachment
         ? ('<button type="button" data-rm-jump-pin="' + escHtml(m.pinAttachment.lat + '|' + m.pinAttachment.lng + '|' + m.pinAttachment.kind + '|' + m.pinAttachment.label) + '" style="margin-top:5px;width:100%;padding:6px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:flex;align-items:center;justify-content:space-between;font:800 10px monospace;cursor:pointer;">' +
-            '<span>' + escHtml(m.pinAttachment.kind) + ': ' + escHtml(m.pinAttachment.label) + '</span>' +
-            '<span>' + Number(m.pinAttachment.lat).toFixed(4) + ', ' + Number(m.pinAttachment.lng).toFixed(4) + ' &rarr;</span>' +
+            '<span>' + escHtml(m.pinAttachment.kind === "PONTO_FUTURO" ? "PONTO FUTURO" : "PIN MAPA") + ': ' + escHtml(m.pinAttachment.label) + '</span><span>VER MAPA</span>' +
           '</button>')
         : '';
       const ttlBadge = m.ttlMode && m.ttlMode !== "none"
-        ? (' <span style="font:800 8.5px monospace;color:#C5A869;">[TTL ' + escHtml(m.ttlMode.toUpperCase()) + ']</span>')
+        ? (' <span style="font:800 8px monospace;color:#C5A869;">[TTL ' + escHtml(m.ttlMode.toUpperCase()) + ']</span>')
         : '';
       const prioBadge = m.priorityAlert
-        ? (' <span style="padding:1px 4px;border-radius:3px;background:#EF4444;color:#FFFFFF;font:900 8.5px monospace;">' + escHtml(m.priorityAlert) + '</span>')
-        : (m.silentSend ? ' <span style="font:800 8.5px monospace;color:#9CA3AF;">[SILENCIOSO]</span>' : '');
+        ? (' <span style="padding:1px 4px;border-radius:3px;background:#EF4444;color:#FFFFFF;font:900 8px monospace;">' + escHtml(m.priorityAlert) + '</span>')
+        : (m.silentSend ? ' <span style="font:800 8px monospace;color:#9CA3AF;">[SILENCIOSO]</span>' : '');
       const readDetailOpen = ui.readDetailMsgId === m.id;
       const readInfoHtml = (readDetailOpen && Array.isArray(m.readBy) && m.readBy.length)
         ? ('<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:#0D0D0D;border:1px solid #C5A869;font:700 9px monospace;color:#C5A869;">Lido por: ' +
@@ -730,34 +761,54 @@
           '</div>')
         : '';
 
-      return '<article data-rm-msgid="' + escHtml(m.id) + '" style="align-self:' + (m.mine ? 'flex-end' : 'flex-start') + ';width:min(92%, 440px);padding:7px 9px;border-radius:9px;background:#161616;border:1px solid ' + (m.mine ? '#C5A869' : '#282828') + ';">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;">' +
-          '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + m.qra + '|' + (m.funcRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:5px;color:#C5A869;font:900 10.5px system-ui,sans-serif;cursor:pointer;">' +
-            renderRoleGeometrySvg(m.funcRole, m.mine ? "#C5A869" : "#4ADE80", 14) +
-            '<span>' + escHtml(m.qra) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
-          '</button>' +
-          '<div style="display:inline-flex;align-items:center;gap:4px;">' +
-            renderTransportBadgeHtml(m.transport) +
-            prioBadge + ttlBadge +
-          '</div>' +
-        '</div>' +
-        quoteHtml +
-        '<div style="font-size:12px;line-height:1.38;color:#F5F5F5;word-break:break-word;">' + escHtml(m.text) + '</div>' +
-        pollHtml + pinCardHtml + readInfoHtml +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px;gap:6px;">' +
-          '<div style="display:flex;gap:6px;">' +
-            '<button type="button" data-rm-reply="' + escHtml(m.id) + '" style="background:none;border:none;color:#9CA3AF;font:800 9px monospace;padding:0;cursor:pointer;">CITAR</button>' +
-            '<button type="button" data-rm-pinmsg="' + escHtml(m.id) + '" style="background:none;border:none;color:' + (isPinned ? '#C5A869' : '#9CA3AF') + ';font:800 9px monospace;padding:0;cursor:pointer;">' + (isPinned ? 'DESAFIXAR' : 'FIXAR') + '</button>' +
-            '<button type="button" data-rm-savemsg="' + escHtml(m.id) + '" style="background:none;border:none;color:#9CA3AF;font:800 9px monospace;padding:0;cursor:pointer;">SALVAR</button>' +
-          '</div>' +
-          '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:#9CA3AF;font:700 9.5px monospace;cursor:pointer;">' +
-            '<span>' + formatTimeShort(m.ts) + '</span>' +
-            (m.mine ? renderReceiptTicksSvg(m.status) : '') +
-          '</button>' +
-        '</div>' +
-      '</article>';
-    }).join("") : '<div style="margin:auto;padding:14px;text-align:center;color:#9CA3AF;font-size:11.5px;background:#161616;border:1px solid #262626;border-radius:8px;">Fio limpo neste canal/topico • Teclado nativo com corretor pronto abaixo.</div>';
+      const compactMenuHtml = menuOpen
+        ? ('<div id="azRedeMsgActionMenu" style="position:absolute;top:24px;' + (m.mine ? 'right:6px;' : 'left:6px;') + 'z-index:25;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;padding:3px;display:flex;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,0.8);">' +
+            '<button type="button" data-rm-reply="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">CITAR</button>' +
+            '<button type="button" data-rm-pinmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:' + (isPinned ? '#C5A869' : '#F5F5F5') + ';font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">' + (isPinned ? 'DESAFIXAR' : 'FIXAR') + '</button>' +
+            '<button type="button" data-rm-savemsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">SALVAR</button>' +
+          '</div>')
+        : '';
 
+      const bubbleBg = m.mine ? "#1B1810" : "#161616";
+      const bubbleBorder = m.mine ? "#C5A869" : "#282828";
+      const bubbleRadius = m.mine
+        ? (sameAuthor ? "10px" : "10px 10px 2px 10px")
+        : (sameAuthor ? "10px" : "10px 10px 10px 2px");
+
+      return '<div style="display:flex;flex-direction:' + (m.mine ? 'row-reverse' : 'row') + ';align-items:flex-end;gap:6px;width:100%;margin-top:' + (sameAuthor ? '1px' : '5px') + ';">' +
+        avatarSlotHtml +
+        '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(78%, 400px);min-width:116px;padding:6px 9px 5px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
+          (!sameAuthor ? (
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
+              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + m.qra + '|' + (m.funcRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:900 10.5px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
+                renderRoleGeometrySvg(m.funcRole, senderCol, 12) +
+                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.qra) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
+              '</button>' +
+              '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
+                prioBadge + ttlBadge +
+                '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
+              '</div>' +
+            '</div>'
+          ) : (
+            '<div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:2px;">' +
+              prioBadge + ttlBadge +
+              '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
+            '</div>'
+          )) +
+          compactMenuHtml +
+          quoteHtml +
+          '<div style="font-size:12px;line-height:1.38;color:#F5F5F5;word-break:break-word;">' + escHtml(m.text) + '</div>' +
+          pollHtml + pinCardHtml + readInfoHtml +
+          '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:3px;gap:4px;">' +
+            renderTransportBadgeHtml(m.transport) +
+            '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:3px;color:#9CA3AF;font:700 9px monospace;cursor:pointer;">' +
+              '<span>' + formatTimeShort(m.ts) + '</span>' +
+              (m.mine ? renderReceiptTicksSvg(m.status) : '') +
+            '</button>' +
+          '</div>' +
+        '</article>' +
+      '</div>';
+    }).join("") : '<div style="margin:auto;padding:14px;text-align:center;color:#9CA3AF;font-size:11.5px;background:#161616;border:1px solid #262626;border-radius:8px;">Fio limpo neste canal/topico • Teclado nativo com corretor pronto abaixo.</div>';
     const replyBarHtml = ui.replyDraft
       ? ('<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#0D0D0D;border-left:3px solid #C5A869;border-radius:5px;font-size:10px;">' +
           '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">Respondendo a ' + escHtml(ui.replyDraft.qra) + ':</strong> ' + escHtml(ui.replyDraft.excerpt) + '</span>' +
@@ -769,7 +820,29 @@
       ? "max-height:0;opacity:0;overflow:hidden;padding:0;margin:0;transition:all .16s ease;"
       : "max-height:160px;opacity:1;overflow:hidden;padding:5px 8px;transition:all .16s ease;";
 
-    return '<div id="azRedeConvTopCollapse" style="background:#0D0D0D;border-bottom:1px solid #222;' + collapseStyle + '">' +
+    const plusMenuHtml = ui.plusMenuOpen
+      ? ('<div id="azRedePlusActionsTray" style="flex-shrink:0;background:#161616;border-top:1px solid #2A2A2A;padding:7px 8px;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            '<button type="button" id="azRedeQuickPollBtn" style="' + btnCss + 'white-space:nowrap;text-align:center;">ENQUETE RAPIDA</button>' +
+            '<button type="button" id="azRedeSendPinBtn" style="' + btnCss + 'white-space:nowrap;text-align:center;">PIN / P. FUTURO</button>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+            '<select id="azRedeSendModeSel" style="' + inpCss + 'width:100%;padding:4px 6px;font-size:10.5px;">' +
+              '<option value="normal"' + (ui.sendMode === 'normal' ? ' selected' : '') + '>Envio Normal</option>' +
+              '<option value="silent"' + (ui.sendMode === 'silent' ? ' selected' : '') + '>Envio Silencioso</option>' +
+              '<option value="reagrupar"' + (ui.sendMode === 'reagrupar' ? ' selected' : '') + '>Alerta Reagrupar</option>' +
+            '</select>' +
+            '<select id="azRedeTtlSel" style="' + inpCss + 'width:100%;padding:4px 6px;font-size:10.5px;">' +
+              '<option value="none"' + (ui.ttlMode === 'none' ? ' selected' : '') + '>Sem autodestruicao</option>' +
+              '<option value="1h"' + (ui.ttlMode === '1h' ? ' selected' : '') + '>Autodestruir: 1h</option>' +
+              '<option value="6h"' + (ui.ttlMode === '6h' ? ' selected' : '') + '>Autodestruir: 6h</option>' +
+              '<option value="turno"' + (ui.ttlMode === 'turno' ? ' selected' : '') + '>Fim do turno</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>')
+      : '';
+
+    return '<div id="azRedeConvTopCollapse" style="flex-shrink:0;background:#0D0D0D;border-bottom:1px solid #222;' + collapseStyle + '">' +
         '<div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;">' + convChipsHtml + '</div>' +
         topicStripHtml +
         pinnedBarHtml +
@@ -777,28 +850,16 @@
       '<div id="azRedeMessagesScroller" style="flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:7px;background:#0D0D0D;">' +
         threadHtml +
       '</div>' +
-      '<div style="background:#161616;border-top:1px solid #C5A869;padding:6px 8px;display:flex;flex-direction:column;gap:5px;">' +
-        replyBarHtml +
-        '<div style="display:flex;gap:4px;overflow-x:auto;align-items:center;">' +
-          '<select id="azRedeSendModeSel" style="' + inpCss + 'padding:3px 6px;font-size:10px;">' +
-            '<option value="normal"' + (ui.sendMode === 'normal' ? ' selected' : '') + '>Envio Normal</option>' +
-            '<option value="silent"' + (ui.sendMode === 'silent' ? ' selected' : '') + '>Envio Silencioso</option>' +
-            '<option value="reagrupar"' + (ui.sendMode === 'reagrupar' ? ' selected' : '') + '>Alerta Reagrupar</option>' +
-          '</select>' +
-          '<select id="azRedeTtlSel" style="' + inpCss + 'padding:3px 6px;font-size:10px;">' +
-            '<option value="none"' + (ui.ttlMode === 'none' ? ' selected' : '') + '>Sem autodestruicao</option>' +
-            '<option value="1h"' + (ui.ttlMode === '1h' ? ' selected' : '') + '>Autodestruir: 1h</option>' +
-            '<option value="6h"' + (ui.ttlMode === '6h' ? ' selected' : '') + '>Autodestruir: 6h</option>' +
-            '<option value="turno"' + (ui.ttlMode === 'turno' ? ' selected' : '') + '>Fim do turno</option>' +
-          '</select>' +
-          '<button type="button" id="azRedeQuickPollBtn" style="' + btnCss + 'padding:4px 7px;font-size:9.5px;">ENQUETE 1-TOQUE</button>' +
-          '<button type="button" id="azRedeSendPinBtn" style="' + btnCss + 'padding:4px 7px;font-size:9.5px;">PIN / P. FUTURO</button>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;align-items:flex-end;">' +
-          '<textarea id="azRedeComposerInput" rows="1" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" data-native-kb="1" data-no-tkb="1" placeholder="Mensagem na Rede Fechada..." style="' + inpCss + 'flex:1;min-height:38px;max-height:88px;resize:none;font-size:12.5px;line-height:1.35;"></textarea>' +
-          '<button type="button" id="azRedeSendMsgBtn" style="' + btnCss + 'height:38px;padding:0 13px;background:#C5A869;color:#0D0D0D;">ENVIAR</button>' +
-        '</div>' +
-      '</div>';
+      (replyBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#121212;border-top:1px solid #222;">' + replyBarHtml + '</div>') : '') +
+      plusMenuHtml +
+      '<div id="azRedePttDockRow" style="flex-shrink:0;display:flex;justify-content:flex-end;align-items:center;padding:4px 10px 5px;background:#0D0D0D;border-top:1px solid #1C1C1C;">' +
+        renderQuickPttButtonHtml() +
+      '</div>' +
+      '<footer id="azRedeComposerFooter" style="flex-shrink:0;background:#161616;border-top:1px solid #C5A869;padding:6px 8px;display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap;">' +
+        '<button type="button" id="azRedePlusMenuBtn" aria-label="Mais opcoes" title="Opcoes taticas" style="' + btnCss + 'flex-shrink:0;width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;' + (ui.plusMenuOpen ? 'background:#C5A869;color:#0D0D0D;' : '') + '">+</button>' +
+        '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" data-native-kb="1" data-no-tkb="1" placeholder="Mensagem na Rede Fechada..." style="' + inpCss + 'flex:1;min-width:0;height:38px;box-sizing:border-box;font-size:12.5px;" />' +
+        '<button type="button" id="azRedeSendMsgBtn" style="' + btnCss + 'flex-shrink:0;height:38px;padding:0 13px;white-space:nowrap;background:#C5A869;color:#0D0D0D;">ENVIAR</button>' +
+      '</footer>';
   }
   function renderMuralAndAccessSubView(inpCss, btnCss) {
     const tac = getTac();
@@ -809,7 +870,7 @@
       return '<option value="' + r.id + '"' + sel + '>' + escHtml(r.label) + '</option>';
     }).join("");
 
-    return '<div style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
+    return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:9px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
           '<span style="font:900 10.5px monospace;color:#C5A869;">PERFIL UNICO DO OPERADOR (MENSAGENS + MAPA)</span>' +
@@ -881,85 +942,24 @@
     '</div>';
   }
 
-  function renderMapaIntegradoSubView(btnCss) {
-    const tac = getTac();
-    const mates = (tac && tac.teammates) ? Object.values(tac.teammates).filter(function (m) { return m && Number.isFinite(m.lat) && Number.isFinite(m.lng); }) : [];
-    const pins = (tac && Array.isArray(tac.pins)) ? tac.pins.slice(-8) : [];
-    const pfs = (tac && tac.pontosFuturos) ? Object.values(tac.pontosFuturos).filter(function (p) { return p && p.active; }) : [];
-
-    return '<div style="flex:1;display:flex;flex-direction:column;min-height:0;background:#0D0D0D;padding:8px;gap:7px;">' +
-      '<div id="azRedeEmbeddedMapCanvas" style="flex:1;min-height:240px;border-radius:9px;border:1.5px solid #C5A869;background:#161616;position:relative;overflow:hidden;"></div>' +
-      '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:7px;max-height:132px;overflow-y:auto;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">' +
-          '<span style="font:900 10px monospace;color:#C5A869;">GUARNICAO, ENLACES E MARCADORES ATIVOS</span>' +
-          '<button type="button" id="azRedeExpandMainMapBtn" style="' + btnCss + 'padding:3px 8px;">ABRIR TELA MAPAS</button>' +
-        '</div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
-          '<span style="padding:3px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #C5A869;font:800 9.5px monospace;color:#C5A869;display:inline-flex;align-items:center;gap:4px;">' +
-            renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 13) + escHtml(myProfile.indicativo) + ' (VOCE)' +
-          '</span>' +
-          mates.map(function (m) {
-            return '<button type="button" data-rm-fly="' + m.lat + '|' + m.lng + '" style="padding:3px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #2A2A2A;color:#F5F5F5;font:800 9.5px monospace;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">' +
-              renderRoleGeometrySvg(m.funcRole || m.crewRole, "#4ADE80", 13) + escHtml(m.qra || "INTEGRANTE") + '</button>';
-          }).join("") +
-          pfs.map(function (pf) {
-            return '<button type="button" data-rm-fly="' + pf.lat + '|' + pf.lng + '" style="padding:3px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font:800 9.5px monospace;cursor:pointer;">P. FUTURO • ' + escHtml(pf.qra || '') + '</button>';
-          }).join("") +
-          pins.map(function (p) {
-            return '<button type="button" data-rm-fly="' + p.lat + '|' + p.lng + '" style="padding:3px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #333;color:#D1D5DB;font:800 9.5px monospace;cursor:pointer;">PIN • ' + escHtml(p.label || 'MARCADOR') + '</button>';
-          }).join("") +
-        '</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function mountEmbeddedMapLibre() {
-    if (typeof document === "undefined") return;
-    const slot = document.getElementById("azRedeEmbeddedMapCanvas");
-    if (!slot) return;
-    const tac = getTac();
+  function focusLatLngOnMainMap(lat, lng, zoom) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (typeof global.showView === "function") global.showView("gps");
     const Az = getAz();
-    const centerLat = (tac && tac.myPos && Number.isFinite(tac.myPos.lat)) ? tac.myPos.lat : -19.9191;
-    const centerLng = (tac && tac.myPos && Number.isFinite(tac.myPos.lng)) ? tac.myPos.lng : -43.9386;
-
-    if (global.maplibregl && typeof global.maplibregl.Map === "function") {
-      try {
-        if (ui.embeddedMap && typeof ui.embeddedMap.remove === "function") {
-          try {
-            if (tac && Array.isArray(tac.maps)) tac.maps = tac.maps.filter(function (m) { return m !== ui.embeddedMap; });
-            ui.embeddedMap.remove();
-          } catch (_) {}
-          ui.embeddedMap = null;
-        }
-        const mainMap = Az && typeof Az.getActiveMap === "function" ? Az.getActiveMap() : global.azGeoMap;
-        const sharedStyle = (mainMap && typeof mainMap.getStyle === "function" && mainMap.getStyle()) || {
-          version: 8,
-          sources: { osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256 } },
-          layers: [{ id: "osm-base", type: "raster", source: "osm" }]
-        };
-        ui.embeddedMap = new global.maplibregl.Map({ container: slot, style: sharedStyle, center: [centerLng, centerLat], zoom: 15, attributionControl: false });
-        ui.embeddedMap.on("load", function () {
-          if (tac && Array.isArray(tac.maps) && !tac.maps.includes(ui.embeddedMap)) {
-            tac.maps.push(ui.embeddedMap);
-            if (tac.teammates) {
-              Object.values(tac.teammates).forEach(function (m) {
-                if (m && Az && typeof Az.renderMateOnMap === "function") Az.renderMateOnMap(m, ui.embeddedMap);
-              });
-            }
-          }
-        });
-        return;
-      } catch (_) {}
-    }
-    slot.innerHTML = '<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#C5A869;font:800 11px monospace;gap:6px;">' +
-      renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 26) +
-      '<span>MAPA INTEGRADO • QTH ' + centerLat.toFixed(5) + ', ' + centerLng.toFixed(5) + '</span></div>';
+    const mp = (Az && typeof Az.getActiveMap === "function" ? Az.getActiveMap() : null) || global.azGeoMap;
+    if (mp && typeof mp.flyTo === "function") mp.flyTo({ center: [lng, lat], zoom: zoom || 16.5 });
   }
 
+  function renderQuickPttButtonHtml() {
+    const rec = Boolean(ui.pttRecording);
+    return '<button type="button" id="azRedeFloatPttBtn" title="PTT Rapido" style="flex-shrink:0;padding:7px 12px;border-radius:999px;border:1.5px solid #0D0D0D;background:' + (rec ? '#EF4444' : '#C5A869') + ';color:' + (rec ? '#FFFFFF' : '#0D0D0D') + ';font:900 10px system-ui,sans-serif;letter-spacing:.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;touch-action:none;">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>' +
+      '<span>PTT R\u00C1PIDO</span></button>';
+  }
   function renderPacotesTerrenoSubView(inpCss, btnCss) {
     const pkgs = (global.AzDeslocamento && typeof global.AzDeslocamento.listTerrainPackages === "function")
       ? global.AzDeslocamento.listTerrainPackages() : [];
-    return '<div style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
+    return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:9px;">' +
         '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">PACOTES DE TERRENO DO SETOR (CACHE OFFLINE + COMPARTILHAMENTO)</div>' +
         '<div style="display:flex;gap:5px;">' +
@@ -1010,9 +1010,17 @@
     const tac = getTac();
     const roomName = (tac && tac.roomCode) ? ("SALA " + tac.roomCode) : "SALA FECHADA";
 
+    if (ui.subView === "mapa") ui.subView = "conversas";
+    if (host.classList.contains("azimute-active-view")) {
+      host.style.setProperty("display", "flex", "important");
+    }
+    host.style.flexDirection = "column";
+    host.style.height = "100dvh";
+    host.style.overflow = "hidden";
+
     const subTabBtn = function (id, lbl) {
       const on = ui.subView === id;
-      return '<button type="button" data-rm-subview="' + id + '" style="flex:1;padding:6px 4px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:' + (on ? '#161616' : '#0D0D0D') + ';color:' + (on ? '#C5A869' : '#9CA3AF') + ';font:900 9.5px system-ui,sans-serif;letter-spacing:.3px;cursor:pointer;">' + lbl + '</button>';
+      return '<button type="button" data-rm-subview="' + id + '" style="flex:1;padding:6px 4px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:' + (on ? '#161616' : '#0D0D0D') + ';color:' + (on ? '#C5A869' : '#9CA3AF') + ';font:900 9.5px system-ui,sans-serif;letter-spacing:.3px;white-space:nowrap;cursor:pointer;">' + lbl + '</button>';
     };
     const fltChip = function (id, lbl) {
       const on = ui.quickFilter === id;
@@ -1025,7 +1033,6 @@
 
     let bodyHtml = "";
     if (ui.subView === "mural") bodyHtml = renderMuralAndAccessSubView(inpCss, btnCss);
-    else if (ui.subView === "mapa") bodyHtml = renderMapaIntegradoSubView(btnCss);
     else if (ui.subView === "pacotes") bodyHtml = renderPacotesTerrenoSubView(inpCss, btnCss);
     else bodyHtml = renderConversasSubView(inpCss, btnCss);
 
@@ -1044,8 +1051,8 @@
       : '';
 
     host.innerHTML =
-      '<div style="position:relative;height:calc(100dvh - var(--az-bnav-h, 58px) - 6px);min-height:420px;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;border:1px solid #222;border-radius:10px;overflow:hidden;">' +
-        '<header id="azRedeTopHeader" style="padding:7px 10px;background:#161616;border-bottom:1px solid #C5A869;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
+      '<div id="azRedeShell" style="position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;border:1px solid #222;border-radius:10px;overflow:hidden;">' +
+        '<header id="azRedeTopHeader" style="flex-shrink:0;padding:7px 10px;background:#161616;border-bottom:1px solid #C5A869;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
           '<div style="display:flex;align-items:center;gap:7px;min-width:0;">' +
             renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 18) +
             '<div style="min-width:0;">' +
@@ -1055,11 +1062,10 @@
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;">' + renderTransportBadgeHtml() + '</div>' +
         '</header>' +
-        '<div id="azRedeSecondaryBars" style="background:#0D0D0D;' + barCollapseCss + '">' +
+        '<div id="azRedeSecondaryBars" style="flex-shrink:0;background:#0D0D0D;' + barCollapseCss + '">' +
           '<div style="display:flex;border-bottom:1px solid #222;">' +
             subTabBtn("conversas", "CONVERSAS") +
             subTabBtn("mural", "MURAL / INFORME") +
-            subTabBtn("mapa", "MAPA INTEGRADO") +
             subTabBtn("pacotes", "PACOTES DE TERRENO") +
           '</div>' +
           (ui.subView === "conversas" ? (
@@ -1069,14 +1075,13 @@
           ) : '') +
         '</div>' +
         bodyHtml +
-        '<button type="button" id="azRedeFloatPttBtn" title="PTT Rapido" style="position:absolute;right:12px;bottom:' + (ui.subView === 'conversas' ? '92px' : '16px') + ';z-index:30;padding:9px 12px;border-radius:999px;border:1.5px solid #0D0D0D;background:#C5A869;color:#0D0D0D;font:900 10px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 6px 18px rgba(0,0,0,0.75);display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;">' +
-          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>' +
-          '<span>PTT RÁPIDO</span></button>' +
+        (ui.subView !== "conversas"
+          ? ('<div id="azRedePttDockRow" style="flex-shrink:0;display:flex;justify-content:flex-end;align-items:center;padding:5px 10px;background:#0D0D0D;border-top:1px solid #1C1C1C;">' + renderQuickPttButtonHtml() + '</div>')
+          : '') +
         memberModalHtml +
       '</div>';
 
     bindRedeDomEvents(host);
-    if (ui.subView === "mapa") mountEmbeddedMapLibre();
   }
 
   function bindRedeDomEvents(host) {
@@ -1114,13 +1119,50 @@
     host.querySelectorAll("[data-rm-conv]").forEach(function (b) { b.onclick = function () { ui.activeConvId = b.getAttribute("data-rm-conv") || "__GUARNICAO__"; markConversationMessagesRead(ui.activeConvId); renderView(); }; });
     host.querySelectorAll("[data-rm-topic]").forEach(function (b) { b.onclick = function () { ui.activeTopic = b.getAttribute("data-rm-topic") || "geral"; renderView(); }; });
     host.querySelectorAll("[data-rm-unpin]").forEach(function (b) { b.onclick = function () { togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-unpin")); }; });
-    host.querySelectorAll("[data-rm-pinmsg]").forEach(function (b) { b.onclick = function () { togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-pinmsg")); }; });
-    host.querySelectorAll("[data-rm-savemsg]").forEach(function (b) { b.onclick = function () { saveMessageToVault(b.getAttribute("data-rm-savemsg"), ui.activeConvId); }; });
+    host.querySelectorAll("[data-rm-msgmenu-btn]").forEach(function (b) {
+      b.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        const mid = b.getAttribute("data-rm-msgmenu-btn");
+        ui.activeMsgMenuId = ui.activeMsgMenuId === mid ? null : mid;
+        renderView();
+      };
+    });
+    host.querySelectorAll("article[data-rm-msgid]").forEach(function (art) {
+      let pressTimer = null;
+      const mid = art.getAttribute("data-rm-msgid");
+      const clearTimer = function () { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+      art.onpointerdown = function (ev) {
+        if (ev && ev.target && ev.target.closest && ev.target.closest("button")) return;
+        clearTimer();
+        pressTimer = setTimeout(function () { ui.activeMsgMenuId = mid; renderView(); }, 420);
+      };
+      art.onpointerup = clearTimer;
+      art.onpointercancel = clearTimer;
+      art.onpointermove = clearTimer;
+      art.oncontextmenu = function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        clearTimer();
+        ui.activeMsgMenuId = mid;
+        renderView();
+      };
+    });
+    if (ui.activeMsgMenuId) {
+      host.onclick = function (ev) {
+        if (ev && ev.target && ev.target.closest && (ev.target.closest("#azRedeMsgActionMenu") || ev.target.closest("[data-rm-msgmenu-btn]"))) return;
+        ui.activeMsgMenuId = null;
+        renderView();
+      };
+    } else {
+      host.onclick = null;
+    }
+    host.querySelectorAll("[data-rm-pinmsg]").forEach(function (b) { b.onclick = function () { ui.activeMsgMenuId = null; togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-pinmsg")); }; });
+    host.querySelectorAll("[data-rm-savemsg]").forEach(function (b) { b.onclick = function () { ui.activeMsgMenuId = null; saveMessageToVault(b.getAttribute("data-rm-savemsg"), ui.activeConvId); }; });
     host.querySelectorAll("[data-rm-reply]").forEach(function (b) {
       b.onclick = function () {
         const mid = b.getAttribute("data-rm-reply");
         const conv = state.conversations[ui.activeConvId];
         const m = conv && (conv.messages || []).find(function (x) { return x.id === mid; });
+        ui.activeMsgMenuId = null;
         if (m) { ui.replyDraft = { msgId: m.id, qra: m.qra, excerpt: String(m.text || "").slice(0, 72) }; renderView(); const inp = byId("azRedeComposerInput"); if (inp) inp.focus(); }
       };
     });
@@ -1134,8 +1176,7 @@
         const lat = Number(p[0]), lng = Number(p[1]), kind = p[2], lbl = p[3] || "DESTINO";
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         if (kind === "PONTO_FUTURO" && global.AzTacPontoFuturo && typeof global.AzTacPontoFuturo.launch === "function") global.AzTacPontoFuturo.launch(lat, lng);
-        ui.subView = "mapa"; renderView();
-        if (ui.embeddedMap && typeof ui.embeddedMap.flyTo === "function") ui.embeddedMap.flyTo({ center: [lng, lat], zoom: 16.5 });
+        focusLatLngOnMainMap(lat, lng, 16.5);
         const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast("Mapa focado em " + lbl);
       };
     });
@@ -1163,19 +1204,58 @@
     if (seeMapBtn && ui.memberCardTarget) {
       seeMapBtn.onclick = function () {
         const uid = ui.memberCardTarget.uid;
-        ui.memberCardTarget = null; ui.subView = "mapa"; renderView();
+        ui.memberCardTarget = null; renderView();
         const tac = getTac(); const m = tac && tac.teammates && tac.teammates[uid];
-        if (m && Number.isFinite(m.lat) && ui.embeddedMap && typeof ui.embeddedMap.flyTo === "function") ui.embeddedMap.flyTo({ center: [m.lng, m.lat], zoom: 16.5 });
+        if (m && Number.isFinite(m.lat) && Number.isFinite(m.lng)) focusLatLngOnMainMap(m.lat, m.lng, 16.5);
+        else if (typeof global.showView === "function") global.showView("gps");
       };
     }
 
+    const plusBtn = byId("azRedePlusMenuBtn");
+    if (plusBtn) {
+      plusBtn.onclick = function () {
+        ui.composerDraft = byId("azRedeComposerInput")?.value || "";
+        ui.plusMenuOpen = !ui.plusMenuOpen;
+        renderView();
+      };
+    }
     const sendModeSel = byId("azRedeSendModeSel"); if (sendModeSel) sendModeSel.onchange = function () { ui.sendMode = sendModeSel.value; };
     const ttlSel = byId("azRedeTtlSel"); if (ttlSel) ttlSel.onchange = function () { ui.ttlMode = ttlSel.value; };
-    const pollBtn = byId("azRedeQuickPollBtn"); if (pollBtn) pollBtn.onclick = function () { createQuickPoll((byId("azRedeComposerInput")?.value || "").trim() || "Situacao imediata no setor?"); };
-    const pinBtn = byId("azRedeSendPinBtn"); if (pinBtn) pinBtn.onclick = function () { sendPinOrPontoFuturoMessage({ pinKind: "PONTO_FUTURO" }); };
+    const pollBtn = byId("azRedeQuickPollBtn");
+    if (pollBtn) {
+      pollBtn.onclick = function () {
+        const q = (byId("azRedeComposerInput")?.value || "").trim() || "Situacao imediata no setor?";
+        ui.plusMenuOpen = false;
+        ui.composerDraft = "";
+        createQuickPoll(q);
+      };
+    }
+    const pinBtn = byId("azRedeSendPinBtn");
+    if (pinBtn) {
+      pinBtn.onclick = function () {
+        ui.plusMenuOpen = false;
+        sendPinOrPontoFuturoMessage({ pinKind: "PONTO_FUTURO" });
+      };
+    }
     const sendBtn = byId("azRedeSendMsgBtn"), compInp = byId("azRedeComposerInput");
+    if (compInp) {
+      compInp.oninput = function () { ui.composerDraft = compInp.value; };
+      compInp.onkeydown = function (ev) {
+        if (ev.key === "Enter" && !ev.shiftKey) {
+          ev.preventDefault();
+          if (sendBtn) sendBtn.click();
+        }
+      };
+    }
     if (sendBtn && compInp) {
-      sendBtn.onclick = function () { const v = compInp.value.trim(); if (!v) return; compInp.value = ""; sendMessage({ text: v }); };
+      sendBtn.onclick = function () {
+        const v = compInp.value.trim();
+        if (!v) return;
+        compInp.value = "";
+        ui.composerDraft = "";
+        ui.plusMenuOpen = false;
+        sendMessage({ text: v });
+      };
     }
 
     const saveProfBtn = byId("azRedeProfSaveBtn");
@@ -1217,14 +1297,12 @@
         state.mural.push(post); persistState(); broadcastRedeWirePacket({ kind: "rede_pkt", subKind: "mural_post", post: post }); renderView();
       };
     }
-    const expMapBtn = byId("azRedeExpandMainMapBtn"); if (expMapBtn) expMapBtn.onclick = function () { if (typeof global.showView === "function") global.showView("gps"); };
-    host.querySelectorAll("[data-rm-fly]").forEach(function (b) { b.onclick = function () { const p = String(b.getAttribute("data-rm-fly") || "").split("|"); if (ui.embeddedMap && typeof ui.embeddedMap.flyTo === "function") ui.embeddedMap.flyTo({ center: [Number(p[1]), Number(p[0])], zoom: 16.5 }); }; });
     const createPkgBtn = byId("azRedeCreatePkgBtn");
     if (createPkgBtn && global.AzDeslocamento && typeof global.AzDeslocamento.buildTerrainPackageForSector === "function") {
       createPkgBtn.onclick = function () { const nm = (byId("azRedePkgNameInp")?.value || "").trim(); global.AzDeslocamento.buildTerrainPackageForSector({ name: nm || undefined }).then(function () { renderView(); }); };
     }
     host.querySelectorAll("[data-rm-pkg-map]").forEach(function (b) {
-      b.onclick = function () { const p = String(b.getAttribute("data-rm-pkg-map") || "").split("|"); ui.subView = "mapa"; renderView(); if (ui.embeddedMap && typeof ui.embeddedMap.flyTo === "function") ui.embeddedMap.flyTo({ center: [Number(p[1]), Number(p[0])], zoom: 15.5 }); };
+      b.onclick = function () { const p = String(b.getAttribute("data-rm-pkg-map") || "").split("|"); focusLatLngOnMainMap(Number(p[0]), Number(p[1]), 15.5); };
     });
     host.querySelectorAll("[data-rm-pkg-send]").forEach(function (b) {
       b.onclick = function () {
@@ -1256,8 +1334,18 @@
   global.AzRedeMensagens = {
     TOPICS: TOPICS,
     FUNCTION_ROLES: FUNCTION_ROLES,
-    onShowView: function () { markConversationMessagesRead(ui.activeConvId); renderView(); },
-    open: function (subView) { if (subView) ui.subView = subView; if (typeof global.showView === "function") global.showView("rede"); else renderView(); },
+    onShowView: function () {
+      const host = typeof document !== "undefined" ? document.getElementById("view-rede") : null;
+      if (host) {
+        host.style.setProperty("display", "flex", "important");
+        host.style.flexDirection = "column";
+        host.style.height = "100dvh";
+        host.style.overflow = "hidden";
+      }
+      markConversationMessagesRead(ui.activeConvId);
+      renderView();
+    },
+    open: function (subView) { if (subView && subView !== "mapa") ui.subView = subView; if (typeof global.showView === "function") global.showView("rede"); else renderView(); },
     openDirectChat: openDirectChat,
     openInvitePrompt: function (inv) { ui.activeInvite = inv; ui.subView = "mural"; if (typeof global.showView === "function") global.showView("rede"); else renderView(); },
     saveProfile: saveUnifiedOperatorProfile,
@@ -1292,8 +1380,29 @@
     getUiState: function () { return Object.assign({}, ui); }
   };
 
+  function bindNavVisibilitySync() {
+    if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function" && !ui._navSyncBound) {
+      ui._navSyncBound = true;
+      global.AzRuntime.events.on("nav:changed", function (ev) {
+        const host = typeof document !== "undefined" ? document.getElementById("view-rede") : null;
+        if (!host || !ev) return;
+        if (ev.to === "rede") {
+          host.style.setProperty("display", "flex", "important");
+          host.style.flexDirection = "column";
+          host.style.height = "100dvh";
+          host.style.overflow = "hidden";
+        } else {
+          host.classList.add("hidden");
+          host.classList.remove("azimute-active-view", "app-screen-animate");
+          host.style.setProperty("display", "none", "important");
+        }
+      });
+    }
+  }
+
   if (typeof document !== "undefined") {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderView);
-    else renderView();
+    const bootRede = function () { bindNavVisibilitySync(); renderView(); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootRede);
+    else bootRede();
   }
 })(typeof window !== "undefined" ? window : globalThis);
