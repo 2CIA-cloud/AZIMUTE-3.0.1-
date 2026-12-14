@@ -2599,3 +2599,22 @@
 body:has(#view-rede.azimute-active-view) #azNexoCopilotWidget {
   display: none !important;
 }
+/* Cabecalho inicial: impedir sobreposicao entre batalhao/temperatura e icone de audio */
+#mainTopHeader #statusBarBtnRede {
+  min-width: 0 !important;
+  flex: 0 1 auto !important;
+  max-width: 100% !important;
+}
+#mainTopHeader #azHeadphoneRouteBadge {
+  position: static !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+/* Teclado virtual Android/WebView: --az-vv-h e --az-kb-inset para Rede e Auth/Admin */
+main#mainContainer > section#view-rede.azimute-active-view {
+  height: var(--az-vv-h, 100dvh) !important;
+  max-height: var(--az-vv-h, 100dvh) !important;
+}
+#azAuthGate {
+  padding-bottom: calc(max(18px, var(--az-safe-bottom, 0px)) + var(--az-kb-inset, 0px)) !important;
+}

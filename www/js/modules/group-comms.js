@@ -285,9 +285,28 @@ carregarUnidades1RPM();
       ttl: 2
     };
   }
+  function canAllowPttNow() {
+    const incursao = Boolean((tac && tac.incursaoAtiva) || (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.isIncursaoMode === "function" && window.AzAudioRouteGuard.isIncursaoMode()));
+    if (!incursao) return true;
+    const hasHp = Boolean(window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function" && window.AzAudioRouteGuard.hasHeadphones());
+    if (!hasHp) {
+      if (typeof showToast === "function") showToast("Incursão ativa: PTT cortado sem fone. Confira/ajuste seu volume do HT", 3400, true);
+      return false;
+    }
+    return true;
+  }
   function startSelectedPtt() {
+    if (!canAllowPttNow()) return;
     notifyPttVoiceGate(true);
     if (typeof _rawStartSelectedPtt === "function") return _rawStartSelectedPtt.apply(this, arguments);
+  }
+  if (window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.onChange === "function") {
+    window.AzAudioRouteGuard.onChange(function (st) {
+      if (tac && tac.incursaoAtiva && (!st || !st.hasHeadphones) && tac.isRecordingPtt) {
+        stopSelectedPtt();
+        if (typeof showToast === "function") showToast("Fone desconectado em Incursão: PTT cortado. Confira/ajuste seu volume do HT", 3400, true);
+      }
+    });
   }
   function stopSelectedPtt() {
     let res;
@@ -547,9 +566,7 @@ carregarUnidades1RPM();
     }
 
     const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
-    const silent = window.AzAudioRouteGuard && typeof window.AzAudioRouteGuard.hasHeadphones === "function"
-      ? false
-      : true;
+    const silent = Boolean(tac && (tac.stealthSilent || tac.incursaoAtiva));
     if (capPlugin && typeof capPlugin.showGroupMessageNotification === "function") {
       try {
         capPlugin.showGroupMessageNotification({

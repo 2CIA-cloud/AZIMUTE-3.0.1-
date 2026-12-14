@@ -155,6 +155,7 @@
     activeInvite: null,
     pttRecording: false,
     plusMenuOpen: false,
+    topDrawerOpen: false,
     activeMsgMenuId: null,
     composerDraft: ""
   };
@@ -842,11 +843,14 @@
         '</div>')
       : '';
 
-    return '<div id="azRedeConvTopCollapse" style="flex-shrink:0;background:#0D0D0D;border-bottom:1px solid #222;' + collapseStyle + '">' +
-        '<div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;">' + convChipsHtml + '</div>' +
-        topicStripHtml +
-        pinnedBarHtml +
-      '</div>' +
+    ui._convDrawerHtml =
+      '<div style="display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;">CONVERSAS / CANAIS</div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + convChipsHtml + '</div>' +
+        (topicStripHtml ? ('<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;margin-top:2px;">TOPICOS</div>' + topicStripHtml) : '') +
+      '</div>';
+
+    return (pinnedBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' + pinnedBarHtml + '</div>') : '') +
       '<div id="azRedeMessagesScroller" style="flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:7px;background:#0D0D0D;">' +
         threadHtml +
       '</div>' +
@@ -924,6 +928,28 @@
               '<button type="button" data-rm-kick="' + escHtml(m.uid + '|' + (m.qra || '')) + '" style="' + btnCss + 'border-color:#EF4444;color:#EF4444;padding:3px 7px;">REMOVER</button>' +
             '</div>';
           }).join("") + '</div>') : '') +
+      '</div>' +
+
+      '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:9px;">' +
+        '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">RADIO PTT (3 MODOS) &amp; VOZ RECEPCAO</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+          '<button type="button" id="azAudioMuteToggleBtn" style="background:none;border:none;color:#4ADE80;font-size:10px;font-weight:900;cursor:pointer;padding:0;">AUDIO ATIVO</button>' +
+          '<button type="button" class="az-atak-tool-btn" id="azTestSpeakerBtn" style="min-height:36px;font-size:9.5px;' + btnCss + '">TESTAR SOM</button>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:6px;">' +
+          '<span style="font-size:9px;font-weight:800;color:#9CA3AF;">MOTOR DE TRANSMISSAO PTT:</span>' +
+          '<select id="azPttEngineSelect" style="' + inpCss + 'width:100%;font-size:10.5px;">' +
+            '<option value="webm_blocks">1. Blocos Opus WebM cifrados AES-GCM</option>' +
+            '<option value="pcm_binary">2. AudioWorklet 16kHz + VAD AES-GCM (Recomendado)</option>' +
+            '<option value="webrtc_p2p">3. WebRTC P2P Opus (com auto-fallback AES-GCM)</option>' +
+          '</select>' +
+          '<span id="azPttEngineHint" style="font-size:9px;color:#9CA3AF;">AudioWorklet + AES-GCM fora da UI thread.</span>' +
+        '</div>' +
+        '<button type="button" id="azPttHoldBtn" style="' + btnCss + 'width:100%;background:#C5A869;color:#0D0D0D;margin-bottom:6px;">TRANSMITIR PTT (OU FONE P2)</button>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+          '<button type="button" id="azDockNomadVoiceBtn" style="' + btnCss + 'flex:1;" onclick="window.showView && window.showView(\'nexo\'); window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab(\'config\');">VOZ NO NOMAD</button>' +
+          '<button type="button" id="azDockTestTtsBtn" style="' + btnCss + '">TESTAR VOZ</button>' +
+        '</div>' +
       '</div>' +
 
       '<div style="background:#161616;border:1px solid #2A2A2A;border-radius:8px;padding:9px;">' +
@@ -1027,14 +1053,33 @@
       return '<button type="button" data-rm-qfilter="' + id + '" style="flex-shrink:0;padding:3px 8px;border-radius:99px;border:1px solid ' + (on ? '#C5A869' : '#282828') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#D1D5DB') + ';font:800 9px monospace;cursor:pointer;">' + lbl + '</button>';
     };
 
-    const barCollapseCss = ui.barsCollapsed
-      ? "max-height:0;opacity:0;overflow:hidden;transition:all .16s ease;"
-      : "max-height:92px;opacity:1;overflow:hidden;transition:all .16s ease;";
-
+    ui._convDrawerHtml = "";
     let bodyHtml = "";
     if (ui.subView === "mural") bodyHtml = renderMuralAndAccessSubView(inpCss, btnCss);
     else if (ui.subView === "pacotes") bodyHtml = renderPacotesTerrenoSubView(inpCss, btnCss);
     else bodyHtml = renderConversasSubView(inpCss, btnCss);
+
+    const activeConvObj = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
+    const headerLabel = ui.subView === "mural"
+      ? "MURAL / INFORME"
+      : (ui.subView === "pacotes" ? "PACOTES DE TERRENO" : ((activeConvObj && activeConvObj.title) || roomName));
+    const drawerHtml = ui.topDrawerOpen
+      ? ('<div id="azRedeTopMenuDrawer" style="position:absolute;top:46px;left:8px;right:8px;z-index:35;background:#161616;border:1.5px solid #C5A869;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,0.85);max-height:70dvh;overflow-y:auto;">' +
+          '<div style="display:flex;gap:4px;border-bottom:1px solid #262626;padding-bottom:6px;">' +
+            subTabBtn("conversas", "CONVERSAS") +
+            subTabBtn("mural", "MURAL / INFORME") +
+            subTabBtn("pacotes", "PACOTES DE TERRENO") +
+          '</div>' +
+          (ui.subView === "conversas" ? (
+            '<div style="display:flex;flex-direction:column;gap:5px;">' +
+              '<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;">FILTROS</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
+                fltChip("todos", "TODOS") + fltChip("fixados", "FIXADOS") + fltChip("guarnicoes", "GUARNICOES") + fltChip("individuais", "INDIVIDUAIS") + fltChip("ptt", "PTT") +
+              '</div>' +
+            '</div>' + (ui._convDrawerHtml || '')
+          ) : '') +
+        '</div>')
+      : '';
 
     const ct = ui.memberCardTarget;
     const memberModalHtml = ct
@@ -1052,28 +1097,18 @@
 
     host.innerHTML =
       '<div id="azRedeShell" style="position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;border:1px solid #222;border-radius:10px;overflow:hidden;">' +
-        '<header id="azRedeTopHeader" style="flex-shrink:0;padding:7px 10px;background:#161616;border-bottom:1px solid #C5A869;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
-          '<div style="display:flex;align-items:center;gap:7px;min-width:0;">' +
-            renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 18) +
-            '<div style="min-width:0;">' +
-              '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;letter-spacing:.5px;">REDE / MENSAGENS</div>' +
-              '<div style="font:700 9px monospace;color:#D1D5DB;">' + escHtml(roomName) + ' • ' + escHtml(myProfile.indicativo) + (myProfile.viaturaPrefixo ? ' (' + escHtml(myProfile.viaturaPrefixo) + ')' : '') + '</div>' +
-            '</div>' +
+        '<header id="azRedeTopHeader" style="flex-shrink:0;height:44px;padding:0 10px;background:#161616;border-bottom:1px solid #C5A869;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">' +
+            renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 16) +
+            '<span style="font:900 11.5px system-ui,sans-serif;color:#C5A869;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(headerLabel) + '</span>' +
+            '<span style="font:700 9px monospace;color:#9CA3AF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">• ' + escHtml(roomName) + '</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px;">' + renderTransportBadgeHtml() + '</div>' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+            renderTransportBadgeHtml() +
+            '<button type="button" id="azRedeTopMenuBtn" aria-label="Menu da Rede" title="Canais, filtros e opcoes" style="width:32px;height:32px;border-radius:7px;border:1px solid ' + (ui.topDrawerOpen ? '#C5A869' : '#2E2B24') + ';background:' + (ui.topDrawerOpen ? '#C5A869' : '#0D0D0D') + ';color:' + (ui.topDrawerOpen ? '#0D0D0D' : '#C5A869') + ';font:900 15px/1 monospace;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">⋮</button>' +
+          '</div>' +
         '</header>' +
-        '<div id="azRedeSecondaryBars" style="flex-shrink:0;background:#0D0D0D;' + barCollapseCss + '">' +
-          '<div style="display:flex;border-bottom:1px solid #222;">' +
-            subTabBtn("conversas", "CONVERSAS") +
-            subTabBtn("mural", "MURAL / INFORME") +
-            subTabBtn("pacotes", "PACOTES DE TERRENO") +
-          '</div>' +
-          (ui.subView === "conversas" ? (
-            '<div style="display:flex;gap:5px;overflow-x:auto;padding:5px 8px;border-bottom:1px solid #1C1C1C;">' +
-              fltChip("todos", "TODOS") + fltChip("fixados", "FIXADOS") + fltChip("guarnicoes", "GUARNICOES") + fltChip("individuais", "INDIVIDUAIS") + fltChip("ptt", "PTT") +
-            '</div>'
-          ) : '') +
-        '</div>' +
+        drawerHtml +
         bodyHtml +
         (ui.subView !== "conversas"
           ? ('<div id="azRedePttDockRow" style="flex-shrink:0;display:flex;justify-content:flex-end;align-items:center;padding:5px 10px;background:#0D0D0D;border-top:1px solid #1C1C1C;">' + renderQuickPttButtonHtml() + '</div>')
@@ -1089,8 +1124,14 @@
     host.querySelectorAll("input[type='text'], textarea").forEach(function (inp) {
       if (typeof global.azBindNativeAutocorrectInput === "function") global.azBindNativeAutocorrectInput(inp);
     });
-    const topHdr = byId("azRedeTopHeader");
-    if (topHdr) topHdr.onclick = function () { if (ui.barsCollapsed) { ui.barsCollapsed = false; renderView(); } };
+    const topMenuBtn = byId("azRedeTopMenuBtn");
+    if (topMenuBtn) {
+      topMenuBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        ui.topDrawerOpen = !ui.topDrawerOpen;
+        renderView();
+      };
+    }
 
     const scroller = byId("azRedeMessagesScroller");
     if (scroller) {
@@ -1114,10 +1155,10 @@
       }, { passive: true });
     }
 
-    host.querySelectorAll("[data-rm-subview]").forEach(function (b) { b.onclick = function () { ui.subView = b.getAttribute("data-rm-subview") || "conversas"; ui.barsCollapsed = false; renderView(); }; });
-    host.querySelectorAll("[data-rm-qfilter]").forEach(function (b) { b.onclick = function () { ui.quickFilter = b.getAttribute("data-rm-qfilter") || "todos"; renderView(); }; });
-    host.querySelectorAll("[data-rm-conv]").forEach(function (b) { b.onclick = function () { ui.activeConvId = b.getAttribute("data-rm-conv") || "__GUARNICAO__"; markConversationMessagesRead(ui.activeConvId); renderView(); }; });
-    host.querySelectorAll("[data-rm-topic]").forEach(function (b) { b.onclick = function () { ui.activeTopic = b.getAttribute("data-rm-topic") || "geral"; renderView(); }; });
+    host.querySelectorAll("[data-rm-subview]").forEach(function (b) { b.onclick = function () { ui.subView = b.getAttribute("data-rm-subview") || "conversas"; ui.topDrawerOpen = false; renderView(); }; });
+    host.querySelectorAll("[data-rm-qfilter]").forEach(function (b) { b.onclick = function () { ui.quickFilter = b.getAttribute("data-rm-qfilter") || "todos"; ui.topDrawerOpen = false; renderView(); }; });
+    host.querySelectorAll("[data-rm-conv]").forEach(function (b) { b.onclick = function () { ui.activeConvId = b.getAttribute("data-rm-conv") || "__GUARNICAO__"; ui.topDrawerOpen = false; markConversationMessagesRead(ui.activeConvId); renderView(); }; });
+    host.querySelectorAll("[data-rm-topic]").forEach(function (b) { b.onclick = function () { ui.activeTopic = b.getAttribute("data-rm-topic") || "geral"; ui.topDrawerOpen = false; renderView(); }; });
     host.querySelectorAll("[data-rm-unpin]").forEach(function (b) { b.onclick = function () { togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-unpin")); }; });
     host.querySelectorAll("[data-rm-msgmenu-btn]").forEach(function (b) {
       b.onclick = function (ev) {
@@ -1312,6 +1353,54 @@
       };
     });
 
+    const pttSel = byId("azPttEngineSelect"), pttHint = byId("azPttEngineHint");
+    if (pttSel) {
+      const savedEng = (typeof localStorage !== "undefined" && localStorage.getItem("az_tac_ptt_engine")) || "pcm_binary";
+      pttSel.value = savedEng;
+      const syncHint = function (v) {
+        if (!pttHint) return;
+        pttHint.textContent = v === "webm_blocks"
+          ? "Blocos Opus WebM cifrados AES-GCM."
+          : (v === "webrtc_p2p" ? "WebRTC P2P Opus com fallback AES-GCM." : "AudioWorklet + AES-GCM fora da UI thread.");
+      };
+      syncHint(pttSel.value);
+      pttSel.onchange = function () {
+        if (typeof localStorage !== "undefined") localStorage.setItem("az_tac_ptt_engine", pttSel.value);
+        const tac = getTac(); if (tac) tac.pttEngine = pttSel.value;
+        syncHint(pttSel.value);
+      };
+    }
+    const pttHoldBtn = byId("azPttHoldBtn");
+    if (pttHoldBtn) {
+      pttHoldBtn.onclick = function () { triggerQuickFloatingPtt(!ui.pttRecording); };
+    }
+    const spkBtn = byId("azTestSpeakerBtn");
+    if (spkBtn) {
+      spkBtn.onclick = function () {
+        const Az = getAz();
+        if (Az && typeof Az.unlockAudioOutput === "function") Az.unlockAudioOutput();
+        if (Az && typeof Az.playTone === "function") Az.playTone(660, 990, 0.28, 0.24);
+        if (Az && typeof Az.showToast === "function") Az.showToast("Audio de teste emitido.", 2000);
+      };
+    }
+    const muteBtn = byId("azAudioMuteToggleBtn");
+    if (muteBtn) {
+      muteBtn.onclick = function () {
+        const tac = getTac();
+        const nextMuted = !(tac && tac.audioMuted);
+        if (tac) tac.audioMuted = nextMuted;
+        muteBtn.textContent = nextMuted ? "AUDIO MUDO" : "AUDIO ATIVO";
+        muteBtn.style.color = nextMuted ? "#EF4444" : "#4ADE80";
+      };
+    }
+    const ttsBtn = byId("azDockTestTtsBtn");
+    if (ttsBtn) {
+      ttsBtn.onclick = function () {
+        if (global.AzVoiceTactical && typeof global.AzVoiceTactical.speak === "function") {
+          global.AzVoiceTactical.speak("Teste de voz da rede concluido.");
+        }
+      };
+    }
     const pttBtn = byId("azRedeFloatPttBtn");
     if (pttBtn) {
       pttBtn.onpointerdown = function (ev) { if (ev.preventDefault) ev.preventDefault(); triggerQuickFloatingPtt(true); };
@@ -1400,8 +1489,51 @@
     }
   }
 
+  function bindViewportKeyboardSync() {
+    if (typeof window === "undefined" || typeof document === "undefined" || ui._vvKbBound) return;
+    ui._vvKbBound = true;
+    const syncVv = function () {
+      const vv = window.visualViewport;
+      const vvH = vv ? Math.round(vv.height) : window.innerHeight;
+      const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0))) : 0;
+      const rootEl = document.documentElement;
+      if (rootEl && rootEl.style) {
+        rootEl.style.setProperty("--az-vv-h", vvH + "px");
+        rootEl.style.setProperty("--az-kb-inset", kbInset + "px");
+      }
+      const host = document.getElementById("view-rede");
+      if (host && host.classList.contains("azimute-active-view")) {
+        host.style.height = vvH + "px";
+        host.style.paddingBottom = kbInset > 80
+          ? "6px"
+          : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+        const scroller = document.getElementById("azRedeMessagesScroller");
+        if (scroller && kbInset > 80) scroller.scrollTop = scroller.scrollHeight;
+      }
+    };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncVv);
+      window.visualViewport.addEventListener("scroll", syncVv);
+    }
+    window.addEventListener("resize", syncVv);
+    document.addEventListener("focusin", function (ev) {
+      const t = ev && ev.target;
+      if (!t || !t.matches || !t.matches("input, textarea, select")) return;
+      syncVv();
+      setTimeout(function () {
+        syncVv();
+        if (t.closest && (t.closest("#view-rede") || t.closest("#azAuthGate") || t.closest("#azAdminManagementSection") || t.closest("[role='dialog']"))) {
+          try { t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (_) {}
+        }
+      }, 140);
+    }, true);
+    document.addEventListener("focusout", function () {
+      setTimeout(syncVv, 120);
+    }, true);
+  }
+
   if (typeof document !== "undefined") {
-    const bootRede = function () { bindNavVisibilitySync(); renderView(); };
+    const bootRede = function () { bindNavVisibilitySync(); bindViewportKeyboardSync(); renderView(); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootRede);
     else bootRede();
   }

@@ -10,19 +10,24 @@
                 </button>
             </div>
 
-            <!-- CARTÃO DE SAÚDE DO EFETIVO (DESTAQUE DE EMERGÊNCIA INTEGRADO AO CADASTRO) -->
-            <div id="aphEfetivoHealthSection" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-xl">
-                <div class="flex items-center justify-between gap-2 border-b border-[#2E2B24] pb-2">
+            <!-- CARTÃO DE SAÚDE DO EFETIVO AGRUPADO EM ACORDEÃO RECOLHIDO "TROPA" -->
+            <details id="aphEfetivoHealthSection" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                <summary class="flex items-center justify-between gap-2 cursor-pointer list-none min-h-[44px]">
                     <div>
                         <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#EF4444] block">SOCORRO IMEDIATO • M.A.R.C.H.</span>
-                        <h3 class="text-base sm:text-lg font-extrabold text-white uppercase tracking-wide leading-tight">Cartão de Saúde do Efetivo</h3>
+                        <h3 class="text-base sm:text-lg font-extrabold text-white uppercase tracking-wide leading-tight">TROPA</h3>
                     </div>
-                    <button type="button" onclick="window.AzAuth && window.AzAuth.renderAphEfetivoHealthCards()" class="min-h-[38px] px-3 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold uppercase cursor-pointer">Atualizar</button>
+                    <span class="text-[11px] font-extrabold uppercase text-[#C5A869] shrink-0">Abrir / Recolher</span>
+                </summary>
+                <div class="pt-3 mt-2 border-t border-[#2E2B24] space-y-2.5">
+                    <div class="flex justify-end">
+                        <button type="button" onclick="window.AzAuth && window.AzAuth.renderAphEfetivoHealthCards()" class="min-h-[38px] px-3 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold uppercase cursor-pointer">Atualizar</button>
+                    </div>
+                    <div id="aphEfetivoHealthCardList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <p style="font-size:11px;color:#9CA3AF;">Carregando fichas médicas...</p>
+                    </div>
                 </div>
-                <div id="aphEfetivoHealthCardList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <p style="font-size:11px;color:#9CA3AF;">Carregando fichas médicas...</p>
-                </div>
-            </div>
+            </details>
 
             <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->
             <div id="saudeEmergencyPhonesBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -170,8 +170,8 @@
                         <div>
                             <label for="azAuthRegDeviceRole" class="text-[10px] font-bold uppercase text-[#C5A869] block mb-1">Tipo de Aparelho</label>
                             <select id="azAuthRegDeviceRole" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
-                                <option value="colete">Colete (Aparelho Principal)</option>
-                                <option value="bolso">Bolso (Aparelho Secundário)</option>
+                                <option value="colete">Secundário (Colete)</option>
+                                <option value="bolso">Principal (Bolso)</option>
                                 <option value="pc">Base / PC</option>
                             </select>
                         </div>
@@ -204,14 +204,14 @@
                         <h1 class="text-[15px] sm:text-xl font-mono font-extrabold tracking-wider text-pmmg-khaki uppercase leading-none whitespace-nowrap shrink-0">AZIMUTE</h1>
                     </button>
                     <span id="headerRedePipe" class="text-pmmg-khaki/50 font-light text-base sm:text-lg select-none shrink-0">|</span>
-                    <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-[44px] max-w-full px-2 sm:px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-[11px] sm:text-sm flex items-center justify-center overflow-hidden shadow-sm transition-all cursor-pointer" title="Ver dados do Batalhão da Rede atual">
+                    <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-0 max-w-full px-2 sm:px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-[11px] sm:text-sm flex items-center justify-center overflow-hidden shadow-sm transition-all cursor-pointer" style="min-width:0;max-width:100%;" title="Ver dados do Batalhão da Rede atual">
                         <span id="statusBarRedeText" class="tracking-wide truncate block">Aguardando GPS</span>
                     </button>
                 </div>
 
                 <!-- Direita: Rota Fone + Data/Hora + Bateria + Sininho + Cruz Vermelha -->
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" id="azHeadphoneRouteBadge" onclick="window.AzAudioRouteGuard && window.AzAudioRouteGuard.refresh()" class="az-hp-badge is-headphones-off cursor-pointer" title="Status do fone de ouvido para audio em sigilo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
+                <div class="flex items-center gap-1 sm:gap-1.5 shrink-0" style="position:relative;z-index:2;flex-shrink:0;">
+                    <button type="button" id="azHeadphoneRouteBadge" style="position:static;flex-shrink:0;margin:0;" onclick="window.AzAudioRouteGuard && window.AzAudioRouteGuard.refresh()" class="az-hp-badge is-headphones-off cursor-pointer" title="Status do fone de ouvido para audio em sigilo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
                     <!-- Data, Hora e Bateria Discretos em Tempo Real -->
                     <div id="fullscreenDateTimeBadge" class="inline-flex items-center gap-1.5 px-2 h-11 rounded-lg bg-[#0D0D0D] border border-pmmg-border text-[10px] font-mono text-gray-300 tracking-tight select-none shrink-0" title="Data, Hora e Bateria">
                         <span id="fullscreenDateText" class="text-gray-400 hidden sm:inline">--/--</span>
@@ -2093,51 +2093,39 @@
     <!-- MENU GLOBAL INFERIOR (7 ABAS: INÍCIO • UNIDADES • MAPAS • APH • NOMAD • FUNÇÕES • AJUSTES) -->
     <nav id="mobileBottomNav" class="fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D0D] border-t border-pmmg-khaki/35 px-1 py-1.5 shadow-2xl">
         <div id="mobileBottomNavGrid" class="max-w-4xl mx-auto grid grid-cols-7 gap-0.5 text-[9px] sm:text-[10.5px] font-bold items-center" style="grid-template-columns: repeat(7, minmax(0, 1fr));">
-            <!-- 1. Início -->
             <button type="button" onclick="showView('home')" id="bnav-home" class="bnav-active flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Início">
                 <i data-lucide="home" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Início</span>
             </button>
-            <!-- 2. Unidades -->
-            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Unidades Policiais e Estádios">
+            <button type="button" onclick="showView('regioes')" id="bnav-regioes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Território e Unidades">
                 <i data-lucide="shield" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Unidades</span>
+                <span class="truncate">Território</span>
             </button>
-            <!-- 3. Mapas -->
-            <button type="button" onclick="showView('gps')" id="bnav-gps" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapas">
+            <button type="button" onclick="showView('gps')" id="bnav-gps" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Mapa">
                 <i data-lucide="locate-fixed" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">Mapas</span>
+                <span class="truncate">Mapa</span>
                 <span id="azBnavMapNotifBadge" class="hidden" aria-hidden="true">0</span>
             </button>
-            <!-- 4. APH -->
             <button type="button" onclick="showView('saude')" id="bnav-saude" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="APH &amp; Saúde M.A.R.C.H.">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                 <span class="truncate">APH</span>
             </button>
-            <!-- 5. NOMAD (Cérebro Único: IA, Voz, Rotas & Calendário) -->
-            <button type="button" onclick="showView('nexo')" id="bnav-nexo" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="NOMAD: Inteligência, Voz &amp; Escala">
-                <i data-lucide="cpu" class="w-4 h-4 mb-0.5"></i>
-                <span class="truncate">NOMAD</span>
+            <button type="button" onclick="showView('rede')" id="bnav-rede" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Rede / Mensagens">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span class="truncate">Rede</span>
             </button>
-            <!-- 6. Funções -->
-            <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções Operacionais, Alvos e Turno">
+            <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções, Alvos e Turno">
                 <i data-lucide="grid" class="w-4 h-4 mb-0.5"></i>
                 <span class="truncate">Funções</span>
             </button>
-            <!-- 7. Ajustes -->
             <button type="button" onclick="showView('configuracoes')" id="bnav-configuracoes" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Ajustes">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
                     <circle cx="12" cy="12" r="3"/>
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
                 <span class="truncate">Ajustes</span>
-            </button>
-            <!-- 8. Rede / Mensagens -->
-            <button type="button" onclick="showView('rede')" id="bnav-rede" class="relative flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="REDE / MENSAGENS">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mb-0.5 shrink-0">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-                </svg>
-                <span class="truncate">Rede</span>
             </button>
         </div>
     </nav>
@@ -2243,7 +2231,7 @@
     <div class="az-hud-line-course" id="azHudCourseLine" style="display:none;"></div>
   </div>
   <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo">+</button>
-  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Abrir Rede / Mensagens" onclick="event.stopPropagation(); if (window.showView) window.showView('rede'); return false;" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
+  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Resumo da Equipe (Efetivo ao Vivo)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
     <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     <span>EFETIVO</span>
     <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
@@ -2754,93 +2742,6 @@
       <div class="az-pen-preview-line" id="azPenWidthPreview"></div>
     </div>
   </div>
-
-  <details class="az-dock-accordion az-dock-group-box" id="azDockGroupBox">
-    <summary>
-      <span class="az-dock-group-summary-left">
-        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><circle cx="16.5" cy="7.5" r="2.2"/></svg>
-        <span>GRUPO (TURNO &amp; EQUIPE)</span>
-      </span>
-      <span style="display:inline-flex;align-items:center;gap:6px;">
-        <span id="azLiveCountBadge" style="color:#4ADE80;font-size:9px;">0 ONLINE</span>
-        <span>▾</span>
-      </span>
-    </summary>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      <form autocomplete="off" onsubmit="return false;" class="az-team-row" style="flex-wrap:wrap;gap:5px;">
-        <input type="text" id="azMyQraInput" class="az-team-input" placeholder="Nome:" maxlength="16" autocomplete="off" style="flex:1 1 90px;">
-        <input type="text" id="azRoomCodeInput" class="az-team-input" placeholder="Sala" maxlength="14" autocomplete="off" style="flex:1 1 75px;">
-        <input type="password" id="azDockRoomPassInput" class="az-team-input" placeholder="Senha da sala" maxlength="32" autocomplete="new-password" style="flex:1 1 90px;">
-        <button type="button" class="az-atak-tool-btn is-active" id="azConnectNetBtn">ENTRAR</button>
-      </form>
-      <div style="font-size:8.5px;color:#C5A869;font-weight:700;">Quem fizer o grupo cria a senha</div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <span id="azLiveNetStatus" style="font-size:9px;font-weight:800;color:#F59E0B;">AGUARDANDO TURNO</span>
-        <button type="button" id="azDockEnlaceBtn" class="az-atak-tool-btn" style="height:22px !important;padding:0 7px !important;gap:4px;font-size:8.5px !important;border-color:#C5A869 !important;color:#C5A869 !important;" title="Testar link real e áudio da equipe">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
-          ENLACE
-        </button>
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-        <span style="font-size:8.5px;font-weight:900;color:#9E9A8F;">SUA COR (OPERADOR E PINS):</span>
-        <span id="azDockDeviceRoleBadge" style="font-size:8.5px;font-weight:900;color:#C5A869;">COLETE (OP)</span>
-      </div>
-      <div id="azDockColorSwatches" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"></div>
-      <div id="azDockSubroomMount"></div>
-      <div class="az-online-roster-list" id="azOnlineRosterList">
-        <div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>
-      </div>
-      <div style="font-size:8.5px;font-weight:900;color:#C5A869;margin-top:4px;display:flex;justify-content:space-between;align-items:center;">
-        <span>RECORRENTES / GUARNICAO (OFFLINE)</span>
-        <button type="button" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" style="background:none;border:none;color:#C5A869;font-size:8.5px;font-weight:900;cursor:pointer;text-decoration:underline;">GERIR</button>
-      </div>
-      <div class="az-online-roster-list" id="azGuarnicaoRecurrentList">
-        <div style="font-size:8.5px;color:#78746A;">Nenhum operador recorrente salvo.</div>
-      </div>
-    </div>
-  </details>
-
-  <details class="az-dock-accordion">
-    <summary><span>RÁDIO PTT (3 MODOS) & VOZ RECEPÇÃO</span><span>▾</span></summary>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <button type="button" id="azAudioMuteToggleBtn" style="background:none;border:none;color:#4ADE80;font-size:9px;font-weight:900;cursor:pointer;padding:0;">ÁUDIO ATIVO</button>
-        <button type="button" class="az-atak-tool-btn" id="azTestSpeakerBtn" style="min-height:44px;font-size:9.5px;">TESTAR SOM</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:3px;">
-        <span style="font-size:8.5px;font-weight:800;color:#9E9A8F;">MOTOR DE TRANSMISSÃO PTT:</span>
-        <select id="azPttEngineSelect" class="az-team-input" style="font-size:9.5px !important;">
-          <option value="webm_blocks">1. Blocos Opus WebM cifrados AES-GCM</option>
-          <option value="pcm_binary">2. AudioWorklet 16kHz + VAD AES-GCM (Recomendado)</option>
-          <option value="webrtc_p2p">3. WebRTC P2P Opus (com auto-fallback AES-GCM)</option>
-        </select>
-        <span id="azPttEngineHint" style="font-size:8px;color:#9E9A8F;">AudioWorklet + AES-GCM fora da UI thread.</span>
-      </div>
-      <button type="button" class="az-atak-tool-btn is-active" id="azPttHoldBtn" style="width:100%;">TRANSMITIR PTT (OU FONE P2)</button>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button type="button" class="az-atak-tool-btn" style="flex:1;" onclick="window.showView && window.showView('nexo'); window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('config');">VOZ NO NOMAD</button>
-        <button type="button" class="az-atak-tool-btn" id="azDockTestTtsBtn">TESTAR VOZ</button>
-      </div>
-    </div>
-  </details>
-
-  <details class="az-dock-accordion">
-    <summary><span>MENSAGEM RÁPIDA</span><span>▾</span></summary>
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      <div class="az-team-chips">
-        <button type="button" class="az-qra-chip" data-quick-msg="APOIO">APOIO</button>
-        <button type="button" class="az-qra-chip" data-quick-msg="NO VISUAL">NO VISUAL</button>
-        <button type="button" class="az-qra-chip" data-quick-msg="CERCO">CERCO</button>
-        <button type="button" class="az-qra-chip" data-quick-msg="ATENÇÃO">ATENÇÃO</button>
-        <button type="button" class="az-qra-chip" data-quick-msg="QAP">QAP</button>
-        <button type="button" class="az-qra-chip" data-quick-msg="SILÊNCIO">SILÊNCIO</button>
-      </div>
-      <div class="az-team-row">
-        <input type="text" id="azSilentMsgInput" class="az-team-input" placeholder="Texto p/ equipe..." maxlength="60" autocomplete="off">
-        <button type="button" class="az-atak-tool-btn" id="azSendSilentMsgBtn">ENVIAR</button>
-      </div>
-    </div>
-  </details>
 
   <details class="az-dock-accordion">
     <summary><span>ÚLTIMA POSIÇÃO & REDE</span><span>▾</span></summary>

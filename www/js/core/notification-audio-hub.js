@@ -127,11 +127,13 @@
     refreshAudioRoute();
   }
 
+  let incursaoModeActive = false;
+
   function syncRouteUiBadges() {
   if (typeof document === "undefined") return;
   const active = Boolean(routeState.hasHeadphones);
   const svg = active ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>' : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-  const tip = active ? "Fone ativo" : "Sem fone: PTT e áudio liberados no alto-falante.";
+  const tip = active ? "Fone ativo" : (incursaoModeActive ? "Incursão sem fone: PTT cortado. Confira/ajuste seu volume do HT" : "Sem fone: PTT e áudio liberados no viva-voz normal.");
   ["azHeadphoneRouteBadge", "azWaHeadphoneRouteBadge", "azCfgHeadphoneStatusBadge"].forEach(id => {
     const el = document.getElementById(id); if (!el) return;
     el.innerHTML = svg; el.title = tip;
@@ -142,6 +144,13 @@
 
   const AudioRouteGuard = {
     hasHeadphones: function () { return Boolean(routeState.hasHeadphones); },
+    isIncursaoMode: function () { return Boolean(incursaoModeActive); },
+    setIncursaoMode: function (active) {
+      incursaoModeActive = Boolean(active);
+      syncRouteUiBadges();
+      return incursaoModeActive;
+    },
+    canUsePttAudio: function () { return incursaoModeActive ? Boolean(routeState.hasHeadphones) : true; },
     canPlayGroupAudio: function (userInitiated) { return Boolean(userInitiated) || Boolean(routeState.hasHeadphones); },
     getRouteInfo: function () { return Object.assign({}, routeState); },
     classifyMediaDevices: classifyMediaDevices,

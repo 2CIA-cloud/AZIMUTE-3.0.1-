@@ -955,7 +955,7 @@
         `</div>` +
       `</div>` +
       `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
-      `<div id="azTeamSummaryBody" class="az-summary-body"></div>`;
+      `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid #2A2A2A;background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;"></div>`;
     if (Az && typeof Az.onClick === "function") {
       Az.onClick("azCloseTeamSummaryBtn", closeSummaryModal);
       Az.onClick("azTeamSummaryRefreshBtn", function () {
@@ -977,6 +977,16 @@
     const modal = document.getElementById("azTeamSummaryModal");
     if (!modal || !modal.classList.contains("is-open") || !Az || !tac) return;
     ensureSummaryModalShell();
+    const lastPosBox = document.getElementById("azTeamSummaryLastPosBox");
+    if (lastPosBox) {
+      const mp = tac.myPos;
+      const posTxt = (mp && Number.isFinite(mp.lat) && Number.isFinite(mp.lng))
+        ? (mp.lat.toFixed(5) + ", " + mp.lng.toFixed(5))
+        : "Sem GPS recente";
+      lastPosBox.innerHTML =
+        `<span style="color:#C5A869;font-weight:900;">ULTIMA POSICAO: <span style="color:#F5F5F5;font-family:monospace;">${posTxt}</span></span>` +
+        `<span style="color:#9CA3AF;font-family:monospace;">Saida: ${tac.ghostEnabled ? "ATIVA" : "OFF"}</span>`;
+    }
     const listWrap = document.getElementById("azTeamSummaryBody");
     if (!listWrap) return;
 

@@ -258,57 +258,59 @@
   localStorage.setItem("az_tac_uid", tac.myId);
 
   const TEAM_SHAPES = [
-    { id: "losango", label: "Losango (ADM/Comando)" },
-    { id: "triangulo", label: "Triângulo (Viatura)" },
+    { id: "hexagono", label: "01 · CMT (Hexágono)" },
+    { id: "triangulo", label: "02 · P1 (Triângulo)" },
+    { id: "circulo", label: "03 · MOT (Círculo)" },
+    { id: "losango", label: "04 · P2 (Losango)" },
     { id: "quadrado_cruz", label: "Quadrado Cruz (Drone)" },
-    { id: "hexagono", label: "Hexágono (K9)" },
-    { id: "circulo", label: "Círculo (A Pé)" },
     { id: "quadrado", label: "Quadrado" }
   ];
 
   function normalizeOperatorShape(shapeId) {
     const s = String(shapeId || "").trim().toLowerCase();
-    if (s === "losango" || s === "quadrado_cruz" || s === "hexagono" || s === "circulo" || s === "quadrado") return s;
+    if (s === "hexagono" || s === "triangulo" || s === "circulo" || s === "losango" || s === "quadrado_cruz" || s === "quadrado") return s;
     return "triangulo";
   }
 
   function resolveShapeForFunctionRole(roleRaw, fallbackShape) {
     const r = String(roleRaw || "").trim().toUpperCase();
     if (!r) return normalizeOperatorShape(fallbackShape);
-    if (r.indexOf("ADM") >= 0 || r.indexOf("COMANDO") >= 0 || r.indexOf("CMT") === 0) return "losango";
+    if (r.indexOf("CMT") >= 0 || r.indexOf("01") === 0 || r.indexOf("COMANDANTE") >= 0) return "hexagono";
+    if (r.indexOf("P1") >= 0 || r.indexOf("02") === 0 || r.indexOf("PONTA") >= 0) return "triangulo";
+    if (r.indexOf("MOT") >= 0 || r.indexOf("03") === 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("VTR") >= 0) return "circulo";
+    if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0 || r.indexOf("APOIO") >= 0) return "losango";
     if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return "quadrado_cruz";
-    if (r.indexOf("K9") >= 0 || r.indexOf("CAO") >= 0) return "hexagono";
-    if (r.indexOf("PE") >= 0 || r.indexOf("PÉ") >= 0 || r === "PATRULHEIRO" || r === "P1" || r === "P2") {
-      if (r.indexOf("VTR") < 0 && r.indexOf("VIATURA") < 0) return "circulo";
-    }
-    if (r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r === "MOT") return "triangulo";
     return normalizeOperatorShape(fallbackShape);
   }
 
   function buildOperatorShapeSvg(shapeId, colorHex, sizePx, headingDeg, opts) {
     const o = opts || {};
     const sh = o.funcRole ? resolveShapeForFunctionRole(o.funcRole, shapeId) : normalizeOperatorShape(shapeId);
-    const sz = Number(sizePx) || 26;
+    const sz = Number(sizePx) || 28;
     const fillCol = o.emergency ? "#EF4444" : (colorHex || "#C5A869");
     const strokeCol = o.emergency ? "#FFFFFF" : (o.strokeColor || "#0D0D0D");
     const rot = Number.isFinite(Number(headingDeg)) ? Number(headingDeg) : 0;
-    const tfAttr = rot ? ` style="transform:rotate(${rot}deg);display:block;"` : ` style="display:block;"`;
-    const tip = `<polygon points="16,0.8 20.4,7.2 11.6,7.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    const tfAttr = rot ? ` style="transform:rotate(${rot}deg);display:block;overflow:visible;"` : ` style="display:block;overflow:visible;"`;
+    const showCone = o.visionCone !== false;
+    const cone = showCone
+      ? `<path d="M16,18 L2,-11 A22,22 0 0,1 30,-11 Z" fill="${fillCol}" fill-opacity="0.14" stroke="${fillCol}" stroke-opacity="0.72" stroke-width="1.15" stroke-linejoin="round"/>`
+      : "";
+    const tip = `<polygon points="16,0.4 20.6,7.2 11.4,7.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.5" stroke-linejoin="round"/>`;
     let body = "";
-    if (sh === "losango") {
-      body = `${tip}<polygon points="16,7.5 26.5,18.5 16,29.5 5.5,18.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+    if (sh === "hexagono") {
+      body = `${tip}<polygon points="16,8 25.6,13.3 25.6,23.7 16,29 6.4,23.7 6.4,13.3" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+    } else if (sh === "circulo") {
+      body = `${tip}<circle cx="16" cy="18.5" r="8.8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
+    } else if (sh === "losango") {
+      body = `${tip}<polygon points="16,7.6 26.4,18.5 16,29.4 5.6,18.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
     } else if (sh === "quadrado_cruz") {
       body = `${tip}<rect x="7" y="9" width="18" height="18" rx="2.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/><line x1="16" y1="11.5" x2="16" y2="24.5" stroke="${strokeCol}" stroke-width="2"/><line x1="9.5" y1="18" x2="22.5" y2="18" stroke="${strokeCol}" stroke-width="2"/>`;
-    } else if (sh === "hexagono") {
-      body = `${tip}<polygon points="16,8 25.5,13.2 25.5,23.8 16,29 6.5,23.8 6.5,13.2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
     } else if (sh === "quadrado") {
-      body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><rect x="7" y="9" width="18" height="18" rx="2.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
-    } else if (sh === "circulo") {
-      body = `<polygon points="16,1 21,8 11,8" fill="${fillCol}" stroke="${strokeCol}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="16" cy="18.5" r="9" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
+      body = `${tip}<rect x="7" y="9" width="18" height="18" rx="2.5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2"/>`;
     } else {
-      body = `<polygon points="16,2 27,28 16,22 5,28" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
+      body = `${tip}<polygon points="16,7.8 26.6,27.6 16,22.8 5.4,27.6" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/>`;
     }
-    return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" data-shape="${sh}"${tfAttr}>${body}</svg>`;
+    return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32" data-shape="${sh}"${tfAttr}>${cone}${body}</svg>`;
   }
 
   function isIncomingCommsAllowed(senderSubroomId, senderScope, senderIsEmergency) {
@@ -1968,7 +1970,10 @@
     });
     const eTile = document.getElementById("azGridEraserTile");
     if (eTile) eTile.classList.toggle("is-on", tac.eraserActive);
+    const selErBtn = document.getElementById("azPenBarSelectiveEraserBtn");
+    if (selErBtn) selErBtn.classList.toggle("is-active", tac.eraserActive);
     syncAllMapsToolLocks();
+    syncPenDockUi();
     refreshLeftControls();
   }
 
@@ -9463,10 +9468,10 @@
   })();
 
   // Inicialização
-  document.getElementById("azMyQraInput").value = tac.myQra;
-  document.getElementById("azRoomCodeInput").value = tac.roomCode;
-  document.getElementById("azFirebaseUrlInput").value = tac.firebaseUrl;
-  document.getElementById("azToggleGhostExitBtn").textContent = tac.ghostEnabled ? "MARCADOR DE SAÍDA: ATIVADO" : "MARCADOR DE SAÍDA: DESATIVADO";
+  const _elQra = document.getElementById("azMyQraInput"); if (_elQra) _elQra.value = tac.myQra;
+  const _elRoom = document.getElementById("azRoomCodeInput"); if (_elRoom) _elRoom.value = tac.roomCode;
+  const _elFb = document.getElementById("azFirebaseUrlInput"); if (_elFb) _elFb.value = tac.firebaseUrl;
+  const _elGhost = document.getElementById("azToggleGhostExitBtn"); if (_elGhost) _elGhost.textContent = tac.ghostEnabled ? "MARCADOR DE SAÍDA: ATIVADO" : "MARCADOR DE SAÍDA: DESATIVADO";
 
   const pttSel = document.getElementById("azPttEngineSelect");
   if (pttSel) {
@@ -10649,6 +10654,12 @@
   function applyCrewRole(roleText) {
     const clean = String(roleText || "").trim().toUpperCase().slice(0, 20);
     tac.myCrewRole = clean;
+    if (clean) {
+      tac.myShape = resolveShapeForFunctionRole(clean, tac.myShape);
+      if (typeof window.azimuteApplyMyArrowShape === "function") {
+        try { window.azimuteApplyMyArrowShape(tac.myShape); } catch (_) {}
+      }
+    }
     try { localStorage.setItem("az_tac_crew_role_v1", clean); } catch (_) {}
     if (tac.roomCode) {
       broadcastPacket({ kind: "status_update", status: getEffectiveMyStatus(), crewRole: clean });
@@ -11872,8 +11883,8 @@
         if (m.getSource("az-reagrupar-wave")) m.getSource("az-reagrupar-wave").setData(gj);
         else {
           m.addSource("az-reagrupar-wave", { type: "geojson", data: gj });
-          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": "#22C55E", "fill-opacity": ["coalesce", ["get", "op"], 0.1] } });
-          m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": "#22C55E", "line-width": ["case", ["==", ["get", "edge"], 1], 2.6, 1.6], "line-opacity": ["coalesce", ["get", "lop"], 0.5] } });
+          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": "#C5A869", "fill-opacity": ["coalesce", ["get", "op"], 0.09] } });
+          m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": "#C5A869", "line-width": ["case", ["==", ["get", "edge"], 1], 2.4, 1.5], "line-opacity": ["coalesce", ["get", "lop"], 0.55] } });
         }
       } catch (_) { scheduleStyleRehydrate(m); }
     });
@@ -11889,9 +11900,15 @@
         const el = document.createElement("div");
         el.className = "az-reagrupar-pin";
         el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;";
-        el.innerHTML = '<div style="padding:3px 8px;border-radius:7px;background:#22C55E;color:#06210F;font:900 11px system-ui;letter-spacing:.5px;box-shadow:0 0 0 2px #0D0D0D,0 0 14px #22C55E;">REAGRUPAR</div>' +
-          '<div style="width:3px;height:14px;background:#22C55E;"></div><div style="width:12px;height:12px;border-radius:50%;background:#22C55E;border:2px solid #0D0D0D;"></div>' +
-          '<div style="margin-top:2px;font:800 9px system-ui;color:#22C55E;text-shadow:0 0 3px #000;">' + escapeHtmlTac(r.qra || "") + "</div>";
+        el.innerHTML =
+          '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.6px;box-shadow:0 3px 12px rgba(0,0,0,0.85);">REAGRUPAR</div>' +
+          '<div style="width:2px;height:10px;background:#C5A869;"></div>' +
+          '<svg width="28" height="28" viewBox="0 0 28 28" style="display:block;overflow:visible;">' +
+            '<circle cx="14" cy="14" r="12" fill="#0D0D0D" fill-opacity="0.55" stroke="#C5A869" stroke-width="1.8"/>' +
+            '<circle cx="14" cy="14" r="7.5" fill="none" stroke="#C5A869" stroke-width="1.6"/>' +
+            '<circle cx="14" cy="14" r="3.2" fill="#C5A869" stroke="#0D0D0D" stroke-width="1.4"/>' +
+          '</svg>' +
+          '<div style="margin-top:2px;padding:1px 5px;border-radius:4px;background:#161616;border:1px solid #C5A869;font:800 9px system-ui,sans-serif;color:#C5A869;">' + escapeHtmlTac(r.qra || "") + '</div>';
         el.addEventListener("click", function (ev) {
           ev.stopPropagation();
           if (r.ownerUid === tac.myId) {
@@ -12020,6 +12037,29 @@
   });
 
   window.AzTacReagrupar = { launch: launchReagrupar, cancel: function () { cancelReagrupar(true); }, ack: ackReagrupar, state: function () { return tac.reagrupar; } };
+  onClick("azPenBarSelectiveEraserBtn", function () {
+    const nextEr = !tac.eraserActive;
+    if (nextEr) {
+      setEraserMode(true);
+      showToast("Borracha seletiva ativa • Toque no traco ou marcador para apagar.");
+    } else {
+      setEraserMode(false);
+      setCanetaMode(true);
+    }
+  });
+  if (typeof document !== "undefined") {
+    const legacyGroupBtn = document.getElementById("azWhatsappGroupOpenBtn");
+    if (legacyGroupBtn && !legacyGroupBtn._azRedeRedirectBound) {
+      legacyGroupBtn._azRedeRedirectBound = true;
+      legacyGroupBtn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const legacyModal = document.getElementById("azWhatsappGroupModal");
+        if (legacyModal) legacyModal.style.display = "none";
+        if (typeof window.showView === "function") window.showView("rede");
+      }, true);
+    }
+  }
 
   /* ---------- FASE 3: MARCADOR "PONTO FUTURO" (COR DO INTEGRANTE, ROTA AUTO, ETA DINAMICO, STREET VIEW CACHE/VIELA, ENLACE E CONVERGENCIA) ---------- */
   const PONTO_FUTURO_TTL_MS = 2 * 60 * 60 * 1000;
