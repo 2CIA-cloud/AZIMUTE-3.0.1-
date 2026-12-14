@@ -4459,6 +4459,27 @@ function initAzimuteGeo() {
     renderRouteModeChooser("choose", { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5) });
   });
 
+  (function bindMapControlsDrawer() {
+    const btn = document.getElementById("azMapControlsDrawerBtn");
+    const col = document.getElementById("azGeoLeftOverlayCol");
+    if (!btn || !col || btn._azDrawerBound) return;
+    btn._azDrawerBound = true;
+    const syncItems = function (isOpen) {
+      col.classList.toggle("az-controls-collapsed", !isOpen);
+      btn.textContent = isOpen ? "▲" : "▼";
+      Array.prototype.forEach.call(col.children, function (ch) {
+        if (ch === btn) return;
+        ch.style.display = isOpen ? "flex" : "none";
+      });
+    };
+    syncItems(false);
+    btn.addEventListener("click", function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const willOpen = col.classList.contains("az-controls-collapsed");
+      syncItems(willOpen);
+    });
+  })();
+
   (function bindMapHoldAndContextMenu() {
     const canvasWrap = map.getCanvasContainer ? map.getCanvasContainer() : map.getCanvas();
     if (!canvasWrap || canvasWrap._azHoldBound) return;
@@ -4472,19 +4493,11 @@ function initAzimuteGeo() {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     };
 
-    const runConfiguredMapAction = function (clientX, clientY, lat, lng, isDragHold) {
-      let act = "radial";
-      try { act = localStorage.getItem("az_map_hold_action") || localStorage.getItem("az_map_longpress_action_v1") || "radial"; } catch (_) {}
-      if (act === "sv360") {
-        const w = document.getElementById("azRadialWheel");
-        if (w) w.classList.remove("is-open");
-        if (typeof window.azOpenStreetView360 === "function") window.azOpenStreetView360(lat, lng);
-      } else {
-        const sv = document.getElementById("azStreetView360Modal");
-        if (sv) { sv.classList.remove("is-open"); sv.style.display = "none"; }
-        if (typeof window.azOpenRadialAtScreen === "function") {
-          window.azOpenRadialAtScreen(clientX, clientY, lat, lng, { startDrag: Boolean(isDragHold) });
-        }
+    const openHoldRadialOnly = function (clientX, clientY, lat, lng, isDragHold) {
+      const sv = document.getElementById("azStreetView360Modal");
+      if (sv) { sv.classList.remove("is-open"); sv.style.display = "none"; }
+      if (typeof window.azOpenRadialAtScreen === "function") {
+        window.azOpenRadialAtScreen(clientX, clientY, lat, lng, { startDrag: Boolean(isDragHold) });
       }
     };
 
@@ -4502,9 +4515,9 @@ function initAzimuteGeo() {
         const pt = [startX - rect.left, startY - rect.top];
         const ll = map.unproject(pt);
         if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng)) {
-          runConfiguredMapAction(startX, startY, ll.lat, ll.lng, true);
+          openHoldRadialOnly(startX, startY, ll.lat, ll.lng, true);
         }
-      }, 2000);
+      }, 1500);
     }, { passive: true });
 
     window.addEventListener("pointermove", function (ev) {
@@ -4537,7 +4550,15 @@ function initAzimuteGeo() {
       const cx = Number(oe.clientX) || (window.innerWidth / 2);
       const cy = Number(oe.clientY) || (window.innerHeight / 2);
       if (e && e.lngLat) {
-        runConfiguredMapAction(cx, cy, e.lngLat.lat, e.lngLat.lng, false);
+        let rcAct = "sv360";
+        try { rcAct = localStorage.getItem("az_map_rightclick_action_v1") || "sv360"; } catch (_) {}
+        if (rcAct === "sv360" && typeof window.azOpenStreetView360 === "function") {
+          window.azOpenStreetView360(e.lngLat.lat, e.lngLat.lng);
+        } else if (rcAct === "destino" && typeof window.azimuteRequestRoute === "function") {
+          window.azimuteRequestRoute(e.lngLat.lat, e.lngLat.lng, e.lngLat.lat.toFixed(5) + ", " + e.lngLat.lng.toFixed(5), { autoStart: false });
+        } else {
+          openHoldRadialOnly(cx, cy, e.lngLat.lat, e.lngLat.lng, false);
+        }
       }
     });
   })();

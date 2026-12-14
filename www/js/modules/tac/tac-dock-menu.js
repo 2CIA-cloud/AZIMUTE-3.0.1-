@@ -484,8 +484,7 @@
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<span style="font:700 11px system-ui,sans-serif;color:#E5DEC9;">Ao Segurar no Mapa:</span>' +
               '<select id="azCfgLongPressActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 10.5px system-ui,sans-serif;max-width:190px;">' +
-                '<option value="radial"' + (lpVal === "radial" ? " selected" : "") + '>Menu Radial (com anel de Pins)</option>' +
-                '<option value="sv360"' + (lpVal === "sv360" ? " selected" : "") + '>Gerar Vis\u00E3o da Rua 360\u00B0</option>' +
+                '<option value="radial" selected>Menu Radial (com anel de Pins)</option>' +
               '</select>' +
             '</div>' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
