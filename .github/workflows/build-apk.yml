@@ -60,6 +60,43 @@ jobs:
           done
           ls -la android/app/src/main/res/mipmap-xxxhdpi/ android/app/src/main/res/mipmap-anydpi-v26/
 
+      - name: Gradle & AGP 8+ Plugin Compatibility
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+          function walk(dir, out) {
+            if (!fs.existsSync(dir)) return;
+            for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+              const p = path.join(dir, ent.name);
+              if (ent.isDirectory()) walk(p, out);
+              else if (ent.isFile() && ent.name.endsWith(".gradle")) out.push(p);
+            }
+          }
+          const files = [];
+          walk("android", files);
+          walk("node_modules/@capacitor-community", files);
+          for (const f of files) {
+            let txt = fs.readFileSync(f, "utf8");
+            const orig = txt;
+            txt = txt.replace(/jcenter\s*\(\s*\)/g, "mavenCentral()");
+            if (f.includes("@capacitor-community") && /apply\s+plugin:\s*[\x27"]com\.android\.library[\x27"]/.test(txt) && !/\bnamespace\b/.test(txt)) {
+              const manPath = path.join(path.dirname(f), "src", "main", "AndroidManifest.xml");
+              let ns = "com.capacitor.plugin.compat";
+              if (fs.existsSync(manPath)) {
+                const m = fs.readFileSync(manPath, "utf8").match(/package="([^"]+)"/);
+                if (m && m[1]) ns = m[1];
+              }
+              txt = txt.replace(/android\s*\{/, `android {\n    namespace "${ns}"`);
+            }
+            if (f.includes("@capacitor-community")) {
+              txt = txt.replace(/compileSdkVersion\s+\d+/g, "compileSdkVersion project.hasProperty(\x27compileSdkVersion\x27) ? rootProject.ext.compileSdkVersion : 34");
+              txt = txt.replace(/targetSdkVersion\s+\d+/g, "targetSdkVersion project.hasProperty(\x27targetSdkVersion\x27) ? rootProject.ext.targetSdkVersion : 34");
+            }
+            if (txt !== orig) fs.writeFileSync(f, txt);
+          }
+          '
+
       - name: Configure Android Permissions & Cleartext Traffic
         run: |
           node -e '
