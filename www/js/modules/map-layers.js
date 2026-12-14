@@ -1514,7 +1514,9 @@
       }
       const allLayers = (map.getStyle() && map.getStyle().layers) || [];
       allLayers.forEach(function (l) {
-        if (l.type === "raster" && l.id !== layerId) {
+        if (l.id === layerId) return;
+        if (l.id && l.id.indexOf("az-") === 0 && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer") return;
+        if (l.type === "raster" || l.type === "fill" || l.type === "fill-extrusion" || l.type === "background") {
           try { map.setLayoutProperty(l.id, "visibility", "none"); } catch (_) {}
         }
       });
@@ -1523,7 +1525,8 @@
       if (map.getLayer(lblLayerId)) map.setLayoutProperty(lblLayerId, "visibility", "none");
       const allLayers = (map.getStyle() && map.getStyle().layers) || [];
       allLayers.forEach(function (l) {
-        if (l.id !== layerId && l.id !== lblLayerId && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer" && (l.type === "fill" || l.type === "background" || l.type === "raster")) {
+        if (l.id === layerId || l.id === lblLayerId || l.id === "az-claro-layer" || l.id === "az-escuro-layer" || l.id === "az-3d-buildings" || l.id === "az-hillshade-layer") return;
+        if (l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "raster") {
           try { map.setLayoutProperty(l.id, "visibility", "visible"); } catch (_) {}
         }
       });
@@ -1611,9 +1614,9 @@
             }
           } else if (layer.type === "fill-extrusion" && layer.id !== "az-3d-buildings") {
             try { m.setLayoutProperty(layer.id, "visibility", tac.satMode ? "none" : "visible"); } catch (_) {}
-          } else if (tac.satMode && layer.type === "fill" && (sLayer.includes("building") || lid.includes("building") || sLayer.includes("land") || lid.includes("park"))) {
-            try { m.setPaintProperty(layer.id, "fill-opacity", 0.06); } catch (_) {}
-
+          } else if (tac.satMode && layer.type === "fill" && !(layer.id && layer.id.indexOf("az-") === 0)) {
+            try { m.setLayoutProperty(layer.id, "visibility", "none"); } catch (_) {}
+          }
         });
       }
     });
