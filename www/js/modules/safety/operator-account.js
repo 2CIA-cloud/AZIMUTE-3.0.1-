@@ -407,7 +407,33 @@
     return roleClean ? ((clean || "01") + " - " + roleClean) : (clean || "01 - MOT");
   }
 
+  const ROOM_AUTO_PALETTE = [
+    "#C5A869", "#4ADE80", "#38BDF8", "#F59E0B", "#EF4444", "#A855F7",
+    "#2DD4BF", "#FBBF24", "#60A5FA", "#34D399", "#FB923C", "#E2E8F0"
+  ];
+
+  function assignAutoRoomColor(uid, roomCode, teammatesObj) {
+    const used = new Set();
+    if (teammatesObj && typeof teammatesObj === "object") {
+      Object.values(teammatesObj).forEach(function (m) {
+        if (m && m.uid !== uid && m.colorHex) used.add(String(m.colorHex).toUpperCase());
+      });
+    }
+    const seedStr = String(uid || "") + "|" + String(roomCode || "");
+    let h = 0;
+    for (let i = 0; i < seedStr.length; i++) h = ((h << 5) - h + seedStr.charCodeAt(i)) | 0;
+    const startIdx = Math.abs(h) % ROOM_AUTO_PALETTE.length;
+    let chosen = ROOM_AUTO_PALETTE[startIdx];
+    for (let k = 0; k < ROOM_AUTO_PALETTE.length; k++) {
+      const cand = ROOM_AUTO_PALETTE[(startIdx + k) % ROOM_AUTO_PALETTE.length];
+      if (!used.has(cand.toUpperCase())) { chosen = cand; break; }
+    }
+    return setActiveOperatorColor(chosen);
+  }
+
   global.AzOperatorAccountIdentity = {
+    ROOM_AUTO_PALETTE: ROOM_AUTO_PALETTE,
+    assignAutoRoomColor: assignAutoRoomColor,
     getActiveOperatorColor: getActiveOperatorColor,
     setActiveOperatorColor: setActiveOperatorColor,
     formatCodinomeFuncao: formatCodinomeFuncao

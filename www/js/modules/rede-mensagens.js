@@ -928,12 +928,25 @@
       ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
       : renderRoleGeometrySvg("VIATURA", "#C5A869", 14);
     const roomHeaderHtml =
-      '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
-        '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
-          '<button type="button" id="azRedeRoomAvatarBtn" title="Alterar foto da sala" aria-label="Alterar foto da sala" style="width:30px;height:30px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
-          '<span style="font:800 11.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span>' +
+      '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
+            '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
+            '<button type="button" id="azRedeRoomRenameBtn" title="Renomear sala" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:6px;min-width:0;cursor:pointer;color:#F5F5F5;">' +
+              '<span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span>' +
+              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+            '</button>' +
+          '</div>' +
+          '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
-        '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
+        '<div id="azRedeRoomPhotoMenu" style="display:none;gap:6px;align-items:center;padding:4px 0;">' +
+          '<button type="button" id="azRedeViewRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;">Ver foto da sala</button>' +
+          '<button type="button" id="azRedeEditRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;background:#C5A869;color:#0D0D0D;">Alterar foto da sala</button>' +
+        '</div>' +
+        '<div id="azRedeRoomRenameBox" style="display:none;gap:6px;align-items:center;padding:2px 0;">' +
+          '<input id="azRedeRoomRenameInp" type="text" value="' + escHtml(activeConv.title || "") + '" maxlength="32" placeholder="Novo nome da sala..." style="' + inpCss + 'flex:1;min-width:0;padding:5px 8px;" />' +
+          '<button type="button" id="azRedeRoomRenameSaveBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">Renomear Sala</button>' +
+        '</div>' +
       '</div>';
 
     return roomHeaderHtml +
@@ -1082,17 +1095,6 @@
           '<select id="azRedeProfRole" style="' + fieldCss + '">' + rolesOpts + '</select>' +
           '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="PEL (ex: 1o PEL)" style="' + fieldCss + '" />' +
           '<button type="button" id="azRedeProfSaveBtn" style="' + btnCss + 'flex:1 1 calc(50% - 3px);background:#C5A869;color:#0D0D0D;">SALVAR PERFIL</button>' +
-        '</div>' +
-        '<div style="padding-top:7px;border-top:1px solid #262626;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
-          '<span style="font:800 9px monospace;color:#8E8E93;">COR DO MARCADOR:</span>' +
-          '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
-            ["#C5A869","#4ADE80","#38BDF8","#F59E0B","#EF4444","#A855F7","#EC4899","#FFFFFF"].map(function (c) {
-              const curCol = getActiveOpColorUnified();
-              const on = curCol === c.toUpperCase();
-              return '<button type="button" data-rm-marker-color="' + c + '" title="' + c + '" style="width:20px;height:20px;border-radius:50%;background:' + c + ';border:2px solid ' + (on ? '#FFFFFF' : '#262626') + ';cursor:pointer;padding:0;"></button>';
-            }).join("") +
-            '<input type="color" id="azRedeProfColorInp" value="' + escHtml(myProfile.markerColor || (tac && tac.myColor) || "#C5A869") + '" style="width:24px;height:22px;padding:0;border:1px solid #262626;background:#0D0D0D;border-radius:4px;cursor:pointer;" />' +
-          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -1790,12 +1792,54 @@
       };
     }
     const roomAvBtn = byId("azRedeRoomAvatarBtn"), roomMenuPhotoBtn = byId("azRedeMenuRoomPhotoBtn"), roomPhotoInp = byId("azRedeRoomPhotoInp");
+    const roomPhotoMenu = byId("azRedeRoomPhotoMenu"), viewRoomPhotoBtn = byId("azRedeViewRoomPhotoBtn"), editRoomPhotoBtn = byId("azRedeEditRoomPhotoBtn");
+    const roomRenameBtn = byId("azRedeRoomRenameBtn"), roomRenameBox = byId("azRedeRoomRenameBox"), roomRenameSaveBtn = byId("azRedeRoomRenameSaveBtn");
+    if (roomAvBtn && roomPhotoMenu) {
+      roomAvBtn.onclick = function () {
+        roomPhotoMenu.style.display = roomPhotoMenu.style.display === "flex" ? "none" : "flex";
+        if (roomRenameBox) roomRenameBox.style.display = "none";
+      };
+    }
+    if (viewRoomPhotoBtn) {
+      viewRoomPhotoBtn.onclick = function () {
+        if (roomPhotoMenu) roomPhotoMenu.style.display = "none";
+        const u = getRoomAvatarUrl(ui.activeConvId);
+        if (u) openFullscreenPhoto(u);
+        else { const Az = getAz(); if (Az && Az.showToast) Az.showToast("Nenhuma foto definida para esta sala.", 1800); }
+      };
+    }
+    if (editRoomPhotoBtn && roomPhotoInp) {
+      editRoomPhotoBtn.onclick = function () {
+        if (roomPhotoMenu) roomPhotoMenu.style.display = "none";
+        roomPhotoInp.click();
+      };
+    }
+    if (roomRenameBtn && roomRenameBox) {
+      roomRenameBtn.onclick = function () {
+        roomRenameBox.style.display = roomRenameBox.style.display === "flex" ? "none" : "flex";
+        if (roomPhotoMenu) roomPhotoMenu.style.display = "none";
+        const rInp = byId("azRedeRoomRenameInp");
+        if (rInp && roomRenameBox.style.display === "flex") rInp.focus();
+      };
+    }
+    if (roomRenameSaveBtn) {
+      roomRenameSaveBtn.onclick = function () {
+        const newTitle = String(byId("azRedeRoomRenameInp")?.value || "").trim().slice(0, 32);
+        if (!newTitle) return;
+        const conv = state.conversations[ui.activeConvId];
+        if (conv) {
+          conv.title = newTitle;
+          persistState();
+          const Az = getAz(); if (Az && Az.showToast) Az.showToast("Sala renomeada: " + newTitle, 2000);
+          renderView();
+        }
+      };
+    }
     if (roomPhotoInp) {
-      if (roomAvBtn) roomAvBtn.onclick = function () { roomPhotoInp.click(); };
       if (roomMenuPhotoBtn) roomMenuPhotoBtn.onclick = function () { roomPhotoInp.click(); };
       roomPhotoInp.onchange = function () {
         const f = roomPhotoInp.files && roomPhotoInp.files[0]; if (!f) return;
-        resizeImageFileToDataUrl(f, 128, function (dataUrl) {
+        resizeImageFileToDataUrl(f, 256, function (dataUrl) {
           setRoomAvatarUrl(ui.activeConvId, dataUrl);
           ui.topDrawerOpen = false;
           renderView();
@@ -1829,6 +1873,11 @@
         const pass = (byId("azRedeSalaPassInp")?.value || "").trim();
         const tacObj = getTac();
         if (tacObj && code) { tacObj.roomCode = code; tacObj.roomPassword = pass; }
+        if (code && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+          const autoCol = global.AzOperatorAccountIdentity.assignAutoRoomColor(myProfile.uid, code, tacObj && tacObj.teammates);
+          myProfile.markerColor = autoCol;
+          if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
+        }
         if (global.AzTac && typeof global.AzTac.joinRoom === "function" && code) {
           try { global.AzTac.joinRoom(code, pass); } catch (_) {}
         }
@@ -1836,27 +1885,6 @@
         renderView();
       };
     }
-    const applyMarkerCol = function (hex) {
-      if (!hex) return;
-      const cleanHex = (global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.setActiveOperatorColor === "function")
-        ? global.AzOperatorAccountIdentity.setActiveOperatorColor(hex)
-        : String(hex).trim().toUpperCase();
-      myProfile.markerColor = cleanHex;
-      try {
-        if (typeof localStorage !== "undefined") {
-          localStorage.setItem("az_op_active_color", cleanHex);
-          localStorage.setItem("az_tac_marker_color_v1", cleanHex);
-        }
-      } catch (_) {}
-      const tacObj = getTac(); if (tacObj) tacObj.myColor = cleanHex;
-      if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(cleanHex); } catch (_) {} }
-      renderView();
-    };
-    host.querySelectorAll("[data-rm-marker-color]").forEach(function (b) {
-      b.onclick = function () { applyMarkerCol(b.getAttribute("data-rm-marker-color")); };
-    });
-    const profColInp = byId("azRedeProfColorInp");
-    if (profColInp) profColInp.onchange = function () { applyMarkerCol(profColInp.value); };
     const shareInvBtn = byId("azRedeShareInvBtn"); if (shareInvBtn && ui.activeInvite && global.AzQrSync && typeof global.AzQrSync.shareShiftInviteLink === "function") shareInvBtn.onclick = function () { global.AzQrSync.shareShiftInviteLink(ui.activeInvite); };
     const reqJoinBtn = byId("azRedeReqJoinBtn");
     if (reqJoinBtn) {

@@ -1258,7 +1258,11 @@ carregarUnidades1RPM();
     const qra = (document.getElementById("azWaQraInput")?.value || "").trim().toUpperCase();
     const room = (document.getElementById("azWaRoomInput")?.value || "").trim().toUpperCase();
     const pass = (document.getElementById("azWaRoomPassInput")?.value || "").trim();
-    if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
+    if (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+        const autoCol = window.AzOperatorAccountIdentity.assignAutoRoomColor(tac.myId, room, tac.teammates);
+        if (window.AzTac && typeof window.AzTac.setSelfMarkerColor === "function") { try { window.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
+      }
+      if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
       const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
       if (!res || !res.ok) return;
     }
@@ -1992,7 +1996,11 @@ carregarUnidades1RPM();
     const qra = (document.getElementById("azCommsQraInput")?.value || "").trim().toUpperCase();
     const room = (document.getElementById("azCommsRoomInput")?.value || "").trim().toUpperCase();
     const pass = (document.getElementById("azCommsRoomPassInput")?.value || "").trim();
-    if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
+    if (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+        const autoCol = window.AzOperatorAccountIdentity.assignAutoRoomColor(tac.myId, room, tac.teammates);
+        if (window.AzTac && typeof window.AzTac.setSelfMarkerColor === "function") { try { window.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
+      }
+      if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
       const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
       if (!res || !res.ok) return;
     }
