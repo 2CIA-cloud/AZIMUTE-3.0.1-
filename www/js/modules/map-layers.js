@@ -7552,6 +7552,16 @@
       (sig.offline && !mate.emergency) ? 1 : 0, mate.emergency ? 1 : 0, shapeId
     ].join("|");
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
+    const formatMateLabel = function (mt) {
+      const rawQ = String((mt && mt.qra) || "OPERADOR").replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
+      if (rawQ.indexOf(" - ") >= 0) return rawQ;
+      const roleStr = String((mt && (mt.funcRole || mt.crewRole)) || "").replace(/_/g, " ").trim().toUpperCase();
+      return roleStr ? (rawQ + " - " + roleStr) : rawQ;
+    };
+    const mateLabelText = formatMateLabel(mate);
+    if (mate.colorHex && /^#[0-9a-f]{6}$/i.test(String(mate.colorHex).trim())) {
+      hex = String(mate.colorHex).trim().toUpperCase();
+    }
     if (ex) {
       ex._absHeading = heading;
       if (ex._lastLat !== mate.lat || ex._lastLng !== mate.lng) {
@@ -7559,6 +7569,8 @@
         ex._lastLng = mate.lng;
         ex.marker.setLngLat([mate.lng, mate.lat]);
       }
+      const qraEl = ex.el.querySelector(".az-mate-qra-lbl");
+      if (qraEl && qraEl.textContent !== mateLabelText) qraEl.textContent = mateLabelText;
       if (ex._lastVisualSig === visualSig) {
         ex.el.style.setProperty("--mate-heading", `${relHeading.toFixed(1)}deg`);
         return;
@@ -7605,7 +7617,7 @@
     el.style.setProperty("--sig-speed", mate.emergency ? "0.85s" : sig.speed);
     el.innerHTML =
       `<div class="az-tac-pin-badge">` +
-        `<span class="az-mate-qra-lbl">${escapeHtmlTac(mate.qra || "OPERADOR")}</span>` +
+        `<span class="az-mate-qra-lbl">${escapeHtmlTac(mateLabelText)}</span>` +
         `<span class="az-mate-subroom-tag" style="display:${subTag ? "inline-block" : "none"};">${escapeHtmlTac(subTag)}</span>` +
         `<button type="button" class="az-pin-k9-chip${isK9 ? " is-active" : ""}" data-pin-k9-uid="${mate.uid}" title="Ativar/parar K9 direto neste operador">${isK9 ? "K9 ON" : "K9"}</button>` +
         `<span class="az-mate-status-pill" style="display:${showPill ? "block" : "none"};">${effStatus}</span>` +
