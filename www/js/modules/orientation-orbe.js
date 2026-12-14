@@ -125,7 +125,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
                 return;
             }
 
-            updateCompassUiWithValidHeading(screenHeading);
+            updateCompassUiWithValidHeading(getAzimuteFinalHeadingOr(((screenHeading + 180) % 360 + 360) % 360));
         }
 
         let _azOrbeCompassUnsub = null;

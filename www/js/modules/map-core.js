@@ -1,4 +1,4 @@
-﻿/* AZIMUTE — js/modules/map-core.js (Mapa base MapLibre, gestos, GPS/Bussola, camadas, ORBE e roteamento) */
+/* AZIMUTE — js/modules/map-core.js (Mapa base MapLibre, gestos, GPS/Bussola, camadas, ORBE e roteamento) */
 
 /* AZIMUTE — js/modules/map-layers.js (MapLibre, camadas, transicao leve sem blur, controles e interacoes do mapa) */
 
@@ -734,13 +734,13 @@ function initAzimuteGeo() {
     return isLandscapeMode() ? calOffsetLandscape : calOffsetPortrait;
   }
 
-  // native_rotation_vector chega 180 graus defasado: compensa ANTES do offset CAL (portrait/landscape)
-  let nativeHeadingCompDeg = 0;
-  function setCompassSourceComp(source) {
-    nativeHeadingCompDeg = source === "native_rotation_vector" ? 180 : 0;
+  // Correcao permanente de +180 graus no calculo padrao do sensor invertido (calibragem 0 = norte real)
+  let nativeHeadingCompDeg = 180;
+  function setCompassSourceComp() {
+    nativeHeadingCompDeg = 180;
   }
   function getCompensatedSensorHeading() {
-    return normalizeAngle(rawCompassHeading + nativeHeadingCompDeg);
+    return normalizeAngle((rawCompassHeading + nativeHeadingCompDeg) % 360);
   }
   function getFinalHeading() {
     return normalizeAngle(getCompensatedSensorHeading() + getActiveCalibrationOffset());
@@ -1056,13 +1056,29 @@ function initAzimuteGeo() {
   window._azTriggerMarkerPulse = triggerSmoothMarkerPulse;
 
   let myArrowShape = safeGetLs("az_tac_my_shape", "triangulo") || "triangulo";
+  const SELF_SHAPE_CYCLE = ["triangulo", "circulo", "quadrado", "hexagono", "losango"];
+  function normalizeSelfShapeId(shapeId) {
+    const s = String(shapeId || "").trim().toLowerCase();
+    if (s === "triangulo" || s === "circulo" || s === "quadrado" || s === "hexagono" || s === "losango" || s === "quadrado_cruz") return s;
+    return "triangulo";
+  }
   function buildSelfMarkerShapeInner(shapeId, col) {
-    const sh = shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+    const sh = normalizeSelfShapeId(shapeId);
+    const tip = `<polygon data-az-shape-fill="1" points="16,1 21,8 11,8" fill="${col}" stroke="#0D0D0D" stroke-width="1.6" stroke-linejoin="round"/>`;
     if (sh === "quadrado") {
-      return `<polygon data-az-shape-fill="1" points="16,1 21,8 11,8" fill="${col}" stroke="#0D0D0D" stroke-width="1.6" stroke-linejoin="round"/><rect data-az-shape-fill="1" x="7" y="9" width="18" height="18" rx="2.5" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
+      return `${tip}<rect data-az-shape-fill="1" x="7" y="9" width="18" height="18" rx="2.5" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
     }
     if (sh === "circulo") {
-      return `<polygon data-az-shape-fill="1" points="16,1 21,8 11,8" fill="${col}" stroke="#0D0D0D" stroke-width="1.6" stroke-linejoin="round"/><circle data-az-shape-fill="1" cx="16" cy="18.5" r="9" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
+      return `${tip}<circle data-az-shape-fill="1" cx="16" cy="18.5" r="9" fill="${col}" stroke="#0D0D0D" stroke-width="2"/>`;
+    }
+    if (sh === "hexagono") {
+      return `${tip}<polygon data-az-shape-fill="1" points="16,8 25.6,13.3 25.6,23.7 16,29 6.4,23.7 6.4,13.3" fill="${col}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    if (sh === "losango") {
+      return `${tip}<polygon data-az-shape-fill="1" points="16,7.6 26.4,18.5 16,29.4 5.6,18.5" fill="${col}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>`;
+    }
+    if (sh === "quadrado_cruz") {
+      return `${tip}<rect data-az-shape-fill="1" x="7" y="9" width="18" height="18" rx="2.2" fill="${col}" stroke="#0D0D0D" stroke-width="2"/><line x1="16" y1="11.5" x2="16" y2="24.5" stroke="#0D0D0D" stroke-width="2"/><line x1="9.5" y1="18" x2="22.5" y2="18" stroke="#0D0D0D" stroke-width="2"/>`;
     }
     return `<polygon data-az-shape-fill="1" points="16,2 27,28 16,22 5,28" fill="${col}" stroke="#0D0D0D" stroke-width="2" stroke-linejoin="round"/>`;
   }
@@ -1087,13 +1103,25 @@ function initAzimuteGeo() {
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     const initShape = (tacRef && tacRef.myShape) || myArrowShape || "triangulo";
     const initCol = (tacRef && tacRef.emergencyActive) ? "#EF4444" : arrowColor;
+    const initConeDeg = normalizeAngle((Number.isFinite(stableHeading) ? stableHeading : 0) - getMapBearing());
+    animVisualAngle = initConeDeg;
+    gpsArrowEl.style.zIndex = "15";
     gpsArrowEl.innerHTML = `
       <div class="az-smooth-pulse"></div>
       <div class="az-smooth-pulse is-r2"></div>
-      <svg class="az-smooth-svg" width="32" height="32" viewBox="0 0 32 32">
+      <svg class="az-user-fov-cone" width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" style="position:absolute;left:50%;top:50%;width:96px;height:96px;margin-left:-48px;margin-top:-48px;pointer-events:none;z-index:1;opacity:0.46;transform:rotate(${initConeDeg.toFixed(1)}deg);">
+        <defs>
+          <radialGradient id="azUserConeGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#C5A869" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#C5A869" stop-opacity="0.02"/>
+          </radialGradient>
+        </defs>
+        <path d="M48,48 L22,8 A46,46 0 0,1 74,8 Z" fill="url(#azUserConeGrad)" stroke="#C5A869" stroke-opacity="0.45" stroke-width="1"/>
+      </svg>
+      <svg class="az-smooth-svg" width="32" height="32" viewBox="0 0 32 32" style="position:relative;z-index:2;transform:rotate(${initConeDeg.toFixed(1)}deg);">
         ${buildSelfMarkerShapeInner(initShape, initCol)}
       </svg>
-      <div class="az-self-status-badge" id="azSelfStatusMapBadge" style="display:none;"></div>
+      <div class="az-self-status-badge" id="azSelfStatusMapBadge" style="display:none;z-index:3;"></div>
     `;
     gpsPulseEl = gpsArrowEl.querySelector(".az-smooth-pulse");
     gpsPulseEl2 = gpsArrowEl.querySelector(".az-smooth-pulse.is-r2");
@@ -1112,16 +1140,25 @@ function initAzimuteGeo() {
   }
 
   window.azimuteApplyMyArrowShape = function (shapeId) {
-    const sh = shapeId === "quadrado" || shapeId === "circulo" ? shapeId : "triangulo";
+    const sh = normalizeSelfShapeId(shapeId);
     myArrowShape = sh;
     try { localStorage.setItem("az_tac_my_shape", sh); } catch (_) {}
+    const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+    if (tacRef) tacRef.myShape = sh;
     if (gpsArrowSvg) {
-      const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
+      const tacEm = Boolean(tacRef && tacRef.emergencyActive);
       const col = tacEm ? "#EF4444" : arrowColor;
       gpsArrowSvg.innerHTML = buildSelfMarkerShapeInner(sh, col);
       gpsArrowSvg.setAttribute("data-shape", sh);
       gpsArrowPoly = gpsArrowSvg.querySelector("polygon");
     }
+  };
+  window.azCycleMyArrowShape = function () {
+    const cur = normalizeSelfShapeId(myArrowShape);
+    const idx = SELF_SHAPE_CYCLE.indexOf(cur);
+    const next = SELF_SHAPE_CYCLE[(idx + 1) % SELF_SHAPE_CYCLE.length];
+    window.azimuteApplyMyArrowShape(next);
+    return next;
   };
 
   window.azUpdateSelfStatusBadge = function (label, colHex) {
@@ -1209,12 +1246,18 @@ function initAzimuteGeo() {
       }
 
       if (gpsArrowSvg) {
-        const targetVisual = normalizeAngle(stableHeading - getMapBearing());
+        const fallbackDeg = Number.isFinite(stableHeading) ? stableHeading : 0;
+        const targetVisual = normalizeAngle(fallbackDeg - getMapBearing());
         const diff = shortestAngleDiff(animVisualAngle, targetVisual);
+        const coneEl = gpsArrowEl ? gpsArrowEl.querySelector(".az-user-fov-cone") : null;
         if (Math.abs(diff) > 0.5) {
           animVisualAngle = normalizeAngle(animVisualAngle + diff * 0.22);
-          gpsArrowSvg.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
+          const rotCss = `rotate(${animVisualAngle.toFixed(1)}deg)`;
+          gpsArrowSvg.style.transform = rotCss;
+          if (coneEl) coneEl.style.transform = rotCss;
           needsAnotherFrame = true;
+        } else if (coneEl && !coneEl.style.transform) {
+          coneEl.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
         }
       }
 

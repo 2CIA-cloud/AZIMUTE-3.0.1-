@@ -2618,3 +2618,15 @@ main#mainContainer > section#view-rede.azimute-active-view {
 #azAuthGate {
   padding-bottom: calc(max(18px, var(--az-safe-bottom, 0px)) + var(--az-kb-inset, 0px)) !important;
 }
+/* Cone de visao do usuario sempre visivel acima do mapa */
+.az-smooth-marker {
+  z-index: 15 !important;
+  overflow: visible !important;
+}
+.az-user-fov-cone {
+  opacity: 0.46 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+}
+/* Desativar globalmente a bolinha flutuante do Nomad (#azNexoCopilotWidget) */
+#azNexoCopilotWidget { display: none !important; }

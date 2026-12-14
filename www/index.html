@@ -526,8 +526,6 @@
         <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar / Destravar movimento do mapa">
           <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
         </button>
-        <button type="button" class="az-hud-glass-btn" id="azGeoPlusFiltersBtn" aria-label="Filtros de Camadas" title="Filtros do Mapa" style="font-size:18px;font-weight:900;color:#C5A869 !important;">+</button>
-        <button type="button" class="az-hud-glass-btn" id="azMapOrientationBtn" onclick="window.azCycleMapOrientation && window.azCycleMapOrientation()" title="Orientação do Mapa: Auto / Vertical / Horizontal" style="font-size:8.5px !important;font-weight:900 !important;color:#C5A869 !important;">AUTO</button>
       </div>
       <button type="button" id="azGeoLockBadge" class="az-geo-lock-badge" title="Travar rumo do mapa ao manusear o celular">
         <span>RUMO LIVRE</span>
@@ -646,10 +644,7 @@
       </div>
   </div>
 
-  <button type="button" id="azGeoDrawerToggle" class="az-geo-drawer-btn" aria-expanded="false" onclick="window.azimuteToggleGeoDrawer()">
-    <span>FERRAMENTAS</span>
-    <span id="azGeoDrawerArrow">ABRIR +</span>
-  </button>
+
   <button type="button" id="azMapScrollDownBtn" aria-label="Descer para controles abaixo do mapa" title="Rolar para Tela Bloqueada e painéis" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
     <svg id="azMapScrollDownSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
   </button>
@@ -2624,6 +2619,18 @@
       <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
       Viaturas
     </button>
+    <button type="button" class="az-grid-tile" id="azGridFiltersTile" onclick="(function(){ var b=document.getElementById('azGeoCfgBox'); if(b){ b.classList.toggle('is-open'); } var d=document.getElementById('azAtakRightDock'); if(d) d.classList.remove('is-open'); })()">
+      <svg viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+      Filtros Mapa
+    </button>
+    <button type="button" class="az-grid-tile" id="azGridToolsDrawerTile" onclick="(function(){ if(window.azimuteToggleGeoDrawer) window.azimuteToggleGeoDrawer(); var d=document.getElementById('azAtakRightDock'); if(d) d.classList.remove('is-open'); })()">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      Ferramentas
+    </button>
+    <button type="button" class="az-grid-tile" id="azGridCycleShapeTile" onclick="(function(){ if(window.azCycleMyArrowShape) window.azCycleMyArrowShape(); })()">
+      <svg viewBox="0 0 24 24"><polygon points="12 3 21 19 3 19"/></svg>
+      Trocar Ícone
+    </button>
     <button type="button" class="az-grid-tile" id="azGridSatTile" data-grid-act="toggle_sat">
       <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
       Satélite
@@ -4200,7 +4207,7 @@
 </dialog>
 
 <!-- BOTAO FLUTUANTE COMPACTO TIPO META AI: TOQUE ABRE / SEGURAR GRAVA AUDIO -->
-<div id="azNexoCopilotWidget" style="display:flex;position:fixed;left:calc(12px + var(--az-safe-left,0px));bottom:calc(74px + var(--az-safe-bottom,0px));z-index:var(--az-z-map-controls,100050);align-items:center;gap:8px;pointer-events:none;">
+<div id="azNexoCopilotWidget" aria-hidden="true" style="display:none !important;position:fixed;left:calc(12px + var(--az-safe-left,0px));bottom:calc(74px + var(--az-safe-bottom,0px));z-index:var(--az-z-map-controls,100050);align-items:center;gap:8px;pointer-events:none;">
   <button type="button" id="azNexoOrbBtn" aria-label="NOMAD (Toque para comando rapido HUD, segure para falar)" title="NOMAD • Toque para comando HUD ou segure para falar" style="pointer-events:auto;">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="8.5"></circle>

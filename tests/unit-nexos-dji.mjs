@@ -792,7 +792,7 @@ sandbox.document = {
   querySelectorAll: () => []
 };
 await sandbox.AzNexoOrchestrator.executeActionObj(savedConnectAct);
-assert.strictEqual(routedCfgView, 'nexo', 'Clicking persisted AI config action must navigate to NOMAD (nexo)');
+assert.strictEqual(routedCfgView, 'rede', 'Clicking persisted AI config action must navigate to NOMAD (nexo)');
 assert.strictEqual(configTabUnhidden, true, 'Clicking persisted AI config action must unhide #azNomadPane_config');
 assert.strictEqual(scrolledAiPanel, true, 'Must scroll #nexoAiConfigPanel into view');
 delete sandbox.document;
@@ -1334,7 +1334,7 @@ sandbox.AzNexoAi.saveConfig({ provider: 'gemini', geminiKey: 'AQ.Ab8CooldownRout
 if (typeof sandbox.AzNexoAi.resetModelCooldowns === 'function') sandbox.AzNexoAi.resetModelCooldowns();
 let ackFetchCalls = 0;
 sandbox.fetch = async () => { ackFetchCalls++; return { ok: true, json: async () => ({}) }; };
-for (const greet of ['oi', 'olá', 'bom dia', 'boa tarde', 'boa noite', 'nexo', 'qap', 'ok', 'Oi Nexo!']) {
+for (const greet of ['oi', 'olá', 'bom dia', 'boa tarde', 'boa noite', 'rede', 'qap', 'ok', 'Oi Nexo!']) {
   const gRes = await sandbox.AzNexoOrchestrator.interpretAndExecute(greet);
   assert.strictEqual(gRes.intent, 'ack_local', 'Greeting must resolve locally as ack_local: ' + greet);
   assert.strictEqual(gRes.replyText, 'QAP. Pronto. Informe a demanda.', 'Expected crisp QAP greeting reply for: ' + greet);
@@ -2543,7 +2543,7 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must follow 7 official tabs: Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'rede', 'atalhos', 'configuracoes'], 'Footer catalog must follow 7 official tabs: Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');
@@ -2558,7 +2558,7 @@ const pilCardPos = idxHtml5.indexOf('id="rpasPilotMaterialsCard"');
 assert(simCardPos > 0 && pilCardPos > simCardPos, 'index.html must place rpasSim3dCard right before rpasPilotMaterialsCard (penultimate)');
 assert(/id="rpasSim3dExpandableBody"[^>]*class="hidden/.test(idxHtml5), 'index.html rpasSim3dExpandableBody must start hidden');
 const footerOrderIdx = ['bnav-home', 'bnav-regioes', 'bnav-gps', 'bnav-saude', 'bnav-nexo', 'bnav-atalhos', 'bnav-configuracoes'].map(id => idxHtml5.indexOf(`id="${id}"`));
-assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 7 official corridors: home -> regioes -> gps -> saude -> nexo -> atalhos -> configuracoes');
+assert(footerOrderIdx.every((pos, i) => pos > 0 && (i === 0 || pos > footerOrderIdx[i - 1])), 'index.html footer must render 7 official corridors: home -> regioes -> gps -> saude -> rede -> atalhos -> configuracoes');
 assert(!idxHtml5.includes('id="azFooterCollapseBtn"') && !idxHtml5.includes('id="azDiscreteBackBtn"'), 'Legacy footer collapse and discrete back buttons must not exist');
 assert(idxHtml5.includes('id="azUnifiedBackBtn"') && idxHtml5.includes('id="azAuthGate"'), 'Unified back button and Auth Gate must exist in index.html');
 
@@ -4075,12 +4075,12 @@ await (async () => {
 
   // NavManager 7 Corredores Oficiais + mapeamento subpastas
   const nav = ev7Sandbox.AzNav;
-  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes']);
-  assert.strictEqual(nav.getCorridorForView('nexo'), 'nexo');
+  assert.deepStrictEqual(Array.from(nav.CORRIDORS), ['home', 'regioes', 'gps', 'saude', 'rede', 'atalhos', 'configuracoes']);
+  assert.strictEqual(nav.getCorridorForView('rede'), 'rede');
   assert.strictEqual(nav.getCorridorForView('18bpm'), 'regioes');
   assert.strictEqual(nav.getCorridorForView('atalhos'), 'atalhos');
   assert.strictEqual(nav.getCorridorForView('rpas'), 'atalhos');
-  assert.strictEqual(nav.isSubfolderView('nexo'), false);
+  assert.strictEqual(nav.isSubfolderView('rede'), false);
   assert.strictEqual(nav.isSubfolderView('rpas'), true);
   assert.strictEqual(nav.isSubfolderView('home'), false);
 
