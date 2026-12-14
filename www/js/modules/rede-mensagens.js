@@ -124,6 +124,17 @@
 
   let myProfile = loadProfile();
 
+  const STORAGE_USER_NUMBER_KEY = "az_rede_user_number_v1";
+  function getOrCreateUserNumber() {
+    let num = "";
+    try { num = String(localStorage.getItem(STORAGE_USER_NUMBER_KEY) || "").replace(/\D+/g, ""); } catch (_) {}
+    if (!num || num.length < 6) {
+      num = String(Math.floor(10000000 + Math.random() * 90000000));
+      try { localStorage.setItem(STORAGE_USER_NUMBER_KEY, num); } catch (_) {}
+    }
+    return num;
+  }
+
   function loadRedeState() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_STATE_KEY) || "null"); } catch (_) {}
@@ -138,6 +149,10 @@
     if (!Array.isArray(base.mural)) base.mural = [];
     if (!Array.isArray(base.pendingApprovals)) base.pendingApprovals = [];
     if (!Array.isArray(base.removedUids)) base.removedUids = [];
+    if (!Array.isArray(base.receivedInvites)) base.receivedInvites = [];
+    if (!Array.isArray(base.sentInvites)) base.sentInvites = [];
+    if (!Array.isArray(base.friends)) base.friends = [];
+    base.userNumber = getOrCreateUserNumber();
     return base;
   }
 
@@ -602,6 +617,58 @@
       if (!state.mural.some(function (x) { return x.id === pkt.post.id; })) {
         state.mural.push(pkt.post);
         persistState(); renderView();
+      }
+      return true;
+    }
+    if (pkt.subKind === "friend_invite" && pkt.toUserNumber) {
+      const myNum = getOrCreateUserNumber();
+      if (String(pkt.toUserNumber) === myNum && String(pkt.fromUserNumber || "") !== myNum) {
+        const alreadyFriend = (state.friends || []).some(function (f) { return String(f.userNumber) === String(pkt.fromUserNumber); });
+        const alreadyInv = (state.receivedInvites || []).some(function (i) { return String(i.fromUserNumber) === String(pkt.fromUserNumber); });
+        if (!alreadyFriend && !alreadyInv) {
+          state.receivedInvites.unshift({
+            id: pkt.id || makeId("inv"),
+            fromUserNumber: String(pkt.fromUserNumber),
+            fromUid: String(pkt.fromUid || ""),
+            fromQra: String(pkt.fromQra || ("USER " + pkt.fromUserNumber)),
+            fromRole: String(pkt.fromRole || ""),
+            fromVtr: String(pkt.fromVtr || ""),
+            ts: pkt.ts || Date.now()
+          });
+          persistState();
+          const Az = getAz(); if (Az && Az.showToast) Az.showToast("Convite recebido de " + (pkt.fromQra || pkt.fromUserNumber), 2600);
+          renderView();
+        }
+      }
+      return true;
+    }
+    if (pkt.subKind === "friend_accept") {
+      const myNum = getOrCreateUserNumber();
+      if ((pkt.toUserNumber && String(pkt.toUserNumber) === myNum) || (pkt.toUid && pkt.toUid === myUid)) {
+        const num = String(pkt.fromUserNumber || "");
+        if (num && !(state.friends || []).some(function (f) { return String(f.userNumber) === num; })) {
+          state.friends.unshift({
+            userNumber: num,
+            uid: String(pkt.fromUid || ("num_" + num)),
+            qra: String(pkt.fromQra || ("USER " + num)),
+            role: String(pkt.fromRole || ""),
+            vtr: String(pkt.fromVtr || ""),
+            addedAt: Date.now()
+          });
+        }
+        state.sentInvites = (state.sentInvites || []).filter(function (s) { return String(s.toUserNumber) !== num; });
+        persistState();
+        const Az = getAz(); if (Az && Az.showToast) Az.showToast("Convite aceito por " + (pkt.fromQra || num), 2600);
+        renderView();
+      }
+      return true;
+    }
+    if (pkt.subKind === "room_invite_friend" && pkt.roomCode) {
+      const myNum = getOrCreateUserNumber();
+      if ((pkt.toUserNumber && String(pkt.toUserNumber) === myNum) || (pkt.toUid && pkt.toUid === myUid)) {
+        ui.activeInvite = { roomCode: String(pkt.roomCode), tempCode: String(pkt.roomCode), fromQra: String(pkt.fromQra || "AMIGO") };
+        const Az = getAz(); if (Az && Az.showToast) Az.showToast("Convite para sala " + pkt.roomCode + " de " + (pkt.fromQra || "Amigo"), 3000);
+        renderView();
       }
       return true;
     }
@@ -1094,6 +1161,67 @@
     '</div>';
   }
 
+  function renderAddSubView(inpCss, btnCss) {
+    const myNum = getOrCreateUserNumber();
+    const recList = Array.isArray(state.receivedInvites) ? state.receivedInvites : [];
+    const friendsList = Array.isArray(state.friends) ? state.friends : [];
+    const sentList = Array.isArray(state.sentInvites) ? state.sentInvites : [];
+
+    const recHtml = recList.length
+      ? recList.map(function (inv) {
+          return '<div style="background:#0D0D0D;border:1px solid #262626;border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<div style="min-width:0;">' +
+              '<div style="font:900 11.5px system-ui,sans-serif;color:#E5DEC9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || ("USER " + inv.fromUserNumber)) + '</div>' +
+              '<div style="font:700 10px monospace;color:#C5A869;">#' + escHtml(inv.fromUserNumber) + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
+              '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:5px 10px;">Aceitar</button>' +
+              '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" style="' + btnCss + 'border-color:#262626;color:#D1D5DB;padding:5px 10px;">Recusar</button>' +
+            '</div>' +
+          '</div>';
+        }).join("")
+      : '<div style="font:600 11px system-ui,sans-serif;color:#8E8E93;text-align:center;padding:8px;">Nenhum convite recebido.</div>';
+
+    const friendsHtml = friendsList.length
+      ? friendsList.map(function (fr) {
+          return '<div style="background:#0D0D0D;border:1px solid #262626;border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<div style="min-width:0;">' +
+              '<div style="font:900 11.5px system-ui,sans-serif;color:#E5DEC9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || ("USER " + fr.userNumber)) + '</div>' +
+              '<div style="font:700 10px monospace;color:#8E8E93;">#' + escHtml(fr.userNumber) + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
+              '<button type="button" data-rm-friend-dm="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:5px 9px;">Conversar</button>' +
+              '<button type="button" data-rm-friend-room="' + escHtml(fr.userNumber) + '" style="' + btnCss + 'padding:5px 9px;">Convidar Sala</button>' +
+            '</div>' +
+          '</div>';
+        }).join("")
+      : '<div style="font:600 11px system-ui,sans-serif;color:#8E8E93;text-align:center;padding:8px;">Nenhum amigo adicionado.</div>';
+
+    return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;background:#0D0D0D;">' +
+      '<div style="background:#161616;border:1px solid #C5A869;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;">' +
+        '<div style="font:800 10px monospace;color:#8E8E93;letter-spacing:.6px;text-transform:uppercase;">Meu Número de Usuário</div>' +
+        '<div style="font:900 22px monospace;color:#C5A869;letter-spacing:2.5px;">' + escHtml(myNum) + '</div>' +
+        '<button type="button" id="azRedeCopyUserNumBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 14px;">Copiar Número</button>' +
+      '</div>' +
+      '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
+        '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Adicionar por Número</div>' +
+        '<div style="display:flex;gap:6px;">' +
+          '<input id="azRedeAddNumInp" type="text" inputmode="numeric" placeholder="Digite o número do usuário" style="' + inpCss + 'flex:1;min-width:0;font-size:12px;" />' +
+          '<button type="button" id="azRedeSendFriendInvBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:7px 12px;flex-shrink:0;">Enviar Convite</button>' +
+        '</div>' +
+        (sentList.length ? ('<div style="font:600 10px monospace;color:#8E8E93;">Convites enviados pendentes: ' + sentList.map(function (s) { return '#' + escHtml(s.toUserNumber); }).join(', ') + '</div>') : '') +
+      '</div>' +
+      '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Convites Recebidos (' + recList.length + ')</div>' +
+        recHtml +
+      '</div>' +
+      '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Amigos Adicionados (' + friendsList.length + ')</div>' +
+        friendsHtml +
+      '</div>' +
+    '</div>';
+  }
+
   function renderPttSubView(inpCss, btnCss) {
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;">' +
@@ -1299,6 +1427,7 @@
         subTabBtn("conversas", "Conversas", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
         subTabBtn("sala", "Salas", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
         subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
+        subTabBtn("add", "Add", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>') +
         subTabBtn("ajustes", "Ajustes", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
       '</nav>';
 
@@ -1314,6 +1443,7 @@
       else if (ui.subView === "informes" || ui.subView === "pacotes") ui.infoTab = "informes";
       bodyHtml = renderInfoSubView(inpCss, btnCss);
     }
+    else if (ui.subView === "add") bodyHtml = renderAddSubView(inpCss, btnCss);
     else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
     else if (ui.subView === "sala") bodyHtml = renderSalaSubView(inpCss, btnCss);
     else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
@@ -1322,8 +1452,8 @@
     const activeConvObj = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
     const headerLabel = (ui.subView === "info" || ui.subView === "mural" || ui.subView === "informes" || ui.subView === "pacotes")
       ? "INFO"
-      : (ui.subView === "informes" || ui.subView === "pacotes"
-        ? "INFORMES"
+      : (ui.subView === "add"
+        ? "ADD"
         : (ui.subView === "ptt"
           ? "PTT / R\u00C1DIO"
           : (ui.subView === "ajustes" ? "AJUSTES" : ((activeConvObj && activeConvObj.title) || roomName))));
@@ -1478,6 +1608,142 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
+      };
+    });
+    const copyNumBtn = byId("azRedeCopyUserNumBtn");
+    if (copyNumBtn) {
+      copyNumBtn.onclick = function () {
+        const num = getOrCreateUserNumber();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num);
+        } catch (_) {}
+        const Az = getAz(); if (Az && Az.showToast) Az.showToast("Número copiado: " + num, 2000);
+      };
+    }
+    const sendFriendInvBtn = byId("azRedeSendFriendInvBtn");
+    if (sendFriendInvBtn) {
+      sendFriendInvBtn.onclick = function () {
+        const inp = byId("azRedeAddNumInp");
+        const targetNum = String(inp ? inp.value : "").replace(/\D+/g, "");
+        const myNum = getOrCreateUserNumber();
+        const Az = getAz();
+        if (!targetNum || targetNum.length < 4) {
+          if (Az && Az.showToast) Az.showToast("Digite um número de usuário válido.", 2000);
+          return;
+        }
+        if (targetNum === myNum) {
+          if (Az && Az.showToast) Az.showToast("Este já é o seu número de usuário.", 2000);
+          return;
+        }
+        if ((state.friends || []).some(function (f) { return String(f.userNumber) === targetNum; })) {
+          if (Az && Az.showToast) Az.showToast("Usuário já está na sua lista de amigos.", 2000);
+          return;
+        }
+        const tacObj = getTac();
+        const myUid = (tacObj && tacObj.myId) || myProfile.uid;
+        const myQra = (myProfile.indicativo || "OPERADOR") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
+        const invId = makeId("finv");
+        if (!(state.sentInvites || []).some(function (s) { return String(s.toUserNumber) === targetNum; })) {
+          state.sentInvites.unshift({ id: invId, toUserNumber: targetNum, ts: Date.now(), status: "pending" });
+        }
+        persistState();
+        broadcastRedeWirePacket({
+          kind: "rede_pkt",
+          subKind: "friend_invite",
+          id: invId,
+          toUserNumber: targetNum,
+          fromUserNumber: myNum,
+          fromUid: myUid,
+          fromQra: myQra,
+          fromRole: myProfile.funcao || "",
+          fromVtr: myProfile.viaturaPrefixo || "",
+          ts: Date.now()
+        });
+        if (inp) inp.value = "";
+        if (Az && Az.showToast) Az.showToast("Convite enviado para #" + targetNum, 2200);
+        renderView();
+      };
+    }
+    host.querySelectorAll("[data-rm-inv-accept]").forEach(function (b) {
+      b.onclick = function () {
+        const id = b.getAttribute("data-rm-inv-accept");
+        const inv = (state.receivedInvites || []).find(function (x) { return x.id === id; });
+        if (!inv) return;
+        state.receivedInvites = (state.receivedInvites || []).filter(function (x) { return x.id !== id; });
+        if (!(state.friends || []).some(function (f) { return String(f.userNumber) === String(inv.fromUserNumber); })) {
+          state.friends.unshift({
+            userNumber: String(inv.fromUserNumber),
+            uid: String(inv.fromUid || ("num_" + inv.fromUserNumber)),
+            qra: String(inv.fromQra || ("USER " + inv.fromUserNumber)),
+            role: String(inv.fromRole || ""),
+            vtr: String(inv.fromVtr || ""),
+            addedAt: Date.now()
+          });
+        }
+        ensureDirectConversation(inv.fromUid || ("num_" + inv.fromUserNumber), inv.fromQra || ("USER " + inv.fromUserNumber), inv.fromRole || "", inv.fromVtr || "");
+        const tacObj = getTac();
+        const myUid = (tacObj && tacObj.myId) || myProfile.uid;
+        const myNum = getOrCreateUserNumber();
+        const myQra = (myProfile.indicativo || "OPERADOR") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
+        persistState();
+        broadcastRedeWirePacket({
+          kind: "rede_pkt",
+          subKind: "friend_accept",
+          toUserNumber: String(inv.fromUserNumber),
+          toUid: String(inv.fromUid || ""),
+          fromUserNumber: myNum,
+          fromUid: myUid,
+          fromQra: myQra,
+          fromRole: myProfile.funcao || "",
+          fromVtr: myProfile.viaturaPrefixo || "",
+          ts: Date.now()
+        });
+        const Az = getAz(); if (Az && Az.showToast) Az.showToast("Amigo adicionado: " + (inv.fromQra || inv.fromUserNumber), 2200);
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-inv-reject]").forEach(function (b) {
+      b.onclick = function () {
+        const id = b.getAttribute("data-rm-inv-reject");
+        state.receivedInvites = (state.receivedInvites || []).filter(function (x) { return x.id !== id; });
+        persistState();
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-friend-dm]").forEach(function (b) {
+      b.onclick = function () {
+        const num = b.getAttribute("data-rm-friend-dm");
+        const fr = (state.friends || []).find(function (f) { return String(f.userNumber) === String(num); });
+        if (!fr) return;
+        const dm = ensureDirectConversation(fr.uid || ("num_" + fr.userNumber), fr.qra || ("USER " + fr.userNumber), fr.role || "", fr.vtr || "");
+        ui.activeConvId = dm.id;
+        ui.subView = "conversas";
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-friend-room]").forEach(function (b) {
+      b.onclick = function () {
+        const num = b.getAttribute("data-rm-friend-room");
+        const fr = (state.friends || []).find(function (f) { return String(f.userNumber) === String(num); });
+        if (!fr) return;
+        const tacObj = getTac();
+        const roomCode = (tacObj && tacObj.roomCode) ? String(tacObj.roomCode) : "";
+        const Az = getAz();
+        if (!roomCode) {
+          if (Az && Az.showToast) Az.showToast("Entre ou crie uma sala na aba Salas antes de convidar.", 2400);
+          return;
+        }
+        const myQra = (myProfile.indicativo || "OPERADOR") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
+        broadcastRedeWirePacket({
+          kind: "rede_pkt",
+          subKind: "room_invite_friend",
+          toUserNumber: String(fr.userNumber),
+          toUid: String(fr.uid || ""),
+          roomCode: roomCode,
+          fromQra: myQra,
+          ts: Date.now()
+        });
+        if (Az && Az.showToast) Az.showToast("Convite de sala (" + roomCode + ") enviado para " + (fr.qra || ("#" + fr.userNumber)), 2400);
       };
     });
     host.querySelectorAll("[data-rm-qfilter]").forEach(function (b) { b.onclick = function () { ui.quickFilter = b.getAttribute("data-rm-qfilter") || "todos"; ui.topDrawerOpen = false; renderView(); }; });
