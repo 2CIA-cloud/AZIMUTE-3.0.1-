@@ -59,7 +59,7 @@
     { id: "copy_qth", label: "QTH", svg: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' },
     { id: "route_here", label: "ROTA", svg: SVG_ICONS.route },
     { id: "new_reagrupar", label: "REAGRUPAR", cls: "is-hunt", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/></svg>' },
-    { id: "new_ponto_futuro", label: "P. FUTURO", svg: '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 7-7-7 7-7z"/><circle cx="12" cy="9" r="2.2"/><path d="M12 16v6"/></svg>' },
+    { id: "new_ponto_futuro", label: "DESTINO", svg: '<svg viewBox="0 0 24 24"><path d="M12 2l7 7-7 7-7-7 7-7z"/><circle cx="12" cy="9" r="2.2"/><path d="M12 16v6"/></svg>' },
     { id: "clear_route", label: "APG ROTA", cls: "is-trash", svg: '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><path d="M8.5 16.5L13 12"/><line x1="15" y1="5" x2="21" y2="11"/><line x1="21" y1="5" x2="15" y2="11"/></svg>' },
     { id: "orbit_point", label: "ORBITAR", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="3.6" y1="9" x2="20.4" y2="9"/><line x1="3.6" y1="15" x2="20.4" y2="15"/><path d="M12 3a13 13 0 0 1 0 18"/><path d="M12 3a13 13 0 0 0 0 18"/></svg>' },
     { id: "drone_mode", label: "DRONE", svg: '<svg viewBox="0 0 24 24"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7 7l3 3"/><path d="M17 7l-3 3"/><path d="M7 17l3-3"/><path d="M17 17l-3-3"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>' }
@@ -4688,7 +4688,7 @@
     const modeKey = preferFoot ? "foot" : "driving";
 
     if (t._groundRoutePending) return;
-    if (!targetMoved && movedM < 12 && t._groundModeKey === modeKey && (now - (t._groundRouteLastAt || 0)) < 5000) {
+    if (!targetMoved && movedM < 5 && t._groundModeKey === modeKey && (now - (t._groundRouteLastAt || 0)) < 3500) {
       return;
     }
 
@@ -4700,8 +4700,8 @@
 
     const urls = preferFoot
       ? [
-          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`,
-          `https://router.project-osrm.org/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`
+          `https://router.project-osrm.org/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson&steps=true`,
+          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson&steps=true`
         ]
       : [
           `https://router.project-osrm.org/route/v1/driving/${oLng},${oLat};${t.lng},${t.lat}?overview=full&geometries=geojson`,
@@ -11850,8 +11850,7 @@
     _k9PubSig = sig;
     _k9WasEmpty = list.length === 0;
     broadcastPacket({
-      kind: "k9_sync",
-      colorId: tac.myColorId,
+      kind: "k9_sync", colorId: tac.myColorId, creatorColor: (typeof window.getActiveOperatorColorHex === "function" ? window.getActiveOperatorColorHex() : getColorHex(tac.myColorId)) || "#C5A869", creatorName: (typeof getMyCallsign === "function" ? getMyCallsign() : (tac.myName || "OPERADOR")),
       origin: o,
       mode: tac.k9VectorMode ? "vetor" : "terrestre",
       targets: targets
@@ -11863,7 +11862,7 @@
     _k9SharedMarkers = [];
   }
 
-  function renderSharedK9() {
+  function renderSharedK9() { const _sharedColFallback = "#C5A869";
     const feats = [];
     clearSharedK9Markers();
     Object.keys(tac.sharedK9).forEach(function (uid) {
@@ -11936,7 +11935,78 @@
   }, 15000);
 
   /* ---------- Alfinete REAGRUPAR (onda 1 km + vibracao 30 s) ---------- */
-  const REAGRUPAR_RADIUS_M = 1000;
+  const REAGRUPAR_RADIUS_M = 800;
+if (!document.getElementById('azReagruparSpinStyle') && document.head) { document.head.insertAdjacentHTML('beforeend', '<style id="azReagruparSpinStyle">@keyframes azReagruparSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>'); }
+
+function renderK9DiscreetPill(creatorName, targetName, distText, colorHex, canStop) {
+  let pill = document.getElementById("azK9DiscreetPill");
+  if (!creatorName && !targetName) {
+    if (pill) pill.remove();
+    return;
+  }
+  const col = colorHex || "#C5A869";
+  if (!pill) {
+    pill = document.createElement("div");
+    pill.id = "azK9DiscreetPill";
+    pill.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9600;background:#0D0D0D;border:1px solid " + col + ";border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#F3F4F6;box-shadow:0 4px 14px rgba(0,0,0,0.65);max-width:92vw;white-space:nowrap;";
+    document.body.appendChild(pill);
+  } else {
+    pill.style.borderColor = col;
+  }
+  const stopBtn = canStop
+    ? '<button type="button" id="azK9PillStopBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;">Encerrar</button>'
+    : '';
+  pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:' + col + ';display:inline-block;"></span>' +
+    '<span>K9 &bull; ' + String(creatorName || "EQUIPE").replace(/</g, "&lt;") + ' &rarr; ' + String(targetName || "ALVO").replace(/</g, "&lt;") + ' &bull; ' + String(distText || "--") + '</span>' +
+    stopBtn;
+  const btn = document.getElementById("azK9PillStopBtn");
+  if (btn) {
+    btn.onclick = function () {
+      if (typeof clearAllK9Targets === "function") {
+        clearAllK9Targets();
+      } else {
+        if (Array.isArray(tac.k9Targets)) tac.k9Targets.length = 0;
+        if (Array.isArray(tac.bloodhoundTargets)) tac.bloodhoundTargets.length = 0;
+        if (typeof publishK9Share === "function") publishK9Share();
+        if (typeof updateBloodhoundVector === "function") updateBloodhoundVector(); if (typeof checkReagruparProximity === "function") checkReagruparProximity();
+      }
+      renderK9DiscreetPill(null);
+    };
+  }
+}
+
+function checkReagruparProximity() {
+  const r = tac.reagrupar;
+  if (!r || !Number.isFinite(r.lat) || !Number.isFinite(r.lng)) return;
+  const now = Date.now();
+  if (r.createdAt && (now - r.createdAt) < 4000) return;
+  const myId = typeof getMyId === "function" ? getMyId() : (tac.myId || "");
+  let gathered = false;
+  if (tac.myPos && Number.isFinite(tac.myPos.lat) && Number.isFinite(tac.myPos.lng)) {
+    const isCreator = r.ownerId && myId && r.ownerId === myId;
+    if (!isCreator) {
+      const d = calcDistAndBearing(r.lat, r.lng, tac.myPos.lat, tac.myPos.lng);
+      if (d && Number.isFinite(d.distM) && d.distM < 2) gathered = true;
+    }
+  }
+  if (!gathered && tac.teammates && typeof tac.teammates === "object") {
+    const peers = Object.values(tac.teammates);
+    for (let i = 0; i < peers.length; i++) {
+      const p = peers[i];
+      if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
+      if (r.ownerId && p.id === r.ownerId) continue;
+      const d = calcDistAndBearing(r.lat, r.lng, p.lat, p.lng);
+      if (d && Number.isFinite(d.distM) && d.distM < 2) {
+        gathered = true;
+        break;
+      }
+    }
+  }
+  if (gathered) {
+    if (typeof cancelReagrupar === "function") cancelReagrupar(true);
+    if (typeof showToast === "function") showToast("Reagrupar concluído", 2800);
+  }
+}
   const REAGRUPAR_VIBRATE_MS = 30000;
   const REAGRUPAR_TTL_MS = 45 * 60 * 1000;
   const REAGRUPAR_PATTERN = [500, 200, 500, 200, 800];
@@ -11983,14 +12053,14 @@
         if (m.getSource("az-reagrupar-wave")) m.getSource("az-reagrupar-wave").setData(gj);
         else {
           m.addSource("az-reagrupar-wave", { type: "geojson", data: gj });
-          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": "#C5A869", "fill-opacity": ["coalesce", ["get", "op"], 0.09] } });
+          m.addLayer({ id: "az-reagrupar-wave-fill", type: "fill", source: "az-reagrupar-wave", paint: { "fill-color": (tac.reagrupar && tac.reagrupar.colorHex ? tac.reagrupar.colorHex : "#C5A869"), "fill-opacity": ["coalesce", ["get", "op"], 0.09] } });
           m.addLayer({ id: "az-reagrupar-wave-line", type: "line", source: "az-reagrupar-wave", paint: { "line-color": "#C5A869", "line-width": ["case", ["==", ["get", "edge"], 1], 2.4, 1.5], "line-opacity": ["coalesce", ["get", "lop"], 0.55] } });
         }
       } catch (_) { scheduleStyleRehydrate(m); }
     });
   }
 
-  function renderReagruparMarkers() {
+  function renderReagruparMarkers() { const rCol = (tac.reagrupar && tac.reagrupar.colorHex) ? tac.reagrupar.colorHex : "#C5A869";
     _reagMarkers.forEach(function (mk) { try { mk.remove(); } catch (_) {} });
     _reagMarkers = [];
     const r = tac.reagrupar;
