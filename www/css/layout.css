@@ -2609,6 +2609,19 @@ body:has(#view-rede.azimute-active-view) #azNexoCopilotWidget {
   position: static !important;
   flex-shrink: 0 !important;
   margin: 0 !important;
+  padding: 0 !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  gap: 0 !important;
+  justify-content: center !important;
+  border-radius: 7px !important;
+}
+#mainTopHeader #azHeadphoneRouteBadge svg {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
 }
 /* Teclado virtual Android/WebView: --az-vv-h e --az-kb-inset para Rede e Auth/Admin */
 main#mainContainer > section#view-rede.azimute-active-view {

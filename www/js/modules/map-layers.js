@@ -12341,7 +12341,7 @@
           el.innerHTML =
             '<div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.8px solid ' + col + ';color:#F5F5F5;font:800 10px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.75);">' +
               '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><polygon points="8,1 15,8 8,15 1,8" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="#0D0D0D"/></svg>' +
-              '<span style="color:' + col + ';">PONTO FUTURO</span>' +
+              '<span style="color:' + col + ';">DESTINO</span>' +
               '<span style="color:#C5A869;font-family:monospace;font-size:9.5px;">' + escapeHtmlTac(distTxt) + ' • ' + escapeHtmlTac(met.etaDynamicLabel) + '</span>' +
             '</div>' +
             '<div style="width:2.5px;height:12px;background:' + col + ';box-shadow:0 0 4px #0D0D0D;"></div>' +
@@ -12366,7 +12366,7 @@
     card = document.createElement("aside");
     card.id = "azPontoFuturoCard";
     card.setAttribute("role", "dialog");
-    card.setAttribute("aria-label", "Cartao Ponto Futuro");
+    card.setAttribute("aria-label", "Cartao Destino");
     card.style.cssText = [
       "position:fixed",
       "right:12px",
@@ -12493,7 +12493,7 @@
         '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
           '<svg width="18" height="18" viewBox="0 0 20 20" style="flex-shrink:0;"><polygon points="10,1 19,10 10,19 1,10" fill="' + col + '" stroke="#C5A869" stroke-width="1.4"/><circle cx="10" cy="10" r="2.6" fill="#0D0D0D"/></svg>' +
           '<div style="min-width:0;">' +
-            '<div style="font-size:12px;font-weight:900;letter-spacing:.6px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PONTO FUTURO • ' + escapeHtmlTac(pf.qra || "INTEGRANTE") + '</div>' +
+            '<div style="font-size:12px;font-weight:900;letter-spacing:.6px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DESTINO • ' + escapeHtmlTac(pf.qra || "INTEGRANTE") + '</div>' +
             '<div style="font-size:10px;font-family:monospace;color:#C5A869;">' + pf.lat.toFixed(5) + ', ' + pf.lng.toFixed(5) + '  <span id="azPfRouteSrc" style="opacity:.85;">ROTA: ' + escapeHtmlTac(String(pf.routeSource || "AUTO").toUpperCase()) + '</span></div>' +
           '</div>' +
         '</div>' +
@@ -12525,7 +12525,7 @@
       '</div>' +
 
       '<div style="margin-top:8px;position:relative;border-radius:8px;overflow:hidden;background:#161616;border:1px solid #2A2A2A;height:146px;">' +
-        '<img id="azPfStreetViewImg" alt="Previa de setor Ponto Futuro" style="width:100%;height:146px;object-fit:cover;display:block;background:#0D0D0D;" />' +
+        '<img id="azPfStreetViewImg" alt="Previa de setor Destino" style="width:100%;height:146px;object-fit:cover;display:block;background:#0D0D0D;" />' +
         '<div id="azPfStreetViewBadge" style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:4px;background:rgba(13,13,13,0.92);border:1px solid #C5A869;color:#C5A869;font:800 9px monospace;letter-spacing:.4px;">CARREGANDO PREVIA...</div>' +
         '<div id="azPfStreetViewRoad" style="position:absolute;left:6px;right:6px;bottom:6px;padding:3px 7px;border-radius:4px;background:rgba(13,13,13,0.9);border:1px solid #262626;color:#F5F5F5;font:700 10px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtmlTac(pf.roadName || "Inspecionando via / viela...") + '</div>' +
       '</div>' +
@@ -12548,6 +12548,9 @@
       '</div>' +
 
       '<div style="display:flex;flex-direction:column;gap:6px;margin-top:9px;">' +
+        '<button type="button" id="azPfStreetMapsBtn" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;">' +
+          '<span>VISÃO DA RUA (MAPS)</span>' +
+        '</button>' +
         '<button type="button" id="azPfConvergeBtn" style="width:100%;padding:9px 10px;border-radius:8px;border:1.5px solid #C5A869;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;letter-spacing:.6px;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0D0D0D" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M3 3l6 6"/><path d="M21 3l-6 6"/><path d="M3 21l6-6"/><path d="M21 21l-6-6"/></svg>' +
           '<span>ROTA DE CONVERGENCIA (EQUIPE)</span>' +
@@ -12572,6 +12575,13 @@
       };
     });
 
+    const streetMapsBtn = document.getElementById("azPfStreetMapsBtn");
+    if (streetMapsBtn) {
+      streetMapsBtn.onclick = function () {
+        window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + pf.lat + "," + pf.lng + "&heading=" + Math.round(met.bearingDeg || 0), "_blank");
+      };
+    }
+
     const convBtn = document.getElementById("azPfConvergeBtn");
     if (convBtn) {
       convBtn.onclick = function () {
@@ -12582,7 +12592,7 @@
     const myRouteBtn = document.getElementById("azPfMyRouteBtn");
     if (myRouteBtn) {
       myRouteBtn.onclick = function () {
-        generateRouteToTarget(pf.lat, pf.lng, "PONTO FUTURO • " + (pf.qra || "DESTINO"));
+        generateRouteToTarget(pf.lat, pf.lng, "DESTINO • " + (pf.qra || "DESTINO"));
       };
     }
 
