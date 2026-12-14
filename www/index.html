@@ -32,14 +32,8 @@
       body.az-sv360-open #azGeoDrawerToggle {
         bottom: 356px !important;
       }
-      #azGeoRouteBox, #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty { display: none !important; }
+      #azGeoRouteBox, #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty, #azMapScrollDownBtn { display: none !important; }
       #azAtakRightDock:not(.is-open) { display: none !important; }
-      #azGeoLeftOverlayCol.az-controls-collapsed ~ #azGeoLockBadge,
-      #azGeoLeftOverlayCol.az-controls-collapsed ~ #azGeoNorthBadge,
-      #azGeoLeftOverlayCol.az-controls-collapsed ~ #azGeoTiltBadge,
-      #azGeoLeftOverlayCol.az-controls-collapsed ~ #azGeoCalHudBtn {
-        display: none !important;
-      }
     </style>
     <script defer src="./js/core/storage-state.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -639,7 +633,7 @@
   </div>
 
 
-  <button type="button" id="azMapScrollDownBtn" style="display:flex;align-items:center;justify-content:center;position:fixed;left:12px;bottom:84px;z-index:40;width:42px;height:42px;background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;color:#C5A869;cursor:pointer;" aria-label="Descer para controles abaixo do mapa" title="Rolar para Tela Bloqueada e painéis" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
+  <button type="button" id="azMapScrollDownBtn" style="display:none !important;" aria-label="Descer para controles abaixo do mapa" title="Rolar para Tela Bloqueada e painéis" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
     <svg id="azMapScrollDownSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
   </button>
 

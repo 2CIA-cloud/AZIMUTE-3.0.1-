@@ -4440,7 +4440,17 @@ function initAzimuteGeo() {
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     if (tacRef && tacRef.drawMode && tacRef.drawMode !== "none") return;
     const feats = map.queryRenderedFeatures ? map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-unclustered", "az-saved-pins-clusters"] }) : [];
-    if (feats && feats.length && !window._azDestinoPickMode) return;
+    if (!window._azPendingDestino && !window._azDestinoPickMode) {
+      const rw = document.getElementById("azRadialWheel");
+      if (rw) rw.classList.remove("is-open");
+      const hd = document.getElementById("azAtakRightDock");
+      if (hd) hd.classList.remove("is-open");
+      const k9p = document.getElementById("azK9Popover");
+      if (k9p) k9p.classList.remove("is-open");
+      return;
+    }
+    if (feats && feats.length && !window._azDestinoPickMode && !window._azPendingDestino) return;
+    window._azPendingDestino = false;
     window._azDestinoPickMode = false;
     const lt = e.lngLat.lat, ln = e.lngLat.lng;
     clearActiveCoordPopup();

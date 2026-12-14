@@ -412,6 +412,7 @@
         return;
       }
       if (id === "new_ponto_futuro") {
+        window._azPendingDestino = true;
         window._azDestinoPickMode = true;
         if (typeof Az.showToast === "function") Az.showToast("Toque no mapa para definir o Destino", 2600);
         return;
