@@ -702,24 +702,7 @@
       </div>
     </div>
 
-    <div id="azGeoRouteBox" class="az-geo-collapsible">
-      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;">
-        <div class="az-geo-group" id="azGeoModes">
-          <span class="az-geo-label">Modal:</span>
-          <button type="button" class="az-geo-btn subtle" data-mode="pe">A PÉ</button>
-          <button type="button" class="az-geo-btn subtle" data-mode="carro">CARRO</button>
-          <button type="button" class="az-geo-btn subtle" data-mode="moto">MOTO</button>
-        </div>
-        <div class="az-geo-group">
-          <button type="button" id="azGeoRouteNowBtn" class="az-geo-btn" disabled title="Selecione A PÉ ou CARRO primeiro">GERAR ROTA</button>
-          <button type="button" id="azGeoStartNavBtn" class="az-geo-btn active" disabled style="display:none;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg>
-            <span>INICIAR ROTA</span>
-          </button>
-        </div>
-      </div>
-      <div id="azRouteBriefingCard" style="display:none;margin-top:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;font-size:10.5px;color:#E0E0E0;line-height:1.4;"></div>
-    </div>
+    <div id="azGeoRouteBox" class="az-geo-collapsible" style="display:none !important;"></div>
 
     <div class="az-geo-actions">
       <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
@@ -853,18 +836,6 @@
       <span id="azGeoTarget">Destino: <strong>Nenhum</strong></span>
       <span id="azGeoStatus">Aguardando GPS...</span>
     </div>
-  </div>
-</div>
-
-<div id="azRadarHud" class="az-radar-hud" style="display:none !important;">
-  <div class="az-radar-hud-head">
-    <span>ROTA ATIVA</span>
-    <button type="button" id="azRadarExpandBtn" title="Abrir Mapa">ABRIR</button>
-  </div>
-  <div id="azRadarMiniMap"></div>
-  <div class="az-radar-hud-foot">
-    <strong id="azRadarNextStep">Em rota...</strong>
-    <span id="azRadarCurrentVia">Via atual</span>
   </div>
 </div>
             <!-- CONTORNO DO MAPA DE MINAS GERAIS AO FUNDO -->

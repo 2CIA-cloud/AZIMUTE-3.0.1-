@@ -1171,10 +1171,10 @@
     const next = Boolean(active);
     if (next === ui.pttRecording) return ui.pttRecording;
     ui.pttRecording = next;
+    global._azSilentRedePtt = next;
     const Az = getAz();
     if (next) {
       ui._pttStartedAt = Date.now();
-      if (Az && typeof Az.unlockAudioOutput === "function") Az.unlockAudioOutput();
       if (Az && typeof Az.startSelectedPtt === "function") { try { Az.startSelectedPtt(); } catch (_) {} }
     } else {
       if (Az && typeof Az.stopSelectedPtt === "function") { try { Az.stopSelectedPtt(); } catch (_) {} }

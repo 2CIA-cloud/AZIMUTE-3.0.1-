@@ -809,8 +809,8 @@
         try { osrmRoute = await global.azimuteFetchRouteDirect(origLat, origLng, destLat, destLng, m === "pe"); } catch (_) {}
       } else if (typeof fetch === "function") {
         const profileUrl = m === "pe"
-          ? ("https://routing.openstreetmap.de/routed-foot/route/v1/foot/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson")
-          : ("https://router.project-osrm.org/route/v1/driving/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson");
+          ? ("https://router.project-osrm.org/route/v1/foot/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson&steps=true")
+          : ("https://router.project-osrm.org/route/v1/driving/" + origLng + "," + origLat + ";" + destLng + "," + destLat + "?overview=full&geometries=geojson&steps=true");
         try {
           const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
           const tId = ctrl ? setTimeout(function () { ctrl.abort(); }, 4200) : null;

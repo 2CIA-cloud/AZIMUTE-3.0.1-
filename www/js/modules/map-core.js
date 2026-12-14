@@ -2880,36 +2880,29 @@ function initAzimuteGeo() {
     if (routeNowBtn) routeNowBtn.disabled = !currentTravelMode;
 
     if (destMarker) destMarker.remove();
-    const popup = new maplibregl.Popup({ offset: 25 }).setHTML(
-      buildPopupHtml(title, subtitle, latNum, lngNum, null, null)
-    );
-    destMarker = new maplibregl.Marker({ color: "#C5A869" })
+    destMarker = new maplibregl.Marker({ color: getActiveOperatorColorHex() })
       .setLngLat([lngNum, latNum])
-      .setPopup(popup)
       .addTo(map);
 
     map.resize();
     map.stop();
     map.flyTo({ center: [lngNum, latNum], zoom: 16.8, bearing: 0, duration: 550, essential: true });
 
+    const displayLabel = title || (latNum.toFixed(5) + ", " + lngNum.toFixed(5));
+    const displaySub = subtitle ? (displayLabel + " — " + subtitle) : displayLabel;
+    pendingModeRoute = { lat: latNum, lng: lngNum, name: displaySub, mode: "carro", autoStart: true };
+    renderRouteModeChooser("choose", { lat: latNum, lng: lngNum, name: displaySub });
+
     if (lastPos) {
       const km = calcDistanceKm(lastPos[0], lastPos[1], latNum, lngNum).toFixed(1);
       if (targetEl) targetEl.innerHTML = `Destino: <strong>${title} (${km} km)</strong>`;
       if (statusEl) {
-        statusEl.textContent = currentTravelMode
-          ? `Destino localizado • Modal ${currentTravelMode === "pe" ? "A PE" : currentTravelMode === "moto" ? "MOTO" : "CARRO"}`
-          : "Destino localizado — toque em GERAR ROTA se desejar rota";
+        statusEl.textContent = "Destino localizado";
       }
     } else {
       if (targetEl) targetEl.innerHTML = `Destino: <strong>${title}</strong>`;
       if (statusEl) statusEl.textContent = "Destino localizado";
     }
-
-    try {
-      if (destMarker.getPopup && destMarker.getPopup() && !destMarker.getPopup().isOpen()) {
-        destMarker.togglePopup();
-      }
-    } catch (_) {}
     drawOrbeVectorAndRing();
   }
 
@@ -3397,14 +3390,15 @@ function initAzimuteGeo() {
       window.azimuteUpdateRadarHudVisibility();
       statusEl.textContent = "Rota encerrada";
       drawOrbeVectorAndRing();
+      try { window.dispatchEvent(new CustomEvent("az:route-cleared")); } catch (_) {}
     });
   }
 
   async function fetchOsrmRoute(origLat, origLng, destLat, destLng, isWalking) {
     const endpoints = isWalking
       ? [
-          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
-          `https://router.project-osrm.org/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
+          `https://router.project-osrm.org/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
+          `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`
         ]
       : [
           `https://router.project-osrm.org/route/v1/driving/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
@@ -3480,7 +3474,6 @@ function initAzimuteGeo() {
           '</div>' +
           '<button type="button" data-rm="go" style="flex:1;padding:7px 10px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">Gerar Rota</button>' +
           '<button type="button" data-rm="sv360" style="padding:7px 9px;border-radius:8px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">360\u00B0</button>' +
-          '<button type="button" data-rm="save" style="padding:7px 9px;border-radius:8px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Salvar</button>' +
         '</div>';
     }
 
@@ -3515,6 +3508,7 @@ function initAzimuteGeo() {
         } else {
           hideRouteModeChooser();
           if (pendingModeRoute) pendingModeRoute = null;
+          currentDestination = null;
           if (destMarker) { try { destMarker.remove(); } catch (_) {} destMarker = null; }
         }
       });
@@ -3674,8 +3668,20 @@ function initAzimuteGeo() {
       startNavBtn.style.display = "none";
       startNavBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 20,12 5,21"/></svg><span>INICIAR ROTA</span>`;
     }
+    if (typeof window.azSyncOperatorColorOnMap === "function") {
+      window.azSyncOperatorColorOnMap();
+    }
     try {
-      window.dispatchEvent(new CustomEvent("az:route-generated", { detail: { lat: destLat, lng: destLng, name: destName, mode: currentTravelMode } }));
+      window.dispatchEvent(new CustomEvent("az:route-generated", {
+        detail: {
+          lat: destLat,
+          lng: destLng,
+          name: destName,
+          mode: currentTravelMode,
+          coords: activeRouteCoords.map(function (c) { return [c[1], c[0]]; }),
+          colorHex: getActiveOperatorColorHex()
+        }
+      }));
     } catch (_) {}
 
     if (autoStartNav) {
@@ -4472,6 +4478,7 @@ function initAzimuteGeo() {
     if (!fromTacClear && typeof window._azClearTacRouteOnly === "function") {
       window._azClearTacRouteOnly();
     }
+    try { window.dispatchEvent(new CustomEvent("az:route-cleared")); } catch (_) {}
   };
 
   if (clearBtn) clearBtn.addEventListener("click", () => {
