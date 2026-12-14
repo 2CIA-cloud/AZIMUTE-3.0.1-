@@ -2243,12 +2243,12 @@
     <div class="az-hud-line-course" id="azHudCourseLine" style="display:none;"></div>
   </div>
   <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo">+</button>
-  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Resumo da Equipe (Efetivo ao Vivo)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
+  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Abrir Rede / Mensagens" onclick="event.stopPropagation(); if (window.showView) window.showView('rede'); return false;" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
     <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     <span>EFETIVO</span>
     <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
   </button>
-  <button type="button" class="az-hud-glass-btn" id="azWhatsappGroupOpenBtn" title="REDE / MENSAGENS" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:var(--az-theme-accent, #C5A869) !important;">
+  <button type="button" class="az-hud-glass-btn hidden" id="azWhatsappGroupOpenBtn" aria-hidden="true" title="REDE / MENSAGENS" style="display:none !important;">
     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
     <span id="azTopGroupBadge">REDE</span>
   </button>
@@ -2271,7 +2271,7 @@
 </div>
 
 <!-- MODAL DE GRUPO (CHAT, FOTOS, COR EXCLUSIVA & PTT) -->
-<div id="azWhatsappGroupModal" style="display:none;position:fixed;inset:0;z-index:var(--az-z-modal-low,100072);background:#0D0D0D;flex-direction:column;color:#F2F0EA;overflow:hidden;padding-top:var(--az-safe-top,0px);padding-right:var(--az-safe-right,0px);padding-bottom:var(--az-safe-bottom,0px);padding-left:var(--az-safe-left,0px);">
+<div id="azWhatsappGroupModal" aria-hidden="true" style="display:none !important;position:fixed;inset:0;z-index:var(--az-z-modal-low,100072);background:#0D0D0D;flex-direction:column;color:#F2F0EA;overflow:hidden;padding-top:var(--az-safe-top,0px);padding-right:var(--az-safe-right,0px);padding-bottom:var(--az-safe-bottom,0px);padding-left:var(--az-safe-left,0px);">
   <div style="position:relative;z-index:1;background:#161616;border-bottom:1.5px solid #C5A869;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
       <div style="min-width:0;">

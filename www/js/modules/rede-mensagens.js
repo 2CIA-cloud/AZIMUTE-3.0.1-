@@ -1342,7 +1342,7 @@
         host.style.height = "100dvh";
         host.style.overflow = "hidden";
       }
-      markConversationMessagesRead(ui.activeConvId);
+      const orb = typeof document !== "undefined" ? document.getElementById("azNexoCopilotWidget") : null; if (orb) orb.style.display = "none"; markConversationMessagesRead(ui.activeConvId);
       renderView();
     },
     open: function (subView) { if (subView && subView !== "mapa") ui.subView = subView; if (typeof global.showView === "function") global.showView("rede"); else renderView(); },
@@ -1386,7 +1386,7 @@
       global.AzRuntime.events.on("nav:changed", function (ev) {
         const host = typeof document !== "undefined" ? document.getElementById("view-rede") : null;
         if (!host || !ev) return;
-        if (ev.to === "rede") {
+        const orb = document.getElementById("azNexoCopilotWidget"); if (orb) orb.style.display = (ev.to === "rede") ? "none" : "flex"; if (ev.to === "rede") {
           host.style.setProperty("display", "flex", "important");
           host.style.flexDirection = "column";
           host.style.height = "100dvh";

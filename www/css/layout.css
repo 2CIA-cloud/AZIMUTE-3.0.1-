@@ -2579,3 +2579,23 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+/* Ajustes: impedir quebra vertical letra-a-letra no cabecalho do acordeao de perfil */
+#btnToggleAjustesSec-conta_medica {
+  flex-wrap: wrap !important;
+}
+#btnToggleAjustesSec-conta_medica > span:first-child {
+  min-width: 0 !important;
+  flex: 1 1 180px !important;
+  white-space: normal !important;
+  word-break: normal !important;
+}
+#btnToggleAjustesSec-conta_medica > span:first-child > span {
+  min-width: 0 !important;
+  white-space: normal !important;
+  word-break: normal !important;
+}
+
+/* Rede: ocultar botao circular flutuante inferior esquerdo para nao cobrir o + do rodape */
+body:has(#view-rede.azimute-active-view) #azNexoCopilotWidget {
+  display: none !important;
+}
