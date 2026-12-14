@@ -144,6 +144,8 @@
   const state = loadRedeState();
   const ui = {
     subView: "conversas",
+    infoTab: "informes",
+    pdfCatFilter: "Todos",
     quickFilter: "todos",
     activeConvId: "__GUARNICAO__",
     activeTopic: "geral",
@@ -990,29 +992,105 @@
     '</div>';
   }
 
+  const REDE_PDFS_INDEX_KEY = "az_rede_pdfs_index_v1";
+  let _redePdfsCache = null;
+
+  function loadRedePdfsSync() {
+    if (Array.isArray(_redePdfsCache)) return _redePdfsCache;
+    try {
+      const raw = JSON.parse(localStorage.getItem(REDE_PDFS_INDEX_KEY) || "[]");
+      _redePdfsCache = Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      _redePdfsCache = [];
+    }
+    if (global.AzIdb && typeof global.AzIdb.get === "function") {
+      global.AzIdb.get("packages", REDE_PDFS_INDEX_KEY).then(function (rec) {
+        if (rec && Array.isArray(rec.items) && rec.items.length >= _redePdfsCache.length) {
+          _redePdfsCache = rec.items;
+          if (ui.subView === "info" || ui.subView === "informes") renderView();
+        }
+      }).catch(function () {});
+    }
+    return _redePdfsCache;
+  }
+
+  function saveRedePdfs(list) {
+    _redePdfsCache = Array.isArray(list) ? list : [];
+    try { localStorage.setItem(REDE_PDFS_INDEX_KEY, JSON.stringify(_redePdfsCache)); } catch (_) {}
+    if (global.AzIdb && typeof global.AzIdb.put === "function") {
+      try { global.AzIdb.put("packages", { id: REDE_PDFS_INDEX_KEY, items: _redePdfsCache, updatedAt: Date.now() }); } catch (_) {}
+    }
+  }
+
   function renderInformesSubView(inpCss, btnCss) {
     const pkgs = (global.AzDeslocamento && typeof global.AzDeslocamento.listTerrainPackages === "function")
       ? global.AzDeslocamento.listTerrainPackages() : [];
+    const allPdfs = loadRedePdfsSync();
+    const pdfs = allPdfs.filter(function (doc) {
+      return ui.pdfCatFilter === "Todos" || doc.category === ui.pdfCatFilter;
+    });
+    const cats = ["Todos", "Alvos / Pilas", "BNMP", "Geral"];
+
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
-      '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:9px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">' +
-          '<div style="font:900 10.5px monospace;color:#C5A869;">INFORMES</div>' +
-          '<button type="button" id="azRedeDownloadOfflinePkgBtn" style="' + btnCss + 'background:#161616;border-color:#4ADE80;color:#4ADE80;">BAIXAR PACOTE OFFLINE</button>' +
+      '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:7px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+          '<div style="font:900 10.5px monospace;color:#C5A869;">SUBIR PDF (INFORMES)</div>' +
+          '<button type="button" id="azRedeDownloadOfflinePkgBtn" style="' + btnCss + 'background:#0D0D0D;border-color:#4ADE80;color:#4ADE80;font-size:9.5px;">BAIXAR PACOTE OFFLINE</button>' +
         '</div>' +
-        '<div style="display:flex;gap:5px;">' +
-          '<input id="azRedePkgNameInp" type="text" placeholder="Identificacao do setor (ex: Quadrante Norte)..." autocorrect="on" spellcheck="true" data-native-kb="1" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;" />' +
-          '<button type="button" id="azRedeCreatePkgBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">GERAR PACOTE</button>' +
+        '<input id="azRedePdfTitleInp" type="text" placeholder="T\u00EDtulo do documento..." style="' + inpCss + 'width:100%;box-sizing:border-box;" />' +
+        '<div style="display:flex;gap:6px;">' +
+          '<select id="azRedePdfCatSel" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;">' +
+            '<option value="Alvos / Pilas">Alvos / Pilas</option>' +
+            '<option value="BNMP">BNMP</option>' +
+            '<option value="Geral">Geral</option>' +
+          '</select>' +
+          '<input id="azRedePdfFileInp" type="file" accept="application/pdf" style="display:none;" />' +
+          '<button type="button" id="azRedePdfUploadBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">Subir PDF</button>' +
         '</div>' +
       '</div>' +
-      (pkgs.length ? pkgs.map(function (p) {
+
+      '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+        cats.map(function (c) {
+          const on = ui.pdfCatFilter === c;
+          return '<button type="button" data-rm-pdf-cat="' + escHtml(c) + '" style="padding:4px 9px;border-radius:999px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#D1D5DB') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' + escHtml(c) + '</button>';
+        }).join("") +
+      '</div>' +
+
+      (pdfs.length ? pdfs.map(function (doc) {
+        return '<div style="background:#161616;border:1px solid #262626;border-left:3px solid #C5A869;border-radius:8px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+          '<div style="min-width:0;flex:1;">' +
+            '<div style="font:900 9.5px monospace;color:#C5A869;">' + escHtml(doc.category || "Geral") + ' \u2022 ' + (doc.sizeKb || 0) + ' KB</div>' +
+            '<div style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(doc.title || doc.fileName || "Documento.pdf") + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:5px;flex-shrink:0;">' +
+            '<button type="button" data-rm-pdf-view="' + escHtml(doc.id) + '" style="' + btnCss + '">Visualizar</button>' +
+            '<button type="button" data-rm-pdf-dl="' + escHtml(doc.id) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">Baixar PDF</button>' +
+          '</div>' +
+        '</div>';
+      }).join("") : '<div style="padding:14px;text-align:center;background:#161616;border:1px solid #262626;border-radius:8px;color:#8E8E93;font-size:11px;">Nenhum PDF salvo nesta categoria.</div>') +
+
+      (pkgs.length ? ('<div style="margin-top:4px;font:900 9.5px monospace;color:#8E8E93;">PACOTES OFFLINE DE TERRENO</div>' + pkgs.map(function (p) {
         return '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
           '<div><div style="font:800 11.5px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(p.name) + '</div>' +
-          '<div style="font:700 9.5px monospace;color:#C5A869;">Raio ' + p.radiusM + 'm • ' + (p.tileCount || 0) + ' quadrantes • ' + (p.alleyTraces ? p.alleyTraces.length : 0) + ' becos</div></div>' +
+          '<div style="font:700 9.5px monospace;color:#C5A869;">Raio ' + p.radiusM + 'm \u2022 ' + (p.tileCount || 0) + ' quadrantes</div></div>' +
           '<div style="display:flex;gap:5px;">' +
             '<button type="button" data-rm-pkg-map="' + p.centerLat + '|' + p.centerLng + '" style="' + btnCss + '">MAPA</button>' +
             '<button type="button" data-rm-pkg-send="' + escHtml(p.id) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">ENVIAR</button>' +
           '</div></div>';
-      }).join("") : '<div style="padding:14px;text-align:center;background:#161616;border:1px solid #262626;border-radius:8px;color:#8E8E93;font-size:11px;">Nenhum informe de terreno salvo neste dispositivo.</div>') +
+      }).join("")) : '') +
+    '</div>';
+  }
+
+  function renderInfoSubView(inpCss, btnCss) {
+    const curTab = ui.infoTab === "mural" ? "mural" : "informes";
+    const switcherHtml =
+      '<div style="flex-shrink:0;display:flex;gap:6px;padding:8px 10px;background:#161616;border-bottom:1px solid #262626;">' +
+        '<button type="button" data-rm-infotab="informes" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid ' + (curTab === "informes" ? '#C5A869' : '#262626') + ';background:' + (curTab === "informes" ? '#C5A869' : '#0D0D0D') + ';color:' + (curTab === "informes" ? '#0D0D0D' : '#D1D5DB') + ';font:900 11px system-ui,sans-serif;cursor:pointer;">Informes</button>' +
+        '<button type="button" data-rm-infotab="mural" style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid ' + (curTab === "mural" ? '#C5A869' : '#262626') + ';background:' + (curTab === "mural" ? '#C5A869' : '#0D0D0D') + ';color:' + (curTab === "mural" ? '#0D0D0D' : '#D1D5DB') + ';font:900 11px system-ui,sans-serif;cursor:pointer;">Mural</button>' +
+      '</div>';
+    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' +
+      switcherHtml +
+      (curTab === "mural" ? renderMuralSubView(inpCss, btnCss) : renderInformesSubView(inpCss, btnCss)) +
     '</div>';
   }
 
@@ -1209,7 +1287,8 @@
     host.style.overflow = "hidden";
 
     const subTabBtn = function (id, lbl, svgPath) {
-      const on = ui.subView === id;
+      const isInfoGroup = id === "info" && (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes");
+      const on = ui.subView === id || isInfoGroup;
       return '<button type="button" data-rm-subview="' + id + '" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:#0D0D0D;color:' + (on ? '#C5A869' : '#8E8E93') + ';font:800 9px/1.1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3px;cursor:pointer;">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgPath + '</svg>' +
         '<span style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + lbl + '</span>' +
@@ -1219,8 +1298,7 @@
       '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid #222222;padding:0 2px;">' +
         subTabBtn("conversas", "Conversas", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
         subTabBtn("sala", "Salas", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
-        subTabBtn("informes", "Informes", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
-        subTabBtn("mural", "Mural", '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/>') +
+        subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
         subTabBtn("ajustes", "Ajustes", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
       '</nav>';
 
@@ -1231,16 +1309,19 @@
 
     ui._convDrawerHtml = "";
     let bodyHtml = "";
-    if (ui.subView === "mural") bodyHtml = renderMuralSubView(inpCss, btnCss);
-    else if (ui.subView === "informes" || ui.subView === "pacotes") bodyHtml = renderInformesSubView(inpCss, btnCss);
+    if (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes") {
+      if (ui.subView === "mural") ui.infoTab = "mural";
+      else if (ui.subView === "informes" || ui.subView === "pacotes") ui.infoTab = "informes";
+      bodyHtml = renderInfoSubView(inpCss, btnCss);
+    }
     else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
     else if (ui.subView === "sala") bodyHtml = renderSalaSubView(inpCss, btnCss);
     else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
     else bodyHtml = renderConversasSubView(inpCss, btnCss);
 
     const activeConvObj = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
-    const headerLabel = ui.subView === "mural"
-      ? "MURAL"
+    const headerLabel = (ui.subView === "info" || ui.subView === "mural" || ui.subView === "informes" || ui.subView === "pacotes")
+      ? "INFO"
       : (ui.subView === "informes" || ui.subView === "pacotes"
         ? "INFORMES"
         : (ui.subView === "ptt"
@@ -1335,6 +1416,70 @@
     }
 
     host.querySelectorAll("[data-rm-subview]").forEach(function (b) { b.onclick = function () { ui.subView = b.getAttribute("data-rm-subview") || "conversas"; ui.topDrawerOpen = false; renderView(); }; });
+    host.querySelectorAll("[data-rm-infotab]").forEach(function (b) { b.onclick = function () { ui.infoTab = b.getAttribute("data-rm-infotab") || "informes"; renderView(); }; });
+    host.querySelectorAll("[data-rm-pdf-cat]").forEach(function (b) { b.onclick = function () { ui.pdfCatFilter = b.getAttribute("data-rm-pdf-cat") || "Todos"; renderView(); }; });
+    const pdfUpBtn = byId("azRedePdfUploadBtn"), pdfFileInp = byId("azRedePdfFileInp");
+    if (pdfUpBtn && pdfFileInp) {
+      pdfUpBtn.onclick = function () { pdfFileInp.click(); };
+      pdfFileInp.onchange = function () {
+        const f = pdfFileInp.files && pdfFileInp.files[0]; if (!f) return;
+        const titleVal = String(byId("azRedePdfTitleInp")?.value || "").trim() || f.name.replace(/\.pdf$/i, "");
+        const catVal = byId("azRedePdfCatSel")?.value || "Geral";
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const list = loadRedePdfsSync().slice();
+          list.unshift({
+            id: "pdf_" + Date.now().toString(36),
+            title: titleVal,
+            category: catVal,
+            fileName: f.name,
+            sizeKb: Math.max(1, Math.round(f.size / 1024)),
+            dataUrl: ev.target.result,
+            createdAt: Date.now()
+          });
+          saveRedePdfs(list);
+          const Az = getAz(); if (Az && Az.showToast) Az.showToast("PDF salvo em " + catVal, 2200);
+          renderView();
+        };
+        reader.readAsDataURL(f);
+      };
+    }
+    host.querySelectorAll("[data-rm-pdf-view]").forEach(function (b) {
+      b.onclick = function () {
+        const id = b.getAttribute("data-rm-pdf-view");
+        const doc = loadRedePdfsSync().find(function (x) { return x.id === id; });
+        if (!doc || !doc.dataUrl) return;
+        let ov = byId("azRedePdfViewerOverlay");
+        if (!ov) {
+          ov = document.createElement("div");
+          ov.id = "azRedePdfViewerOverlay";
+          ov.style.cssText = "position:fixed;inset:0;z-index:100160;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;padding:12px;";
+          document.body.appendChild(ov);
+        }
+        ov.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0D0D0D;border:1px solid #C5A869;border-radius:10px 10px 0 0;">' +
+            '<span style="font:800 12px system-ui,sans-serif;color:#C5A869;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(doc.title || doc.fileName) + '</span>' +
+            '<button type="button" id="azClosePdfViewerBtn" style="padding:5px 10px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 11px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+          '</div>' +
+          '<iframe src="' + escHtml(doc.dataUrl) + '" style="flex:1;width:100%;border:1px solid #C5A869;border-top:none;border-radius:0 0 10px 10px;background:#161616;"></iframe>';
+        ov.style.display = "flex";
+        const cl = byId("azClosePdfViewerBtn");
+        if (cl) cl.onclick = function () { ov.style.display = "none"; ov.innerHTML = ""; };
+      };
+    });
+    host.querySelectorAll("[data-rm-pdf-dl]").forEach(function (b) {
+      b.onclick = function () {
+        const id = b.getAttribute("data-rm-pdf-dl");
+        const doc = loadRedePdfsSync().find(function (x) { return x.id === id; });
+        if (!doc || !doc.dataUrl) return;
+        const a = document.createElement("a");
+        a.href = doc.dataUrl;
+        a.download = doc.fileName || (doc.title + ".pdf");
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+    });
     host.querySelectorAll("[data-rm-qfilter]").forEach(function (b) { b.onclick = function () { ui.quickFilter = b.getAttribute("data-rm-qfilter") || "todos"; ui.topDrawerOpen = false; renderView(); }; });
     host.querySelectorAll("[data-rm-conv]").forEach(function (b) { b.onclick = function () { ui.activeConvId = b.getAttribute("data-rm-conv") || "__GUARNICAO__"; ui.topDrawerOpen = false; markConversationMessagesRead(ui.activeConvId); renderView(); }; });
     host.querySelectorAll("[data-rm-topic]").forEach(function (b) { b.onclick = function () { ui.activeTopic = b.getAttribute("data-rm-topic") || "geral"; ui.topDrawerOpen = false; renderView(); }; });
