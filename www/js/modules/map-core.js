@@ -3997,24 +3997,28 @@ function initAzimuteGeo() {
 
     if (!_azSv360Marker && typeof maplibregl !== "undefined" && map) {
       const mkEl = document.createElement("div");
-      mkEl.style.cssText = "position:relative;width:30px;height:30px;pointer-events:none;";
+      mkEl.style.cssText = "position:relative;width:110px;height:110px;overflow:visible;pointer-events:none;z-index:60;";
       mkEl.innerHTML =
-        '<svg id="azSv360ConeSvg" width="110" height="110" viewBox="0 0 110 110" aria-hidden="true" style="position:absolute;left:50%;top:50%;width:110px;height:110px;margin-left:-55px;margin-top:-55px;pointer-events:none;transform:rotate(' + _azSv360Heading + 'deg);transition:transform 0.15s ease;">' +
+        '<svg id="azSv360ConeSvg" width="110" height="110" viewBox="0 0 110 110" aria-hidden="true" style="position:absolute;left:0;top:0;width:110px;height:110px;pointer-events:none;transform:rotate(' + _azSv360Heading + 'deg);transition:transform 0.15s ease;">' +
           '<defs>' +
             '<radialGradient id="azSv360ConeGrad" cx="50%" cy="50%" r="50%">' +
-              '<stop offset="0%" stop-color="rgba(197, 168, 105, 0.38)"/>' +
-              '<stop offset="100%" stop-color="rgba(197, 168, 105, 0)"/>' +
+              '<stop offset="0%" stop-color="rgba(197,168,105,0.48)"/>' +
+              '<stop offset="100%" stop-color="rgba(197,168,105,0)"/>' +
             '</radialGradient>' +
           '</defs>' +
-          '<path d="M55,55 L27.5,7.4 A55,55 0 0,1 82.5,7.4 Z" fill="url(#azSv360ConeGrad)"/>' +
+          '<path d="M55,55 L31,13.4 A48,48 0 0,1 79,13.4 Z" fill="url(#azSv360ConeGrad)"/>' +
         '</svg>' +
-        '<div style="position:relative;z-index:2;width:30px;height:30px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.82);box-sizing:border-box;">' +
-          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:32px;height:32px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;box-shadow:0 2px 8px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
             '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
             '<circle cx="12" cy="13" r="4"/>' +
           '</svg>' +
         '</div>';
       _azSv360Marker = new maplibregl.Marker({ element: mkEl, anchor: "center" }).setLngLat([ln, lt]).addTo(map);
+      try {
+        const rootMk = _azSv360Marker.getElement();
+        if (rootMk) { rootMk.style.zIndex = "60"; rootMk.style.overflow = "visible"; }
+      } catch (_) {}
     } else if (_azSv360Marker) {
       _azSv360Marker.setLngLat([ln, lt]);
     }

@@ -319,6 +319,9 @@
   }
 
   function keepAudioBusAlive(enable) {
+    let radioAudioOn = false;
+    try { if (typeof localStorage !== "undefined") radioAudioOn = localStorage.getItem("az_radio_audio") === "true"; } catch (_) {}
+    if (enable && !radioAudioOn) enable = false;
     keepAudioBusDesired = Boolean(enable);
     const AC = global.AudioContext || global.webkitAudioContext;
     if (!AC) return false;

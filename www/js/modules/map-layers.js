@@ -742,13 +742,13 @@
       tac.rxAudioEl.preload = "auto";
     }
   }
-  document.addEventListener("pointerdown", unlockAudioOutput, { passive: true });
+  document.addEventListener("pointerdown", function () { try { if (typeof localStorage !== "undefined" && localStorage.getItem("az_radio_audio") === "true") unlockAudioOutput(); } catch (_) {} }, { passive: true });
 
   function playTone(f1, f2, dur, vol, isManual) {
     if (tac.audioMuted) return;
     if (!isManual) {
       let bipeOn = false;
-      try { if (typeof localStorage !== "undefined") bipeOn = localStorage.getItem("az_bipe_radio_ativo") === "1"; } catch (_) {}
+      try { if (typeof localStorage !== "undefined") bipeOn = (localStorage.getItem("az_bipe_radio_ativo") === "1" || localStorage.getItem("az_radio_audio") === "true"); } catch (_) {}
       if (!bipeOn) return;
     }
     try {
@@ -1537,25 +1537,25 @@
       return l.type === "line" || l.type === "symbol" || (l.id && l.id.indexOf("az-") === 0);
     });
     const beforeId = firstUserOrLine ? firstUserOrLine.id : undefined;
-    const defs = {
-      claro: { src: "az-claro-src", layer: "az-claro-layer", tile: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },
-      escuro: { src: "az-escuro-src", layer: "az-escuro-layer", tile: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png" }
-    };
-    Object.keys(defs).forEach(function (k) {
-      const d = defs[k];
-      if (mode === k) {
-        if (!map.getSource(d.src)) {
-          map.addSource(d.src, { type: "raster", tiles: [d.tile], tileSize: 256, maxzoom: 19 });
-        }
-        if (!map.getLayer(d.layer)) {
-          map.addLayer({ id: d.layer, type: "raster", source: d.src, paint: { "raster-opacity": 1, "raster-fade-duration": 0 } }, beforeId);
-        } else {
-          map.setLayoutProperty(d.layer, "visibility", "visible");
-        }
-      } else {
-        if (map.getLayer(d.layer)) map.setLayoutProperty(d.layer, "visibility", "none");
+    const claroSrc = "az-claro-src";
+    const claroLayer = "az-claro-layer";
+    const escLayer = "az-escuro-layer";
+    if (map.getLayer(escLayer)) map.setLayoutProperty(escLayer, "visibility", "none");
+    if (mode === "claro") {
+      if (!map.getSource(claroSrc)) {
+        map.addSource(claroSrc, { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19 });
       }
-    });
+      if (!map.getLayer(claroLayer)) {
+        map.addLayer({ id: claroLayer, type: "raster", source: claroSrc, paint: { "raster-opacity": 1, "raster-fade-duration": 0 } }, beforeId);
+      } else {
+        map.setLayoutProperty(claroLayer, "visibility", "visible");
+      }
+    } else {
+      if (map.getLayer(claroLayer)) map.setLayoutProperty(claroLayer, "visibility", "none");
+      if (mode === "escuro" && typeof window._azEnhanceMapReadability === "function") {
+        try { window._azEnhanceMapReadability(map); } catch (_) {}
+      }
+    }
   }
 
   window.azSetMapViewMode = function (mode) {
@@ -1567,16 +1567,16 @@
       applySatelliteLayer(mp, m === "satelite");
       applyRasterBaseMode(mp, m === "satelite" ? "none" : m);
     });
-    ["satelite", "claro", "escuro"].forEach(function (k) {
+    ["escuro", "satelite", "claro"].forEach(function (k) {
       const btn = document.getElementById("azMapModeBtn_" + k);
       if (btn) {
         const on = (k === m);
-        btn.style.background = on ? "#C5A869" : "#0D0D0D";
+        btn.style.background = on ? "#C5A869" : "#161616";
         btn.style.color = on ? "#0D0D0D" : "#C5A869";
       }
     });
-    const satLbl = document.getElementById("azSatToggleLabel");
-    if (satLbl) satLbl.textContent = tac.satMode ? "Mapa Escuro" : "Sat\u00E9lite";
+    const pop = document.getElementById("azMapModePopover");
+    if (pop) pop.style.display = "none";
   };
 
   function toggleSatelliteMode() {
@@ -9771,7 +9771,7 @@
   });
 
   // Satélite + Hospital + Menu
-  onClick("azSatToggleBtn", toggleSatelliteMode);
+  onClick("azSatToggleBtn", function () { const pop = document.getElementById("azMapModePopover"); if (pop) pop.style.display = (pop.style.display === "flex") ? "none" : "flex"; else toggleSatelliteMode(); });
   onClick("azHudEyeToggleBtn", function () {
     const clean = document.body.classList.toggle("az-map-clean-eye");
     this.classList.toggle("is-active", clean);
