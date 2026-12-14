@@ -6913,6 +6913,22 @@
     }, { passive: false, capture: true });
     container.addEventListener("contextmenu", function (ev) {
       ev.preventDefault();
+      ev.stopPropagation();
+      const rect = container.getBoundingClientRect();
+      const ll = map.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
+      if (!ll || !Number.isFinite(ll.lat) || !Number.isFinite(ll.lng)) return;
+      const rcAction = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_rightclick_action_v1")) || "sv360";
+      if (rcAction === "destino") {
+        if (typeof window.azimuteRequestRoute === "function") {
+          window.azimuteRequestRoute(ll.lat, ll.lng, ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5), { autoStart: false });
+        }
+      } else if (rcAction === "radial") {
+        tac.wheelMode = "new_press";
+        tac.pendingPinCoords = { lng: ll.lng, lat: ll.lat };
+        openRadialWheelAt(ev.clientX, ev.clientY, "new_press");
+      } else if (typeof window.azOpenStreetView360 === "function") {
+        window.azOpenStreetView360(ll.lat, ll.lng);
+      }
     });
     if (typeof map.on === "function") {
       map.on("zoomstart", cancelHold);
@@ -7179,10 +7195,19 @@
         if (activePointers.size > 1) return;
         holdReady = true;
         vibratePattern(40);
+        const lpAction = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_longpress_action_v1")) || "radial";
+        if (lpAction === "sv360" && typeof window.azOpenStreetView360 === "function") {
+          holdReady = false;
+          window.azOpenStreetView360(downLngLat.lat, downLngLat.lng);
+          return;
+        }
         tac.wheelMode = "new_press";
         tac.pendingPinCoords = { lng: downLngLat.lng, lat: downLngLat.lat };
         openRadialWheelAt(clientXSnap, clientYSnap, "new_press");
-      }, 420);
+        if (window.AzRadialGesture && typeof window.AzRadialGesture.startDrag === "function") {
+          window.AzRadialGesture.startDrag(downLngLat.lat, downLngLat.lng);
+        }
+      }, 450);
     }, true);
 
     container.addEventListener("pointermove", function (ev) {
@@ -7228,6 +7253,12 @@
         }
         return;
       }
+      if (holdReady && window.AzRadialGesture && typeof window.AzRadialGesture.updatePointer === "function") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.AzRadialGesture.updatePointer(ev.clientX, ev.clientY);
+        return;
+      }
       if (activePointers.size > 1 || (holdTimer && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 20)) {
         cancelHold();
       }
@@ -7253,6 +7284,13 @@
         ev.preventDefault();
         ev.stopPropagation();
         finishFreeStroke();
+        return;
+      }
+      if (holdReady && window.AzRadialGesture && typeof window.AzRadialGesture.endPointer === "function") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        window.AzRadialGesture.endPointer();
+        holdReady = false;
         return;
       }
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }

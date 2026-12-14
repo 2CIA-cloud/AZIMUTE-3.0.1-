@@ -476,7 +476,27 @@
         const p3Count = orderedIds.filter(function (id) { return (pageMap[id] || "p3") === "p3"; }).length;
         if (countBadge) countBadge.textContent = "Menu 1: " + p1Count + "/7 \u2022 Menu 2: " + p2Count + "/7 \u2022 Menu 3: " + p3Count + "/7";
         if (!favList) return;
-        favList.innerHTML = orderedIds.map(function (tid, idx) {
+        const lpVal = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_longpress_action_v1")) || "radial";
+        const rcVal = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_rightclick_action_v1")) || "sv360";
+        const gestureCfgHtml =
+          '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<span style="font:700 11px system-ui,sans-serif;color:#E5DEC9;">Ao Segurar no Mapa:</span>' +
+              '<select id="azCfgLongPressActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 10.5px system-ui,sans-serif;max-width:190px;">' +
+                '<option value="radial"' + (lpVal === "radial" ? " selected" : "") + '>Menu Radial (com anel de Pins)</option>' +
+                '<option value="sv360"' + (lpVal === "sv360" ? " selected" : "") + '>Gerar Vis\u00E3o da Rua 360\u00B0</option>' +
+              '</select>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<span style="font:700 11px system-ui,sans-serif;color:#E5DEC9;">Bot\u00E3o Direito no Mapa:</span>' +
+              '<select id="azCfgRightClickActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 10.5px system-ui,sans-serif;max-width:190px;">' +
+                '<option value="sv360"' + (rcVal === "sv360" ? " selected" : "") + '>Gerar Vis\u00E3o da Rua 360\u00B0</option>' +
+                '<option value="destino"' + (rcVal === "destino" ? " selected" : "") + '>Definir Destino</option>' +
+                '<option value="radial"' + (rcVal === "radial" ? " selected" : "") + '>Abrir Menu Radial</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>';
+        favList.innerHTML = gestureCfgHtml + orderedIds.map(function (tid, idx) {
           const t = RADIAL_TOOLS.find(function (x) { return x.id === tid; });
           if (!t) return "";
           const curP = pageMap[tid] || "p3";
@@ -532,6 +552,12 @@
           });
           radialPages = next;
           saveRadialPages(radialPages);
+          try {
+            const lpSel = document.getElementById("azCfgLongPressActionSel");
+            const rcSel = document.getElementById("azCfgRightClickActionSel");
+            if (lpSel && typeof localStorage !== "undefined") localStorage.setItem("az_map_longpress_action_v1", lpSel.value || "radial");
+            if (rcSel && typeof localStorage !== "undefined") localStorage.setItem("az_map_rightclick_action_v1", rcSel.value || "sv360");
+          } catch (_) {}
           currentRadialPage = 0;
           cfgModal.classList.remove("is-open");
           const wheelNow = document.getElementById("azRadialWheel");
@@ -669,4 +695,179 @@
       });
       obs.observe(wheelEl, { attributes: true, attributeFilter: ["class"] });
     }
+
+    const OUTER_PIN_TYPES = [
+      { id: "pin", label: "PIN", svg: '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' },
+      { id: "olheiro", label: "OLHEIRO", svg: '<svg viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>' },
+      { id: "biqueira", label: "BIQUEIRA", svg: '<svg viewBox="0 0 24 24"><rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/></svg>' },
+      { id: "cracolandia", label: "CRACOL\u00C2NDIA", svg: '<svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>' },
+      { id: "destino", label: "DESTINO", svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>' },
+      { id: "prio", label: "PRIO", svg: '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/></svg>' },
+      { id: "bandeira", label: "BANDEIRA", svg: '<svg viewBox="0 0 24 24"><path d="M4 21V4"/><path d="M4 4h11l-1.5 4L15 12H4"/></svg>' }
+    ];
+
+    let _dragState = { active: false, lat: null, lng: null, outerOpen: false, selectedPinType: null, selectedSliceId: null, centerVisits: 0, inCenter: true, leftCenterOnce: false, cancelled: false };
+
+    function getActiveOpColorForPin() {
+      if (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.getActiveOperatorColor === "function") {
+        return window.AzOperatorAccountIdentity.getActiveOperatorColor();
+      }
+      try {
+        if (typeof localStorage !== "undefined") {
+          const c = localStorage.getItem("az_op_active_color") || localStorage.getItem("az_tac_marker_color_v1");
+          if (c && /^#[0-9a-f]{6}$/i.test(c.trim())) return c.trim().toUpperCase();
+        }
+      } catch (_) {}
+      return (typeof Az.getColorHex === "function" ? Az.getColorHex(tac.myColorId) : null) || "#C5A869";
+    }
+
+    function showOuterPinRing() {
+      const disc = document.getElementById("azRadialDisc");
+      if (!disc || document.getElementById("azRadialOuterPinRing")) return;
+      _dragState.outerOpen = true;
+      const ring = document.createElement("div");
+      ring.id = "azRadialOuterPinRing";
+      ring.style.cssText = "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:410px;height:410px;border-radius:50%;border:1.5px solid rgba(197,168,105,0.65);background:radial-gradient(circle, transparent 142px, rgba(13,13,13,0.92) 144px);pointer-events:none;z-index:2;";
+      const rOut = 174;
+      ring.innerHTML = OUTER_PIN_TYPES.map(function (pt, idx) {
+        const ang = (-Math.PI / 2) + (idx * (Math.PI * 2)) / OUTER_PIN_TYPES.length;
+        const x = Math.round(Math.cos(ang) * rOut);
+        const y = Math.round(Math.sin(ang) * rOut);
+        return '<div data-outer-pin="' + pt.id + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:66px;height:48px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#E5DEC9;">' +
+          '<span style="width:18px;height:18px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + pt.svg.replace("<svg ", '<svg width="17" height="17" fill="none" stroke="#C5A869" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ') + '</span>' +
+          '<span style="font:700 9px/1 monospace;color:#E5DEC9;white-space:nowrap;">' + pt.label + '</span>' +
+        '</div>';
+      }).join("");
+      disc.appendChild(ring);
+    }
+
+    function hideOuterPinRing() {
+      _dragState.outerOpen = false;
+      _dragState.selectedPinType = null;
+      const ring = document.getElementById("azRadialOuterPinRing");
+      if (ring) ring.remove();
+    }
+
+    function placePinImmediate(pinTypeId, lat, lng) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const col = getActiveOpColorForPin();
+      if (pinTypeId === "olheiro" || pinTypeId === "biqueira" || pinTypeId === "cracolandia") {
+        const lbl = pinTypeId === "olheiro" ? "Olheiro" : (pinTypeId === "biqueira" ? "Biqueira" : "Cracol\u00E2ndia");
+        if (window.AzPinsManager && typeof window.AzPinsManager.addStructuredPin === "function") {
+          window.AzPinsManager.addStructuredPin(lbl, lat, lng, { color: col });
+        }
+        return;
+      }
+      if (pinTypeId === "destino") {
+        if (typeof window.azimuteRequestRoute === "function") {
+          window.azimuteRequestRoute(lat, lng, lat.toFixed(5) + ", " + lng.toFixed(5), { autoStart: false });
+        }
+        return;
+      }
+      if (pinTypeId === "prio" && typeof Az.upsertTacticalPin === "function") {
+        Az.upsertTacticalPin({ id: "gpe_" + Date.now(), type: "gpe", label: "[PRIO] PRIORIDADE", rawTitle: "PRIORIDADE", colorHex: col, lng: lng, lat: lat }, false);
+        return;
+      }
+      if (pinTypeId === "bandeira" && typeof Az.upsertTacticalPin === "function") {
+        Az.upsertTacticalPin({ id: "flag_" + Date.now(), type: "flag", label: "BANDEIRA", rawTitle: "BANDEIRA", iconId: "bandeira", colorHex: col, lng: lng, lat: lat }, false);
+        return;
+      }
+      if (typeof Az.upsertTacticalPin === "function") {
+        Az.upsertTacticalPin({ id: "pin_" + Date.now(), type: "custom", label: "PIN", rawTitle: "PIN", iconId: "padrao", colorHex: col, lng: lng, lat: lat }, false);
+      }
+    }
+
+    window.AzRadialGesture = {
+      startDrag: function (lat, lng) {
+        _dragState = { active: true, lat: lat, lng: lng, outerOpen: false, selectedPinType: null, selectedSliceId: null, centerVisits: 0, inCenter: true, leftCenterOnce: false, cancelled: false };
+      },
+      updatePointer: function (clientX, clientY) {
+        if (!_dragState.active) return;
+        const disc = document.getElementById("azRadialDisc");
+        if (!disc) return;
+        const rect = disc.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= 46) {
+          if (!_dragState.inCenter && _dragState.leftCenterOnce) {
+            _dragState.centerVisits++;
+            _dragState.cancelled = true;
+            hideOuterPinRing();
+            _dragState.selectedSliceId = null;
+          }
+          _dragState.inCenter = true;
+          const cfgBtn = document.getElementById("azRadialCenterConfigBtn");
+          if (cfgBtn && _dragState.cancelled) cfgBtn.style.borderColor = "#EF4444";
+          return;
+        }
+
+        _dragState.inCenter = false;
+        _dragState.leftCenterOnce = true;
+        if (_dragState.centerVisits >= 2) {
+          _dragState.cancelled = true;
+          return;
+        }
+        _dragState.cancelled = false;
+        const cfgBtn = document.getElementById("azRadialCenterConfigBtn");
+        if (cfgBtn) cfgBtn.style.borderColor = "rgba(197,168,105,0.5)";
+
+        const ang = Math.atan2(dy, dx);
+        const normAng = function (a) { while (a <= -Math.PI) a += Math.PI * 2; while (a > Math.PI) a -= Math.PI * 2; return a; };
+
+        if (dist <= 145) {
+          const chunks = getRadialChunks();
+          const pageIds = chunks[currentRadialPage] || [];
+          let bestIdx = 0, bestDiff = Infinity;
+          for (let i = 0; i < Math.min(7, pageIds.length); i++) {
+            const slotA = (-Math.PI / 2) + (i * (Math.PI * 2)) / 7;
+            const d = Math.abs(normAng(ang - slotA));
+            if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+          }
+          const selId = pageIds[bestIdx] || null;
+          _dragState.selectedSliceId = selId;
+          _dragState.selectedPinType = null;
+          disc.querySelectorAll("[data-az-rad-tool]").forEach(function (b) {
+            b.style.background = b.getAttribute("data-az-rad-tool") === selId ? "rgba(197,168,105,0.22)" : "transparent";
+            b.style.borderRadius = "10px";
+          });
+          if (selId === "new_pin") showOuterPinRing();
+        } else if (_dragState.outerOpen) {
+          let bestIdx = 0, bestDiff = Infinity;
+          for (let i = 0; i < OUTER_PIN_TYPES.length; i++) {
+            const slotA = (-Math.PI / 2) + (i * (Math.PI * 2)) / OUTER_PIN_TYPES.length;
+            const d = Math.abs(normAng(ang - slotA));
+            if (d < bestDiff) { bestDiff = d; bestIdx = i; }
+          }
+          const ptId = OUTER_PIN_TYPES[bestIdx].id;
+          _dragState.selectedPinType = ptId;
+          const ring = document.getElementById("azRadialOuterPinRing");
+          if (ring) {
+            ring.querySelectorAll("[data-outer-pin]").forEach(function (el) {
+              const on = el.getAttribute("data-outer-pin") === ptId;
+              el.style.background = on ? "#1E1A12" : "transparent";
+              el.style.border = on ? "1.5px solid #C5A869" : "none";
+            });
+          }
+        }
+      },
+      endPointer: function () {
+        if (!_dragState.active) return false;
+        const st = Object.assign({}, _dragState);
+        _dragState.active = false;
+        hideOuterPinRing();
+        const wheel = document.getElementById("azRadialWheel");
+        if (wheel) wheel.classList.remove("is-open");
+        if (st.cancelled || st.centerVisits >= 2 || st.inCenter) return true;
+        if (st.outerOpen && st.selectedPinType) {
+          placePinImmediate(st.selectedPinType, st.lat, st.lng);
+        } else if (st.selectedSliceId) {
+          executeRadialTool(st.selectedSliceId);
+        }
+        return true;
+      }
+    };
   })();
