@@ -4658,14 +4658,7 @@
 
   async function resolveBloodhoundGroundRoute(t, oLat, oLng) {
     if (!t || !Number.isFinite(t.lat) || !Number.isFinite(t.lng)) return;
-    let travelMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : null);
-    if (!travelMode) {
-      const quickDist = calcDistAndBearing(oLat, oLng, t.lat, t.lng).dist;
-      travelMode = quickDist <= 500 ? "pe" : "carro";
-      if (typeof window.azimuteSetTravelMode === "function") {
-        window.azimuteSetTravelMode(travelMode);
-      }
-    }
+    let travelMode = "pe";
     t._groundNeedMode = false;
 
     const { dist } = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
@@ -4682,10 +4675,10 @@
       ? calcDistAndBearing(t._groundRouteLastPos[0], t._groundRouteLastPos[1], oLat, oLng).dist
       : Infinity;
     const targetMoved = t._groundTargetLastPos
-      ? (Math.abs(t._groundTargetLastPos[0] - t.lat) > 0.00008 || Math.abs(t._groundTargetLastPos[1] - t.lng) > 0.00008)
+      ? (Math.abs(t._groundTargetLastPos[0] - t.lat) > 0.00004 || Math.abs(t._groundTargetLastPos[1] - t.lng) > 0.00004)
       : true;
-    const preferFoot = travelMode === "pe";
-    const modeKey = preferFoot ? "foot" : "driving";
+    const preferFoot = true;
+    const modeKey = "foot";
 
     if (t._groundRoutePending) return;
     if (!targetMoved && movedM < 5 && t._groundModeKey === modeKey && (now - (t._groundRouteLastAt || 0)) < 3500) {
@@ -5489,7 +5482,9 @@
     { id: "lixeira", cat: "urbano", label: "Caçamba", svg: '<polyline points="4 7 20 7"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>' },
     { id: "abrigo", cat: "urbano", label: "Abrigo", svg: '<path d="M3 12l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>' },
     { id: "bueiro", cat: "urbano", label: "Bueiro", svg: '<circle cx="12" cy="12" r="8"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="7" y1="15" x2="17" y2="15"/>' },
-    { id: "material", cat: "urbano", label: "Material/POI", svg: '<polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="21" y1="8" x2="12" y2="12"/><line x1="3" y1="8" x2="12" y2="12"/>' }
+    { id: "material", cat: "urbano", label: "Material/POI", svg: '<polygon points="12 3 21 8 21 16 12 21 3 16 3 8"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="21" y1="8" x2="12" y2="12"/><line x1="3" y1="8" x2="12" y2="12"/>' },
+    { id: "biqueira", cat: "urbano", label: "Biqueira", svg: '<rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/><path d="M22 10c0-1.5-1.2-2-1.2-3.5"/>' },
+    { id: "cracolandia", cat: "urbano", label: "Cracol\u00E2ndia", svg: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/>' }
   ];
 
   function getPinIconDef(iconId) {
@@ -5504,7 +5499,7 @@
     const def = getPinIconDef(iconId);
     let innerIcon = '<div class="az-tac-pin-dot"></div>';
     if (def && def.svg) {
-      innerIcon = `<div class="az-tac-pin-icon-wrap"><svg viewBox="0 0 24 24">${def.svg}</svg></div>`;
+      innerIcon = `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">${def.svg}</svg></div>`;
     }
     return `<div class="az-tac-pin-badge">${pinObj.label}</div>${innerIcon}`;
   }
@@ -10133,6 +10128,9 @@
         renderTrailsOnMaps(false);
         setBloodhoundTarget(null);
         clearBloodhoundMarker();
+        if (window.AzTacReagrupar && typeof window.AzTacReagrupar.cancel === "function") {
+          window.AzTacReagrupar.cancel();
+        }
         if (typeof window.clearReconMapDrawings === "function") window.clearReconMapDrawings();
         clearCircleFromMaps(false, true);
         clearRouteFromMaps();

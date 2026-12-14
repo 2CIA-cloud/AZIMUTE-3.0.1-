@@ -1217,18 +1217,19 @@
   }
 
   function getPinSvgIcon(type) {
-    if (type === "Olheiro") {
-      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const t = String(type || "").toLowerCase();
+    if (t === "olheiro") {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
     }
-    if (type === "Biqueira") {
+    if (t === "biqueira") {
       // Cigarro minimalista
-      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/><path d="M22 10c0-1.5-1.2-2-1.2-3.5"/></svg>';
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;"><rect x="2" y="13" width="16" height="4" rx="1"/><line x1="6" y1="13" x2="6" y2="17"/><path d="M20 13v4"/><path d="M19 10c0-1.5 1.5-1.5 1.5-3"/><path d="M22 10c0-1.5-1.2-2-1.2-3.5"/></svg>';
     }
-    if (type === "Cracolândia") {
+    if (t === "cracol\u00E2ndia" || t === "cracolandia") {
       // Caixa de papelao minimalista
-      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>';
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><polyline points="3.3 8 12 13 20.7 8"/><line x1="12" y1="13" x2="12" y2="21"/></svg>';
     }
-    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:block;flex-shrink:0;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
   }
 
   function buildOlheiroConePoly(lng, lat, angleDeg, spreadDeg, rangeM) {
@@ -1341,7 +1342,9 @@
       const numStr = numMap[p.id] || "#01";
       p.seqNum = numStr;
       if (p.type === "Olheiro") {
-        coneFeats.push(buildOlheiroConePoly(Number(p.lng), Number(p.lat), Number(p.coneDeg) || 0, 60, 130));
+        const cSpread = Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60));
+        const cRange = Math.max(20, Math.min(500, Number(p.coneRangeM) || 120));
+        coneFeats.push(buildOlheiroConePoly(Number(p.lng), Number(p.lat), Number(p.coneDeg) || 0, cSpread, cRange));
       }
       if (!global.maplibregl) return;
       maps.forEach(function (m) {
@@ -1414,6 +1417,8 @@
           '<label style="' + lblStyle + '">Canal de R\u00E1dio<input id="azSpRadioInp" type="text" value="' + escPinHtml(p.radio || "") + '" style="' + inpStyle + '"/></label>' +
           '<label style="' + lblStyle + '">Batalh\u00E3o / Regi\u00E3o<input id="azSpRegionInp" type="text" value="' + escPinHtml(p.region || "") + '" style="' + inpStyle + '"/></label>' +
           '<label style="' + lblStyle + '">Dire\u00E7\u00E3o do Cone (<span id="azSpConeVal">' + (Number(p.coneDeg) || 0) + '\u00B0</span>)<input id="azSpConeSlider" type="range" min="0" max="359" value="' + (Number(p.coneDeg) || 0) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;"/></label>' +
+          '<label style="' + lblStyle + '">\u00C2ngulo de Abertura (<span id="azSpSpreadVal">' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '\u00B0</span>)<input id="azSpSpreadSlider" type="range" min="15" max="180" value="' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;"/></label>' +
+          '<label style="' + lblStyle + '">Alcance (<span id="azSpRangeVal">' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + ' m</span>)<input id="azSpRangeSlider" type="range" min="20" max="500" step="5" value="' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;"/></label>' +
         '</details>')
       : ('<details style="' + detStyle + '">' +
           '<summary style="' + sumStyle + '">Dados do Ponto</summary>' +
@@ -1478,6 +1483,24 @@
         renderStructuredPinsOnMap();
       };
     }
+    const spreadSlider = document.getElementById("azSpSpreadSlider");
+    if (spreadSlider) {
+      spreadSlider.oninput = function () {
+        p.coneSpreadDeg = Math.max(15, Math.min(180, Number(spreadSlider.value) || 60));
+        const valEl = document.getElementById("azSpSpreadVal");
+        if (valEl) valEl.textContent = p.coneSpreadDeg + "\u00B0";
+        renderStructuredPinsOnMap();
+      };
+    }
+    const rangeSlider = document.getElementById("azSpRangeSlider");
+    if (rangeSlider) {
+      rangeSlider.oninput = function () {
+        p.coneRangeM = Math.max(20, Math.min(500, Number(rangeSlider.value) || 120));
+        const valEl = document.getElementById("azSpRangeVal");
+        if (valEl) valEl.textContent = p.coneRangeM + " m";
+        renderStructuredPinsOnMap();
+      };
+    }
     document.getElementById("azSpAbordAddBtn").onclick = function () {
       const v = (document.getElementById("azSpAbordAddInp")?.value || "").trim();
       if (!v) return;
@@ -1501,6 +1524,8 @@
       if (document.getElementById("azSpPostoInp")) p.posto = document.getElementById("azSpPostoInp").value.trim();
       if (document.getElementById("azSpRadioInp")) p.radio = document.getElementById("azSpRadioInp").value.trim();
       if (document.getElementById("azSpConeSlider")) p.coneDeg = Number(document.getElementById("azSpConeSlider").value) || 0;
+      if (document.getElementById("azSpSpreadSlider")) p.coneSpreadDeg = Math.max(15, Math.min(180, Number(document.getElementById("azSpSpreadSlider").value) || 60));
+      if (document.getElementById("azSpRangeSlider")) p.coneRangeM = Math.max(20, Math.min(500, Number(document.getElementById("azSpRangeSlider").value) || 120));
       p.description = (document.getElementById("azSpDescInp")?.value || "").trim();
       saveStructuredPins();
       renderStructuredPinsOnMap();
@@ -1521,6 +1546,8 @@
       radio: "",
       region: "",
       coneDeg: 0,
+      coneSpreadDeg: 60,
+      coneRangeM: 120,
       abordados: [],
       description: "",
       lat: Number(lat),
