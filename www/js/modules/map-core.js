@@ -3946,10 +3946,42 @@ function initAzimuteGeo() {
     });
   }
 
+  let _azActiveCoordPopup = null;
+  let _azSv360Marker = null;
+
+  function clearActiveCoordPopup() {
+    if (_azActiveCoordPopup) {
+      try { _azActiveCoordPopup.remove(); } catch (_) {}
+      _azActiveCoordPopup = null;
+    }
+    if (typeof document !== "undefined") {
+      document.querySelectorAll(".maplibregl-popup").forEach(function (el) {
+        try { el.remove(); } catch (_) {}
+      });
+    }
+  }
+
   window.azOpenStreetView360 = function (lat, lng) {
     if (typeof document === "undefined") return;
     const lt = Number(lat), ln = Number(lng);
     if (!Number.isFinite(lt) || !Number.isFinite(ln)) return;
+
+    clearActiveCoordPopup();
+
+    if (!_azSv360Marker && typeof maplibregl !== "undefined" && map) {
+      const mkEl = document.createElement("div");
+      mkEl.style.cssText = "width:30px;height:30px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;display:flex;align-items:center;justify-content:center;position:relative;box-shadow:0 3px 10px rgba(0,0,0,0.78);";
+      mkEl.innerHTML =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
+          '<circle cx="12" cy="13" r="4"/>' +
+        '</svg>' +
+        '<span style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #C5A869;"></span>';
+      _azSv360Marker = new maplibregl.Marker({ element: mkEl, anchor: "bottom", offset: [0, -6] }).setLngLat([ln, lt]).addTo(map);
+    } else if (_azSv360Marker) {
+      _azSv360Marker.setLngLat([ln, lt]);
+    }
+
     let panel = document.getElementById("azStreetView360Modal");
     if (!panel) {
       panel = document.createElement("aside");
@@ -3970,16 +4002,25 @@ function initAzimuteGeo() {
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
         '<div>' +
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
-          '<div style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
+          '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
         '</div>' +
         '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
       '</div>' +
       (isOnline
-        ? ('<iframe src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
+        ? ('<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
         : '<div style="margin-top:8px;padding:18px 12px;border-radius:8px;background:#161616;border:1px solid #2A2A2A;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>');
     panel.style.display = "block";
     const closeBtn = document.getElementById("azSv360CloseBtn");
-    if (closeBtn) closeBtn.onclick = function () { panel.style.display = "none"; panel.innerHTML = ""; };
+    if (closeBtn) {
+      closeBtn.onclick = function () {
+        panel.style.display = "none";
+        panel.innerHTML = "";
+        if (_azSv360Marker) {
+          try { _azSv360Marker.remove(); } catch (_) {}
+          _azSv360Marker = null;
+        }
+      };
+    }
   };
 
   map.on("click", (e) => {
@@ -3994,10 +4035,16 @@ function initAzimuteGeo() {
     }
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     if (tacRef && tacRef.drawMode && tacRef.drawMode !== "none") return;
+    const svPanel = typeof document !== "undefined" ? document.getElementById("azStreetView360Modal") : null;
+    if (svPanel && svPanel.style.display === "block") {
+      window.azOpenStreetView360(e.lngLat.lat, e.lngLat.lng);
+      return;
+    }
     const feats = map.queryRenderedFeatures ? map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-unclustered", "az-saved-pins-clusters"] }) : [];
     if (feats && feats.length) return;
     const lt = e.lngLat.lat, ln = e.lngLat.lng;
-    new maplibregl.Popup({ offset: 10 })
+    clearActiveCoordPopup();
+    _azActiveCoordPopup = new maplibregl.Popup({ offset: 10 })
       .setLngLat([ln, lt])
       .setHTML(
         '<div style="background:#161616;color:#F5F5F5;padding:6px;border-radius:6px;font-family:system-ui,sans-serif;">' +

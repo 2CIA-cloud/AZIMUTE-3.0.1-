@@ -744,8 +744,13 @@
   }
   document.addEventListener("pointerdown", unlockAudioOutput, { passive: true });
 
-  function playTone(f1, f2, dur, vol) {
+  function playTone(f1, f2, dur, vol, isManual) {
     if (tac.audioMuted) return;
+    if (!isManual) {
+      let bipeOn = false;
+      try { if (typeof localStorage !== "undefined") bipeOn = localStorage.getItem("az_bipe_radio_ativo") === "1"; } catch (_) {}
+      if (!bipeOn) return;
+    }
     try {
       unlockAudioOutput();
       const ctx = tac.audioCtx;
@@ -1524,6 +1529,55 @@
       });
     }
   }
+
+  function applyRasterBaseMode(map, mode) {
+    if (!canDrawOnMap(map)) return;
+    const layers = (map.getStyle() && map.getStyle().layers) || [];
+    const firstUserOrLine = layers.find(function (l) {
+      return l.type === "line" || l.type === "symbol" || (l.id && l.id.indexOf("az-") === 0);
+    });
+    const beforeId = firstUserOrLine ? firstUserOrLine.id : undefined;
+    const defs = {
+      claro: { src: "az-claro-src", layer: "az-claro-layer", tile: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" },
+      escuro: { src: "az-escuro-src", layer: "az-escuro-layer", tile: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png" }
+    };
+    Object.keys(defs).forEach(function (k) {
+      const d = defs[k];
+      if (mode === k) {
+        if (!map.getSource(d.src)) {
+          map.addSource(d.src, { type: "raster", tiles: [d.tile], tileSize: 256, maxzoom: 19 });
+        }
+        if (!map.getLayer(d.layer)) {
+          map.addLayer({ id: d.layer, type: "raster", source: d.src, paint: { "raster-opacity": 1, "raster-fade-duration": 0 } }, beforeId);
+        } else {
+          map.setLayoutProperty(d.layer, "visibility", "visible");
+        }
+      } else {
+        if (map.getLayer(d.layer)) map.setLayoutProperty(d.layer, "visibility", "none");
+      }
+    });
+  }
+
+  window.azSetMapViewMode = function (mode) {
+    const m = (mode === "satelite" || mode === "claro" || mode === "escuro") ? mode : "escuro";
+    tac.satMode = (m === "satelite");
+    tac.mapViewMode = m;
+    try { if (typeof localStorage !== "undefined") localStorage.setItem("az_map_view_mode", m); } catch (_) {}
+    tac.maps.forEach(function (mp) {
+      applySatelliteLayer(mp, m === "satelite");
+      applyRasterBaseMode(mp, m === "satelite" ? "none" : m);
+    });
+    ["satelite", "claro", "escuro"].forEach(function (k) {
+      const btn = document.getElementById("azMapModeBtn_" + k);
+      if (btn) {
+        const on = (k === m);
+        btn.style.background = on ? "#C5A869" : "#0D0D0D";
+        btn.style.color = on ? "#0D0D0D" : "#C5A869";
+      }
+    });
+    const satLbl = document.getElementById("azSatToggleLabel");
+    if (satLbl) satLbl.textContent = tac.satMode ? "Mapa Escuro" : "Sat\u00E9lite";
+  };
 
   function toggleSatelliteMode() {
     tac.satMode = !tac.satMode;
@@ -9512,7 +9566,7 @@
   ["azFloatingMapPttBtn", "azPttHoldBtn"].forEach(function (id) {
     onClick(id, function (e) { e.preventDefault(); e.stopPropagation(); tac.isRecordingPtt ? stopSelectedPtt() : startSelectedPtt(); });
   });
-  onClick("azTestSpeakerBtn", function () { unlockAudioOutput(); playTone(660, 990, 0.28, 0.24); showToast("Áudio de teste emitido.", 2000); });
+  onClick("azTestSpeakerBtn", function () { unlockAudioOutput(); playTone(660, 990, 0.28, 0.24, true); showToast("Áudio de teste emitido.", 2000); });
   // Controles TTS gerenciados por www/js/modules/voice/voice-tactical.js
 
   // Lupa Busca

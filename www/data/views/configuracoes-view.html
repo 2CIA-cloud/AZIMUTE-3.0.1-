@@ -762,6 +762,18 @@
                     </div>
                 </div>
 
+                <!-- BIPE DE RADIO PERIODICO (DESATIVADO POR PADRAO) -->
+                <div class="bg-[#0D0D0D] rounded-xl border border-pmmg-gold/45 p-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-khaki">Bipe de Rádio Periódico (30s)</div>
+                        <p class="text-[11px] text-gray-400 mt-0.5">Desativado por padrão. Ative apenas se desejar alerta sonoro periódico.</p>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                        <input type="checkbox" id="azCfgBipeRadioChk" onchange="try{localStorage.setItem('az_bipe_radio_ativo',this.checked?'1':'0');}catch(_){}" class="w-4 h-4 accent-[#C5A869] cursor-pointer">
+                        <span class="text-[11px] font-bold text-[#C5A869]">Ativar</span>
+                    </label>
+                </div>
+
                 <!-- CHAVE GOOGLE MAPS EMBED (360) -->
                 <div class="bg-[#0D0D0D] rounded-xl border border-pmmg-gold/45 p-3.5 space-y-2">
                     <label for="azCfgGmapsEmbedKey" class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-khaki block">Chave Google Maps Embed (360°)</label>
