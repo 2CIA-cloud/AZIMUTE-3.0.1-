@@ -92,7 +92,9 @@
     const Az = getAz();
     const netOff = (typeof navigator !== "undefined" && navigator.onLine === false) ||
                    (Az && typeof Az.isLocalNetworkOffline === "function" && Az.isLocalNetworkOffline());
-    if (!netOff && tac && tac.ws && tac.ws.readyState === 1) return "4G";
+    const mqttRoomUp = Boolean(global.AzTransport && typeof global.AzTransport.isRoomChannelConnected === "function" && global.AzTransport.isRoomChannelConnected());
+    const mqttInvUp = Boolean(global.AzTransport && typeof global.AzTransport.isInviteChannelConnected === "function" && global.AzTransport.isInviteChannelConnected());
+    if (!netOff && ((tac && tac.ws && tac.ws.readyState === 1) || mqttRoomUp || mqttInvUp)) return "4G";
     const radioUp = Boolean(global.AzMeshCodec && (
       global.AzMeshCodec.active ||
       (global.AzAudioRouteGuard && typeof global.AzAudioRouteGuard.getState === "function" && global.AzAudioRouteGuard.getState().hasHeadphones) ||
@@ -158,7 +160,8 @@
 
   const state = loadRedeState();
   const ui = {
-    subView: "conversas",
+    subView: "grupo",
+    lobbyOpen: false,
     infoTab: "informes",
     pdfCatFilter: "Todos",
     quickFilter: "todos",
@@ -357,18 +360,38 @@
     ui.replyDraft = null;
 
     if (conv.id !== "__SAVED__") {
+      const tacRoom = getTac();
+      const activeRoomCode = (tacRoom && tacRoom.roomCode) ? String(tacRoom.roomCode).trim().toUpperCase() : "";
+      let myRoomCol = myProfile.markerColor || "#C5A869";
+      if (activeRoomCode && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+        myRoomCol = global.AzOperatorAccountIdentity.assignAutoRoomColor(myProfile.uid, activeRoomCode, tacRoom && tacRoom.teammates) || myRoomCol;
+      }
+      msg.senderColor = myRoomCol;
       const dispatch = broadcastRedeWirePacket({
         kind: "rede_pkt",
         subKind: "chat_msg",
         targetUid: conv.kind === "direct" ? (conv.peerUid || "") : "",
-        msg: Object.assign({}, msg, { mine: false }),
+        msg: Object.assign({}, msg, { mine: false, senderColor: myRoomCol }),
         lat: msg.pinAttachment ? msg.pinAttachment.lat : undefined,
         lng: msg.pinAttachment ? msg.pinAttachment.lng : undefined,
         priorityAlert: msg.priorityAlert,
         ts: now
       });
-      msg.transport = dispatch.transport;
-      msg.status = dispatch.transport === "FILA-OFFLINE" ? "queued" : (dispatch.transport === "RADIO-P2" ? "delivered" : "sent");
+      let sentMqttRoom = false;
+      if (conv.kind === "garrison" && activeRoomCode && global.AzTransport && typeof global.AzTransport.publishRoomMessage === "function") {
+        sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, {
+          kind: "rede_room_msg",
+          roomCode: activeRoomCode,
+          msg: Object.assign({}, msg, { mine: false, senderColor: myRoomCol })
+        });
+      }
+      if (sentMqttRoom || dispatch.transport === "4G") {
+        msg.transport = "4G";
+        msg.status = "delivered";
+      } else {
+        msg.transport = dispatch.transport;
+        msg.status = dispatch.transport === "FILA-OFFLINE" ? "queued" : (dispatch.transport === "RADIO-P2" ? "delivered" : "sent");
+      }
 
       if (msg.priorityAlert === "REAGRUPAR") {
         const tac = getTac();
@@ -1236,33 +1259,40 @@
     '</div>';
   }
 
-  function renderSalaSubView(inpCss, btnCss) {
+  function renderGrupoSubView(inpCss, btnCss) {
     const tac = getTac();
-    const curCode = (tac && tac.roomCode) ? String(tac.roomCode) : "";
+    const curCode = (tac && tac.roomCode) ? String(tac.roomCode).trim().toUpperCase() : "";
     const inv = ui.activeInvite;
-    const lobbyHtml =
-      '<div style="flex-shrink:0;background:#161616;border-bottom:1px solid #262626;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
-          '<span style="font:900 10px monospace;color:#C5A869;">LOBBY DA SALA</span>' +
+    const isOpen = Boolean(ui.lobbyOpen || !curCode);
+    const lobbyBarHtml =
+      '<div style="flex-shrink:0;background:#161616;border-bottom:1px solid #262626;padding:6px 10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+          '<button type="button" id="azRedeToggleLobbyBtn" style="background:none;border:none;padding:2px 0;color:#C5A869;font:900 10.5px monospace;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">' +
+            '<span>' + (curCode ? ('SALA: ' + escHtml(curCode)) : 'ENTRAR OU CRIAR SALA') + '</span>' +
+            '<span style="font-size:9px;color:#8E8E93;">' + (isOpen ? '▲' : '▼') + '</span>' +
+          '</button>' +
           '<button type="button" id="azRedeSalaGenInvBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;background:#C5A869;color:#0D0D0D;">GERAR CONVITE / QR</button>' +
         '</div>' +
-        '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
-          '<input id="azRedeSalaCodeInp" type="text" value="' + escHtml(curCode) + '" placeholder="Codigo da Sala" style="' + inpCss + 'flex:1 1 90px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
-          '<input id="azRedeSalaPassInp" type="password" placeholder="Senha" style="' + inpCss + 'flex:1 1 80px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
-          '<button type="button" id="azRedeSalaJoinBtn" style="' + btnCss + 'flex-shrink:0;background:#C5A869;color:#0D0D0D;">ENTRAR</button>' +
-        '</div>' +
-        (inv ? (
-          '<div style="display:flex;gap:8px;align-items:center;padding:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;">' +
-            '<div style="width:64px;height:64px;background:#C5A869;padding:2px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' + (inv.qrSvg || '') + '</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<div style="font:900 10.5px monospace;color:#C5A869;">CODIGO: ' + escHtml(inv.tempCode) + '</div>' +
-              '<div style="font-size:9.5px;color:#D1D5DB;">Sala: ' + escHtml(inv.roomCode) + '</div>' +
-            '</div>' +
-          '</div>'
+        (isOpen ? (
+          '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            '<input id="azRedeSalaCodeInp" type="text" value="' + escHtml(curCode) + '" placeholder="Codigo da Sala" style="' + inpCss + 'flex:1 1 90px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
+            '<input id="azRedeSalaPassInp" type="password" placeholder="Senha" style="' + inpCss + 'flex:1 1 80px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
+            '<button type="button" id="azRedeSalaJoinBtn" style="' + btnCss + 'flex-shrink:0;background:#C5A869;color:#0D0D0D;">ENTRAR</button>' +
+          '</div>' +
+          (inv ? (
+            '<div style="display:flex;gap:8px;align-items:center;padding:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;">' +
+              '<div style="width:64px;height:64px;background:#C5A869;padding:2px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' + (inv.qrSvg || '') + '</div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font:900 10.5px monospace;color:#C5A869;">CODIGO: ' + escHtml(inv.tempCode) + '</div>' +
+                '<div style="font-size:9.5px;color:#D1D5DB;">Sala: ' + escHtml(inv.roomCode) + '</div>' +
+              '</div>' +
+            '</div>'
+          ) : '')
         ) : '') +
       '</div>';
-    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + lobbyHtml + renderConversasSubView(inpCss, btnCss) + '</div>';
+    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + lobbyBarHtml + renderConversasSubView(inpCss, btnCss) + '</div>';
   }
+  function renderSalaSubView(inpCss, btnCss) { return renderGrupoSubView(inpCss, btnCss); }
 
   function renderAjustesSubView(inpCss, btnCss) {
     const tac = getTac();
@@ -1406,17 +1436,18 @@
     const tac = getTac();
     const roomName = (tac && tac.roomCode) ? ("SALA " + tac.roomCode) : "SALA FECHADA";
 
-    if (ui.subView === "mapa") ui.subView = "conversas";
+    if (ui.subView === "mapa" || ui.subView === "conversas" || ui.subView === "sala") ui.subView = "grupo";
     if (host.classList.contains("azimute-active-view")) {
       host.style.setProperty("display", "flex", "important");
     }
     host.style.flexDirection = "column";
-    host.style.height = "100dvh";
+    host.style.height = "var(--az-vv-h, 100dvh)";
     host.style.overflow = "hidden";
 
     const subTabBtn = function (id, lbl, svgPath) {
       const isInfoGroup = id === "info" && (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes");
-      const on = ui.subView === id || isInfoGroup;
+      const isGrupoTab = id === "grupo" && (ui.subView === "grupo" || ui.subView === "conversas" || ui.subView === "sala");
+      const on = ui.subView === id || isInfoGroup || isGrupoTab;
       return '<button type="button" data-rm-subview="' + id + '" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 2px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:#0D0D0D;color:' + (on ? '#C5A869' : '#8E8E93') + ';font:800 9px/1.1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.3px;cursor:pointer;">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgPath + '</svg>' +
         '<span style="max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + lbl + '</span>' +
@@ -1424,8 +1455,7 @@
     };
     const subTabsBarHtml =
       '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid #222222;padding:0 2px;">' +
-        subTabBtn("conversas", "Conversas", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
-        subTabBtn("sala", "Salas", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
+        subTabBtn("grupo", "Grupo", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
         subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
         subTabBtn("add", "Add", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>') +
         subTabBtn("ajustes", "Ajustes", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
@@ -1445,9 +1475,8 @@
     }
     else if (ui.subView === "add") bodyHtml = renderAddSubView(inpCss, btnCss);
     else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
-    else if (ui.subView === "sala") bodyHtml = renderSalaSubView(inpCss, btnCss);
     else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
-    else bodyHtml = renderConversasSubView(inpCss, btnCss);
+    else bodyHtml = renderGrupoSubView(inpCss, btnCss);
 
     const activeConvObj = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
     const headerLabel = (ui.subView === "info" || ui.subView === "mural" || ui.subView === "informes" || ui.subView === "pacotes")
@@ -1493,7 +1522,7 @@
         subTabsBarHtml +
         drawerHtml +
         bodyHtml +
-        (ui.subView !== "conversas" && ui.subView !== "sala"
+        (ui.subView !== "grupo" && ui.subView !== "conversas" && ui.subView !== "sala"
           ? ('<div id="azRedePttDockRow" style="flex-shrink:0;display:flex;justify-content:flex-end;align-items:center;padding:5px 10px;background:#0D0D0D;border-top:1px solid #1C1C1C;">' + renderQuickPttButtonHtml() + '</div>')
           : '') +
         '<div style="flex-shrink:0;display:flex;justify-content:center;background:#0D0D0D;border-top:1px solid #1C1C1C;padding:2px 0;">' +
@@ -2295,6 +2324,13 @@
         renderView();
       };
     }
+    const toggleLobbyBtn = byId("azRedeToggleLobbyBtn");
+    if (toggleLobbyBtn) {
+      toggleLobbyBtn.onclick = function () {
+        ui.lobbyOpen = !ui.lobbyOpen;
+        renderView();
+      };
+    }
     const genInvBtn = byId("azRedeGenInvBtn"); if (genInvBtn) genInvBtn.onclick = generateAdmInvite;
     const salaGenInvBtn = byId("azRedeSalaGenInvBtn"); if (salaGenInvBtn) salaGenInvBtn.onclick = generateAdmInvite;
     const salaJoinBtn = byId("azRedeSalaJoinBtn");
@@ -2309,10 +2345,14 @@
           myProfile.markerColor = autoCol;
           if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
         }
+        if (code && global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+          global.AzTransport.joinRoomChannel(code);
+        }
         if (global.AzTac && typeof global.AzTac.joinRoom === "function" && code) {
           try { global.AzTac.joinRoom(code, pass); } catch (_) {}
         }
-        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast(code ? ("Sala definida: " + code) : "Informe o codigo da sala.", 2000);
+        if (code) ui.lobbyOpen = false;
+        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast(code ? ("Sala ativa: " + code) : "Informe o codigo da sala.", 2000);
         renderView();
       };
     }
@@ -2478,6 +2518,7 @@
     removeMember: removeGarrisonMember,
     handlePacket: handleIncomingRedePacket,
     handleFriendSignal: handleFriendSignal,
+    handleRoomMessage: handleRoomMessage,
     onExternalReceipt: applyReceiptToLocalMessage,
     markMessageReadFromNotification: markMessageReadFromNotification,
     sendQuickReplyFromNotification: function (replyText, meta) {
@@ -2497,6 +2538,34 @@
     getState: function () { return state; },
     getUiState: function () { return Object.assign({}, ui); }
   };
+
+  function handleRoomMessage(pkt) {
+    if (!pkt || typeof pkt !== "object" || !pkt.msg) return false;
+    const m = pkt.msg;
+    const tac = getTac();
+    const myUid = (tac && tac.myId) || myProfile.uid;
+    if (!m.id || m.uid === myUid) return false;
+    const conv = state.conversations["__GUARNICAO__"];
+    if (!conv) return false;
+    if ((conv.messages || []).some(function (x) { return x.id === m.id; })) return true;
+    const roomCode = String(pkt.roomCode || (tac && tac.roomCode) || "").trim().toUpperCase();
+    let senderColor = m.senderColor || "";
+    if (!senderColor && roomCode && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+      senderColor = global.AzOperatorAccountIdentity.assignAutoRoomColor(m.uid, roomCode, tac && tac.teammates);
+    }
+    const storedMsg = Object.assign({}, m, {
+      convId: conv.id,
+      mine: false,
+      senderColor: senderColor || "#C5A869",
+      transport: "4G",
+      status: "delivered"
+    });
+    conv.messages.push(storedMsg);
+    if (conv.messages.length > 250) conv.messages = conv.messages.slice(-250);
+    persistState();
+    renderView();
+    return true;
+  }
 
   function handleFriendSignal(pkt) {
     if (!pkt || typeof pkt !== "object") return false;
@@ -2551,6 +2620,7 @@
     if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function" && !ui._navSyncBound) {
       ui._navSyncBound = true;
       global.AzRuntime.events.on("rede:friend-signal", function (pkt) { handleFriendSignal(pkt); });
+      global.AzRuntime.events.on("rede:room-msg", function (pkt) { handleRoomMessage(pkt); });
       try {
         const rawInbox = typeof localStorage !== "undefined" ? localStorage.getItem("az_rede_invite_inbox_v1") : null;
         if (rawInbox) {
@@ -2595,7 +2665,7 @@
           ? "6px"
           : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
         const scroller = document.getElementById("azRedeMessagesScroller");
-        if (scroller && kbInset > 80) scroller.scrollTop = scroller.scrollHeight;
+        if (scroller) scroller.scrollTop = scroller.scrollHeight;
       }
     };
     if (window.visualViewport) {

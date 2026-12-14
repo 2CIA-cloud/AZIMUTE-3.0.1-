@@ -815,6 +815,90 @@
     }
   }
 
+  const ROOM_OUTBOX_KEY = "az_rede_room_outbox_v1";
+  let _roomClient = null;
+  let _activeRoomCode = "";
+
+  function normalizeRoomCode(code) {
+    return String(code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  }
+
+  function flushRoomOutbox() {
+    if (!_roomClient || !_roomClient.isConnected() || !_activeRoomCode) return 0;
+    const queue = loadInviteQueue(ROOM_OUTBOX_KEY);
+    if (!queue.length) return 0;
+    const remaining = [];
+    let sent = 0;
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      if (!item || !item.roomCode || !item.payload) continue;
+      const rc = normalizeRoomCode(item.roomCode);
+      if (rc !== _activeRoomCode) {
+        remaining.push(item);
+        continue;
+      }
+      const ok = _roomClient.publish("azimute/room/" + rc, JSON.stringify(item.payload));
+      if (ok) sent++;
+      else remaining.push(item);
+    }
+    saveInviteQueue(ROOM_OUTBOX_KEY, remaining);
+    return sent;
+  }
+
+  function joinRoomChannel(roomCode) {
+    const rc = normalizeRoomCode(roomCode);
+    if (!rc) return false;
+    if (_activeRoomCode === rc && _roomClient && _roomClient.isConnected()) {
+      flushRoomOutbox();
+      return true;
+    }
+    _activeRoomCode = rc;
+    if (_roomClient) {
+      try { _roomClient.dispose(); } catch (_) {}
+      _roomClient = null;
+    }
+    _roomClient = createMqttClient({
+      clientIdPrefix: "az_rm",
+      canConnect: function () {
+        return Boolean(_activeRoomCode) &&
+          typeof global.WebSocket === "function" &&
+          (typeof global.navigator === "undefined" || global.navigator.onLine !== false);
+      },
+      shouldReconnect: function () { return Boolean(_activeRoomCode); },
+      getTopics: function () {
+        return _activeRoomCode ? ["azimute/room/" + _activeRoomCode] : [];
+      },
+      onConnack: function () {
+        flushRoomOutbox();
+      },
+      onPublish: function (topic, payloadStr) {
+        if (!payloadStr) return;
+        let pkt = null;
+        try { pkt = JSON.parse(payloadStr); } catch (_) {}
+        if (!pkt || typeof pkt !== "object") return;
+        if (global.AzRedeMensagens && typeof global.AzRedeMensagens.handleRoomMessage === "function") {
+          global.AzRedeMensagens.handleRoomMessage(pkt);
+        }
+        emitRuntimeEvent("rede:room-msg", pkt);
+      }
+    });
+    return _roomClient.connect();
+  }
+
+  function publishRoomMessage(roomCode, payload) {
+    const rc = normalizeRoomCode(roomCode || _activeRoomCode);
+    if (!rc || !payload) return false;
+    if (!_roomClient || _activeRoomCode !== rc) joinRoomChannel(rc);
+    if (_roomClient && _roomClient.isConnected()) {
+      const ok = _roomClient.publish("azimute/room/" + rc, JSON.stringify(payload));
+      if (ok) return true;
+    }
+    const queue = loadInviteQueue(ROOM_OUTBOX_KEY);
+    queue.push({ roomCode: rc, payload: payload, ts: Date.now() });
+    saveInviteQueue(ROOM_OUTBOX_KEY, queue);
+    return false;
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -842,6 +926,10 @@
     bindResumeLifecycle: bindResumeLifecycle,
     getUserNumber: getLocalUserNumber,
     connectInviteChannel: startUserInviteChannel,
-    publishInviteSignal: publishInviteSignal
+    publishInviteSignal: publishInviteSignal,
+    isInviteChannelConnected: function () { return Boolean(_inviteClient && _inviteClient.isConnected()); },
+    joinRoomChannel: joinRoomChannel,
+    publishRoomMessage: publishRoomMessage,
+    isRoomChannelConnected: function () { return Boolean(_roomClient && _roomClient.isConnected()); }
   };
 })(typeof window !== "undefined" ? window : globalThis);
