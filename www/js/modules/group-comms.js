@@ -1144,26 +1144,20 @@ carregarUnidades1RPM();
   }
 
   function openWaGroupModalNow() {
-    const modal = document.getElementById("azWhatsappGroupModal");
-    if (!modal) return;
-    if (tac.roomCode) loadWaHistoryForRoom(tac.roomCode);
-    const qraInp = document.getElementById("azWaQraInput");
-    const roomInp = document.getElementById("azWaRoomInput");
-    if (qraInp) qraInp.value = tac.myQra || "";
-    if (roomInp) roomInp.value = tac.roomCode || "";
-    modal.classList.add("is-halfscreen");
-    const toggleBtn = document.getElementById("azWaToggleFullBtn");
-    if (toggleBtn) toggleBtn.textContent = "TELA CHEIA";
-    modal.style.display = "flex";
-    markAllGroupMessagesRead();
-    syncWaGroupHeaderAndMembers();
-    syncSinglePttMode();
-    requestWebNotificationPermissionSafe();
+    if (window.AzRedeMensagens && typeof window.AzRedeMensagens.open === "function") {
+      window.AzRedeMensagens.open("conversas");
+    } else if (typeof window.showView === "function") {
+      window.showView("rede");
+    }
   }
 
   onClick("azWhatsappGroupOpenBtn", openWaGroupModalNow);
   onClick("azTopNotifBtn", function () {
-    openWaGroupModalNow();
+    if (window.AzRedeMensagens && typeof window.AzRedeMensagens.open === "function") {
+      window.AzRedeMensagens.open("conversas");
+    } else if (typeof window.showView === "function") {
+      window.showView("rede");
+    }
   });
   onClick("azFloatingNotifPill", function () {
     openWaGroupModalNow();

@@ -1891,7 +1891,7 @@
         function getDefaultFooterButtonsConfig() {
             return AZIMUTE_FOOTER_NAV_CATALOG.map(item => ({
                 id: item.id,
-                enabled: item.defaultEnabled
+                enabled: item.id !== 'foto_numeros' && item.defaultEnabled
             }));
         }
 
@@ -3315,7 +3315,7 @@
         function getQuickAccessConfig() {
             const defaultList = AZIMUTE_QUICK_ACCESS_CATALOG.map(item => ({
                 id: item.id,
-                enabled: item.defaultEnabled
+                enabled: item.id !== 'foto_numeros' && item.defaultEnabled
             }));
             try {
                 const raw = localStorage.getItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY);
@@ -3368,6 +3368,14 @@
                     }
                 } catch (_) {}
 
+                let qaEnabledCount = 0;
+                merged.forEach(entry => {
+                    if (entry.enabled) {
+                        if (qaEnabledCount < 6) qaEnabledCount++;
+                        else entry.enabled = false;
+                    }
+                });
+
                 return merged;
             } catch (e) {
                 return defaultList;
@@ -3403,7 +3411,7 @@
 
             const enabledItems = cfg
                 .filter(entry => entry.enabled && catalogMap[entry.id])
-                .map(entry => catalogMap[entry.id]);
+                .map(entry => catalogMap[entry.id]).slice(0, 6);
 
             if (enabledItems.length === 0) {
                 const emptyHtml = `
@@ -3416,7 +3424,7 @@
                 return;
             }
 
-            const smColCount = Math.min(Math.max(enabledItems.length, 1), 6);
+            const smColCount = Math.min(Math.max(enabledItems.length, 1), 3);
             const mobileColCount = Math.min(Math.max(enabledItems.length, 1), 3);
 
             if (gridEl) {
@@ -3457,7 +3465,9 @@
             const catalogMap = {};
             AZIMUTE_QUICK_ACCESS_CATALOG.forEach(c => { catalogMap[c.id] = c; });
 
-            const htmlItems = cfg.map((entry, idx) => {
+            const enabledCountQa = cfg.filter(c => c.enabled).length;
+            const limitBannerHtml = `<div class="col-span-full flex items-center justify-between px-2 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/40 text-[10px] font-mono text-[#C5A869]"><span>Atalhos ativos no Início</span><strong>${enabledCountQa}/6 máximo</strong></div>`;
+            const htmlItems = limitBannerHtml + cfg.map((entry, idx) => {
                 const item = catalogMap[entry.id];
                 if (!item) return '';
                 const isFirst = idx === 0;
@@ -3465,7 +3475,7 @@
                 return `
                     <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-[#0D0D0D] border-pmmg-gold' : 'bg-[#0D0D0D] border-pmmg-border opacity-70'} transition-all">
                         <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none min-w-0 flex-1">
-                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} onchange="toggleQuickAccessItemEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
+                            <input type="checkbox" ${entry.enabled ? 'checked' : ''} ${(!entry.enabled && enabledCountQa >= 6) ? 'disabled' : ''} onchange="toggleQuickAccessItemEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
                             <span class="text-[10px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
                             ${getQuickAccessIconHtml(item, true)}
                             <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}</span>
@@ -3505,7 +3515,7 @@
 
         window.toggleQuickAccessItemEnabled = function(itemId) {
             const cfg = getQuickAccessConfig();
-            const target = cfg.find(c => c.id === itemId);
+            const target = cfg.find(c => c.id === itemId); if (target && !target.enabled && cfg.filter(c => c.enabled).length >= 6) { if (typeof showToast === 'function') showToast('Limite de 6 botões no Acesso Rápido (6/6 máximo).'); renderQuickAccessCustomizerList(); return; }
             if (!target) return;
             target.enabled = !target.enabled;
             saveQuickAccessConfig(cfg);

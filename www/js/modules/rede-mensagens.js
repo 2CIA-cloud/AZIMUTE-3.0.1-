@@ -190,6 +190,7 @@
         localStorage.setItem("az_tac_my_qra", myProfile.indicativo);
         localStorage.setItem("az_tac_crew_role_v1", myProfile.funcao);
         localStorage.setItem("az_tac_my_status", myProfile.status);
+        localStorage.setItem("az_op_codinome_funcao", myProfile.indicativo);
       } catch (_) {}
     }
     if (typeof global.azimuteApplyMyArrowShape === "function") {
@@ -660,12 +661,36 @@
     });
   }
 
-  function getIndicativoColor(qra) {
-    const palette = ["#C5A869", "#4ADE80", "#38BDF8", "#F59E0B", "#A78BFA", "#FB7185", "#2DD4BF", "#FBBF24"];
-    const s = String(qra || "OP").trim().toUpperCase();
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-    return palette[Math.abs(h) % palette.length];
+  function getActiveOpColorUnified() {
+    if (global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.getActiveOperatorColor === "function") {
+      return global.AzOperatorAccountIdentity.getActiveOperatorColor();
+    }
+    try {
+      if (typeof localStorage !== "undefined") {
+        const c1 = localStorage.getItem("az_op_active_color") || localStorage.getItem("az_tac_marker_color_v1");
+        if (c1 && /^#[0-9a-f]{6}$/i.test(c1.trim())) return c1.trim().toUpperCase();
+      }
+    } catch (_) {}
+    const tac = getTac();
+    if (myProfile && myProfile.markerColor) return String(myProfile.markerColor).toUpperCase();
+    if (tac && tac.myColor) return String(tac.myColor).toUpperCase();
+    return "#C5A869";
+  }
+
+  function normalizeCodinomeFuncaoRede(rawName, rawRole) {
+    if (global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.formatCodinomeFuncao === "function") {
+      return global.AzOperatorAccountIdentity.formatCodinomeFuncao(rawName, rawRole);
+    }
+    const clean = String(rawName || "").replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
+    if (clean.indexOf(" - ") >= 0) return clean;
+    const roleClean = String(rawRole || "").replace(/_/g, " ").trim().toUpperCase();
+    return roleClean ? ((clean || "01") + " - " + roleClean) : (clean || "01 - MOT");
+  }
+
+  function getIndicativoColor(qra, isMine, senderColor) {
+    if (senderColor && /^#[0-9a-f]{6}$/i.test(String(senderColor).trim())) return String(senderColor).trim().toUpperCase();
+    if (isMine) return getActiveOpColorUnified();
+    return "#C5A869";
   }
 
   function getRoomAvatarUrl(convId) {
@@ -772,12 +797,19 @@
         (prevM.uid && m.uid && prevM.uid === m.uid) ||
         (prevM.qra && m.qra && prevM.qra === m.qra && Boolean(prevM.mine) === Boolean(m.mine))
       ));
-      const senderCol = getIndicativoColor(m.qra);
+      const liveMate = (!m.mine && tacRef && tacRef.teammates && m.uid) ? tacRef.teammates[m.uid] : null;
+      const rawSenderName = m.mine
+        ? (myProfile.indicativo || m.qra || "01 - MOT")
+        : ((liveMate && liveMate.qra) || m.qra || "01 - MOT");
+      const liveSenderRole = m.mine ? (myProfile.funcao || m.funcRole) : ((liveMate && (liveMate.funcRole || liveMate.crewRole)) || m.funcRole);
+      const liveSenderName = normalizeCodinomeFuncaoRede(rawSenderName, liveSenderRole);
+      const mateCol = (liveMate && (liveMate.colorHex || (getAz() && getAz().getColorHex && liveMate.colorId ? getAz().getColorHex(liveMate.colorId) : ""))) || "";
+      const senderCol = getIndicativoColor(liveSenderName, Boolean(m.mine), m.senderColor || mateCol);
       const isPinned = (activeConv.pinnedMsgIds || []).includes(m.id);
       const menuOpen = ui.activeMsgMenuId === m.id;
       const avatarSlotHtml = sameAuthor
         ? '<div style="width:28px;flex-shrink:0;"></div>'
-        : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + m.qra + '|' + (m.funcRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>');
+        : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>');
 
       const quoteHtml = m.replyTo
         ? ('<div style="padding:3px 6px;margin-bottom:4px;border-left:2px solid #C5A869;background:#0D0D0D;border-radius:4px;font-size:9.5px;color:#D1D5DB;"><strong>' + escHtml(m.replyTo.qra) + ':</strong> ' + escHtml(m.replyTo.excerpt) + '</div>')
@@ -818,7 +850,7 @@
         : '';
 
       const bubbleBg = m.mine ? "#1D1912" : "#161616";
-      const bubbleBorder = m.mine ? "rgba(197,168,105,0.45)" : "#2A2A2A";
+      const bubbleBorder = senderCol || "#C5A869";
       const bubbleRadius = m.mine
         ? (sameAuthor ? "10px" : "10px 10px 2px 10px")
         : (sameAuthor ? "10px" : "10px 10px 10px 2px");
@@ -826,23 +858,16 @@
       return '<div style="display:flex;flex-direction:' + (m.mine ? 'row-reverse' : 'row') + ';align-items:flex-end;gap:6px;width:100%;margin-top:' + (sameAuthor ? '1px' : '5px') + ';">' +
         avatarSlotHtml +
         '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(78%, 400px);min-width:116px;padding:6px 9px 5px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
-          (!sameAuthor ? (
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
-              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + m.qra + '|' + (m.funcRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + (m.mine ? senderCol : "#C5A869") + ';font:900 10.5px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
-                renderRoleGeometrySvg(m.funcRole, senderCol, 12) +
-                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(m.qra) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
-              '</button>' +
-              '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
-                prioBadge + ttlBadge +
-                '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
-              '</div>' +
-            '</div>'
-          ) : (
-            '<div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-bottom:2px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
+            '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:900 10.5px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
+              renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
+              '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
+            '</button>' +
+            '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
               prioBadge + ttlBadge +
               '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
-            '</div>'
-          )) +
+            '</div>' +
+          '</div>' +
           compactMenuHtml +
           quoteHtml +
           (m.imageData ? ('<div style="margin-bottom:4px;"><img data-rm-view-img="' + escHtml(m.id) + '" src="' + escHtml(m.imageData) + '" alt="Imagem" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #C5A869;display:block;object-fit:cover;cursor:zoom-in;" /></div>') : '') +
@@ -1065,7 +1090,7 @@
           '<span style="font:800 9px monospace;color:#8E8E93;">COR DO MARCADOR:</span>' +
           '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
             ["#C5A869","#4ADE80","#38BDF8","#F59E0B","#EF4444","#A855F7","#EC4899","#FFFFFF"].map(function (c) {
-              const curCol = (myProfile.markerColor || (tac && tac.myColor) || "#C5A869").toUpperCase();
+              const curCol = getActiveOpColorUnified();
               const on = curCol === c.toUpperCase();
               return '<button type="button" data-rm-marker-color="' + c + '" title="' + c + '" style="width:20px;height:20px;border-radius:50%;background:' + c + ';border:2px solid ' + (on ? '#FFFFFF' : '#262626') + ';cursor:pointer;padding:0;"></button>';
             }).join("") +
@@ -1665,7 +1690,7 @@
         myProfile.pel = pelVal;
         try { if (typeof localStorage !== "undefined") localStorage.setItem("az_prof_pel", pelVal); } catch (_) {}
         saveUnifiedOperatorProfile({ indicativo: formattedInd, funcao: roleVal });
-        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast("Perfil atualizado: " + formattedInd);
+        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast("Perfil salvo: " + formattedInd);
         renderView();
       };
     }
@@ -1694,6 +1719,91 @@
         }
       };
     }
+    function openProfilePhotoCropperModal(file) {
+      if (!file || typeof FileReader === "undefined") return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          let zoom = 1.0, offX = 0, offY = 0;
+          let ov = byId("azRedePhotoCropOverlay");
+          if (!ov) {
+            ov = document.createElement("div");
+            ov.id = "azRedePhotoCropOverlay";
+            ov.style.cssText = "position:fixed;inset:0;z-index:100150;background:rgba(0,0,0,0.92);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;";
+            document.body.appendChild(ov);
+          }
+          ov.innerHTML =
+            '<div style="width:min(340px,94vw);background:#0D0D0D;border:1.5px solid #C5A869;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#F5F5F5;">' +
+              '<div style="font:900 13px system-ui,sans-serif;color:#C5A869;text-align:center;">Ajustar Foto</div>' +
+              '<div style="display:flex;justify-content:center;">' +
+                '<canvas id="azCropPreviewCanvas" width="180" height="180" style="width:180px;height:180px;border-radius:50%;border:2px solid #C5A869;background:#161616;touch-action:none;cursor:grab;"></canvas>' +
+              '</div>' +
+              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Zoom (<span id="azCropZoomLbl">1.0x</span>)<input id="azCropZoomSlider" type="range" min="1" max="3" step="0.05" value="1" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Horizontal (X)<input id="azCropXSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Vertical (Y)<input id="azCropYSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<div style="display:flex;gap:8px;margin-top:4px;">' +
+                '<button type="button" id="azCropCancelBtn" style="flex:1;padding:9px;border-radius:8px;border:1px solid #2A2A2A;background:#161616;color:#D1D5DB;font:800 11px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
+                '<button type="button" id="azCropSaveBtn" style="flex:1;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;cursor:pointer;">Salvar Foto</button>' +
+              '</div>' +
+            '</div>';
+          ov.style.display = "flex";
+          const cv = byId("azCropPreviewCanvas");
+          const ctx = cv ? cv.getContext("2d") : null;
+          function drawCrop(targetCtx, size) {
+            if (!targetCtx) return;
+            targetCtx.clearRect(0, 0, size, size);
+            const baseScale = Math.max(size / img.width, size / img.height);
+            const sc = baseScale * zoom;
+            const dw = img.width * sc;
+            const dh = img.height * sc;
+            const dx = (size - dw) / 2 + (offX / 100) * (size * 0.5);
+            const dy = (size - dh) / 2 + (offY / 100) * (size * 0.5);
+            targetCtx.drawImage(img, dx, dy, dw, dh);
+          }
+          drawCrop(ctx, 180);
+          const zSl = byId("azCropZoomSlider"), xSl = byId("azCropXSlider"), ySl = byId("azCropYSlider"), zLbl = byId("azCropZoomLbl");
+          const syncDraw = function () {
+            zoom = Number(zSl.value) || 1;
+            offX = Number(xSl.value) || 0;
+            offY = Number(ySl.value) || 0;
+            if (zLbl) zLbl.textContent = zoom.toFixed(1) + "x";
+            drawCrop(ctx, 180);
+          };
+          if (zSl) zSl.oninput = syncDraw;
+          if (xSl) xSl.oninput = syncDraw;
+          if (ySl) ySl.oninput = syncDraw;
+          if (cv) {
+            let drag = false, lx = 0, ly = 0;
+            cv.onpointerdown = function (e) { drag = true; lx = e.clientX; ly = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
+            cv.onpointermove = function (e) {
+              if (!drag) return;
+              offX = Math.max(-100, Math.min(100, offX + (e.clientX - lx) * 0.8));
+              offY = Math.max(-100, Math.min(100, offY + (e.clientY - ly) * 0.8));
+              lx = e.clientX; ly = e.clientY;
+              if (xSl) xSl.value = String(Math.round(offX));
+              if (ySl) ySl.value = String(Math.round(offY));
+              drawCrop(ctx, 180);
+            };
+            cv.onpointerup = cv.onpointercancel = function () { drag = false; };
+          }
+          const cBtn = byId("azCropCancelBtn"), sBtn = byId("azCropSaveBtn");
+          if (cBtn) cBtn.onclick = function () { ov.style.display = "none"; };
+          if (sBtn) sBtn.onclick = function () {
+            const out = document.createElement("canvas");
+            out.width = 256; out.height = 256;
+            drawCrop(out.getContext("2d"), 256);
+            const dataUrl = out.toDataURL("image/jpeg", 0.78);
+            ov.style.display = "none";
+            saveUnifiedOperatorProfile({ emblemaDataUrl: dataUrl });
+            renderView();
+          };
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     const photoBtn = byId("azRedeProfPhotoBtn"), photoInp = byId("azRedeProfPhotoInp");
     if (photoBtn && photoInp) {
       photoBtn.onclick = function () {
@@ -1702,10 +1812,7 @@
       };
       photoInp.onchange = function () {
         const f = photoInp.files && photoInp.files[0]; if (!f) return;
-        resizeImageFileToDataUrl(f, 256, function (dataUrl) {
-          saveUnifiedOperatorProfile({ emblemaDataUrl: dataUrl });
-          renderView();
-        });
+        openProfilePhotoCropperModal(f);
       };
     }
     const roomAvBtn = byId("azRedeRoomAvatarBtn"), roomMenuPhotoBtn = byId("azRedeMenuRoomPhotoBtn"), roomPhotoInp = byId("azRedeRoomPhotoInp");
@@ -1757,10 +1864,18 @@
     }
     const applyMarkerCol = function (hex) {
       if (!hex) return;
-      myProfile.markerColor = hex;
-      try { if (typeof localStorage !== "undefined") localStorage.setItem("az_tac_marker_color_v1", hex); } catch (_) {}
-      const tacObj = getTac(); if (tacObj) tacObj.myColor = hex;
-      if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(hex); } catch (_) {} }
+      const cleanHex = (global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.setActiveOperatorColor === "function")
+        ? global.AzOperatorAccountIdentity.setActiveOperatorColor(hex)
+        : String(hex).trim().toUpperCase();
+      myProfile.markerColor = cleanHex;
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem("az_op_active_color", cleanHex);
+          localStorage.setItem("az_tac_marker_color_v1", cleanHex);
+        }
+      } catch (_) {}
+      const tacObj = getTac(); if (tacObj) tacObj.myColor = cleanHex;
+      if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(cleanHex); } catch (_) {} }
       renderView();
     };
     host.querySelectorAll("[data-rm-marker-color]").forEach(function (b) {

@@ -365,9 +365,53 @@
     cur.profile = mergedProfile;
     cur.updatedAt = Date.now();
     cur.rev = (cur.rev || 0) + 1;
+    try {
+      if (global.localStorage && mergedProfile.indicativo) {
+        const normInd = String(mergedProfile.indicativo).replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
+        mergedProfile.indicativo = normInd;
+        global.localStorage.setItem("az_op_codinome_funcao", normInd);
+        global.localStorage.setItem("az_tac_my_qra", normInd);
+      }
+    } catch (_) {}
     const saved = await persistAccountBundle(cur, opts);
     return saved.profile;
   }
+
+  function getActiveOperatorColor() {
+    try {
+      const c1 = global.localStorage && global.localStorage.getItem("az_op_active_color");
+      if (c1 && /^#[0-9a-f]{6}$/i.test(c1.trim())) return c1.trim().toUpperCase();
+      const c2 = global.localStorage && global.localStorage.getItem("az_tac_marker_color_v1");
+      if (c2 && /^#[0-9a-f]{6}$/i.test(c2.trim())) return c2.trim().toUpperCase();
+    } catch (_) {}
+    return "#C5A869";
+  }
+
+  function setActiveOperatorColor(hex) {
+    if (!hex || !/^#[0-9a-f]{6}$/i.test(String(hex).trim())) return "#C5A869";
+    const clean = String(hex).trim().toUpperCase();
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem("az_op_active_color", clean);
+        global.localStorage.setItem("az_tac_marker_color_v1", clean);
+      }
+    } catch (_) {}
+    if (global.AzTac && global.AzTac.tac) global.AzTac.tac.myColor = clean;
+    return clean;
+  }
+
+  function formatCodinomeFuncao(rawName, rawRole) {
+    const clean = String(rawName || "").replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
+    if (clean.indexOf(" - ") >= 0) return clean;
+    const roleClean = String(rawRole || "").replace(/_/g, " ").trim().toUpperCase();
+    return roleClean ? ((clean || "01") + " - " + roleClean) : (clean || "01 - MOT");
+  }
+
+  global.AzOperatorAccountIdentity = {
+    getActiveOperatorColor: getActiveOperatorColor,
+    setActiveOperatorColor: setActiveOperatorColor,
+    formatCodinomeFuncao: formatCodinomeFuncao
+  };
 
   async function logoutAccountKeepCache() {
     const cur = getAccount();
