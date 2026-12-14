@@ -4014,6 +4014,16 @@ function initAzimuteGeo() {
       : ("https://maps.google.com/maps?q=" + lt + "," + ln + "&layer=c&cbll=" + lt + "," + ln + "&cbp=12," + h + ",,0,0&output=svembed");
   }
 
+  let _azSv360Panorama = null;
+  let _azGmapsJsPromise = null;
+  let _azGmapsAuthFailed = false;
+
+  function getSv360ApiKey() {
+    let savedKey = null;
+    try { if (typeof localStorage !== "undefined") savedKey = localStorage.getItem("az_gmaps_embed_key"); } catch (_) {}
+    return savedKey === null ? "AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo" : String(savedKey).trim();
+  }
+
   function headingToCardinal(deg) {
     const dirs = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
     const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
@@ -4028,11 +4038,54 @@ function initAzimuteGeo() {
     if (binoc) binoc.style.transform = "rotate(" + h + "deg)";
     const hdgTxt = typeof document !== "undefined" ? document.getElementById("azSv360HeadingText") : null;
     if (hdgTxt) hdgTxt.textContent = String(h).padStart(3, "0") + "\u00B0 " + headingToCardinal(h);
-    const slider = typeof document !== "undefined" ? document.getElementById("azSv360HeadingSlider") : null;
-    if (slider && Number(slider.value) !== h) slider.value = String(h);
   }
 
-  function syncSv360Iframe() {
+  function renderSv360IframeFallback(bodyEl, lt, ln, headingDeg) {
+    if (!bodyEl) return;
+    _azSv360Panorama = null;
+    const iframeUrl = buildSv360Url(lt, ln, headingDeg);
+    bodyEl.innerHTML = '<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>';
+  }
+
+  function loadGoogleMapsJsApi(keyVal) {
+    if (_azGmapsAuthFailed || !keyVal) return Promise.reject(new Error("no_key_or_auth_failed"));
+    if (typeof window !== "undefined" && window.google && window.google.maps && window.google.maps.StreetViewPanorama) {
+      return Promise.resolve(window.google.maps);
+    }
+    if (_azGmapsJsPromise) return _azGmapsJsPromise;
+    _azGmapsJsPromise = new Promise(function (resolve, reject) {
+      if (typeof document === "undefined") { reject(new Error("no_doc")); return; }
+      const prevFail = window.gm_authFailure;
+      window.gm_authFailure = function () {
+        _azGmapsAuthFailed = true;
+        if (typeof prevFail === "function") { try { prevFail(); } catch (_) {} }
+        const bodyEl = document.getElementById("azSv360Body");
+        if (bodyEl && Number.isFinite(_azSv360Lat) && Number.isFinite(_azSv360Lng)) {
+          renderSv360IframeFallback(bodyEl, _azSv360Lat, _azSv360Lng, _azSv360Heading);
+        }
+      };
+      const s = document.createElement("script");
+      s.async = true;
+      s.defer = true;
+      s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(keyVal);
+      s.onload = function () {
+        if (!_azGmapsAuthFailed && window.google && window.google.maps && window.google.maps.StreetViewPanorama) {
+          resolve(window.google.maps);
+        } else {
+          reject(new Error("gmaps_unavailable"));
+        }
+      };
+      s.onerror = function () { reject(new Error("gmaps_load_error")); };
+      document.head.appendChild(s);
+    });
+    return _azGmapsJsPromise;
+  }
+
+  function syncSv360PanoramaOrIframe() {
+    if (_azSv360Panorama && typeof _azSv360Panorama.setPov === "function") {
+      try { _azSv360Panorama.setPov({ heading: _azSv360Heading, pitch: 0 }); } catch (_) {}
+      return;
+    }
     const ifr = typeof document !== "undefined" ? document.getElementById("azSv360Iframe") : null;
     if (ifr && Number.isFinite(_azSv360Lat) && Number.isFinite(_azSv360Lng)) {
       ifr.src = buildSv360Url(_azSv360Lat, _azSv360Lng, _azSv360Heading);
@@ -4088,7 +4141,7 @@ function initAzimuteGeo() {
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onUp);
             try { if (map && map.dragPan) map.dragPan.enable(); } catch (_) {}
-            syncSv360Iframe();
+            syncSv360PanoramaOrIframe();
           };
           window.addEventListener("pointermove", onMove);
           window.addEventListener("pointerup", onUp);
@@ -4109,38 +4162,83 @@ function initAzimuteGeo() {
       panel.style.cssText = "position:fixed;inset:auto 12px 76px 12px;max-width:520px;margin:0 auto;z-index:99990;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:12px;padding:10px;color:#F5F5F5;box-shadow:0 12px 34px rgba(0,0,0,0.88);";
       document.body.appendChild(panel);
     }
+
     const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
-    const iframeUrl = buildSv360Url(lt, ln, _azSv360Heading);
+    const coordsStr = lt.toFixed(5) + ", " + ln.toFixed(5);
+    const existingBody = document.getElementById("azSv360Body");
+
+    if (panel.style.display === "block" && existingBody && _azSv360Panorama && typeof _azSv360Panorama.setPosition === "function" && isOnline) {
+      const cTxt = document.getElementById("azSv360CoordsText");
+      if (cTxt) cTxt.textContent = coordsStr;
+      try { _azSv360Panorama.setPosition({ lat: lt, lng: ln }); } catch (_) {}
+      return;
+    }
+
+    _azSv360Panorama = null;
     panel.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;flex-wrap:wrap;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
         '<div style="min-width:0;">' +
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
-          '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
+          '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + coordsStr + '</div>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
-          '<input type="range" id="azSv360HeadingSlider" min="0" max="359" value="' + _azSv360Heading + '" title="Direcao 360" style="width:105px;accent-color:' + opCol + ';cursor:pointer;" />' +
-          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:' + opCol + ';min-width:48px;text-align:right;">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0 ' + headingToCardinal(_azSv360Heading) + '</span>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:' + opCol + ';">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0 ' + headingToCardinal(_azSv360Heading) + '</span>' +
           '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
       '</div>' +
-      (isOnline
-        ? ('<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
-        : '<div style="margin-top:8px;padding:18px 12px;border-radius:8px;background:#161616;border:1px solid #2A2A2A;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>');
+      '<div id="azSv360Body" style="margin-top:8px;width:100%;height:300px;border-radius:8px;overflow:hidden;background:#161616;"></div>';
     panel.style.display = "block";
     syncSv360VisualOnly();
-    const slider = document.getElementById("azSv360HeadingSlider");
-    if (slider) {
-      slider.oninput = function () {
-        _azSv360Heading = Number(slider.value) || 0;
-        syncSv360VisualOnly();
-      };
-      slider.onchange = function () {
-        syncSv360Iframe();
-      };
+
+    const bodyEl = document.getElementById("azSv360Body");
+    if (!isOnline) {
+      if (bodyEl) bodyEl.innerHTML = '<div style="padding:18px 12px;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid #2A2A2A;border-radius:8px;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>';
+    } else if (bodyEl) {
+      const keyVal = getSv360ApiKey();
+      loadGoogleMapsJsApi(keyVal).then(function (gm) {
+        if (!document.getElementById("azSv360Body") || panel.style.display !== "block" || _azGmapsAuthFailed) return;
+        _azSv360Panorama = new gm.StreetViewPanorama(bodyEl, {
+          position: { lat: _azSv360Lat, lng: _azSv360Lng },
+          pov: { heading: _azSv360Heading, pitch: 0 },
+          addressControl: false,
+          linksControl: true,
+          panControl: true,
+          zoomControl: true,
+          enableCloseButton: false
+        });
+        _azSv360Panorama.addListener("pov_changed", function () {
+          if (!_azSv360Panorama) return;
+          const pov = _azSv360Panorama.getPov();
+          if (pov && Number.isFinite(pov.heading)) {
+            _azSv360Heading = Math.round(((pov.heading % 360) + 360) % 360);
+            syncSv360VisualOnly();
+          }
+        });
+        _azSv360Panorama.addListener("position_changed", function () {
+          if (!_azSv360Panorama) return;
+          const pos = _azSv360Panorama.getPosition();
+          if (pos && typeof pos.lat === "function" && typeof pos.lng === "function") {
+            const nLat = pos.lat(), nLng = pos.lng();
+            if (Number.isFinite(nLat) && Number.isFinite(nLng)) {
+              _azSv360Lat = nLat;
+              _azSv360Lng = nLng;
+              if (_azSv360Marker) _azSv360Marker.setLngLat([nLng, nLat]);
+              const cTxt = document.getElementById("azSv360CoordsText");
+              if (cTxt) cTxt.textContent = nLat.toFixed(5) + ", " + nLng.toFixed(5);
+            }
+          }
+        });
+      }).catch(function () {
+        if (document.getElementById("azSv360Body") && panel.style.display === "block") {
+          renderSv360IframeFallback(bodyEl, _azSv360Lat, _azSv360Lng, _azSv360Heading);
+        }
+      });
     }
+
     const closeBtn = document.getElementById("azSv360CloseBtn");
     if (closeBtn) {
       closeBtn.onclick = function () {
+        _azSv360Panorama = null;
         panel.style.display = "none";
         panel.innerHTML = "";
         clearActiveCoordPopup();

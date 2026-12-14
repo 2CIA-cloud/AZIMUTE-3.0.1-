@@ -1468,41 +1468,58 @@
   function applySatelliteLayer(map, enable) {
     if (!canDrawOnMap(map)) return;
     try {
-      const srcId = "satelite-esri";
-      const layerId = "satelite-esri-layer";
-      const claroLayerId = "mapa-claro-osm-layer";
-      const layers = (map.getStyle() && map.getStyle().layers) || [];
-      const firstLineOrUser = layers.find(function (l) {
-        return l.type === "line" || l.type === "symbol" || (l.id && l.id.indexOf("az-") === 0);
-      });
-      const beforeId = firstLineOrUser ? firstLineOrUser.id : undefined;
+      const srcId = "az-sat-src";
+      const layerId = "az-sat-layer";
+      const lblLayerId = "az-sat-lbl-layer";
       if (enable) {
         if (!map.getSource(srcId)) {
           map.addSource(srcId, {
             type: "raster",
-            tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+            tiles: ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"],
             tileSize: 256,
             maxzoom: 19
           });
         }
         if (!map.getLayer(layerId)) {
-          map.addLayer({ id: layerId, type: "raster", source: srcId, paint: { "raster-opacity": 1, "raster-fade-duration": 0 } }, beforeId);
+          const layers = (map.getStyle() && map.getStyle().layers) || [];
+          const firstLine = layers.find(function (l) { return l.type === "line"; });
+          const sym = layers.find(function (l) { return l.type === "symbol"; });
+          const beforeSatId = (firstLine || sym) ? (firstLine || sym).id : undefined;
+          map.addLayer({
+            id: layerId,
+            type: "raster",
+            source: srcId,
+            paint: {
+              "raster-opacity": 0.98,
+              "raster-contrast": 0.22,
+              "raster-saturation": 0.14,
+              "raster-brightness-min": 0.03,
+              "raster-brightness-max": 0.94,
+              "raster-fade-duration": 0
+            }
+          }, beforeSatId);
         } else {
           map.setLayoutProperty(layerId, "visibility", "visible");
+          map.setPaintProperty(layerId, "raster-opacity", 0.98);
+          map.setPaintProperty(layerId, "raster-contrast", 0.22);
+          map.setPaintProperty(layerId, "raster-saturation", 0.14);
+          map.setPaintProperty(layerId, "raster-brightness-min", 0.03);
+          map.setPaintProperty(layerId, "raster-brightness-max", 0.94);
+          map.setPaintProperty(layerId, "raster-fade-duration", 0);
         }
-        if (map.getLayer(claroLayerId)) map.setLayoutProperty(claroLayerId, "visibility", "none");
-        layers.forEach(function (l) {
-          if (l.id === layerId) return;
-          if (l.id && l.id.indexOf("az-") === 0 && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer") return;
-          if (l.type === "raster" || l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "line") {
+        if (map.getLayer(lblLayerId)) map.setLayoutProperty(lblLayerId, "visibility", "none");
+        const allLayers = (map.getStyle() && map.getStyle().layers) || [];
+        allLayers.forEach(function (l) {
+          if (l.type === "raster" && l.id !== layerId) {
             try { map.setLayoutProperty(l.id, "visibility", "none"); } catch (_) {}
           }
         });
       } else {
         if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
-        layers.forEach(function (l) {
-          if (l.id === layerId || l.id === claroLayerId || l.id === "az-3d-buildings" || l.id === "az-hillshade-layer") return;
-          if (l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "raster" || l.type === "line") {
+        if (map.getLayer(lblLayerId)) map.setLayoutProperty(lblLayerId, "visibility", "none");
+        const allLayers = (map.getStyle() && map.getStyle().layers) || [];
+        allLayers.forEach(function (l) {
+          if (l.id !== layerId && l.id !== lblLayerId && l.id !== "mapa-claro-osm-layer" && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer" && (l.type === "fill" || l.type === "background" || l.type === "raster")) {
             try { map.setLayoutProperty(l.id, "visibility", "visible"); } catch (_) {}
           }
         });
@@ -1540,6 +1557,48 @@
     } catch (_) {}
   }
 
+  function applyHybridSatVectorStyling(m, isSat) {
+    try {
+      const style = m.getStyle && m.getStyle();
+      if (!style || !Array.isArray(style.layers)) return;
+      style.layers.forEach(function (layer) {
+        const lid = (layer.id || "").toLowerCase();
+        const sLayer = (layer["source-layer"] || "").toLowerCase();
+        if (layer.type === "symbol" && layer.id !== "az-local-hosp-h") {
+          const hasText = Boolean(layer.layout && layer.layout["text-field"] !== undefined);
+          if (hasText) {
+            const isMajor = lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary") || lid.includes("major");
+            try {
+              m.setLayoutProperty(layer.id, "visibility", "visible");
+              m.setPaintProperty(layer.id, "text-color", isSat ? (isMajor ? "#FDE047" : "#FFFFFF") : "#000000");
+              m.setPaintProperty(layer.id, "text-halo-color", isSat ? "#000000" : "#FFFFFF");
+              m.setPaintProperty(layer.id, "text-halo-width", 2.8);
+              m.setPaintProperty(layer.id, "text-halo-blur", 0);
+              m.setPaintProperty(layer.id, "text-opacity", 1);
+            } catch (_) {}
+          }
+        } else if (layer.type === "fill-extrusion" && layer.id !== "az-3d-buildings") {
+          try { m.setLayoutProperty(layer.id, "visibility", isSat ? "none" : "visible"); } catch (_) {}
+        } else if (isSat && layer.type === "fill" && (sLayer.includes("building") || lid.includes("building") || sLayer.includes("land") || lid.includes("park"))) {
+          try { m.setPaintProperty(layer.id, "fill-opacity", 0.06); } catch (_) {}
+        } else if (isSat && layer.type === "line" && (sLayer.includes("transportation") || lid.includes("road") || lid.includes("street") || lid.includes("highway"))) {
+          try {
+            if (lid.includes("casing")) {
+              m.setPaintProperty(layer.id, "line-color", "#080808");
+              m.setPaintProperty(layer.id, "line-opacity", 0.55);
+            } else if (lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary")) {
+              m.setPaintProperty(layer.id, "line-color", "#FBBF24");
+              m.setPaintProperty(layer.id, "line-opacity", 0.62);
+            } else {
+              m.setPaintProperty(layer.id, "line-color", "#F8FAFC");
+              m.setPaintProperty(layer.id, "line-opacity", 0.36);
+            }
+          } catch (_) {}
+        }
+      });
+    } catch (_) {}
+  }
+
   window.azSetMapViewMode = function (mode) {
     const m = (mode === "satelite" || mode === "claro" || mode === "escuro") ? mode : "escuro";
     tac.mapViewMode = m;
@@ -1549,10 +1608,20 @@
       try {
         applySatelliteLayer(mp, m === "satelite");
         applyClaroOsmLayer(mp, m === "claro");
+        if (m === "satelite") {
+          applyHybridSatVectorStyling(mp, true);
+        } else if (m === "escuro" && typeof window._azEnhanceMapReadability === "function") {
+          window._azEnhanceMapReadability(mp);
+        } else {
+          applyHybridSatVectorStyling(mp, false);
+        }
       } catch (_) {}
     });
     const satBtn = document.getElementById("azSatToggleBtn");
     if (satBtn) satBtn.classList.toggle("is-active", m !== "escuro");
+    const satTile = document.getElementById("azGridSatTile");
+    if (satTile) satTile.classList.toggle("is-on", tac.satMode);
+    if (typeof window.azFlashMapLayerTransition === "function") window.azFlashMapLayerTransition();
   };
 
   function toggleSatelliteMode() {
