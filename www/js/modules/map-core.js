@@ -1676,21 +1676,23 @@ function initAzimuteGeo() {
         });
       }
       if (!targetMap.getLayer(lineId)) {
+        const routeCol = (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.getActiveOperatorColor === "function" ? window.AzOperatorAccountIdentity.getActiveOperatorColor() : getActiveOperatorColorHex()) || "#C5A869";
         targetMap.addLayer({
           id: lineId,
           type: "line",
           source: srcId,
           layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": getActiveOperatorColorHex(),
-            "line-width": lineWidth,
+            "line-color": routeCol,
+            "line-width": Math.max(5, Number(lineWidth) || 5),
             "line-opacity": 1
           }
         });
       }
       try {
+        const routeCol = (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.getActiveOperatorColor === "function" ? window.AzOperatorAccountIdentity.getActiveOperatorColor() : getActiveOperatorColorHex()) || "#C5A869";
         if (outlineId && targetMap.getLayer(outlineId)) targetMap.moveLayer(outlineId);
-        if (targetMap.getLayer(lineId)) { try { targetMap.setPaintProperty(lineId, "line-color", getActiveOperatorColorHex()); } catch (_) {} targetMap.moveLayer(lineId); }
+        if (targetMap.getLayer(lineId)) { try { targetMap.setPaintProperty(lineId, "line-color", routeCol); } catch (_) {} targetMap.moveLayer(lineId); }
       } catch (_) {}
       return true;
     } catch (e) {
@@ -3463,31 +3465,10 @@ function initAzimuteGeo() {
 
   if (stopRouteBtn) {
     stopRouteBtn.addEventListener("click", () => {
-      activeRouteDest = null;
-      activeRouteSteps = [];
-      activeRouteCoords = [];
-      isNavigationStarted = false;
-      updateRouteSources();
-      map.easeTo({
-        pitch: 0,
-        bearing: 0,
-        zoom: 16,
-        padding: { top: 0, bottom: 0, left: 0, right: 0 },
-        duration: 300
-      });
-      if (recenterNavBtn) recenterNavBtn.style.display = "none";
-    const brCard = document.getElementById("azRouteBriefingCard");
-    if (brCard) brCard.style.display = "none";
-      if (tbtBar) tbtBar.classList.remove("is-active");
-      if (typeof window._azClearTacRouteOnly === "function") window._azClearTacRouteOnly();
-      if (startNavBtn) {
-        startNavBtn.disabled = true;
-        startNavBtn.style.display = "none";
+      if (typeof window.azimuteClearDestinationAndRoute === "function") {
+        window.azimuteClearDestinationAndRoute();
       }
-      window.azimuteUpdateRadarHudVisibility();
       statusEl.textContent = "Rota encerrada";
-      drawOrbeVectorAndRing();
-      try { window.dispatchEvent(new CustomEvent("az:route-cleared")); } catch (_) {}
     });
   }
 
@@ -3529,7 +3510,7 @@ function initAzimuteGeo() {
     if (!el) {
       el = document.createElement("div");
       el.id = "azRouteModeChooser";
-      el.style.cssText = "position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99990;width:min(420px,94vw);max-height:22dvh;padding:10px 12px;border-radius:14px;background:#0D0D0D;border:1px solid #C5A869;box-shadow:0 8px 28px rgba(0,0,0,0.72);color:#F5F5F5;font-family:system-ui,sans-serif;box-sizing:border-box;";
+      el.style.cssText = "position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:95;width:min(420px,94vw);height:auto;min-height:110px;padding:10px 12px;border-radius:14px;background:#0D0D0D;border:1px solid #C5A869;box-shadow:0 8px 28px rgba(0,0,0,0.72);color:#F5F5F5;font-family:system-ui,sans-serif;box-sizing:border-box;display:block;";
       document.body.appendChild(el);
     }
     const esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
@@ -3647,7 +3628,8 @@ function initAzimuteGeo() {
     }
     if (targetEl) targetEl.innerHTML = `Destino: <strong>${destName || "Destino"}</strong>`;
     if (statusEl) statusEl.textContent = "Escolha CARRO ou A PÉ para gerar a rota";
-    renderRouteModeChooser("choose", { name: destName || "Destino" });
+    createDestinoPinMarker(destLat, destLng, destName || "DESTINO");
+    renderRouteModeChooser("choose", { lat: destLat, lng: destLng, name: destName || "Destino" });
   };
 
   window.azimutePickRouteMode = async function (mode) {

@@ -478,6 +478,9 @@
   function stopActiveTrip() {
     saveActiveTrip(null);
     spokenMilestones = new Set();
+    if (typeof global.azimuteClearDestinationAndRoute === "function") {
+      try { global.azimuteClearDestinationAndRoute(); } catch (_) {}
+    }
     if (global.AzNexo && typeof global.AzNexo.runCycle === "function") {
       try { global.AzNexo.runCycle([]); } catch (_) {}
     }
