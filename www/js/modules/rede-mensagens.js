@@ -2164,15 +2164,24 @@
 
     ui._convDrawerHtml = "";
     let bodyHtml = "";
-    if (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes") {
-      if (ui.subView === "mural") ui.infoTab = "mural";
-      else if (ui.subView === "informes" || ui.subView === "pacotes") ui.infoTab = "informes";
-      bodyHtml = renderInfoSubView(inpCss, btnCss);
+    try {
+      if (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes") {
+        if (ui.subView === "mural") ui.infoTab = "mural";
+        else if (ui.subView === "informes" || ui.subView === "pacotes") ui.infoTab = "informes";
+        bodyHtml = renderInfoSubView(inpCss, btnCss);
+      }
+      else if (ui.subView === "add") bodyHtml = renderAddSubView(inpCss, btnCss);
+      else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
+      else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
+      else bodyHtml = renderGrupoSubView(inpCss, btnCss);
+    } catch (renderErr) {
+      if (typeof console !== "undefined" && console.error) console.error("[AZIMUTE REDE] render error:", renderErr);
+      ui.convScreen = "inbox";
+      bodyHtml = '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;color:#F5F5F5;">' +
+        '<div style="font:800 12px monospace;color:#EF4444;">Falha ao renderizar conversa</div>' +
+        '<button type="button" onclick="window.AzRedeMensagens && window.AzRedeMensagens.open(\'grupo\')" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">Recarregar Rede</button>' +
+      '</div>';
     }
-    else if (ui.subView === "add") bodyHtml = renderAddSubView(inpCss, btnCss);
-    else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
-    else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
-    else bodyHtml = renderGrupoSubView(inpCss, btnCss);
 
     const activeConvObj = state.conversations[ui.activeConvId] || state.conversations["__GUARNICAO__"];
     const headerLabel = (ui.subView === "info" || ui.subView === "mural" || ui.subView === "informes" || ui.subView === "pacotes")
