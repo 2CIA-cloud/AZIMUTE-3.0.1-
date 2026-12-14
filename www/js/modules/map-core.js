@@ -608,6 +608,37 @@ function initAzimuteGeo() {
   let gpsPulseEl = null;
   let gpsPulseEl2 = null;
   let destMarker = null;
+  function createDestinoPinMarker(latNum, lngNum, title) {
+    if (destMarker) { try { destMarker.remove(); } catch (_) {} destMarker = null; }
+    const pinCol = getActiveOperatorColorHex() || "#C5A869";
+    const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+    if (tacRef) {
+      tacRef.pontosFuturos = tacRef.pontosFuturos || {};
+      tacRef.pontosFuturos["local_destino"] = {
+        id: "local_destino",
+        active: true,
+        lat: latNum,
+        lng: lngNum,
+        roadName: title || "DESTINO",
+        colorHex: pinCol
+      };
+    }
+    const allCount = (window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function")
+      ? window.AzPinsManager.getAllPins().length
+      : 1;
+    const nextNum = "#" + String(Math.max(1, allCount)).padStart(2, "0");
+    const destEl = document.createElement("div");
+    destEl.style.cssText = "position:relative;z-index:22;display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;";
+    destEl.innerHTML =
+      '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10px monospace;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' + nextNum + ' \u2022 DESTINO</div>' +
+      '<div style="width:28px;height:28px;margin-top:2px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + pinCol + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>' +
+      '</div>';
+    destMarker = new maplibregl.Marker({ element: destEl, anchor: "bottom" }).setLngLat([lngNum, latNum]).addTo(map);
+    if (window.AzPinsManager && typeof window.AzPinsManager.renderOnMap === "function") {
+      try { window.AzPinsManager.renderOnMap(); } catch (_) {}
+    }
+  }
   let pinMarkers = [];
   let followGps = safeGetLs("az_geo_follow_gps", "1") !== "0";
   let preferHeadingUp = safeGetLs("az_geo_heading_up", "1") !== "0";
@@ -1109,15 +1140,6 @@ function initAzimuteGeo() {
     gpsArrowEl.innerHTML = `
       <div class="az-smooth-pulse"></div>
       <div class="az-smooth-pulse is-r2"></div>
-      <svg class="az-user-fov-cone" width="96" height="96" viewBox="0 0 96 96" aria-hidden="true" style="position:absolute;left:50%;top:50%;width:96px;height:96px;margin-left:-48px;margin-top:-48px;pointer-events:none;z-index:1;opacity:0.46;transform:rotate(${initConeDeg.toFixed(1)}deg);">
-        <defs>
-          <radialGradient id="azUserConeGrad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#C5A869" stop-opacity="0.85"/>
-            <stop offset="100%" stop-color="#C5A869" stop-opacity="0.02"/>
-          </radialGradient>
-        </defs>
-        <path d="M48,48 L22,8 A46,46 0 0,1 74,8 Z" fill="url(#azUserConeGrad)" stroke="#C5A869" stroke-opacity="0.45" stroke-width="1"/>
-      </svg>
       <svg class="az-smooth-svg" width="32" height="32" viewBox="0 0 32 32" style="position:relative;z-index:2;transform:rotate(${initConeDeg.toFixed(1)}deg);">
         ${buildSelfMarkerShapeInner(initShape, initCol)}
       </svg>
@@ -2885,10 +2907,7 @@ function initAzimuteGeo() {
     }
     if (routeNowBtn) routeNowBtn.disabled = !currentTravelMode;
 
-    if (destMarker) destMarker.remove();
-    destMarker = new maplibregl.Marker({ color: getActiveOperatorColorHex() })
-      .setLngLat([lngNum, latNum])
-      .addTo(map);
+    createDestinoPinMarker(latNum, lngNum, title || "DESTINO");
 
     map.resize();
     map.stop();
@@ -4379,14 +4398,7 @@ function initAzimuteGeo() {
     window._azDestinoPickMode = false;
     const lt = e.lngLat.lat, ln = e.lngLat.lng;
     clearActiveCoordPopup();
-    if (destMarker) { try { destMarker.remove(); } catch (_) {} }
-    const nextNum = "#" + String((window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function" ? window.AzPinsManager.getAllPins().length : 0) + 1).padStart(2, "0");
-    const destEl = document.createElement("div");
-    destEl.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:auto;";
-    destEl.innerHTML =
-      '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10px monospace;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' + nextNum + ' \u2022 DESTINO</div>' +
-      '<div style="width:14px;height:14px;margin-top:2px;border-radius:50%;background:#C5A869;border:2px solid #0D0D0D;box-shadow:0 0 8px rgba(197,168,105,0.85);"></div>';
-    destMarker = new maplibregl.Marker({ element: destEl, anchor: "bottom" }).setLngLat([ln, lt]).addTo(map);
+    createDestinoPinMarker(lt, ln, "DESTINO");
     pendingModeRoute = { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5), mode: "carro", autoStart: true };
     renderRouteModeChooser("choose", { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5) });
   });
@@ -4484,6 +4496,13 @@ function initAzimuteGeo() {
     if (destMarker) {
       destMarker.remove();
       destMarker = null;
+    }
+    const tacClr = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+    if (tacClr && tacClr.pontosFuturos && tacClr.pontosFuturos["local_destino"]) {
+      delete tacClr.pontosFuturos["local_destino"];
+      if (window.AzPinsManager && typeof window.AzPinsManager.renderOnMap === "function") {
+        try { window.AzPinsManager.renderOnMap(); } catch (_) {}
+      }
     }
     hideSearchResults();
     if (searchInput) searchInput.value = "";
