@@ -4550,15 +4550,7 @@ function initAzimuteGeo() {
       const cx = Number(oe.clientX) || (window.innerWidth / 2);
       const cy = Number(oe.clientY) || (window.innerHeight / 2);
       if (e && e.lngLat) {
-        let rcAct = "sv360";
-        try { rcAct = localStorage.getItem("az_map_rightclick_action_v1") || "sv360"; } catch (_) {}
-        if (rcAct === "sv360" && typeof window.azOpenStreetView360 === "function") {
-          window.azOpenStreetView360(e.lngLat.lat, e.lngLat.lng);
-        } else if (rcAct === "destino" && typeof window.azimuteRequestRoute === "function") {
-          window.azimuteRequestRoute(e.lngLat.lat, e.lngLat.lng, e.lngLat.lat.toFixed(5) + ", " + e.lngLat.lng.toFixed(5), { autoStart: false });
-        } else {
-          openHoldRadialOnly(cx, cy, e.lngLat.lat, e.lngLat.lng, false);
-        }
+        openHoldRadialOnly(cx, cy, e.lngLat.lat, e.lngLat.lng, false);
       }
     });
   })();

@@ -6896,18 +6896,11 @@
       const rect = container.getBoundingClientRect();
       const ll = map.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
       if (!ll || !Number.isFinite(ll.lat) || !Number.isFinite(ll.lng)) return;
-      const rcAction = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_rightclick_action_v1")) || "sv360";
-      if (rcAction === "destino") {
-        if (typeof window.azimuteRequestRoute === "function") {
-          window.azimuteRequestRoute(ll.lat, ll.lng, ll.lat.toFixed(5) + ", " + ll.lng.toFixed(5), { autoStart: false });
-        }
-      } else if (rcAction === "radial") {
-        tac.wheelMode = "new_press";
-        tac.pendingPinCoords = { lng: ll.lng, lat: ll.lat };
-        openRadialWheelAt(ev.clientX, ev.clientY, "new_press");
-      } else if (typeof window.azOpenStreetView360 === "function") {
-        window.azOpenStreetView360(ll.lat, ll.lng);
-      }
+      tac.wheelMode = "new_press";
+      tac.pendingPinCoords = { lng: ll.lng, lat: ll.lat };
+      window._azRadialHoldAuthorized = true;
+      openRadialWheelAt(ev.clientX, ev.clientY, "new_press");
+      setTimeout(function () { window._azRadialHoldAuthorized = false; }, 120);
     });
     if (typeof map.on === "function") {
       map.on("zoomstart", cancelHold);
@@ -7174,19 +7167,15 @@
         if (activePointers.size > 1) return;
         holdReady = true;
         vibratePattern(40);
-        const lpAction = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_longpress_action_v1")) || "radial";
-        if (lpAction === "sv360" && typeof window.azOpenStreetView360 === "function") {
-          holdReady = false;
-          window.azOpenStreetView360(downLngLat.lat, downLngLat.lng);
-          return;
-        }
         tac.wheelMode = "new_press";
         tac.pendingPinCoords = { lng: downLngLat.lng, lat: downLngLat.lat };
+        window._azRadialHoldAuthorized = true;
         openRadialWheelAt(clientXSnap, clientYSnap, "new_press");
         if (window.AzRadialGesture && typeof window.AzRadialGesture.startDrag === "function") {
           window.AzRadialGesture.startDrag(downLngLat.lat, downLngLat.lng);
         }
-      }, 450);
+        setTimeout(function () { window._azRadialHoldAuthorized = false; }, 120);
+      }, 1500);
     }, true);
 
     container.addEventListener("pointermove", function (ev) {
