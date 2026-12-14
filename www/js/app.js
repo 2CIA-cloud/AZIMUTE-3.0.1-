@@ -5654,6 +5654,84 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     }
   } catch (_) {}
 
+  window.AZIMUTE_PRODUCTION_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/#v-gps";
+
+  let _azBgWatcherId = null;
+  let _azBgWatcherStarting = false;
+  let _azWebBgWatchId = null;
+
+  async function syncRoomBackgroundGeolocation() {
+    const Az = window.AzTac || null;
+    const tac = window.azTacState || (Az && Az.tac) || null;
+    const active = Boolean(tac && tac.roomCode);
+    const bgGeo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation;
+    const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+
+    if (!active) {
+      if (_azBgWatcherId && bgGeo && typeof bgGeo.removeWatcher === "function") {
+        const wid = _azBgWatcherId;
+        _azBgWatcherId = null;
+        try { await bgGeo.removeWatcher({ id: wid }); } catch (_) {}
+      }
+      if (_azWebBgWatchId !== null && navigator.geolocation && typeof navigator.geolocation.clearWatch === "function") {
+        try { navigator.geolocation.clearWatch(_azWebBgWatchId); } catch (_) {}
+        _azWebBgWatchId = null;
+      }
+      return;
+    }
+
+    const pushPos = function (lat, lng) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const curTac = window.azTacState || (window.AzTac && window.AzTac.tac) || null;
+      if (!curTac || !curTac.roomCode) return;
+      curTac.myPos = { lat: lat, lng: lng, ts: Date.now() };
+      if (window.AzTac && typeof window.AzTac.broadcastPacket === "function") {
+        try {
+          window.AzTac.broadcastPacket({
+            kind: "pos",
+            lat: lat,
+            lng: lng,
+            colorId: curTac.myColorId,
+            batteryPct: curTac.myBatteryPct,
+            urgentQueue: true,
+            ts: Date.now()
+          });
+        } catch (_) {}
+      }
+    };
+
+    if (isNative && bgGeo && typeof bgGeo.addWatcher === "function") {
+      if (!_azBgWatcherId && !_azBgWatcherStarting) {
+        _azBgWatcherStarting = true;
+        try {
+          _azBgWatcherId = await bgGeo.addWatcher({
+            backgroundMessage: "AZIMUTE - Compartilhamento de posi\u00E7\u00E3o ativo",
+            backgroundTitle: "AZIMUTE",
+            requestPermissions: true,
+            stale: false,
+            distanceFilter: 5
+          }, function (location, error) {
+            if (error || !location) return;
+            pushPos(Number(location.latitude), Number(location.longitude));
+          });
+        } catch (_) {
+          _azBgWatcherId = null;
+        } finally {
+          _azBgWatcherStarting = false;
+        }
+      }
+      return;
+    }
+
+    if (_azWebBgWatchId === null && navigator.geolocation && typeof navigator.geolocation.watchPosition === "function") {
+      try {
+        _azWebBgWatchId = navigator.geolocation.watchPosition(function (pos) {
+          if (pos && pos.coords) pushPos(Number(pos.coords.latitude), Number(pos.coords.longitude));
+        }, function () {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+      } catch (_) {}
+    }
+  }
+
   let _azRoomWakeLock = null;
   async function syncRoomScreenWakeLock() {
     const tac = window.azTacState || (window.AzTac && window.AzTac.tac) || null;
@@ -5694,7 +5772,10 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
       syncRoomScreenWakeLock();
     }
   });
-  setInterval(syncRoomScreenWakeLock, 15000);
+  setInterval(function () {
+    syncRoomScreenWakeLock();
+    syncRoomBackgroundGeolocation();
+  }, 5000);
 
   window.azPreloadMapEngine = function () {
     if (typeof maplibregl !== "undefined" || document.getElementById("az-maplibre-loader")) return true;

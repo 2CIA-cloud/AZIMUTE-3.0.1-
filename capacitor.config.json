@@ -3,10 +3,12 @@
   "appName": "Azimute",
   "webDir": "www",
   "bundledWebRuntime": false,
+  "productionUrl": "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/#v-gps",
   "server": {
     "androidScheme": "https",
     "cleartext": true,
     "allowNavigation": [
+      "2cia-cloud.github.io",
       "tiles.openfreemap.org",
       "server.arcgisonline.com",
       "router.project-osrm.org",
