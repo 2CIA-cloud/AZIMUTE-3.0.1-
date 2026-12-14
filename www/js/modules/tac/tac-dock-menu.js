@@ -413,11 +413,8 @@
         return;
       }
       if (id === "new_ponto_futuro") {
-        if (Number.isFinite(lat) && Number.isFinite(lng) && typeof window.azimuteRequestRoute === "function") {
-          window.azimuteRequestRoute(lat, lng, lat.toFixed(5) + ", " + lng.toFixed(5), { autoStart: true });
-        } else if (typeof Az.launchPontoFuturo === "function" && Number.isFinite(lat) && Number.isFinite(lng)) {
-          Az.launchPontoFuturo(lat, lng);
-        }
+        window._azDestinoPickMode = true;
+        if (typeof Az.showToast === "function") Az.showToast("Toque no mapa para definir o Destino", 2600);
         return;
       }
       if (id === "new_reagrupar") {

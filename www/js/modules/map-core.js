@@ -2869,6 +2869,15 @@ function initAzimuteGeo() {
     activeRouteCoords = [];
     isNavigationStarted = false;
     updateRouteSources();
+    const emptyGeo = { type: "FeatureCollection", features: [] };
+    const clearMaps = [map, radarMap].concat((window.AzTac && window.AzTac.tac && Array.isArray(window.AzTac.tac.maps)) ? window.AzTac.tac.maps : []);
+    const routeSrcIds = ["az-route-src", "az-radar-route-src", "az-tac-route-src", "az-tac-shared-routes-src", "az-shared-route-src"];
+    clearMaps.forEach(function (m) {
+      if (!m || typeof m.getSource !== "function") return;
+      routeSrcIds.forEach(function (sid) {
+        try { const s = m.getSource(sid); if (s && typeof s.setData === "function") s.setData(emptyGeo); } catch (_) {}
+      });
+    });
     if (routeBox) routeBox.classList.add("is-open");
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -2989,6 +2998,13 @@ function initAzimuteGeo() {
     const drFab = document.getElementById("azDroneCenterFab");
     if (opFab) opFab.classList.toggle("is-active", next === "operator");
     if (drFab) drFab.classList.toggle("is-active", next === "drone");
+  };
+
+  window.azSyncDroneCenterFabVisibility = function (isActive) {
+    const drFab = typeof document !== "undefined" ? document.getElementById("azDroneCenterFab") : null;
+    if (!drFab) return;
+    drFab.classList.toggle("is-drone-active", Boolean(isActive));
+    drFab.style.display = isActive ? "inline-flex" : "none";
   };
 
   function getActiveRouteBearing(curLat, curLng) {
@@ -3524,6 +3540,15 @@ function initAzimuteGeo() {
     activeRouteCoords = [];
     isNavigationStarted = false;
     updateRouteSources();
+    const emptyGeo = { type: "FeatureCollection", features: [] };
+    const clearMaps = [map, radarMap].concat((window.AzTac && window.AzTac.tac && Array.isArray(window.AzTac.tac.maps)) ? window.AzTac.tac.maps : []);
+    const routeSrcIds = ["az-route-src", "az-radar-route-src", "az-tac-route-src", "az-tac-shared-routes-src", "az-shared-route-src"];
+    clearMaps.forEach(function (m) {
+      if (!m || typeof m.getSource !== "function") return;
+      routeSrcIds.forEach(function (sid) {
+        try { const s = m.getSource(sid); if (s && typeof s.setData === "function") s.setData(emptyGeo); } catch (_) {}
+      });
+    });
     if (modesWrap) {
       modesWrap.querySelectorAll("button[data-mode]").forEach(function (b) {
         b.classList.remove("active");
@@ -4226,6 +4251,7 @@ function initAzimuteGeo() {
       document.body.appendChild(panel);
     }
     panel.classList.add("is-open");
+    if (document.body) document.body.classList.add("az-sv360-open");
     panel.style.cssText = "position:fixed;left:0;right:0;bottom:64px;height:280px;min-height:280px;display:flex !important;flex-direction:column;background:#0D0D0D;border-top:1px solid #C5A869;padding:8px 10px;color:#F5F5F5;z-index:9990;box-shadow:0 -8px 28px rgba(0,0,0,0.88);box-sizing:border-box;";
 
     const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
@@ -4318,6 +4344,7 @@ function initAzimuteGeo() {
           map.off("rotate", sync360ConeTransform);
         }
         panel.classList.remove("is-open");
+        if (document.body) document.body.classList.remove("az-sv360-open");
         panel.style.setProperty("display", "none", "important");
         panel.innerHTML = "";
         try { panel.remove(); } catch (_) {}
@@ -4348,11 +4375,18 @@ function initAzimuteGeo() {
       return;
     }
     const feats = map.queryRenderedFeatures ? map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-unclustered", "az-saved-pins-clusters"] }) : [];
-    if (feats && feats.length) return;
+    if (feats && feats.length && !window._azDestinoPickMode) return;
+    window._azDestinoPickMode = false;
     const lt = e.lngLat.lat, ln = e.lngLat.lng;
     clearActiveCoordPopup();
     if (destMarker) { try { destMarker.remove(); } catch (_) {} }
-    destMarker = new maplibregl.Marker({ color: getActiveOperatorColorHex() }).setLngLat([ln, lt]).addTo(map);
+    const nextNum = "#" + String((window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function" ? window.AzPinsManager.getAllPins().length : 0) + 1).padStart(2, "0");
+    const destEl = document.createElement("div");
+    destEl.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:auto;";
+    destEl.innerHTML =
+      '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10px monospace;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' + nextNum + ' \u2022 DESTINO</div>' +
+      '<div style="width:14px;height:14px;margin-top:2px;border-radius:50%;background:#C5A869;border:2px solid #0D0D0D;box-shadow:0 0 8px rgba(197,168,105,0.85);"></div>';
+    destMarker = new maplibregl.Marker({ element: destEl, anchor: "bottom" }).setLngLat([ln, lt]).addTo(map);
     pendingModeRoute = { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5), mode: "carro", autoStart: true };
     renderRouteModeChooser("choose", { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5) });
   });
@@ -4459,6 +4493,15 @@ function initAzimuteGeo() {
     activeRouteCoords = [];
     isNavigationStarted = false;
     updateRouteSources();
+    const emptyGeo = { type: "FeatureCollection", features: [] };
+    const clearMaps = [map, radarMap].concat((window.AzTac && window.AzTac.tac && Array.isArray(window.AzTac.tac.maps)) ? window.AzTac.tac.maps : []);
+    const routeSrcIds = ["az-route-src", "az-radar-route-src", "az-tac-route-src", "az-tac-shared-routes-src", "az-shared-route-src"];
+    clearMaps.forEach(function (m) {
+      if (!m || typeof m.getSource !== "function") return;
+      routeSrcIds.forEach(function (sid) {
+        try { const s = m.getSource(sid); if (s && typeof s.setData === "function") s.setData(emptyGeo); } catch (_) {}
+      });
+    });
     if (map) {
       map.easeTo({
         pitch: 0,

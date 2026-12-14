@@ -94,6 +94,7 @@
 
   function announceStream() {
     if (!state.publishing) return;
+    if (typeof global.azSyncDroneCenterFabVisibility === "function") global.azSyncDroneCenterFabVisibility(true);
     emitPacket(buildMetaPacket());
     updatePubUi();
   }

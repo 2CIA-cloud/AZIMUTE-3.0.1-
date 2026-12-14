@@ -24,6 +24,15 @@
     <style>
       #azStreetView360Modal:not(.is-open) { display: none !important; height: 0 !important; overflow: hidden !important; }
       #azStreetView360Modal.is-open { display: flex !important; }
+      #azDroneCenterFab:not(.is-drone-active) { display: none !important; }
+      body.az-sv360-open #azGeoCenterFab,
+      body.az-sv360-open #azDroneCenterFab,
+      body.az-sv360-open #azMapScrollDownBtn,
+      body.az-sv360-open #azFloatingPttGroup,
+      body.az-sv360-open #azGeoDrawerToggle {
+        bottom: 356px !important;
+      }
+      #azGeoRouteBox, #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty { display: none !important; }
     </style>
     <script defer src="./js/core/storage-state.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
