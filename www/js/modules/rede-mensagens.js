@@ -359,16 +359,25 @@
     return num;
   }
 
+  function mapConvKindToTipo(kind, id) {
+    if (id === "__COMUNICADOS__" || kind === "comunicado" || kind === "announcement") return "comunicado";
+    if (kind === "direct" || kind === "individual" || kind === "saved") return "individual";
+    return "grupo";
+  }
+
   function loadRedeState() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_STATE_KEY) || "null"); } catch (_) {}
     const base = (raw && typeof raw === "object") ? raw : {};
     if (!base.conversations || typeof base.conversations !== "object") base.conversations = {};
     if (!base.conversations["__GUARNICAO__"]) {
-      base.conversations["__GUARNICAO__"] = { id: "__GUARNICAO__", kind: "garrison", title: "Sala da Guarnição", pinnedConv: true, unread: 0, pinnedMsgIds: [], messages: [] };
+      base.conversations["__GUARNICAO__"] = { id: "__GUARNICAO__", kind: "garrison", tipo: "grupo", title: "Sala da Guarnição", pinnedConv: true, unread: 0, pinnedMsgIds: [], messages: [], createdAt: Date.now(), lastActivityAt: Date.now(), archived: false };
+    }
+    if (!base.conversations["__COMUNICADOS__"]) {
+      base.conversations["__COMUNICADOS__"] = { id: "__COMUNICADOS__", kind: "comunicado", tipo: "comunicado", title: "Comunicados do Batalhão", pinnedConv: false, unread: 0, pinnedMsgIds: [], messages: [], createdAt: Date.now(), lastActivityAt: Date.now(), archived: false };
     }
     if (!base.conversations["__SAVED__"]) {
-      base.conversations["__SAVED__"] = { id: "__SAVED__", kind: "saved", title: "Mensagens Salvas", pinnedConv: true, unread: 0, pinnedMsgIds: [], messages: [] };
+      base.conversations["__SAVED__"] = { id: "__SAVED__", kind: "saved", tipo: "individual", title: "Mensagens Salvas", pinnedConv: false, unread: 0, pinnedMsgIds: [], messages: [], createdAt: Date.now(), lastActivityAt: Date.now(), archived: false };
     }
     if (!Array.isArray(base.mural)) base.mural = [];
     if (!Array.isArray(base.pendingApprovals)) base.pendingApprovals = [];
@@ -377,12 +386,83 @@
     if (!Array.isArray(base.sentInvites)) base.sentInvites = [];
     if (!Array.isArray(base.friends)) base.friends = [];
     base.userNumber = getOrCreateUserNumber();
+
+    // Camada relacional de 5 entidades independentes (USUARIOS, CONVERSAS, PARTICIPANTES, MENSAGENS, ANEXOS)
+    if (!base.db || typeof base.db !== "object") base.db = {};
+    if (!base.db.usuarios || typeof base.db.usuarios !== "object") base.db.usuarios = {};
+    if (!base.db.conversas || typeof base.db.conversas !== "object") base.db.conversas = {};
+    if (!Array.isArray(base.db.participantes)) base.db.participantes = [];
+    if (!Array.isArray(base.db.mensagens)) base.db.mensagens = [];
+    if (!Array.isArray(base.db.anexos)) base.db.anexos = [];
+
+    // Migrar conversas e mensagens legadas para as 5 entidades sem duplicar usuarios
+    Object.values(base.conversations).forEach(function (c) {
+      if (!c || !c.id) return;
+      const tipo = c.tipo || mapConvKindToTipo(c.kind, c.id);
+      c.tipo = tipo;
+      if (typeof c.archived !== "boolean") c.archived = false;
+      if (!base.db.conversas[c.id]) {
+        const msgs = Array.isArray(c.messages) ? c.messages : [];
+        const lastTs = msgs.length ? Number(msgs[msgs.length - 1].ts || Date.now()) : Number(c.lastActivityAt || c.createdAt || Date.now());
+        base.db.conversas[c.id] = {
+          id: c.id,
+          tipo: tipo,
+          nome: c.title || "Conversa",
+          criado_em: Number(c.createdAt || Date.now()),
+          ultima_atividade: lastTs,
+          arquivada: Boolean(c.archived),
+          fixada: Boolean(c.pinnedConv),
+          nao_lidas: Number(c.unread || 0)
+        };
+      }
+      (c.messages || []).forEach(function (m) {
+        if (!m || !m.id) return;
+        const uid = String(m.uid || "op_anon");
+        if (!base.db.usuarios[uid]) {
+          base.db.usuarios[uid] = {
+            id: uid,
+            userNumber: String(m.userNumber || ""),
+            nome: String(m.qra || "OPERADOR"),
+            posto_graduacao: String(m.funcRole || ""),
+            unidade: String(m.viaturaPrefixo || ""),
+            foto: String(m.emblemaDataUrl || "")
+          };
+        }
+        if (!base.db.mensagens.some(function (x) { return x.id === m.id; })) {
+          base.db.mensagens.push({
+            id: m.id,
+            conversa_id: c.id,
+            remetente_id: uid,
+            conteudo: String(m.text || ""),
+            tipo: String(m.type || "text"),
+            enviado_em: Number(m.ts || Date.now()),
+            status: String(m.status || "delivered")
+          });
+        }
+        if ((m.imageData || m.pinAttachment) && !base.db.anexos.some(function (a) { return a.mensagem_id === m.id; })) {
+          base.db.anexos.push({
+            id: "anx_" + m.id,
+            mensagem_id: m.id,
+            conversa_id: c.id,
+            arquivo: m.imageData || JSON.stringify(m.pinAttachment || {}),
+            formato: m.imageData ? "image/jpeg" : "pin/geojson",
+            nome: m.imageData ? "Foto" : ((m.pinAttachment && m.pinAttachment.label) || "Ponto no Mapa")
+          });
+        }
+      });
+    });
+
     return base;
   }
 
   const state = loadRedeState();
   const ui = {
     subView: "grupo",
+    convScreen: "inbox",
+    inboxFilter: "todas",
+    inboxSearch: "",
+    convInfoOpen: false,
+    newConvModalOpen: false,
     lobbyOpen: false,
     infoTab: "informes",
     pdfCatFilter: "Todos",
@@ -404,6 +484,165 @@
     activeMsgMenuId: null,
     composerDraft: ""
   };
+
+  function upsertUsuario(u) {
+    if (!u || !u.id) return null;
+    const prev = state.db.usuarios[u.id] || { id: u.id };
+    state.db.usuarios[u.id] = {
+      id: String(u.id),
+      userNumber: String(u.userNumber != null ? u.userNumber : (prev.userNumber || "")),
+      nome: String(u.nome != null ? u.nome : (prev.nome || "OPERADOR")),
+      posto_graduacao: String(u.posto_graduacao != null ? u.posto_graduacao : (prev.posto_graduacao || "")),
+      unidade: String(u.unidade != null ? u.unidade : (prev.unidade || "")),
+      foto: String(u.foto != null ? u.foto : (prev.foto || ""))
+    };
+    return state.db.usuarios[u.id];
+  }
+
+  function ensureParticipante(conversaId, usuarioId, funcao) {
+    if (!conversaId || !usuarioId) return null;
+    const pid = String(conversaId) + "__" + String(usuarioId);
+    let p = state.db.participantes.find(function (x) { return x.id === pid; });
+    if (!p) {
+      p = { id: pid, conversa_id: String(conversaId), usuario_id: String(usuarioId), funcao: String(funcao || "OPERADOR"), entrou_em: Date.now() };
+      state.db.participantes.push(p);
+    } else if (funcao) {
+      p.funcao = String(funcao);
+    }
+    return p;
+  }
+
+  function getParticipantesByConversa(conversaId) {
+    return state.db.participantes.filter(function (p) { return p && p.conversa_id === conversaId; }).map(function (p) {
+      const u = state.db.usuarios[p.usuario_id] || { id: p.usuario_id, nome: p.usuario_id, posto_graduacao: p.funcao, unidade: "", foto: "" };
+      return Object.assign({}, p, { usuario: u });
+    });
+  }
+
+  function ensureConversaEntity(opts) {
+    const o = opts || {};
+    const id = String(o.id || makeId("grp"));
+    const tipo = o.tipo || mapConvKindToTipo(o.kind, id);
+    const now = Date.now();
+    if (!state.conversations[id]) {
+      state.conversations[id] = {
+        id: id,
+        kind: tipo === "individual" ? "direct" : (tipo === "comunicado" ? "comunicado" : "garrison"),
+        tipo: tipo,
+        title: String(o.nome || o.title || "Conversa"),
+        peerUid: o.peerUid || "",
+        peerUserNumber: o.peerUserNumber || "",
+        pinnedConv: Boolean(o.fixada),
+        unread: 0,
+        pinnedMsgIds: [],
+        messages: [],
+        createdAt: now,
+        lastActivityAt: now,
+        archived: false
+      };
+    } else if (o.nome) {
+      state.conversations[id].title = String(o.nome);
+    }
+    if (!state.db.conversas[id]) {
+      state.db.conversas[id] = {
+        id: id,
+        tipo: tipo,
+        nome: String(o.nome || state.conversations[id].title || "Conversa"),
+        criado_em: now,
+        ultima_atividade: now,
+        arquivada: Boolean(state.conversations[id].archived),
+        fixada: Boolean(state.conversations[id].pinnedConv),
+        nao_lidas: Number(state.conversations[id].unread || 0)
+      };
+    } else if (o.nome) {
+      state.db.conversas[id].nome = String(o.nome);
+    }
+    ensureParticipante(id, myProfile.uid, myProfile.funcao || "OPERADOR");
+    return state.conversations[id];
+  }
+
+  function recordRelationalMessage(conv, m) {
+    if (!conv || !m || !m.id) return;
+    upsertUsuario({
+      id: m.uid || myProfile.uid,
+      userNumber: m.userNumber || "",
+      nome: m.qra || "OPERADOR",
+      posto_graduacao: m.funcRole || "",
+      unidade: m.viaturaPrefixo || "",
+      foto: m.emblemaDataUrl || ""
+    });
+    ensureParticipante(conv.id, m.uid || myProfile.uid, m.funcRole || "OPERADOR");
+    if (!state.db.conversas[conv.id]) ensureConversaEntity({ id: conv.id, tipo: conv.tipo || mapConvKindToTipo(conv.kind, conv.id), nome: conv.title });
+    state.db.conversas[conv.id].ultima_atividade = Number(m.ts || Date.now());
+    state.db.conversas[conv.id].nao_lidas = Number(conv.unread || 0);
+    conv.lastActivityAt = Number(m.ts || Date.now());
+    if (!state.db.mensagens.some(function (x) { return x.id === m.id; })) {
+      state.db.mensagens.push({
+        id: m.id,
+        conversa_id: conv.id,
+        remetente_id: String(m.uid || myProfile.uid),
+        conteudo: String(m.text || ""),
+        tipo: String(m.type || "text"),
+        enviado_em: Number(m.ts || Date.now()),
+        status: String(m.status || "delivered")
+      });
+      if (state.db.mensagens.length > 1500) state.db.mensagens = state.db.mensagens.slice(-1500);
+    }
+    if ((m.imageData || m.pinAttachment || m.type === "doc") && !state.db.anexos.some(function (a) { return a.mensagem_id === m.id; })) {
+      state.db.anexos.push({
+        id: "anx_" + m.id,
+        mensagem_id: m.id,
+        conversa_id: conv.id,
+        arquivo: m.imageData || JSON.stringify(m.pinAttachment || {}),
+        formato: m.imageData ? "image/jpeg" : (m.type === "doc" ? "documento" : "pin/geojson"),
+        nome: m.imageData ? "Foto" : ((m.pinAttachment && m.pinAttachment.label) || String(m.text || "Anexo"))
+      });
+      if (state.db.anexos.length > 400) state.db.anexos = state.db.anexos.slice(-400);
+    }
+  }
+
+  function getAnexosByConversa(conversaId) {
+    return state.db.anexos.filter(function (a) { return a && a.conversa_id === conversaId; });
+  }
+
+  function getCaixaDeEntrada(filtro, busca) {
+    const flt = String(filtro || "todas");
+    const q = String(busca || "").trim().toLowerCase();
+    return Object.values(state.conversations).filter(function (c) {
+      if (!c || c.id === "__SAVED__") return false;
+      const tipo = c.tipo || mapConvKindToTipo(c.kind, c.id);
+      const isArch = Boolean(c.archived);
+      if (flt === "arquivadas") { if (!isArch) return false; }
+      else { if (isArch) return false; }
+      if (flt === "individual" && tipo !== "individual") return false;
+      if (flt === "grupo" && tipo !== "grupo") return false;
+      if (flt === "comunicado" && tipo !== "comunicado") return false;
+      if (flt === "nao_lidas" && !(c.unread > 0)) return false;
+      if (q) {
+        const titleMatch = String(c.title || "").toLowerCase().indexOf(q) >= 0;
+        const msgMatch = (c.messages || []).some(function (m) {
+          return String((m && m.text) || "").toLowerCase().indexOf(q) >= 0 ||
+                 String((m && m.qra) || "").toLowerCase().indexOf(q) >= 0;
+        });
+        if (!titleMatch && !msgMatch) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      if (Boolean(a.pinnedConv) !== Boolean(b.pinnedConv)) return a.pinnedConv ? -1 : 1;
+      const ta = Number(a.lastActivityAt || (a.messages && a.messages.length ? a.messages[a.messages.length - 1].ts : 0) || a.createdAt || 0);
+      const tb = Number(b.lastActivityAt || (b.messages && b.messages.length ? b.messages[b.messages.length - 1].ts : 0) || b.createdAt || 0);
+      return tb - ta;
+    });
+  }
+
+  function toggleArquivarConversa(conversaId) {
+    const c = state.conversations[conversaId];
+    if (!c) return false;
+    c.archived = !c.archived;
+    if (state.db.conversas[conversaId]) state.db.conversas[conversaId].arquivada = Boolean(c.archived);
+    persistState();
+    return c.archived;
+  }
 
   function persistState() { try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state)); } catch (_) {} }
   function persistProfile() { try { localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(myProfile)); } catch (_) {} }
@@ -581,6 +820,7 @@
 
     conv.messages.push(msg);
     if (conv.messages.length > 250) conv.messages = conv.messages.slice(-250);
+    recordRelationalMessage(conv, msg);
     ui.replyDraft = null;
 
     if (conv.id !== "__SAVED__") {
@@ -601,6 +841,9 @@
       const dispatch = broadcastRedeWirePacket({
         kind: "rede_pkt",
         subKind: "chat_msg",
+        conversaId: conv.id,
+        conversaTipo: conv.tipo || mapConvKindToTipo(conv.kind, conv.id),
+        conversaNome: conv.title || "Conversa",
         targetUid: conv.kind === "direct" ? (conv.peerUid || "") : "",
         targetUserNumber: conv.kind === "direct" ? targetUserNum : "",
         msg: wireMsg,
@@ -632,6 +875,9 @@
           sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, {
             kind: "rede_room_msg",
             roomCode: activeRoomCode,
+            conversaId: conv.id,
+            conversaTipo: conv.tipo || mapConvKindToTipo(conv.kind, conv.id),
+            conversaNome: conv.title || "Conversa",
             msg: wireMsg
           });
         }
@@ -1034,14 +1280,25 @@
         if (!matchesMe) return false;
       }
       const rxTransport = pkt._viaRadioAprsK1 ? "RADIO-P2" : "4G";
-      const conv = isDirectTargeted ? ensureDirectConversation(m.uid || ("num_" + m.userNumber), m.qra, m.funcRole, m.viaturaPrefixo) : state.conversations["__GUARNICAO__"];
+      let conv = null;
+      if (isDirectTargeted) {
+        conv = ensureDirectConversation(m.uid || ("num_" + m.userNumber), m.qra, m.funcRole, m.viaturaPrefixo);
+      } else {
+        const cid = String(pkt.conversaId || m.convId || "__GUARNICAO__");
+        conv = state.conversations[cid] || ensureConversaEntity({
+          id: cid,
+          tipo: pkt.conversaTipo || mapConvKindToTipo("", cid),
+          nome: pkt.conversaNome || (cid === "__COMUNICADOS__" ? "Comunicados do Batalhão" : "Sala da Guarnição")
+        });
+      }
       if ((conv.messages || []).some(function (x) { return x.id === m.id; })) return true;
 
       const storedMsg = Object.assign({}, m, { convId: conv.id, mine: false, transport: rxTransport, status: "delivered" });
       conv.messages.push(storedMsg);
+      recordRelationalMessage(conv, storedMsg);
 
       const redeVisible = typeof document !== "undefined" && !document.hidden &&
-        global.azimuteCurrentViewId === "rede" && ui.subView === "conversas" && ui.activeConvId === conv.id;
+        global.azimuteCurrentViewId === "rede" && ui.convScreen === "chat" && ui.activeConvId === conv.id;
 
       broadcastRedeWirePacket({ kind: "rede_pkt", subKind: "rede_ack", msgId: storedMsg.id, targetUid: storedMsg.uid });
 
@@ -1354,19 +1611,40 @@
     const roomAvatarInner = (roomAvatarUrl && /^data:image\/|^https?:\/\//i.test(roomAvatarUrl))
       ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
       : renderRoleGeometrySvg("VIATURA", "#C5A869", 14);
+    const activeTipo = activeConv.tipo || mapConvKindToTipo(activeConv.kind, activeConv.id);
+    const tipoBadgeLabel = activeTipo === "individual" ? "PRIVADO" : (activeTipo === "comunicado" ? "COMUNICADO" : "GRUPO");
+    const convParts = getParticipantesByConversa(activeConv.id);
+    const convAnexos = getAnexosByConversa(activeConv.id);
+    const convInfoDrawerHtml = ui.convInfoOpen
+      ? ('<div style="background:#0D0D0D;border:1px solid #2A2A2A;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">' +
+          '<div style="font:900 9.5px monospace;color:#C5A869;">PARTICIPANTES (' + convParts.length + ')</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
+            (convParts.length ? convParts.map(function (p) {
+              return '<span style="padding:2px 7px;border-radius:99px;background:#161616;border:1px solid #333;font:700 9.5px monospace;color:#E5DEC9;">' + escHtml(p.usuario.nome) + '</span>';
+            }).join("") : '<span style="font-size:10px;color:#8E8E93;">Apenas você</span>') +
+          '</div>' +
+          '<div style="font:900 9.5px monospace;color:#C5A869;margin-top:2px;">ARQUIVOS E ANEXOS (' + convAnexos.length + ')</div>' +
+          (convAnexos.length ? ('<div style="display:flex;gap:5px;overflow-x:auto;">' + convAnexos.slice(-8).map(function (a) {
+            if (a.formato === "image/jpeg") return '<img src="' + escHtml(a.arquivo) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #C5A869;flex-shrink:0;" />';
+            return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 9px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
+          }).join("") + '</div>') : '<span style="font-size:10px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
+        '</div>')
+      : '';
     const roomHeaderHtml =
       '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-          '<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">' +
+          '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
+            '<button type="button" id="azRedeBackToInboxBtn" aria-label="Voltar para Caixa de Entrada" title="Voltar para Mensagens" style="width:30px;height:30px;border-radius:8px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:900 15px/1 sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">←</button>' +
             '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
-            '<button type="button" id="azRedeRoomRenameBtn" title="Renomear sala" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:6px;min-width:0;cursor:pointer;color:#F5F5F5;">' +
-              '<span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span>' +
-              '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+            '<button type="button" id="azRedeRoomRenameBtn" title="Renomear conversa" style="background:none;border:none;padding:0;display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;cursor:pointer;color:#F5F5F5;">' +
+              '<span style="display:inline-flex;align-items:center;gap:5px;max-width:100%;"><span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>' +
+              '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + ' • ' + convParts.length + ' part.</span>' +
             '</button>' +
           '</div>' +
+          '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
-        '<div id="azRedeConvTabsStrip" style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;">' + convChipsHtml + '</div>' +
+        convInfoDrawerHtml +
         '<div id="azRedeRoomPhotoMenu" style="display:none;gap:6px;align-items:center;padding:4px 0;">' +
           '<button type="button" id="azRedeViewRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;">Ver foto da sala</button>' +
           '<button type="button" id="azRedeEditRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;background:#C5A869;color:#0D0D0D;">Alterar foto da sala</button>' +
@@ -1642,7 +1920,63 @@
           inviteCardHtml
         ) : inviteCardHtml) +
       '</div>';
-    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + lobbyBarHtml + renderConversasSubView(inpCss, btnCss) + '</div>';
+    if (ui.convScreen === "chat") {
+      return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + renderConversasSubView(inpCss, btnCss) + '</div>';
+    }
+    const fltChip = function (id, lbl) {
+      const on = ui.inboxFilter === id;
+      return '<button type="button" data-rm-inbox-flt="' + id + '" style="flex-shrink:0;padding:4px 9px;border-radius:99px;border:1px solid ' + (on ? '#C5A869' : '#2A2A2A') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#D1D5DB') + ';font:800 9.5px monospace;cursor:pointer;">' + lbl + '</button>';
+    };
+    const inboxList = getCaixaDeEntrada(ui.inboxFilter, ui.inboxSearch);
+    const inboxRowsHtml = inboxList.length ? inboxList.map(function (c) {
+      const tipo = c.tipo || mapConvKindToTipo(c.kind, c.id);
+      const badge = tipo === "individual" ? "PRIVADO" : (tipo === "comunicado" ? "COMUNICADO" : "GRUPO");
+      const badgeCol = tipo === "individual" ? "#38BDF8" : (tipo === "comunicado" ? "#F59E0B" : "#4ADE80");
+      const msgs = Array.isArray(c.messages) ? c.messages : [];
+      const last = msgs.length ? msgs[msgs.length - 1] : null;
+      const preview = last
+        ? ((last.qra ? (last.qra + ": ") : "") + (last.imageData ? "[Foto]" : (last.isPttClip ? "[Audio PTT]" : (last.pinAttachment ? "[Mapa]" : (last.text || "")))))
+        : "Sem mensagens ainda";
+      const timeStr = last && last.ts ? fmtHora(last.ts) : "";
+      const unreadBadge = (c.unread > 0)
+        ? '<span style="min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#C5A869;color:#0D0D0D;font:900 10px/18px monospace;text-align:center;">' + c.unread + '</span>'
+        : '';
+      return '<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:#161616;border:1px solid #242424;border-radius:10px;">' +
+        '<button type="button" data-rm-open-conv="' + escHtml(c.id) + '" style="flex:1;min-width:0;background:none;border:none;padding:0;text-align:left;display:flex;align-items:center;gap:9px;cursor:pointer;color:#F5F5F5;">' +
+          '<div style="width:38px;height:38px;border-radius:50%;background:#0D0D0D;border:1.5px solid ' + badgeCol + ';display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:' + badgeCol + ';font:900 11px monospace;">' + escHtml((c.title || "C").slice(0, 2).toUpperCase()) + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+              '<span style="font:800 12.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.title || "Conversa") + '</span>' +
+              '<span style="font:700 9.5px monospace;color:#8E8E93;flex-shrink:0;">' + escHtml(timeStr) + '</span>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">' +
+              '<span style="font:600 11px system-ui,sans-serif;color:#9CA3AF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><span style="color:' + badgeCol + ';font:800 8.5px monospace;">[' + badge + ']</span> ' + escHtml(preview) + '</span>' +
+              unreadBadge +
+            '</div>' +
+          '</div>' +
+        '</button>' +
+        '<button type="button" data-rm-arch="' + escHtml(c.id) + '" title="' + (c.archived ? 'Desarquivar' : 'Arquivar') + '" style="padding:5px 7px;border-radius:7px;border:1px solid #2A2A2A;background:#0D0D0D;color:#8E8E93;font:800 9px monospace;cursor:pointer;flex-shrink:0;">' + (c.archived ? 'REST.' : 'ARQ.') + '</button>' +
+      '</div>';
+    }).join("") : '<div style="margin:auto;padding:18px;text-align:center;color:#8E8E93;font-size:11.5px;">Nenhuma conversa encontrada neste filtro.</div>';
+
+    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' +
+      lobbyBarHtml +
+      '<div style="flex-shrink:0;padding:8px 10px 4px;display:flex;gap:6px;background:#0D0D0D;">' +
+        '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Pesquisar conversas ou mensagens..." style="' + inpCss + 'flex:1;min-width:0;font-size:11.5px;" />' +
+        '<button type="button" id="azRedeNewGroupBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;padding:6px 10px;">+ Grupo</button>' +
+      '</div>' +
+      '<div style="flex-shrink:0;display:flex;gap:5px;overflow-x:auto;padding:4px 10px 6px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' +
+        fltChip("todas", "Todas") +
+        fltChip("individual", "Individuais") +
+        fltChip("grupo", "Grupos") +
+        fltChip("comunicado", "Comunicados") +
+        fltChip("nao_lidas", "N\u00E3o lidas") +
+        fltChip("arquivadas", "Arquivadas") +
+      '</div>' +
+      '<div style="flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:#0D0D0D;">' +
+        inboxRowsHtml +
+      '</div>' +
+    '</div>';
   }
   function renderSalaSubView(inpCss, btnCss) { return renderGrupoSubView(inpCss, btnCss); }
 
@@ -1807,7 +2141,7 @@
     };
     const subTabsBarHtml =
       '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid #222222;padding:0 2px;">' +
-        subTabBtn("grupo", "Grupo", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
+        subTabBtn("grupo", "Mensagens", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
         subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
         subTabBtn("add", "Add", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>') +
         subTabBtn("ajustes", "Ajustes", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
@@ -2757,6 +3091,76 @@
     }
     host.querySelectorAll("[data-rm-approve]").forEach(function (b) { b.onclick = function () { decideJoinApproval(b.getAttribute("data-rm-approve"), true); }; });
     host.querySelectorAll("[data-rm-reject]").forEach(function (b) { b.onclick = function () { decideJoinApproval(b.getAttribute("data-rm-reject"), false); }; });
+    const backInboxBtn = byId("azRedeBackToInboxBtn");
+    if (backInboxBtn) {
+      backInboxBtn.onclick = function () {
+        ui.convScreen = "inbox";
+        ui.convInfoOpen = false;
+        ui.plusMenuOpen = false;
+        renderView();
+      };
+    }
+    const convInfoToggleBtn = byId("azRedeConvInfoToggleBtn");
+    if (convInfoToggleBtn) {
+      convInfoToggleBtn.onclick = function () {
+        ui.convInfoOpen = !ui.convInfoOpen;
+        renderView();
+      };
+    }
+    const inboxSearchInp = byId("azRedeInboxSearchInp");
+    if (inboxSearchInp) {
+      inboxSearchInp.oninput = function () {
+        ui.inboxSearch = inboxSearchInp.value || "";
+        const curPos = inboxSearchInp.selectionStart;
+        renderView();
+        const reInp = byId("azRedeInboxSearchInp");
+        if (reInp) {
+          reInp.focus();
+          try { if (typeof curPos === "number") reInp.setSelectionRange(curPos, curPos); } catch (_) {}
+        }
+      };
+    }
+    host.querySelectorAll("[data-rm-inbox-flt]").forEach(function (b) {
+      b.onclick = function () {
+        ui.inboxFilter = b.getAttribute("data-rm-inbox-flt") || "todas";
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-open-conv]").forEach(function (b) {
+      b.onclick = function () {
+        const cid = b.getAttribute("data-rm-open-conv");
+        if (!cid || !state.conversations[cid]) return;
+        ui.activeConvId = cid;
+        ui.convScreen = "chat";
+        ui.convInfoOpen = false;
+        markConversationMessagesRead(cid);
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-arch]").forEach(function (b) {
+      b.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        const cid = b.getAttribute("data-rm-arch");
+        if (!cid) return;
+        const archivedNow = toggleArquivarConversa(cid);
+        const Az = getAz();
+        if (Az && Az.showToast) Az.showToast(archivedNow ? "Conversa arquivada." : "Conversa restaurada.", 1800);
+        renderView();
+      };
+    });
+    const newGroupBtn = byId("azRedeNewGroupBtn");
+    if (newGroupBtn) {
+      newGroupBtn.onclick = function () {
+        const nm = (typeof global.prompt === "function" ? global.prompt("Nome do novo grupo (ex: Pelotão / Flamma 2):", "") : "") || "";
+        const clean = nm.trim().slice(0, 32);
+        if (!clean) return;
+        const conv = ensureConversaEntity({ id: "grp_" + Date.now().toString(36), tipo: "grupo", nome: clean });
+        persistState();
+        ui.activeConvId = conv.id;
+        ui.convScreen = "chat";
+        renderView();
+      };
+    }
     host.querySelectorAll("[data-rm-kick]").forEach(function (b) { b.onclick = function () { const p = String(b.getAttribute("data-rm-kick") || "").split("|"); removeGarrisonMember(p[0], p[1]); ui.memberCardTarget = null; renderView(); }; });
     host.querySelectorAll("[data-rm-unfriend]").forEach(function (b) {
       b.onclick = function () {
@@ -2885,7 +3289,8 @@
     const dm = ensureDirectConversation(peerUid, peerQra);
     ui.activeConvId = dm.id;
     if (refMsg) ui.replyDraft = refMsg;
-    ui.subView = "conversas";
+    ui.subView = "grupo";
+    ui.convScreen = "chat";
     if (typeof global.showView === "function") global.showView("rede");
     else renderView();
     return dm;
