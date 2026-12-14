@@ -131,31 +131,7 @@
         let azimuteRpasPeriodicIntervalId = null;
 
         function playRpasWeatherAlertBeep() {
-            if (azimuteRpasAudioMuted) return;
-            try {
-                const ctx = getAzimuteAudioContext();
-                if (!ctx) return;
-                const now = ctx.currentTime;
-                const pattern = [
-                    { freq: 1040, start: 0.0, dur: 0.11 },
-                    { freq: 1480, start: 0.14, dur: 0.11 },
-                    { freq: 1040, start: 0.32, dur: 0.11 },
-                    { freq: 1480, start: 0.46, dur: 0.16 }
-                ];
-                pattern.forEach(p => {
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(p.freq, now + p.start);
-                    gain.gain.setValueAtTime(0.001, now + p.start);
-                    gain.gain.exponentialRampToValueAtTime(0.42, now + p.start + 0.015);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + p.start + p.dur);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(now + p.start);
-                    osc.stop(now + p.start + p.dur + 0.01);
-                });
-            } catch (e) {}
+            return false;
         }
 
         const AZIMUTE_RPAS_FLEET_CATALOG = [
@@ -1511,12 +1487,11 @@
   }
 
   function playDroneReturnBeep() {
-    playDjiArpeggio([2489, 2960, 3520]);
+    return false;
   }
 
   function playDroneTargetFoundBeep() {
-    if (tac.stealthSilent || !droneCfg.soundOn) return;
-    playDjiArpeggio([1760, 2217, 2637]);
+    return false;
   }
 
   let _azDroneHumNodes = null;
@@ -2572,27 +2547,7 @@
 
   // ==================== BIPE DE SOBREVOÔ ALIADO + TIPOS DE DRONE + RECONHECIMENTO + ANÁLISE ====================
   function playDroneAllyBeep() {
-    if (!droneCfg.soundOn) return;
-    const ctx = getDroneAudioCtx();
-    if (!ctx) return;
-    try {
-      const now = ctx.currentTime + 0.01;
-      [2350, 2800].forEach(function (freq, idx) {
-        const start = now + idx * 0.075;
-        const end = start + 0.045;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.linearRampToValueAtTime(0.095, start + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.0001, end);
-        gain.connect(ctx.destination);
-        const osc = ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, start);
-        osc.connect(gain);
-        osc.start(start);
-        osc.stop(end + 0.01);
-      });
-    } catch (_) {}
+    return false;
   }
 
   let _allyFlyoverTimer = 0;

@@ -319,76 +319,11 @@
   }
 
   function keepAudioBusAlive(enable) {
-    let radioAudioOn = false;
-    try { if (typeof localStorage !== "undefined") radioAudioOn = localStorage.getItem("az_radio_audio") === "true"; } catch (_) {}
-    if (enable && !radioAudioOn) enable = false;
-    keepAudioBusDesired = Boolean(enable);
-    const AC = global.AudioContext || global.webkitAudioContext;
-    if (!AC) return false;
-    try {
-      if (!enable) {
-        if (keepAliveOsc) { try { keepAliveOsc.stop(); keepAliveOsc.disconnect(); } catch (_) {} keepAliveOsc = null; }
-        if (keepAliveGain) { try { keepAliveGain.disconnect(); } catch (_) {} keepAliveGain = null; }
-        return true;
-      }
-      if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
-        sharedAudioCtx = new AC();
-      }
-      if (sharedAudioCtx.state === "suspended") {
-        sharedAudioCtx.resume().catch(function () {});
-      }
-      if (!keepAliveOsc && typeof sharedAudioCtx.createOscillator === "function") {
-        keepAliveOsc = sharedAudioCtx.createOscillator();
-        keepAliveGain = sharedAudioCtx.createGain();
-        keepAliveOsc.type = "sine";
-        keepAliveOsc.frequency.setValueAtTime(24, sharedAudioCtx.currentTime || 0);
-        keepAliveGain.gain.setValueAtTime(0.00001, sharedAudioCtx.currentTime || 0);
-        keepAliveOsc.connect(keepAliveGain);
-        keepAliveGain.connect(sharedAudioCtx.destination);
-        keepAliveOsc.start();
-      }
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   function playGroupChimeWithHeadphoneGuard(urgentDoublePulse) {
-    try { if (typeof localStorage !== "undefined" && localStorage.getItem("az_radio_beep") === null) localStorage.setItem("az_radio_beep", "false"); } catch (_) {}
-    const now = Date.now();
-    if (!urgentDoublePulse && (now - lastChimeAt < 1200)) return false;
-    lastChimeAt = now;
-    try {
-      const AC = global.AudioContext || global.webkitAudioContext;
-      if (!AC) return false;
-      const useShared = Boolean(sharedAudioCtx && sharedAudioCtx.state !== "closed");
-      const ctx = useShared ? sharedAudioCtx : new AC();
-      if (ctx.state === "suspended") ctx.resume().catch(function () {});
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = urgentDoublePulse ? "triangle" : "sine";
-      const t0 = ctx.currentTime || 0;
-      osc.frequency.setValueAtTime(urgentDoublePulse ? 960 : 880, t0);
-      osc.frequency.exponentialRampToValueAtTime(urgentDoublePulse ? 1320 : 1180, t0 + 0.09);
-      if (urgentDoublePulse) {
-        osc.frequency.setValueAtTime(960, t0 + 0.14);
-        osc.frequency.exponentialRampToValueAtTime(1420, t0 + 0.24);
-      }
-      const dur = urgentDoublePulse ? 0.28 : 0.16;
-      gain.gain.setValueAtTime(urgentDoublePulse ? 0.14 : 0.08, t0);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + dur + 0.01);
-      if (!useShared) {
-        const closeTimer = setTimeout(function () { try { ctx.close(); } catch (_) {} }, 380);
-        if (closeTimer && typeof closeTimer.unref === "function") closeTimer.unref();
-      }
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   function openGroupChatTarget() {

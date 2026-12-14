@@ -1561,19 +1561,14 @@ carregarUnidades1RPM();
   const P2_SILENT_WAV_URL = buildP2SilentWavUrl();
 
   try {
-    if (typeof localStorage !== "undefined" && localStorage.getItem("az_radio_beep") === null) {
+    if (typeof localStorage !== "undefined") {
       localStorage.setItem("az_radio_beep", "false");
+      localStorage.setItem("az_radio_audio_enabled", "false");
     }
   } catch (_) {}
 
   function playP2RogerCue(isTxStart) {
-    if (window._azSilentRedePtt) return;
-    try {
-      if (typeof localStorage === "undefined" || localStorage.getItem("az_radio_beep") !== "true") return;
-      if (window.AzTac && typeof window.AzTac.playTone === "function") {
-        window.AzTac.playTone(isTxStart ? 780 : 620, isTxStart ? 1160 : 420, 0.11, 0.16);
-      }
-    } catch (_) {}
+    return false;
   }
 
   function armP2HeadsetSession() {

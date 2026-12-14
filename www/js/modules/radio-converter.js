@@ -510,27 +510,7 @@
     }
 
     function playAfskBurstToAudioOutput(frameBytes) {
-      try {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return false;
-        const ctx = new AC();
-        if (ctx.state === "suspended") ctx.resume().catch(function () {});
-        const sr = ctx.sampleRate || 16000;
-        const pcm = modulateAfsk(frameBytes, sr);
-        const buf = ctx.createBuffer(1, pcm.length, sr);
-        buf.getChannelData(0).set(pcm);
-        const src = ctx.createBufferSource();
-        const gain = ctx.createGain();
-        gain.gain.value = 0.82;
-        src.buffer = buf;
-        src.connect(gain);
-        gain.connect(ctx.destination);
-        src.start();
-        setTimeout(function () { try { ctx.close(); } catch (_) {} }, Math.ceil((pcm.length / sr) * 1000) + 160);
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return false;
     }
 
     function drainTxQueue() {

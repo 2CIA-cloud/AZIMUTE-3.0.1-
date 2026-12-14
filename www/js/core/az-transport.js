@@ -52,18 +52,14 @@
 
   try {
     const _stBeep = getStorage();
-    if (_stBeep && _stBeep.getItem("az_radio_beep") === null) {
+    if (_stBeep) {
       _stBeep.setItem("az_radio_beep", "false");
+      _stBeep.setItem("az_radio_audio_enabled", "false");
     }
   } catch (_) {}
 
   function isRadioBeepEnabled() {
-    try {
-      const st = getStorage();
-      return Boolean(st && st.getItem("az_radio_beep") === "true");
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   function emitRuntimeEvent(name, detail) {

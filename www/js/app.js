@@ -2477,7 +2477,7 @@
             }
 
             // 6. Caixa de Pesquisa Global + Posição Dinâmica nos Blocos da Tela Inicial
-            const searchBox = document.getElementById('homeSearchBoxContainer');
+            const searchBox = null;
             const searchSlot = document.getElementById('homeSearchBlockSlot');
             if (searchBox) {
                 if (isHome && s.showSearchBox) {
@@ -3723,7 +3723,7 @@
             // Exibe o cabeçalho superior e a barra GPS/QTH/Pesquisa SOMENTE na Tela Início ('home'), respeitando as preferências de Ajustes
             const mainTopHdr = document.getElementById('mainTopHeader');
             const topStatusBar = document.getElementById('operationalStatusBar');
-            const searchContainer = document.getElementById('homeSearchBoxContainer');
+            const searchContainer = null;
             document.body.classList.toggle('has-home-header', viewId === 'home');
             if (!document.body.classList.contains('pwa-standalone') && ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true)) {
                 document.body.classList.add('pwa-standalone');
@@ -5632,6 +5632,69 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     if (typeof dlg.close === "function") dlg.close();
     else dlg.removeAttribute("open");
   };
+
+  try {
+    if (typeof AZIMUTE_QUICK_ACCESS_CATALOG !== "undefined" && Array.isArray(AZIMUTE_QUICK_ACCESS_CATALOG)) {
+      AZIMUTE_QUICK_ACCESS_CATALOG.forEach(function (item) {
+        if (item.id === "rede_mensagens" || item.id === "foto_numeros") item.defaultEnabled = false;
+        if (item.id === "bnmp") item.defaultEnabled = true;
+      });
+      const rawQa = localStorage.getItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY);
+      if (rawQa) {
+        const parsedQa = JSON.parse(rawQa);
+        if (Array.isArray(parsedQa) && parsedQa.some(function (x) { return x && x.id === "rede_mensagens" && x.enabled; })) {
+          parsedQa.forEach(function (x) {
+            if (x && (x.id === "rede_mensagens" || x.id === "foto_numeros")) x.enabled = false;
+            if (x && x.id === "bnmp") x.enabled = true;
+          });
+          localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(parsedQa));
+        }
+      }
+      if (typeof renderQuickAccessGrid === "function") renderQuickAccessGrid();
+    }
+  } catch (_) {}
+
+  let _azRoomWakeLock = null;
+  async function syncRoomScreenWakeLock() {
+    const tac = window.azTacState || (window.AzTac && window.AzTac.tac) || null;
+    const active = Boolean(tac && tac.roomCode);
+    if (!active) {
+      if (_azRoomWakeLock) { try { await _azRoomWakeLock.release(); } catch (_) {} _azRoomWakeLock = null; }
+      return;
+    }
+    if (!document.hidden && navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
+      try {
+        if (!_azRoomWakeLock || _azRoomWakeLock.released) {
+          _azRoomWakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (_) {}
+    }
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    const Az = window.AzTac || null;
+    const tac = window.azTacState || (Az && Az.tac) || null;
+    if (document.hidden === true) {
+      if (Az && tac && tac.roomCode && tac.myPos && Number.isFinite(tac.myPos.lat) && Number.isFinite(tac.myPos.lng)) {
+        if (typeof Az.broadcastPacket === "function") {
+          try {
+            Az.broadcastPacket({
+              kind: "pos",
+              lat: tac.myPos.lat,
+              lng: tac.myPos.lng,
+              colorId: tac.myColorId,
+              batteryPct: tac.myBatteryPct,
+              urgentQueue: true,
+              ts: Date.now()
+            });
+          } catch (_) {}
+        }
+      }
+    } else {
+      syncRoomScreenWakeLock();
+    }
+  });
+  setInterval(syncRoomScreenWakeLock, 15000);
 
   window.azPreloadMapEngine = function () {
     if (typeof maplibregl !== "undefined" || document.getElementById("az-maplibre-loader")) return true;

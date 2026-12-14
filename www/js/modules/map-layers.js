@@ -745,28 +745,7 @@
   document.addEventListener("pointerdown", function () { try { if (typeof localStorage !== "undefined" && localStorage.getItem("az_radio_audio") === "true") unlockAudioOutput(); } catch (_) {} }, { passive: true });
 
   function playTone(f1, f2, dur, vol, isManual) {
-    if (tac.audioMuted) return;
-    if (!isManual) {
-      let beepOn = false;
-      try { if (typeof localStorage !== "undefined") beepOn = localStorage.getItem("az_radio_beep") === "true"; } catch (_) {}
-      if (!beepOn) return;
-    }
-    try {
-      unlockAudioOutput();
-      const ctx = tac.audioCtx;
-      if (!ctx) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      gain.gain.value = vol || 0.2;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      const now = ctx.currentTime;
-      osc.frequency.setValueAtTime(f1, now);
-      if (f2) osc.frequency.setValueAtTime(f2, now + dur / 2);
-      osc.start(now);
-      osc.stop(now + dur);
-    } catch (_) {}
+    return false;
   }
 
   function syncRadioPriorityState() {
