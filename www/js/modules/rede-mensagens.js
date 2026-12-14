@@ -1049,19 +1049,20 @@
     const tac = getTac();
     const mates = (tac && tac.teammates) ? Object.values(tac.teammates).filter(function (m) { return m && m.uid && m.uid !== myProfile.uid && !state.removedUids.includes(m.uid); }) : [];
     const inv = ui.activeInvite;
+    const activeRoleId = ui._draftProfRole || resolveRoleMeta(myProfile.funcao).id;
     const rolesOpts = FUNCTION_ROLES.map(function (r) {
-      const sel = resolveRoleMeta(myProfile.funcao).id === r.id ? " selected" : "";
+      const sel = activeRoleId === r.id ? " selected" : "";
       return '<option value="' + r.id + '"' + sel + '>' + escHtml(r.label) + '</option>';
     }).join("");
     const fieldCss = inpCss + 'box-sizing:border-box;max-width:100%;min-width:0;flex:1 1 calc(50% - 3px);';
     const rawInd = String(myProfile.indicativo || "").trim();
     const parts = rawInd.split(/\s*-\s*/);
-    const codinomeVal = parts[0] || rawInd;
+    const codinomeVal = ui._draftProfQra !== undefined ? ui._draftProfQra : (parts[0] || rawInd);
     const pelVal = myProfile.pel || (typeof localStorage !== "undefined" ? (localStorage.getItem("az_prof_pel") || "") : "");
     const beepOn = typeof localStorage !== "undefined" && localStorage.getItem("az_radio_beep") === "true";
     const hasPhoto = Boolean(myProfile.emblemaDataUrl && /^data:image\/|^https?:\/\//i.test(myProfile.emblemaDataUrl));
 
-    return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
+    return '<div id="azRedeAjustesScrollWrap" style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:12px;box-sizing:border-box;max-width:100%;overflow-x:hidden;position:relative;">' +
         '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px;">' +
           '<button type="button" id="azRedeProfAvatarTrigger" title="Foto do perfil" style="width:68px;height:68px;border-radius:50%;border:2px solid #C5A869;background:#0D0D0D;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;">' +
@@ -1082,10 +1083,6 @@
           '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="PEL (ex: 1o PEL)" style="' + fieldCss + '" />' +
           '<button type="button" id="azRedeProfSaveBtn" style="' + btnCss + 'flex:1 1 calc(50% - 3px);background:#C5A869;color:#0D0D0D;">SALVAR PERFIL</button>' +
         '</div>' +
-        '<div style="display:flex;gap:6px;margin-bottom:8px;">' +
-          '<button type="button" id="azRedeClearNomadVoiceBtn" style="' + btnCss + 'flex:1;border-color:#EF4444;color:#FCA5A5;">Apagar voz Nomad</button>' +
-          '<button type="button" id="azDockTestTtsBtn" style="' + btnCss + 'flex:1;">Testar voz</button>' +
-        '</div>' +
         '<div style="padding-top:7px;border-top:1px solid #262626;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
           '<span style="font:800 9px monospace;color:#8E8E93;">COR DO MARCADOR:</span>' +
           '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
@@ -1097,43 +1094,6 @@
             '<input type="color" id="azRedeProfColorInp" value="' + escHtml(myProfile.markerColor || (tac && tac.myColor) || "#C5A869") + '" style="width:24px;height:22px;padding:0;border:1px solid #262626;background:#0D0D0D;border-radius:4px;cursor:pointer;" />' +
           '</div>' +
         '</div>' +
-      '</div>' +
-
-      '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:9px;box-sizing:border-box;max-width:100%;overflow-x:hidden;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">' +
-          '<span style="font:900 10.5px monospace;color:#C5A869;">ACESSO DA SALA</span>' +
-          '<button type="button" id="azRedeGenInvBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">GERAR CONVITE</button>' +
-        '</div>' +
-        (inv ? (
-          '<div style="display:flex;gap:8px;align-items:center;padding:7px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;margin-bottom:6px;">' +
-            '<div style="width:84px;height:84px;background:#C5A869;padding:3px;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' + (inv.qrSvg || '') + '</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<div style="font:900 11px monospace;color:#C5A869;">CODIGO: ' + escHtml(inv.tempCode) + '</div>' +
-              '<div style="font-size:10px;color:#D1D5DB;margin-top:2px;">Sala: ' + escHtml(inv.roomCode) + ' • Turno ' + inv.shiftHours + 'h</div>' +
-              '<button type="button" id="azRedeShareInvBtn" style="' + btnCss + 'margin-top:5px;width:100%;">COPIAR / COMPARTILHAR</button>' +
-            '</div>' +
-          '</div>'
-        ) : '') +
-        '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
-          '<input id="azRedeJoinCodeInp" type="text" placeholder="Codigo TRN-... ou QR" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;" />' +
-          '<button type="button" id="azRedeReqJoinBtn" style="' + btnCss + 'flex-shrink:0;">INGRESSAR</button>' +
-        '</div>' +
-        (state.pendingApprovals.length ? state.pendingApprovals.map(function (c) {
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;background:#0D0D0D;border:1px solid #C5A869;border-radius:6px;margin-bottom:4px;font-size:10.5px;">' +
-            '<span><strong>' + escHtml(c.qra) + '</strong> (' + escHtml(c.funcRole || 'INTEGRANTE') + ')</span>' +
-            '<div style="display:flex;gap:4px;">' +
-              '<button type="button" data-rm-approve="' + escHtml(c.uid) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">APROVAR</button>' +
-              '<button type="button" data-rm-reject="' + escHtml(c.uid) + '" style="' + btnCss + 'border-color:#EF4444;color:#EF4444;">RECUSAR</button>' +
-            '</div>' +
-          '</div>';
-        }).join("") : '<div style="font-size:10px;color:#8E8E93;">Sem pendencias na fila.</div>') +
-        (mates.length ? ('<div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">' +
-          mates.map(function (m) {
-            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 7px;background:#0D0D0D;border:1px solid #262626;border-radius:6px;font-size:10.5px;">' +
-              '<span style="display:inline-flex;align-items:center;gap:5px;">' + renderRoleGeometrySvg(m.funcRole || m.crewRole, "#4ADE80", 14) + '<strong>' + escHtml(m.qra || m.uid) + '</strong></span>' +
-              '<button type="button" data-rm-kick="' + escHtml(m.uid + '|' + (m.qra || '')) + '" style="' + btnCss + 'border-color:#EF4444;color:#EF4444;padding:3px 7px;">REMOVER</button>' +
-            '</div>';
-          }).join("") + '</div>') : '') +
       '</div>' +
 
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:9px;box-sizing:border-box;max-width:100%;overflow-x:hidden;">' +
@@ -1679,15 +1639,29 @@
         if (myProfile.emblemaDataUrl) openFullscreenPhoto(myProfile.emblemaDataUrl);
       };
     }
+    const profQraInp = byId("azRedeProfQra"), profRoleSel = byId("azRedeProfRole"), ajustesScroll = byId("azRedeAjustesScrollWrap");
+    if (profQraInp) {
+      profQraInp.onfocus = function () {
+        if (ajustesScroll) ajustesScroll.style.paddingBottom = "260px";
+        setTimeout(function () { try { profQraInp.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (_) {} }, 60);
+      };
+      profQraInp.oninput = function () { ui._draftProfQra = profQraInp.value; };
+      profQraInp.onblur = function () { if (ajustesScroll) ajustesScroll.style.paddingBottom = "10px"; };
+    }
+    if (profRoleSel) {
+      profRoleSel.onchange = function () { ui._draftProfRole = profRoleSel.value; };
+    }
     const saveProfBtn = byId("azRedeProfSaveBtn");
     if (saveProfBtn) {
       saveProfBtn.onclick = function () {
         const rawCod = String(byId("azRedeProfQra")?.value || "").trim().split(/\s*-\s*/)[0].trim() || "01";
-        const roleVal = byId("azRedeProfRole")?.value || myProfile.funcao || "MOT";
-        const roleLbl = resolveRoleMeta(roleVal).label;
+        const roleVal = byId("azRedeProfRole")?.value || ui._draftProfRole || myProfile.funcao || "MOT";
+        const roleLbl = resolveRoleMeta(roleVal).label.replace(/^\d+\s+/, "");
         const formattedInd = rawCod + " - " + roleLbl;
         const pelVal = String(byId("azRedeProfPel")?.value || "").trim();
         myProfile.pel = pelVal;
+        ui._draftProfQra = undefined;
+        ui._draftProfRole = undefined;
         try { if (typeof localStorage !== "undefined") localStorage.setItem("az_prof_pel", pelVal); } catch (_) {}
         saveUnifiedOperatorProfile({ indicativo: formattedInd, funcao: roleVal });
         const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast("Perfil salvo: " + formattedInd);
