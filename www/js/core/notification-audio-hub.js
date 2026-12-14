@@ -354,6 +354,7 @@
   }
 
   function playGroupChimeWithHeadphoneGuard(urgentDoublePulse) {
+    try { if (typeof localStorage !== "undefined" && localStorage.getItem("az_radio_beep") === null) localStorage.setItem("az_radio_beep", "false"); } catch (_) {}
     const now = Date.now();
     if (!urgentDoublePulse && (now - lastChimeAt < 1200)) return false;
     lastChimeAt = now;

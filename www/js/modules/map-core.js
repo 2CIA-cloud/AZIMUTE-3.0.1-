@@ -1535,8 +1535,15 @@ function initAzimuteGeo() {
           targetMap.setPaintProperty(layer.id, "fill-outline-color", "#475569");
           targetMap.setPaintProperty(layer.id, "fill-opacity", 0.68);
         } catch (e) {}
+      } else if (!isSat && layer.type === "line") {
+        if (srcLayer.includes("transportation") || id.includes("road") || id.includes("street") || id.includes("highway")) {
+          try {
+            if (id.includes("casing")) targetMap.setPaintProperty(layer.id, "line-color", "#64748B");
+            else if (id.includes("motorway") || id.includes("trunk") || id.includes("primary")) targetMap.setPaintProperty(layer.id, "line-color", "#F59E0B");
+            else targetMap.setPaintProperty(layer.id, "line-color", "#FFFFFF");
+          } catch (e) {}
+        }
       }
-
 
       if (layer.type === "raster" && id !== "az-sat-layer" && isSat) {
         try { targetMap.setLayoutProperty(layer.id, "visibility", "none"); } catch (e) {}
@@ -1661,7 +1668,7 @@ function initAzimuteGeo() {
       }
       try {
         if (outlineId && targetMap.getLayer(outlineId)) targetMap.moveLayer(outlineId);
-        if (targetMap.getLayer(lineId)) { targetMap.setPaintProperty(lineId, "line-color", getActiveOperatorColorHex()); targetMap.moveLayer(lineId); }
+        if (targetMap.getLayer(lineId)) { try { targetMap.setPaintProperty(lineId, "line-color", getActiveOperatorColorHex()); } catch (_) {} targetMap.moveLayer(lineId); }
       } catch (_) {}
       return true;
     } catch (e) {
@@ -3806,8 +3813,8 @@ function initAzimuteGeo() {
             const f = e.features[0];
             const [lng, lat] = f.geometry.coordinates;
             const pr = f.properties || {};
-            const svBtnHtml = '<div style="margin-top:6px;"><button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + Number(lat) + ',' + Number(lng) + ')" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button></div>';
             clearActiveCoordPopup();
+            const svBtnHtml = '<div style="margin-top:6px;"><button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + Number(lat) + ',' + Number(lng) + ')" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button></div>';
             _azActiveCoordPopup = new maplibregl.Popup({ offset: 14 })
               .setLngLat([lng, lat])
               .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null) + svBtnHtml)
