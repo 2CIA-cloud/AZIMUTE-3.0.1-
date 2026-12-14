@@ -526,6 +526,35 @@ function initAzimuteGeo() {
       map.zoomOut({ duration: 250 });
     });
   }
+  const pitchUpBtn = document.getElementById("azGeoPitchUpBtn");
+  const pitchDownBtn = document.getElementById("azGeoPitchDownBtn");
+  function applyPitchStep(deltaDeg) {
+    userTouchPauseUntil = Date.now() + 1200;
+    const cur = typeof map.getPitch === "function" ? map.getPitch() : 0;
+    const nextPitch = Math.max(0, Math.min(60, Math.round(cur + deltaDeg)));
+    const satOn = Boolean(getTacState().satMode);
+    if (nextPitch >= 20) {
+      try { ensure3dBuildingsLayer(map, satOn); } catch (_) {}
+      try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "visible"); } catch (_) {}
+      syncAdaptive3dLayer(map, satOn);
+    } else {
+      try { if (map.getLayer("az-3d-buildings")) map.setLayoutProperty("az-3d-buildings", "visibility", "none"); } catch (_) {}
+    }
+    map.easeTo({ pitch: nextPitch, duration: 260, essential: true });
+    syncTiltBadgeUi();
+  }
+  if (pitchUpBtn) {
+    pitchUpBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyPitchStep(15);
+    });
+  }
+  if (pitchDownBtn) {
+    pitchDownBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      applyPitchStep(-15);
+    });
+  }
 
   let radarMap = null;
   let radarGpsMarker = null;
@@ -628,6 +657,7 @@ function initAzimuteGeo() {
       : 1;
     const nextNum = "#" + String(Math.max(1, allCount)).padStart(2, "0");
     const destEl = document.createElement("div");
+    destEl.removeAttribute("title");
     destEl.style.cssText = "position:relative;z-index:22;display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;";
     destEl.innerHTML =
       '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font:900 10px monospace;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' + nextNum + ' \u2022 DESTINO</div>' +
@@ -1951,15 +1981,17 @@ function initAzimuteGeo() {
         : []
     };
 
-    if (ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 9)) {
-      map.getSource("az-route-src").setData(geojson);
+    if (ensureRouteLayers(map, "az-route-src", "az-route-outline", "az-route-line", 5)) {
+      const rSrc = map.getSource("az-route-src");
+      if (rSrc && typeof rSrc.setData === "function") rSrc.setData(geojson);
     } else {
       map.once("idle", updateRouteSources);
     }
 
     if (radarMap) {
-      if (ensureRouteLayers(radarMap, "az-radar-route-src", null, "az-radar-route-line", 6)) {
-        radarMap.getSource("az-radar-route-src").setData(geojson);
+      if (ensureRouteLayers(radarMap, "az-radar-route-src", null, "az-radar-route-line", 5)) {
+        const rrSrc = radarMap.getSource("az-radar-route-src");
+        if (rrSrc && typeof rrSrc.setData === "function") rrSrc.setData(geojson);
       } else {
         radarMap.once("idle", updateRouteSources);
       }
@@ -2902,7 +2934,11 @@ function initAzimuteGeo() {
         try { const s = m.getSource(sid); if (s && typeof s.setData === "function") s.setData(emptyGeo); } catch (_) {}
       });
     });
-    if (routeBox) routeBox.classList.add("is-open");
+    if (routeBox) {
+      routeBox.classList.remove("is-open");
+      routeBox.style.display = "none";
+      routeBox.innerHTML = "";
+    }
     if (startNavBtn) {
       startNavBtn.disabled = true;
       startNavBtn.style.display = "none";
@@ -3620,7 +3656,11 @@ function initAzimuteGeo() {
         b.classList.add("subtle");
       });
     }
-    if (routeBox) routeBox.classList.add("is-open");
+    if (routeBox) {
+      routeBox.classList.remove("is-open");
+      routeBox.style.display = "none";
+      routeBox.innerHTML = "";
+    }
     if (routeNowBtn) routeNowBtn.disabled = true;
     if (startNavBtn) {
       startNavBtn.disabled = true;
@@ -3688,9 +3728,44 @@ function initAzimuteGeo() {
     return window.azimuteGeoRouteTo(destLat, destLng, destName, Boolean(autoStartNav));
   };
 
+  window.azimuteBuildRouteBriefing = function (destLat, destLng, destName, kmVal, minVal) {
+    if (!routeBox) return;
+    const azDeg = lastPos ? Math.round(calcBearingDeg(lastPos[0], lastPos[1], destLat, destLng)) : 0;
+    const esc = function (s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    };
+    const distTxt = kmVal ? (String(kmVal) + " km") : "--";
+    const etaTxt = minVal ? (String(minVal) + " min") : "--";
+    routeBox.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="font:900 10px monospace;color:#C5A869;letter-spacing:.5px;">DESTINO</div>' +
+          '<div style="font:800 12.5px system-ui,sans-serif;color:#F2EFE9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(destName || "Destino") + '</div>' +
+        '</div>' +
+        '<button type="button" id="azGeoBoxClearRouteBtn" style="padding:6px 10px;border-radius:7px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:900 10px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">ENCERRAR ROTA</button>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#161616;border:1px solid #262626;border-radius:8px;padding:6px 8px;">' +
+        '<div><div style="font:700 9px monospace;color:#C5A869;">DISTANCIA</div><div style="font:900 11.5px monospace;color:#F2EFE9;">' + esc(distTxt) + '</div></div>' +
+        '<div><div style="font:700 9px monospace;color:#C5A869;">TEMPO EST.</div><div style="font:900 11.5px monospace;color:#F2EFE9;">' + esc(etaTxt) + '</div></div>' +
+        '<div><div style="font:700 9px monospace;color:#C5A869;">AZIMUTE</div><div style="font:900 11.5px monospace;color:#F2EFE9;">' + String(azDeg).padStart(3, "0") + '\u00B0</div></div>' +
+      '</div>';
+    routeBox.style.display = "block";
+    routeBox.classList.add("is-open");
+    const clrBoxBtn = document.getElementById("azGeoBoxClearRouteBtn");
+    if (clrBoxBtn) {
+      clrBoxBtn.onclick = function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (typeof window.azimuteClearDestinationAndRoute === "function") {
+          window.azimuteClearDestinationAndRoute();
+        }
+      };
+    }
+  };
+
   window.azimuteGeoRouteTo = async function (destLat, destLng, destName, autoStartNav) {
     if (!currentTravelMode) {
-      // Sem modo escolhido: nunca calcula nem exibe INICIAR ROTA. Abre o seletor CARRO / A PE.
       window.azimuteRequestRoute(destLat, destLng, destName, { autoStart: Boolean(autoStartNav), follow: routeFollowResolver });
       return;
     }
@@ -3703,51 +3778,51 @@ function initAzimuteGeo() {
     }
 
     activeRouteDest = { lat: destLat, lng: destLng, name: destName };
-    if (routeBox) routeBox.classList.add("is-open");
+    const [origLat, origLng] = lastPos;
+    const isWalking = currentTravelMode === "pe";
+
+    // Traçado direto imediato para renderização instantânea no MapLibre
+    activeRouteCoords = [[origLat, origLng], [destLat, destLng]];
+    activeRouteSteps = [];
+    updateRouteSources();
+    drawOrbeVectorAndRing();
+
+    const directKmNum = calcDistanceKm(origLat, origLng, destLat, destLng);
+    const directKm = directKmNum.toFixed(1);
+    const avgKmh = isWalking ? 4.8 : (currentTravelMode === "moto" ? 42 : 34);
+    const directMin = Math.max(1, Math.round((directKmNum / avgKmh) * 60));
+    window.azimuteBuildRouteBriefing(destLat, destLng, destName, directKm, directMin);
+
     if (startNavBtn) {
       startNavBtn.disabled = true;
       startNavBtn.style.display = "none";
     }
     statusEl.textContent = "Calculando rota (" + currentTravelMode + ")...";
 
-    const [origLat, origLng] = lastPos;
-    const isWalking = currentTravelMode === "pe";
     const route = await fetchOsrmRoute(origLat, origLng, destLat, destLng, isWalking);
 
-    if (!route || !route.geometry || !Array.isArray(route.geometry.coordinates)) {
-      activeRouteDest = null;
-      activeRouteCoords = [];
-      activeRouteSteps = [];
+    if (route && route.geometry && Array.isArray(route.geometry.coordinates) && route.geometry.coordinates.length >= 2) {
+      activeRouteCoords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      activeRouteSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
       updateRouteSources();
-      if (startNavBtn) {
-        startNavBtn.disabled = true;
-        startNavBtn.style.display = "none";
+      drawOrbeVectorAndRing();
+
+      if (destMarker && destMarker.getPopup()?.isOpen()) {
+        destMarker.togglePopup();
       }
-      statusEl.textContent = "Nao foi possivel calcular a rota (verifique conexao)";
-      return;
-    }
 
-    activeRouteCoords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-    activeRouteSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
-    updateRouteSources();
-    drawOrbeVectorAndRing();
-
-    if (destMarker && destMarker.getPopup()?.isOpen()) {
-      destMarker.togglePopup();
-    }
-
-    const km = (route.distance / 1000).toFixed(1);
-    let durationSec = route.duration;
-    if (currentTravelMode === "moto") {
-      durationSec = durationSec * 0.75;
-    }
-
-    const min = Math.max(1, Math.round(durationSec / 60));
-    const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
-
-    targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${min} min]</strong>`;
-    if (typeof window.azimuteBuildRouteBriefing === "function") {
+      const km = (route.distance / 1000).toFixed(1);
+      let durationSec = route.duration;
+      if (currentTravelMode === "moto") {
+        durationSec = durationSec * 0.75;
+      }
+      const min = Math.max(1, Math.round(durationSec / 60));
+      const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
+      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${min} min]</strong>`;
       window.azimuteBuildRouteBriefing(destLat, destLng, destName, km, min);
+    } else {
+      const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
+      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${directKm} km / ~${directMin} min]</strong>`;
     }
 
     if (startNavBtn) {
@@ -4474,10 +4549,14 @@ function initAzimuteGeo() {
     };
     syncItems(false);
     btn.addEventListener("click", function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+      }
       const willOpen = col.classList.contains("az-controls-collapsed");
       syncItems(willOpen);
-    });
+    }, true);
   })();
 
   (function bindMapHoldAndContextMenu() {
@@ -4684,7 +4763,11 @@ function initAzimuteGeo() {
     if (recenterNavBtn) recenterNavBtn.style.display = "none";
     const brCard = document.getElementById("azRouteBriefingCard");
     if (brCard) brCard.style.display = "none";
-    if (routeBox) routeBox.classList.remove("is-open");
+    if (routeBox) {
+      routeBox.classList.remove("is-open");
+      routeBox.style.display = "none";
+      routeBox.innerHTML = "";
+    }
     if (startNavBtn) {
       startNavBtn.disabled = true;
       startNavBtn.style.display = "none";

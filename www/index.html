@@ -32,11 +32,14 @@
       body.az-sv360-open #azGeoDrawerToggle {
         bottom: 356px !important;
       }
-      #azGeoRouteBox, #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty, #azMapScrollDownBtn { display: none !important; }
+      #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty, #azMapScrollDownBtn { display: none !important; }
+      #azGeoRouteBox { display: none; background: #0D0D0D; border: 1.5px solid #C5A869; border-radius: 12px; padding: 10px 12px; color: #F2EFE9; z-index: 95; }
+      #azGeoRouteBox.is-open { display: block; }
       #azAtakRightDock:not(.is-open) { display: none !important; }
-      #azMapControlsDrawerBtn { display: inline-flex !important; pointer-events: auto !important; cursor: pointer !important; z-index: 85 !important; }
-      #azGeoLeftOverlayCol { z-index: 85 !important; pointer-events: auto !important; }
-      #azGeoLeftOverlayCol:not(.az-controls-collapsed) { background: #0D0D0D; border: 1px solid #C5A869; border-radius: 10px; padding: 4px; }
+      #azMapControlsDrawerBtn { display: inline-flex; pointer-events: auto; cursor: pointer; z-index: 95; }
+      #azGeoLeftOverlayCol { z-index: 95; pointer-events: auto; }
+      #azGeoLeftOverlayCol:not(.az-controls-collapsed) { background: #0D0D0D; border: 1.5px solid #C5A869; border-radius: 10px; padding: 5px; box-shadow: 0 8px 24px rgba(0,0,0,0.85); }
+      #azLockMapDrawBtn.is-locked { background: #C5A869 !important; color: #0D0D0D !important; border-color: #C5A869 !important; }
     </style>
     <script defer src="./js/core/storage-state.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -498,24 +501,28 @@
         <button type="button" id="azDroneLiveDismissBtn" class="az-drone-pip-btn" aria-label="Dispensar aviso">✕</button>
       </div>
       <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:calc(70px + var(--az-safe-bottom,0px));transform:translate3d(-50%,0,0);z-index:var(--az-z-map-popover,100058);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
-      <div id="azGeoLeftOverlayCol" class="az-controls-collapsed" style="display:flex;flex-direction:column;gap:6px;pointer-events:auto;">
-        <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;position:relative;z-index:85;">▼</button>
-        <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="Marcadores e Pins no Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;padding:2px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:8.5px;font-weight:900;color:#C5A869 !important;">
-          <svg width="15" height="15" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span>PINS <span id="azTopPinsCount">0</span></span>
-        </button>
-        <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Buscar rua, unidade ou hospital">
-          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </button>
-        <div class="az-geo-zoom-stack">
-          <button type="button" id="azGeoZoomInBtn" aria-label="Aproximar">+</button>
-          <button type="button" id="azGeoZoomOutBtn" aria-label="Afastar">−</button>
+      <div id="azGeoLeftOverlayCol" class="az-controls-collapsed" style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:95;">
+        <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;position:relative;z-index:95;">▼</button>
+        <div class="az-geo-zoom-stack" style="display:none;flex-direction:column;gap:4px;">
+          <button type="button" id="azGeoZoomInBtn" aria-label="Zoom +" title="Zoom +" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">+</button>
+          <button type="button" id="azGeoZoomOutBtn" aria-label="Zoom -" title="Zoom -" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">−</button>
         </div>
-        <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Camadas (Toque: Satélite | Segure: Claro/Escuro)" title="Camadas (Toque: Satélite | Segure: Claro/Escuro)">
-          <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <div class="az-geo-pitch-stack" style="display:none;flex-direction:column;gap:4px;">
+          <button type="button" id="azGeoPitchUpBtn" aria-label="Subir inclinacao" title="Subir (▲)" style="width:44px;height:34px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2EFE9;font-size:11px;font-weight:900;cursor:pointer;">▲</button>
+          <button type="button" id="azGeoPitchDownBtn" aria-label="Descer inclinacao" title="Descer (▼)" style="width:44px;height:34px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2EFE9;font-size:11px;font-weight:900;cursor:pointer;">▼</button>
+        </div>
+        <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Pesquisar endereco" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </button>
-        <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar / Destravar movimento do mapa">
+        <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar Mapa" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;cursor:pointer;">
           <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        </button>
+        <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Satelite" title="Satelite" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </button>
+        <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="PINS" style="display:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:2px;border-radius:7px;background:#161616;border:1px solid #C5A869;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:8.5px;font-weight:900;color:#C5A869;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>PINS <span id="azTopPinsCount">0</span></span>
         </button>
       </div>
       <button type="button" id="azGeoLockBadge" class="az-geo-lock-badge" title="Travar rumo do mapa ao manusear o celular">
@@ -687,7 +694,7 @@
       </div>
     </div>
 
-    <div id="azGeoRouteBox" class="az-geo-collapsible" style="display:none !important;"></div>
+    <div id="azGeoRouteBox" class="az-geo-collapsible"></div>
 
     <div class="az-geo-actions">
       <button type="button" id="azGroundSearchBtn" class="az-geo-btn subtle" style="border-color:#C5A869;color:#C5A869;">Cão de Busca</button>
