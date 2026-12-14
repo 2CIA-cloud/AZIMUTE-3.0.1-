@@ -231,7 +231,7 @@ for (const blockId of ['boxAjustesSec-nav_emergencia', 'boxAjustesSec-nexo_voz',
 if (allUiHtml.includes('id="boxAjustesSec-sistema_drones"')) {
   throw new Error('Removed Item 6 (#boxAjustesSec-sistema_drones) must not remain in configuracoes-view.html');
 }
-if (!allUiHtml.includes('https://NOVO-NOME.netlify.app') || !allUiHtml.includes('id="azNomadCalendarMount"')) {
+if (!allUiHtml.includes('https://2cia-cloud.github.io/AZIMUTE-3.0.1-/') || !allUiHtml.includes('id="azNomadCalendarMount"')) {
   throw new Error('Missing Netlify Web App link card or #azNomadCalendarMount in UI HTML');
 }
 const nativePluginJava = fs.readFileSync(path.join(root, 'native/android/app/src/main/java/br/com/azimute/app/AzimuteNativePlugin.java'), 'utf8');

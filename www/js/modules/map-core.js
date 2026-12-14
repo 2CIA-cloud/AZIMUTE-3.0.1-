@@ -1256,7 +1256,9 @@ function initAzimuteGeo() {
           gpsArrowSvg.style.transform = rotCss;
           if (coneEl) coneEl.style.transform = rotCss;
           needsAnotherFrame = true;
-        } else if (coneEl && !coneEl.style.transform) {
+        } else if (coneEl) {
+          coneEl.style.display = "block";
+          coneEl.style.opacity = "0.46";
           coneEl.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
         }
       }
@@ -1320,7 +1322,15 @@ function initAzimuteGeo() {
   function updateDirectionalIcons(forceQuad) {
     const deg = stableHeading;
     const refDeg = getQuadranteReferenceHeading();
-    if (gpsArrowSvg) startFluidMarkerLoop();
+    if (gpsArrowSvg) {
+      const coneEl = gpsArrowEl ? gpsArrowEl.querySelector(".az-user-fov-cone") : null;
+      if (coneEl) {
+        coneEl.style.display = "block";
+        coneEl.style.opacity = "0.46";
+        coneEl.style.transform = `rotate(${normalizeAngle((Number.isFinite(deg) ? deg : 0) - getMapBearing()).toFixed(1)}deg)`;
+      }
+      startFluidMarkerLoop();
+    }
 
     const tacEm = Boolean(window.AzTac && window.AzTac.tac && window.AzTac.tac.emergencyActive);
     const visualCol = tacEm ? "#EF4444" : arrowColor;

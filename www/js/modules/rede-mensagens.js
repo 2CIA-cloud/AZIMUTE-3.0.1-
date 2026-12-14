@@ -19,8 +19,10 @@
   ];
 
   const FUNCTION_ROLES = [
-    { id: "ADM_COMANDO", label: "ADM / Comando", shape: "losango" },
-    { id: "VIATURA", label: "Viatura", shape: "triangulo" },
+    { id: "01_CMT", label: "01 CMT", shape: "losango" },
+    { id: "02_MOT", label: "02 MOT", shape: "triangulo" },
+    { id: "03_P1", label: "03 P1", shape: "circulo" },
+    { id: "04_P2", label: "04 P2", shape: "circulo" },
     { id: "DRONE", label: "Drone", shape: "quadrado_cruz" },
     { id: "K9", label: "K9", shape: "hexagono" },
     { id: "INTEGRANTE_PE", label: "Integrante a Pé", shape: "circulo" }
@@ -45,12 +47,13 @@
 
   function resolveRoleMeta(roleIdOrText) {
     const r = String(roleIdOrText || "").trim().toUpperCase();
-    if (r.indexOf("ADM") >= 0 || r.indexOf("COMANDO") >= 0 || r.indexOf("CMT") === 0) return FUNCTION_ROLES[0];
-    if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return FUNCTION_ROLES[2];
-    if (r.indexOf("K9") >= 0) return FUNCTION_ROLES[3];
-    if ((r.indexOf("PE") >= 0 || r.indexOf("PÉ") >= 0 || r === "P1" || r === "P2") && r.indexOf("VTR") < 0 && r.indexOf("VIATURA") < 0) return FUNCTION_ROLES[4];
-    if (r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r === "MOT") return FUNCTION_ROLES[1];
-    return FUNCTION_ROLES[4];
+    if (r.indexOf("ADM") >= 0 || r.indexOf("COMANDO") >= 0 || r.indexOf("CMT") >= 0 || r.indexOf("01") === 0) return FUNCTION_ROLES[0];
+    if (r.indexOf("MOT") >= 0 || r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("02") === 0) return FUNCTION_ROLES[1];
+    if (r.indexOf("P1") >= 0 || r.indexOf("03") === 0) return FUNCTION_ROLES[2];
+    if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0) return FUNCTION_ROLES[3];
+    if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return FUNCTION_ROLES[4];
+    if (r.indexOf("K9") >= 0) return FUNCTION_ROLES[5];
+    return FUNCTION_ROLES[6];
   }
 
   function renderRoleGeometrySvg(roleIdOrText, colorHex, sizePx) {
@@ -975,6 +978,34 @@
     '</div>';
   }
 
+  function renderSalaSubView(inpCss, btnCss) {
+    const tac = getTac();
+    const curCode = (tac && tac.roomCode) ? String(tac.roomCode) : "";
+    const inv = ui.activeInvite;
+    const lobbyHtml =
+      '<div style="flex-shrink:0;background:#161616;border-bottom:1px solid #262626;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
+          '<span style="font:900 10px monospace;color:#C5A869;">LOBBY DA SALA</span>' +
+          '<button type="button" id="azRedeSalaGenInvBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;background:#C5A869;color:#0D0D0D;">GERAR CONVITE / QR</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+          '<input id="azRedeSalaCodeInp" type="text" value="' + escHtml(curCode) + '" placeholder="Codigo da Sala" style="' + inpCss + 'flex:1 1 90px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
+          '<input id="azRedeSalaPassInp" type="password" placeholder="Senha" style="' + inpCss + 'flex:1 1 80px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
+          '<button type="button" id="azRedeSalaJoinBtn" style="' + btnCss + 'flex-shrink:0;background:#C5A869;color:#0D0D0D;">ENTRAR</button>' +
+        '</div>' +
+        (inv ? (
+          '<div style="display:flex;gap:8px;align-items:center;padding:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;">' +
+            '<div style="width:64px;height:64px;background:#C5A869;padding:2px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' + (inv.qrSvg || '') + '</div>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font:900 10.5px monospace;color:#C5A869;">CODIGO: ' + escHtml(inv.tempCode) + '</div>' +
+              '<div style="font-size:9.5px;color:#D1D5DB;">Sala: ' + escHtml(inv.roomCode) + '</div>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+      '</div>';
+    return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + lobbyHtml + renderConversasSubView(inpCss, btnCss) + '</div>';
+  }
+
   function renderAjustesSubView(inpCss, btnCss) {
     const tac = getTac();
     const mates = (tac && tac.teammates) ? Object.values(tac.teammates).filter(function (m) { return m && m.uid && m.uid !== myProfile.uid && !state.removedUids.includes(m.uid); }) : [];
@@ -1006,6 +1037,17 @@
           '<input type="file" id="azRedeProfPhotoInp" accept="image/*" style="display:none;" />' +
           '<button type="button" id="azRedeProfPhotoBtn" style="' + btnCss + '">FOTO / EMBLEMA</button>' +
           '<button type="button" id="azRedeProfSaveBtn" style="' + btnCss + 'flex:1;background:#C5A869;color:#0D0D0D;">ATUALIZAR PERFIL NO MAPA E REDE</button>' +
+        '</div>' +
+        '<div style="margin-top:7px;padding-top:7px;border-top:1px solid #262626;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
+          '<span style="font:800 9px monospace;color:#8E8E93;">COR EXCLUSIVA DO MARCADOR:</span>' +
+          '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+            ["#C5A869","#4ADE80","#38BDF8","#F59E0B","#EF4444","#A855F7","#EC4899","#FFFFFF"].map(function (c) {
+              const curCol = (myProfile.markerColor || (tac && tac.myColor) || "#C5A869").toUpperCase();
+              const on = curCol === c.toUpperCase();
+              return '<button type="button" data-rm-marker-color="' + c + '" title="' + c + '" style="width:20px;height:20px;border-radius:50%;background:' + c + ';border:2px solid ' + (on ? '#FFFFFF' : '#262626') + ';cursor:pointer;padding:0;"></button>';
+            }).join("") +
+            '<input type="color" id="azRedeProfColorInp" value="' + escHtml(myProfile.markerColor || (tac && tac.myColor) || "#C5A869") + '" style="width:24px;height:22px;padding:0;border:1px solid #262626;background:#0D0D0D;border-radius:4px;cursor:pointer;" />' +
+          '</div>' +
         '</div>' +
       '</div>' +
 
@@ -1188,6 +1230,7 @@
     if (ui.subView === "mural") bodyHtml = renderMuralSubView(inpCss, btnCss);
     else if (ui.subView === "informes" || ui.subView === "pacotes") bodyHtml = renderInformesSubView(inpCss, btnCss);
     else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
+    else if (ui.subView === "sala") bodyHtml = renderSalaSubView(inpCss, btnCss);
     else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
     else bodyHtml = renderConversasSubView(inpCss, btnCss);
 
@@ -1478,6 +1521,34 @@
       };
     }
     const genInvBtn = byId("azRedeGenInvBtn"); if (genInvBtn) genInvBtn.onclick = generateAdmInvite;
+    const salaGenInvBtn = byId("azRedeSalaGenInvBtn"); if (salaGenInvBtn) salaGenInvBtn.onclick = generateAdmInvite;
+    const salaJoinBtn = byId("azRedeSalaJoinBtn");
+    if (salaJoinBtn) {
+      salaJoinBtn.onclick = function () {
+        const code = (byId("azRedeSalaCodeInp")?.value || "").trim().toUpperCase();
+        const pass = (byId("azRedeSalaPassInp")?.value || "").trim();
+        const tacObj = getTac();
+        if (tacObj && code) { tacObj.roomCode = code; tacObj.roomPassword = pass; }
+        if (global.AzTac && typeof global.AzTac.joinRoom === "function" && code) {
+          try { global.AzTac.joinRoom(code, pass); } catch (_) {}
+        }
+        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast(code ? ("Sala definida: " + code) : "Informe o codigo da sala.", 2000);
+        renderView();
+      };
+    }
+    const applyMarkerCol = function (hex) {
+      if (!hex) return;
+      myProfile.markerColor = hex;
+      try { if (typeof localStorage !== "undefined") localStorage.setItem("az_tac_marker_color_v1", hex); } catch (_) {}
+      const tacObj = getTac(); if (tacObj) tacObj.myColor = hex;
+      if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(hex); } catch (_) {} }
+      renderView();
+    };
+    host.querySelectorAll("[data-rm-marker-color]").forEach(function (b) {
+      b.onclick = function () { applyMarkerCol(b.getAttribute("data-rm-marker-color")); };
+    });
+    const profColInp = byId("azRedeProfColorInp");
+    if (profColInp) profColInp.onchange = function () { applyMarkerCol(profColInp.value); };
     const shareInvBtn = byId("azRedeShareInvBtn"); if (shareInvBtn && ui.activeInvite && global.AzQrSync && typeof global.AzQrSync.shareShiftInviteLink === "function") shareInvBtn.onclick = function () { global.AzQrSync.shareShiftInviteLink(ui.activeInvite); };
     const reqJoinBtn = byId("azRedeReqJoinBtn");
     if (reqJoinBtn) {

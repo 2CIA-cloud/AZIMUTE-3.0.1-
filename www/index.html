@@ -225,7 +225,7 @@
                     </div>
 
                     <!-- Notificacoes do Grupo / Alertas nao lidos -->
-                    <button type="button" id="azTopNotifBtn" class="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-[#C5A869] flex items-center justify-center shrink-0 shadow transition-all active:scale-95 cursor-pointer" title="Mensagens e notificacoes do Grupo" aria-label="Notificacoes de mensagens do Grupo">
+                    <button type="button" id="azTopNotifBtn" onclick="if(window.AzRedeMensagens&&window.AzRedeMensagens.open){window.AzRedeMensagens.open('conversas');}else if(typeof showView==='function'){showView('rede');}" class="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-[#C5A869] flex items-center justify-center shrink-0 shadow transition-all active:scale-95 cursor-pointer" title="Mensagens e notificacoes do Grupo" aria-label="Notificacoes de mensagens do Grupo">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <span id="azTopNotifBadge" class="hidden" aria-hidden="true">0</span>
                     </button>
@@ -2979,8 +2979,8 @@
   <div style="font-size:9px;font-weight:800;color:#C5A869;text-transform:uppercase;">Função na Guarnição</div>
   <div class="az-team-chips" id="azMyCrewRoleChips">
         <button type="button" class="az-qra-chip" data-crew-role="01 · CMT">01 · CMT</button>
-        <button type="button" class="az-qra-chip" data-crew-role="02 · P1">02 · P1</button>
-        <button type="button" class="az-qra-chip" data-crew-role="03 · MOT">03 · MOT</button>
+        <button type="button" class="az-qra-chip" data-crew-role="02 · MOT">02 · MOT</button>
+        <button type="button" class="az-qra-chip" data-crew-role="03 · P1">03 · P1</button>
         <button type="button" class="az-qra-chip" data-crew-role="04 · P2">04 · P2</button>
       </div>
   <div class="az-team-row">
