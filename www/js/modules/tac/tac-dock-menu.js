@@ -464,17 +464,30 @@
       const favList = document.getElementById("azWheelMapFavList");
       const countBadge = document.getElementById("azWheelMapCountBadge");
       const saveBtn = document.getElementById("azSaveWheelCfgBtn");
-      if (countBadge) countBadge.textContent = "P\u00E1gina 1: " + radialPages.p1.length + "/8";
-      const findPage = function (tid) {
-        if (radialPages.p1.indexOf(tid) !== -1) return "p1";
-        if (radialPages.p2.indexOf(tid) !== -1) return "p2";
-        return "p3";
-      };
-      if (favList) {
-        favList.innerHTML = RADIAL_TOOLS.map(function (t) {
-          const curP = findPage(t.id);
-          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;background:#161616;border:1px solid #28271F;border-radius:6px;">' +
-            '<span style="font-weight:800;color:#F5F5F5;">' + t.label + '</span>' +
+
+      const orderedIds = [].concat(radialPages.p1, radialPages.p2, radialPages.p3);
+      RADIAL_TOOLS.forEach(function (t) {
+        if (orderedIds.indexOf(t.id) === -1) orderedIds.push(t.id);
+      });
+      const pageMap = {};
+      radialPages.p1.forEach(function (id) { pageMap[id] = "p1"; });
+      radialPages.p2.forEach(function (id) { pageMap[id] = "p2"; });
+      radialPages.p3.forEach(function (id) { pageMap[id] = "p3"; });
+
+      function renderOrgList() {
+        const p1Count = orderedIds.filter(function (id) { return (pageMap[id] || "p3") === "p1"; }).length;
+        if (countBadge) countBadge.textContent = "P\u00E1gina 1: " + p1Count + "/8";
+        if (!favList) return;
+        favList.innerHTML = orderedIds.map(function (tid, idx) {
+          const t = RADIAL_TOOLS.find(function (x) { return x.id === tid; });
+          if (!t) return "";
+          const curP = pageMap[tid] || "p3";
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:4px 6px;background:#161616;border:1px solid #28271F;border-radius:6px;">' +
+            '<div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">' +
+              '<button type="button" data-rad-mv="' + idx + ':-1" style="background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:4px;padding:1px 5px;font:900 9px sans-serif;cursor:pointer;">\u25B2</button>' +
+              '<button type="button" data-rad-mv="' + idx + ':1" style="background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:4px;padding:1px 5px;font:900 9px sans-serif;cursor:pointer;">\u25BC</button>' +
+              '<span style="font-weight:800;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.label + '</span>' +
+            '</div>' +
             '<select data-radial-page-sel="' + t.id + '" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:5px;padding:2px 6px;font:700 10px system-ui,sans-serif;">' +
               '<option value="p1"' + (curP === "p1" ? " selected" : "") + '>P\u00E1gina 1 (Favoritas)</option>' +
               '<option value="p2"' + (curP === "p2" ? " selected" : "") + '>P\u00E1gina 2 (Secund\u00E1rias)</option>' +
@@ -482,19 +495,39 @@
             '</select>' +
           '</div>';
         }).join("");
+
+        favList.querySelectorAll("[data-rad-mv]").forEach(function (mb) {
+          mb.onclick = function () {
+            const parts = (mb.getAttribute("data-rad-mv") || "").split(":");
+            const i = parseInt(parts[0], 10);
+            const d = parseInt(parts[1], 10);
+            const ni = i + d;
+            if (ni < 0 || ni >= orderedIds.length) return;
+            const tmp = orderedIds[i];
+            orderedIds[i] = orderedIds[ni];
+            orderedIds[ni] = tmp;
+            renderOrgList();
+          };
+        });
+        favList.querySelectorAll("[data-radial-page-sel]").forEach(function (sel) {
+          sel.onchange = function () {
+            pageMap[sel.getAttribute("data-radial-page-sel")] = sel.value || "p3";
+            renderOrgList();
+          };
+        });
       }
+
+      renderOrgList();
+
       if (saveBtn) {
         saveBtn.onclick = function () {
           const next = { p1: [], p2: [], p3: [] };
-          if (favList) {
-            favList.querySelectorAll("[data-radial-page-sel]").forEach(function (sel) {
-              const tid = sel.getAttribute("data-radial-page-sel");
-              const pg = sel.value || "p3";
-              if (pg === "p1" && next.p1.length < 8) next.p1.push(tid);
-              else if (pg === "p2" && next.p2.length < 8) next.p2.push(tid);
-              else next.p3.push(tid);
-            });
-          }
+          orderedIds.forEach(function (tid) {
+            const pg = pageMap[tid] || "p3";
+            if (pg === "p1" && next.p1.length < 8) next.p1.push(tid);
+            else if (pg === "p2" && next.p2.length < 8) next.p2.push(tid);
+            else next.p3.push(tid);
+          });
           radialPages = next;
           saveRadialPages(radialPages);
           currentRadialPage = 0;
@@ -553,10 +586,22 @@
           '</button>';
         }).join("");
 
+        wheel.style.width = "auto";
+        wheel.style.height = "auto";
+        wheel.style.background = "transparent";
+        wheel.style.border = "none";
+        wheel.style.boxShadow = "none";
+        wheel.style.overflow = "visible";
+        wheel.style.display = "flex";
+        wheel.style.flexDirection = "column";
+        wheel.style.alignItems = "center";
+
         wheel.innerHTML =
-          slotsHtml +
-          '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;color:#C5A869;font:900 9.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.9);">CONFIG</button>' +
-          '<div id="azRadialPagerBar" style="position:absolute;left:50%;top:calc(50% + 122px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:3px 10px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
+          '<div id="azRadialDisc" style="position:relative;width:236px;height:236px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;box-shadow:0 12px 32px rgba(0,0,0,0.88);flex-shrink:0;">' +
+            slotsHtml +
+            '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;color:#C5A869;font:900 9.5px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.9);">CONFIG</button>' +
+          '</div>' +
+          '<div id="azRadialPagerBar" style="margin-top:12px;display:inline-flex;align-items:center;gap:10px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:4px 12px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
             '<button type="button" id="azRadialPrevPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&lt;</button>' +
             '<span style="font:800 10px monospace;color:#F5F5F5;">' + (currentRadialPage + 1) + ' / ' + totalPages + '</span>' +
             '<button type="button" id="azRadialNextPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&gt;</button>' +

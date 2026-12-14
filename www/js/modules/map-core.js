@@ -2831,14 +2831,10 @@ function initAzimuteGeo() {
         <strong>${title}</strong>
         ${subtitle ? `<div style="font-size:11px; color:#9E9A8F; margin-top:2px;">${subtitle}</div>` : ""}
         <div class="az-geo-popup-actions">
-          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('pe')">A PÉ</button>
-          <button type="button" onclick="window.azimuteSetTravelMode && window.azimuteSetTravelMode('carro')">CARRO</button>
-          <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeTitle}', false)">GERAR ROTA</button>
+          <button type="button" class="primary-route" onclick="window.azimuteRequestRoute && window.azimuteRequestRoute(${lat}, ${lng}, '${safeTitle}', { autoStart: true })">GERAR ROTA</button>
           <button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(${lat}, ${lng})">360°</button>
-          ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover Chegada</button>` : ""}
+          ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover</button>` : ""}
           ${saveBtnHtml}
-          <a href="${gmaps}" target="_blank" rel="noopener">Maps</a>
-          <a href="${waze}" target="_blank" rel="noopener">Waze</a>
           ${delBtnHtml}
         </div>
       </div>
@@ -3866,10 +3862,9 @@ function initAzimuteGeo() {
             const [lng, lat] = f.geometry.coordinates;
             const pr = f.properties || {};
             clearActiveCoordPopup();
-            const svBtnHtml = '<div style="margin-top:6px;"><button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + Number(lat) + ',' + Number(lng) + ')" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button></div>';
             _azActiveCoordPopup = new maplibregl.Popup({ offset: 14 })
               .setLngLat([lng, lat])
-              .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null) + svBtnHtml)
+              .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null))
               .addTo(map);
           });
         }
@@ -4226,15 +4221,15 @@ function initAzimuteGeo() {
       panel.id = "azStreetView360Modal";
       panel.setAttribute("role", "dialog");
       panel.setAttribute("aria-label", "Visao da Rua 360");
-      panel.style.cssText = "position:fixed;inset:auto 12px 76px 12px;max-width:520px;margin:0 auto;z-index:99990;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:12px;padding:10px;color:#F5F5F5;box-shadow:0 12px 34px rgba(0,0,0,0.88);";
       document.body.appendChild(panel);
     }
+    panel.style.cssText = "position:fixed;left:0;right:0;bottom:64px;height:42vh;min-height:260px;display:flex;flex-direction:column;background:#0D0D0D;border-top:1px solid #C5A869;padding:10px;color:#F5F5F5;z-index:95;box-shadow:0 -8px 28px rgba(0,0,0,0.88);box-sizing:border-box;";
 
     const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
     const coordsStr = lt.toFixed(5) + ", " + ln.toFixed(5);
     const existingBody = document.getElementById("azSv360Body");
 
-    if (panel.style.display === "block" && existingBody && _azSv360Panorama && typeof _azSv360Panorama.setPosition === "function" && isOnline) {
+    if (panel.style.display === "flex" && existingBody && _azSv360Panorama && typeof _azSv360Panorama.setPosition === "function" && isOnline) {
       const cTxt = document.getElementById("azSv360CoordsText");
       if (cTxt) cTxt.textContent = coordsStr;
       try { _azSv360Panorama.setPosition({ lat: lt, lng: ln }); } catch (_) {}
@@ -4243,7 +4238,7 @@ function initAzimuteGeo() {
 
     _azSv360Panorama = null;
     panel.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
+      '<div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
         '<div style="min-width:0;">' +
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
           '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + coordsStr + '</div>' +
@@ -4255,8 +4250,8 @@ function initAzimuteGeo() {
           '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
       '</div>' +
-      '<div id="azSv360Body" style="margin-top:8px;width:100%;height:280px;min-height:240px;display:flex;flex-direction:column;position:relative;z-index:95;border-radius:8px;overflow:hidden;background:#161616;"></div>';
-    panel.style.display = "block";
+      '<div id="azSv360Body" style="margin-top:8px;width:100%;flex:1;min-height:0;display:flex;flex-direction:column;position:relative;z-index:95;border-radius:8px;overflow:hidden;background:#161616;"></div>';
+    panel.style.display = "flex";
     syncSv360VisualOnly();
 
     const bodyEl = document.getElementById("azSv360Body");
@@ -4265,7 +4260,7 @@ function initAzimuteGeo() {
     } else if (bodyEl) {
       const keyVal = getSv360ApiKey();
       loadGoogleMapsJsApi(keyVal).then(function (gm) {
-        if (!document.getElementById("azSv360Body") || panel.style.display !== "block" || _azGmapsAuthFailed) return;
+        if (!document.getElementById("azSv360Body") || panel.style.display !== "flex" || _azGmapsAuthFailed) return;
         _azSv360Panorama = new gm.StreetViewPanorama(bodyEl, {
           position: { lat: _azSv360Lat, lng: _azSv360Lng },
           pov: { heading: _azSv360Heading, pitch: 0 },
@@ -4298,7 +4293,7 @@ function initAzimuteGeo() {
           }
         });
       }).catch(function () {
-        if (document.getElementById("azSv360Body") && panel.style.display === "block") {
+        if (document.getElementById("azSv360Body") && panel.style.display === "flex") {
           renderSv360IframeFallback(bodyEl, _azSv360Lat, _azSv360Lng, _azSv360Heading);
         }
       });
@@ -4344,7 +4339,7 @@ function initAzimuteGeo() {
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     if (tacRef && tacRef.drawMode && tacRef.drawMode !== "none") return;
     const svPanel = typeof document !== "undefined" ? document.getElementById("azStreetView360Modal") : null;
-    if (svPanel && svPanel.style.display === "block") {
+    if (svPanel && (svPanel.style.display === "flex" || svPanel.style.display === "block")) {
       window.azOpenStreetView360(e.lngLat.lat, e.lngLat.lng);
       return;
     }
