@@ -2643,3 +2643,21 @@ main#mainContainer > section#view-rede.azimute-active-view {
 }
 /* Desativar globalmente a bolinha flutuante do Nomad (#azNexoCopilotWidget) */
 #azNexoCopilotWidget { display: none !important; }
+
+/* Correcao overflow caixa Viatura e seletores de funcao */
+#azMyCrewRoleChips,
+.az-team-chips,
+#azRedeProfGrid {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#azRedeProfVtr,
+#azRedeProfRole {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+}
