@@ -3026,6 +3026,71 @@ function initAzimuteGeo() {
     drFab.style.display = isActive ? "inline-flex" : "none";
   };
 
+  window.azToggleMapRedeSplit = function (enable) {
+    if (typeof document === "undefined") return;
+    const on = Boolean(enable);
+    if (!document.getElementById("azSplitMapRedeStyle") && document.head) {
+      document.head.insertAdjacentHTML("beforeend",
+        '<style id="azSplitMapRedeStyle">' +
+          'body.az-split-map-rede #view-gps, body.az-split-map-rede #azGeoStage { position:fixed !important; top:0 !important; left:0 !important; right:0 !important; height:50dvh !important; min-height:50dvh !important; bottom:auto !important; z-index:90 !important; }' +
+          'body.az-split-map-rede #view-rede { display:flex !important; position:fixed !important; top:calc(50dvh + 32px) !important; left:0 !important; right:0 !important; bottom:0 !important; height:calc(50dvh - 32px) !important; z-index:95 !important; background:#0D0D0D !important; }' +
+          'body.az-split-map-rede #mobileBottomNav { display:none !important; }' +
+        '</style>'
+      );
+    }
+    let divBar = document.getElementById("azRedeSplitDivider");
+    if (on) {
+      document.body.classList.add("az-split-map-rede");
+      if (!divBar) {
+        divBar = document.createElement("div");
+        divBar.id = "azRedeSplitDivider";
+        divBar.style.cssText = "position:fixed;top:50dvh;left:0;right:0;height:32px;background:#0D0D0D;border-top:1.5px solid #C5A869;border-bottom:1.5px solid #C5A869;z-index:98;display:flex;align-items:center;justify-content:space-between;padding:0 12px;box-sizing:border-box;";
+        divBar.innerHTML =
+          '<span style="font:900 10.5px monospace;color:#C5A869;letter-spacing:.5px;">MAPA / REDE</span>' +
+          '<button type="button" id="azCloseSplitRedeBtn" style="padding:3px 10px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar Divis\u00E3o</button>';
+        document.body.appendChild(divBar);
+        const closeSp = document.getElementById("azCloseSplitRedeBtn");
+        if (closeSp) closeSp.onclick = function () { window.azToggleMapRedeSplit(false); };
+      }
+      if (window.AzRedeMensagens && typeof window.AzRedeMensagens.render === "function") {
+        try { window.AzRedeMensagens.render(); } catch (_) {}
+      }
+    } else {
+      document.body.classList.remove("az-split-map-rede");
+      if (divBar) divBar.remove();
+    }
+    try { if (map && typeof map.resize === "function") setTimeout(function () { map.resize(); }, 80); } catch (_) {}
+  };
+
+  (function bindTopRedeSplitShortcut() {
+    if (typeof document === "undefined") return;
+    const btn = document.getElementById("azTopRedeShortcutBtn");
+    if (!btn || btn._azBound) return;
+    btn._azBound = true;
+    let holdTimer = null, didHold = false;
+    const startHold = function () {
+      didHold = false;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        didHold = true;
+        window.azToggleMapRedeSplit(true);
+      }, 450);
+    };
+    const endHold = function () { clearTimeout(holdTimer); };
+    btn.addEventListener("pointerdown", startHold);
+    btn.addEventListener("pointerup", endHold);
+    btn.addEventListener("pointerleave", endHold);
+    btn.addEventListener("pointercancel", endHold);
+    btn.addEventListener("click", function (ev) {
+      if (didHold) { ev.preventDefault(); ev.stopPropagation(); didHold = false; return; }
+      if (window.AzRedeMensagens && typeof window.AzRedeMensagens.open === "function") {
+        window.AzRedeMensagens.open("conversas");
+      } else if (typeof window.showView === "function") {
+        window.showView("rede");
+      }
+    });
+  })();
+
   function getActiveRouteBearing(curLat, curLng) {
     if (!Array.isArray(activeRouteCoords) || activeRouteCoords.length < 2) return stableHeading;
     let bestIdx = 0;

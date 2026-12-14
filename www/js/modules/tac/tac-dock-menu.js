@@ -23,11 +23,9 @@
     const syncHamburgerAndDockToolsUi = (...a) => H.syncHamburgerAndDockToolsUi && H.syncHamburgerAndDockToolsUi(...a);
     const DOCK_STORAGE_KEY = "az_tac_dock_layout_v3";
     const DEFAULT_BOX_DEFS = [
-      { id: "box_markers", name: "Marcadores & Alvos", collapsed: false, items: ["gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool"] },
-      { id: "box_draw", name: "Desenho & Terreno", collapsed: false, items: ["undo_redo_bar", "draw_free", "eraser_tool", "text_tool", "geom_tool", "circle_tool", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "planta_tool"] },
-      { id: "box_nav", name: "Navegação & Rota", collapsed: false, items: ["draw_route", "clear_route_tool", "trail_tool", "toggle_ruler", "toggle_sat", "grg_tool", "drone_mode", "pilot_overlay_tool", "kml_export_tool", "sim_3d_tool"] },
-      { id: "box_comms", name: "Comunicação & Equipe", collapsed: false, items: ["radio_conv_tool", "drone_live_pub_tool", "qr_sync_tool", "photo_numbers_tool", "enlace_tool", "pinned_poll_tool"] },
-      { id: "box_sys", name: "Sistema", collapsed: false, items: ["wheel_settings", "clear_all"] }
+      { id: "box_nav", name: "Navegação e Orientação", collapsed: false, items: ["sim_3d_tool", "toggle_ruler", "trail_tool", "draw_route", "clear_route_tool", "grg_tool", "drone_mode", "pilot_overlay_tool"] },
+      { id: "box_layers", name: "Camadas e Cartografia", collapsed: false, items: ["toggle_sat", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "geom_tool", "circle_tool"] },
+      { id: "box_actions", name: "Ações de Mapa", collapsed: false, items: ["clear_all", "kml_export_tool", "planta_tool", "qr_sync_tool", "gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool", "undo_redo_bar", "draw_free", "eraser_tool", "text_tool", "radio_conv_tool", "drone_live_pub_tool", "photo_numbers_tool", "enlace_tool", "pinned_poll_tool", "wheel_settings"] }
     ];
 
     const dockEl = document.getElementById("azAtakRightDock");
@@ -82,9 +80,9 @@
     function loadDockLayout() {
       try {
         const raw = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) || "null");
-        if (raw && raw.mode === "type") return buildGroupedByTypeLayout();
+        if (raw && raw.mode === "grid") return buildDefaultGridLayout();
       } catch (_) {}
-      return buildDefaultGridLayout();
+      return buildGroupedByTypeLayout();
     }
 
     let layout = loadDockLayout();
@@ -268,6 +266,7 @@
           head.className = "az-dock-folder-head";
           const title = document.createElement("div");
           title.className = "az-dock-folder-title";
+          title.style.color = "#C5A869";
           title.textContent = `${fld.name} (${fld.items.length})`;
           const chev = document.createElement("span");
           chev.style.fontSize = "9px";

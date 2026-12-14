@@ -33,6 +33,7 @@
         bottom: 356px !important;
       }
       #azGeoRouteBox, #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty, #azMapScrollDownBtn { display: none !important; }
+      #azAtakRightDock:not(.is-open) { display: none !important; }
     </style>
     <script defer src="./js/core/storage-state.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -530,8 +531,12 @@
         <button type="button" id="azDroneLiveDismissBtn" class="az-drone-pip-btn" aria-label="Dispensar aviso">✕</button>
       </div>
       <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:calc(70px + var(--az-safe-bottom,0px));transform:translate3d(-50%,0,0);z-index:var(--az-z-map-popover,100058);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
-      <div id="azGeoLeftOverlayCol">
-        <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">▲</button>
+      <div id="azGeoLeftOverlayCol" class="az-controls-collapsed">
+        <button type="button" id="azMapControlsDrawerBtn" onclick="(function(b){var c=document.getElementById('azGeoLeftOverlayCol');if(c){var col=c.classList.toggle('az-controls-collapsed');b.textContent=col?'▼':'▲';}})(this)" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">▼</button>
+        <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="Marcadores e Pins no Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;padding:2px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:8.5px;font-weight:900;color:#C5A869 !important;">
+          <svg width="15" height="15" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>PINS <span id="azTopPinsCount">0</span></span>
+        </button>
         <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Buscar rua, unidade ou hospital">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </button>
@@ -2212,10 +2217,9 @@
     <span>EFETIVO</span>
     <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
   </button>
-  <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="Marcadores e Pins no Mapa" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
-    <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-    <span>PINS</span>
-    <span id="azTopPinsCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#C5A869;">0</span>
+  <button type="button" class="az-hud-glass-btn" id="azTopRedeShortcutBtn" title="Toque: Abrir Rede | Segure: Dividir Tela Mapa/Rede" style="width:auto !important;padding:0 8px !important;gap:4px;font-size:10px;font-weight:900;background:#0D0D0D !important;border:1px solid #C5A869 !important;color:#C5A869 !important;">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>REDE</span>
   </button>
   <button type="button" class="az-hud-glass-btn hidden" id="azWhatsappGroupOpenBtn" aria-hidden="true" title="REDE / MENSAGENS" style="display:none !important;">
     <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
