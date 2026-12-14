@@ -19,6 +19,7 @@
     ]
   },
   "android": {
+    "useLegacyBridge": true,
     "backgroundColor": "#010101",
     "allowMixedContent": true,
     "captureInput": true,

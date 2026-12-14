@@ -1,6 +1,7 @@
 package br.com.azimute.app;
 
 import android.Manifest;
+import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -24,6 +25,7 @@ import java.util.List;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.KeyEvent;
@@ -62,6 +64,7 @@ public class MainActivity extends BridgeActivity {
     private BroadcastReceiver watchAlertReceiver;
     private BroadcastReceiver nativeQthReceiver;
     private BroadcastReceiver shake3xReceiver;
+    private BroadcastReceiver bgGpsFixReceiver;
     private long lastHwPttDispatchMs = 0L;
     private int lastHwPttKeyCode = -1;
     private int lastHwPttAction = -1;
@@ -81,6 +84,13 @@ public class MainActivity extends BridgeActivity {
     private volatile String overlayBrokerUser = DEFAULT_BROKER_USER;
     private volatile String overlayBrokerPass = DEFAULT_BROKER_PASS;
     private volatile String overlayTenantPrefix = "azimute/v3";
+    private volatile String overlayColorId = "ouro";
+    private volatile String overlayStatus = "EM PATRULHA";
+    private volatile String overlayShape = "triangulo";
+    private volatile String overlayCrewRole = "";
+    private volatile String overlaySubroomId = "geral";
+    private volatile String overlaySubroomName = "GERAL";
+    private volatile boolean overlayEmergency = false;
     private volatile double overlayLat = Double.NaN;
     private volatile double overlayLng = Double.NaN;
     private volatile boolean overlayAutoStarted = false;
@@ -125,12 +135,27 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
             overlayAutoStarted = false;
         }
-        if (AzimuteBgMqttService.isRunning()) {
+        if (overlaySessionActive && !overlayRoomCode.isEmpty() && hasLocationPermission()) {
             try {
-                Intent stopBg = new Intent(this, AzimuteBgMqttService.class);
-                stopBg.setAction(AzimuteBgMqttService.ACTION_STOP);
-                startService(stopBg);
+                if (AzimuteBgMqttService.isRunning()) {
+                    Intent fgInt = new Intent(this, AzimuteBgMqttService.class);
+                    fgInt.setAction(AzimuteBgMqttService.ACTION_SET_APP_STATE);
+                    fgInt.putExtra("inForeground", true);
+                    startService(fgInt);
+                } else {
+                    ContextCompat.startForegroundService(this, buildBgMqttIntent(AzimuteBgMqttService.ACTION_START, true));
+                }
             } catch (Exception ignored) {}
+            if (AzimuteBgMqttService.getLatestFixTs() > 0L
+                && !Double.isNaN(AzimuteBgMqttService.getLatestLat())
+                && !Double.isNaN(AzimuteBgMqttService.getLatestLng())) {
+                dispatchBgGpsFixToJs(
+                    AzimuteBgMqttService.getLatestLat(),
+                    AzimuteBgMqttService.getLatestLng(),
+                    AzimuteBgMqttService.getLatestAcc(),
+                    AzimuteBgMqttService.getLatestFixTs()
+                );
+            }
         }
     }
 
@@ -140,9 +165,8 @@ public class MainActivity extends BridgeActivity {
         boolean canOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
         if (!isChangingConfigurations()
             && overlaySessionActive
-            && !overlayRoomCode.isEmpty()
-            && !AzimuteOverlayService.isRunning()) {
-            if (canOverlay) {
+            && !overlayRoomCode.isEmpty()) {
+            if (canOverlay && !AzimuteOverlayService.isRunning()) {
                 try {
                     Intent svc = new Intent(this, AzimuteOverlayService.class);
                     svc.setAction(AzimuteOverlayService.ACTION_START);
@@ -162,19 +186,17 @@ public class MainActivity extends BridgeActivity {
                     ContextCompat.startForegroundService(this, svc);
                     overlayAutoStarted = true;
                 } catch (Exception ignored) {}
-            } else {
+            }
+            if (hasLocationPermission()) {
                 try {
-                    Intent bgSvc = new Intent(this, AzimuteBgMqttService.class);
-                    bgSvc.setAction(AzimuteBgMqttService.ACTION_START);
-                    bgSvc.putExtra("roomCode", overlayRoomCode);
-                    bgSvc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
-                    bgSvc.putExtra("uid", overlayUid);
-                    bgSvc.putExtra("brokerHost", overlayBrokerHost);
-                    bgSvc.putExtra("brokerPort", overlayBrokerPort);
-                    bgSvc.putExtra("brokerUser", overlayBrokerUser);
-                    bgSvc.putExtra("brokerPass", overlayBrokerPass);
-                    bgSvc.putExtra("tenantPrefix", overlayTenantPrefix);
-                    ContextCompat.startForegroundService(this, bgSvc);
+                    if (AzimuteBgMqttService.isRunning()) {
+                        Intent bgState = new Intent(this, AzimuteBgMqttService.class);
+                        bgState.setAction(AzimuteBgMqttService.ACTION_SET_APP_STATE);
+                        bgState.putExtra("inForeground", false);
+                        startService(bgState);
+                    } else {
+                        ContextCompat.startForegroundService(this, buildBgMqttIntent(AzimuteBgMqttService.ACTION_START, false));
+                    }
                 } catch (Exception ignored) {}
             }
         }
@@ -224,6 +246,12 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
             shake3xReceiver = null;
         }
+        if (bgGpsFixReceiver != null) {
+            try {
+                unregisterReceiver(bgGpsFixReceiver);
+            } catch (Exception ignored) {}
+            bgGpsFixReceiver = null;
+        }
         getSharedPreferences(NATIVE_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_RECORDING_DND, false)
@@ -272,6 +300,111 @@ public class MainActivity extends BridgeActivity {
         applyExternalNotificationPolicy(enabled);
     }
 
+    private boolean hasLocationPermission() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public String getBackgroundReadinessJson() {
+        try {
+            boolean fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean coarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean bgLoc = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean postNotif = Build.VERSION.SDK_INT < 33
+                || ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+            boolean ignoringBattery = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                ignoringBattery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            }
+            boolean exactAlarm = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                exactAlarm = am != null && am.canScheduleExactAlarms();
+            }
+            org.json.JSONObject obj = new org.json.JSONObject();
+            obj.put("hasFineLocation", fine);
+            obj.put("hasCoarseLocation", coarse);
+            obj.put("hasBackgroundLocation", bgLoc);
+            obj.put("hasPostNotifications", postNotif);
+            obj.put("ignoringBattery", ignoringBattery);
+            obj.put("canScheduleExactAlarms", exactAlarm);
+            obj.put("serviceRunning", AzimuteBgMqttService.isRunning());
+            obj.put("webSocketReady", AzimuteBgMqttService.isWebSocketReady());
+            return obj.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    public boolean requestBatteryExemption() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) return true;
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            try {
+                Intent fb = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                fb.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(fb);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+    }
+
+    public boolean requestBackgroundLocationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.parse("package:" + getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public void notifyWebSocketReady(boolean ready) {
+        try {
+            if (!AzimuteBgMqttService.isRunning()) return;
+            Intent wsInt = new Intent(this, AzimuteBgMqttService.class);
+            wsInt.setAction(AzimuteBgMqttService.ACTION_WS_STATE);
+            wsInt.putExtra(AzimuteBgMqttService.EXTRA_WS_READY, ready);
+            startService(wsInt);
+        } catch (Exception ignored) {}
+    }
+
+    private Intent buildBgMqttIntent(String action, boolean inForeground) {
+        Intent bgSvc = new Intent(this, AzimuteBgMqttService.class);
+        bgSvc.setAction(action);
+        bgSvc.putExtra("inForeground", inForeground);
+        bgSvc.putExtra("roomCode", overlayRoomCode);
+        bgSvc.putExtra("secretKey", overlaySecretKey.isEmpty() ? overlayRoomCode : overlaySecretKey);
+        bgSvc.putExtra("uid", overlayUid);
+        bgSvc.putExtra("qra", overlayQra);
+        bgSvc.putExtra("colorId", overlayColorId);
+        bgSvc.putExtra("status", overlayStatus);
+        bgSvc.putExtra("shape", overlayShape);
+        bgSvc.putExtra("crewRole", overlayCrewRole);
+        bgSvc.putExtra("subroomId", overlaySubroomId);
+        bgSvc.putExtra("subroomName", overlaySubroomName);
+        bgSvc.putExtra("emergency", overlayEmergency);
+        bgSvc.putExtra("brokerHost", overlayBrokerHost);
+        bgSvc.putExtra("brokerPort", overlayBrokerPort);
+        bgSvc.putExtra("brokerUser", overlayBrokerUser);
+        bgSvc.putExtra("brokerPass", overlayBrokerPass);
+        bgSvc.putExtra("tenantPrefix", overlayTenantPrefix);
+        return bgSvc;
+    }
+
     public void setOverlaySessionState(
         boolean active,
         String room,
@@ -284,13 +417,27 @@ public class MainActivity extends BridgeActivity {
         String brokerPass,
         String tenantPrefix,
         double lat,
-        double lng
+        double lng,
+        String colorId,
+        String status,
+        String shape,
+        String crewRole,
+        String subroomId,
+        String subroomName,
+        boolean emergency
     ) {
         this.overlaySessionActive = active && room != null && !room.trim().isEmpty();
         this.overlayRoomCode = room != null ? room.trim() : "";
         this.overlaySecretKey = (secretKey != null && !secretKey.trim().isEmpty()) ? secretKey.trim() : this.overlayRoomCode;
         this.overlayUid = uid != null ? uid.trim() : "";
         this.overlayQra = (qra != null && !qra.trim().isEmpty()) ? qra.trim() : "OPERADOR";
+        this.overlayColorId = (colorId != null && !colorId.trim().isEmpty()) ? colorId.trim() : "ouro";
+        this.overlayStatus = (status != null && !status.trim().isEmpty()) ? status.trim() : "EM PATRULHA";
+        this.overlayShape = (shape != null && !shape.trim().isEmpty()) ? shape.trim() : "triangulo";
+        this.overlayCrewRole = crewRole != null ? crewRole.trim() : "";
+        this.overlaySubroomId = (subroomId != null && !subroomId.trim().isEmpty()) ? subroomId.trim() : "geral";
+        this.overlaySubroomName = (subroomName != null && !subroomName.trim().isEmpty()) ? subroomName.trim() : "GERAL";
+        this.overlayEmergency = emergency;
         String cleanHost = brokerHost != null ? brokerHost.trim() : "";
         this.overlayBrokerHost = (!cleanHost.isEmpty() && !"broker.emqx.io".equalsIgnoreCase(cleanHost))
             ? cleanHost
@@ -310,6 +457,11 @@ public class MainActivity extends BridgeActivity {
             .apply();
         if (this.overlaySessionActive) {
             armP2AudioFocusAndSession();
+            if (hasLocationPermission()) {
+                try {
+                    ContextCompat.startForegroundService(this, buildBgMqttIntent(AzimuteBgMqttService.ACTION_START, true));
+                } catch (Exception ignored) {}
+            }
         } else {
             releaseP2AudioFocus();
         }
@@ -325,6 +477,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 Intent stopBg = new Intent(this, AzimuteBgMqttService.class);
                 stopBg.setAction(AzimuteBgMqttService.ACTION_STOP);
+                stopBg.putExtra("clearSession", true);
                 startService(stopBg);
             } catch (Exception ignored) {}
         }
@@ -981,6 +1134,39 @@ public class MainActivity extends BridgeActivity {
             IntentFilter shakeFilter = new IntentFilter(AzimuteQthService.ACTION_NATIVE_SHAKE_3X);
             ContextCompat.registerReceiver(this, shake3xReceiver, shakeFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
         } catch (Exception ignored) {}
+        try {
+            bgGpsFixReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null) return;
+                    double lat = intent.getDoubleExtra("lat", Double.NaN);
+                    double lng = intent.getDoubleExtra("lng", Double.NaN);
+                    double acc = intent.getDoubleExtra("accuracy", 0.0);
+                    long ts = intent.getLongExtra("ts", System.currentTimeMillis());
+                    if (!Double.isNaN(lat) && !Double.isNaN(lng)) {
+                        dispatchBgGpsFixToJs(lat, lng, acc, ts);
+                    }
+                }
+            };
+            IntentFilter bgFixFilter = new IntentFilter(AzimuteBgMqttService.ACTION_BG_GPS_FIX);
+            ContextCompat.registerReceiver(this, bgGpsFixReceiver, bgFixFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        } catch (Exception ignored) {}
+    }
+
+    private void dispatchBgGpsFixToJs(double lat, double lng, double acc, long ts) {
+        runOnUiThread(() -> {
+            try {
+                if (getBridge() == null) return;
+                WebView webView = getBridge().getWebView();
+                if (webView == null) return;
+                String js = String.format(
+                    java.util.Locale.US,
+                    "if(window.AzRuntime&&window.AzRuntime.gps&&typeof window.AzRuntime.gps.pushExternalFix==='function'){window.AzRuntime.gps.pushExternalFix({latitude:%.7f,longitude:%.7f,accuracy:%.1f,timestamp:%d},'native-bg');}",
+                    lat, lng, acc, ts
+                );
+                webView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {}
+        });
     }
 
     private void dispatchTripleShakeToJs() {

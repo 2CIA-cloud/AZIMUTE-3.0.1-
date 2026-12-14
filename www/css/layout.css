@@ -2403,6 +2403,11 @@
   body.az-tactical-kb-open main#mainContainer {
     padding-bottom: calc(var(--az-tkb-h, 166px) + 18px) !important;
   }
+  body.az-tactical-kb-open main#mainContainer > section#view-rede.azimute-active-view {
+    height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 166px)) !important;
+    max-height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 166px)) !important;
+    padding-bottom: 4px !important;
+  }
   body.az-tactical-kb-open #azWhatsappGroupModal,
   body.az-tactical-kb-open #azTeamCommsModal {
     bottom: var(--az-tkb-h, 166px) !important;

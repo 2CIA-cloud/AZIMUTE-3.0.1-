@@ -1876,9 +1876,17 @@ public class AzimuteNativePlugin extends Plugin {
         Double lng = call.hasOption("lng") ? call.getDouble("lng") : null;
         double dLat = lat != null ? lat.doubleValue() : Double.NaN;
         double dLng = lng != null ? lng.doubleValue() : Double.NaN;
+        String colorId = call.getString("colorId", "ouro");
+        String status = call.getString("status", "EM PATRULHA");
+        String shape = call.getString("shape", "triangulo");
+        String crewRole = call.getString("crewRole", "");
+        String subroomId = call.getString("subroomId", "geral");
+        String subroomName = call.getString("subroomName", "GERAL");
+        boolean emergency = Boolean.TRUE.equals(call.getBoolean("emergency", false));
         if (getActivity() instanceof MainActivity) {
             ((MainActivity) getActivity()).setOverlaySessionState(
-                active, room, secretKey, uid, qra, brokerHost, brokerPort, brokerUser, brokerPass, tenantPrefix, dLat, dLng
+                active, room, secretKey, uid, qra, brokerHost, brokerPort, brokerUser, brokerPass, tenantPrefix, dLat, dLng,
+                colorId, status, shape, crewRole, subroomId, subroomName, emergency
             );
         }
         if (active && AzimuteOverlayService.isRunning()) {
@@ -1900,6 +1908,54 @@ public class AzimuteNativePlugin extends Plugin {
                 }
                 getContext().startService(svc);
             } catch (Exception ignored) {}
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void getBackgroundReadinessJson(PluginCall call) {
+        JSObject ret = new JSObject();
+        String jsonStr = "{}";
+        if (getActivity() instanceof MainActivity) {
+            jsonStr = ((MainActivity) getActivity()).getBackgroundReadinessJson();
+        }
+        try {
+            JSONObject parsed = new JSONObject(jsonStr);
+            ret = JSObject.fromJSONObject(parsed);
+        } catch (Exception ignored) {}
+        ret.put("rawJson", jsonStr);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestBatteryExemption(PluginCall call) {
+        boolean ok = false;
+        if (getActivity() instanceof MainActivity) {
+            ok = ((MainActivity) getActivity()).requestBatteryExemption();
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void requestBackgroundLocationSettings(PluginCall call) {
+        boolean ok = false;
+        if (getActivity() instanceof MainActivity) {
+            ok = ((MainActivity) getActivity()).requestBackgroundLocationSettings();
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void notifyWebSocketReady(PluginCall call) {
+        boolean ready = Boolean.TRUE.equals(call.getBoolean("ready", false));
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).notifyWebSocketReady(ready);
         }
         JSObject ret = new JSObject();
         ret.put("ok", true);

@@ -26,6 +26,7 @@ import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -67,6 +68,7 @@ public class AzimuteQthService extends Service implements SensorEventListener {
     private LocationListener nativeLocListener;
     private BroadcastReceiver screenOnReceiver;
     private ExecutorService geoExecutor;
+    private PowerManager.WakeLock qthWakeLock;
 
     private SensorManager sensorManager;
     private Sensor shakeSensor;
@@ -148,6 +150,16 @@ public class AzimuteQthService extends Service implements SensorEventListener {
         }
         running = true;
 
+        try {
+            if (qthWakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    qthWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "azimute:qth_wake");
+                    qthWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (qthWakeLock != null && !qthWakeLock.isHeld()) qthWakeLock.acquire();
+        } catch (Throwable ignored) {}
         ensureNativeLocationAndScreenListener();
         reloadBackgroundShakeConfig();
         return START_STICKY;
@@ -437,11 +449,11 @@ public class AzimuteQthService extends Service implements SensorEventListener {
                 };
                 if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                     locationManager.requestLocationUpdates(
-                        LocationManager.GPS_PROVIDER, 2000L, 5f, nativeLocListener
+                        LocationManager.GPS_PROVIDER, 2000L, 2f, nativeLocListener
                     );
                 } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                     locationManager.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER, 5000L, 12f, nativeLocListener
+                        LocationManager.NETWORK_PROVIDER, 4000L, 5f, nativeLocListener
                     );
                 }
                 refreshFromLastKnownNativeLocation(false);
@@ -540,6 +552,9 @@ public class AzimuteQthService extends Service implements SensorEventListener {
 
     private void stopNativeLocationAndReceivers() {
         unregisterShakeSensor();
+        try {
+            if (qthWakeLock != null && qthWakeLock.isHeld()) qthWakeLock.release();
+        } catch (Throwable ignored) {}
         try {
             if (locationManager != null && nativeLocListener != null) {
                 locationManager.removeUpdates(nativeLocListener);

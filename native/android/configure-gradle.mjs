@@ -56,7 +56,8 @@ function ensureAndroidDependencies(gradleText) {
   const requiredDeps = [
     "implementation 'com.google.mlkit:text-recognition:16.0.1'",
     "implementation 'com.google.mlkit:barcode-scanning:17.3.0'",
-    "implementation 'androidx.browser:browser:1.8.0'"
+    "implementation 'androidx.browser:browser:1.8.0'",
+    "implementation 'com.google.android.gms:play-services-location:21.3.0'"
   ];
   const missing = requiredDeps.filter((dep) => {
     const artifact = dep.match(/'([^']+):[^']+'/)?.[1] || dep;

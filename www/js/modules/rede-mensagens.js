@@ -845,8 +845,19 @@
       let targetUserNum = "";
       if (conv.kind === "direct") {
         const peerUidStr = String(conv.peerUid || "");
-        const matchedFriend = (state.friends || []).find(function (f) { return f && (f.uid === peerUidStr || ("num_" + f.userNumber) === peerUidStr); });
-        targetUserNum = (matchedFriend && matchedFriend.userNumber) || (peerUidStr.indexOf("num_") === 0 ? peerUidStr.slice(4) : "");
+        const matchedFriend = (state.friends || []).find(function (f) {
+          return f && (
+            f.uid === peerUidStr ||
+            ("num_" + f.userNumber) === peerUidStr ||
+            (conv.peerUserNumber && String(f.userNumber) === String(conv.peerUserNumber))
+          );
+        });
+        targetUserNum = String(
+          conv.peerUserNumber ||
+          (matchedFriend && matchedFriend.userNumber) ||
+          (peerUidStr.indexOf("num_") === 0 ? peerUidStr.slice(4) : "") ||
+          ""
+        ).replace(/\D+/g, "");
       }
       const dispatch = broadcastRedeWirePacket({
         kind: "rede_pkt",
@@ -863,13 +874,14 @@
         ts: now
       });
       let sentDirectSignal = false;
-      if (conv.kind === "direct" && targetUserNum && global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
+      if (conv.kind === "direct" && (targetUserNum || conv.peerUid) && global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
         sentDirectSignal = Boolean(global.AzTransport.publishInviteSignal({
           type: "DIRECT_MSG",
           fromId: myNum,
           fromUid: myProfile.uid,
           fromName: myProfile.indicativo,
           toId: targetUserNum,
+          toUid: conv.peerUid || "",
           msg: wireMsg,
           timestamp: now
         }));
@@ -1677,7 +1689,7 @@
       '<input type="file" id="azRedeAttachDocInp" accept="*/*" style="display:none;" />' +
       '<footer id="azRedeComposerFooter" style="flex-shrink:0;background:#0D0D0D;border-top:1px solid #222222;padding:6px 8px;display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:nowrap;">' +
         '<div style="flex:1;min-width:0;height:46px;background:#161616;border:1px solid rgba(197,168,105,0.35);border-radius:24px;display:flex;align-items:center;padding:0 8px 0 14px;gap:6px;box-sizing:border-box;">' +
-          '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" data-native-kb="1" data-no-tkb="1" placeholder="Mensagem" style="flex:1;min-width:0;height:100%;border:none;background:transparent;color:#F5F5F5;font-size:13px;outline:none;" />' +
+          '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" placeholder="Mensagem" style="flex:1;min-width:0;height:100%;border:none;background:transparent;color:#F5F5F5;font-size:13px;outline:none;" />' +
           '<button type="button" id="azRedePlusMenuBtn" aria-label="Anexar" title="Anexar" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:' + (ui.plusMenuOpen ? '#FFFFFF' : '#C5A869') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>' +
           '<button type="button" id="azRedeCamQuickBtn" aria-label="C\u00E2mera" title="C\u00E2mera" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>' +
         '</div>' +
@@ -1693,7 +1705,7 @@
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:9px;">' +
         '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">MURAL DA GUARNICAO</div>' +
         '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
-          '<input id="azRedeMuralInp" type="text" placeholder="Registrar aviso no mural da guarnicao..." autocorrect="on" spellcheck="true" data-native-kb="1" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;" />' +
+          '<input id="azRedeMuralInp" type="text" placeholder="Registrar aviso no mural da guarnicao..." autocorrect="on" spellcheck="true" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;" />' +
           '<button type="button" id="azRedeMuralPostBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">PUBLICAR</button>' +
         '</div>' +
         (state.mural.length ? state.mural.slice(-15).reverse().map(function (b) {
@@ -2082,7 +2094,7 @@
       '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:9px;">' +
         '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">PACOTES DE TERRENO DO SETOR (CACHE OFFLINE + COMPARTILHAMENTO)</div>' +
         '<div style="display:flex;gap:5px;">' +
-          '<input id="azRedePkgNameInp" type="text" placeholder="Identificacao do setor (ex: Quadrante Norte)..." autocorrect="on" spellcheck="true" data-native-kb="1" style="' + inpCss + 'flex:1;" />' +
+          '<input id="azRedePkgNameInp" type="text" placeholder="Identificacao do setor (ex: Quadrante Norte)..." autocorrect="on" spellcheck="true" style="' + inpCss + 'flex:1;" />' +
           '<button type="button" id="azRedeCreatePkgBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">GERAR PACOTE</button>' +
         '</div>' +
       '</div>' +
@@ -2246,9 +2258,6 @@
 
   function bindRedeDomEvents(host) {
     const byId = function (id) { return document.getElementById(id); };
-    host.querySelectorAll("input[type='text'], textarea").forEach(function (inp) {
-      if (typeof global.azBindNativeAutocorrectInput === "function") global.azBindNativeAutocorrectInput(inp);
-    });
     const topMenuBtn = byId("azRedeTopMenuBtn");
     if (topMenuBtn) {
       topMenuBtn.onclick = function (ev) {
@@ -3431,9 +3440,18 @@
   function handleFriendSignal(pkt) {
     if (!pkt || typeof pkt !== "object") return false;
     const myNum = getOrCreateUserNumber();
+    const tacRef = getTac();
+    const myUidNow = (tacRef && tacRef.myId) || myProfile.uid || "";
+    const myDevUid = (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function")
+      ? global.AzTransport.getPersistentDeviceUid()
+      : "";
     const toId = String(pkt.toId || "");
+    const toUid = String(pkt.toUid || "");
     const fromId = String(pkt.fromId || "");
-    if (!toId || toId !== myNum || !fromId || fromId === myNum) return false;
+    const fromUid = String(pkt.fromUid || "");
+    const matchesMyNum = Boolean(toId && toId === myNum);
+    const matchesMyUid = Boolean(toUid && (toUid === myUidNow || toUid === myDevUid || toUid === ("num_" + myNum)));
+    if ((!matchesMyNum && !matchesMyUid) || (fromId && fromId === myNum) || (fromUid && (fromUid === myUidNow || fromUid === myDevUid))) return false;
     const Az = getAz();
     if (pkt.type === "FRIEND_REQUEST") {
       const alreadyFriend = (state.friends || []).some(function (f) { return String(f.userNumber) === fromId; });
@@ -3477,16 +3495,37 @@
     if (pkt.type === "DIRECT_MSG" && pkt.msg) {
       const m = pkt.msg;
       const mid = String(m.id || "");
-      const tac = getTac();
-      const myUidNow = (tac && tac.myId) || myProfile.uid;
-      if (!mid || m.uid === myUidNow || String(m.userNumber || fromId) === myNum) return false;
-      const conv = ensureDirectConversation(m.uid || ("num_" + fromId), String(pkt.fromName || m.qra || ("USER " + fromId)), m.funcRole || "", m.viaturaPrefixo || "");
+      const senderNum = String(fromId || m.userNumber || "");
+      const senderUid = String(m.uid || fromUid || "");
+      if (!mid || (senderUid && (senderUid === myUidNow || senderUid === myDevUid)) || (senderNum && senderNum === myNum)) return false;
+      let conv = null;
+      const convValues = Object.values(state.conversations || {});
+      conv = convValues.find(function (c) {
+        if (!c || c.kind !== "direct") return false;
+        if (senderUid && (c.peerUid === senderUid || c.id === ("dm_" + senderUid))) return true;
+        if (senderNum && (c.peerUserNumber === senderNum || c.peerUid === ("num_" + senderNum) || c.id === ("dm_num_" + senderNum))) return true;
+        return false;
+      });
+      if (!conv) {
+        conv = ensureDirectConversation(senderUid || ("num_" + senderNum), String(pkt.fromName || m.qra || ("USER " + senderNum)), m.funcRole || "", m.viaturaPrefixo || "");
+      }
+      if (senderNum && !conv.peerUserNumber) conv.peerUserNumber = senderNum;
+      if (senderUid && (!conv.peerUid || conv.peerUid.indexOf("num_") === 0)) conv.peerUid = senderUid;
+      if (senderNum && Array.isArray(state.friends)) {
+        const fr = state.friends.find(function (f) { return f && String(f.userNumber) === senderNum; });
+        if (fr && senderUid && (!fr.uid || fr.uid.indexOf("num_") === 0)) fr.uid = senderUid;
+      }
       if ((conv.messages || []).some(function (x) { return String(x.id) === mid; })) return true;
       const storedMsg = Object.assign({}, m, { id: mid, convId: conv.id, mine: false, transport: "4G", status: "delivered" });
       conv.messages.push(storedMsg);
       if (conv.messages.length > 250) conv.messages = conv.messages.slice(-250);
-      if (!(global.azimuteCurrentViewId === "rede" && ui.activeConvId === conv.id)) {
+      recordRelationalMessage(conv, storedMsg);
+      const isViewingThisConv = global.azimuteCurrentViewId === "rede" && ui.activeConvId === conv.id && (typeof document === "undefined" || !document.hidden);
+      if (!isViewingThisConv) {
         conv.unread = (conv.unread || 0) + 1;
+        if (Az && typeof Az.showToast === "function") {
+          Az.showToast("DM de " + (pkt.fromName || m.qra || ("#" + senderNum)) + ": " + String(m.text || "Nova mensagem").slice(0, 48), 3200);
+        }
       }
       persistState();
       renderView();
@@ -3545,10 +3584,17 @@
       }
       const host = document.getElementById("view-rede");
       if (host && host.classList.contains("azimute-active-view")) {
-        host.style.height = vvH + "px";
-        host.style.paddingBottom = kbInset > 80
-          ? "6px"
-          : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+        const tkbOpen = document.body && document.body.classList.contains("az-tactical-kb-open");
+        const tkbH = tkbOpen ? (parseInt(rootEl.style.getPropertyValue("--az-tkb-h"), 10) || 166) : 0;
+        if (tkbOpen) {
+          host.style.height = Math.max(220, vvH - tkbH) + "px";
+          host.style.paddingBottom = "4px";
+        } else {
+          host.style.height = vvH + "px";
+          host.style.paddingBottom = kbInset > 80
+            ? "6px"
+            : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+        }
         const scroller = document.getElementById("azRedeMessagesScroller");
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
       }

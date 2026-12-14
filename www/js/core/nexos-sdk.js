@@ -917,7 +917,7 @@
     const bCfg = (global.AzTac && typeof global.AzTac.getBrokerConfig === "function") ? global.AzTac.getBrokerConfig() : {};
     const secretKey = (global.AzTac && typeof global.AzTac.getRoomSecretKey === "function") ? global.AzTac.getRoomSecretKey() : String(cfg.roomCode || "");
     const sig = active
-      ? `${cfg.roomCode}|${cfg.uid || ""}|${cfg.qra || ""}|${bCfg.tlsHost || ""}|${bCfg.username || ""}|${bCfg.tenantPrefix || ""}`
+      ? `${cfg.roomCode}|${cfg.uid || ""}|${cfg.qra || ""}|${cfg.colorId || ""}|${cfg.status || ""}|${cfg.shape || ""}|${cfg.crewRole || ""}|${cfg.subroomId || ""}|${Boolean(cfg.emergency)}|${bCfg.tlsHost || ""}|${bCfg.username || ""}|${bCfg.tenantPrefix || ""}`
       : "off";
     if (sig === _lastOverlayStateSig) return;
     _lastOverlayStateSig = sig;
@@ -930,6 +930,13 @@
           secretKey: secretKey,
           uid: String(cfg.uid || ""),
           qra: String(cfg.qra || ""),
+          colorId: String(cfg.colorId || "ouro"),
+          status: String(cfg.status || "EM PATRULHA"),
+          shape: String(cfg.shape || "triangulo"),
+          crewRole: String(cfg.crewRole || ""),
+          subroomId: String(cfg.subroomId || "geral"),
+          subroomName: String(cfg.subroomName || "GERAL"),
+          emergency: Boolean(cfg.emergency),
           brokerHost: String(bCfg.tlsHost || "gff110ff.aka.us-east-1.emqxsl.com"),
           brokerPort: Number(bCfg.tlsPort || 8883),
           brokerUser: String(bCfg.username || "azimute_op"),

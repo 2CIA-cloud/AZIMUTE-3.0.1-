@@ -112,12 +112,12 @@
 
   function getGpsWatchOptions() {
     if (gpsProfile === "high") {
-      return { enableHighAccuracy: true, maximumAge: 8000, timeout: 8000 };
+      return { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 };
     }
     if (gpsProfile === "eco") {
       return { enableHighAccuracy: false, maximumAge: 8000, timeout: 15000 };
     }
-    return { enableHighAccuracy: true, maximumAge: 8000, timeout: 10000 };
+    return { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 };
   }
 
   function setGpsProfile(nextProfile) {
@@ -138,9 +138,12 @@
     if (runtimeKalmanFilter) return runtimeKalmanFilter;
     if (global.AzGpsFilter && typeof global.AzGpsFilter.createStationaryKalmanFilter === "function") {
       runtimeKalmanFilter = global.AzGpsFilter.createStationaryKalmanFilter({
-        minMoveM: 5.0,
-        minSpeedKmh: 1.2,
-        highAccGateM: 20.0
+        minMoveM: 2.5,
+        minSpeedKmh: 0.9,
+        highAccGateM: 28.0,
+        walkNoiseCapM: 4.5,
+        walkNoiseRatio: 0.25,
+        noisyHighAccRatio: 0.30
       });
     }
     return runtimeKalmanFilter;

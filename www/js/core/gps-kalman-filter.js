@@ -27,6 +27,9 @@
     const minSpeedMps = minSpeedKmh / 3.6;
     const highAccGateM = Number.isFinite(Number(cfg.highAccGateM)) ? Number(cfg.highAccGateM) : 20.0;
     const maxAcceptableAccM = Number.isFinite(Number(cfg.maxAcceptableAccM)) ? Number(cfg.maxAcceptableAccM) : 55.0;
+    const walkNoiseCapM = Number.isFinite(Number(cfg.walkNoiseCapM)) ? Number(cfg.walkNoiseCapM) : 10.5;
+    const walkNoiseRatio = Number.isFinite(Number(cfg.walkNoiseRatio)) ? Number(cfg.walkNoiseRatio) : 0.42;
+    const noisyHighAccRatio = Number.isFinite(Number(cfg.noisyHighAccRatio)) ? Number(cfg.noisyHighAccRatio) : 0.55;
 
     const alleyAccRejectM = Number.isFinite(Number(cfg.alleyAccRejectM)) ? Number(cfg.alleyAccRejectM) : 35.0;
     const alleyJumpMaxMps = Number.isFinite(Number(cfg.alleyJumpMaxMps)) ? Number(cfg.alleyJumpMaxMps) : 14.0;
@@ -141,11 +144,11 @@
         || (rawAcc <= 28 && lastAcc > rawAcc * 1.45)
         || (lastAcc - rawAcc >= 5 && rawAcc <= 35 && distM >= 4);
       const lowSpeed = speedMps !== null ? (speedMps < minSpeedMps) : (estSpeedMps < minSpeedMps);
-      const noisyHighAcc = rawAcc > highAccGateM && distM < Math.max(minMoveM, rawAcc * 0.55);
+      const noisyHighAcc = rawAcc > highAccGateM && distM < Math.max(minMoveM, rawAcc * noisyHighAccRatio);
       const withinDeadband = distM < minMoveM;
       const effSpeedMps = speedMps !== null ? speedMps : estSpeedMps;
       // Filtro anti-oscilacao a pe: suprime zigue-zague dentro da margem de erro GNSS em baixa velocidade
-      const walkNoiseFloorM = Math.max(minMoveM, Math.min(10.5, rawAcc * 0.42));
+      const walkNoiseFloorM = Math.max(minMoveM, Math.min(walkNoiseCapM, rawAcc * walkNoiseRatio));
       const walkingJitter = !accuracySignificantlyImproved && effSpeedMps < 1.9 && rawAcc >= 14 && distM < walkNoiseFloorM;
 
       if (!force && !accuracySignificantlyImproved && ((lowSpeed && (withinDeadband || noisyHighAcc)) || walkingJitter)) {

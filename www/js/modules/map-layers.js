@@ -8182,10 +8182,16 @@
     let remoteMetaSeen = false;
     let subscribedSent = false;
     let connackTimer = null;
-    const cleanUidShort = String(tac.myId || "op").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 10) || "op";
-    const clientId = (window.AzTransport && typeof window.AzTransport.getPersistentDeviceClientId === "function")
-      ? window.AzTransport.getPersistentDeviceClientId("live")
-      : ("az_" + cleanUidShort + "_" + Math.floor(1000 + Math.random() * 8999));
+    const notifyNativeWebSocketReady = function (ready) {
+      const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+      if (plug && typeof plug.notifyWebSocketReady === "function") {
+        try { plug.notifyWebSocketReady({ ready: Boolean(ready) }); } catch (_) {}
+      }
+    };
+    const cleanUidShort = String(tac.myId || "op").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "op";
+    const clientId = (window.AzTransport && typeof window.AzTransport.getWebClientId === "function")
+      ? window.AzTransport.getWebClientId(tac.myId)
+      : ("azweb_" + cleanUidShort);
     try {
       const ws = new WebSocket(bCfg.wsUrl || window.AzTransport.DEFAULT_WS_URL, "mqtt");
       ws.binaryType = "arraybuffer";
@@ -8219,6 +8225,7 @@
 
         tac.roomJoined = true;
         tac._lastMqttTrafficTs = Date.now();
+        notifyNativeWebSocketReady(true);
         if (!tac.roomJoinedAt) tac.roomJoinedAt = Date.now();
         if (st) { st.textContent = `AO VIVO: ${tac.roomCode}`; st.style.color = "#4ADE80"; }
         if (typeof window._azRenderAllTeamColorSwatches === "function") window._azRenderAllTeamColorSwatches();
@@ -8341,12 +8348,14 @@
         }
       };
       ws.onerror = function () {
+        notifyNativeWebSocketReady(false);
         if (st) {
           st.textContent = isLocalNetworkOffline() ? "SEM REDE (MODO AVIÃO / OFFLINE)" : "OSCILAÇÃO DE REDE";
           st.style.color = "#EF4444";
         }
       };
       ws.onclose = function () {
+        notifyNativeWebSocketReady(false);
         clearInterval(tac._mqttPingTimer);
         clearInterval(tac._enlaceHeartbeatTimer);
         clearTimeout(tac._enlaceEchoTimeout);
@@ -9111,6 +9120,13 @@
         roomCode: inRoom ? tac.roomCode : "",
         uid: tac.myId,
         qra: tac.myQra || "OPERADOR",
+        colorId: tac.emergencyActive ? "vermelho" : (tac.myColorId || "ouro"),
+        status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : getEffectiveMyStatus(),
+        shape: normalizeOperatorShape(tac.myShape),
+        crewRole: tac.myCrewRole || "",
+        subroomId: tac.mySubroomId || "geral",
+        subroomName: tac.mySubroomName || "GERAL",
+        emergency: Boolean(tac.emergencyActive),
         lat: tac.myPos ? tac.myPos.lat : undefined,
         lng: tac.myPos ? tac.myPos.lng : undefined
       });
@@ -12999,9 +13015,10 @@ function checkReagruparProximity() {
   window.azimuteRepublishNow = republishMyPositionNow;
   window.addEventListener("az:app-resume", function (ev) { republishMyPositionNow((ev && ev.detail && ev.detail.reason) || "resume"); });
 
-  // Heartbeat em segundo plano: republica posicao a cada 30 s com a tela bloqueada / app minimizado
+  // Heartbeat em segundo plano (Web/PWA): no Android nativo o AzimuteBgMqttService assume a transmissao unica
   const _bgPosHeartbeatTimer = setInterval(function () {
-    if (document.hidden && tac.roomCode && tac.myPos) republishMyPositionNow("bg_heartbeat");
+    const isNativeCap = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+    if (!isNativeCap && document.hidden && tac.roomCode && tac.myPos) republishMyPositionNow("bg_heartbeat");
   }, 30000);
   if (_bgPosHeartbeatTimer && typeof _bgPosHeartbeatTimer.unref === "function") _bgPosHeartbeatTimer.unref();
 

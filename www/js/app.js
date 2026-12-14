@@ -5659,6 +5659,8 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
   let _azBgWatcherId = null;
   let _azBgWatcherStarting = false;
   let _azWebBgWatchId = null;
+  let _azPostNotifsRequested = false;
+  let _azBatteryExemptionPrompted = false;
 
   async function syncRoomBackgroundGeolocation() {
     const Az = window.AzTac || null;
@@ -5666,6 +5668,8 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     const active = Boolean(tac && tac.roomCode);
     const bgGeo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation;
     const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+    const platform = (window.Capacitor && typeof window.Capacitor.getPlatform === "function") ? window.Capacitor.getPlatform() : "web";
+    const isAndroidNative = isNative && platform === "android";
 
     if (!active) {
       if (_azBgWatcherId && bgGeo && typeof bgGeo.removeWatcher === "function") {
@@ -5680,11 +5684,49 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
       return;
     }
 
-    const pushPos = function (lat, lng) {
+    // No Android nativo, o AzimuteBgMqttService e o unico Foreground Service de localizacao e transmissao MQTT
+    if (isAndroidNative) {
+      if (_azBgWatcherId && bgGeo && typeof bgGeo.removeWatcher === "function") {
+        const widOld = _azBgWatcherId;
+        _azBgWatcherId = null;
+        try { await bgGeo.removeWatcher({ id: widOld }); } catch (_) {}
+      }
+      const nativePlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+      if (nativePlug) {
+        if (!_azPostNotifsRequested && typeof nativePlug.requestPostNotificationsPermission === "function") {
+          _azPostNotifsRequested = true;
+          try { await nativePlug.requestPostNotificationsPermission(); } catch (_) {}
+        }
+        if (!_azBatteryExemptionPrompted && typeof nativePlug.getBackgroundReadinessJson === "function") {
+          _azBatteryExemptionPrompted = true;
+          try {
+            const readiness = await nativePlug.getBackgroundReadinessJson();
+            if (readiness && readiness.ignoringBattery === false && typeof nativePlug.requestBatteryExemption === "function") {
+              await nativePlug.requestBatteryExemption();
+            }
+          } catch (_) {}
+        }
+      }
+      return;
+    }
+
+    const pushPos = function (lat, lng, acc) {
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       const curTac = window.azTacState || (window.AzTac && window.AzTac.tac) || null;
       if (!curTac || !curTac.roomCode) return;
-      curTac.myPos = { lat: lat, lng: lng, ts: Date.now() };
+      curTac.myPos = { lat: lat, lng: lng, accuracy: Number.isFinite(acc) ? acc : null, ts: Date.now() };
+      if (window.AzRuntime && window.AzRuntime.gps && typeof window.AzRuntime.gps.pushExternalFix === "function") {
+        try {
+          window.AzRuntime.gps.pushExternalFix({
+            latitude: lat,
+            longitude: lng,
+            accuracy: Number.isFinite(acc) ? acc : undefined,
+            timestamp: Date.now()
+          }, "capacitor-native");
+        } catch (_) {}
+      }
+      // Quando nativo em 2o plano (tela bloqueada), o AzimuteBgMqttService e a fonte unica de transmissao MQTT (evita duplicidade)
+      if (isNative && document.hidden) return;
       if (window.AzTac && typeof window.AzTac.broadcastPacket === "function") {
         try {
           window.AzTac.broadcastPacket({
@@ -5701,6 +5743,13 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     };
 
     if (isNative && bgGeo && typeof bgGeo.addWatcher === "function") {
+      if (!_azPostNotifsRequested) {
+        _azPostNotifsRequested = true;
+        const nativePlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+        if (nativePlug && typeof nativePlug.requestPostNotificationsPermission === "function") {
+          try { await nativePlug.requestPostNotificationsPermission(); } catch (_) {}
+        }
+      }
       if (!_azBgWatcherId && !_azBgWatcherStarting) {
         _azBgWatcherStarting = true;
         try {
@@ -5709,10 +5758,10 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
             backgroundTitle: "AZIMUTE",
             requestPermissions: true,
             stale: false,
-            distanceFilter: 5
+            distanceFilter: 2
           }, function (location, error) {
             if (error || !location) return;
-            pushPos(Number(location.latitude), Number(location.longitude));
+            pushPos(Number(location.latitude), Number(location.longitude), Number(location.accuracy));
           });
         } catch (_) {
           _azBgWatcherId = null;
@@ -5727,7 +5776,7 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
       try {
         _azWebBgWatchId = navigator.geolocation.watchPosition(function (pos) {
           if (pos && pos.coords) pushPos(Number(pos.coords.latitude), Number(pos.coords.longitude));
-        }, function () {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
+        }, function () {}, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
       } catch (_) {}
     }
   }

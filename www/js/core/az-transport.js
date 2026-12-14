@@ -393,6 +393,11 @@
     return ("azimute_" + devUid + "_" + tag).slice(0, 48);
   }
 
+  function getWebClientId(uid) {
+    const raw = String(uid || getPersistentDeviceUid() || "op").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16) || "op";
+    return "azweb_" + raw;
+  }
+
   /**
    * Monta quadro PUBLISH MQTT 3.1.1 para texto ou binario com suporte opcional a retained/qos.
    */
@@ -485,6 +490,7 @@
     let pingTimer = null;
     let reconnectTimer = null;
     let disposed = false;
+    let connacked = false;
 
     function clearTimers() {
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
@@ -525,6 +531,7 @@
             const frm = frames[i];
             if (frm.type === "CONNACK") {
               if (frm.returnCode === 0) {
+                connacked = true;
                 const topics = typeof opts.getTopics === "function" ? opts.getTopics() : opts.topics;
                 if (topics && (!Array.isArray(topics) || topics.length)) {
                   try { sock.send(buildMqttSubscribeFrame(2, topics, 0)); } catch (_) {}
@@ -554,6 +561,7 @@
         };
 
         sock.onclose = function () {
+          connacked = false;
           clearInterval(pingTimer);
           pingTimer = null;
           if (ws === sock) ws = null;
@@ -571,7 +579,7 @@
     }
 
     function publish(topic, payload, options) {
-      if (!ws || ws.readyState !== 1 || !topic) return false;
+      if (!ws || ws.readyState !== 1 || !connacked || !topic) return false;
       try {
         ws.send(buildMqttPublishFrame(topic, payload, options));
         return true;
@@ -581,6 +589,7 @@
     }
 
     function stop() {
+      connacked = false;
       clearTimers();
       if (ws) {
         const closing = ws;
@@ -599,7 +608,7 @@
       publish: publish,
       stop: stop,
       dispose: dispose,
-      isConnected: function () { return Boolean(ws && ws.readyState === 1); }
+      isConnected: function () { return Boolean(ws && ws.readyState === 1 && connacked); }
     };
   }
 
@@ -741,11 +750,15 @@
     let sent = 0;
     for (let i = 0; i < queue.length; i++) {
       const msg = queue[i];
-      if (!msg || !msg.toId) continue;
+      if (!msg || (!msg.toId && !msg.toUid)) continue;
       const body = JSON.stringify(msg);
-      const okGlobal = _inviteClient.publish("azimute/invites", body);
-      const okUser = _inviteClient.publish("azimute/user/" + String(msg.toId), body);
-      if (okGlobal || okUser) sent++;
+      const isDirect = msg.type === "DIRECT_MSG";
+      const okGlobal = isDirect ? false : _inviteClient.publish("azimute/invites", body);
+      const okUser = msg.toId ? _inviteClient.publish("azimute/user/" + String(msg.toId), body) : false;
+      const okUid = (msg.toUid && String(msg.toUid) !== ("num_" + String(msg.toId || "")))
+        ? _inviteClient.publish("azimute/user/" + String(msg.toUid), body)
+        : false;
+      if (okGlobal || okUser || okUid) sent++;
       else remaining.push(msg);
     }
     saveInviteQueue(INVITE_OUTBOX_KEY, remaining);
@@ -762,7 +775,10 @@
       },
       shouldReconnect: function () { return true; },
       getTopics: function () {
-        return ["azimute/user/" + getLocalUserNumber(), "azimute/invites"];
+        const topics = ["azimute/user/" + getLocalUserNumber(), "azimute/invites"];
+        const devUid = getPersistentDeviceUid();
+        if (devUid) topics.push("azimute/user/" + devUid);
+        return topics;
       },
       onConnack: function () {
         flushInviteOutbox();
@@ -771,10 +787,15 @@
         if (!payloadStr) return;
         let msg = null;
         try { msg = JSON.parse(payloadStr); } catch (_) {}
-        if (!msg || (msg.type !== "FRIEND_REQUEST" && msg.type !== "FRIEND_ACCEPT")) return;
+        if (!msg || (msg.type !== "FRIEND_REQUEST" && msg.type !== "FRIEND_ACCEPT" && msg.type !== "DIRECT_MSG")) return;
         const myNum = getLocalUserNumber();
-        if (String(msg.toId || "") !== myNum) return;
-        if (String(msg.fromId || "") === myNum) return;
+        const myUid = getPersistentDeviceUid();
+        const toId = String(msg.toId || "");
+        const toUid = String(msg.toUid || "");
+        const isForMe = (toId && toId === myNum) || (toUid && (toUid === myUid || toUid === ("num_" + myNum)));
+        if (!isForMe) return;
+        if (String(msg.fromId || "") === myNum && !toUid) return;
+        if (msg.fromUid && String(msg.fromUid) === myUid) return;
         if (global.AzRedeMensagens && typeof global.AzRedeMensagens.handleFriendSignal === "function") {
           global.AzRedeMensagens.handleFriendSignal(msg);
         } else {
@@ -794,7 +815,7 @@
   }
 
   function publishInviteSignal(payload) {
-    if (!payload || !payload.toId) return false;
+    if (!payload || (!payload.toId && !payload.toUid)) return false;
     const cli = ensureInviteClient();
     if (cli && !cli.isConnected()) cli.connect();
     const queue = loadInviteQueue(INVITE_OUTBOX_KEY);
@@ -934,6 +955,7 @@
     DEVICE_UID_KEY: DEVICE_UID_KEY,
     getPersistentDeviceUid: getPersistentDeviceUid,
     getPersistentDeviceClientId: getPersistentDeviceClientId,
+    getWebClientId: getWebClientId,
     DEFAULT_WS_URL: DEFAULT_WS_URL,
     DEFAULT_TLS_HOST: DEFAULT_TLS_HOST,
     DEFAULT_TLS_PORT: DEFAULT_TLS_PORT,

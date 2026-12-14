@@ -1,5 +1,7 @@
 package br.com.azimute.app;
 
+import android.Manifest;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -8,10 +10,12 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -19,8 +23,13 @@ import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -28,6 +37,13 @@ import android.os.PowerManager;
 import android.util.Base64;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
+import androidx.core.content.ContextCompat;
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -37,10 +53,15 @@ import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
@@ -61,6 +82,13 @@ public class AzimuteBgMqttService extends Service {
     public static final int NOTIF_ID_BG_SVC = 30109;
     public static final String ACTION_START = "br.com.azimute.app.ACTION_START_BG_MQTT";
     public static final String ACTION_STOP = "br.com.azimute.app.ACTION_STOP_BG_MQTT";
+    public static final String ACTION_SET_APP_STATE = "br.com.azimute.app.ACTION_SET_BG_APP_STATE";
+    public static final String ACTION_WS_STATE = "br.com.azimute.app.ACTION_WS_STATE";
+    public static final String EXTRA_WS_READY = "wsReady";
+    public static final String ACTION_WATCHDOG_PULSE = "br.com.azimute.app.ACTION_WATCHDOG_PULSE";
+    public static final String ACTION_BG_GPS_FIX = "br.com.azimute.app.BG_GPS_FIX";
+    private static final int WATCHDOG_REQ_CODE = 30119;
+    private static final String PREFS_BG_SESSION = "az_bg_session_state";
 
     private static final String DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
     private static final int DEFAULT_BROKER_PORT = 8883;
@@ -68,10 +96,25 @@ public class AzimuteBgMqttService extends Service {
     private static final String DEFAULT_BROKER_PASS = "BLACKLIST1";
 
     private static volatile boolean running = false;
+    private static volatile boolean appInForeground = true;
+    private static volatile boolean webSocketReady = false;
+    private static volatile long foregroundEnteredAtMs = 0L;
+    private static volatile double latestLat = Double.NaN;
+    private static volatile double latestLng = Double.NaN;
+    private static volatile float latestAcc = 0f;
+    private static volatile long latestFixTs = 0L;
 
     private String roomCode = "";
     private String roomSecretKey = "";
     private String selfUid = "";
+    private String selfQra = "OPERADOR";
+    private String selfColorId = "ouro";
+    private String selfStatus = "EM PATRULHA";
+    private String selfShape = "triangulo";
+    private String selfCrewRole = "";
+    private String selfSubroomId = "geral";
+    private String selfSubroomName = "GERAL";
+    private boolean selfEmergency = false;
     private String brokerHost = DEFAULT_BROKER_HOST;
     private int brokerPort = DEFAULT_BROKER_PORT;
     private String brokerUser = DEFAULT_BROKER_USER;
@@ -81,15 +124,75 @@ public class AzimuteBgMqttService extends Service {
     private volatile boolean workerStop = false;
     private Thread mqttThread;
     private SSLSocket activeSocket;
+    private volatile OutputStream activeOut;
+    private final Object mqttWriteLock = new Object();
     private SecretKeySpec aesRoomKey;
     private volatile AudioTrack rxAudioTrack;
     private volatile Ringtone activeRemoteRingtone;
     private PowerManager.WakeLock partialWakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private FusedLocationProviderClient fusedClient;
+    private LocationCallback fusedCallback;
+    private volatile boolean fusedActive = false;
+    private LocationManager bgLocationManager;
+    private LocationListener bgLocationListener;
+    private ConnectivityManager connectivityMgr;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private volatile long currentNetworkHandle = -1L;
+    private final ExecutorService bgPosPublishExec = Executors.newSingleThreadExecutor();
+    private volatile double lastBgLat = Double.NaN;
+    private volatile double lastBgLng = Double.NaN;
+    private volatile float lastBgAcc = 0f;
+    private volatile long lastBgPosPublishMs = 0L;
+    private volatile long lastGpsFixAtMs = 0L;
+    private volatile long lastAccurateFixAtMs = 0L;
+    private volatile long lastServerRxMs = 0L;
+    private volatile long pingSentAtMs = 0L;
+    private volatile long lastNotifUpdateMs = 0L;
     private final ConcurrentHashMap<String, Long> lastPttNotifByUid = new ConcurrentHashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    public static boolean isRunning() {
-        return running;
+    public static boolean isRunning() { return running; }
+    public static boolean isWebSocketReady() { return webSocketReady; }
+    public static double getLatestLat() { return latestLat; }
+    public static double getLatestLng() { return latestLng; }
+    public static float getLatestAcc() { return latestAcc; }
+    public static long getLatestFixTs() { return latestFixTs; }
+
+    private boolean shouldPublishNativelyNow() {
+        if (!appInForeground) return true;
+        long now = System.currentTimeMillis();
+        return !webSocketReady && (now - foregroundEnteredAtMs) < 6000L;
+    }
+
+    private boolean startForegroundSafe(Notification notif, boolean isBackgroundRestart) {
+        boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        if (!hasFine && !hasCoarse) {
+            teardown();
+            stopSelf();
+            return false;
+        }
+        if (isBackgroundRestart && Build.VERSION.SDK_INT >= 34) {
+            boolean hasBg = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            if (!hasBg) {
+                teardown();
+                stopSelf();
+                return false;
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID_BG_SVC, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            } else {
+                startForeground(NOTIF_ID_BG_SVC, notif);
+            }
+            return true;
+        } catch (SecurityException | IllegalStateException ignored) {
+            teardown();
+            stopSelf();
+            return false;
+        }
     }
 
     @Override
@@ -99,15 +202,70 @@ public class AzimuteBgMqttService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent != null ? intent.getAction() : ACTION_STOP;
+        String action = intent != null ? intent.getAction() : ACTION_START;
+        boolean isBgRestart = (intent == null);
         if (ACTION_STOP.equals(action)) {
+            if (intent == null || intent.getBooleanExtra("clearSession", true)) {
+                try { getSharedPreferences(PREFS_BG_SESSION, Context.MODE_PRIVATE).edit().clear().apply(); } catch (Exception ignored) {}
+            }
             teardown();
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        if (intent != null) {
+        if (ACTION_WS_STATE.equals(action) && intent != null) {
+            webSocketReady = intent.getBooleanExtra(EXTRA_WS_READY, false);
+            return START_STICKY;
+        }
+
+        if (ACTION_SET_APP_STATE.equals(action) && intent != null) {
+            boolean nextFg = intent.getBooleanExtra("inForeground", true);
+            boolean wasFg = appInForeground;
+            appInForeground = nextFg;
+            if (nextFg && !wasFg) {
+                foregroundEnteredAtMs = System.currentTimeMillis();
+            } else if (!nextFg) {
+                webSocketReady = false;
+            }
+            if (running && wasFg && !nextFg && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
+                publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
+            }
+            return START_STICKY;
+        }
+
+        if (ACTION_WATCHDOG_PULSE.equals(action)) {
+            if (roomCode == null || roomCode.isEmpty()) {
+                restoreSessionFromPrefs();
+            }
+            if (roomCode == null || roomCode.isEmpty()) {
+                teardown();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            ensureBgChannel();
+            if (!running) {
+                if (!startForegroundSafe(buildForegroundStatusNotification(), true)) return START_NOT_STICKY;
+                running = true;
+            }
+            scheduleWatchdogAlarm();
+            if (activeSocket == null || activeSocket.isClosed() || (System.currentTimeMillis() - lastServerRxMs > 45000L)) {
+                restartMqttWorker();
+            }
+            if (shouldPublishNativelyNow() && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)
+                && (System.currentTimeMillis() - lastBgPosPublishMs >= 10000L)) {
+                publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
+            }
+            refreshStatusNotificationThrottled();
+            return START_STICKY;
+        }
+
+        if (intent == null) {
+            restoreSessionFromPrefs();
+        } else {
             boolean connChanged = false;
+            if (intent.hasExtra("inForeground")) {
+                appInForeground = intent.getBooleanExtra("inForeground", appInForeground);
+            }
             String nextHost = intent.getStringExtra("brokerHost");
             if (nextHost != null) {
                 String clean = nextHost.trim();
@@ -136,6 +294,21 @@ public class AzimuteBgMqttService extends Service {
             }
             String nextUid = intent.getStringExtra("uid");
             if (nextUid != null) selfUid = nextUid.trim();
+            String nextQra = intent.getStringExtra("qra");
+            if (nextQra != null && !nextQra.trim().isEmpty()) selfQra = nextQra.trim();
+            String nextCol = intent.getStringExtra("colorId");
+            if (nextCol != null && !nextCol.trim().isEmpty()) selfColorId = nextCol.trim();
+            String nextSt = intent.getStringExtra("status");
+            if (nextSt != null && !nextSt.trim().isEmpty()) selfStatus = nextSt.trim();
+            String nextShape = intent.getStringExtra("shape");
+            if (nextShape != null && !nextShape.trim().isEmpty()) selfShape = nextShape.trim();
+            String nextRole = intent.getStringExtra("crewRole");
+            if (nextRole != null) selfCrewRole = nextRole.trim();
+            String nextSubId = intent.getStringExtra("subroomId");
+            if (nextSubId != null && !nextSubId.trim().isEmpty()) selfSubroomId = nextSubId.trim();
+            String nextSubName = intent.getStringExtra("subroomName");
+            if (nextSubName != null && !nextSubName.trim().isEmpty()) selfSubroomName = nextSubName.trim();
+            if (intent.hasExtra("emergency")) selfEmergency = intent.getBooleanExtra("emergency", false);
 
             String nextRoom = intent.getStringExtra("roomCode");
             String nextSecret = intent.getStringExtra("secretKey");
@@ -146,6 +319,26 @@ public class AzimuteBgMqttService extends Service {
                 roomCode = cleanRoom;
                 roomSecretKey = cleanSecret;
                 deriveAesKey(roomSecretKey);
+                try {
+                    getSharedPreferences(PREFS_BG_SESSION, Context.MODE_PRIVATE).edit()
+                        .putString("roomCode", roomCode)
+                        .putString("secretKey", roomSecretKey)
+                        .putString("uid", selfUid)
+                        .putString("qra", selfQra)
+                        .putString("colorId", selfColorId)
+                        .putString("status", selfStatus)
+                        .putString("shape", selfShape)
+                        .putString("crewRole", selfCrewRole)
+                        .putString("subroomId", selfSubroomId)
+                        .putString("subroomName", selfSubroomName)
+                        .putBoolean("emergency", selfEmergency)
+                        .putString("brokerHost", brokerHost)
+                        .putInt("brokerPort", brokerPort)
+                        .putString("brokerUser", brokerUser)
+                        .putString("brokerPass", brokerPass)
+                        .putString("tenantPrefix", tenantPrefix)
+                        .apply();
+                } catch (Exception ignored) {}
                 if (changed || connChanged || mqttThread == null) {
                     restartMqttWorker();
                 }
@@ -159,17 +352,43 @@ public class AzimuteBgMqttService extends Service {
         }
 
         ensureBgChannel();
-        acquirePartialWakeLock();
-        Notification notif = buildForegroundStatusNotification();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID_BG_SVC, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID_BG_SVC, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MANIFEST);
-        } else {
-            startForeground(NOTIF_ID_BG_SVC, notif);
+        if (!startForegroundSafe(buildForegroundStatusNotification(), isBgRestart)) {
+            return START_NOT_STICKY;
         }
+        acquirePartialWakeLock();
+        acquireWifiLock();
+        registerNetworkWatcher();
+        startBgLocationTracking();
+        scheduleWatchdogAlarm();
         running = true;
         return START_STICKY;
+    }
+
+    private void restoreSessionFromPrefs() {
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_BG_SESSION, Context.MODE_PRIVATE);
+            String savedRoom = sp.getString("roomCode", "");
+            if (!savedRoom.isEmpty()) {
+                roomCode = savedRoom;
+                roomSecretKey = sp.getString("secretKey", savedRoom);
+                selfUid = sp.getString("uid", "");
+                selfQra = sp.getString("qra", "OPERADOR");
+                selfColorId = sp.getString("colorId", "ouro");
+                selfStatus = sp.getString("status", "EM PATRULHA");
+                selfShape = sp.getString("shape", "triangulo");
+                selfCrewRole = sp.getString("crewRole", "");
+                selfSubroomId = sp.getString("subroomId", "geral");
+                selfSubroomName = sp.getString("subroomName", "GERAL");
+                selfEmergency = sp.getBoolean("emergency", false);
+                brokerHost = sp.getString("brokerHost", DEFAULT_BROKER_HOST);
+                brokerPort = sp.getInt("brokerPort", DEFAULT_BROKER_PORT);
+                brokerUser = sp.getString("brokerUser", DEFAULT_BROKER_USER);
+                brokerPass = sp.getString("brokerPass", DEFAULT_BROKER_PASS);
+                tenantPrefix = sp.getString("tenantPrefix", "azimute/v3");
+                deriveAesKey(roomSecretKey);
+                if (mqttThread == null) restartMqttWorker();
+            }
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -212,7 +431,7 @@ public class AzimuteBgMqttService extends Service {
                 }
             }
             if (partialWakeLock != null && !partialWakeLock.isHeld()) {
-                partialWakeLock.acquire(30L * 60L * 1000L);
+                partialWakeLock.acquire();
             }
         } catch (Throwable ignored) {}
     }
@@ -225,14 +444,297 @@ public class AzimuteBgMqttService extends Service {
         } catch (Throwable ignored) {}
     }
 
+    @SuppressWarnings("deprecation")
+    private void acquireWifiLock() {
+        try {
+            if (wifiLock == null) {
+                WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wm != null) {
+                    int mode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wm.createWifiLock(mode, "azimute:bg_wifi_lock");
+                    wifiLock.setReferenceCounted(false);
+                }
+            }
+            if (wifiLock != null && !wifiLock.isHeld()) {
+                wifiLock.acquire();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void releaseWifiLock() {
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void handleIncomingNativeLocation(Location loc, String sourceTag) {
+        if (loc == null) return;
+        long now = System.currentTimeMillis();
+        String provider = loc.getProvider() != null ? loc.getProvider() : sourceTag;
+        boolean isNet = LocationManager.NETWORK_PROVIDER.equalsIgnoreCase(provider);
+        float acc = loc.hasAccuracy() ? loc.getAccuracy() : 0f;
+
+        if (isNet && lastGpsFixAtMs > 0L && (now - lastGpsFixAtMs) < 15000L) {
+            return;
+        }
+        if (acc > 35f && lastAccurateFixAtMs > 0L && (now - lastAccurateFixAtMs) < 30000L) {
+            return;
+        }
+        if (!isNet) {
+            lastGpsFixAtMs = now;
+        }
+        if (acc > 0f && acc <= 35f) {
+            lastAccurateFixAtMs = now;
+        }
+
+        lastBgLat = loc.getLatitude();
+        lastBgLng = loc.getLongitude();
+        lastBgAcc = acc;
+        latestLat = lastBgLat;
+        latestLng = lastBgLng;
+        latestAcc = lastBgAcc;
+        latestFixTs = now;
+        try {
+            Intent fxBr = new Intent(ACTION_BG_GPS_FIX);
+            fxBr.setPackage(getPackageName());
+            fxBr.putExtra("lat", lastBgLat);
+            fxBr.putExtra("lng", lastBgLng);
+            fxBr.putExtra("accuracy", (double) lastBgAcc);
+            fxBr.putExtra("ts", latestFixTs);
+            sendBroadcast(fxBr);
+        } catch (Exception ignored) {}
+        if (shouldPublishNativelyNow() && (now - lastBgPosPublishMs >= 2000L)) {
+            publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
+        }
+    }
+
+    private void startBgLocationTracking() {
+        mainHandler.post(() -> {
+            try {
+                boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                if (!hasFine && !hasCoarse) return;
+
+                if (!fusedActive) {
+                    try {
+                        if (fusedClient == null) {
+                            fusedClient = LocationServices.getFusedLocationProviderClient(this);
+                        }
+                        if (fusedCallback == null) {
+                            fusedCallback = new LocationCallback() {
+                                @Override
+                                public void onLocationResult(LocationResult result) {
+                                    if (result == null) return;
+                                    Location loc = result.getLastLocation();
+                                    if (loc != null) handleIncomingNativeLocation(loc, "fused");
+                                }
+                            };
+                        }
+                        LocationRequest req = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5000L)
+                            .setMinUpdateIntervalMillis(2500L)
+                            .setMinUpdateDistanceMeters(2.5f)
+                            .setWaitForAccurateLocation(false)
+                            .build();
+                        fusedClient.requestLocationUpdates(req, fusedCallback, Looper.getMainLooper());
+                        fusedActive = true;
+                        fusedClient.getLastLocation().addOnSuccessListener(loc -> {
+                            if (loc != null && Double.isNaN(lastBgLat)) {
+                                handleIncomingNativeLocation(loc, "fused");
+                            }
+                        });
+                        return;
+                    } catch (Throwable ignored) {
+                        fusedActive = false;
+                    }
+                }
+                if (fusedActive) return;
+
+                if (bgLocationManager == null) {
+                    bgLocationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                }
+                if (bgLocationManager == null) return;
+                if (bgLocationListener == null) {
+                    bgLocationListener = new LocationListener() {
+                        @Override
+                        public void onLocationChanged(Location loc) {
+                            handleIncomingNativeLocation(loc, loc != null ? loc.getProvider() : "lm");
+                        }
+                        @Override public void onStatusChanged(String p, int s, Bundle e) {}
+                        @Override public void onProviderEnabled(String p) {}
+                        @Override public void onProviderDisabled(String p) {}
+                    };
+                }
+                if (bgLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    bgLocationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2500L, 2.5f, bgLocationListener, Looper.getMainLooper());
+                } else if (bgLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    bgLocationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, bgLocationListener, Looper.getMainLooper());
+                }
+                Location last = null;
+                try { last = bgLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Throwable ignored) {}
+                if (last == null) {
+                    try { last = bgLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Throwable ignored) {}
+                }
+                if (last != null) {
+                    lastBgLat = last.getLatitude();
+                    lastBgLng = last.getLongitude();
+                    lastBgAcc = last.hasAccuracy() ? last.getAccuracy() : 0f;
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void stopBgLocationTracking() {
+        mainHandler.post(() -> {
+            try {
+                if (fusedClient != null && fusedCallback != null) {
+                    fusedClient.removeLocationUpdates(fusedCallback);
+                }
+            } catch (Throwable ignored) {}
+            fusedActive = false;
+            try {
+                if (bgLocationManager != null && bgLocationListener != null) {
+                    bgLocationManager.removeUpdates(bgLocationListener);
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void registerNetworkWatcher() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || networkCallback != null) return;
+        try {
+            connectivityMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (connectivityMgr == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    long nextHandle = network != null ? network.getNetworkHandle() : -1L;
+                    if (currentNetworkHandle != -1L && nextHandle != currentNetworkHandle) {
+                        forceReconnectMqttSocket();
+                    }
+                    currentNetworkHandle = nextHandle;
+                    refreshStatusNotificationThrottled();
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    if (network != null && network.getNetworkHandle() == currentNetworkHandle) {
+                        currentNetworkHandle = -1L;
+                        forceReconnectMqttSocket();
+                    }
+                    refreshStatusNotificationThrottled();
+                }
+            };
+            connectivityMgr.registerDefaultNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {}
+    }
+
+    private void unregisterNetworkWatcher() {
+        try {
+            if (connectivityMgr != null && networkCallback != null) {
+                connectivityMgr.unregisterNetworkCallback(networkCallback);
+            }
+        } catch (Throwable ignored) {}
+        networkCallback = null;
+        currentNetworkHandle = -1L;
+    }
+
+    private void forceReconnectMqttSocket() {
+        SSLSocket s = activeSocket;
+        if (s != null) {
+            try { s.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void scheduleWatchdogAlarm() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(this, AzimuteBgWatchdogReceiver.class);
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pi = PendingIntent.getBroadcast(this, WATCHDOG_REQ_CODE, intent, piFlags);
+            long triggerAt = System.currentTimeMillis() + 60_000L;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void cancelWatchdogAlarm() {
+        try {
+            AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent intent = new Intent(this, AzimuteBgWatchdogReceiver.class);
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE
+                : PendingIntent.FLAG_NO_CREATE;
+            PendingIntent pi = PendingIntent.getBroadcast(this, WATCHDOG_REQ_CODE, intent, piFlags);
+            if (pi != null) {
+                am.cancel(pi);
+                pi.cancel();
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void publishNativeBackgroundPos(double lat, double lng, float acc) {
+        if (!running || workerStop || Double.isNaN(lat) || Double.isNaN(lng)) return;
+        if (roomCode == null || roomCode.isEmpty() || selfUid == null || selfUid.isEmpty()) return;
+        final OutputStream out = activeOut;
+        if (out == null) return;
+        lastBgPosPublishMs = System.currentTimeMillis();
+        bgPosPublishExec.execute(() -> {
+            try {
+                JSONObject pkt = new JSONObject();
+                pkt.put("kind", "pos");
+                pkt.put("uid", selfUid);
+                pkt.put("qra", (selfQra != null && !selfQra.isEmpty()) ? selfQra : "OPERADOR");
+                pkt.put("lat", lat);
+                pkt.put("lng", lng);
+                if (acc > 0f) pkt.put("accuracyM", Math.round(acc));
+                pkt.put("coordSource", "native-bg");
+                pkt.put("colorId", selfEmergency ? "vermelho" : selfColorId);
+                pkt.put("shape", selfShape);
+                pkt.put("crewRole", selfCrewRole);
+                pkt.put("subroomId", selfSubroomId);
+                pkt.put("subroomName", selfSubroomName);
+                pkt.put("status", selfEmergency ? "PRIORIDADE SOCORRO" : selfStatus);
+                pkt.put("emergency", selfEmergency);
+                pkt.put("ts", System.currentTimeMillis());
+                String token = encryptToken(pkt.toString());
+                if (token == null) return;
+                String hash = roomTopicHash(roomCode, tenantPrefix);
+                String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                sendMqttPublish(out, ns + "/turno/" + hash, token);
+                refreshStatusNotificationThrottled();
+            } catch (Throwable ignored) {}
+        });
+    }
+
     private void teardown() {
         running = false;
+        cancelWatchdogAlarm();
+        unregisterNetworkWatcher();
+        stopBgLocationTracking();
         stopMqttWorker();
         if (rxAudioTrack != null) {
             try { rxAudioTrack.stop(); } catch (Exception ignored) {}
             try { rxAudioTrack.release(); } catch (Exception ignored) {}
             rxAudioTrack = null;
         }
+        releaseWifiLock();
         releasePartialWakeLock();
         try { stopForeground(true); } catch (Exception ignored) {}
     }
@@ -252,6 +754,31 @@ public class AzimuteBgMqttService extends Service {
         mgr.createNotificationChannel(ch);
     }
 
+    private String resolveActiveNetLabel() {
+        try {
+            ConnectivityManager cm = connectivityMgr != null
+                ? connectivityMgr
+                : (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network nw = cm.getActiveNetwork();
+                NetworkCapabilities caps = nw != null ? cm.getNetworkCapabilities(nw) : null;
+                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "WIFI";
+                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "4G";
+            }
+        } catch (Throwable ignored) {}
+        return "4G";
+    }
+
+    private void refreshStatusNotificationThrottled() {
+        long now = System.currentTimeMillis();
+        if (!running || (now - lastNotifUpdateMs) < 10_000L) return;
+        lastNotifUpdateMs = now;
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.notify(NOTIF_ID_BG_SVC, buildForegroundStatusNotification());
+        } catch (Throwable ignored) {}
+    }
+
     private Notification buildForegroundStatusNotification() {
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.setAction("br.com.azimute.app.OPEN_GROUP_CHAT");
@@ -262,8 +789,10 @@ public class AzimuteBgMqttService extends Service {
             : PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent pi = PendingIntent.getActivity(this, 9405, openIntent, piFlags);
 
-        boolean hp = AzimuteNativePlugin.hasConnectedHeadphones(this);
-        String routeText = hp ? "Fone ativo (audio liberado)" : "Sem fone (sigilo / mudo)";
+        long ts = latestFixTs > 0L ? latestFixTs : System.currentTimeMillis();
+        String hora = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(ts));
+        String netLabel = resolveActiveNetLabel();
+        String routeText = "TRANSMITINDO • " + hora + " • " + netLabel;
         return new NotificationCompat.Builder(this, CHANNEL_BG_SVC)
             .setSmallIcon(R.drawable.ic_stat_azimute)
             .setColor(0xFFC5A869)
@@ -297,29 +826,51 @@ public class AzimuteBgMqttService extends Service {
         mqttThread.start();
     }
 
+    private SSLSocket connectTlsWithPortFallback() throws IOException {
+        int primaryPort = brokerPort > 0 ? brokerPort : DEFAULT_BROKER_PORT;
+        int[] ports = (primaryPort == 443) ? new int[]{443, DEFAULT_BROKER_PORT} : new int[]{primaryPort};
+        IOException lastErr = null;
+        for (int p : ports) {
+            SSLSocket s = null;
+            try {
+                s = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
+                s.connect(new InetSocketAddress(brokerHost, p), 8000);
+                s.setSoTimeout(30_000);
+                s.setKeepAlive(true);
+                s.setTcpNoDelay(true);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && brokerHost != null && !brokerHost.matches("^[0-9.:]+$")) {
+                    SSLParameters sslParams = s.getSSLParameters();
+                    sslParams.setServerNames(Collections.singletonList(new SNIHostName(brokerHost)));
+                    s.setSSLParameters(sslParams);
+                }
+                s.startHandshake();
+                return s;
+            } catch (IOException ex) {
+                lastErr = ex;
+                if (s != null) try { s.close(); } catch (Exception ignored) {}
+            }
+        }
+        throw lastErr != null ? lastErr : new IOException("TLS connect failed");
+    }
+
     private void runMqttLoop() {
         int backoffMs = 3000;
         while (!workerStop) {
             SSLSocket sock = null;
             try {
-                sock = (SSLSocket) SSLSocketFactory.getDefault().createSocket();
-                sock.connect(new InetSocketAddress(brokerHost, brokerPort), 8000);
-                sock.setSoTimeout(20000);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && brokerHost != null && !brokerHost.matches("^[0-9.:]+$")) {
-                    SSLParameters sslParams = sock.getSSLParameters();
-                    sslParams.setServerNames(Collections.singletonList(new SNIHostName(brokerHost)));
-                    sock.setSSLParameters(sslParams);
-                }
-                sock.startHandshake();
+                sock = connectTlsWithPortFallback();
                 activeSocket = sock;
 
                 OutputStream out = sock.getOutputStream();
                 InputStream in = sock.getInputStream();
                 String cleanUid = (selfUid != null ? selfUid.replaceAll("[^a-zA-Z0-9]", "") : "");
-                if (cleanUid.length() > 10) cleanUid = cleanUid.substring(0, 10);
-                String clientId = "az_bg_" + (cleanUid.isEmpty() ? "op" : cleanUid) + "_" + (Math.abs(Build.MODEL.hashCode()) % 10000);
+                if (cleanUid.length() > 16) cleanUid = cleanUid.substring(0, 16);
+                String clientId = "azbg_" + (cleanUid.isEmpty() ? "op" : cleanUid);
                 sendMqttConnect(out, clientId);
                 readMqttPacket(in);
+                activeOut = out;
+                lastServerRxMs = System.currentTimeMillis();
+                pingSentAtMs = 0L;
 
                 String hash = roomTopicHash(roomCode, tenantPrefix);
                 String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
@@ -333,28 +884,46 @@ public class AzimuteBgMqttService extends Service {
                     }
                 } catch (Exception ignored) {}
 
+                if (shouldPublishNativelyNow() && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
+                    publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
+                }
+
                 backoffMs = 3000;
                 long lastPing = System.currentTimeMillis();
-                long lastRx = System.currentTimeMillis();
                 while (!workerStop && !sock.isClosed()) {
                     long now = System.currentTimeMillis();
-                    if (now - lastPing >= 20000L) {
-                        out.write(new byte[]{(byte) 0xC0, 0x00});
-                        out.flush();
+                    if (pingSentAtMs > 0L && lastServerRxMs < pingSentAtMs && (now - pingSentAtMs) > 10_000L) {
+                        throw new SocketTimeoutException("PINGRESP timeout");
+                    }
+                    if (now - lastPing >= 20_000L) {
+                        synchronized (mqttWriteLock) {
+                            out.write(new byte[]{(byte) 0xC0, 0x00});
+                            out.flush();
+                        }
+                        pingSentAtMs = now;
                         lastPing = now;
+                    }
+                    if (shouldPublishNativelyNow() && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng) && (now - lastBgPosPublishMs >= 10_000L)) {
+                        publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
                     }
                     try {
                         MqttFrame frame = readMqttPacket(in);
-                        lastRx = System.currentTimeMillis();
-                        if ((frame.type & 0xf0) == 0x30) {
+                        lastServerRxMs = System.currentTimeMillis();
+                        if ((frame.type & 0xf0) == 0xD0) {
+                            pingSentAtMs = 0L;
+                        } else if ((frame.type & 0xf0) == 0x30) {
                             handleIncomingPublish(out, frame.type, frame.payload);
                         }
                     } catch (SocketTimeoutException timeoutEx) {
-                        if (System.currentTimeMillis() - lastRx > 55000L) throw timeoutEx;
+                        if (pingSentAtMs > 0L && lastServerRxMs < pingSentAtMs && (System.currentTimeMillis() - pingSentAtMs) > 10_000L) {
+                            throw timeoutEx;
+                        }
+                        if (System.currentTimeMillis() - lastServerRxMs > 55_000L) throw timeoutEx;
                     }
                 }
             } catch (Exception ignored) {
             } finally {
+                activeOut = null;
                 if (sock != null) try { sock.close(); } catch (Exception ignored) {}
                 activeSocket = null;
             }
@@ -699,8 +1268,11 @@ public class AzimuteBgMqttService extends Service {
             pkt.write(digit);
         } while (len > 0);
         pkt.write(body);
-        out.write(pkt.toByteArray());
-        out.flush();
+        byte[] raw = pkt.toByteArray();
+        synchronized (mqttWriteLock) {
+            out.write(raw);
+            out.flush();
+        }
     }
 
     private MqttFrame readMqttPacket(InputStream in) throws IOException {
@@ -766,6 +1338,20 @@ public class AzimuteBgMqttService extends Service {
             aesRoomKey = new SecretKeySpec(okm, "AES");
         } catch (Exception ignored) {
             aesRoomKey = null;
+        }
+    }
+
+    private String encryptToken(String plainJson) {
+        if (plainJson == null || aesRoomKey == null) return null;
+        try {
+            byte[] iv = new byte[12];
+            new SecureRandom().nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, aesRoomKey, new GCMParameterSpec(128, iv));
+            byte[] ct = cipher.doFinal(plainJson.getBytes(StandardCharsets.UTF_8));
+            return "az1:" + Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+        } catch (Exception ignored) {
+            return null;
         }
     }
 

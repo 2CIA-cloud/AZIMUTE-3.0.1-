@@ -71,6 +71,17 @@
     return global.innerWidth > vvH && vvH <= 560;
   }
 
+  function isTouchOrMobileViewport() {
+    const vvH = (global.visualViewport && global.visualViewport.height) || global.innerHeight || 0;
+    const w = global.innerWidth || 0;
+    const hasTouch = Boolean(
+      (global.matchMedia && global.matchMedia("(pointer: coarse)").matches) ||
+      (typeof global.navigator !== "undefined" && global.navigator.maxTouchPoints > 0) ||
+      ("ontouchstart" in global)
+    );
+    return hasTouch || Math.min(w, vvH) <= 900;
+  }
+
   function isEditableTextField(el) {
     if (!el || el.disabled || el.readOnly) return false;
     if (el.getAttribute && (el.getAttribute("data-no-tkb") === "1" || el.getAttribute("data-native-kb") === "1")) return false;
@@ -86,9 +97,17 @@
     try { el.dispatchEvent(new Event("change", { bubbles: true })); } catch (_) {}
   }
 
+  function resolveLiveActiveInput() {
+    if (activeInput && !activeInput.isConnected && activeInput.id && global.document) {
+      const reattached = global.document.getElementById(activeInput.id);
+      if (reattached) activeInput = reattached;
+    }
+    return activeInput;
+  }
+
   function insertRawChar(ch) {
-    if (!activeInput) return false;
-    const el = activeInput;
+    const el = resolveLiveActiveInput();
+    if (!el) return false;
     const val = String(el.value || "");
     const start = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
     const end = typeof el.selectionEnd === "number" ? el.selectionEnd : val.length;
@@ -107,8 +126,8 @@
   }
 
   function pressBackspace() {
-    if (!activeInput) return false;
-    const el = activeInput;
+    const el = resolveLiveActiveInput();
+    if (!el) return false;
     const val = String(el.value || "");
     if (!val.length) return false;
     const start = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
@@ -133,8 +152,8 @@
   }
 
   function submitTarget() {
-    if (!activeInput) return false;
-    const el = activeInput;
+    const el = resolveLiveActiveInput();
+    if (!el) return false;
     const tag = String(el.tagName || "").toUpperCase();
     if (tag === "TEXTAREA") {
       return insertRawChar("\n");
@@ -149,7 +168,11 @@
       azGeoSearchInput: "azGeoSearchBtn",
       azHudSearchInput: "azHudSearchBtn",
       nexoCentralPromptInput: "nexoCentralSendBtn",
-      azWaMsgInput: "azWaSendTextBtn"
+      azWaMsgInput: "azWaSendTextBtn",
+      azRedeComposerInput: "azRedeActionBtn",
+      azRedeMuralInp: "azRedeMuralPostBtn",
+      azRedeRoomRenameInp: "azRedeRoomRenameSaveBtn",
+      azRedeFriendSearchInp: "azRedeFriendAddBtn"
     };
     const btnId = btnMap[id];
     const hasVal = String(el.value || "").trim().length > 0;
@@ -163,14 +186,20 @@
   }
 
   function ensureInputVisibleAboveKb() {
-    if (!isOpen || !activeInput || !kbEl) return;
+    const el = resolveLiveActiveInput();
+    if (!isOpen || !el || !kbEl) return;
     try {
       const vvH = (global.visualViewport && global.visualViewport.height) || global.innerHeight;
       const kbH = kbEl.getBoundingClientRect().height || kbEl.offsetHeight || 162;
       const limit = vvH - kbH - 12;
-      const rect = activeInput.getBoundingClientRect();
+      const anchor = (el.closest && (el.closest("#azRedeComposerFooter") || el.closest("footer"))) || el;
+      const rect = anchor.getBoundingClientRect();
       if (rect.bottom > limit || rect.top < 4) {
-        activeInput.scrollIntoView({ block: "center", behavior: "auto" });
+        anchor.scrollIntoView({ block: "end", behavior: "auto" });
+      }
+      const scroller = global.document && global.document.getElementById("azRedeMessagesScroller");
+      if (scroller && el.id === "azRedeComposerInput") {
+        scroller.scrollTop = scroller.scrollHeight;
       }
     } catch (_) {}
   }
@@ -188,6 +217,19 @@
     } else {
       doc.body.classList.remove("az-tactical-kb-open");
       doc.documentElement.style.removeProperty("--az-tkb-h");
+    }
+    const redeHost = doc.getElementById("view-rede");
+    if (redeHost && redeHost.classList.contains("azimute-active-view")) {
+      if (isOpen && kbEl) {
+        const h2 = Math.ceil(kbEl.getBoundingClientRect().height || kbEl.offsetHeight || 162);
+        redeHost.style.height = Math.max(220, Math.round(vvH) - h2) + "px";
+        redeHost.style.paddingBottom = "4px";
+      } else {
+        redeHost.style.height = Math.round(vvH) + "px";
+        redeHost.style.paddingBottom = "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+      }
+      const scroller = doc.getElementById("azRedeMessagesScroller");
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
     }
   }
 
@@ -352,7 +394,7 @@
     renderKbRows();
     const titleEl = global.document.getElementById("azTkbFieldTitle");
     if (titleEl) {
-      titleEl.textContent = "PAISAGEM: " + (inputEl.placeholder || inputEl.id || "CAMPO").slice(0, 34);
+      titleEl.textContent = "TECLADO TATICO: " + (inputEl.placeholder || inputEl.id || "CAMPO").slice(0, 34);
     }
     el.classList.add("is-open");
     isOpen = true;
@@ -415,7 +457,7 @@
   }
 
   function handleViewportMetricsChange() {
-    if (isOpen && (!isLandscapeCompactViewport() || !isEnabled())) {
+    if (isOpen && (!isTouchOrMobileViewport() || !isEnabled())) {
       close(false);
     } else if (isOpen) {
       syncBodyMetrics();
@@ -471,7 +513,7 @@
         t._azUseSystemKbOnce = false;
         return;
       }
-      if (isEnabled() && isLandscapeCompactViewport()) {
+      if (isEnabled() && isTouchOrMobileViewport()) {
         open(t);
       }
     });
@@ -480,7 +522,7 @@
       blurTimer = setTimeout(function () {
         const ae = global.document.activeElement;
         if (kbEl && kbEl.contains(ae)) return;
-        if (!isEditableTextField(ae) || !isLandscapeCompactViewport() || !isEnabled()) {
+        if (!isEditableTextField(ae) || !isTouchOrMobileViewport() || !isEnabled()) {
           close(false);
         }
       }, 140);
