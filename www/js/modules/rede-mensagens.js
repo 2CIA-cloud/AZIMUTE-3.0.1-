@@ -1647,6 +1647,16 @@
           state.sentInvites.unshift({ id: invId, toUserNumber: targetNum, ts: Date.now(), status: "pending" });
         }
         persistState();
+        if (global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
+          global.AzTransport.publishInviteSignal({
+            type: "FRIEND_REQUEST",
+            fromId: myNum,
+            fromName: myQra,
+            fromAvatar: myProfile.emblemaDataUrl || "",
+            toId: targetNum,
+            timestamp: Date.now()
+          });
+        }
         broadcastRedeWirePacket({
           kind: "rede_pkt",
           subKind: "friend_invite",
@@ -1686,6 +1696,16 @@
         const myNum = getOrCreateUserNumber();
         const myQra = (myProfile.indicativo || "OPERADOR") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
         persistState();
+        if (global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
+          global.AzTransport.publishInviteSignal({
+            type: "FRIEND_ACCEPT",
+            fromId: myNum,
+            fromName: myQra,
+            fromAvatar: myProfile.emblemaDataUrl || "",
+            toId: String(inv.fromUserNumber),
+            timestamp: Date.now()
+          });
+        }
         broadcastRedeWirePacket({
           kind: "rede_pkt",
           subKind: "friend_accept",
@@ -2457,6 +2477,7 @@
     decideJoinApproval: decideJoinApproval,
     removeMember: removeGarrisonMember,
     handlePacket: handleIncomingRedePacket,
+    handleFriendSignal: handleFriendSignal,
     onExternalReceipt: applyReceiptToLocalMessage,
     markMessageReadFromNotification: markMessageReadFromNotification,
     sendQuickReplyFromNotification: function (replyText, meta) {
@@ -2477,9 +2498,67 @@
     getUiState: function () { return Object.assign({}, ui); }
   };
 
+  function handleFriendSignal(pkt) {
+    if (!pkt || typeof pkt !== "object") return false;
+    const myNum = getOrCreateUserNumber();
+    const toId = String(pkt.toId || "");
+    const fromId = String(pkt.fromId || "");
+    if (!toId || toId !== myNum || !fromId || fromId === myNum) return false;
+    const Az = getAz();
+    if (pkt.type === "FRIEND_REQUEST") {
+      const alreadyFriend = (state.friends || []).some(function (f) { return String(f.userNumber) === fromId; });
+      const alreadyInv = (state.receivedInvites || []).some(function (i) { return String(i.fromUserNumber) === fromId; });
+      if (!alreadyFriend && !alreadyInv) {
+        state.receivedInvites.unshift({
+          id: makeId("inv"),
+          fromUserNumber: fromId,
+          fromUid: "num_" + fromId,
+          fromQra: String(pkt.fromName || ("USER " + fromId)),
+          fromAvatar: String(pkt.fromAvatar || ""),
+          fromRole: "",
+          fromVtr: "",
+          ts: Number(pkt.timestamp) || Date.now()
+        });
+        persistState();
+        if (Az && typeof Az.showToast === "function") Az.showToast("Novo convite de amizade", 2800);
+        renderView();
+      }
+      return true;
+    }
+    if (pkt.type === "FRIEND_ACCEPT") {
+      if (!(state.friends || []).some(function (f) { return String(f.userNumber) === fromId; })) {
+        state.friends.unshift({
+          userNumber: fromId,
+          uid: "num_" + fromId,
+          qra: String(pkt.fromName || ("USER " + fromId)),
+          avatar: String(pkt.fromAvatar || ""),
+          role: "",
+          vtr: "",
+          addedAt: Date.now()
+        });
+      }
+      state.sentInvites = (state.sentInvites || []).filter(function (s) { return String(s.toUserNumber) !== fromId; });
+      ensureDirectConversation("num_" + fromId, String(pkt.fromName || ("USER " + fromId)), "", "");
+      persistState();
+      if (Az && typeof Az.showToast === "function") Az.showToast("Convite aceito por " + (pkt.fromName || ("#" + fromId)), 2800);
+      renderView();
+      return true;
+    }
+    return false;
+  }
+
   function bindNavVisibilitySync() {
     if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function" && !ui._navSyncBound) {
       ui._navSyncBound = true;
+      global.AzRuntime.events.on("rede:friend-signal", function (pkt) { handleFriendSignal(pkt); });
+      try {
+        const rawInbox = typeof localStorage !== "undefined" ? localStorage.getItem("az_rede_invite_inbox_v1") : null;
+        if (rawInbox) {
+          const list = JSON.parse(rawInbox);
+          localStorage.removeItem("az_rede_invite_inbox_v1");
+          if (Array.isArray(list)) list.forEach(function (pkt) { handleFriendSignal(pkt); });
+        }
+      } catch (_) {}
       global.AzRuntime.events.on("nav:changed", function (ev) {
         const host = typeof document !== "undefined" ? document.getElementById("view-rede") : null;
         if (!host || !ev) return;

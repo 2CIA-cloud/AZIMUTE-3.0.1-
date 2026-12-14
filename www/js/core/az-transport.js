@@ -562,6 +562,7 @@
           if (typeof opts.shouldReconnect === "function" && !opts.shouldReconnect()) return;
           clearTimeout(reconnectTimer);
           reconnectTimer = setTimeout(connect, Math.max(1000, Number(opts.reconnectDelayMs) || 6000));
+          if (reconnectTimer && typeof reconnectTimer.unref === "function") reconnectTimer.unref();
         };
         return true;
       } catch (_) {
@@ -699,6 +700,121 @@
     };
   }
 
+  const INVITE_OUTBOX_KEY = "az_rede_invite_outbox_v1";
+  const INVITE_INBOX_KEY = "az_rede_invite_inbox_v1";
+  const USER_NUMBER_KEY = "az_rede_user_number_v1";
+
+  function getLocalUserNumber() {
+    const st = getStorage();
+    let num = "";
+    try { num = st ? String(st.getItem(USER_NUMBER_KEY) || "").replace(/\D+/g, "") : ""; } catch (_) {}
+    if (!num || num.length < 6) {
+      num = String(Math.floor(10000000 + Math.random() * 90000000));
+      try { if (st) st.setItem(USER_NUMBER_KEY, num); } catch (_) {}
+    }
+    return num;
+  }
+
+  function loadInviteQueue(key) {
+    const st = getStorage();
+    if (!st) return [];
+    try {
+      const parsed = JSON.parse(st.getItem(key) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveInviteQueue(key, list) {
+    const st = getStorage();
+    if (!st) return;
+    try { st.setItem(key, JSON.stringify((list || []).slice(-40))); } catch (_) {}
+  }
+
+  let _inviteClient = null;
+  function flushInviteOutbox() {
+    if (!_inviteClient || !_inviteClient.isConnected()) return 0;
+    const queue = loadInviteQueue(INVITE_OUTBOX_KEY);
+    if (!queue.length) return 0;
+    const remaining = [];
+    let sent = 0;
+    for (let i = 0; i < queue.length; i++) {
+      const msg = queue[i];
+      if (!msg || !msg.toId) continue;
+      const body = JSON.stringify(msg);
+      const okGlobal = _inviteClient.publish("azimute/invites", body);
+      const okUser = _inviteClient.publish("azimute/user/" + String(msg.toId), body);
+      if (okGlobal || okUser) sent++;
+      else remaining.push(msg);
+    }
+    saveInviteQueue(INVITE_OUTBOX_KEY, remaining);
+    return sent;
+  }
+
+  function ensureInviteClient() {
+    if (_inviteClient) return _inviteClient;
+    _inviteClient = createMqttClient({
+      clientIdPrefix: "az_inv",
+      canConnect: function () {
+        return typeof global.WebSocket === "function" &&
+          (typeof global.navigator === "undefined" || global.navigator.onLine !== false);
+      },
+      shouldReconnect: function () { return true; },
+      getTopics: function () {
+        return ["azimute/user/" + getLocalUserNumber(), "azimute/invites"];
+      },
+      onConnack: function () {
+        flushInviteOutbox();
+      },
+      onPublish: function (topic, payloadStr) {
+        if (!payloadStr) return;
+        let msg = null;
+        try { msg = JSON.parse(payloadStr); } catch (_) {}
+        if (!msg || (msg.type !== "FRIEND_REQUEST" && msg.type !== "FRIEND_ACCEPT")) return;
+        const myNum = getLocalUserNumber();
+        if (String(msg.toId || "") !== myNum) return;
+        if (String(msg.fromId || "") === myNum) return;
+        if (global.AzRedeMensagens && typeof global.AzRedeMensagens.handleFriendSignal === "function") {
+          global.AzRedeMensagens.handleFriendSignal(msg);
+        } else {
+          const inbox = loadInviteQueue(INVITE_INBOX_KEY);
+          inbox.push(msg);
+          saveInviteQueue(INVITE_INBOX_KEY, inbox);
+        }
+        emitRuntimeEvent("rede:friend-signal", msg);
+      }
+    });
+    return _inviteClient;
+  }
+
+  function startUserInviteChannel() {
+    const cli = ensureInviteClient();
+    return cli ? cli.connect() : false;
+  }
+
+  function publishInviteSignal(payload) {
+    if (!payload || !payload.toId) return false;
+    const cli = ensureInviteClient();
+    if (cli && !cli.isConnected()) cli.connect();
+    const queue = loadInviteQueue(INVITE_OUTBOX_KEY);
+    queue.push(payload);
+    saveInviteQueue(INVITE_OUTBOX_KEY, queue);
+    if (cli && cli.isConnected()) {
+      return flushInviteOutbox() > 0;
+    }
+    return true;
+  }
+
+  if (typeof global.document !== "undefined" && typeof global.WebSocket === "function") {
+    if (global.document.readyState === "loading") {
+      global.document.addEventListener("DOMContentLoaded", function () { startUserInviteChannel(); });
+    } else {
+      const _invBootTimer = setTimeout(startUserInviteChannel, 400);
+      if (_invBootTimer && typeof _invBootTimer.unref === "function") _invBootTimer.unref();
+    }
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -723,6 +839,9 @@
     buildMqttPingFrame: buildMqttPingFrame,
     decodeMqttIncomingFrames: decodeMqttIncomingFrames,
     createMqttClient: createMqttClient,
-    bindResumeLifecycle: bindResumeLifecycle
+    bindResumeLifecycle: bindResumeLifecycle,
+    getUserNumber: getLocalUserNumber,
+    connectInviteChannel: startUserInviteChannel,
+    publishInviteSignal: publishInviteSignal
   };
 })(typeof window !== "undefined" ? window : globalThis);
