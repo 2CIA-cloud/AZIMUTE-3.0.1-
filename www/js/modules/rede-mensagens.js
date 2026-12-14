@@ -36,6 +36,193 @@
     });
   }
   function makeId(prefix) { return (prefix || "rm") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
+  function normalizeRoomCodeRede(code) {
+    return String(code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+  }
+
+  function buildLocalQrSvg(text, sizePx) {
+    const rawStr = String(text || "AZIMUTE");
+    const bytes = [];
+    for (let i = 0; i < rawStr.length; i++) {
+      const c = rawStr.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) { bytes.push(192 | (c >> 6)); bytes.push(128 | (c & 63)); }
+      else { bytes.push(224 | (c >> 12)); bytes.push(128 | ((c >> 6) & 63)); bytes.push(128 | (c & 63)); }
+    }
+    const specs = [
+      { v: 1, size: 21, data: 19, ec: 7, align: [] },
+      { v: 2, size: 25, data: 34, ec: 10, align: [6, 18] },
+      { v: 3, size: 29, data: 55, ec: 15, align: [6, 22] },
+      { v: 4, size: 33, data: 80, ec: 20, align: [6, 26] }
+    ];
+    let spec = specs[specs.length - 1];
+    for (let i = 0; i < specs.length; i++) {
+      if (bytes.length <= specs[i].data - 2) { spec = specs[i]; break; }
+    }
+    const maxDataBytes = spec.data - 2;
+    const payload = bytes.slice(0, maxDataBytes);
+
+    const bits = [];
+    const pushBits = function (val, len) {
+      for (let b = len - 1; b >= 0; b--) bits.push((val >> b) & 1);
+    };
+    pushBits(4, 4);
+    pushBits(payload.length, 8);
+    for (let i = 0; i < payload.length; i++) pushBits(payload[i], 8);
+    pushBits(0, Math.min(4, spec.data * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+    const dataCw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      dataCw.push(b);
+    }
+    let padToggle = 0;
+    while (dataCw.length < spec.data) {
+      dataCw.push(padToggle ? 0x11 : 0xec);
+      padToggle ^= 1;
+    }
+
+    const gfExp = new Uint8Array(512);
+    const gfLog = new Uint8Array(256);
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      gfExp[i] = x;
+      gfLog[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) gfExp[i] = gfExp[i - 255];
+    const gfMul = function (a, b) {
+      if (a === 0 || b === 0) return 0;
+      return gfExp[gfLog[a] + gfLog[b]];
+    };
+
+    let gen = [1];
+    for (let i = 0; i < spec.ec; i++) {
+      const next = new Array(gen.length + 1).fill(0);
+      const root = gfExp[i];
+      for (let j = 0; j < gen.length; j++) {
+        next[j] ^= gen[j];
+        next[j + 1] ^= gfMul(gen[j], root);
+      }
+      gen = next;
+    }
+    const rsBuf = dataCw.concat(new Array(spec.ec).fill(0));
+    for (let i = 0; i < dataCw.length; i++) {
+      const factor = rsBuf[i];
+      if (factor !== 0) {
+        for (let j = 0; j < gen.length; j++) rsBuf[i + j] ^= gfMul(gen[j], factor);
+      }
+    }
+    const allCw = dataCw.concat(rsBuf.slice(dataCw.length));
+
+    const n = spec.size;
+    const mat = Array.from({ length: n }, function () { return new Int8Array(n); });
+    const resv = Array.from({ length: n }, function () { return new Uint8Array(n); });
+    const setMod = function (r, c, dark) {
+      if (r < 0 || c < 0 || r >= n || c >= n) return;
+      mat[r][c] = dark ? 1 : 0;
+      resv[r][c] = 1;
+    };
+    const drawFinder = function (r0, c0) {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const r = r0 + dr, c = c0 + dc;
+          if (r < 0 || c < 0 || r >= n || c >= n) continue;
+          const inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const dark = inBox && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4));
+          setMod(r, c, dark);
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, n - 7);
+    drawFinder(n - 7, 0);
+    for (let i = 8; i < n - 8; i++) {
+      setMod(6, i, i % 2 === 0);
+      setMod(i, 6, i % 2 === 0);
+    }
+    setMod(4 * spec.v + 9, 8, true);
+    if (spec.align.length >= 2) {
+      const ap = spec.align[1];
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+          setMod(ap + dr, ap + dc, dark);
+        }
+      }
+    }
+    for (let i = 0; i <= 8; i++) {
+      if (i !== 6) {
+        if (!resv[8][i]) resv[8][i] = 1;
+        if (!resv[i][8]) resv[i][8] = 1;
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      resv[8][n - 1 - i] = 1;
+      if (i < 7) resv[n - 1 - i][8] = 1;
+    }
+
+    const totalBits = allCw.length * 8;
+    let bitIdx = 0;
+    let dir = -1;
+    for (let col = n - 1; col >= 1; col -= 2) {
+      if (col === 6) col--;
+      for (let step = 0; step < n; step++) {
+        const row = dir === -1 ? (n - 1 - step) : step;
+        for (let k = 0; k < 2; k++) {
+          const c = col - k;
+          if (!resv[row][c]) {
+            let bit = 0;
+            if (bitIdx < totalBits) {
+              const cw = allCw[bitIdx >> 3];
+              bit = (cw >> (7 - (bitIdx & 7))) & 1;
+              bitIdx++;
+            }
+            if ((row + c) % 2 === 0) bit ^= 1;
+            mat[row][c] = bit;
+          }
+        }
+      }
+      dir = -dir;
+    }
+
+    const fmtData = (1 << 3) | 0;
+    let rem = fmtData << 10;
+    for (let i = 14; i >= 10; i--) {
+      if (rem & (1 << i)) rem ^= 0x537 << (i - 10);
+    }
+    const fmt = ((fmtData << 10) | rem) ^ 0x5412;
+    const fmtBit = function (idx) { return (fmt >> idx) & 1; };
+    const c1 = [0, 1, 2, 3, 4, 5, 7, 8];
+    for (let i = 0; i < 8; i++) {
+      mat[8][c1[i]] = fmtBit(14 - i);
+      mat[n - 1 - i][8] = fmtBit(i);
+    }
+    const r2 = [7, 5, 4, 3, 2, 1, 0];
+    for (let i = 0; i < 7; i++) {
+      mat[r2[i]][8] = fmtBit(6 - i);
+    }
+    for (let i = 0; i < 8; i++) {
+      mat[8][n - 8 + i] = fmtBit(7 + i);
+    }
+
+    const qz = 2;
+    const vb = n + qz * 2;
+    let dPath = "";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (mat[r][c]) dPath += "M" + (c + qz) + "," + (r + qz) + "h1v1h-1z";
+      }
+    }
+    const sz = Number(sizePx) || 84;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + vb + ' ' + vb + '" width="' + sz + '" height="' + sz + '" shape-rendering="crispEdges" aria-label="QR Code da Sala">' +
+      '<rect width="' + vb + '" height="' + vb + '" fill="#C5A869"/>' +
+      '<path d="' + dPath + '" fill="#0D0D0D"/>' +
+    '</svg>';
+  }
+
   function formatTimeShort(ts) {
     const d = new Date(Number(ts) || Date.now());
     return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
@@ -361,7 +548,7 @@
 
     if (conv.id !== "__SAVED__") {
       const tacRoom = getTac();
-      const activeRoomCode = (tacRoom && tacRoom.roomCode) ? String(tacRoom.roomCode).trim().toUpperCase() : "";
+      const activeRoomCode = normalizeRoomCodeRede(tacRoom && tacRoom.roomCode);
       let myRoomCol = myProfile.markerColor || "#C5A869";
       if (activeRoomCode && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
         myRoomCol = global.AzOperatorAccountIdentity.assignAutoRoomColor(myProfile.uid, activeRoomCode, tacRoom && tacRoom.teammates) || myRoomCol;
@@ -378,15 +565,22 @@
         ts: now
       });
       let sentMqttRoom = false;
-      if (conv.kind === "garrison" && activeRoomCode && global.AzTransport && typeof global.AzTransport.publishRoomMessage === "function") {
-        sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, {
-          kind: "rede_room_msg",
-          roomCode: activeRoomCode,
-          msg: Object.assign({}, msg, { mine: false, senderColor: myRoomCol })
-        });
+      if (conv.kind === "garrison" && activeRoomCode && global.AzTransport) {
+        if (typeof global.AzTransport.joinRoomChannel === "function" &&
+            typeof global.AzTransport.isRoomChannelConnected === "function" &&
+            !global.AzTransport.isRoomChannelConnected()) {
+          global.AzTransport.joinRoomChannel(activeRoomCode);
+        }
+        if (typeof global.AzTransport.publishRoomMessage === "function") {
+          sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, {
+            kind: "rede_room_msg",
+            roomCode: activeRoomCode,
+            msg: Object.assign({}, msg, { mine: false, senderColor: myRoomCol })
+          });
+        }
       }
-      if (sentMqttRoom || dispatch.transport === "4G") {
-        msg.transport = "4G";
+      if (sentMqttRoom || dispatch.transport === "4G" || dispatch.deliveredImmediate) {
+        msg.transport = (dispatch.transport === "RADIO-P2" && !sentMqttRoom) ? "RADIO-P2" : "4G";
         msg.status = "delivered";
       } else {
         msg.transport = dispatch.transport;
@@ -554,12 +748,46 @@
   function generateAdmInvite() {
     myProfile.isAdm = true;
     persistProfile();
-    if (global.AzQrSync && typeof global.AzQrSync.createShiftInvite === "function") {
-      ui.activeInvite = global.AzQrSync.createShiftInvite({ shiftHours: 12, requireAdmApproval: true });
-    } else {
-      const code = "TRN-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-      ui.activeInvite = { roomCode: (getTac() && getTac().roomCode) || "GUARNICAO", tempCode: code, shiftHours: 12, qrPayload: "AZINV1|" + code, qrSvg: "" };
+    const tacObj = getTac();
+    const passInp = typeof document !== "undefined" ? document.getElementById("azRedeSalaPassInp") : null;
+    const codeInp = typeof document !== "undefined" ? document.getElementById("azRedeSalaCodeInp") : null;
+    let roomCode = normalizeRoomCodeRede((tacObj && tacObj.roomCode) || (codeInp && codeInp.value));
+    const roomPass = String((passInp && passInp.value) || (tacObj && tacObj.roomPassword) || "").trim();
+    if (!roomCode) {
+      roomCode = "TRN-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      if (tacObj) {
+        tacObj.roomCode = roomCode;
+        tacObj.roomPassword = roomPass;
+      }
+      if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+        global.AzTransport.joinRoomChannel(roomCode);
+      }
+      if (global.AzTac && typeof global.AzTac.joinRoom === "function") {
+        try { global.AzTac.joinRoom(roomCode, roomPass); } catch (_) {}
+      }
     }
+    const qrPayload = "AZIMUTE|ROOM|" + roomCode + (roomPass ? ("|" + roomPass) : "");
+    const localSvg = buildLocalQrSvg(qrPayload, 84);
+    if (global.AzQrSync && typeof global.AzQrSync.createShiftInvite === "function") {
+      const ext = global.AzQrSync.createShiftInvite({ shiftHours: 12, requireAdmApproval: true, roomCode: roomCode }) || {};
+      ui.activeInvite = Object.assign({}, ext, {
+        roomCode: normalizeRoomCodeRede(ext.roomCode) || roomCode,
+        tempCode: ext.tempCode || roomCode,
+        password: roomPass,
+        qrPayload: ext.qrPayload || qrPayload,
+        qrSvg: (ext.qrSvg && String(ext.qrSvg).indexOf("<svg") >= 0) ? ext.qrSvg : localSvg
+      });
+    } else {
+      ui.activeInvite = {
+        roomCode: roomCode,
+        tempCode: roomCode,
+        password: roomPass,
+        shiftHours: 12,
+        qrPayload: qrPayload,
+        qrSvg: localSvg
+      };
+    }
+    ui.lobbyOpen = true;
     renderView();
     return ui.activeInvite;
   }
@@ -1261,9 +1489,24 @@
 
   function renderGrupoSubView(inpCss, btnCss) {
     const tac = getTac();
-    const curCode = (tac && tac.roomCode) ? String(tac.roomCode).trim().toUpperCase() : "";
+    const curCode = normalizeRoomCodeRede(tac && tac.roomCode);
     const inv = ui.activeInvite;
     const isOpen = Boolean(ui.lobbyOpen || !curCode);
+    const qrSvgHtml = inv
+      ? ((inv.qrSvg && String(inv.qrSvg).indexOf("<svg") >= 0) ? inv.qrSvg : buildLocalQrSvg(inv.qrPayload || ("AZIMUTE|ROOM|" + (inv.roomCode || curCode || "TRN-000000")), 84))
+      : "";
+    const inviteCardHtml = inv
+      ? (
+        '<div id="azRedeInviteBox" style="display:flex;gap:10px;align-items:center;padding:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:8px;">' +
+          '<div style="width:84px;height:84px;background:#C5A869;padding:2px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;overflow:hidden;">' + qrSvgHtml + '</div>' +
+          '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">' +
+            '<div style="font:900 11px monospace;color:#C5A869;word-break:break-all;">SALA: ' + escHtml(inv.roomCode || inv.tempCode || curCode) + '</div>' +
+            '<div style="font:700 10px monospace;color:#D1D5DB;">SENHA: ' + escHtml(inv.password ? inv.password : "Sem senha") + '</div>' +
+            '<button type="button" id="azRedeCopyInviteBtn" style="' + btnCss + 'align-self:flex-start;background:#C5A869;color:#0D0D0D;padding:5px 10px;font-size:10px;">Copiar Convite</button>' +
+          '</div>' +
+        '</div>'
+      )
+      : '';
     const lobbyBarHtml =
       '<div style="flex-shrink:0;background:#161616;border-bottom:1px solid #262626;padding:6px 10px;display:flex;flex-direction:column;gap:6px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
@@ -1279,16 +1522,8 @@
             '<input id="azRedeSalaPassInp" type="password" placeholder="Senha" style="' + inpCss + 'flex:1 1 80px;min-width:0;box-sizing:border-box;font-size:11px;" />' +
             '<button type="button" id="azRedeSalaJoinBtn" style="' + btnCss + 'flex-shrink:0;background:#C5A869;color:#0D0D0D;">ENTRAR</button>' +
           '</div>' +
-          (inv ? (
-            '<div style="display:flex;gap:8px;align-items:center;padding:6px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;">' +
-              '<div style="width:64px;height:64px;background:#C5A869;padding:2px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' + (inv.qrSvg || '') + '</div>' +
-              '<div style="flex:1;min-width:0;">' +
-                '<div style="font:900 10.5px monospace;color:#C5A869;">CODIGO: ' + escHtml(inv.tempCode) + '</div>' +
-                '<div style="font-size:9.5px;color:#D1D5DB;">Sala: ' + escHtml(inv.roomCode) + '</div>' +
-              '</div>' +
-            '</div>'
-          ) : '')
-        ) : '') +
+          inviteCardHtml
+        ) : inviteCardHtml) +
       '</div>';
     return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' + lobbyBarHtml + renderConversasSubView(inpCss, btnCss) + '</div>';
   }
@@ -2333,10 +2568,23 @@
     }
     const genInvBtn = byId("azRedeGenInvBtn"); if (genInvBtn) genInvBtn.onclick = generateAdmInvite;
     const salaGenInvBtn = byId("azRedeSalaGenInvBtn"); if (salaGenInvBtn) salaGenInvBtn.onclick = generateAdmInvite;
+    const copyInvBtn = byId("azRedeCopyInviteBtn");
+    if (copyInvBtn && ui.activeInvite) {
+      copyInvBtn.onclick = function () {
+        const inv = ui.activeInvite;
+        const rc = inv.roomCode || inv.tempCode || "";
+        const txt = "Sala: " + rc + (inv.password ? (" | Senha: " + inv.password) : "");
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt);
+        } catch (_) {}
+        const Az = getAz();
+        if (Az && typeof Az.showToast === "function") Az.showToast("Convite copiado: " + rc, 2200);
+      };
+    }
     const salaJoinBtn = byId("azRedeSalaJoinBtn");
     if (salaJoinBtn) {
       salaJoinBtn.onclick = function () {
-        const code = (byId("azRedeSalaCodeInp")?.value || "").trim().toUpperCase();
+        const code = normalizeRoomCodeRede(byId("azRedeSalaCodeInp")?.value);
         const pass = (byId("azRedeSalaPassInp")?.value || "").trim();
         const tacObj = getTac();
         if (tacObj && code) { tacObj.roomCode = code; tacObj.roomPassword = pass; }
@@ -2345,8 +2593,9 @@
           myProfile.markerColor = autoCol;
           if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
         }
-        if (code && global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
-          global.AzTransport.joinRoomChannel(code);
+        if (code && global.AzTransport) {
+          if (typeof global.AzTransport.joinRoomChannel === "function") global.AzTransport.joinRoomChannel(code);
+          if (typeof global.AzTransport.flushRoomOutbox === "function") global.AzTransport.flushRoomOutbox();
         }
         if (global.AzTac && typeof global.AzTac.joinRoom === "function" && code) {
           try { global.AzTac.joinRoom(code, pass); } catch (_) {}
@@ -2539,21 +2788,44 @@
     getUiState: function () { return Object.assign({}, ui); }
   };
 
+  function markQueuedRoomMessagesDelivered(msgIds) {
+    const conv = state.conversations["__GUARNICAO__"];
+    if (!conv || !Array.isArray(conv.messages)) return false;
+    const idSet = Array.isArray(msgIds) && msgIds.length ? new Set(msgIds.map(String)) : null;
+    let changed = false;
+    conv.messages.forEach(function (m) {
+      if (!m || !m.mine) return;
+      if (idSet && !idSet.has(String(m.id))) return;
+      if (m.status === "queued" || m.transport === "FILA-OFFLINE") {
+        m.transport = "4G";
+        m.status = "delivered";
+        changed = true;
+      }
+    });
+    if (changed) {
+      persistState();
+      renderView();
+    }
+    return changed;
+  }
+
   function handleRoomMessage(pkt) {
     if (!pkt || typeof pkt !== "object" || !pkt.msg) return false;
     const m = pkt.msg;
+    const mid = String(m.id || m.msgId || "");
     const tac = getTac();
     const myUid = (tac && tac.myId) || myProfile.uid;
-    if (!m.id || m.uid === myUid) return false;
+    if (!mid || m.uid === myUid) return false;
     const conv = state.conversations["__GUARNICAO__"];
     if (!conv) return false;
-    if ((conv.messages || []).some(function (x) { return x.id === m.id; })) return true;
-    const roomCode = String(pkt.roomCode || (tac && tac.roomCode) || "").trim().toUpperCase();
+    if ((conv.messages || []).some(function (x) { return String(x.id) === mid; })) return true;
+    const roomCode = normalizeRoomCodeRede(pkt.roomCode || (tac && tac.roomCode));
     let senderColor = m.senderColor || "";
-    if (!senderColor && roomCode && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
-      senderColor = global.AzOperatorAccountIdentity.assignAutoRoomColor(m.uid, roomCode, tac && tac.teammates);
+    if ((!senderColor || senderColor === "#C5A869") && roomCode && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+      senderColor = global.AzOperatorAccountIdentity.assignAutoRoomColor(m.uid, roomCode, tac && tac.teammates) || senderColor;
     }
     const storedMsg = Object.assign({}, m, {
+      id: mid,
       convId: conv.id,
       mine: false,
       senderColor: senderColor || "#C5A869",
@@ -2621,6 +2893,12 @@
       ui._navSyncBound = true;
       global.AzRuntime.events.on("rede:friend-signal", function (pkt) { handleFriendSignal(pkt); });
       global.AzRuntime.events.on("rede:room-msg", function (pkt) { handleRoomMessage(pkt); });
+      global.AzRuntime.events.on("rede:room-flushed", function (ev) { markQueuedRoomMessagesDelivered(ev && ev.msgIds); });
+      global.AzRuntime.events.on("rede:room-connected", function () {
+        if (global.AzTransport && typeof global.AzTransport.flushRoomOutbox === "function") {
+          global.AzTransport.flushRoomOutbox();
+        }
+      });
       try {
         const rawInbox = typeof localStorage !== "undefined" ? localStorage.getItem("az_rede_invite_inbox_v1") : null;
         if (rawInbox) {

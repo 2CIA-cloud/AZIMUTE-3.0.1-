@@ -1256,7 +1256,7 @@ carregarUnidades1RPM();
     unlockAudioOutput();
     requestWebNotificationPermissionSafe();
     const qra = (document.getElementById("azWaQraInput")?.value || "").trim().toUpperCase();
-    const room = (document.getElementById("azWaRoomInput")?.value || "").trim().toUpperCase();
+    const room = (document.getElementById("azWaRoomInput")?.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
     const pass = (document.getElementById("azWaRoomPassInput")?.value || "").trim();
     if (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
         const autoCol = window.AzOperatorAccountIdentity.assignAutoRoomColor(tac.myId, room, tac.teammates);
@@ -1265,6 +1265,10 @@ carregarUnidades1RPM();
       if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
       const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
       if (!res || !res.ok) return;
+    }
+    if (room && window.AzTransport && typeof window.AzTransport.joinRoomChannel === "function") {
+      window.AzTransport.joinRoomChannel(room);
+      if (typeof window.AzTransport.flushRoomOutbox === "function") window.AzTransport.flushRoomOutbox();
     }
     loadWaHistoryForRoom(room);
     const myHex = getColorHex(tac.myColorId);
@@ -1989,7 +1993,7 @@ carregarUnidades1RPM();
   onClick("azCommsJoinBtn", function () {
     unlockAudioOutput();
     const qra = (document.getElementById("azCommsQraInput")?.value || "").trim().toUpperCase();
-    const room = (document.getElementById("azCommsRoomInput")?.value || "").trim().toUpperCase();
+    const room = (document.getElementById("azCommsRoomInput")?.value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
     const pass = (document.getElementById("azCommsRoomPassInput")?.value || "").trim();
     if (window.AzOperatorAccountIdentity && typeof window.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
         const autoCol = window.AzOperatorAccountIdentity.assignAutoRoomColor(tac.myId, room, tac.teammates);
@@ -1998,6 +2002,10 @@ carregarUnidades1RPM();
       if (window.AzTac && typeof window.AzTac.verifyAndJoinRoom === "function") {
       const res = window.AzTac.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
       if (!res || !res.ok) return;
+    }
+    if (room && window.AzTransport && typeof window.AzTransport.joinRoomChannel === "function") {
+      window.AzTransport.joinRoomChannel(room);
+      if (typeof window.AzTransport.flushRoomOutbox === "function") window.AzTransport.flushRoomOutbox();
     }
     renderTeamCommsModal();
   });

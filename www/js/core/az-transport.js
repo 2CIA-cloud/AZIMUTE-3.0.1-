@@ -824,33 +824,47 @@
   }
 
   function flushRoomOutbox() {
-    if (!_roomClient || !_roomClient.isConnected() || !_activeRoomCode) return 0;
+    const rcActive = normalizeRoomCode(_activeRoomCode);
+    if (!_roomClient || !_roomClient.isConnected() || !rcActive) return 0;
     const queue = loadInviteQueue(ROOM_OUTBOX_KEY);
     if (!queue.length) return 0;
     const remaining = [];
+    const sentIds = [];
     let sent = 0;
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
       if (!item || !item.roomCode || !item.payload) continue;
       const rc = normalizeRoomCode(item.roomCode);
-      if (rc !== _activeRoomCode) {
+      if (rc !== rcActive) {
         remaining.push(item);
         continue;
       }
       const ok = _roomClient.publish("azimute/room/" + rc, JSON.stringify(item.payload));
-      if (ok) sent++;
-      else remaining.push(item);
+      if (ok) {
+        sent++;
+        if (item.payload && item.payload.msg && item.payload.msg.id) {
+          sentIds.push(String(item.payload.msg.id));
+        }
+      } else {
+        remaining.push(item);
+      }
     }
     saveInviteQueue(ROOM_OUTBOX_KEY, remaining);
+    if (sent > 0) {
+      emitRuntimeEvent("rede:room-flushed", { roomCode: rcActive, count: sent, msgIds: sentIds });
+    }
     return sent;
   }
 
   function joinRoomChannel(roomCode) {
     const rc = normalizeRoomCode(roomCode);
     if (!rc) return false;
-    if (_activeRoomCode === rc && _roomClient && _roomClient.isConnected()) {
-      flushRoomOutbox();
-      return true;
+    if (_activeRoomCode === rc && _roomClient) {
+      if (_roomClient.isConnected()) {
+        flushRoomOutbox();
+        return true;
+      }
+      return _roomClient.connect();
     }
     _activeRoomCode = rc;
     if (_roomClient) {
@@ -860,16 +874,18 @@
     _roomClient = createMqttClient({
       clientIdPrefix: "az_rm",
       canConnect: function () {
-        return Boolean(_activeRoomCode) &&
+        return Boolean(normalizeRoomCode(_activeRoomCode)) &&
           typeof global.WebSocket === "function" &&
           (typeof global.navigator === "undefined" || global.navigator.onLine !== false);
       },
-      shouldReconnect: function () { return Boolean(_activeRoomCode); },
+      shouldReconnect: function () { return Boolean(normalizeRoomCode(_activeRoomCode)); },
       getTopics: function () {
-        return _activeRoomCode ? ["azimute/room/" + _activeRoomCode] : [];
+        const topicRoom = normalizeRoomCode(_activeRoomCode);
+        return topicRoom ? ["azimute/room/" + topicRoom] : [];
       },
       onConnack: function () {
         flushRoomOutbox();
+        emitRuntimeEvent("rede:room-connected", { roomCode: normalizeRoomCode(_activeRoomCode) });
       },
       onPublish: function (topic, payloadStr) {
         if (!payloadStr) return;
@@ -888,7 +904,11 @@
   function publishRoomMessage(roomCode, payload) {
     const rc = normalizeRoomCode(roomCode || _activeRoomCode);
     if (!rc || !payload) return false;
-    if (!_roomClient || _activeRoomCode !== rc) joinRoomChannel(rc);
+    if (!_roomClient || _activeRoomCode !== rc) {
+      joinRoomChannel(rc);
+    } else if (!_roomClient.isConnected()) {
+      _roomClient.connect();
+    }
     if (_roomClient && _roomClient.isConnected()) {
       const ok = _roomClient.publish("azimute/room/" + rc, JSON.stringify(payload));
       if (ok) return true;
@@ -930,6 +950,8 @@
     isInviteChannelConnected: function () { return Boolean(_inviteClient && _inviteClient.isConnected()); },
     joinRoomChannel: joinRoomChannel,
     publishRoomMessage: publishRoomMessage,
+    flushRoomOutbox: flushRoomOutbox,
+    normalizeRoomCode: normalizeRoomCode,
     isRoomChannelConnected: function () { return Boolean(_roomClient && _roomClient.isConnected()); }
   };
 })(typeof window !== "undefined" ? window : globalThis);
