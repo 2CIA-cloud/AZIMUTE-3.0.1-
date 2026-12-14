@@ -1535,15 +1535,8 @@ function initAzimuteGeo() {
           targetMap.setPaintProperty(layer.id, "fill-outline-color", "#475569");
           targetMap.setPaintProperty(layer.id, "fill-opacity", 0.68);
         } catch (e) {}
-      } else if (!isSat && layer.type === "line") {
-        if (srcLayer.includes("transportation") || id.includes("road") || id.includes("street") || id.includes("highway")) {
-          try {
-            if (id.includes("casing")) targetMap.setPaintProperty(layer.id, "line-color", "#64748B");
-            else if (id.includes("motorway") || id.includes("trunk") || id.includes("primary")) targetMap.setPaintProperty(layer.id, "line-color", "#F59E0B");
-            else targetMap.setPaintProperty(layer.id, "line-color", "#FFFFFF");
-          } catch (e) {}
-        }
       }
+
 
       if (layer.type === "raster" && id !== "az-sat-layer" && isSat) {
         try { targetMap.setLayoutProperty(layer.id, "visibility", "none"); } catch (e) {}
@@ -1660,7 +1653,7 @@ function initAzimuteGeo() {
           source: srcId,
           layout: { "line-join": "round", "line-cap": "round" },
           paint: {
-            "line-color": "#C5A869",
+            "line-color": getActiveOperatorColorHex(),
             "line-width": lineWidth,
             "line-opacity": 1
           }
@@ -1668,7 +1661,7 @@ function initAzimuteGeo() {
       }
       try {
         if (outlineId && targetMap.getLayer(outlineId)) targetMap.moveLayer(outlineId);
-        if (targetMap.getLayer(lineId)) targetMap.moveLayer(lineId);
+        if (targetMap.getLayer(lineId)) { targetMap.setPaintProperty(lineId, "line-color", getActiveOperatorColorHex()); targetMap.moveLayer(lineId); }
       } catch (_) {}
       return true;
     } catch (e) {
@@ -3664,7 +3657,7 @@ function initAzimuteGeo() {
     colorsWrap.querySelectorAll("button[data-color]").forEach((btn) => {
       btn.addEventListener("click", () => {
         arrowColor = btn.getAttribute("data-color") || "#C5A869";
-        localStorage.setItem("az_geo_arrow_color", arrowColor);
+        localStorage.setItem("az_geo_arrow_color", arrowColor); if (typeof window.azSyncOperatorColorOnMap === "function") window.azSyncOperatorColorOnMap();
         syncColorSwatches();
         updateDirectionalIcons(true);
       });
@@ -3947,6 +3940,45 @@ function initAzimuteGeo() {
     });
   }
 
+  function getActiveOperatorColorHex() {
+    try {
+      const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+      const c = (typeof localStorage !== "undefined" && localStorage.getItem("az_geo_arrow_color")) ||
+        (tacRef && tacRef.myColor) ||
+        arrowColor ||
+        "#C5A869";
+      return /^#[0-9A-Fa-f]{6}$/.test(String(c).trim()) ? String(c).trim() : "#C5A869";
+    } catch (_) { return "#C5A869"; }
+  }
+
+  function hexToRgba35(hex) {
+    const h = String(hex || "#C5A869").replace("#", "");
+    const r = parseInt(h.slice(0, 2), 16) || 197;
+    const g = parseInt(h.slice(2, 4), 16) || 168;
+    const b = parseInt(h.slice(4, 6), 16) || 105;
+    return "rgba(" + r + ", " + g + ", " + b + ", 0.35)";
+  }
+
+  window.azSyncOperatorColorOnMap = function () {
+    const opCol = getActiveOperatorColorHex();
+    const opRgba = hexToRgba35(opCol);
+    [map, radarMap].forEach(function (m) {
+      if (!m || !m.getLayer) return;
+      ["az-route-line", "az-radar-route-line"].forEach(function (lid) {
+        try { if (m.getLayer(lid)) m.setPaintProperty(lid, "line-color", opCol); } catch (_) {}
+      });
+    });
+    const circleEl = typeof document !== "undefined" ? document.getElementById("azSv360Circle") : null;
+    if (circleEl) circleEl.style.border = "2px solid " + opCol;
+    const binocEl = typeof document !== "undefined" ? document.getElementById("azSv360BinocSvg") : null;
+    if (binocEl) binocEl.setAttribute("stroke", opCol);
+    const conePath = typeof document !== "undefined" ? document.getElementById("azSv360ConePath") : null;
+    if (conePath) {
+      conePath.setAttribute("fill", opRgba);
+      conePath.setAttribute("stroke", opCol);
+    }
+  };
+
   let _azActiveCoordPopup = null;
   let _azSv360Marker = null;
   let _azSv360Heading = 0;
@@ -3995,23 +4027,19 @@ function initAzimuteGeo() {
 
     clearActiveCoordPopup();
 
+    const opCol = getActiveOperatorColorHex();
+    const opRgba = hexToRgba35(opCol);
     if (!_azSv360Marker && typeof maplibregl !== "undefined" && map) {
       const mkEl = document.createElement("div");
-      mkEl.style.cssText = "position:relative;width:110px;height:110px;overflow:visible;pointer-events:none;z-index:60;";
+      mkEl.style.cssText = "position:relative;width:120px;height:120px;overflow:visible;pointer-events:none;z-index:60;";
       mkEl.innerHTML =
-        '<svg id="azSv360ConeSvg" width="110" height="110" viewBox="0 0 110 110" aria-hidden="true" style="position:absolute;left:0;top:0;width:110px;height:110px;pointer-events:none;transform:rotate(' + _azSv360Heading + 'deg);transition:transform 0.15s ease;">' +
-          '<defs>' +
-            '<radialGradient id="azSv360ConeGrad" cx="50%" cy="50%" r="50%">' +
-              '<stop offset="0%" stop-color="rgba(197,168,105,0.48)"/>' +
-              '<stop offset="100%" stop-color="rgba(197,168,105,0)"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<path d="M55,55 L31,13.4 A48,48 0 0,1 79,13.4 Z" fill="url(#azSv360ConeGrad)"/>' +
+        '<svg id="azSv360ConeSvg" width="120" height="120" viewBox="0 0 120 120" style="position:absolute; inset:0; overflow:visible; pointer-events:none; transform: rotate(' + _azSv360Heading + 'deg); transform-origin: 60px 60px; transition: transform 0.15s ease;">' +
+          '<path id="azSv360ConePath" d="M 60 60 L 32 10 A 56 56 0 0 1 88 10 Z" fill="' + opRgba + '" stroke="' + opCol + '" stroke-width="1.3"/>' +
         '</svg>' +
-        '<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:32px;height:32px;border-radius:50%;background:#0D0D0D;border:2px solid #C5A869;box-shadow:0 2px 8px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-            '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>' +
-            '<circle cx="12" cy="13" r="4"/>' +
+        '<div id="azSv360Circle" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:32px;height:32px;border-radius:50%;background:#0D0D0D;border:2px solid ' + opCol + ';box-shadow:0 2px 8px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
+          '<svg id="azSv360BinocSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + opCol + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M10 10h4"/><path d="M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/><path d="M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3"/>' +
+            '<circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M3 15l2-8h4l1 3"/><path d="M21 15l-2-8h-4l-1 3"/>' +
           '</svg>' +
         '</div>';
       _azSv360Marker = new maplibregl.Marker({ element: mkEl, anchor: "center" }).setLngLat([ln, lt]).addTo(map);
@@ -4021,6 +4049,7 @@ function initAzimuteGeo() {
       } catch (_) {}
     } else if (_azSv360Marker) {
       _azSv360Marker.setLngLat([ln, lt]);
+      if (typeof window.azSyncOperatorColorOnMap === "function") window.azSyncOperatorColorOnMap();
     }
 
     let panel = document.getElementById("azStreetView360Modal");

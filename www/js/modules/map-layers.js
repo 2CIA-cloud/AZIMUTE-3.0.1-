@@ -748,7 +748,7 @@
     if (tac.audioMuted) return;
     if (!isManual) {
       let bipeOn = false;
-      try { if (typeof localStorage !== "undefined") bipeOn = (localStorage.getItem("az_bipe_radio_ativo") === "1" || localStorage.getItem("az_radio_audio") === "true"); } catch (_) {}
+      try { if (typeof localStorage !== "undefined") bipeOn = (localStorage.getItem("az_radio_beep") === "true" || localStorage.getItem("az_bipe_radio_ativo") === "1"); } catch (_) {}
       if (!bipeOn) return;
     }
     try {
@@ -1613,20 +1613,7 @@
             try { m.setLayoutProperty(layer.id, "visibility", tac.satMode ? "none" : "visible"); } catch (_) {}
           } else if (tac.satMode && layer.type === "fill" && (sLayer.includes("building") || lid.includes("building") || sLayer.includes("land") || lid.includes("park"))) {
             try { m.setPaintProperty(layer.id, "fill-opacity", 0.06); } catch (_) {}
-          } else if (tac.satMode && layer.type === "line" && (sLayer.includes("transportation") || lid.includes("road") || lid.includes("street") || lid.includes("highway"))) {
-            try {
-              if (lid.includes("casing")) {
-                m.setPaintProperty(layer.id, "line-color", "#080808");
-                m.setPaintProperty(layer.id, "line-opacity", 0.55);
-              } else if (lid.includes("motorway") || lid.includes("trunk") || lid.includes("primary")) {
-                m.setPaintProperty(layer.id, "line-color", "#FBBF24");
-                m.setPaintProperty(layer.id, "line-opacity", 0.62);
-              } else {
-                m.setPaintProperty(layer.id, "line-color", "#F8FAFC");
-                m.setPaintProperty(layer.id, "line-opacity", 0.36);
-              }
-            } catch (_) {}
-          }
+
         });
       }
     });
@@ -9771,7 +9758,7 @@
   });
 
   // Satélite + Hospital + Menu
-  onClick("azSatToggleBtn", function () { const pop = document.getElementById("azMapModePopover"); if (pop) pop.style.display = (pop.style.display === "flex") ? "none" : "flex"; else toggleSatelliteMode(); });
+  onClick("azSatToggleBtn", function () { const cur = tac.mapViewMode || (tac.satMode ? "satelite" : "escuro"); const next = cur === "escuro" ? "satelite" : (cur === "satelite" ? "claro" : "escuro"); window.azSetMapViewMode(next); showToast("Mapa: " + (next === "satelite" ? "Sat\u00E9lite" : (next === "claro" ? "Claro" : "Escuro")), 1400); });
   onClick("azHudEyeToggleBtn", function () {
     const clean = document.body.classList.toggle("az-map-clean-eye");
     this.classList.toggle("is-active", clean);

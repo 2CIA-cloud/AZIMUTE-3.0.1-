@@ -685,7 +685,7 @@ carregarUnidades1RPM();
     tac.myColorId = cid;
     localStorage.setItem("az_tac_my_color", cid);
     const pickedHex = getColorHex(cid);
-    localStorage.setItem("az_geo_arrow_color", pickedHex);
+    localStorage.setItem("az_geo_arrow_color", pickedHex); if (typeof window.azSyncOperatorColorOnMap === "function") window.azSyncOperatorColorOnMap();
     (tac.pins || []).forEach(function (p) {
       if (!p || p.isGhost) return;
       const pHex = String(p.colorHex || "").toUpperCase();

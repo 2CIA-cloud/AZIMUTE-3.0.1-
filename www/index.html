@@ -526,16 +526,9 @@
           <button type="button" id="azGeoZoomInBtn" aria-label="Aproximar">+</button>
           <button type="button" id="azGeoZoomOutBtn" aria-label="Afastar">−</button>
         </div>
-        <div style="position:relative;display:inline-flex;align-items:center;">
-          <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Camadas do Mapa" title="Camadas do Mapa">
-            <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-          </button>
-          <div id="azMapModePopover" style="display:none;position:absolute;left:48px;top:0;flex-direction:row;align-items:center;gap:4px;padding:4px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;box-shadow:0 6px 18px rgba(0,0,0,0.85);z-index:100060;">
-            <button type="button" id="azMapModeBtn_escuro" onclick="window.azSetMapViewMode && window.azSetMapViewMode('escuro')" style="padding:5px 8px;border-radius:6px;border:1px solid #2A2A2A;background:#C5A869;color:#0D0D0D;font:800 9.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">Escuro</button>
-            <button type="button" id="azMapModeBtn_satelite" onclick="window.azSetMapViewMode && window.azSetMapViewMode('satelite')" style="padding:5px 8px;border-radius:6px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 9.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">Satélite</button>
-            <button type="button" id="azMapModeBtn_claro" onclick="window.azSetMapViewMode && window.azSetMapViewMode('claro')" style="padding:5px 8px;border-radius:6px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 9.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">Claro</button>
-          </div>
-        </div>
+        <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Camadas (Escuro / Satelite / Claro)" title="Camadas (Escuro / Satelite / Claro)">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </button>
         <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar / Destravar movimento do mapa">
           <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
         </button>
