@@ -1494,7 +1494,7 @@
         layers.forEach(function (l) {
           if (l.id === layerId) return;
           if (l.id && l.id.indexOf("az-") === 0 && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer") return;
-          if (l.type === "raster" || l.type === "fill" || l.type === "fill-extrusion" || l.type === "background") {
+          if (l.type === "raster" || l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "line") {
             try { map.setLayoutProperty(l.id, "visibility", "none"); } catch (_) {}
           }
         });
@@ -1502,7 +1502,7 @@
         if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
         layers.forEach(function (l) {
           if (l.id === layerId || l.id === claroLayerId || l.id === "az-3d-buildings" || l.id === "az-hillshade-layer") return;
-          if (l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "raster") {
+          if (l.type === "fill" || l.type === "fill-extrusion" || l.type === "background" || l.type === "raster" || l.type === "line") {
             try { map.setLayoutProperty(l.id, "visibility", "visible"); } catch (_) {}
           }
         });

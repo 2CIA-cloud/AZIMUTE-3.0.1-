@@ -4014,11 +4014,25 @@ function initAzimuteGeo() {
       : ("https://maps.google.com/maps?q=" + lt + "," + ln + "&layer=c&cbll=" + lt + "," + ln + "&cbp=12," + h + ",,0,0&output=svembed");
   }
 
-  function syncSv360ConeAndIframe() {
+  function headingToCardinal(deg) {
+    const dirs = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+    const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+    return dirs[idx];
+  }
+
+  function syncSv360VisualOnly() {
+    const h = Math.round(((_azSv360Heading % 360) + 360) % 360);
     const cone = typeof document !== "undefined" ? document.getElementById("azSv360ConeSvg") : null;
-    if (cone) cone.style.transform = "rotate(" + _azSv360Heading + "deg)";
+    if (cone) cone.style.transform = "rotate(" + h + "deg)";
+    const binoc = typeof document !== "undefined" ? document.getElementById("azSv360BinocSvg") : null;
+    if (binoc) binoc.style.transform = "rotate(" + h + "deg)";
     const hdgTxt = typeof document !== "undefined" ? document.getElementById("azSv360HeadingText") : null;
-    if (hdgTxt) hdgTxt.textContent = String(_azSv360Heading).padStart(3, "0") + "\u00B0";
+    if (hdgTxt) hdgTxt.textContent = String(h).padStart(3, "0") + "\u00B0 " + headingToCardinal(h);
+    const slider = typeof document !== "undefined" ? document.getElementById("azSv360HeadingSlider") : null;
+    if (slider && Number(slider.value) !== h) slider.value = String(h);
+  }
+
+  function syncSv360Iframe() {
     const ifr = typeof document !== "undefined" ? document.getElementById("azSv360Iframe") : null;
     if (ifr && Number.isFinite(_azSv360Lat) && Number.isFinite(_azSv360Lng)) {
       ifr.src = buildSv360Url(_azSv360Lat, _azSv360Lng, _azSv360Heading);
@@ -4040,11 +4054,12 @@ function initAzimuteGeo() {
       const mkEl = document.createElement("div");
       mkEl.style.cssText = "position:relative;width:120px;height:120px;overflow:visible;pointer-events:none;z-index:60;";
       mkEl.innerHTML =
-        '<svg id="azSv360ConeSvg" width="120" height="120" viewBox="0 0 120 120" style="position:absolute; inset:0; overflow:visible; pointer-events:none; transform: rotate(' + _azSv360Heading + 'deg); transform-origin: 60px 60px; transition: transform 0.15s ease;">' +
-          '<path id="azSv360ConePath" d="M 60 60 L 32 10 A 56 56 0 0 1 88 10 Z" fill="' + opRgba + '" stroke="' + opCol + '" stroke-width="1.3"/>' +
+        '<svg id="azSv360ConeSvg" width="120" height="120" viewBox="0 0 120 120" style="position:absolute; inset:0; overflow:visible; pointer-events:none; transform: rotate(' + _azSv360Heading + 'deg); transform-origin: 60px 60px; transition: transform 0.08s linear;">' +
+          '<path id="azSv360ConePath" d="M 60 60 L 32 10 A 56 56 0 0 1 88 10 Z" fill="' + opRgba + '" stroke="' + opCol + '" stroke-width="1.3" style="pointer-events:auto;cursor:grab;"/>' +
+          '<circle cx="60" cy="12" r="9" fill="transparent" style="pointer-events:auto;cursor:grab;"/>' +
         '</svg>' +
-        '<div id="azSv360Circle" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:32px;height:32px;border-radius:50%;background:#0D0D0D;border:2px solid ' + opCol + ';box-shadow:0 2px 8px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;box-sizing:border-box;">' +
-          '<svg id="azSv360BinocSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + opCol + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<div id="azSv360Circle" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:32px;height:32px;border-radius:50%;background:#0D0D0D;border:2px solid ' + opCol + ';box-shadow:0 2px 8px rgba(0,0,0,0.9);display:flex;align-items:center;justify-content:center;box-sizing:border-box;pointer-events:none;">' +
+          '<svg id="azSv360BinocSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="' + opCol + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(' + _azSv360Heading + 'deg); transition: transform 0.08s linear;">' +
             '<path d="M10 10h4"/><path d="M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3"/><path d="M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3"/>' +
             '<circle cx="7" cy="15" r="4"/><circle cx="17" cy="15" r="4"/><path d="M3 15l2-8h4l1 3"/><path d="M21 15l-2-8h-4l-1 3"/>' +
           '</svg>' +
@@ -4054,6 +4069,32 @@ function initAzimuteGeo() {
         const rootMk = _azSv360Marker.getElement();
         if (rootMk) { rootMk.style.zIndex = "60"; rootMk.style.overflow = "visible"; }
       } catch (_) {}
+      const coneSvg = mkEl.querySelector("#azSv360ConeSvg");
+      if (coneSvg) {
+        coneSvg.addEventListener("pointerdown", function (ev) {
+          if (ev.stopPropagation) ev.stopPropagation();
+          if (ev.preventDefault) ev.preventDefault();
+          try { if (map && map.dragPan) map.dragPan.disable(); } catch (_) {}
+          const onMove = function (mv) {
+            const rect = mkEl.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const deg = Math.round(Math.atan2(mv.clientX - cx, -(mv.clientY - cy)) * 180 / Math.PI);
+            _azSv360Heading = ((deg % 360) + 360) % 360;
+            syncSv360VisualOnly();
+          };
+          const onUp = function () {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            try { if (map && map.dragPan) map.dragPan.enable(); } catch (_) {}
+            syncSv360Iframe();
+          };
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+      }
     } else if (_azSv360Marker) {
       _azSv360Marker.setLngLat([ln, lt]);
       if (typeof window.azSyncOperatorColorOnMap === "function") window.azSyncOperatorColorOnMap();
@@ -4071,15 +4112,14 @@ function initAzimuteGeo() {
     const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
     const iframeUrl = buildSv360Url(lt, ln, _azSv360Heading);
     panel.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;flex-wrap:wrap;">' +
         '<div style="min-width:0;">' +
           '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
           '<div id="azSv360CoordsText" style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
-          '<button type="button" id="azSv360RotLeftBtn" title="Girar -45 graus" style="padding:5px 8px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25C4</button>' +
-          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:#C5A869;min-width:30px;text-align:center;">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0</span>' +
-          '<button type="button" id="azSv360RotRightBtn" title="Girar +45 graus" style="padding:5px 8px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">\u25BA</button>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+          '<input type="range" id="azSv360HeadingSlider" min="0" max="359" value="' + _azSv360Heading + '" title="Direcao 360" style="width:105px;accent-color:' + opCol + ';cursor:pointer;" />' +
+          '<span id="azSv360HeadingText" style="font:800 10px monospace;color:' + opCol + ';min-width:48px;text-align:right;">' + String(_azSv360Heading).padStart(3, "0") + '\u00B0 ' + headingToCardinal(_azSv360Heading) + '</span>' +
           '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
       '</div>' +
@@ -4087,11 +4127,17 @@ function initAzimuteGeo() {
         ? ('<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
         : '<div style="margin-top:8px;padding:18px 12px;border-radius:8px;background:#161616;border:1px solid #2A2A2A;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>');
     panel.style.display = "block";
-    syncSv360ConeAndIframe();
-    const leftBtn = document.getElementById("azSv360RotLeftBtn");
-    const rightBtn = document.getElementById("azSv360RotRightBtn");
-    if (leftBtn) leftBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 315) % 360; syncSv360ConeAndIframe(); };
-    if (rightBtn) rightBtn.onclick = function () { _azSv360Heading = (_azSv360Heading + 45) % 360; syncSv360ConeAndIframe(); };
+    syncSv360VisualOnly();
+    const slider = document.getElementById("azSv360HeadingSlider");
+    if (slider) {
+      slider.oninput = function () {
+        _azSv360Heading = Number(slider.value) || 0;
+        syncSv360VisualOnly();
+      };
+      slider.onchange = function () {
+        syncSv360Iframe();
+      };
+    }
     const closeBtn = document.getElementById("azSv360CloseBtn");
     if (closeBtn) {
       closeBtn.onclick = function () {
