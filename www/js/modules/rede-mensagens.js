@@ -359,6 +359,16 @@
     return num;
   }
 
+  function fmtHora(ts) {
+    const n = Number(ts || 0);
+    if (!n) return "";
+    try {
+      const d = new Date(n);
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    } catch (_) {
+      return "";
+    }
+  }
   function mapConvKindToTipo(kind, id) {
     if (id === "__COMUNICADOS__" || kind === "comunicado" || kind === "announcement") return "comunicado";
     if (kind === "direct" || kind === "individual" || kind === "saved") return "individual";

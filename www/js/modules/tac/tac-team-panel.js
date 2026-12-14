@@ -954,6 +954,13 @@
           `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">✕</button>` +
         `</div>` +
       `</div>` +
+      `<div id="azTeamSummaryRoomBar" style="padding:8px 12px;background:#121212;border-bottom:1px solid #2A2A2A;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">` +
+        `<input id="azTeamSumQraInp" type="text" placeholder="Seu Nome/QRA" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
+        `<input id="azTeamSumRoomInp" type="text" placeholder="Sala (ex: PEL1)" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
+        `<input id="azTeamSumPassInp" type="password" placeholder="Senha" style="flex:1 1 72px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
+        `<button type="button" id="azTeamSumJoinBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:900 10px system-ui,sans-serif;cursor:pointer;">ENTRAR</button>` +
+        `<button type="button" id="azTeamSumLeaveBtn" style="padding:6px 9px;border-radius:6px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:900 10px system-ui,sans-serif;cursor:pointer;">SAIR</button>` +
+      `</div>` +
       `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
       `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid #2A2A2A;background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;"></div>`;
     if (Az && typeof Az.onClick === "function") {
@@ -961,6 +968,34 @@
       Az.onClick("azTeamSummaryRefreshBtn", function () {
         renderSummary();
         requestRoomStateSync("force");
+      });
+      Az.onClick("azTeamSumJoinBtn", function () {
+        const t = getTac();
+        const qInp = document.getElementById("azTeamSumQraInp");
+        const rInp = document.getElementById("azTeamSumRoomInp");
+        const pInp = document.getElementById("azTeamSumPassInp");
+        const qra = String((qInp && qInp.value) || (t && t.myQra) || "OPERADOR").trim().toUpperCase();
+        const room = String((rInp && rInp.value) || (t && t.roomCode) || "").trim().toUpperCase();
+        const pass = String((pInp && pInp.value) || (t && t.roomPassword) || room).trim();
+        if (!room) {
+          if (typeof Az.showToast === "function") Az.showToast("Informe o código da sala.", 2200, true);
+          return;
+        }
+        if (typeof Az.verifyAndJoinRoom === "function") {
+          const res = Az.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
+          if (res && res.ok === false) return;
+        }
+        if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+          global.AzTransport.joinRoomChannel(room);
+        }
+        renderSummary();
+      });
+      Az.onClick("azTeamSumLeaveBtn", function () {
+        if (typeof Az.leaveRoom === "function") Az.leaveRoom();
+        if (global.AzTransport && typeof global.AzTransport.leaveRoomChannel === "function") {
+          global.AzTransport.leaveRoomChannel();
+        }
+        renderSummary();
       });
     }
     return modal;
