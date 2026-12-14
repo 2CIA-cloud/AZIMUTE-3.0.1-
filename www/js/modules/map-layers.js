@@ -1470,16 +1470,17 @@
       if (!map.getSource(srcId)) {
         map.addSource(srcId, {
           type: "raster",
-          tiles: ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"],
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
           tileSize: 256,
           maxzoom: 19
         });
       }
       if (!map.getLayer(layerId)) {
         const layers = (map.getStyle() && map.getStyle().layers) || [];
-        const firstLine = layers.find(function (l) { return l.type === "line"; });
-        const sym = layers.find(function (l) { return l.type === "symbol"; });
-        const beforeSatId = (firstLine || sym) ? (firstLine || sym).id : undefined;
+        const firstUserOrLine = layers.find(function (l) {
+          return l.type === "line" || l.type === "symbol" || (l.id && l.id.indexOf("az-") === 0);
+        });
+        const beforeSatId = firstUserOrLine ? firstUserOrLine.id : undefined;
         map.addLayer({
           id: layerId,
           type: "raster",
@@ -1526,6 +1527,10 @@
 
   function toggleSatelliteMode() {
     tac.satMode = !tac.satMode;
+    try {
+      const satLbl = document.getElementById("azSatToggleLabel");
+      if (satLbl) satLbl.textContent = tac.satMode ? "Mapa Escuro" : "Sat\u00E9lite";
+    } catch (_) {}
     tac.maps.forEach(function (m) {
       applySatelliteLayer(m, tac.satMode);
       if (!tac.satMode && typeof window._azEnhanceMapReadability === "function") {
@@ -12372,9 +12377,9 @@
       "right:12px",
       "bottom:calc(78px + env(safe-area-inset-bottom, 0px))",
       "width:min(356px, calc(100vw - 24px))",
-      "max-height:calc(100vh - 120px)",
+      "max-height:calc(100dvh - 140px)",
       "overflow-y:auto",
-      "z-index:99980",
+      "z-index:9990",
       "background:#0D0D0D",
       "border:1.5px solid #C5A869",
       "border-radius:12px",
@@ -12401,7 +12406,7 @@
     const imgEl = document.getElementById("azPfStreetViewImg");
     const badgeEl = document.getElementById("azPfStreetViewBadge");
     const roadEl = document.getElementById("azPfStreetViewRoad");
-    if (!imgEl) return;
+    if (!imgEl && !roadEl) return;
 
     const roadCtx = (typeof window.azimuteInspectSectorRoadContext === "function")
       ? window.azimuteInspectSectorRoadContext(pf.lat, pf.lng)
@@ -12417,7 +12422,7 @@
         colorHex: pf.colorHex
       });
       if (tac.activePontoFuturoUid !== pf.ownerUid) return;
-      if (sv && sv.imageUrl) {
+      if (imgEl && sv && sv.imageUrl) {
         imgEl.onerror = function () {
           if (window.AzDeslocamento && typeof window.AzDeslocamento.buildSectorSchematicSvgDataUrl === "function") {
             imgEl.onerror = null;
@@ -12524,11 +12529,31 @@
         '<div id="azPfStopAlert" style="display:' + (met.stopAlert ? 'flex' : 'none') + ';margin-top:5px;padding:4px 7px;border-radius:5px;background:#0D0D0D;border:1px solid #EF4444;color:#EF4444;font-size:10px;font-weight:900;letter-spacing:.4px;">ALERTA DE PARADA: SEM DESLOCAMENTO HA ' + met.stalledSec + 'S</div>' +
       '</div>' +
 
-      '<div style="margin-top:8px;position:relative;border-radius:8px;overflow:hidden;background:#161616;border:1px solid #2A2A2A;height:146px;">' +
-        '<img id="azPfStreetViewImg" alt="Previa de setor Destino" style="width:100%;height:146px;object-fit:cover;display:block;background:#0D0D0D;" />' +
-        '<div id="azPfStreetViewBadge" style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:4px;background:rgba(13,13,13,0.92);border:1px solid #C5A869;color:#C5A869;font:800 9px monospace;letter-spacing:.4px;">CARREGANDO PREVIA...</div>' +
-        '<div id="azPfStreetViewRoad" style="position:absolute;left:6px;right:6px;bottom:6px;padding:3px 7px;border-radius:4px;background:rgba(13,13,13,0.9);border:1px solid #262626;color:#F5F5F5;font:700 10px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtmlTac(pf.roadName || "Inspecionando via / viela...") + '</div>' +
-      '</div>' +
+      (function () {
+        const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
+        const hdg = Math.round(met.bearingDeg || 0);
+        let embedKey = "";
+        try { if (typeof localStorage !== "undefined") embedKey = String(localStorage.getItem("az_gmaps_embed_key") || "").trim(); } catch (_) {}
+        const svUrl = embedKey
+          ? ("https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(embedKey) + "&location=" + pf.lat + "," + pf.lng + "&heading=" + hdg + "&pitch=0&fov=85")
+          : ("https://maps.google.com/maps?layer=c&cbll=" + pf.lat + "," + pf.lng + "&cbp=12," + hdg + ",0,0,0&output=svembed");
+        return '<div id="azPfStreetViewBox" style="margin-top:8px;border-radius:10px;overflow:hidden;background:#161616;border:1px solid #2A2A2A;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;background:#161616;border-bottom:1px solid #2A2A2A;">' +
+            '<span id="azPfStreetViewRoad" style="font:700 10px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;">' + escapeHtmlTac(pf.roadName || "Visao da Rua") + '</span>' +
+            '<div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">' +
+              (isOnline ? '<button type="button" id="azPfSvFullBtn" style="padding:2px 7px;border-radius:5px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:800 9px system-ui,sans-serif;cursor:pointer;">Tela Cheia</button>' : '') +
+              '<button type="button" id="azPfSvMapsBtn" style="padding:2px 7px;border-radius:5px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:800 9px system-ui,sans-serif;cursor:pointer;">Maps</button>' +
+            '</div>' +
+          '</div>' +
+          (isOnline
+            ? ('<iframe id="azPfStreetViewIframe" src="' + escapeHtmlTac(svUrl) + '" allowfullscreen loading="lazy" style="width:100%;height:260px;border:1px solid #2A2A2A;border-radius:10px;display:block;background:#0D0D0D;"></iframe>')
+            : ('<div style="position:relative;height:146px;background:#0D0D0D;">' +
+                '<img id="azPfStreetViewImg" alt="Previa offline" style="width:100%;height:146px;object-fit:cover;display:block;background:#0D0D0D;" />' +
+                '<div id="azPfStreetViewBadge" style="position:absolute;top:6px;left:6px;padding:2px 7px;border-radius:4px;background:rgba(13,13,13,0.92);border:1px solid #C5A869;color:#C5A869;font:800 9px monospace;letter-spacing:.4px;">FALLBACK VIELA</div>' +
+              '</div>')) +
+          '<div style="padding:4px 8px;background:#0D0D0D;border-top:1px solid #222222;font:700 9.5px monospace;color:#8E8E93;">' + pf.lat.toFixed(5) + ', ' + pf.lng.toFixed(5) + '</div>' +
+        '</div>';
+      })() +
 
       '<div style="margin-top:8px;background:#161616;border:1px solid #262626;border-radius:8px;padding:7px 9px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">' +
@@ -12575,10 +12600,20 @@
       };
     });
 
+    const openExtMaps = function () {
+      window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + pf.lat + "," + pf.lng + "&heading=" + Math.round(met.bearingDeg || 0), "_blank");
+    };
     const streetMapsBtn = document.getElementById("azPfStreetMapsBtn");
-    if (streetMapsBtn) {
-      streetMapsBtn.onclick = function () {
-        window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + pf.lat + "," + pf.lng + "&heading=" + Math.round(met.bearingDeg || 0), "_blank");
+    if (streetMapsBtn) streetMapsBtn.onclick = openExtMaps;
+    const svMapsBtn = document.getElementById("azPfSvMapsBtn");
+    if (svMapsBtn) svMapsBtn.onclick = openExtMaps;
+    const svFullBtn = document.getElementById("azPfSvFullBtn");
+    const svIframe = document.getElementById("azPfStreetViewIframe");
+    if (svFullBtn && svIframe) {
+      svFullBtn.onclick = function () {
+        const exp = svIframe.style.height === "68dvh";
+        svIframe.style.height = exp ? "260px" : "68dvh";
+        svFullBtn.textContent = exp ? "Tela Cheia" : "Reduzir";
       };
     }
 

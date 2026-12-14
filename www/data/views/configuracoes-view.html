@@ -762,6 +762,16 @@
                     </div>
                 </div>
 
+                <!-- CHAVE GOOGLE MAPS EMBED (360) -->
+                <div class="bg-[#0D0D0D] rounded-xl border border-pmmg-gold/45 p-3.5 space-y-2">
+                    <label for="azCfgGmapsEmbedKey" class="text-[11px] font-extrabold uppercase tracking-wider text-pmmg-khaki block">Chave Google Maps Embed (360°)</label>
+                    <p class="text-[11px] text-gray-400">Chave Google Maps Embed API para o visor 360° (edite ou limpe para usar o modo sem chave).</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="azCfgGmapsEmbedKey" value="AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo" placeholder="Cole a chave ou deixe vazio" autocomplete="off" oninput="try{localStorage.setItem('az_gmaps_embed_key',this.value.trim());}catch(_){}" onfocus="try{var k=localStorage.getItem('az_gmaps_embed_key');this.value=(k===null?'AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo':k);}catch(_){}" class="flex-1 min-w-[180px] min-h-[42px] px-3 py-2 rounded-lg bg-[#161616] border border-[#2A2A2A] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <button type="button" onclick="try{var inp=document.getElementById('azCfgGmapsEmbedKey');localStorage.setItem('az_gmaps_embed_key',inp?inp.value.trim():'');if(typeof saveAllAzimuteSettings==='function')saveAllAzimuteSettings(true);}catch(_){}" class="min-h-[42px] px-3.5 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869] text-[#C5A869] text-[11px] font-extrabold uppercase cursor-pointer">Salvar Ajustes</button>
+                    </div>
+                </div>
+
                 <!-- CARD DE ACESSO WEB REMOTO (GITHUB PAGES) -->
                 <div class="bg-[#0D0D0D] rounded-xl border border-pmmg-gold/45 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0">

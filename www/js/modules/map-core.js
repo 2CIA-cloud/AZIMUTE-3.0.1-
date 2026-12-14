@@ -3813,9 +3813,10 @@ function initAzimuteGeo() {
             const f = e.features[0];
             const [lng, lat] = f.geometry.coordinates;
             const pr = f.properties || {};
+            const svBtnHtml = '<div style="margin-top:6px;"><button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + Number(lat) + ',' + Number(lng) + ')" style="width:100%;padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button></div>';
             new maplibregl.Popup({ offset: 14 })
               .setLngLat([lng, lat])
-              .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null))
+              .setHTML(buildPopupHtml(pr.title || "Alfinete", pr.note || "", lat, lng, pr.id, null) + svBtnHtml)
               .addTo(map);
           });
         }
@@ -3945,14 +3946,66 @@ function initAzimuteGeo() {
     });
   }
 
-  map.on("click", (e) => {
-    if (!pinDropMode) return;
-    pinDropMode = false;
-    if (addPinBtn) {
-      addPinBtn.classList.remove("active");
-      addPinBtn.classList.add("subtle");
+  window.azOpenStreetView360 = function (lat, lng) {
+    if (typeof document === "undefined") return;
+    const lt = Number(lat), ln = Number(lng);
+    if (!Number.isFinite(lt) || !Number.isFinite(ln)) return;
+    let panel = document.getElementById("azStreetView360Modal");
+    if (!panel) {
+      panel = document.createElement("aside");
+      panel.id = "azStreetView360Modal";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Visao da Rua 360");
+      panel.style.cssText = "position:fixed;inset:auto 12px 76px 12px;max-width:520px;margin:0 auto;z-index:99990;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:12px;padding:10px;color:#F5F5F5;box-shadow:0 12px 34px rgba(0,0,0,0.88);";
+      document.body.appendChild(panel);
     }
-    window.azimuteOpenPinForm(e.lngLat.lat, e.lngLat.lng, "");
+    const isOnline = (typeof navigator === "undefined" || navigator.onLine !== false);
+    let savedKey = null;
+    try { if (typeof localStorage !== "undefined") savedKey = localStorage.getItem("az_gmaps_embed_key"); } catch (_) {}
+    const keyVal = savedKey === null ? "AIzaSyA9PAreQMgztmOVp0NL2V41mj-r82MgOvo" : String(savedKey).trim();
+    const iframeUrl = keyVal
+      ? ("https://www.google.com/maps/embed/v1/streetview?key=" + encodeURIComponent(keyVal) + "&location=" + lt + "," + ln + "&heading=0&pitch=0&fov=90")
+      : ("https://maps.google.com/maps?q=" + lt + "," + ln + "&layer=c&cbll=" + lt + "," + ln + "&cbp=12,0,,0,0&output=svembed");
+    panel.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
+        '<div>' +
+          '<div style="font:900 11.5px system-ui,sans-serif;color:#C5A869;">Vis\u00E3o da Rua 360\u00B0</div>' +
+          '<div style="font:700 10px monospace;color:#8E8E93;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
+        '</div>' +
+        '<button type="button" id="azSv360CloseBtn" style="padding:5px 10px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+      '</div>' +
+      (isOnline
+        ? ('<iframe src="' + iframeUrl + '" allowfullscreen loading="lazy" style="margin-top:8px;width:100%;height:300px;border:1px solid #2A2A2A;border-radius:8px;background:#161616;display:block;"></iframe>')
+        : '<div style="margin-top:8px;padding:18px 12px;border-radius:8px;background:#161616;border:1px solid #2A2A2A;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>');
+    panel.style.display = "block";
+    const closeBtn = document.getElementById("azSv360CloseBtn");
+    if (closeBtn) closeBtn.onclick = function () { panel.style.display = "none"; panel.innerHTML = ""; };
+  };
+
+  map.on("click", (e) => {
+    if (pinDropMode) {
+      pinDropMode = false;
+      if (addPinBtn) {
+        addPinBtn.classList.remove("active");
+        addPinBtn.classList.add("subtle");
+      }
+      window.azimuteOpenPinForm(e.lngLat.lat, e.lngLat.lng, "");
+      return;
+    }
+    const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
+    if (tacRef && tacRef.drawMode && tacRef.drawMode !== "none") return;
+    const feats = map.queryRenderedFeatures ? map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-unclustered", "az-saved-pins-clusters"] }) : [];
+    if (feats && feats.length) return;
+    const lt = e.lngLat.lat, ln = e.lngLat.lng;
+    new maplibregl.Popup({ offset: 10 })
+      .setLngLat([ln, lt])
+      .setHTML(
+        '<div style="background:#161616;color:#F5F5F5;padding:6px;border-radius:6px;font-family:system-ui,sans-serif;">' +
+          '<div style="font:700 10px monospace;color:#C5A869;margin-bottom:5px;">' + lt.toFixed(5) + ', ' + ln.toFixed(5) + '</div>' +
+          '<button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(' + lt + ',' + ln + ')" style="width:100%;padding:6px 10px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:800 10px system-ui,sans-serif;cursor:pointer;">Vis\u00E3o da Rua 360\u00B0</button>' +
+        '</div>'
+      )
+      .addTo(map);
   });
 
   if (savePinBtn) {
