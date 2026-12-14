@@ -4424,6 +4424,10 @@ function initAzimuteGeo() {
   };
 
   map.on("click", (e) => {
+    if (window._azSuppressNextMapClick) {
+      window._azSuppressNextMapClick = false;
+      return;
+    }
     if (pinDropMode) {
       pinDropMode = false;
       if (addPinBtn) {
@@ -4435,11 +4439,6 @@ function initAzimuteGeo() {
     }
     const tacRef = window.AzTac && window.AzTac.tac ? window.AzTac.tac : null;
     if (tacRef && tacRef.drawMode && tacRef.drawMode !== "none") return;
-    const svPanel = typeof document !== "undefined" ? document.getElementById("azStreetView360Modal") : null;
-    if (svPanel && (svPanel.style.display === "flex" || svPanel.style.display === "block")) {
-      window.azOpenStreetView360(e.lngLat.lat, e.lngLat.lng);
-      return;
-    }
     const feats = map.queryRenderedFeatures ? map.queryRenderedFeatures(e.point, { layers: ["az-saved-pins-unclustered", "az-saved-pins-clusters"] }) : [];
     if (feats && feats.length && !window._azDestinoPickMode) return;
     window._azDestinoPickMode = false;
@@ -4449,6 +4448,89 @@ function initAzimuteGeo() {
     pendingModeRoute = { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5), mode: "carro", autoStart: true };
     renderRouteModeChooser("choose", { lat: lt, lng: ln, name: lt.toFixed(5) + ", " + ln.toFixed(5) });
   });
+
+  (function bindMapHoldAndContextMenu() {
+    const canvasWrap = map.getCanvasContainer ? map.getCanvasContainer() : map.getCanvas();
+    if (!canvasWrap || canvasWrap._azHoldBound) return;
+    canvasWrap._azHoldBound = true;
+    let holdTimer = null;
+    let startX = 0;
+    let startY = 0;
+    let holdFired = false;
+
+    const clearHold = function () {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    };
+
+    const runConfiguredMapAction = function (clientX, clientY, lat, lng, isDragHold) {
+      let act = "radial";
+      try { act = localStorage.getItem("az_map_hold_action") || localStorage.getItem("az_map_longpress_action_v1") || "radial"; } catch (_) {}
+      if (act === "sv360") {
+        const w = document.getElementById("azRadialWheel");
+        if (w) w.classList.remove("is-open");
+        if (typeof window.azOpenStreetView360 === "function") window.azOpenStreetView360(lat, lng);
+      } else {
+        const sv = document.getElementById("azStreetView360Modal");
+        if (sv) { sv.classList.remove("is-open"); sv.style.display = "none"; }
+        if (typeof window.azOpenRadialAtScreen === "function") {
+          window.azOpenRadialAtScreen(clientX, clientY, lat, lng, { startDrag: Boolean(isDragHold) });
+        }
+      }
+    };
+
+    canvasWrap.addEventListener("pointerdown", function (ev) {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      clearHold();
+      holdFired = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      holdTimer = setTimeout(function () {
+        holdTimer = null;
+        holdFired = true;
+        window._azSuppressNextMapClick = true;
+        const rect = map.getContainer().getBoundingClientRect();
+        const pt = [startX - rect.left, startY - rect.top];
+        const ll = map.unproject(pt);
+        if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng)) {
+          runConfiguredMapAction(startX, startY, ll.lat, ll.lng, true);
+        }
+      }, 2000);
+    }, { passive: true });
+
+    window.addEventListener("pointermove", function (ev) {
+      if (holdTimer && !holdFired) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+          clearHold();
+        }
+      }
+      if (holdFired && window.AzRadialGesture) {
+        window.AzRadialGesture.updatePointer(ev.clientX, ev.clientY);
+      }
+    }, { passive: true });
+
+    const finishHold = function () {
+      clearHold();
+      if (holdFired) {
+        holdFired = false;
+        if (window.AzRadialGesture) window.AzRadialGesture.endPointer();
+        setTimeout(function () { window._azSuppressNextMapClick = false; }, 120);
+      }
+    };
+    window.addEventListener("pointerup", finishHold, { passive: true });
+    window.addEventListener("pointercancel", finishHold, { passive: true });
+
+    map.on("contextmenu", function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (e && e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
+      clearHold();
+      const oe = (e && e.originalEvent) || {};
+      const cx = Number(oe.clientX) || (window.innerWidth / 2);
+      const cy = Number(oe.clientY) || (window.innerHeight / 2);
+      if (e && e.lngLat) {
+        runConfiguredMapAction(cx, cy, e.lngLat.lat, e.lngLat.lng, false);
+      }
+    });
+  })();
 
   if (savePinBtn) {
     savePinBtn.addEventListener("click", () => {

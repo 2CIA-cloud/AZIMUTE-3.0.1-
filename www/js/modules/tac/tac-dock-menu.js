@@ -476,7 +476,7 @@
         const p3Count = orderedIds.filter(function (id) { return (pageMap[id] || "p3") === "p3"; }).length;
         if (countBadge) countBadge.textContent = "Menu 1: " + p1Count + "/7 \u2022 Menu 2: " + p2Count + "/7 \u2022 Menu 3: " + p3Count + "/7";
         if (!favList) return;
-        const lpVal = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_longpress_action_v1")) || "radial";
+        const lpVal = (typeof localStorage !== "undefined" && (localStorage.getItem("az_map_hold_action") || localStorage.getItem("az_map_longpress_action_v1"))) || "radial";
         const rcVal = (typeof localStorage !== "undefined" && localStorage.getItem("az_map_rightclick_action_v1")) || "sv360";
         const gestureCfgHtml =
           '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px;">' +
@@ -555,7 +555,11 @@
           try {
             const lpSel = document.getElementById("azCfgLongPressActionSel");
             const rcSel = document.getElementById("azCfgRightClickActionSel");
-            if (lpSel && typeof localStorage !== "undefined") localStorage.setItem("az_map_longpress_action_v1", lpSel.value || "radial");
+            if (lpSel && typeof localStorage !== "undefined") {
+              const v = lpSel.value || "radial";
+              localStorage.setItem("az_map_hold_action", v);
+              localStorage.setItem("az_map_longpress_action_v1", v);
+            }
             if (rcSel && typeof localStorage !== "undefined") localStorage.setItem("az_map_rightclick_action_v1", rcSel.value || "sv360");
           } catch (_) {}
           currentRadialPage = 0;
@@ -690,11 +694,38 @@
     if (wheelEl && typeof MutationObserver !== "undefined") {
       const obs = new MutationObserver(function () {
         if (!_renderingWheel && wheelEl.classList.contains("is-open")) {
+          if (tac.wheelMode === "new_press" && !window._azRadialHoldAuthorized) {
+            wheelEl.classList.remove("is-open");
+            return;
+          }
           renderPaginatedRadialWheel();
         }
       });
       obs.observe(wheelEl, { attributes: true, attributeFilter: ["class"] });
     }
+
+    window.azOpenRadialAtScreen = function (clientX, clientY, lat, lng, opts) {
+      const w = document.getElementById("azRadialWheel");
+      if (!w) return;
+      tac.wheelMode = "new_press";
+      tac.pendingCoords = { lat: lat, lng: lng };
+      tac.activePin = null;
+      const vw = window.innerWidth || 360;
+      const vh = window.innerHeight || 640;
+      const cx = Math.max(155, Math.min(vw - 155, Number(clientX) || vw / 2));
+      const cy = Math.max(155, Math.min(vh - 185, Number(clientY) || vh / 2));
+      w.style.position = "fixed";
+      w.style.left = Math.round(cx - 143) + "px";
+      w.style.top = Math.round(cy - 143) + "px";
+      w.style.zIndex = "100080";
+      window._azRadialHoldAuthorized = true;
+      w.classList.add("is-open");
+      renderPaginatedRadialWheel();
+      if (opts && opts.startDrag && window.AzRadialGesture) {
+        window.AzRadialGesture.startDrag(lat, lng);
+      }
+      setTimeout(function () { window._azRadialHoldAuthorized = false; }, 120);
+    };
 
     const OUTER_PIN_TYPES = [
       { id: "pin", label: "PIN", svg: '<svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' },
