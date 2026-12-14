@@ -32,8 +32,8 @@
       body.az-sv360-open #azGeoDrawerToggle {
         bottom: 356px !important;
       }
-      #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty, #azMapScrollDownBtn { display: none !important; }
-      #azGeoRouteBox { display: none; background: #0D0D0D; border: 1.5px solid #C5A869; border-radius: 12px; padding: 10px 12px; color: #F2EFE9; z-index: 95; }
+      #azTacActiveRoutePill:empty, #azGeoDrawerToggle:empty { display: none !important; }
+      #azGeoRouteBox { display: none; background: #0D0D0D; border: 1.5px solid #C5A869; border-radius: 12px; padding: 10px 12px; color: #F2EFE9; z-index: var(--az-z-map-popover, 100058); }
       #azGeoRouteBox.is-open { display: block; }
       #azAtakRightDock:not(.is-open) { display: none !important; }
       #azMapControlsDrawerBtn { display: inline-flex; pointer-events: auto; cursor: pointer; z-index: 95; }
@@ -507,10 +507,6 @@
           <button type="button" id="azGeoZoomInBtn" aria-label="Zoom +" title="Zoom +" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">+</button>
           <button type="button" id="azGeoZoomOutBtn" aria-label="Zoom -" title="Zoom -" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">−</button>
         </div>
-        <div class="az-geo-pitch-stack" style="display:none;flex-direction:column;gap:4px;">
-          <button type="button" id="azGeoPitchUpBtn" aria-label="Subir inclinacao" title="Subir (▲)" style="width:44px;height:34px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2EFE9;font-size:11px;font-weight:900;cursor:pointer;">▲</button>
-          <button type="button" id="azGeoPitchDownBtn" aria-label="Descer inclinacao" title="Descer (▼)" style="width:44px;height:34px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2EFE9;font-size:11px;font-weight:900;cursor:pointer;">▼</button>
-        </div>
         <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Pesquisar endereco" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </button>
@@ -643,7 +639,7 @@
   </div>
 
 
-  <button type="button" id="azMapScrollDownBtn" style="display:none !important;" aria-label="Descer para controles abaixo do mapa" title="Rolar para Tela Bloqueada e painéis" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
+  <button type="button" id="azMapScrollDownBtn" aria-label="Descer para o Orbe e controles abaixo do mapa" title="Descer para o Orbe e controles" onclick="window.toggleAzGeoQuickScroll && window.toggleAzGeoQuickScroll()">
     <svg id="azMapScrollDownSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
   </button>
 

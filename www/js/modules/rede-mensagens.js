@@ -745,6 +745,48 @@
     return updated;
   }
 
+  function connectTacticalRoomFromRede(roomCode, roomPass) {
+    const rc = normalizeRoomCodeRede(roomCode);
+    if (!rc) return { ok: false, reason: "missing_room" };
+    const tacObj = getTac();
+    const passClean = String(roomPass || (tacObj && tacObj.roomPassword) || "").trim() || rc;
+    const qraClean = String(
+      (tacObj && tacObj.myQra) ||
+      myProfile.indicativo ||
+      ("OP-" + String(myProfile.userNumber || "01").slice(-4))
+    ).trim().toUpperCase();
+
+    if (tacObj) {
+      tacObj.roomCode = rc;
+      tacObj.roomPassword = passClean;
+      if (!tacObj.myQra) tacObj.myQra = qraClean;
+    }
+
+    if (global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
+      const autoCol = global.AzOperatorAccountIdentity.assignAutoRoomColor(myProfile.uid, rc, tacObj && tacObj.teammates);
+      myProfile.markerColor = autoCol;
+      if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") {
+        try { global.AzTac.setSelfMarkerColor(autoCol); } catch (_) {}
+      }
+    }
+
+    if (global.AzTransport) {
+      if (typeof global.AzTransport.joinRoomChannel === "function") global.AzTransport.joinRoomChannel(rc);
+      if (typeof global.AzTransport.flushRoomOutbox === "function") global.AzTransport.flushRoomOutbox();
+    }
+
+    if (global.AzTac) {
+      if (typeof global.AzTac.verifyAndJoinRoom === "function") {
+        try {
+          return global.AzTac.verifyAndJoinRoom({ qra: qraClean, room: rc, password: passClean });
+        } catch (_) {}
+      } else if (typeof global.AzTac.connectLiveRoom === "function") {
+        try { global.AzTac.connectLiveRoom(); } catch (_) {}
+      }
+    }
+    return { ok: true, room: rc };
+  }
+
   function generateAdmInvite() {
     myProfile.isAdm = true;
     persistProfile();
@@ -755,25 +797,17 @@
     const roomPass = String((passInp && passInp.value) || (tacObj && tacObj.roomPassword) || "").trim();
     if (!roomCode) {
       roomCode = "TRN-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-      if (tacObj) {
-        tacObj.roomCode = roomCode;
-        tacObj.roomPassword = roomPass;
-      }
-      if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
-        global.AzTransport.joinRoomChannel(roomCode);
-      }
-      if (global.AzTac && typeof global.AzTac.joinRoom === "function") {
-        try { global.AzTac.joinRoom(roomCode, roomPass); } catch (_) {}
-      }
     }
-    const qrPayload = "AZIMUTE|ROOM|" + roomCode + (roomPass ? ("|" + roomPass) : "");
+    const effectivePass = roomPass || roomCode;
+    connectTacticalRoomFromRede(roomCode, effectivePass);
+    const qrPayload = "AZIMUTE|ROOM|" + roomCode + "|" + effectivePass;
     const localSvg = buildLocalQrSvg(qrPayload, 84);
     if (global.AzQrSync && typeof global.AzQrSync.createShiftInvite === "function") {
       const ext = global.AzQrSync.createShiftInvite({ shiftHours: 12, requireAdmApproval: true, roomCode: roomCode }) || {};
       ui.activeInvite = Object.assign({}, ext, {
         roomCode: normalizeRoomCodeRede(ext.roomCode) || roomCode,
         tempCode: ext.tempCode || roomCode,
-        password: roomPass,
+        password: effectivePass,
         qrPayload: ext.qrPayload || qrPayload,
         qrSvg: (ext.qrSvg && String(ext.qrSvg).indexOf("<svg") >= 0) ? ext.qrSvg : localSvg
       });
@@ -781,7 +815,7 @@
       ui.activeInvite = {
         roomCode: roomCode,
         tempCode: roomCode,
-        password: roomPass,
+        password: effectivePass,
         shiftHours: 12,
         qrPayload: qrPayload,
         qrSvg: localSvg
@@ -2586,22 +2620,18 @@
       salaJoinBtn.onclick = function () {
         const code = normalizeRoomCodeRede(byId("azRedeSalaCodeInp")?.value);
         const pass = (byId("azRedeSalaPassInp")?.value || "").trim();
-        const tacObj = getTac();
-        if (tacObj && code) { tacObj.roomCode = code; tacObj.roomPassword = pass; }
-        if (code && global.AzOperatorAccountIdentity && typeof global.AzOperatorAccountIdentity.assignAutoRoomColor === "function") {
-          const autoCol = global.AzOperatorAccountIdentity.assignAutoRoomColor(myProfile.uid, code, tacObj && tacObj.teammates);
-          myProfile.markerColor = autoCol;
-          if (global.AzTac && typeof global.AzTac.setSelfMarkerColor === "function") { try { global.AzTac.setSelfMarkerColor(autoCol); } catch (_) {} }
+        const Az = getAz();
+        if (!code) {
+          if (Az && typeof Az.showToast === "function") Az.showToast("Informe o codigo da sala.", 2000);
+          return;
         }
-        if (code && global.AzTransport) {
-          if (typeof global.AzTransport.joinRoomChannel === "function") global.AzTransport.joinRoomChannel(code);
-          if (typeof global.AzTransport.flushRoomOutbox === "function") global.AzTransport.flushRoomOutbox();
+        const joinRes = connectTacticalRoomFromRede(code, pass);
+        if (joinRes && joinRes.ok === false) {
+          if (Az && typeof Az.showToast === "function") Az.showToast(joinRes.error || "Falha ao entrar na sala.", 3000, true);
+          return;
         }
-        if (global.AzTac && typeof global.AzTac.joinRoom === "function" && code) {
-          try { global.AzTac.joinRoom(code, pass); } catch (_) {}
-        }
-        if (code) ui.lobbyOpen = false;
-        const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast(code ? ("Sala ativa: " + code) : "Informe o codigo da sala.", 2000);
+        ui.lobbyOpen = false;
+        if (Az && typeof Az.showToast === "function") Az.showToast("Sala ativa: " + code, 2000);
         renderView();
       };
     }
@@ -2968,7 +2998,16 @@
   }
 
   if (typeof document !== "undefined") {
-    const bootRede = function () { bindNavVisibilitySync(); bindViewportKeyboardSync(); renderView(); };
+    const bootRede = function () {
+      bindNavVisibilitySync();
+      bindViewportKeyboardSync();
+      const tacObj = getTac();
+      const savedRoom = normalizeRoomCodeRede(tacObj && tacObj.roomCode);
+      if (savedRoom && global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+        global.AzTransport.joinRoomChannel(savedRoom);
+      }
+      renderView();
+    };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootRede);
     else bootRede();
   }
