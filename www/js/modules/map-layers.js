@@ -5488,7 +5488,8 @@
   ];
 
   function getPinIconDef(iconId) {
-    return PIN_SVG_LIBRARY.find(function (ic) { return ic.id === iconId; }) || PIN_SVG_LIBRARY[0];
+    const norm = String(iconId || "").trim().toLowerCase();
+    return PIN_SVG_LIBRARY.find(function (ic) { return ic.id === norm; }) || PIN_SVG_LIBRARY[0];
   }
 
   function buildPinVisualHtml(pinObj, smartCol) {
@@ -5497,9 +5498,10 @@
     }
     const iconId = (pinObj && pinObj.iconId) || "padrao";
     const def = getPinIconDef(iconId);
+    const strokeCol = smartCol || "#C5A869";
     let innerIcon = '<div class="az-tac-pin-dot"></div>';
     if (def && def.svg) {
-      innerIcon = `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">${def.svg}</svg></div>`;
+      innerIcon = `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;background:#0D0D0D;border:1.5px solid ${strokeCol};border-radius:50%;width:28px;height:28px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">${def.svg}</svg></div>`;
     }
     return `<div class="az-tac-pin-badge">${pinObj.label}</div>${innerIcon}`;
   }
@@ -5536,12 +5538,14 @@
     (tac.pins || []).forEach(function (p) {
       if (!p || p.isGhost || typeof p.lng !== "number" || typeof p.lat !== "number") return;
       const isTargetEdit = isEditingCamInModal && tac.editingPinObj && tac.editingPinObj.id === p.id;
-      if (p.iconId !== "camera" && !isTargetEdit) return;
-      const ang = isTargetEdit ? (tac.editingPinCamAngle || 0) : (p.camAngleDeg || 0);
+      if (p.iconId !== "camera" && p.iconId !== "olheiro" && !isTargetEdit) return;
+      const ang = isTargetEdit ? (tac.editingPinCamAngle || 0) : (p.camAngleDeg || p.coneDeg || 0);
       const rawCol = isTargetEdit ? (tac.editingPinColorHex || p.colorHex || "#C5A869") : (p.colorHex || "#C5A869");
       const dispCol = resolveSmartDisplayColor(rawCol, "pin");
       if (isTargetEdit) handledEditingId = true;
-      features.push(buildCameraFovFeature(p.lng, p.lat, ang, dispCol, 54, 120));
+      const spread = p.iconId === "olheiro" ? (Number(p.coneSpreadDeg) || 60) : 54;
+      const range = p.iconId === "olheiro" ? (Number(p.coneRangeM) || 120) : 120;
+      features.push(buildCameraFovFeature(p.lng, p.lat, ang, dispCol, spread, range));
     });
 
     if (isEditingCamInModal && !handledEditingId && tac.pendingPinCoords && typeof tac.pendingPinCoords.lng === "number" && typeof tac.pendingPinCoords.lat === "number") {
