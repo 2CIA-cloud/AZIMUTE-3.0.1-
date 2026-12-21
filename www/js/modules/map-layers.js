@@ -3549,10 +3549,41 @@
     return added;
   }
 
+  function syncMapeadorTracksToTerrain(geo) {
+    if (!Array.isArray(tac.terrainTraces)) tac.terrainTraces = [];
+    const manualOnly = tac.terrainTraces.filter(function (t) {
+      return t && t.source !== "mapeador";
+    });
+    const incoming = (geo && geo.type === "FeatureCollection" && Array.isArray(geo.features))
+      ? geo.features
+      : [];
+    const mapped = incoming.filter(function (f) {
+      return f && f.geometry && f.geometry.type === "LineString" && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates.length >= 2;
+    }).map(function (f, idx) {
+      const p = f.properties || {};
+      return {
+        id: String(p.id || ("map_" + idx)),
+        kind: p.kind || "beco",
+        label: String(p.name || p.label || "Caminho"),
+        coords: f.geometry.coordinates,
+        color: String(p.color || "#C5A869"),
+        width: Math.max(2, Math.min(16, Number(p.width) || 5)),
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        notes: String(p.notes || ""),
+        source: "mapeador",
+        updatedAt: Date.now()
+      };
+    });
+    tac.terrainTraces = manualOnly.concat(mapped);
+    renderTerrainTracesOnMaps(true, true);
+    return mapped.length;
+  }
+
   if (typeof window !== "undefined") {
     window.AzTerrainGeoJson = {
       exportGeoJson: exportTerrainTracesGeoJson,
-      importGeoJson: importTerrainTracesGeoJson
+      importGeoJson: importTerrainTracesGeoJson,
+      syncMapeadorTracks: syncMapeadorTracksToTerrain
     };
   }
 
@@ -3566,6 +3597,9 @@
         renderTerrainTracesOnMaps(true);
       }
     } catch (_) {}
+    if (window.AzMapeador && typeof window.AzMapeador.syncToMap === "function") {
+      try { window.AzMapeador.syncToMap(); } catch (_) {}
+    }
   }
 
   function updateTerrainTracesGeoJsonOnly() {
@@ -10314,6 +10348,10 @@
         disarmAllTacticalTools();
         refreshLeftControls();
         if (window.AzQrSync && typeof window.AzQrSync.openShareModal === "function") window.AzQrSync.openShareModal();
+      } else if (act === "mapeador_tool") {
+        disarmAllTacticalTools();
+        refreshLeftControls();
+        if (window.AzMapeador && typeof window.AzMapeador.open === "function") window.AzMapeador.open();
       } else if (act === "drone_live_pub_tool") {
         disarmAllTacticalTools();
         refreshLeftControls();

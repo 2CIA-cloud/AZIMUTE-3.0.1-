@@ -813,6 +813,19 @@
                     </div>
                 </div>
 
+                <!-- SOBRE E ATUALIZAÇÕES -->
+                <div id="azSobreAtualizacoesSection" class="bg-[#141416] rounded-2xl p-4 space-y-3 font-sans">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-[#F5F5F5]">Sobre e Atualizações</div>
+                            <div class="text-xs text-gray-400 mt-1">Versão instalada: <span id="azUpdaterInstalledText" class="text-[#C5A869] font-semibold">3.1.0 • build 3</span></div>
+                            <div class="text-xs text-gray-500 mt-0.5">Última verificação: <span id="azUpdaterLastCheckText" class="text-gray-300">Ainda não verificado</span></div>
+                        </div>
+                        <button type="button" id="azCfgCheckUpdateBtn" class="min-h-[42px] px-4 py-2 rounded-xl bg-[#1C1C1F] hover:bg-[#27272B] text-[#F5F5F5] text-xs font-semibold cursor-pointer shrink-0 transition-colors">Verificar atualização</button>
+                    </div>
+                    <div id="azUpdaterStatusBox" class="hidden pt-2.5 border-t border-[#1E1E22]"></div>
+                </div>
+
                 <!-- BARRA DE AÇÃO PERMANENTE: RESTAURAR PADRÃO + CONFIRMAR AJUSTES -->
                 <div class="pt-3 border-t border-pmmg-border flex flex-wrap items-center justify-between gap-3">
                     <button type="button" onclick="resetAllAzimuteSettings()" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-[#0D0D0D] hover:bg-pmmg-dark text-gray-300 hover:text-white border border-pmmg-border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer" title="Restaurar todos os ajustes para o padrão original">

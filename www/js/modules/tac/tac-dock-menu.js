@@ -24,7 +24,7 @@
     const DOCK_STORAGE_KEY = "az_tac_dock_layout_v3";
     const DEFAULT_BOX_DEFS = [
       { id: "box_nav", name: "Navegação e Orientação", collapsed: false, items: ["sim_3d_tool", "toggle_ruler", "trail_tool", "draw_route", "clear_route_tool", "grg_tool", "drone_mode", "pilot_overlay_tool"] },
-      { id: "box_layers", name: "Camadas e Cartografia", collapsed: false, items: ["toggle_sat", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "geom_tool", "circle_tool"] },
+      { id: "box_layers", name: "Camadas e Cartografia", collapsed: false, items: ["toggle_sat", "mapeador_tool", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "geom_tool", "circle_tool"] },
       { id: "box_actions", name: "Ações de Mapa", collapsed: false, items: ["clear_all", "kml_export_tool", "planta_tool", "qr_sync_tool", "gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool", "undo_redo_bar", "draw_free", "eraser_tool", "text_tool", "radio_conv_tool", "drone_live_pub_tool", "photo_numbers_tool", "enlace_tool", "pinned_poll_tool", "wheel_settings"] }
     ];
 
