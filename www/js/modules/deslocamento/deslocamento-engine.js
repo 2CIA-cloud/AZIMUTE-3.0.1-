@@ -268,6 +268,9 @@
     }
 
     const kmPerLiter = Math.max(3, Math.min(40, Number(cfg.kmPerLiter) || 11));
+    const rawMode = String(cfg.mode || cfg.travelMode || "driving").trim().toLowerCase();
+    const isFootMode = rawMode === "foot" || rawMode === "walking" || rawMode === "ape" || rawMode === "pedestrian";
+    const osrmProfile = isFootMode ? "foot" : "driving";
     const departureIso = cfg.departureAt || new Date().toISOString();
     const depMs = Number.isFinite(Date.parse(departureIso)) ? Date.parse(departureIso) : Date.now();
 
@@ -279,14 +282,14 @@
       const ctrl = new AbortController();
       const timer = setTimeout(function () { ctrl.abort(); }, 4500);
       try {
-        const url = "https://router.project-osrm.org/route/v1/driving/" +
+        const url = "https://router.project-osrm.org/route/v1/" + osrmProfile + "/" +
           orig.lon + "," + orig.lat + ";" + dest.lon + "," + dest.lat +
           "?overview=full&geometries=geojson&alternatives=true&steps=false";
         const res = await fetch(url, { signal: ctrl.signal });
         if (res.ok) {
           const data = await res.json();
           if (data && Array.isArray(data.routes) && data.routes.length) {
-            sourceTag = "osrm-driving";
+            sourceTag = isFootMode ? "osrm-foot" : "osrm-driving";
             confidence = "exact";
             routes = data.routes.slice(0, 3).map(function (r, idx) {
               const distKm = +(Number(r.distance || 0) / 1000).toFixed(1);
@@ -299,7 +302,7 @@
                 durationSec: durSec,
                 durationText: formatDuration(durSec),
                 etaIso: new Date(depMs + durSec * 1000).toISOString(),
-                fuelLitersEst: +(distKm / kmPerLiter).toFixed(1),
+                fuelLitersEst: isFootMode ? 0 : +(distKm / kmPerLiter).toFixed(1),
                 geometry: coords
               };
             });

@@ -281,7 +281,7 @@ carregarUnidades1RPM();
       lat: Number(pos.lat),
       lng: Number(pos.lng),
       speedKmh: fix && Number.isFinite(fix.speed) ? (fix.speed * 3.6) : 0,
-      heading: fix && Number.isFinite(fix.heading) ? fix.heading : 0,
+      heading: (typeof window !== "undefined" && typeof window.AzimuteHasCompassFix === "function" && window.AzimuteHasCompassFix() && typeof window.AzimuteGetFinalHeading === "function") ? (((Math.round(Number(window.AzimuteGetFinalHeading())) % 360) + 360) % 360) : (fix && Number.isFinite(fix.heading) ? fix.heading : 0),
       ttl: 2
     };
   }

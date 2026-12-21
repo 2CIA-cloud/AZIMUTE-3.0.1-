@@ -102,15 +102,18 @@
             { bpm: "22º BPM", cia: "127ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Aglomerado da Serra", "Serra", "Sion", "Cruzeiro", "Vila Nossa Senhora de Fátima", "Vila Marçola", "Vila Marcola", "Vila Santana do Cafezal", "Mangabeiras", "São Lucas", "Carmo", "Anchieta"] },
             { bpm: "22º BPM", cia: "128ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Alto Vera Cruz", "Paraíso", "Saudade", "Esplanada", "Conjunto Taquaril", "Taquaril", "Santa Efigênia", "Pompéia"] },
             // 5º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
-            { bpm: "5º BPM", cia: "10ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Conjunto Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Nova Vista", "Salgado Filho", "Betânia", "Cabana", "Cabana do Pai Tomás", "Estrela do Oriente", "Palmeiras", "Cinquentenário", "Vista Alegre", "Vila Oeste", "Conjunto Pongelupe", "Oeste"] },
+            { bpm: "5º BPM", cia: "10ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Conjunto Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Salgado Filho", "Betânia", "Cabana", "Cabana do Pai Tomás", "Estrela do Oriente", "Palmeiras", "Cinquentenário", "Vista Alegre", "Vila Oeste", "Conjunto Pongelupe", "Oeste"] },
             { bpm: "5º BPM", cia: "126ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Estoril", "Buritis", "Buritis A", "Buritis B", "Havaí", "Havai", "Estrela Dalva", "Olhos d'Água", "Olhos d Agua", "Pilar", "Ventosa", "Jardim América A", "Jardim América B"] },
             // 1º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
             { bpm: "1º BPM", cia: "3ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Área Hospitalar", "Area Hospitalar", "Funcionários", "Funcionarios", "Floresta"] },
             { bpm: "1º BPM", cia: "4ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Savassi", "Boa Viagem", "Lourdes"] },
             { bpm: "1º BPM", cia: "5ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Barro Preto", "Santo Agostinho", "Assembleia"] },
             { bpm: "1º BPM", cia: "6ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Hipercentro", "Terminal Rodoviário", "Praça Sete", "Mercado Central"] },
-            // 16º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "16º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Santa Tereza", "Horto", "Horto Florestal", "Sagrada Família", "Cidade Nova", "Silveira", "Nova Floresta", "União", "Bairro da Graça", "Colégio Batista", "Renascença", "São Geraldo", "Boa Vista", "Casa Branca", "Santa Inês"] },
+            // 16º BPM (Belo Horizonte - 1ª RPM - Cias conforme base consolidada)
+            { bpm: "16º BPM", cia: "20ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Sagrada Família", "Santa Tereza", "Colégio Batista", "Horto", "Horto Florestal", "Cachoeirinha", "Silveira", "Concórdia", "Bernardo Vasconcelos", "Graça", "Bairro da Graça", "Renascença", "Nova Floresta"] },
+            { bpm: "16º BPM", cia: "22ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["São Paulo", "Vila São Paulo", "Andiroba", "Goiânia", "Santa Cruz", "Fernão Dias", "Penha", "Dom Joaquim", "Ipiranga", "Palmares", "Pirajá", "Maria Goretti", "São Marcos", "Ipê", "Maria Virgínia"] },
+            { bpm: "16º BPM", cia: "23ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Cidade Nova", "Casa Branca", "União", "Vila de Sá", "Boa Vista", "Nova Vista", "Alberto Cintra", "São Geraldo", "Santa Inês"] },
+            { bpm: "16º BPM", cia: "24ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Jardim Vitória", "São Gabriel", "Ribeiro de Abreu", "Nazaré", "Paulo VI", "Capitão Eduardo", "Beija-Flor", "Pousada Santo Antônio", "Vitória", "Ouro Minas", "Dom Silvério", "Vista do Sol", "Conjunto Ribeiro de Abreu", "Beira Linha", "Belmonte", "Acaiaca", "Vila Red Bull", "Conjunto Paulo VI", "Montes Claros", "Vila da Luz"] },
             // 34º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
             { bpm: "34º BPM", cia: "8ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Glória", "Gloria", "Pindorama", "Alípio de Melo", "Alipio de Melo", "São José", "Sao Jose", "São Salvador", "Sao Salvador", "Castelo", "Serrano", "Tijuca", "Sarandi"] },
             { bpm: "34º BPM", cia: "9ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Carlos Prates", "Coração Eucarístico", "Coracao Eucaristico", "Caiçara", "Caiçaras", "Caicara", "Caicaras", "Padre Eustáquio", "Padre Eustaquio", "João Pinheiro", "Joao Pinheiro", "Jardim Montanhês", "Jardim Montanhes", "Praça São Vicente", "Praca Sao Vicente", "Praça Geraldo Torres", "Praca Geraldo Torres", "Três Pontas", "Tres Pontas", "Dom Cabral"] },
@@ -1230,8 +1233,8 @@
 
             const timeSinceNet = now - _azLastNetLookupTime;
             const hasAnchoredRealNum = Boolean(_azAnchoredQth.road && _azAnchoredQth.number && _azAnchoredQth.number !== 'S/N');
-            const minMovedGate = (acc > 35 && hasAnchoredRealNum) ? Math.max(18, Math.min(55, acc * 0.45)) : 8;
-            const staleLookupMs = (hasAnchoredRealNum && movedMeters < 10) ? 30000 : 5500;
+            const minMovedGate = hasAnchoredRealNum ? Math.max(18, Math.min(55, acc > 35 ? acc * 0.45 : 18)) : (acc > 35 ? Math.max(14, Math.min(40, acc * 0.35)) : 8);
+            const staleLookupMs = (hasAnchoredRealNum && movedMeters < 15) ? 120000 : ((hasActiveSync && movedMeters < 10) ? 25000 : 5500);
             const shouldLookup = vecSwitchedStreet || movedMeters >= minMovedGate || (now - azimuteLastLookupTime) > staleLookupMs;
             if (shouldLookup && (timeSinceNet >= 1600 || movedMeters >= Math.max(20, minMovedGate) || vecSwitchedStreet)) {
                 window._azLastLookupLat = lat;
@@ -1570,18 +1573,21 @@
             const sbQth = document.getElementById('statusBarQth');
             if (hQth) hQth.textContent = azimuteLastStreet;
             if (hSub) hSub.textContent = subText;
-            if (sbQth) sbQth.textContent = statusDisplayText;
+            if (sbQth && sbQth.textContent !== statusDisplayText) sbQth.textContent = statusDisplayText;
             const hudStreetLine = document.getElementById('azHudStreetLine');
-            if (hudStreetLine && statusDisplayText && statusDisplayText !== '--') {
+            if (hudStreetLine && statusDisplayText && statusDisplayText !== '--' && hudStreetLine.textContent !== statusDisplayText) {
                 hudStreetLine.textContent = statusDisplayText;
             }
             const cornerLabel = cornerRoad ? ('ESQ. ' + cornerRoad.toUpperCase()) : '';
             ['statusBarCornerLine', 'hudCurrentCornerLine', 'azHudCornerLine'].forEach((cid) => {
                 const cel = document.getElementById(cid);
                 if (!cel) return;
-                cel.textContent = cornerLabel;
+                if (cel.textContent !== cornerLabel) cel.textContent = cornerLabel;
                 if (cid === 'azHudCornerLine') {
                     cel.style.display = cornerLabel ? 'block' : 'none';
+                } else if (cid === 'statusBarCornerLine') {
+                    cel.classList.remove('hidden');
+                    cel.classList.toggle('az-corner-empty', !cornerLabel);
                 } else {
                     cel.classList.toggle('hidden', !cornerLabel);
                 }

@@ -1503,7 +1503,7 @@
         if (map.getLayer(lblLayerId)) map.setLayoutProperty(lblLayerId, "visibility", "none");
         const allLayers = (map.getStyle() && map.getStyle().layers) || [];
         allLayers.forEach(function (l) {
-          if (l.id !== layerId && l.id !== lblLayerId && l.id !== "mapa-claro-osm-layer" && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer" && (l.type === "fill" || l.type === "background" || l.type === "raster")) {
+          if (l.id !== layerId && l.id !== lblLayerId && l.id !== "mapa-claro-osm-layer" && l.id !== "az-waze-dark-layer" && l.id !== "az-3d-buildings" && l.id !== "az-hillshade-layer" && (l.type === "fill" || l.type === "background" || l.type === "raster")) {
             try { map.setLayoutProperty(l.id, "visibility", "visible"); } catch (_) {}
           }
         });
@@ -1540,6 +1540,149 @@
       }
     } catch (_) {}
   }
+
+  let _azWazeProtocolBound = false;
+  let _azWazeScratchCanvas = null;
+  let _azWazeLumBuf = null;
+  const AZ_WAZE_FILTER = "invert(99%) hue-rotate(199deg) contrast(121%) saturate(150%) brightness(111%)";
+  const AZ_WAZE_HOSTS = ["worldtiles1", "worldtiles2", "worldtiles3", "worldtiles4"];
+
+  function _azBoostWazeTile(img) {
+    const w = img.width || 256;
+    const h = img.height || 256;
+    if (!_azWazeScratchCanvas) _azWazeScratchCanvas = document.createElement("canvas");
+    if (_azWazeScratchCanvas.width !== w) _azWazeScratchCanvas.width = w;
+    if (_azWazeScratchCanvas.height !== h) _azWazeScratchCanvas.height = h;
+    const ctx = _azWazeScratchCanvas.getContext("2d", { willReadFrequently: true });
+    ctx.clearRect(0, 0, w, h);
+    ctx.filter = AZ_WAZE_FILTER;
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.filter = "none";
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const count = w * h;
+    if (!_azWazeLumBuf || _azWazeLumBuf.length !== count) _azWazeLumBuf = new Float32Array(count);
+    const lum = _azWazeLumBuf;
+    for (let i = 0; i < count; i++) {
+      const p = i * 4;
+      lum[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const yUp = y > 0 ? row - w : row;
+      const yDn = y < h - 1 ? row + w : row;
+      for (let x = 0; x < w; x++) {
+        const i = row + x;
+        const p = i * 4;
+        if (data[p + 3] === 0) continue;
+        const l = lum[i];
+        if (l < 9) {
+          data[p] = 0; data[p + 1] = 0; data[p + 2] = 0;
+        } else if (l <= 92) {
+          const lL = lum[x > 0 ? i - 1 : i];
+          const lR = lum[x < w - 1 ? i + 1 : i];
+          const lU = lum[yUp + x];
+          const lD = lum[yDn + x];
+          const target = l + (l - (lL + lR + lU + lD) * 0.25) * 2.6;
+          if (target <= 0) {
+            data[p] = 0; data[p + 1] = 0; data[p + 2] = 0;
+          } else {
+            const sc = target / l;
+            const r = data[p] * sc;
+            const g = data[p + 1] * sc;
+            const b = data[p + 2] * sc;
+            data[p] = r > 255 ? 255 : r;
+            data[p + 1] = g > 255 ? 255 : g;
+            data[p + 2] = b > 255 ? 255 : b;
+          }
+        }
+      }
+    }
+    return imgData;
+  }
+
+  function registerWazeDarkProtocol() {
+    if (_azWazeProtocolBound) return true;
+    const ml = typeof window !== "undefined" ? window.maplibregl : null;
+    if (!ml || typeof ml.addProtocol !== "function") return false;
+    ml.addProtocol("wazedark", async function (params, abortController) {
+      const m = String(params.url || "").match(/^wazedark:\/\/(\d+)\/(\d+)\/(\d+)\.png/);
+      if (!m) throw new Error("wazedark URL invalida: " + params.url);
+      const z = m[1], x = Number(m[2]), y = Number(m[3]);
+      const host = AZ_WAZE_HOSTS[(x + y) % AZ_WAZE_HOSTS.length];
+      const realUrl = "https://" + host + ".waze.com/tiles/" + z + "/" + x + "/" + y + ".png";
+      const resp = await fetch(realUrl, { mode: "cors", credentials: "omit", signal: abortController ? abortController.signal : undefined });
+      if (!resp.ok) throw new Error("Waze tile HTTP " + resp.status);
+      const buf = await resp.arrayBuffer();
+      try {
+        const blob = new Blob([buf], { type: "image/png" });
+        if (typeof createImageBitmap === "function") {
+          const img = await createImageBitmap(blob);
+          const processed = _azBoostWazeTile(img);
+          if (typeof img.close === "function") img.close();
+          return { data: await createImageBitmap(processed) };
+        }
+        const objUrl = URL.createObjectURL(blob);
+        try {
+          const img = await new Promise(function (resolve, reject) {
+            const el = new Image();
+            el.crossOrigin = "anonymous";
+            el.onload = function () { resolve(el); };
+            el.onerror = reject;
+            el.src = objUrl;
+          });
+          const processed = _azBoostWazeTile(img);
+          const ctx = _azWazeScratchCanvas.getContext("2d");
+          ctx.putImageData(processed, 0, 0);
+          const outBlob = await new Promise(function (res) { _azWazeScratchCanvas.toBlob(res, "image/png"); });
+          return { data: outBlob ? await outBlob.arrayBuffer() : buf };
+        } finally {
+          URL.revokeObjectURL(objUrl);
+        }
+      } catch (_) {
+        return { data: buf };
+      }
+    });
+    _azWazeProtocolBound = true;
+    return true;
+  }
+
+  function applyWazeDarkLayer(map, enable) {
+    if (!canDrawOnMap(map)) return;
+    try {
+      const srcId = "az-waze-dark-src";
+      const layerId = "az-waze-dark-layer";
+      if (enable) {
+        if (!registerWazeDarkProtocol()) return;
+        const layers = (map.getStyle() && map.getStyle().layers) || [];
+        const firstAzOverlay = layers.find(function (l) {
+          return l.id && l.id.indexOf("az-") === 0 && l.id !== "az-sat-layer" && l.id !== "az-sat-lbl-layer" && l.id !== "az-hillshade-layer" && l.id !== layerId;
+        });
+        const beforeId = firstAzOverlay ? firstAzOverlay.id : undefined;
+        if (!map.getSource(srcId)) {
+          map.addSource(srcId, {
+            type: "raster",
+            tiles: ["wazedark://{z}/{x}/{y}.png"],
+            tileSize: 256,
+            maxzoom: 19
+          });
+        }
+        if (!map.getLayer(layerId)) {
+          map.addLayer({
+            id: layerId,
+            type: "raster",
+            source: srcId,
+            paint: { "raster-opacity": 1, "raster-fade-duration": 0 }
+          }, beforeId);
+        } else {
+          map.setLayoutProperty(layerId, "visibility", "visible");
+        }
+      } else {
+        if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
+      }
+    } catch (_) {}
+  }
+  window.azApplyWazeDarkLayer = applyWazeDarkLayer;
 
   function applyHybridSatVectorStyling(m, isSat) {
     try {
@@ -1592,6 +1735,7 @@
       try {
         applySatelliteLayer(mp, m === "satelite");
         applyClaroOsmLayer(mp, m === "claro");
+        applyWazeDarkLayer(mp, m === "escuro");
         if (m === "satelite") {
           applyHybridSatVectorStyling(mp, true);
         } else if (m === "escuro" && typeof window._azEnhanceMapReadability === "function") {
@@ -1611,7 +1755,10 @@
   function toggleSatelliteMode() {
     tac.satMode = !tac.satMode;
     tac.maps.forEach(function (m) {
+      tac.mapViewMode = tac.satMode ? "satelite" : "escuro";
       applySatelliteLayer(m, tac.satMode);
+      applyClaroOsmLayer(m, false);
+      applyWazeDarkLayer(m, !tac.satMode);
       if (!tac.satMode && typeof window._azEnhanceMapReadability === "function") {
         window._azEnhanceMapReadability(m);
         return;
@@ -3348,6 +3495,65 @@
       localStorage.setItem("az_tac_terrain_traces_v1", JSON.stringify(compact));
       scheduleRoomPersist();
     } catch (_) {}
+  }
+
+  function exportTerrainTracesGeoJson() {
+    const features = (tac.terrainTraces || []).filter(function (t) {
+      return t && Array.isArray(t.coords) && t.coords.length >= 2;
+    }).map(function (t) {
+      return {
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: t.coords },
+        properties: {
+          id: t.id,
+          kind: t.kind || "beco",
+          label: t.label || "",
+          color: t.color || "",
+          width: Number(t.width) || 5,
+          tags: Array.isArray(t.tags) ? t.tags : [],
+          notes: t.notes || ""
+        }
+      };
+    });
+    return { type: "FeatureCollection", features: features };
+  }
+
+  function importTerrainTracesGeoJson(geo) {
+    if (!geo || geo.type !== "FeatureCollection" || !Array.isArray(geo.features)) return 0;
+    if (!Array.isArray(tac.terrainTraces)) tac.terrainTraces = [];
+    const existingIds = new Set(tac.terrainTraces.map(function (x) { return x && x.id; }));
+    let added = 0;
+    geo.features.forEach(function (f) {
+      if (!f || !f.geometry || f.geometry.type !== "LineString" || !Array.isArray(f.geometry.coordinates) || f.geometry.coordinates.length < 2) return;
+      const p = f.properties || {};
+      const id = String(p.id || ("trc_imp_" + Date.now().toString(36) + "_" + added));
+      if (existingIds.has(id)) return;
+      existingIds.add(id);
+      tac.terrainTraces.push({
+        id: id,
+        kind: p.kind || "beco",
+        label: String(p.label || ""),
+        coords: f.geometry.coordinates,
+        color: String(p.color || ""),
+        width: Math.max(2, Math.min(16, Number(p.width) || 5)),
+        tags: Array.isArray(p.tags) ? p.tags : [],
+        notes: String(p.notes || ""),
+        updatedAt: Date.now()
+      });
+      added++;
+    });
+    if (added > 0) {
+      saveTerrainTracesToStorage();
+      renderTerrainTracesOnMaps(true);
+    }
+    return added;
+  }
+
+  if (typeof window !== "undefined") {
+    window.AzTerrainGeoJson = {
+      exportGeoJson: exportTerrainTracesGeoJson,
+      importGeoJson: importTerrainTracesGeoJson
+    };
   }
 
   function restoreTerrainTracesFromStorage() {
@@ -6710,10 +6916,29 @@
       restoreTacticalGeomsFromStorage();
       restoreFloorplansFromStorage();
       restoreWaspsFromStorage();
+      _azApplySavedBaseMode(mapInst);
       if (typeof window.azimuteRefreshK9Routes === "function") {
         window.azimuteRefreshK9Routes();
       }
     } catch (_) {}
+  }
+
+  function _azApplySavedBaseMode(targetMap) {
+    let m = tac.mapViewMode;
+    if (m !== "satelite" && m !== "claro" && m !== "escuro") {
+      let saved = "escuro";
+      try { if (typeof localStorage !== "undefined") saved = localStorage.getItem("az_map_view_mode") || "escuro"; } catch (_) {}
+      m = (saved === "satelite" || saved === "claro" || saved === "escuro") ? saved : "escuro";
+      tac.mapViewMode = m;
+      tac.satMode = (m === "satelite");
+    }
+    applySatelliteLayer(targetMap, m === "satelite");
+    applyClaroOsmLayer(targetMap, m === "claro");
+    applyWazeDarkLayer(targetMap, m === "escuro");
+    const satBtn = document.getElementById("azSatToggleBtn");
+    if (satBtn) satBtn.classList.toggle("is-active", m !== "escuro");
+    const satTile = document.getElementById("azGridSatTile");
+    if (satTile) satTile.classList.toggle("is-on", tac.satMode);
   }
 
   function registerCapturedMap(mapInst) {
@@ -8395,6 +8620,15 @@
   function broadcastPacket(pkt, opts) {
     if (!pkt || typeof pkt !== "object") return false;
     pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = pkt.ts || Date.now();
+    if (pkt.kind === "pos" && !pkt._viaRadioAprsK1 && pkt.headingSrc !== "compass" && !Number.isFinite(pkt.heading)) {
+      if (typeof window !== "undefined" && typeof window.AzimuteHasCompassFix === "function" && window.AzimuteHasCompassFix() && typeof window.AzimuteGetFinalHeading === "function") {
+        const hCal = Number(window.AzimuteGetFinalHeading());
+        if (Number.isFinite(hCal)) {
+          pkt.heading = ((Math.round(hCal) % 360) + 360) % 360;
+          pkt.headingSrc = "compass";
+        }
+      }
+    }
     const cb = (opts && typeof opts.onDispatch === "function") ? opts.onDispatch : null;
     if (!tac.roomCode) {
       if (cb) cb({ ok: false, reason: "no_room" });
@@ -8487,12 +8721,19 @@
     if (pkt.kind === "pos" && typeof pkt.lat === "number") {
       removeGhostForUid(pkt.uid);
       const prev = tac.teammates[pkt.uid];
+      const hasPktCompass = pkt.headingSrc === "compass" && Number.isFinite(Number(pkt.heading));
+      const hasLegacyHdg = typeof pkt.heading === "number" && Number.isFinite(pkt.heading) && pkt.heading !== 0;
       let heading = prev ? prev.heading : 0;
       let staticSince = prev ? (prev.staticSince || Date.now()) : Date.now();
       let movedNow = false;
       if (prev) {
         const d = calcDistAndBearing(prev.lat, prev.lng, pkt.lat, pkt.lng);
         if (d.dist > 2) { heading = d.bearing; staticSince = Date.now(); movedNow = true; }
+      }
+      if (hasPktCompass) {
+        heading = ((Number(pkt.heading) % 360) + 360) % 360;
+      } else if (!movedNow && hasLegacyHdg && (!prev || !Number.isFinite(prev.heading) || prev.heading === 0)) {
+        heading = ((Number(pkt.heading) % 360) + 360) % 360;
       }
       const incomingEmergency = typeof pkt.emergency === "boolean" ? pkt.emergency : Boolean(prev && prev.emergency);
       const baseColorId = (pkt.colorId && (pkt.colorId !== "vermelho" || !incomingEmergency))

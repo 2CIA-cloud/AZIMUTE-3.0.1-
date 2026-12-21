@@ -742,6 +742,11 @@
   }
 
   let _inviteClient = null;
+  function getInboxTopic(uid) {
+    const clean = String(uid || getPersistentDeviceUid() || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
+    return clean ? (getTopicPrefix() + "/inbox/" + clean) : "";
+  }
+
   function flushInviteOutbox() {
     if (!_inviteClient || !_inviteClient.isConnected()) return 0;
     const queue = loadInviteQueue(INVITE_OUTBOX_KEY);
@@ -758,7 +763,9 @@
       const okUid = (msg.toUid && String(msg.toUid) !== ("num_" + String(msg.toId || "")))
         ? _inviteClient.publish("azimute/user/" + String(msg.toUid), body)
         : false;
-      if (okGlobal || okUser || okUid) sent++;
+      const inboxTopic = (msg.toUid && String(msg.toUid) !== ("num_" + String(msg.toId || ""))) ? getInboxTopic(msg.toUid) : "";
+      const okInbox = inboxTopic ? _inviteClient.publish(inboxTopic, body) : false;
+      if (okGlobal || okUser || okUid || okInbox) sent++;
       else remaining.push(msg);
     }
     saveInviteQueue(INVITE_OUTBOX_KEY, remaining);
@@ -777,7 +784,11 @@
       getTopics: function () {
         const topics = ["azimute/user/" + getLocalUserNumber(), "azimute/invites"];
         const devUid = getPersistentDeviceUid();
-        if (devUid) topics.push("azimute/user/" + devUid);
+        if (devUid) {
+          const inboxTopic = getInboxTopic(devUid);
+          if (inboxTopic) topics.unshift(inboxTopic);
+          topics.push("azimute/user/" + devUid);
+        }
         return topics;
       },
       onConnack: function () {
@@ -977,6 +988,7 @@
     bindResumeLifecycle: bindResumeLifecycle,
     getUserNumber: getLocalUserNumber,
     connectInviteChannel: startUserInviteChannel,
+    getInboxTopic: getInboxTopic,
     publishInviteSignal: publishInviteSignal,
     isInviteChannelConnected: function () { return Boolean(_inviteClient && _inviteClient.isConnected()); },
     joinRoomChannel: joinRoomChannel,

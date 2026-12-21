@@ -473,14 +473,15 @@ function initAzimuteGeo() {
     }
   }
   function scheduleForwardTilePrefetch() {
-    if (_azPrefetchTimer) clearTimeout(_azPrefetchTimer);
+    if (_azPrefetchTimer) return;
     const exec = function () {
+      _azPrefetchTimer = null;
       if (typeof requestIdleCallback === "function") {
         try { requestIdleCallback(prefetchForwardTiles, { timeout: 350 }); return; } catch (_) {}
       }
       prefetchForwardTiles();
     };
-    _azPrefetchTimer = setTimeout(exec, 180);
+    _azPrefetchTimer = setTimeout(exec, 260);
   }
   map.on("move", scheduleForwardTilePrefetch);
   map.on("moveend", scheduleForwardTilePrefetch);
@@ -571,6 +572,7 @@ function initAzimuteGeo() {
 
   let compassSamples = [];
   let rawCompassHeading = 0;
+  let _azHasCompassFix = false;
   let stableHeading = 0;
   let hasAbsoluteCompass = false;
   let userTouchPauseUntil = 0;
@@ -778,6 +780,7 @@ function initAzimuteGeo() {
     return normalizeAngle(getCompensatedSensorHeading() + getActiveCalibrationOffset());
   }
   window.AzimuteGetFinalHeading = getFinalHeading;
+  window.AzimuteHasCompassFix = function () { return _azHasCompassFix && Number.isFinite(rawCompassHeading); };
 
   function setActiveCalibrationOffset(val) {
     let clean = ((val + 180) % 360 + 360) % 360 - 180;
@@ -1272,17 +1275,27 @@ function initAzimuteGeo() {
         const fallbackDeg = Number.isFinite(stableHeading) ? stableHeading : 0;
         const targetVisual = normalizeAngle(fallbackDeg - getMapBearing());
         const diff = shortestAngleDiff(animVisualAngle, targetVisual);
-        const coneEl = gpsArrowEl ? gpsArrowEl.querySelector(".az-user-fov-cone") : null;
+        const coneEl = gpsArrowEl ? (gpsArrowEl._azConeEl && gpsArrowEl._azConeEl.isConnected ? gpsArrowEl._azConeEl : (gpsArrowEl._azConeEl = gpsArrowEl.querySelector(".az-user-fov-cone"))) : null;
         if (Math.abs(diff) > 0.5) {
           animVisualAngle = normalizeAngle(animVisualAngle + diff * 0.22);
           const rotCss = `rotate(${animVisualAngle.toFixed(1)}deg)`;
-          gpsArrowSvg.style.transform = rotCss;
-          if (coneEl) coneEl.style.transform = rotCss;
+          if (gpsArrowSvg._azLastRot !== rotCss) {
+            gpsArrowSvg._azLastRot = rotCss;
+            gpsArrowSvg.style.transform = rotCss;
+          }
+          if (coneEl && coneEl._azLastRot !== rotCss) {
+            coneEl._azLastRot = rotCss;
+            coneEl.style.transform = rotCss;
+          }
           needsAnotherFrame = true;
         } else if (coneEl) {
-          coneEl.style.display = "block";
-          coneEl.style.opacity = "0.46";
-          coneEl.style.transform = `rotate(${animVisualAngle.toFixed(1)}deg)`;
+          const settledRot = `rotate(${animVisualAngle.toFixed(1)}deg)`;
+          if (coneEl.style.display !== "block") coneEl.style.display = "block";
+          if (coneEl.style.opacity !== "0.46") coneEl.style.opacity = "0.46";
+          if (coneEl._azLastRot !== settledRot) {
+            coneEl._azLastRot = settledRot;
+            coneEl.style.transform = settledRot;
+          }
         }
       }
 
@@ -2542,6 +2555,7 @@ function initAzimuteGeo() {
       if (rtCompass && typeof rtCompass.rawDeg === "number" && Number.isFinite(rtCompass.rawDeg)) {
         setCompassSourceComp(rtCompass.source);
         rawCompassHeading = normalizeAngle(rtCompass.rawDeg);
+      if (Number.isFinite(rawCompassHeading)) _azHasCompassFix = true;
         hasAbsoluteCompass = Boolean(rtCompass.isAbsolute);
         hasCompassReading = true;
       }
@@ -5467,6 +5481,7 @@ function initAzimuteGeo() {
     hasCompassReading = true;
     const prevRaw = rawCompassHeading;
     rawCompassHeading = pushSmoothedCompass(screenHeading);
+    if (Number.isFinite(rawCompassHeading)) _azHasCompassFix = true;
     if (pendingCenterRotateUntil > Date.now()) {
       pendingCenterRotateUntil = 0;
       headingUpMode = true;

@@ -878,7 +878,7 @@
         sentDirectSignal = Boolean(global.AzTransport.publishInviteSignal({
           type: "DIRECT_MSG",
           fromId: myNum,
-          fromUid: myProfile.uid,
+          fromUid: (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function") ? (global.AzTransport.getPersistentDeviceUid() || myProfile.uid) : myProfile.uid,
           fromName: myProfile.indicativo,
           toId: targetUserNum,
           toUid: conv.peerUid || "",
@@ -3460,7 +3460,7 @@
         state.receivedInvites.unshift({
           id: makeId("inv"),
           fromUserNumber: fromId,
-          fromUid: "num_" + fromId,
+          fromUid: fromUid || ("num_" + fromId),
           fromQra: String(pkt.fromName || ("USER " + fromId)),
           fromAvatar: String(pkt.fromAvatar || ""),
           fromRole: "",
@@ -3477,7 +3477,7 @@
       if (!(state.friends || []).some(function (f) { return String(f.userNumber) === fromId; })) {
         state.friends.unshift({
           userNumber: fromId,
-          uid: "num_" + fromId,
+          uid: fromUid || ("num_" + fromId),
           qra: String(pkt.fromName || ("USER " + fromId)),
           avatar: String(pkt.fromAvatar || ""),
           role: "",

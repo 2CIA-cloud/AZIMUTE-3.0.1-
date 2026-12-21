@@ -114,6 +114,7 @@ function isMapTileUrl(urlStr) {
       host.includes('arcgisonline.com') ||
       host.includes('cartocdn.com') ||
       host.includes('openstreetmap.org') ||
+      host.includes('waze.com') ||
       host.includes('elevation-tiles-prod') ||
       host === 'mt0.google.com' ||
       host === 'mt1.google.com' ||
