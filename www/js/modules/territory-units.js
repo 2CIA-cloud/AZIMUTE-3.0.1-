@@ -2800,7 +2800,7 @@
                 endereco_sede: sedeAddr,
                 telefone_sou: sedeTel,
                 isSummaryOnly: Boolean(raw.isSummaryOnly),
-                status: raw.isSummaryOnly ? 'Área pronta para receber os dados' : ('Dados Carregados • ' + companhias.length + ' Cia(s)'),
+                status: raw.isSummaryOnly ? 'Nenhuma unidade cadastrada ainda' : ('Dados Carregados • ' + companhias.length + ' Cia(s)'),
                 companhias,
                 apoio_abastecimento: apoioAbastecimento,
                 divisas: Array.isArray(raw.divisas) ? raw.divisas.join(' • ') : (raw.divisas || (Array.isArray(raw.limites) ? raw.limites.join(' • ') : '')),
@@ -2884,8 +2884,8 @@
                         vias: ["Av. Pres. Carlos Luz (Catalão)", "Av. Dom Pedro II", "Av. Américo Vespúcio", "Av. Pres. Antônio Carlos"]
                     },
                     {
-                        nome: "2ª Cia Tático Móvel",
-                        setor: "Recobrimento Tático / Noroeste & Pampulha",
+                        nome: "2ª Cia Móvel",
+                        setor: "Recobrimento / Noroeste & Pampulha",
                         endereco: "Avenida Américo Vespúcio, 2391 - Caiçaras, Belo Horizonte - MG",
                         telefone: "(31) 2123-1326 / (31) 2123-1327",
                         bairros: ["Caiçaras", "Toda área do 34º BPM", "Orla da Pampulha", "Complexo da Lagoinha"],
@@ -2939,7 +2939,7 @@
                     { setor: "REDS — 34º BPM", telefone: "(31) 2123-1344" },
                     { setor: "Olho Vivo 34º BPM — Linhas 1 a 4", telefone: "(31) 2123-1337 / 1338 / 1339 / 1341" },
                     { setor: "Manutenção Olho Vivo", telefone: "(31) 2123-1342" },
-                    { setor: "2ª Cia Tático Móvel (Sede / Intendências / Guarda)", telefone: "(31) 2123-1326 / 1327 / 1340 / 1328 / 1329" },
+                    { setor: "2ª Cia Móvel (Sede / Intendências / Guarda)", telefone: "(31) 2123-1326 / 1327 / 1340 / 1328 / 1329" },
                     { setor: "8ª Cia PM / 3º Pel (Alípio de Melo)", telefone: "(31) 3476-4669" },
                     { setor: "9ª Cia PM (Padre Eustáquio / 3º Pel / Ramais)", telefone: "(31) 3477-6164 / (31) 3036-1200..1210" },
                     { setor: "17ª Cia PM (Ouro Preto) / 23ª AISP", telefone: "(31) 3428-4628 / (31) 3498-4628" },
@@ -2956,8 +2956,8 @@
                 telefone_sou: "(31) 3307-0312 / (31) 3307-0319",
                 companhias: [
                     {
-                        nome: "1ª Cia Tático Móvel",
-                        setor: "Recobrimento Tático • Área do 1º BPM",
+                        nome: "1ª Cia Móvel",
+                        setor: "Recobrimento • Área do 1º BPM",
                         endereco: "Praça Marechal Floriano Peixoto, s/n - Santa Efigênia (Quartel do 1º BPM)",
                         telefone: "(31) 3307-0317 / (31) 3307-0335",
                         bairros: ["Hipercentro", "Área Hospitalar", "Toda área do 1º BPM"],
@@ -3011,8 +3011,8 @@
                 contatos: [
                     { setor: "1º BPM — Sede / Recepção", telefone: "(31) 3307-0312" },
                     { setor: "1º BPM — Sede (Linha 2)", telefone: "(31) 3307-0319" },
-                    { setor: "1ª Cia Tático Móvel", telefone: "(31) 3307-0317" },
-                    { setor: "1ª Cia Tático Móvel (Linha 2)", telefone: "(31) 3307-0335" },
+                    { setor: "1ª Cia Móvel", telefone: "(31) 3307-0317" },
+                    { setor: "1ª Cia Móvel (Linha 2)", telefone: "(31) 3307-0335" },
                     { setor: "3ª Cia PM (Área Hospitalar)", telefone: "(31) 3307-0364" },
                     { setor: "3ª Cia PM (Linha 2)", telefone: "(31) 3222-6962" },
                     { setor: "4ª Cia PM (Savassi / Lourdes)", telefone: "(31) 3214-3451" },
@@ -3058,8 +3058,8 @@
                         vias: ["Av. Professor Mário Werneck", "Av. Deputado Cristovam Chiaradia", "Av. Raja Gabaglia", "Av. Engenheiro Carlos Goulart"]
                     },
                     {
-                        nome: "7ª Cia Tático Móvel",
-                        setor: "Recobrimento Tático • Área do 5º BPM",
+                        nome: "7ª Cia Móvel",
+                        setor: "Recobrimento • Área do 5º BPM",
                         endereco: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte - MG",
                         telefone: "(31) 2123-1186 / (31) 2123-1181 / (31) 2123-1185",
                         bairros: ["Gameleira", "Toda área do 5º BPM", "Corredores Oeste / Anel Rodoviário"],
@@ -3091,7 +3091,7 @@
                     { setor: "Almoxarifado — SAT", telefone: "(31) 2123-1177" },
                     { setor: "Almoxarifado — Informática", telefone: "(31) 2123-1176" },
                     { setor: "Vídeo Monitoramento (7ª Cia TM)", telefone: "(31) 2123-1168" },
-                    { setor: "7ª Cia Tático Móvel (Principal)", telefone: "(31) 2123-1186" },
+                    { setor: "7ª Cia Móvel (Principal)", telefone: "(31) 2123-1186" },
                     { setor: "7ª Cia TM — Ramal 2", telefone: "(31) 2123-1181" },
                     { setor: "7ª Cia TM — Sentinela", telefone: "(31) 2123-1185" },
                     { setor: "10ª Cia PM (Palmeiras / Betânia)", telefone: "(31) 3374-1090" },
@@ -3133,8 +3133,8 @@
                         vias: ["Av. Senador Levindo Coelho", "Av. Djalma Vieira Cristo", "Av. Menelick de Carvalho"]
                     },
                     {
-                        nome: "96ª Cia Tático Móvel",
-                        setor: "Recobrimento Tático • Eixo Regina e Lindéia",
+                        nome: "96ª Cia Móvel",
+                        setor: "Recobrimento • Eixo Regina e Lindéia",
                         endereco: "Rua Geraldo Starling, 199 - Regina (ref. Sede Av. Afonso Vaz de Melo, 650 - Barreiro)",
                         telefone: "(31) 3307-0867 / (31) 3307-0878",
                         bairros: ["Regina", "Lindéia", "Toda área do 41º BPM"],
@@ -3158,7 +3158,7 @@
                     { setor: "11ª Cia PM (Teixeira Dias)", telefone: "(31) 3036-1254" },
                     { setor: "11ª Cia PM / SOF", telefone: "(31) 3371-1045" },
                     { setor: "12ª Cia PM (Vale do Jatobá)", telefone: "(31) 3385-5139" },
-                    { setor: "96ª Cia Tático Móvel", telefone: "(31) 3307-0867" },
+                    { setor: "96ª Cia Móvel", telefone: "(31) 3307-0867" },
                     { setor: "96ª Cia TM — SOU", telefone: "(31) 3307-0878" },
                     { setor: "96ª Cia TM — Sala de Audiências", telefone: "(31) 3307-0877" },
                     { setor: "96ª Cia TM — Guarda da Unidade", telefone: "(31) 3307-0869" },
@@ -3212,8 +3212,8 @@
                         vias: ["Av. Portugal", "Rua Radialista Romeu Lazaroti", "Rua Antônio José dos Santos", "Av. Heráclito Mourão de Miranda", "Rua Conceição do Mato Dentro", "Av. Otacílio Negrão de Lima"]
                     },
                     {
-                        nome: "228ª Cia Tático Móvel",
-                        setor: "Recobrimento Tático • São João Batista / Santa Mônica / Dom Pedro I",
+                        nome: "228ª Cia Móvel",
+                        setor: "Recobrimento • São João Batista / Santa Mônica / Dom Pedro I",
                         endereco: "Avenida Érico Veríssimo, 561 - São João Batista, Belo Horizonte - MG • CEP 31520-000",
                         telefone: "(31) 3451-0315 / (31) 3408-4867",
                         bairros: ["São João Batista", "Rio Branco", "Toda área do 49º BPM"],
@@ -3351,23 +3351,26 @@
             cards.forEach(card => {
                 const bpmName = card.getAttribute('data-rpm1-bpm');
                 const unit = AZIMUTE_DB.all.find(u => u.nome && u.nome.toLowerCase() === String(bpmName || '').toLowerCase());
-                const hasData = Boolean(unit && Array.isArray(unit.companhias) && unit.companhias.length > 0 && !unit.isSummaryOnly);
+                const status = card.querySelector('.rpm1-status');
+                const alreadyLoaded = Boolean(status && /Dados Carregados/i.test(status.textContent || ''));
+                const hasData = Boolean((unit && Array.isArray(unit.companhias) && unit.companhias.length > 0 && !unit.isSummaryOnly) || alreadyLoaded);
                 const badge = card.querySelector('.rpm1-badge');
                 const title = card.querySelector('.rpm1-title');
                 const foot = card.querySelector('.rpm1-foot');
-                const status = card.querySelector('.rpm1-status');
                 if (hasData) {
-                    card.className = 'bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer';
+                    card.className = 'bg-[#141416] p-3.5 rounded-xl cursor-pointer';
                     if (badge) badge.className = 'rpm1-badge text-[10px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2 py-0.5 rounded uppercase';
-                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-military text-pmmg-gold font-bold uppercase mt-1';
+                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-sans text-pmmg-gold font-bold uppercase mt-1';
                     if (foot) foot.className = 'rpm1-foot mt-3 text-[11px] text-pmmg-gold flex items-center justify-between';
-                    if (status) status.textContent = 'Dados Carregados • ' + unit.companhias.length + ' Cia(s)';
+                    if (status && unit && Array.isArray(unit.companhias) && unit.companhias.length > 0 && !unit.isSummaryOnly) {
+                        status.textContent = 'Dados Carregados • ' + unit.companhias.length + ' Cia(s)';
+                    }
                 } else {
-                    card.className = 'bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer';
+                    card.className = 'bg-[#141416] p-3.5 rounded-xl cursor-pointer';
                     if (badge) badge.className = 'rpm1-badge text-[10px] bg-pmmg-dark text-gray-200 font-bold px-2 py-0.5 rounded uppercase';
-                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-military text-white font-bold uppercase mt-1';
+                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-sans text-white font-bold uppercase mt-1';
                     if (foot) foot.className = 'rpm1-foot mt-3 text-[11px] text-gray-300 flex items-center justify-between';
-                    if (status) status.textContent = 'Área pronta para receber os dados';
+                    if (status) status.textContent = 'Nenhuma unidade cadastrada ainda';
                 }
             });
         };
@@ -3404,7 +3407,7 @@
                 rede_radio: 'REDE: ' + unitName,
                 endereco_sede: address,
                 telefone_sou: 'Em cadastramento',
-                status: 'Área pronta para receber os dados',
+                status: 'Nenhuma unidade cadastrada ainda',
                 companhias: [],
                 apoio_abastecimento: [],
                 divisas: 'Envie as divisas desta unidade no chat para preenchermos no arquivo dados.json.',
@@ -3420,7 +3423,7 @@
             if (elTitle) elTitle.textContent = currentDrawerUnit.nome + ' • ' + currentDrawerUnit.cidade;
             if (elSub) elSub.textContent = 'Sede: ' + currentDrawerUnit.endereco_sede;
             if (elRadio) elRadio.textContent = currentDrawerUnit.rede_radio || ('REDE: ' + currentDrawerUnit.nome);
-            if (elStatus) elStatus.textContent = currentDrawerUnit.status || 'Área pronta para receber os dados';
+            if (elStatus) elStatus.textContent = currentDrawerUnit.status || 'Nenhuma unidade cadastrada ainda';
             if (elMaps) elMaps.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(currentDrawerUnit.endereco_sede + ' ' + currentDrawerUnit.cidade);
 
             const activeBadge = document.getElementById('activeUnitBadge');
@@ -3454,9 +3457,9 @@
                 if (cias.length === 0) {
                     container.innerHTML = `
                         <div class="bg-pmmg-card p-5 rounded-xl tactical-border space-y-2">
-                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase">Área pronta para receber os dados</span>
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase">Nenhuma unidade cadastrada ainda</span>
                             <h4 class="text-lg font-bold text-white">Companhias do ${currentDrawerUnit.nome}</h4>
-                            <p class="text-xs text-gray-400">Área pronta para receber os dados de Companhias, Bairros e Vias do <strong>${currentDrawerUnit.nome}</strong> via <code>dados.json</code>.</p>
+                            <p class="text-xs text-gray-400">Nenhuma unidade cadastrada ainda de Companhias, Bairros e Vias do <strong>${currentDrawerUnit.nome}</strong> via <code>dados.json</code>.</p>
                         </div>`;
                 } else {
                     container.innerHTML = cias.map((c, idx) => {
@@ -3510,7 +3513,7 @@
                     </div>`).join('') : `
                     <div class="bg-pmmg-card p-5 rounded-xl tactical-border">
                         <h4 class="text-base font-bold text-white">Pontos de Apoio e Abastecimento (${currentDrawerUnit.nome})</h4>
-                        <p class="text-xs text-gray-400 mt-1">Área pronta para receber os dados de apoio e abastecimento desta unidade via <code>dados.json</code>.</p>
+                        <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de apoio e abastecimento desta unidade via <code>dados.json</code>.</p>
                     </div>`;
             } else if (tab === 'divisas') {
                 container.innerHTML = `
@@ -3529,7 +3532,7 @@
                     </div>`).join('') : `
                     <div class="bg-pmmg-card p-5 rounded-xl tactical-border">
                         <h4 class="text-base font-bold text-white">UPAs, Hospitais e CEFLAN (${currentDrawerUnit.nome})</h4>
-                        <p class="text-xs text-gray-400 mt-1">Área pronta para receber os dados de saúde e delegacias desta unidade.</p>
+                        <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de saúde e delegacias desta unidade.</p>
                     </div>`;
             } else if (tab === 'contatos') {
                 const contatos = currentDrawerUnit.contatos || [];
