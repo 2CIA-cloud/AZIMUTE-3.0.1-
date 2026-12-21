@@ -1,14 +1,14 @@
 <!-- CABECALHO DO 5º BPM NO PADRAO VISUAL E ESTRUTURAL DO 18º BPM E 34º BPM -->
             <div class="space-y-2 border-b border-pmmg-border pb-3">
                 <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gray-400">1ª RPM • Unidade</span>
+                    <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-gray-400 whitespace-nowrap">1ª RPM • Unidade</span>
 
                 </div>
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                     <div>
                         <div class="flex flex-wrap items-center gap-2 mb-1">
-                            <h2 class="text-xl sm:text-2xl font-military text-pmmg-khaki uppercase leading-none">5º BATALHÃO DE POLÍCIA MILITAR (5º BPM)</h2>
-                            <span class="bg-pmmg-khakiBadge text-pmmg-khaki text-xs px-2.5 py-0.5 rounded font-bold font-mono border border-pmmg-khaki/40">REDE: 1ª RPM / 5º BPM A</span>
+                            <h2 class="text-xl sm:text-2xl font-sans text-pmmg-khaki uppercase leading-none">5º BATALHÃO DE POLÍCIA MILITAR (5º BPM)</h2>
+                            <span class="bg-pmmg-khakiBadge text-pmmg-khaki text-xs px-2.5 py-0.5 rounded font-bold font-mono border border-pmmg-khaki/40 whitespace-nowrap">REDE: 1ª RPM / 5º BPM A</span>
                         </div>
                         <p class="text-xs text-gray-400 flex items-center gap-1 flex-wrap">
                             1ª RPM (Região Oeste • BH) • Sede: Av. Amazonas, 6455 - Gameleira, Belo Horizonte/MG • CEP 30510-000
@@ -27,8 +27,8 @@
                             <input
                                 type="text"
                                 id="internalSearch5"
-                                placeholder="Buscar rua, bairro, cia ou ramal do 5º BPM..."
-                                class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-lg border border-pmmg-border text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-khaki font-mono"
+                                placeholder="Buscar rua, bairro, cia ou BPM..."
+                                class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-lg border border-pmmg-border text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-khaki font-mono whitespace-nowrap"
                                 onkeyup="debouncedFilter5AndSync(this.value);"
                             >
                             <button type="button" id="clear5SearchBtn" onclick="clear5Search(); clearUnitsLocalSearch('internalSearch5', 'internal5GlobalDropdown');" class="hidden w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center">
@@ -53,10 +53,10 @@
                         <i data-lucide="fuel" class="w-4 h-4 shrink-0"></i> <span>Apoio &amp; BSCs</span>
                     </button>
                     <button type="button" onclick="switch5Tab('divisas')" id="tab-5-divisas" class="nav-5-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-400 border border-pmmg-border hover:text-gray-200 font-medium flex items-center gap-1.5">
-                        <i data-lucide="map" class="w-4 h-4 shrink-0"></i> <span>Divisas &amp; Corredores</span>
+                        <i data-lucide="map" class="w-4 h-4 shrink-0"></i> <span>Divisas &amp; Cerco</span>
                     </button>
                     <button type="button" onclick="switch5Tab('orgaos')" id="tab-5-orgaos" class="nav-5-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
-                        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i> <span>Delegacias &amp; Saúde</span>
+                        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i> <span>Saúde &amp; Órgãos</span>
                     </button>
                     <button type="button" onclick="switch5Tab('contatos')" id="tab-5-contatos" class="nav-5-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border hover:bg-pmmg-border font-medium flex items-center gap-1.5">
                         <i data-lucide="book-user" class="w-4 h-4 shrink-0"></i> <span>Contatos / Ramais</span>
@@ -75,10 +75,10 @@
                     <div class="bg-pmmg-card p-3.5 rounded-xl tactical-border flex justify-between items-start shadow-md gap-2">
                         <div class="min-w-0">
                             <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/40 uppercase">Sede / Recepção • 5º BPM</span>
-                            <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none mt-1">TEL 5º BPM</h3>
+                            <h3 class="text-lg sm:text-xl font-sans text-pmmg-khaki uppercase leading-none mt-1">TEL 5º BPM</h3>
                             <p class="text-xs text-gray-400 mt-0.5">Av. Amazonas, 6455 - Gameleira • Linha 2: (31) 2123-1173</p>
                             <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                                <span class="text-base sm:text-lg font-mono text-white font-bold">(31) 2123-1165</span>
+                                <span class="text-base sm:text-lg font-mono text-white font-bold whitespace-nowrap">(31) 2123-1165</span>
                                 <button type="button" onclick="copyToClipboard('(31) 2123-1165')" class="text-gray-400 hover:text-pmmg-khaki" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
                             </div>
                         </div>
@@ -91,11 +91,11 @@
 
                     <div class="bg-pmmg-card p-3.5 rounded-xl tactical-border flex justify-between items-start shadow-md gap-2">
                         <div class="min-w-0">
-                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/30 uppercase">SOU &amp; 7ª Cia Tático Móvel</span>
-                            <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none mt-1">SOU / 7ª CIA TM</h3>
+                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/30 uppercase">SOU &amp; 7ª Cia Móvel</span>
+                            <h3 class="text-lg sm:text-xl font-sans text-pmmg-khaki uppercase leading-none mt-1">SOU / 7ª CIA TM</h3>
                             <p class="text-xs text-gray-400 mt-0.5">SOU: (31) 2123-1167 • 7ª Cia TM: (31) 2123-1186</p>
                             <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                                <span class="text-base sm:text-lg font-mono text-white font-bold">(31) 2123-1167</span>
+                                <span class="text-base sm:text-lg font-mono text-white font-bold whitespace-nowrap">(31) 2123-1167</span>
                                 <button type="button" onclick="copyToClipboard('(31) 2123-1167')" class="text-gray-400 hover:text-pmmg-khaki" title="Copiar SOU"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
                             </div>
                         </div>
@@ -114,7 +114,7 @@
                     <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="5-10">
                         <div onclick="toggle5CiaAccordion('5-10')" id="ciaHdr-5-10" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
                             <div class="min-w-0">
-                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">10ª CIA PM</h4>
+                                <h4 class="text-lg sm:text-xl font-sans font-bold text-pmmg-khaki uppercase leading-none">10ª CIA PM</h4>
                                 <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Palmeiras • Betânia • Gameleira • Cabana</p>
                             </div>
                             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -127,7 +127,7 @@
                         <div id="ciaBody-5-10" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
                             <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede / Referências:</strong> Av. Raul Mourão Guimarães, 206 • Av. Dom João VI, 1010 - Palmeiras, BH</p>
                             <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
-                                <span class="font-mono text-xs text-white font-bold">10ª Cia PM: (31) 3374-1090</span>
+                                <span class="font-mono text-xs text-white font-bold whitespace-nowrap">10ª Cia PM: (31) 3374-1090</span>
                                 <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Dom+Joao+VI+1010+Palmeiras+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-[10px] text-pmmg-khaki underline font-bold">Av. Dom João VI (Maps)</a>
                             </div>
                             <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
@@ -153,7 +153,7 @@
                             </div>
                             <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
                                 <span class="text-[10px] font-bold uppercase text-pmmg-gold block mb-1.5">Corredores / Vias Principais:</span>
-                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono">
+                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono whitespace-nowrap">
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+Gameleira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Amazonas</a>
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Eliseu+Resende+Via+Expressa+Gameleira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Eliseu Resende (Via Expressa)</a>
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Tereza+Cristina+Gameleira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Tereza Cristina</a>
@@ -169,7 +169,7 @@
                     <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="5-126">
                         <div onclick="toggle5CiaAccordion('5-126')" id="ciaHdr-5-126" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
                             <div class="min-w-0">
-                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-khaki uppercase leading-none">126ª CIA PM</h4>
+                                <h4 class="text-lg sm:text-xl font-sans font-bold text-pmmg-khaki uppercase leading-none">126ª CIA PM</h4>
                                 <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Estoril • Buritis • Havaí • Olhos d'Água</p>
                             </div>
                             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -182,7 +182,7 @@
                         <div id="ciaBody-5-126" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
                             <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede:</strong> Rua José Laporte Neto, 237 - Estoril, Belo Horizonte - MG • CEP 30494-210</p>
                             <div class="flex flex-wrap items-center justify-between gap-2 bg-pmmg-dark p-2 rounded border border-pmmg-border">
-                                <span class="font-mono text-xs text-white font-bold">126ª Cia PM: (31) 3378-1332</span>
+                                <span class="font-mono text-xs text-white font-bold whitespace-nowrap">126ª Cia PM: (31) 3378-1332</span>
                                 <span class="text-[10px] text-gray-400">Encaminha ao DEPLAN 3 (Barreiro)</span>
                             </div>
                             <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
@@ -205,7 +205,7 @@
                             </div>
                             <div class="bg-pmmg-dark/80 p-2.5 rounded-lg border border-pmmg-border">
                                 <span class="text-[10px] font-bold uppercase text-pmmg-gold block mb-1.5">Corredores / Vias Principais:</span>
-                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono">
+                                <div class="flex flex-wrap gap-1 text-[10.5px] font-mono whitespace-nowrap">
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Professor+Mario+Werneck+Buritis+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Prof. Mário Werneck</a>
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Deputado+Cristovam+Chiaradia+Buritis+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Dep. Cristovam Chiaradia</a>
                                     <a href="https://www.google.com/maps/search/?api=1&query=Avenida+Raja+Gabaglia+Estoril+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="bg-pmmg-black/60 hover:bg-pmmg-gold hover:text-pmmg-black px-2 py-0.5 rounded border border-pmmg-border">Av. Raja Gabaglia</a>
@@ -215,12 +215,12 @@
                         </div>
                     </div>
 
-                    <!-- 7ª CIA TÁTICO MÓVEL -->
+                    <!-- 7ª CIA MÓVEL -->
                     <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden shadow-lg p-3.5 sm:p-4" data-cia-card="5-7tm">
                         <div onclick="toggle5CiaAccordion('5-7tm')" id="ciaHdr-5-7tm" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
                             <div class="min-w-0">
-                                <h4 class="text-lg sm:text-xl font-military font-bold text-pmmg-gold uppercase leading-none">7ª CIA TÁTICO MÓVEL</h4>
-                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Recobrimento Tático • Área do 5º BPM</p>
+                                <h4 class="text-lg sm:text-xl font-sans font-bold text-pmmg-gold uppercase leading-none">7ª CIA MÓVEL</h4>
+                                <p class="text-xs font-semibold text-gray-300 mt-1 truncate">Recobrimento • Área do 5º BPM</p>
                             </div>
                             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
                                 <a href="tel:03121231186" class="p-2 bg-pmmg-dark text-pmmg-gold border border-pmmg-gold/50 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Ligar 7ª Cia TM"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a>
@@ -231,12 +231,12 @@
                         </div>
                         <div id="ciaBody-5-7tm" class="az-cia-acc-body hidden mt-3 pt-3 border-t border-pmmg-border space-y-2.5">
                             <p class="text-xs text-gray-300 leading-snug"><strong class="text-pmmg-khaki">Sede:</strong> Av. Amazonas, 6455 - Gameleira, Belo Horizonte - MG (Sede do 5º BPM)</p>
-                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1 text-xs font-mono">
+                            <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1 text-xs font-mono whitespace-nowrap">
                                 <div><strong class="text-pmmg-gold">Principal:</strong> <span class="text-white">(31) 2123-1186</span></div>
                                 <div><strong class="text-pmmg-khaki">Linha 2:</strong> <span class="text-gray-200">(31) 2123-1181</span> • <strong class="text-pmmg-khaki">Sentinela:</strong> <span class="text-gray-200">(31) 2123-1185</span></div>
                                 <div><strong class="text-pmmg-khaki">Vídeo Monitoramento:</strong> <span class="text-gray-200">(31) 2123-1168</span></div>
                             </div>
-                            <p class="text-[11px] text-gray-400">Recobrimento tático em toda a região Oeste de Belo Horizonte, corredores da Via Expressa, Av. Amazonas, Anel Rodoviário, Palmeiras e Buritis.</p>
+                            <p class="text-[11px] text-gray-400">Recobrimento em toda a região Oeste de Belo Horizonte, corredores da Via Expressa, Av. Amazonas, Anel Rodoviário, Palmeiras e Buritis.</p>
                         </div>
                     </div>
 
@@ -249,7 +249,7 @@
                 <div>
                     <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-3">
                         <i data-lucide="fuel" class="text-pmmg-gold w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Abastecimento Oficial</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Abastecimento Oficial</h3>
                     </div>
 
                     <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -268,9 +268,9 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-pmmg-border pb-2 mb-3">
                         <div class="flex items-center gap-2">
                             <i data-lucide="shield-check" class="text-pmmg-khaki w-5 h-5"></i>
-                            <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Bases de Segurança Comunitária (BSC)</h3>
+                            <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Bases de Segurança Comunitária (BSC)</h3>
                         </div>
-                        <span class="text-[11px] font-mono text-gray-400">Emergências: 190</span>
+                        <span class="text-[11px] font-mono text-gray-400 whitespace-nowrap">Emergências: 190</span>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -297,34 +297,34 @@
                 <div>
                     <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
                         <i data-lucide="git-branch" class="text-pmmg-khaki w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">4 Batalhões Vizinhos (Divisa Direta com o 5º BPM)</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">4 Batalhões Vizinhos (Divisa Direta com o 5º BPM)</h3>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div onclick="openBattalionPlaceholder('22º BPM', 'Belo Horizonte', 'Avenida Arthur Bernardes, 1337 - Santa Lúcia')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
                             <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Leste e Sudeste • 1ª RPM (BH)</span>
-                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">22º BPM</h4>
+                            <h4 class="text-2xl font-sans text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">22º BPM</h4>
                             <p class="text-xs text-gray-300 mt-1">Limites no Prado, Calafate, Nova Suíssa, Jardim América, Estoril e Belvedere (Av. Raja Gabaglia, Barão Homem de Melo e Silva Lobo). Sede: Av. Arthur Bernardes, 1337 - Santa Lúcia.</p>
                             <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 22º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
 
                         <div onclick="showView('34bpm')" class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer group">
                             <span class="text-[10px] text-pmmg-gold font-bold uppercase block">Divisa Norte • 1ª RPM (BH)</span>
-                            <h4 class="text-2xl font-military text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">34º BPM</h4>
+                            <h4 class="text-2xl font-sans text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">34º BPM</h4>
                             <p class="text-xs text-gray-300 mt-1">Coração Eucarístico, Dom Cabral, João Pinheiro e Padre Eustáquio pela Av. Eliseu Resende (Via Expressa) e Anel Rodoviário. Sede: Av. Américo Vespúcio, 2391 - Caiçaras.</p>
                             <span class="text-[11px] text-pmmg-gold underline font-bold mt-3 inline-flex items-center gap-1">Abrir 34º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
 
                         <div onclick="showView('41bpm')" class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer group">
                             <span class="text-[10px] text-pmmg-gold font-bold uppercase block">Divisa Sul e Sudoeste • 1ª RPM (BH)</span>
-                            <h4 class="text-2xl font-military text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">41º BPM</h4>
+                            <h4 class="text-2xl font-sans text-pmmg-gold uppercase font-bold mt-1 group-hover:text-white transition-colors">41º BPM</h4>
                             <p class="text-xs text-gray-300 mt-1">Regional Barreiro: limites nos bairros Olhos d'Água, Pilar, Betânia, Palmeiras e Conjunto Pongelupe. Sede: Av. Afonso Vaz de Melo, 650 - Barreiro.</p>
                             <span class="text-[11px] text-pmmg-gold underline font-bold mt-3 inline-flex items-center gap-1">Abrir 41º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
 
                         <div onclick="openBattalionPlaceholder('39º BPM', 'Contagem', 'Avenida Tiradentes, 2700 - Industrial, Contagem')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group">
                             <span class="text-[10px] text-gray-400 font-bold uppercase block">Divisa Oeste • 2ª RPM (Contagem)</span>
-                            <h4 class="text-2xl font-military text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">39º BPM</h4>
+                            <h4 class="text-2xl font-sans text-pmmg-khaki uppercase font-bold mt-1 group-hover:text-white transition-colors">39º BPM</h4>
                             <p class="text-xs text-gray-300 mt-1">Único batalhão de Contagem na fronteira com o 5º BPM: limites entre Camargos, Madre Gertrudes e Vila Oeste com Cidade Industrial, Amazonas e Riacho. Sede: Av. Tiradentes, 2700 - Industrial.</p>
                             <span class="text-[11px] text-pmmg-khaki underline font-bold mt-3 inline-flex items-center gap-1">Acessar 39º BPM <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
@@ -334,12 +334,12 @@
                 <div>
                     <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
                         <i data-lucide="route" class="text-pmmg-gold w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Principais Corredores Divididos por Eixo</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Principais Corredores Divididos por Eixo</h3>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                         <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
-                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Gameleira, Cabana e Via Expressa (Sede)</h4>
+                            <h4 class="text-sm font-sans text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Gameleira, Cabana e Via Expressa (Sede)</h4>
                             <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
                                 <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Amazonas (trecho Oeste)</strong><a href="https://www.google.com/maps/search/?api=1&query=Avenida+Amazonas+Gameleira+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
                                 <p class="text-[11px] text-gray-400">Eixo central–Gameleira–Contagem; acesso à sede do 5º BPM.</p>
@@ -355,7 +355,7 @@
                         </div>
 
                         <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
-                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Betânia, Palmeiras e Salgado Filho (10ª Cia)</h4>
+                            <h4 class="text-sm font-sans text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Betânia, Palmeiras e Salgado Filho (10ª Cia)</h4>
                             <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
                                 <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Úrsula Paulino</strong><a href="https://www.google.com/maps/search/?api=1&query=Avenida+Ursula+Paulino+Betania+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
                                 <p class="text-[11px] text-gray-400">Corredor comercial e coletivo entre Salgado Filho, Betânia e Estrela Dalva.</p>
@@ -371,7 +371,7 @@
                         </div>
 
                         <div class="bg-pmmg-card p-4 rounded-xl tactical-border space-y-2.5">
-                            <h4 class="text-sm font-military text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Buritis e Estoril (126ª Cia)</h4>
+                            <h4 class="text-sm font-sans text-pmmg-khaki uppercase border-b border-pmmg-border pb-1.5">Eixo Buritis e Estoril (126ª Cia)</h4>
                             <div class="bg-pmmg-dark p-2.5 rounded border border-pmmg-border space-y-1">
                                 <div class="flex justify-between items-center gap-2"><strong class="text-white">Av. Professor Mário Werneck</strong><a href="https://www.google.com/maps/search/?api=1&query=Avenida+Professor+Mario+Werneck+Buritis+Belo+Horizonte+MG" target="_blank" rel="noopener noreferrer" class="text-pmmg-khaki underline shrink-0">Maps</a></div>
                                 <p class="text-[11px] text-gray-400">Principal corredor comercial e universitário de todo o bairro Buritis.</p>
@@ -395,7 +395,7 @@
                 <div>
                     <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
                         <i data-lucide="landmark" class="text-pmmg-gold w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Polícia Civil (DEPLAN / Delegacias de Referência)</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Polícia Civil (DEPLAN / Delegacias de Referência)</h3>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -404,7 +404,7 @@
                                 <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded uppercase border border-pmmg-khaki/40">DEPLAN 3 • Plantão &amp; Flagrantes (10ª e 126ª Cias)</span>
                                 <h4 class="text-lg font-bold text-white mt-1">Delegacia Regional de Polícia Civil — Barreiro (DEPLAN 3)</h4>
                                 <p class="text-xs text-gray-300 mt-0.5">Av. Sinfrônio Brochado, 940 - Barreiro, Belo Horizonte - MG • CEP 30640-000</p>
-                                <p class="text-sm text-pmmg-khaki font-mono font-bold mt-1">(31) 3389-4200</p>
+                                <p class="text-sm text-pmmg-khaki font-mono font-bold mt-1 whitespace-nowrap">(31) 3389-4200</p>
                             </div>
                             <div class="flex flex-col gap-1.5 shrink-0">
                                 <a href="tel:03133894200" class="p-2 bg-pmmg-khaki text-pmmg-black rounded font-bold" title="Ligar DEPLAN 3"><i data-lucide="phone" class="w-4 h-4"></i></a>
@@ -418,7 +418,7 @@
                 <div>
                     <div class="flex items-center gap-2 border-b border-pmmg-border pb-2 mb-4">
                         <i data-lucide="heart-pulse" class="text-pmmg-khaki w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Saúde &amp; Pronto-Atendimento (Região Oeste)</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Saúde &amp; Pronto-Atendimento (Região Oeste)</h3>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -465,9 +465,9 @@
                 <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
                     <div class="flex items-center gap-2">
                         <i data-lucide="book-user" class="text-pmmg-khaki w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Contatos &amp; Ramais Úteis do 5º BPM</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Contatos &amp; Ramais Úteis do 5º BPM</h3>
                     </div>
-                    <span class="text-[11px] font-mono text-gray-400">20 ramais únicos conferidos</span>
+                    <span class="text-[11px] font-mono text-gray-400 whitespace-nowrap">20 ramais únicos conferidos</span>
                 </div>
 
                 <div class="bg-pmmg-card rounded-xl tactical-border overflow-hidden">
@@ -480,7 +480,7 @@
                                     <th class="p-3 text-right">Ações</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-pmmg-border font-mono">
+                            <tbody class="divide-y divide-pmmg-border font-mono whitespace-nowrap">
                                 <tr class="hover:bg-pmmg-dark/50">
                                     <td class="p-3 text-white font-sans font-semibold">5º BPM — Sede / P/5 (Linha Principal)</td>
                                     <td class="p-3 text-pmmg-khaki font-bold">(31) 2123-1165</td>
@@ -552,7 +552,7 @@
                                     <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03121231168" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 2123-1168')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
                                 </tr>
                                 <tr class="hover:bg-pmmg-dark/50">
-                                    <td class="p-3 text-pmmg-gold font-sans font-semibold">7ª Cia Tático Móvel (Linha Principal)</td>
+                                    <td class="p-3 text-pmmg-gold font-sans font-semibold">7ª Cia Móvel (Linha Principal)</td>
                                     <td class="p-3 text-pmmg-gold font-bold">(31) 2123-1186</td>
                                     <td class="p-3 text-right"><div class="flex items-center justify-end gap-1.5"><a href="tel:03121231186" class="p-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold/50 rounded"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('(31) 2123-1186')" class="p-1.5 bg-pmmg-dark text-gray-300 border border-pmmg-border rounded"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div></td>
                                 </tr>
@@ -592,7 +592,7 @@
                 <div class="flex items-center justify-between border-b border-pmmg-border pb-2">
                     <div class="flex items-center gap-2">
                         <i data-lucide="file-text" class="text-pmmg-khaki w-5 h-5"></i>
-                        <h3 class="text-xl font-military text-pmmg-khaki uppercase tracking-wide">Rascunho Rápido (5º BPM)</h3>
+                        <h3 class="text-xl font-sans text-pmmg-khaki uppercase tracking-wide">Rascunho Rápido (5º BPM)</h3>
                     </div>
                     <span class="text-xs text-gray-400">Salvo no dispositivo</span>
                 </div>
@@ -602,7 +602,7 @@
                         id="notepad5"
                         rows="8"
                         placeholder="Anote aqui placas de veículos, nomes de envolvidos, QTH ou dados de ocorrência na área do 5º BPM..."
-                        class="w-full p-3 bg-[#161616] border border-pmmg-border rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-pmmg-khaki font-mono"
+                        class="w-full p-3 bg-[#161616] border border-pmmg-border rounded-lg text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-pmmg-khaki font-mono whitespace-nowrap"
                         oninput="save5NotepadContent()"
                     ></textarea>
 

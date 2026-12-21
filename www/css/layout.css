@@ -342,8 +342,20 @@
         #azUnifiedBackBtn.hidden {
             display: none !important;
         }
+        body.az-subview-has-back:not(.has-home-header):not(.az-map-fullscreen):not(.is-fullscreen)::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: calc(60px + var(--az-safe-top, 0px));
+            background: #0D0D0D;
+            border-bottom: 1px solid #1E1E22;
+            z-index: calc(var(--az-z-map-controls, 100050) - 1);
+            pointer-events: none;
+        }
         body.az-subview-has-back:not(.has-home-header):not(.az-map-fullscreen):not(.is-fullscreen) .app-main-container {
-            padding-top: calc(60px + var(--az-safe-top, 0px)) !important;
+            padding-top: calc(66px + var(--az-safe-top, 0px)) !important;
         }
         body.az-tv-visor-fullscreen #azUnifiedBackBtn {
             display: none !important;
