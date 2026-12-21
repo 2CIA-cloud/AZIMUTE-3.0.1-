@@ -1184,27 +1184,33 @@
     const iceHref = formatTelHref(u.iceContact);
     const blood = normBlood(u.bloodType);
     const bloodColor = blood === "Não informado" ? "#9CA3AF" : "#EF4444";
+    const rawPol = String(u.policeNumber || "").trim();
+    const hasRealPol = Boolean(rawPol && !/^COMANDO01$/i.test(rawPol) && rawPol !== "--");
+    const rawName = String(u.name || u.qra || "").trim();
+    const displayName = (rawName && !/^OPERADOR\s+COMANDO01$/i.test(rawName)) ? rawName : "Integrante";
     return [
-      '<div class="az-health-efetivo-card" style="background:#0D0D0D;border:1.5px solid #C5A869;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">',
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
+      '<div class="az-health-efetivo-card" style="background:#0D0D0D;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,sans-serif;">',
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">',
           '<div style="min-width:0;">',
-            '<strong style="font-size:13px;font-weight:900;color:#FFFFFF;display:block;">' + escapeHtml(u.name || u.qra || "OPERADOR") + '</strong>',
-            '<span style="font-size:10px;font-family:monospace;color:#C5A869;">N. Policia: ' + escapeHtml(u.policeNumber || "--") + '</span>',
+            '<strong style="font-size:14px;font-weight:700;color:#F5F5F5;display:block;">' + escapeHtml(displayName) + '</strong>',
+            (hasRealPol ? ('<span style="font-size:12px;color:#C5A869;">Nº Polícia: ' + escapeHtml(rawPol) + '</span>') : ''),
           '</div>',
-          '<span style="font-size:13px;font-weight:900;color:' + bloodColor + ';background:#161616;border:1.5px solid ' + bloodColor + ';border-radius:8px;padding:3px 9px;font-family:monospace;">' + escapeHtml(blood) + '</span>',
+          '<span style="font-size:13px;font-weight:700;color:' + bloodColor + ';background:#161618;border-radius:8px;padding:4px 10px;">' + escapeHtml(blood) + '</span>',
         '</div>',
-        '<div style="font-size:11px;font-family:monospace;color:#F3F4F6;background:#161616;border:1px solid #2A2820;border-radius:8px;padding:6px 8px;line-height:1.45;">',
-          '<div><strong style="color:#FBBF24;">Alergias:</strong> ' + escapeHtml(u.allergies || "Nenhuma") + '</div>',
-          '<div><strong style="color:#C5A869;">Condicoes / Med.:</strong> ' + escapeHtml(u.medicalConditions || "Sem restricoes") + '</div>',
+        '<div style="font-size:12px;color:#E5E7EB;border-top:1px solid #1E1E22;padding-top:8px;line-height:1.45;">',
+          '<div><strong style="color:#C5A869;">Alergias:</strong> ' + escapeHtml(u.allergies || "Nenhuma") + '</div>',
+          '<div><strong style="color:#C5A869;">Condições / Med.:</strong> ' + escapeHtml(u.medicalConditions || "Sem restrições") + '</div>',
         '</div>',
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
-          (telHref
-            ? '<a href="' + telHref + '" style="min-height:44px;flex:1;min-width:140px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #22C55E;color:#4ADE80;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">Ligar: ' + escapeHtml(u.phone) + '</a>'
-            : '<span style="font-size:10px;color:#9CA3AF;">Telefone: ' + escapeHtml(u.phone || "--") + '</span>'),
-          (iceHref
-            ? '<a href="' + iceHref + '" style="min-height:44px;flex:1;min-width:140px;padding:0 10px;border-radius:8px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">ICE: ' + escapeHtml(u.iceContact) + '</a>'
-            : ''),
-        '</div>',
+        ((telHref || iceHref) ? (
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            (telHref
+              ? '<a href="' + telHref + '" style="min-height:40px;flex:1;min-width:130px;padding:0 12px;border-radius:10px;background:#1C1C1F;color:#C5A869;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">Ligar: ' + escapeHtml(u.phone) + '</a>'
+              : '') +
+            (iceHref
+              ? '<a href="' + iceHref + '" style="min-height:40px;flex:1;min-width:130px;padding:0 12px;border-radius:10px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">ICE: ' + escapeHtml(u.iceContact) + '</a>'
+              : '') +
+          '</div>'
+        ) : ''),
       '</div>'
     ].join("");
   }

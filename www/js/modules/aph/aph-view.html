@@ -1,331 +1,297 @@
             <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">APH &amp; Saúde • M.A.R.C.H.</span>
-                </div>
-                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-white border-2 border-red-500 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer">
-                    <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500 shrink-0">
+                <span class="text-sm font-bold text-[#C5A869] font-sans">APH &amp; Saúde • M.A.R.C.H.</span>
+                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[44px] px-4 py-2 bg-[#7F1D1D] hover:bg-[#991B1B] active:scale-95 text-white border border-red-500 font-bold rounded-xl text-xs flex items-center gap-2 transition-all cursor-pointer font-sans">
+                    <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-300 shrink-0">
                         <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                     </svg>
-                    <span>MODO PRIORIDADE</span>
+                    <span>Modo Prioridade</span>
                 </button>
             </div>
 
-            <!-- CARTÃO DE SAÚDE DO EFETIVO AGRUPADO EM ACORDEÃO RECOLHIDO "TROPA" -->
-            <details id="aphEfetivoHealthSection" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-3.5 sm:p-4 shadow-xl">
+            <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->
+            <div id="saudeEmergencyPhonesBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <a href="tel:192" class="min-h-[48px] bg-[#1A1010] hover:bg-[#241414] active:scale-[0.99] px-4 py-3 rounded-xl border border-red-500/60 flex items-center justify-between gap-3 transition-all group font-sans">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-red-400 shrink-0">
+                            <i data-lucide="phone-call" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-sm font-bold text-white">Ligar SAMU</span>
+                    </div>
+                    <span class="text-xs font-bold text-red-300 bg-[#0D0D0D] px-2.5 py-1 rounded-lg shrink-0">192</span>
+                </a>
+
+                <a href="tel:193" class="min-h-[48px] bg-[#1A1010] hover:bg-[#241414] active:scale-[0.99] px-4 py-3 rounded-xl border border-red-500/60 flex items-center justify-between gap-3 transition-all group font-sans">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-red-400 shrink-0">
+                            <i data-lucide="phone-call" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-sm font-bold text-white">Ligar Bombeiros</span>
+                    </div>
+                    <span class="text-xs font-bold text-red-300 bg-[#0D0D0D] px-2.5 py-1 rounded-lg shrink-0">193</span>
+                </a>
+            </div>
+
+            <!-- ACORDEÃO: TROPA -->
+            <details id="aphEfetivoHealthSection" class="bg-[#141416] rounded-xl p-3.5 font-sans">
                 <summary class="flex items-center justify-between gap-2 cursor-pointer list-none min-h-[44px]">
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#EF4444] block">SOCORRO IMEDIATO • M.A.R.C.H.</span>
-                        <h3 class="text-base sm:text-lg font-extrabold text-white uppercase tracking-wide leading-tight">TROPA</h3>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-xs font-semibold text-[#C5A869] block">Socorro imediato • M.A.R.C.H.</span>
+                        <h3 class="text-base font-bold text-white leading-snug">Tropa</h3>
                     </div>
-                    <span class="text-[11px] font-extrabold uppercase text-[#C5A869] shrink-0">Abrir / Recolher</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.AzAuth && window.AzAuth.renderAphEfetivoHealthCards();" class="px-2.5 py-1.5 rounded-lg bg-[#1C1C1F] text-[#C5A869] text-xs font-semibold cursor-pointer">Atualizar</button>
+                        <span class="text-xs font-semibold text-[#C5A869]">Abrir</span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-[#C5A869]"></i>
+                    </div>
                 </summary>
-                <div class="pt-3 mt-2 border-t border-[#2E2B24] space-y-2.5">
-                    <div class="flex justify-end">
-                        <button type="button" onclick="window.AzAuth && window.AzAuth.renderAphEfetivoHealthCards()" class="min-h-[38px] px-3 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold uppercase cursor-pointer">Atualizar</button>
-                    </div>
+                <div class="pt-3 mt-2 border-t border-[#1E1E22] space-y-2.5">
                     <div id="aphEfetivoHealthCardList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <p style="font-size:11px;color:#9CA3AF;">Carregando fichas médicas...</p>
+                        <p class="text-xs text-gray-400">Carregando fichas médicas...</p>
                     </div>
                 </div>
             </details>
 
-            <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->
-            <div id="saudeEmergencyPhonesBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <a href="tel:192" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-red-500/80 flex items-center justify-between gap-3 shadow-md transition-all group">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-red-400 border border-red-500/40 shrink-0">
-                            <i data-lucide="phone-call" class="w-4 h-4"></i>
-                        </div>
-                        <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white group-hover:text-pmmg-khaki truncate">
-                            LIGAR SAMU — 192
-                        </span>
-                    </div>
-                    <span class="text-[11px] font-mono font-extrabold text-red-400 bg-[#0D0D0D] px-2.5 py-1 rounded border border-red-500/40 shrink-0">
-                        192
-                    </span>
-                </a>
-
-                <a href="tel:193" class="min-h-[44px] bg-[#161616] hover:bg-pmmg-cardHover active:scale-[0.99] px-4 py-3 rounded-xl border border-[#C5A869]/50 hover:border-pmmg-gold flex items-center justify-between gap-3 shadow-md transition-all group">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-pmmg-khaki border border-pmmg-gold/50 shrink-0">
-                            <i data-lucide="phone-call" class="w-4 h-4"></i>
-                        </div>
-                        <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white group-hover:text-pmmg-khaki truncate">
-                            LIGAR BOMBEIROS — 193
-                        </span>
-                    </div>
-                    <span class="text-[11px] font-mono font-extrabold text-pmmg-khaki bg-[#0D0D0D] px-2.5 py-1 rounded border border-pmmg-gold/50 shrink-0">
-                        193
-                    </span>
-                </a>
-            </div>
-
-            <!-- FICHA MEDICA DO OPERADOR & GUARNICAO (FECHADA POR PADRAO) -->
-            <div id="aphProntuarioModuleBox" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="window.toggleAphProntuarioBox && window.toggleAphProntuarioBox()" id="btnToggleAphProntuarioBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+            <!-- PRONTUÁRIO E GUARNIÇÃO (FECHADA POR PADRÃO) -->
+            <div id="aphProntuarioModuleBox" class="bg-[#141416] rounded-xl overflow-hidden font-sans">
+                <button type="button" onclick="window.toggleAphProntuarioBox && window.toggleAphProntuarioBox()" id="btnToggleAphProntuarioBox" class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] transition-all cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-[#C5A869] shrink-0">
                             <i data-lucide="clipboard-plus" class="w-4 h-4"></i>
                         </div>
-                        <span class="text-xs sm:text-sm font-military text-pmmg-khaki uppercase tracking-wider truncate">Prontuario &amp; Guarnicao (Cache Offline APH)</span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-white leading-snug">Prontuário e Guarnição</h3>
+                            <span class="text-xs text-gray-400 block">Fichas médicas offline</span>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-[10px] font-mono font-bold text-[#C5A869] uppercase">M.A.R.C.H.</span>
-                        <span id="lblAphProntuarioToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoAphProntuarioChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="lblAphProntuarioToggle" class="text-xs font-semibold text-[#C5A869]">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAphProntuarioChevron" class="w-4 h-4 text-[#C5A869] transition-transform duration-200"></i>
                     </div>
                 </button>
-                <div id="aphProntuarioBody" class="hidden p-4 pt-3 border-t border-pmmg-border/60">
+                <div id="aphProntuarioBody" class="hidden p-3.5 pt-3 border-t border-[#1E1E22]">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button type="button" id="azAphOpenMedAccountBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
+                        <button type="button" id="azAphOpenMedAccountBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-[#1C1C1F] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2.5 text-left cursor-pointer">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                <div class="p-2 rounded-lg bg-[#161618] text-[#C5A869] shrink-0">
                                     <i data-lucide="user-check" class="w-4 h-4"></i>
                                 </div>
-                                <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Minha Ficha Medica (ABO / Alergias)</span>
+                                <span class="text-xs font-semibold text-white leading-snug">Minha Ficha Médica (ABO e alergias)</span>
                             </div>
-                            <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Editar</span>
+                            <span class="text-xs font-semibold text-[#C5A869] shrink-0">Editar</span>
                         </button>
-                        <button type="button" id="azAphOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-pmmg-cardHover px-3.5 py-2.5 rounded-xl border border-[#C5A869]/55 flex items-center justify-between gap-2.5 text-left cursor-pointer">
+                        <button type="button" id="azAphOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="min-h-[44px] bg-[#0D0D0D] hover:bg-[#1C1C1F] px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2.5 text-left cursor-pointer">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
+                                <div class="p-2 rounded-lg bg-[#161618] text-[#C5A869] shrink-0">
                                     <i data-lucide="users" class="w-4 h-4"></i>
                                 </div>
-                                <span class="text-xs font-extrabold uppercase tracking-wider text-white leading-tight">Fichas da Guarnicao (Offline)</span>
+                                <span class="text-xs font-semibold text-white leading-snug">Fichas da Guarnição</span>
                             </div>
-                            <span class="text-[10.5px] font-mono font-bold text-[#C5A869] shrink-0">Abrir</span>
+                            <span class="text-xs font-semibold text-[#C5A869] shrink-0">Abrir</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- CENTRAL OPERACIONAL M.A.R.C.H., TORNIQUETE & CAMERA APH INTEGRADA (FECHADA POR PADRAO) -->
-            <div id="aphTacticalAssistSection" class="bg-[#0D0D0D] border-2 border-[#C5A869]/70 rounded-2xl overflow-hidden shadow-2xl font-mono">
-                <button type="button" onclick="window.toggleAphTacticalAssistBox && window.toggleAphTacticalAssistBox()" id="btnToggleAphTacticalAssistBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/50 shrink-0">
-                            <i data-lucide="activity" class="w-5 h-5"></i>
+            <!-- CONDUTA M.A.R.C.H., TORNIQUETE & CÂMERA APH (FECHADA POR PADRÃO) -->
+            <div id="aphTacticalAssistSection" class="bg-[#141416] rounded-xl overflow-hidden font-sans">
+                <button type="button" onclick="window.toggleAphTacticalAssistBox && window.toggleAphTacticalAssistBox()" id="btnToggleAphTacticalAssistBox" class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] transition-all cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-[#C5A869] shrink-0">
+                            <i data-lucide="activity" class="w-4 h-4"></i>
                         </div>
                         <div class="min-w-0">
-                            <span class="text-[10px] font-extrabold uppercase tracking-widest text-[#C5A869] block">ASSISTENCIA RAPIDA APH • NEXO OFFLINE</span>
-                            <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-tight">Conduta M.A.R.C.H., Torniquete &amp; Camera</h3>
+                            <span class="text-[11px] font-semibold text-[#C5A869] block">Assistência rápida APH</span>
+                            <h3 class="text-sm font-bold text-white leading-snug">Conduta M.A.R.C.H., Torniquete e Câmera</h3>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblAphTacticalAssistToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoAphTacticalAssistChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="lblAphTacticalAssistToggle" class="text-xs font-semibold text-[#C5A869]">Abrir</span>
+                        <i data-lucide="chevron-down" id="icoAphTacticalAssistChevron" class="w-4 h-4 text-[#C5A869] transition-transform duration-200"></i>
                     </div>
                 </button>
 
-                <div id="aphTacticalAssistBody" class="hidden p-4 pt-3 border-t border-[#2A2820] space-y-4">
+                <div id="aphTacticalAssistBody" class="hidden p-3.5 pt-3 border-t border-[#1E1E22] space-y-3.5">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" id="btnAphOpenCamera" onclick="window.AzAphAssist && window.AzAphAssist.openCamera()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] hover:bg-pmmg-cardHover border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2">
+                        <button type="button" id="btnAphOpenCamera" onclick="window.AzAphAssist && window.AzAphAssist.openCamera()" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer inline-flex items-center gap-2">
                             <i data-lucide="camera" class="w-4 h-4 shrink-0"></i>
-                            <span>Abrir Camera APH</span>
+                            <span>Abrir câmera</span>
                         </button>
-                        <button type="button" onclick="window.AzSafety && window.AzSafety.dialSamuWithBigQth && window.AzSafety.dialSamuWithBigQth({ speakerphone: true })" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#161616] border border-red-500 text-red-300 text-xs font-extrabold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2">
+                        <button type="button" onclick="window.AzSafety && window.AzSafety.dialSamuWithBigQth && window.AzSafety.dialSamuWithBigQth({ speakerphone: true })" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#1A1010] border border-red-500/70 text-red-300 text-xs font-bold cursor-pointer inline-flex items-center gap-2">
                             <i data-lucide="phone-call" class="w-4 h-4 shrink-0"></i>
                             <span>SAMU 192 + QTH</span>
                         </button>
                     </div>
 
-                <!-- BOTOES DIRETOS DAS 5 ETAPAS M.A.R.C.H. -->
+                <!-- BOTÕES DIRETOS DAS 5 ETAPAS M.A.R.C.H. -->
                 <div class="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Etapas M.A.R.C.H.">
-                    <button type="button" id="btnAphMarchStep-M" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('M', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">M • Macico</button>
-                    <button type="button" id="btnAphMarchStep-A" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('A', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">A • Aereas</button>
-                    <button type="button" id="btnAphMarchStep-R" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('R', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">R • Torax</button>
-                    <button type="button" id="btnAphMarchStep-C" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('C', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">C • Choque</button>
-                    <button type="button" id="btnAphMarchStep-H" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('H', { speak: false })" class="min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer">H • Termia</button>
+                    <button type="button" id="btnAphMarchStep-M" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('M', { speak: false })" class="min-h-[42px] rounded-xl bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">M • Maciça</button>
+                    <button type="button" id="btnAphMarchStep-A" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('A', { speak: false })" class="min-h-[42px] rounded-xl bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">A • Aéreas</button>
+                    <button type="button" id="btnAphMarchStep-R" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('R', { speak: false })" class="min-h-[42px] rounded-xl bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">R • Tórax</button>
+                    <button type="button" id="btnAphMarchStep-C" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('C', { speak: false })" class="min-h-[42px] rounded-xl bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">C • Choque</button>
+                    <button type="button" id="btnAphMarchStep-H" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('H', { speak: false })" class="min-h-[42px] rounded-xl bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">H • Termia</button>
                 </div>
 
                 <!-- PASSO ATIVO DO GUIA M.A.R.C.H. -->
-                <div id="aphMarchActiveStepBox" class="bg-[#010101] border border-[#C5A869]/60 rounded-xl p-3.5 space-y-2.5">
+                <div id="aphMarchActiveStepBox" class="bg-[#0D0D0D] rounded-xl p-3.5 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <span id="aphMarchStepTitle" class="text-xs sm:text-sm font-extrabold text-[#C5A869] uppercase">M — Hemorragia Macica (&lt; 60s)</span>
-                        <span id="aphMarchStepProgress" class="text-[10px] font-bold text-gray-300 bg-[#161616] px-2 py-0.5 rounded border border-[#3A362C]">Etapa 1/5</span>
+                        <span id="aphMarchStepTitle" class="text-sm font-bold text-[#C5A869]">M — Hemorragia Maciça (&lt; 60s)</span>
+                        <span id="aphMarchStepProgress" class="text-[11px] font-semibold text-gray-300 bg-[#161618] px-2.5 py-0.5 rounded-full">Etapa 1/5</span>
                     </div>
-                    <p id="aphMarchStepBody" class="text-xs text-white leading-relaxed">Controlar sangramento pulsátil em extremidades com torniquete 5 a 7 cm acima da lesao (ou alto e apertado sob fogo). Em juncionais (pescoco/axila/virilha), empacotar com gaze e comprimir 3 a 5 min.</p>
+                    <p id="aphMarchStepBody" class="text-xs text-gray-100 leading-relaxed">Controlar sangramento pulsátil em extremidades com torniquete 5 a 7 cm acima da lesão (ou alto e apertado sob fogo). Em juncionais (pescoço, axila e virilha), empacotar com gaze e comprimir com pressão firme por 3 a 5 min.</p>
                     <div class="flex flex-wrap items-center gap-2 pt-1">
-                        <button type="button" id="btnAphMarchSpeak" onclick="window.AzAphAssist && window.AzAphAssist.speakActiveStep()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[11px] font-extrabold uppercase cursor-pointer">Ouvir Etapa</button>
-                        <button type="button" id="btnAphMarchNext" onclick="window.AzAphAssist && window.AzAphAssist.nextMarchStep({ speak: true })" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-white text-[11px] font-extrabold uppercase cursor-pointer">Proximo Passo</button>
-                        <button type="button" id="btnAphMarchQuickRcp" onclick="toggleRcpMetronomeModuleBox(true); toggleRcpMetronome('adult');" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-red-500/70 text-red-300 text-[11px] font-extrabold uppercase cursor-pointer">Metronomo RCP 110 BPM</button>
+                        <button type="button" id="btnAphMarchSpeak" onclick="window.AzAphAssist && window.AzAphAssist.speakActiveStep()" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Ouvir etapa</button>
+                        <button type="button" id="btnAphMarchNext" onclick="window.AzAphAssist && window.AzAphAssist.nextMarchStep({ speak: true })" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Próximo passo</button>
+                        <button type="button" id="btnAphMarchQuickRcp" onclick="toggleRcpMetronomeModuleBox(true); toggleRcpMetronome('adult');" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#1A1010] border border-red-500/60 text-red-300 text-xs font-semibold cursor-pointer">Metrônomo RCP 110 BPM</button>
                     </div>
                 </div>
 
-                <!-- CRONOMETRO DE TORNIQUETE -->
-                <div id="aphTourniquetCard" class="bg-[#010101] border border-red-500/70 rounded-xl p-3.5 space-y-2.5">
+                <!-- CRONÔMETRO DE TORNIQUETE -->
+                <div id="aphTourniquetCard" class="bg-[#0D0D0D] border border-red-500/50 rounded-xl p-3.5 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <span class="text-[10px] font-extrabold uppercase text-red-400 block">CRONOMETRO DE TORNIQUETE (M / C)</span>
+                            <span class="text-xs font-bold text-red-400 block">Cronômetro de Torniquete</span>
                             <div class="flex items-baseline gap-2.5 mt-0.5">
-                                <strong id="aphTourniquetTimerText" class="text-2xl sm:text-3xl font-extrabold text-white">00:00</strong>
-                                <span id="aphTourniquetAppliedAtText" class="text-[11px] font-bold text-[#C5A869]">Parado • Horario --:--</span>
+                                <strong id="aphTourniquetTimerText" class="text-2xl sm:text-3xl font-mono font-extrabold text-white">00:00</strong>
+                                <span id="aphTourniquetAppliedAtText" class="text-xs font-medium text-[#C5A869]">Parado • Horário --:--</span>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <select id="aphTourniquetRegionSelect" aria-label="Membro do torniquete" class="min-h-[44px] px-2.5 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-white text-xs font-bold">
-                                <option value="MSD">Membro Sup. Dir (MSD)</option>
-                                <option value="MSE">Membro Sup. Esq (MSE)</option>
-                                <option value="MID">Membro Inf. Dir (MID)</option>
-                                <option value="MIE">Membro Inf. Esq (MIE)</option>
-                            </select>
-                            <button type="button" id="btnAphTourniquetToggle" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetTimer()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border-2 border-red-500 text-red-300 text-xs font-extrabold uppercase cursor-pointer">Iniciar Torniquete</button>
-                            <button type="button" id="btnAphTourniquetReset" onclick="window.AzAphAssist && window.AzAphAssist.resetTourniquetTimer()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-bold uppercase cursor-pointer">Zerar</button>
+                            <input type="hidden" id="aphTourniquetRegionSelect" value="MSD" />
+                            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Local do torniquete">
+                                <button type="button" data-aph-tq-region="MSD" onclick="var s=document.getElementById('aphTourniquetRegionSelect');if(s){s.value='MSD';s.dispatchEvent(new Event('change'));}document.querySelectorAll('[data-aph-tq-region]').forEach(function(b){var on=b.getAttribute('data-aph-tq-region')==='MSD';b.style.background=on?'#C5A869':'#1C1C1F';b.style.color=on?'#0D0D0D':'#D1D5DB';});" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style="background:#C5A869;color:#0D0D0D;">Braço D</button>
+                                <button type="button" data-aph-tq-region="MSE" onclick="var s=document.getElementById('aphTourniquetRegionSelect');if(s){s.value='MSE';s.dispatchEvent(new Event('change'));}document.querySelectorAll('[data-aph-tq-region]').forEach(function(b){var on=b.getAttribute('data-aph-tq-region')==='MSE';b.style.background=on?'#C5A869':'#1C1C1F';b.style.color=on?'#0D0D0D':'#D1D5DB';});" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style="background:#1C1C1F;color:#D1D5DB;">Braço E</button>
+                                <button type="button" data-aph-tq-region="MID" onclick="var s=document.getElementById('aphTourniquetRegionSelect');if(s){s.value='MID';s.dispatchEvent(new Event('change'));}document.querySelectorAll('[data-aph-tq-region]').forEach(function(b){var on=b.getAttribute('data-aph-tq-region')==='MID';b.style.background=on?'#C5A869':'#1C1C1F';b.style.color=on?'#0D0D0D':'#D1D5DB';});" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style="background:#1C1C1F;color:#D1D5DB;">Perna D</button>
+                                <button type="button" data-aph-tq-region="MIE" onclick="var s=document.getElementById('aphTourniquetRegionSelect');if(s){s.value='MIE';s.dispatchEvent(new Event('change'));}document.querySelectorAll('[data-aph-tq-region]').forEach(function(b){var on=b.getAttribute('data-aph-tq-region')==='MIE';b.style.background=on?'#C5A869':'#1C1C1F';b.style.color=on?'#0D0D0D':'#D1D5DB';});" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer" style="background:#1C1C1F;color:#D1D5DB;">Perna E</button>
+                            </div>
+                            <button type="button" id="btnAphTourniquetToggle" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetTimer()" class="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#7F1D1D] border border-red-500 text-white text-xs font-bold cursor-pointer">Iniciar torniquete</button>
+                            <button type="button" id="btnAphTourniquetReset" onclick="window.AzAphAssist && window.AzAphAssist.resetTourniquetTimer()" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">Zerar</button>
                         </div>
                     </div>
-                    <div id="aphTourniquetAlertLine" class="hidden text-[11px] font-extrabold text-red-300 bg-[#161616] border border-red-500 rounded-lg px-2.5 py-1.5">ATENCAO: Mais de 90/120 min — reavaliar conversao / prioridade hospitalar.</div>
+                    <div id="aphTourniquetAlertLine" class="hidden text-xs font-semibold text-red-300 bg-[#1A1010] border border-red-500 rounded-lg px-3 py-2">Atenção: Mais de 90/120 min — reavaliar conversão e prioridade hospitalar.</div>
                 </div>
 
                 <!-- FICHA DO ATENDIMENTO COM FOTOS & NOTAS POR VOZ (100% OFFLINE) -->
-                <div id="aphCaseRecordsBox" class="bg-[#010101] border border-[#3A362C] rounded-xl p-3.5 space-y-2.5">
+                <div id="aphCaseRecordsBox" class="bg-[#0D0D0D] rounded-xl p-3.5 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">FICHA DO ATENDIMENTO (ANEXOS &amp; VOZ OFFLINE)</span>
-                            <span id="aphCaseCountLabel" class="text-xs font-bold text-white">0 registro(s) salvo(s) localmente</span>
+                            <span class="text-xs font-bold text-[#C5A869] block">Ficha do atendimento</span>
+                            <span id="aphCaseCountLabel" class="text-xs text-gray-300">0 registro(s) salvo(s) localmente</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" id="btnAphVoiceNoteQuick" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[11px] font-extrabold uppercase cursor-pointer">Nota por Voz</button>
-                            <button type="button" id="btnAphCaseClear" onclick="window.AzAphAssist && window.AzAphAssist.clearCaseRecords()" class="min-h-[44px] px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-gray-300 text-[11px] font-bold uppercase cursor-pointer">Limpar Ficha</button>
+                            <button type="button" id="btnAphVoiceNoteQuick" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote()" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Nota por voz</button>
+                            <button type="button" id="btnAphCaseClear" onclick="window.AzAphAssist && window.AzAphAssist.clearCaseRecords()" class="min-h-[40px] px-3 py-2 rounded-lg bg-[#1C1C1F] text-gray-200 text-xs font-semibold cursor-pointer">Limpar ficha</button>
                         </div>
                     </div>
                     <div id="aphCaseEntriesList" class="space-y-2 max-h-[280px] overflow-y-auto">
-                        <div class="text-[11px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>
+                        <div class="text-xs text-gray-400">Nenhuma foto ou nota registrada ainda.</div>
                     </div>
                 </div>
                 </div>
             </div>
 
-            <!-- MODAL CAMERA INTEGRADA AO APH (SEM CONFLITO DE AUDIO) -->
-            <div id="aphCameraModal" class="hidden fixed inset-0 z-[100080] bg-[#010101] flex-col gap-3 overflow-y-auto font-mono text-white" style="padding:max(12px,var(--az-safe-top,0px)) max(12px,var(--az-safe-right,0px)) max(12px,var(--az-safe-bottom,0px)) max(12px,var(--az-safe-left,0px));">
-                <div class="bg-[#0D0D0D] border-2 border-[#C5A869] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <!-- MODAL CÂMERA INTEGRADA AO APH (SEM CONFLITO DE ÁUDIO) -->
+            <div id="aphCameraModal" class="hidden fixed inset-0 z-[100080] bg-[#0D0D0D] flex-col gap-3 overflow-y-auto font-sans text-white" style="padding:max(12px,var(--az-safe-top,0px)) max(12px,var(--az-safe-right,0px)) max(12px,var(--az-safe-bottom,0px)) max(12px,var(--az-safe-left,0px));">
+                <div class="bg-[#161618] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">INSPECAO VISUAL &amp; ANEXO APH (100% OFFLINE)</span>
+                        <span class="text-xs font-semibold text-[#C5A869] block">Inspeção visual e anexo APH</span>
                         <strong id="aphCamQthLine" class="text-xs text-white block truncate">QTH: Sincronizando...</strong>
                     </div>
-                    <button type="button" id="btnAphCamClose" onclick="window.AzAphAssist && window.AzAphAssist.closeCamera()" class="min-h-[44px] min-w-[44px] px-3.5 rounded-lg bg-[#161616] border border-[#C5A869] text-white text-xs font-extrabold uppercase cursor-pointer">Fechar</button>
+                    <button type="button" id="btnAphCamClose" onclick="window.AzAphAssist && window.AzAphAssist.closeCamera()" class="min-h-[40px] px-3.5 rounded-lg bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Fechar</button>
                 </div>
-                <div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-2 flex flex-col items-center justify-center relative min-h-[240px]">
-                    <video id="aphCamVideo" playsinline autoplay muted class="w-full max-h-[46vh] rounded-lg bg-[#010101] object-contain"></video>
-                    <img id="aphCamPreviewImg" alt="Captura APH" class="hidden w-full max-h-[46vh] rounded-lg bg-[#010101] object-contain" />
+                <div class="bg-[#161618] rounded-xl p-2 flex flex-col items-center justify-center relative min-h-[240px]">
+                    <video id="aphCamVideo" playsinline autoplay muted class="w-full max-h-[46vh] rounded-lg bg-[#0D0D0D] object-contain"></video>
+                    <img id="aphCamPreviewImg" alt="Captura APH" class="hidden w-full max-h-[46vh] rounded-lg bg-[#0D0D0D] object-contain" />
                     <canvas id="aphCamCanvas" class="hidden"></canvas>
-                    <div id="aphCamStatusMsg" class="text-[11px] text-[#C5A869] mt-2 text-center">Iniciando camera para inspecao visual sem captura de audio...</div>
+                    <div id="aphCamStatusMsg" class="text-xs text-[#C5A869] mt-2 text-center">Iniciando câmera para inspeção visual...</div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <button type="button" id="btnAphCamCapture" onclick="window.AzAphAssist && window.AzAphAssist.capturePhotoToCase()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Capturar e Anexar</button>
-                    <button type="button" id="btnAphCamSwitch" onclick="window.AzAphAssist && window.AzAphAssist.switchCameraFacing()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Trocar Lente (Traseira)</button>
-                    <button type="button" id="btnAphCamTorch" onclick="window.AzAphAssist && window.AzAphAssist.toggleCameraTorch()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Lanterna: OFF</button>
-                    <button type="button" id="btnAphCamFileFallback" onclick="document.getElementById('aphCamFileInput') && document.getElementById('aphCamFileInput').click()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#161616] border border-[#3A362C] text-white text-xs font-bold uppercase cursor-pointer">Foto Nativa / Arquivo</button>
+                    <button type="button" id="btnAphCamCapture" onclick="window.AzAphAssist && window.AzAphAssist.capturePhotoToCase()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Capturar e anexar</button>
+                    <button type="button" id="btnAphCamSwitch" onclick="window.AzAphAssist && window.AzAphAssist.switchCameraFacing()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Trocar lente</button>
+                    <button type="button" id="btnAphCamTorch" onclick="window.AzAphAssist && window.AzAphAssist.toggleCameraTorch()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Lanterna</button>
+                    <button type="button" id="btnAphCamFileFallback" onclick="document.getElementById('aphCamFileInput') && document.getElementById('aphCamFileInput').click()" class="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Galeria</button>
                 </div>
                 <input type="file" id="aphCamFileInput" accept="image/*" capture="environment" class="hidden" />
-                <div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2">
-                    <label for="aphCamVoiceNoteInput" class="text-[10px] font-extrabold uppercase text-[#C5A869] block">OBSERVACAO / NOTA POR VOZ PARA O ANEXO:</label>
+                <div class="bg-[#161618] rounded-xl p-3 space-y-2">
+                    <label for="aphCamVoiceNoteInput" class="text-xs font-semibold text-[#C5A869] block">Observação para o anexo</label>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="text" id="aphCamVoiceNoteInput" placeholder="Ex.: Lesao posterior, torniquete MSE aplicado as 09:10" class="min-h-[44px] flex-1 px-3 py-2 rounded-lg bg-[#161616] border border-[#3A362C] text-xs text-white focus:outline-none focus:border-[#C5A869]" />
-                        <button type="button" id="btnAphCamDictateNote" onclick="window.AzAphAssist && window.AzAphAssist.dictateIntoCameraNote()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer">Ditar Nota</button>
+                        <input type="text" id="aphCamVoiceNoteInput" placeholder="Ex.: Lesão posterior, torniquete aplicado às 09:10" class="min-h-[44px] flex-1 px-3 py-2 rounded-lg bg-[#0D0D0D] text-xs text-white focus:outline-none" />
+                        <button type="button" id="btnAphCamDictateNote" onclick="window.AzAphAssist && window.AzAphAssist.dictateIntoCameraNote()" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Ditar nota</button>
                     </div>
                 </div>
             </div>
 
-            <!-- 1. REDE HOSPITALAR UNIFICADA (GPS CONTÍNUO • HOSPITAL INDICADO + OUTRAS OPÇÕES EM ORDEM CRESCENTE) -->
-            <div id="saudeSmartHospitalPanel" class="bg-pmmg-card border border-pmmg-khaki/50 rounded-2xl overflow-hidden shadow-2xl">
-                <button type="button" onclick="toggleSaudeSmartHospitalBox()" id="btnToggleSaudeSmartHospital" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-red-500 border border-red-500/50 shrink-0">
-                            <svg width="20" height="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5 text-red-500">
+            <!-- HOSPITAIS DE REFERÊNCIA -->
+            <div id="saudeSmartHospitalPanel" class="bg-[#141416] rounded-xl overflow-hidden font-sans">
+                <button type="button" onclick="toggleSaudeSmartHospitalBox()" id="btnToggleSaudeSmartHospital" class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] transition-all cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div class="p-2 rounded-lg bg-[#0D0D0D] text-red-500 shrink-0">
+                            <svg width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 text-red-500">
                                 <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                             </svg>
                         </div>
-                        <div>
-                            <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
-                                Hospitais de Referência • Trauma & Emergência (GPS)
-                            </h3>
-                            <span id="saudeUnifiedHeaderSub" class="text-[11px] text-gray-400 block mt-0.5">
-                                Lista única atualizada continuamente por geolocalização • Prioridade Máxima: Hospital João XXIII
-                            </span>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-white leading-snug">Hospitais de Referência</h3>
+                            <span id="saudeUnifiedHeaderSub" class="text-xs text-gray-400 block">Trauma e emergência por GPS</span>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblSaudeSmartHospitalToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="iconSaudeSmartHospitalChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="lblSaudeSmartHospitalToggle" class="text-xs font-semibold text-[#C5A869]">Abrir</span>
+                        <i data-lucide="chevron-down" id="iconSaudeSmartHospitalChevron" class="w-4 h-4 text-[#C5A869] transition-transform duration-200"></i>
                     </div>
                 </button>
 
-                <div id="saudeSmartHospitalExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-5">
-                    
-                    <!-- BLOCO 1: HOSPITAL INDICADO: -->
+                <div id="saudeSmartHospitalExpandableBody" class="hidden p-3.5 pt-3 border-t border-[#1E1E22] space-y-4">
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold uppercase tracking-widest text-pmmg-khaki flex items-center gap-1.5">
+                            <span class="text-xs font-bold text-[#C5A869] flex items-center gap-1.5">
                                 <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-red-500 shrink-0">
                                     <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/>
                                 </svg>
-                                HOSPITAL INDICADO:
+                                Hospital indicado
                             </span>
-                            <span id="saudeIndicatedRuleBadge" class="text-[10px] font-mono font-bold text-pmmg-khaki bg-[#0D0D0D] px-2.5 py-0.5 rounded border border-pmmg-gold/40">
-                                Referência Máxima • Critério João XXIII (até 3 km)
-                            </span>
+                            <span id="saudeIndicatedRuleBadge" class="text-[11px] font-semibold text-[#C5A869] bg-[#0D0D0D] px-2.5 py-0.5 rounded-full">Referência máxima • Trauma</span>
                         </div>
 
-                        <div id="saudeIndicatedHospitalCard" class="bg-[#0D0D0D] p-4 sm:p-5 rounded-2xl border-2 border-[#C5A869] shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div class="space-y-1.5 min-w-0 flex-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span id="saudeIndicatedTag" class="text-[10px] font-mono font-extrabold uppercase bg-pmmg-khakiBadge text-pmmg-khaki px-2.5 py-0.5 rounded border border-[#C5A869]/50">
-                                        REFERÊNCIA MÁXIMA • TRAUMA
-                                    </span>
-                                    <span id="saudeIndicatedDistBadge" class="text-xs font-mono font-extrabold text-white bg-[#161616] px-2.5 py-0.5 rounded border border-[#C5A869]/60">
-                                        ~-- km • ~-- min
-                                    </span>
+                        <div id="saudeIndicatedHospitalCard" class="bg-[#0D0D0D] p-3.5 rounded-xl flex flex-col gap-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0 flex-1 space-y-1">
+                                    <span id="saudeIndicatedTag" class="text-[11px] font-semibold text-[#C5A869] block">Referência estadual em trauma</span>
+                                    <h4 id="saudeIndicatedName" class="text-base font-bold text-white leading-snug">Hospital João XXIII</h4>
+                                    <p id="saudeIndicatedAddr" class="text-xs text-gray-300 leading-snug">Av. Prof. Alfredo Balena, 400 - Santa Efigênia, Belo Horizonte/MG</p>
+                                    <p id="saudeIndicatedReasonText" class="text-xs text-[#C5A869]">Referência mais próxima para politrauma.</p>
                                 </div>
-                                <h4 id="saudeIndicatedName" class="text-2xl sm:text-3xl font-military text-white uppercase tracking-wide leading-none pt-0.5">
-                                    Hospital João XXIII
-                                </h4>
-                                <p id="saudeIndicatedAddr" class="text-xs sm:text-sm text-gray-300 font-medium">
-                                    Av. Prof. Alfredo Balena, 400 - Santa Efigênia, Belo Horizonte/MG (Lat: -19.9242, Lng: -43.9317)
-                                </p>
-                                <p id="saudeIndicatedReasonText" class="text-[11px] text-pmmg-khaki font-semibold">
-                                    Referência máxima estadual em politrauma e emergência grave.
-                                </p>
+                                <span id="saudeIndicatedDistBadge" class="text-xs font-bold text-white bg-[#161618] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">~-- km • ~-- min</span>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-pmmg-border">
-                                <a id="saudeIndicatedPhoneBtn" href="tel:03132399200" class="min-h-[44px] px-3.5 py-2.5 bg-[#161616] hover:bg-pmmg-border text-gray-200 border border-pmmg-border rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all" title="Ligar para o Hospital Indicado">
-                                    <i data-lucide="phone" class="w-4 h-4 text-pmmg-khaki"></i>
+                            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1E1E22]">
+                                <a id="saudeIndicatedPhoneBtn" href="tel:03132399200" class="min-h-[40px] px-3 py-2 bg-[#1C1C1F] text-gray-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5" title="Ligar">
+                                    <i data-lucide="phone" class="w-3.5 h-3.5 text-[#C5A869]"></i>
                                     <span id="saudeIndicatedPhoneText">(31) 3239-9200</span>
                                 </a>
-                                <a id="saudeIndicatedRouteBtn" href="#" class="min-h-[44px] px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover active:scale-95 text-pmmg-khaki border-2 border-[#C5A869] font-extrabold rounded-xl text-xs sm:text-sm uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all">
-                                    <i data-lucide="navigation" class="w-4 h-4 text-pmmg-gold"></i>
-                                    <span>ROTA INTERNA</span>
+                                <a id="saudeIndicatedRouteBtn" href="#" class="min-h-[40px] px-3.5 py-2 bg-[#C5A869] text-[#0D0D0D] font-bold rounded-lg text-xs inline-flex items-center gap-1.5">
+                                    <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                                    <span>Rota no app</span>
                                 </a>
-                                <a id="saudeIndicatedExtRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-3 py-2.5 bg-[#0D0D0D] hover:bg-pmmg-border text-gray-300 border border-pmmg-border rounded-xl text-xs font-mono font-bold flex items-center gap-1.5 transition-all" title="Abrir rota externa">
-                                    <span>Maps Ext.</span>
+                                <a id="saudeIndicatedExtRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" rel="noopener noreferrer" class="min-h-[40px] px-3 py-2 bg-[#1C1C1F] text-[#C5A869] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">
+                                    <span>Abrir no Maps</span>
                                 </a>
                             </div>
                         </div>
                     </div>
 
-                    <!-- BLOCO 2: OUTRAS OPÇÕES: (ORDEM CRESCENTE DE DISTÂNCIA VIA GPS) -->
-                    <div class="space-y-2.5 pt-2 border-t border-pmmg-border">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold uppercase tracking-widest text-gray-200 flex items-center gap-1.5">
-                                <i data-lucide="list-ordered" class="w-4 h-4 text-pmmg-gold"></i>
-                                OUTRAS OPÇÕES:
-                            </span>
-                            <span class="text-[10px] font-mono text-gray-400">
-                                Ordenadas automaticamente por distância crescente (GPS)
-                            </span>
+                    <div class="space-y-2.5 pt-2 border-t border-[#1E1E22]">
+                        <div class="flex flex-col gap-0.5">
+                            <span class="text-xs font-bold text-gray-200">Outras opções</span>
+                            <span class="text-xs text-gray-400">Ordenadas por distância crescente via GPS</span>
                         </div>
 
-                        <div id="saudeOtherHospitalsList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <!-- Preenchido e ordenado dinamicamente em tempo real por updateSaudeSmartHospitalComparison() -->
-                        </div>
+                        <div id="saudeOtherHospitalsList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
 
-                        <!-- Nota técnica discreta sobre o HPM -->
-                        <div class="bg-[#0D0D0D] px-3.5 py-2.5 rounded-xl border border-pmmg-border flex items-center justify-between gap-2 text-[11px] text-gray-400">
-                            <span><strong class="text-pmmg-khaki">Nota Técnica:</strong> O HPM (Hospital da Polícia Militar - Av. do Contorno, 2787) é destinado ao atendimento da Família Militar e <strong class="text-gray-200">não é unidade de referência principal para trauma/emergência grave</strong>.</span>
+                        <div class="bg-[#0D0D0D] px-3 py-2.5 rounded-xl text-xs text-gray-400">
+                            <strong class="text-[#C5A869]">Nota:</strong> O HPM (Av. do Contorno, 2787) é voltado à Família Militar e não é referência principal para trauma grave.
                         </div>
                     </div>
 
-                    <!-- Elementos ocultos de compatibilidade para preservar referências legadas -->
                     <div class="hidden">
                         <span id="saudeRefHospName"></span><span id="saudeRefHospAddr"></span><span id="saudeRefHospMetrics"></span><a id="saudeRefHospRouteBtn" href="#"></a>
                         <span id="saudeClosestHospName"></span><span id="saudeRealClosestAddr"></span><span id="saudeClosestHospMeta"></span><a id="saudeClosestHospBtn" href="#"></a>
@@ -335,39 +301,38 @@
                 </div>
             </div>
 
-            <!-- 1. GUIA DE APH OFFLINE (CAIXA FECHADA POR PADRÃO E ESTRUTURA LIMPA PARA ARQUIVOS OFICIAIS) -->
-            <div id="saudeOfflineAphSection" class="bg-pmmg-card border border-pmmg-khaki/50 rounded-2xl overflow-hidden shadow-2xl">
-                <button type="button" onclick="toggleOfflineAphGuideBox()" id="btnToggleOfflineAphGuide" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-red-950 text-red-400 border border-red-500/40 shrink-0">
-                            <i data-lucide="shield-plus" class="w-5 h-5"></i>
+            <!-- GUIA DE APH OFFLINE -->
+            <div id="saudeOfflineAphSection" class="bg-[#141416] rounded-xl overflow-hidden font-sans">
+                <button type="button" onclick="toggleOfflineAphGuideBox()" id="btnToggleOfflineAphGuide" class="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#1A1A1E] transition-all cursor-pointer">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div class="p-2 rounded-lg bg-[#1A1010] text-red-400 shrink-0">
+                            <i data-lucide="shield-plus" class="w-4 h-4"></i>
                         </div>
-                        <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
-                            Guia de APH Offline
-                        </h3>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold text-white leading-snug">Guia de APH Offline</h3>
+                            <span class="text-xs text-gray-400 block">Protocolos rápidos</span>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblOfflineAphGuideToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="iconOfflineAphGuideChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span id="lblOfflineAphGuideToggle" class="text-xs font-semibold text-[#C5A869]">Abrir</span>
+                        <i data-lucide="chevron-down" id="iconOfflineAphGuideChevron" class="w-4 h-4 text-[#C5A869] transition-transform duration-200"></i>
                     </div>
                 </button>
 
-                <!-- Conteúdo interno fechado por padrão: Card Didático Protocolo MARCH no topo + Grade de Protocolos -->
-                <div id="offlineAphGuideExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-4">
-                    
-                    <!-- CAIXA RETRÁTIL PROTOCOLO M.A.R.C.H (FECHADA POR PADRÃO, TÍTULO NA HORIZONTAL E ALTO CONTRASTE) -->
-                    <div id="aphMarchProtocolDidacticCard" class="bg-[#161616] border border-[#C5A869]/60 rounded-2xl overflow-hidden shadow-xl">
-                        <button type="button" onclick="toggleAphMarchProtocolBox()" id="btnToggleAphMarchProtocol" class="w-full px-3.5 py-3.5 sm:p-5 flex items-center justify-between gap-2 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                <div id="offlineAphGuideExpandableBody" class="hidden p-3.5 pt-3 border-t border-[#1E1E22] space-y-3">
+                    <div id="aphMarchProtocolDidacticCard" class="bg-[#0D0D0D] rounded-xl overflow-hidden">
+                        <button type="button" onclick="toggleAphMarchProtocolBox()" id="btnToggleAphMarchProtocol" class="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#161618] transition-all cursor-pointer">
                             <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                                <div class="p-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/55 shrink-0">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
+                                <div class="p-1.5 rounded-lg bg-[#161618] text-[#C5A869] shrink-0">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/60 font-mono font-extrabold text-[11px] sm:text-xs tracking-[0.16em] uppercase whitespace-nowrap shrink-0">
-                                    M.A.R.C.H
-                                </span>
-                                <h4 class="text-base sm:text-xl font-military text-white uppercase tracking-wide leading-none whitespace-nowrap truncate">
-                                    Protocolo M.A.R.C.H
-                                </h4>
+                                <h4 class="text-sm font-bold text-white leading-snug">Protocolo M.A.R.C.H.</h4>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span id="lblAphMarchProtocolToggle" class="text-xs font-semibold text-[#C5A869] whitespace-nowrap">Abrir</span>
+                                <i data-lucide="chevron-down" id="icoAphMarchProtocolChevron" class="w-4 h-4 text-[#C5A869] transition-transform duration-200 shrink-0"></i>
+                            </div>
+                        </button>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0 pl-1">
                                 <span id="lblAphMarchProtocolToggle" class="text-[11px] font-bold text-[#C5A869] whitespace-nowrap">Abrir</span>

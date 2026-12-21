@@ -601,23 +601,23 @@
             if (tagEl) tagEl.textContent = ind.selo || 'HOSPITAL INDICADO';
             if (distEl) distEl.textContent = '~' + ind.roadKmStr + ' km • ~' + ind.mins + ' min';
             if (nameEl) nameEl.textContent = ind.nome;
-            if (addrEl) addrEl.textContent = ind.endereco;
+            if (addrEl) addrEl.textContent = String(ind.endereco || '').replace(/\s*\(Lat:[^)]+\)/gi, '').trim();
             if (phoneBtn && ind.telefone) {
                 phoneBtn.href = 'tel:0' + ind.telefone.replace(/\D/g, '');
             }
             if (phoneTxt) phoneTxt.textContent = ind.telefone || '(31) 3239-9200';
             if (routeBtn) routeBtn.href = ind.routeUrl;
             if (headerSub) {
-                headerSub.textContent = 'Indicado agora: ' + ind.nome + ' (~' + ind.roadKmStr + ' km • ~' + ind.mins + ' min)';
+                headerSub.textContent = ind.nome + ' (~' + ind.roadKmStr + ' km)';
             }
 
             if (reasonEl) {
                 if (ind.id === 'joao23' && evalRes.usedJoao23PriorityRule) {
-                    reasonEl.textContent = 'Indicado pela Regra de Referência Máxima: diferença de apenas ~' + evalRes.diffRoadKm + ' km (≤ 3 km) em relação ao ' + evalRes.closest.nome + '.';
+                    reasonEl.textContent = 'Referência mais próxima para politrauma (a ~' + evalRes.diffRoadKm + ' km do ' + evalRes.closest.nome + ').';
                 } else if (ind.id === 'joao23') {
-                    reasonEl.textContent = 'Referência máxima estadual em politrauma e hospital mais próximo da sua coordenada GPS atual.';
+                    reasonEl.textContent = 'Referência estadual em politrauma mais próxima no momento.';
                 } else {
-                    reasonEl.textContent = 'Unidade hospitalar de referência mais próxima da sua coordenada GPS atual (linear: ' + ind.linearKm.toFixed(1) + ' km).';
+                    reasonEl.textContent = 'Unidade de referência mais próxima por GPS (~' + ind.roadKmStr + ' km).';
                 }
             }
 
@@ -626,29 +626,22 @@
             if (othersContainer) {
                 othersContainer.innerHTML = others.map((h, idx) => {
                     const telClean = (h.telefone || '').replace(/\D/g, '');
-                    const isJoao = h.id === 'joao23';
+                    const cleanAddr = String(h.endereco || '').replace(/\s*\(Lat:[^)]+\)/gi, '').trim();
                     return `
-                        <div class="bg-[#0D0D0D] p-4 rounded-xl border ${isJoao ? 'border-[#C5A869]/70' : 'border-pmmg-border'} flex flex-col justify-between space-y-3 transition-all">
-                            <div class="space-y-1">
-                                <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    <span class="text-[10px] font-mono font-bold uppercase ${isJoao ? 'bg-pmmg-khakiBadge text-pmmg-khaki border border-[#C5A869]/40' : 'bg-[#161616] text-gray-300 border border-pmmg-border'} px-2 py-0.5 rounded">
-                                        ${idx + 1}º • ${h.selo || 'Referência Regional'}
-                                    </span>
-                                    <span class="text-xs font-mono font-extrabold text-pmmg-khaki bg-[#161616] px-2.5 py-0.5 rounded border border-[#C5A869]/40">
-                                        ~${h.roadKmStr} km • ~${h.mins} min
-                                    </span>
+                        <div class="bg-[#0D0D0D] p-3.5 rounded-xl flex flex-col justify-between gap-3 font-sans">
+                            <div class="flex items-start justify-between gap-2.5">
+                                <div class="min-w-0 flex-1 space-y-0.5">
+                                    <span class="text-[11px] font-semibold text-[#C5A869] block">${idx + 1}º • ${h.selo || 'Referência Regional'}</span>
+                                    <h4 class="text-sm font-bold text-white leading-snug">${h.nome}</h4>
+                                    <p class="text-xs text-gray-400 leading-snug">${cleanAddr}</p>
                                 </div>
-                                <h4 class="text-xl font-military text-white uppercase tracking-wide pt-0.5">${h.nome}</h4>
-                                <p class="text-xs text-gray-400 leading-snug">${h.endereco}</p>
+                                <span class="text-xs font-bold text-[#C5A869] bg-[#161618] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">~${h.roadKmStr} km • ~${h.mins} min</span>
                             </div>
-                            <div class="pt-2.5 border-t border-pmmg-border flex items-center justify-between gap-2 text-xs">
-                                <a href="tel:0${telClean}" class="text-pmmg-khaki font-mono font-bold hover:underline flex items-center gap-1">
-                                    <i data-lucide="phone" class="w-3.5 h-3.5"></i>
-                                    <span>${h.telefone || '--'}</span>
-                                </a>
-                                <a href="${h.routeUrl}" target="_blank" class="px-3.5 py-1.5 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869]/60 rounded-lg font-extrabold uppercase flex items-center gap-1.5 transition-all">
-                                    <i data-lucide="navigation" class="w-3.5 h-3.5 text-pmmg-gold"></i>
-                                    <span>Rota</span>
+                            <div class="pt-2 border-t border-[#1E1E22] flex items-center justify-between gap-2 text-xs">
+                                ${telClean ? `<a href="tel:0${telClean}" class="px-3 py-1.5 rounded-lg bg-[#1C1C1F] text-gray-200 font-semibold inline-flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5 text-[#C5A869]"></i><span>${h.telefone}</span></a>` : '<span></span>'}
+                                <a href="${h.routeUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-[#1C1C1F] text-[#C5A869] rounded-lg font-semibold inline-flex items-center gap-1.5">
+                                    <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                                    <span>Abrir no Maps</span>
                                 </a>
                             </div>
                         </div>

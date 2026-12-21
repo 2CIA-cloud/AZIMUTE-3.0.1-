@@ -1,112 +1,110 @@
-<!-- Topo Compacto da Aba Unidades: Título padronizado + Botão compacto apenas com ícone da Lupa -->
-            <div class="space-y-2">
+            <div class="space-y-2.5 font-sans">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Unidades Policiais &amp; Estádios</span>
+                    <span class="text-sm font-bold text-[#C5A869]">Unidades e Estádios</span>
                 </div>
 
                 <div id="azTerritorioUnifiedHub" class="grid grid-cols-1 gap-2">
-                    <button type="button" id="azTerritorioFocusCommsBtn" onclick="var i=document.getElementById('unidadesSearchInput');if(i){i.focus();i.value='hospital';syncUnitsSearchWithGlobal('hospital','unidadesSearchResultsDropdown');}" class="min-h-[48px] bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/50 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <button type="button" id="azTerritorioFocusCommsBtn" onclick="var i=document.getElementById('unidadesSearchInput');if(i){i.focus();i.value='hospital';syncUnitsSearchWithGlobal('hospital','unidadesSearchResultsDropdown');}" class="min-h-[48px] bg-[#141416] hover:bg-[#1A1A1E] rounded-xl px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer">
                         <div class="min-w-0">
-                            <span class="text-[10px] font-extrabold uppercase text-[#C5A869] block">HOSPITAIS &amp; COMÉRCIO</span>
-                            <strong class="text-sm font-extrabold text-white block truncate">Buscar Pontos</strong>
+                            <span class="text-xs font-semibold text-[#C5A869] block">Hospitais e Comércio</span>
+                            <strong class="text-sm font-bold text-white block">Buscar pontos</strong>
                         </div>
-                        <span class="text-[10px] font-bold text-[#C5A869] shrink-0">BUSCAR</span>
+                        <span class="text-xs font-semibold text-[#C5A869] shrink-0">Buscar</span>
                     </button>
                 </div>
 
-                <!-- Campo de Pesquisa Expansível (nos mesmos moldes da busca da Tela Início) -->
                 <div id="unidadesSearchBoxWrapper" class="relative">
-                    <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-pmmg-khaki pointer-events-none"></i>
+                    <i data-lucide="search" class="absolute left-3.5 top-3.5 w-4 h-4 text-[#C5A869] pointer-events-none"></i>
                     <input
                         type="text"
                         id="unidadesSearchInput"
                         autocomplete="off"
-                        placeholder="Buscar rua, bairro, cia ou BPM..."
-                        class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#161616] text-xs text-white placeholder-gray-200 opacity-100 rounded-xl border border-[#C5A869] text-ellipsis overflow-hidden focus:outline-none focus:border-pmmg-gold transition-all"
+                        placeholder="Buscar rua, bairro, cia ou BPM"
+                        class="w-full min-h-[44px] pl-10 pr-12 py-2.5 bg-[#141416] text-sm text-white placeholder-gray-400 rounded-xl border border-[#2A2A2E] focus:outline-none focus:border-[#C5A869] transition-all"
                         oninput="debouncedSyncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
                         onfocus="syncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
                     >
-                    <button type="button" onclick="clearUnitsLocalSearch('unidadesSearchInput', 'unidadesSearchResultsDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-pmmg-khaki flex items-center justify-center" title="Limpar">
+                    <button type="button" onclick="clearUnitsLocalSearch('unidadesSearchInput', 'unidadesSearchResultsDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-[#C5A869] flex items-center justify-center" title="Limpar">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
-                    <div id="unidadesSearchResultsDropdown" class="hidden mt-1.5 bg-[#161616] text-white border border-[#C5A869] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-pmmg-border z-50"></div>
+                    <div id="unidadesSearchResultsDropdown" class="hidden mt-1.5 bg-[#161618] text-white border border-[#2A2A2E] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto divide-y divide-[#1E1E22] z-50"></div>
                 </div>
             </div>
 
-            <!-- CAIXA ÚNICA: RMBH (BATALHÕES) INICIANDO FECHADA POR PADRÃO -->
-            <div class="bg-[#161616] border border-[#C5A869] rounded-2xl p-3.5 space-y-3">
-                <button type="button" onclick="(function(){ var b=document.getElementById('rmbhUnitsBody'), c=document.getElementById('rmbhChevron'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)'; })()" class="w-full min-h-[44px] py-2 flex items-center justify-between text-left cursor-pointer">
-                    <div class="flex items-center gap-2">
-                        <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase tracking-wider leading-none">RMBH — BATALHÕES</h3>
-                        <span class="text-[11px] font-mono font-bold text-pmmg-gold bg-pmmg-dark px-2 py-0.5 rounded border border-pmmg-gold/40">1ª • 2ª • 3ª RPM</span>
+            <!-- RMBH — BATALHÕES -->
+            <div class="bg-[#141416] rounded-xl p-3.5 space-y-3 font-sans">
+                <button type="button" onclick="(function(){ var b=document.getElementById('rmbhUnitsBody'), c=document.getElementById('rmbhChevron'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)'; })()" class="w-full min-h-[44px] py-1 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-bold text-[#C5A869] leading-snug">RMBH — Batalhões</h3>
+                        <span class="text-xs text-gray-400 block whitespace-nowrap">1ª, 2ª e 3ª RPM</span>
                     </div>
-                    <i data-lucide="chevron-down" id="rmbhChevron" class="w-4 h-4 text-pmmg-gold transition-transform" style="transform:rotate(0deg);"></i>
+                    <i data-lucide="chevron-down" id="rmbhChevron" class="w-4 h-4 text-[#C5A869] transition-transform shrink-0" style="transform:rotate(0deg);"></i>
                 </button>
-                <div id="rmbhUnitsBody" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-pmmg-border">
+                <div id="rmbhUnitsBody" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-[#1E1E22]">
                     <!-- 1. 1ª RPM (Capital) -->
-                    <div onclick="showView('rpm1')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
+                    <div onclick="showView('rpm1')" class="bg-[#0D0D0D] p-3.5 rounded-xl cursor-pointer group flex flex-col justify-between gap-2.5">
                         <div class="space-y-1">
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/30 uppercase">1ª RPM • Capital</span>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki transition-colors"></i>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-xs font-semibold text-[#C5A869]">1ª RPM • Capital</span>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-[#C5A869] transition-colors shrink-0"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase font-bold tracking-wide leading-none pt-0.5">1ª RPM • Belo Horizonte</h3>
+                            <h3 class="text-sm font-bold text-white leading-snug">1ª RPM • Belo Horizonte</h3>
                             <p class="text-xs text-gray-400">1º, 5º, 13º, 16º, 22º, 34º, 41º, 49º BPM e BPTran</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
-                            <span class="min-w-0 truncate">9 Unidades</span>
+                        <div class="pt-2 border-t border-[#1E1E22] flex justify-between items-center gap-2 text-xs font-semibold text-[#C5A869]">
+                            <span>9 Unidades</span>
                             <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
 
                     <!-- 2. 2ª RPM (RMBH) -->
-                    <div onclick="showView('rpm2')" class="bg-pmmg-card p-4 rounded-xl border border-pmmg-gold/60 tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
+                    <div onclick="showView('rpm2')" class="bg-[#0D0D0D] p-3.5 rounded-xl cursor-pointer group flex flex-col justify-between gap-2.5">
                         <div class="space-y-1">
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2 py-0.5 rounded border border-pmmg-gold/30 uppercase">2ª RPM • RMBH</span>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-gold transition-colors"></i>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-xs font-semibold text-[#C5A869]">2ª RPM • RMBH</span>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-[#C5A869] transition-colors shrink-0"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-military text-pmmg-gold uppercase font-bold tracking-wide leading-none pt-0.5">2ª RPM • Região Metropolitana</h3>
-                            <p class="text-xs text-gray-400">18º BPM (Completo), 33º, 39º, 40º, 48º, 66º BPM, 6ª e 7ª Cia Ind</p>
+                            <h3 class="text-sm font-bold text-white leading-snug">2ª RPM • Região Metropolitana</h3>
+                            <p class="text-xs text-gray-400">18º BPM, 33º, 39º, 40º, 48º, 66º BPM, 6ª e 7ª Cia Ind</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-gold">
-                            <span class="min-w-0 truncate">8 Unidades • 18º BPM</span>
+                        <div class="pt-2 border-t border-[#1E1E22] flex justify-between items-center gap-2 text-xs font-semibold text-[#C5A869]">
+                            <span>8 Unidades • 18º BPM</span>
                             <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
 
                     <!-- 3. 3ª RPM -->
-                    <div onclick="showView('rpm3')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5 opacity-95 hover:opacity-100">
+                    <div onclick="showView('rpm3')" class="bg-[#0D0D0D] p-3.5 rounded-xl cursor-pointer group flex flex-col justify-between gap-2.5">
                         <div class="space-y-1">
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] bg-pmmg-dark text-white font-bold px-2 py-0.5 rounded border border-white/30 uppercase">3ª RPM • RMBH / Expansão</span>
-                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki transition-colors"></i>
+                            <div class="flex justify-between items-center gap-2">
+                                <span class="text-xs font-semibold text-gray-300">3ª RPM • Vetor Norte e Leste</span>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-[#C5A869] transition-colors shrink-0"></i>
                             </div>
-                            <h3 class="text-lg sm:text-xl font-military text-white uppercase font-bold tracking-wide leading-none pt-0.5">3ª RPM • Vetor Norte / Leste</h3>
+                            <h3 class="text-sm font-bold text-white leading-snug">3ª RPM • Região Metropolitana</h3>
                             <p class="text-xs text-gray-400">Santa Luzia, Vespasiano, Lagoa Santa, Sabará e entorno</p>
                         </div>
-                        <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
-                            <span class="min-w-0 truncate">Área pronta para dados</span>
+                        <div class="pt-2 border-t border-[#1E1E22] flex justify-between items-center gap-2 text-xs font-semibold text-[#C5A869]">
+                            <span>Nenhuma unidade cadastrada ainda</span>
                             <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- ABAIXO DA RMBH: ESPECIALIZADAS + ESTADIOS E ARENAS -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- ABAIXO DA RMBH: ESPECIALIZADAS + ESTÁDIOS E ARENAS -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-sans">
                 <!-- ESPECIALIZADAS -->
-                <div onclick="showView('especializadas')" class="bg-pmmg-card p-4 rounded-xl tactical-border tactical-card cursor-pointer group flex flex-col justify-between space-y-2.5">
+                <div onclick="showView('especializadas')" class="bg-[#141416] p-3.5 rounded-xl cursor-pointer group flex flex-col justify-between gap-2.5">
                     <div class="space-y-1">
-                        <div class="flex justify-between items-center">
-                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2 py-0.5 rounded border border-pmmg-khaki/30 uppercase">CPE / CME / Recobrimento</span>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-pmmg-khaki transition-colors"></i>
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-xs font-semibold text-[#C5A869]">CPE / CME / Recobrimento</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-[#C5A869] transition-colors shrink-0"></i>
                         </div>
-                        <h3 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase font-bold tracking-wide leading-none pt-0.5">Especializadas</h3>
+                        <h3 class="text-base font-bold text-white leading-snug">Especializadas</h3>
                         <p class="text-xs text-gray-400">GER, ROTAM, BOPE, Choque, ROCCA, BEPE, BPGd, MAmb, BPMRv e RCAT</p>
                     </div>
-                    <div class="pt-2.5 border-t border-pmmg-border flex justify-between items-center gap-2 text-xs font-bold text-pmmg-khaki">
-                        <span class="min-w-0 truncate">10 Unidades</span>
+                    <div class="pt-2 border-t border-[#1E1E22] flex justify-between items-center gap-2 text-xs font-semibold text-[#C5A869]">
+                        <span>10 Unidades</span>
                         <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">Acessar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
                     </div>
                 </div>

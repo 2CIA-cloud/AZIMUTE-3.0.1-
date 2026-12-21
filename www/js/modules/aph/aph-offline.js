@@ -860,7 +860,7 @@ window.azStopAllAphMetronomes = function() {
             } else if (sec > 0) {
                 appliedEl.textContent = `Pausado (${tourniquetState.region || 'MSD'})`;
             } else {
-                appliedEl.textContent = 'Parado • Horario --:--';
+                appliedEl.textContent = 'Parado • Horário --:--';
             }
         }
         if (btnEl) {
