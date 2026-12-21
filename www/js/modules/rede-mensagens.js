@@ -273,6 +273,37 @@
     return myProfile.azCode || myProfile.uid || "";
   }
 
+  function generateGroupToken6() {
+    const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    let out = "";
+    const cryptoObj = global.crypto || null;
+    if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+      const bytes = new Uint8Array(6);
+      cryptoObj.getRandomValues(bytes);
+      for (let i = 0; i < 6; i++) out += alphabet[bytes[i] & 31];
+      return out;
+    }
+    for (let i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * 32)];
+    return out;
+  }
+
+  function ensureGroupInviteState(conv, forceRenew) {
+    if (!conv || typeof conv !== "object") return null;
+    const tac = getTac();
+    const rawRoom = (tac && tac.roomCode) || conv.roomCode || conv.id || "GRUPO";
+    const roomId = String(rawRoom).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || "GRUPO";
+    if (forceRenew || !conv.inviteToken || !/^[A-Z0-9]{6}$/.test(String(conv.inviteToken))) {
+      conv.inviteToken = generateGroupToken6();
+      conv.inviteExp = Date.now() + (7 * 86400000);
+      persistState();
+    } else if (!conv.inviteExp || Number(conv.inviteExp) <= Date.now()) {
+      conv.inviteExp = Date.now() + (7 * 86400000);
+      persistState();
+    }
+    const uri = "azimute://g/" + roomId + "?k=" + encodeURIComponent(conv.inviteToken) + "&exp=" + String(conv.inviteExp);
+    return { roomId: roomId, token: conv.inviteToken, exp: conv.inviteExp, uri: uri };
+  }
+
   function copyUserCodeToClipboard(code) {
     const val = String(code || getMyUserCode() || "").trim();
     if (!val) return;
@@ -1783,8 +1814,46 @@
     const tipoBadgeLabel = activeTipo === "individual" ? "PRIVADO" : (activeTipo === "comunicado" ? "COMUNICADO" : "GRUPO");
     const convParts = getParticipantesByConversa(activeConv.id);
     const convAnexos = getAnexosByConversa(activeConv.id);
+    const isGroupConv = activeTipo === "grupo";
+    const grpInv = isGroupConv ? ensureGroupInviteState(activeConv, false) : null;
+    const friendsListForGroup = isGroupConv && Array.isArray(state.friends) ? state.friends : [];
+    const addFriendsPickerHtml = (isGroupConv && ui.groupAddFriendOpen)
+      ? ('<div class="az-grupo-friends-list">' +
+          (friendsListForGroup.length
+            ? friendsListForGroup.map(function (fr) {
+                const fUid = fr.uid || ("num_" + fr.userNumber);
+                return '<label class="az-grupo-friend-row">' +
+                  '<input type="checkbox" data-rm-group-friend-uid="' + escHtml(fUid) + '" data-rm-group-friend-name="' + escHtml(fr.qra || fUid) + '" data-rm-group-friend-num="' + escHtml(fr.userNumber || "") + '" />' +
+                  '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || ("USER " + fr.userNumber)) + '</span>' +
+                  '<span style="font:700 9.5px monospace;color:#9CA3AF;">' + escHtml(fr.uid || ("#" + fr.userNumber)) + '</span>' +
+                '</label>';
+              }).join("")
+            : '<div style="font:600 10.5px system-ui,sans-serif;color:#8E8E93;text-align:center;padding:6px;">Nenhum amigo salvo na Rede.</div>') +
+          (friendsListForGroup.length
+            ? '<button type="button" id="azRedeGroupAddSelectedBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 10px;margin-top:2px;">Adicionar selecionados</button>'
+            : '') +
+        '</div>')
+      : '';
+    const groupInviteSectionHtml = (isGroupConv && grpInv)
+      ? ('<div class="az-grupo-convite-box">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+            '<span style="font:900 9.5px monospace;color:#C5A869;">MEMBROS E CONVITE</span>' +
+            '<button type="button" id="azRedeGroupAddFriendToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9.5px;background:#161618;">Adicionar amigo ao grupo</button>' +
+          '</div>' +
+          addFriendsPickerHtml +
+          '<div class="az-grupo-qr-center">' +
+            '<div class="az-meu-codigo-qr-wrap">' + buildLocalQrSvg(grpInv.uri, 132) + '</div>' +
+            '<div style="font:800 10px monospace;color:#C5A869;letter-spacing:.5px;">' + escHtml(grpInv.roomId) + ' • k=' + escHtml(grpInv.token) + '</div>' +
+          '</div>' +
+          '<div class="az-meu-codigo-actions">' +
+            '<button type="button" id="azRedeGroupCopyLinkBtn" class="az-meu-codigo-btn az-meu-codigo-btn--primary">Copiar link</button>' +
+            '<button type="button" id="azRedeGroupShareLinkBtn" class="az-meu-codigo-btn az-meu-codigo-btn--secondary">Compartilhar</button>' +
+          '</div>' +
+          '<button type="button" id="azRedeGroupRenewTokenBtn" class="az-grupo-renew-btn">Renovar c\u00F3digo</button>' +
+        '</div>')
+      : '';
     const convInfoDrawerHtml = ui.convInfoOpen
-      ? ('<div style="background:#0D0D0D;border:1px solid #2A2A2A;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">' +
+      ? ('<div style="background:#0D0D0D;border:1px solid #2A2A2A;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto;">' +
           '<div style="font:900 9.5px monospace;color:#C5A869;">PARTICIPANTES (' + convParts.length + ')</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
             (convParts.length ? convParts.map(function (p) {
@@ -1796,6 +1865,7 @@
             if (a.formato === "image/jpeg") return '<img src="' + escHtml(a.arquivo) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #C5A869;flex-shrink:0;" />';
             return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 9px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
           }).join("") + '</div>') : '<span style="font-size:10px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
+          groupInviteSectionHtml +
         '</div>')
       : '';
     const roomHeaderHtml =
@@ -2080,7 +2150,10 @@
       '<div style="flex-shrink:0;background:#121214;border-bottom:1px solid #1E1E22;padding:6px 10px;display:flex;flex-direction:column;gap:6px;">' +
         '<div id="azRedeUserCodeBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;background:#161618;border:1px solid rgba(197,168,105,0.28);">' +
           '<span style="font:700 10.5px monospace;color:#C5A869;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ID: ' + escHtml(myCode || getOrCreateUserNumber()) + '</span>' +
-          '<button type="button" id="azRedeCopyHeaderCodeBtn" style="' + btnCss + 'padding:3px 9px;font-size:9.5px;background:#C5A869;color:#0D0D0D;flex-shrink:0;">Copiar</button>' +
+          '<div style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">' +
+            '<button type="button" id="azRedeHeaderQrBtn" style="' + btnCss + 'padding:3px 9px;font-size:9.5px;background:#0D0D0D;color:#C5A869;flex-shrink:0;">QR / +</button>' +
+            '<button type="button" id="azRedeCopyHeaderCodeBtn" style="' + btnCss + 'padding:3px 9px;font-size:9.5px;background:#C5A869;color:#0D0D0D;flex-shrink:0;">Copiar</button>' +
+          '</div>' +
         '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
           '<button type="button" id="azRedeToggleLobbyBtn" style="background:none;border:none;padding:2px 0;color:#C5A869;font:900 10.5px monospace;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">' +
@@ -2178,6 +2251,9 @@
     const pelVal = myProfile.pel || (typeof localStorage !== "undefined" ? (localStorage.getItem("az_prof_pel") || "") : "");
     const beepOn = typeof localStorage !== "undefined" && localStorage.getItem("az_radio_beep") === "true";
     const hasPhoto = Boolean(myProfile.emblemaDataUrl && /^data:image\/|^https?:\/\//i.test(myProfile.emblemaDataUrl));
+    const myCode = getMyUserCode() || myProfile.uid || "";
+    const myCodeUri = "azimute://u/" + myCode;
+    const myCodeQrSvg = buildLocalQrSvg(myCodeUri, 148);
 
     return '<div id="azRedeAjustesScrollWrap" style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:12px;box-sizing:border-box;max-width:100%;overflow-x:hidden;position:relative;">' +
@@ -2199,6 +2275,16 @@
           '<select id="azRedeProfRole" style="' + fieldCss + '">' + rolesOpts + '</select>' +
           '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="PEL (ex: 1o PEL)" style="' + fieldCss + '" />' +
           '<button type="button" id="azRedeProfSaveBtn" style="' + btnCss + 'flex:1 1 calc(50% - 3px);background:#C5A869;color:#0D0D0D;">SALVAR PERFIL</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="az-meu-codigo-card">' +
+        '<div style="font:900 10.5px monospace;color:#9CA3AF;letter-spacing:.6px;text-transform:uppercase;">MEU C\u00D3DIGO</div>' +
+        '<div class="az-meu-codigo-qr-wrap">' + myCodeQrSvg + '</div>' +
+        '<div class="az-meu-codigo-val">' + escHtml(myCode) + '</div>' +
+        '<div class="az-meu-codigo-actions">' +
+          '<button type="button" id="azRedeMeuCodigoCopyBtn" class="az-meu-codigo-btn az-meu-codigo-btn--primary">Copiar</button>' +
+          '<button type="button" id="azRedeMeuCodigoShareBtn" class="az-meu-codigo-btn az-meu-codigo-btn--secondary">Compartilhar</button>' +
         '</div>' +
       '</div>' +
 
@@ -2543,6 +2629,163 @@
     const copyHeaderCodeBtn = byId("azRedeCopyHeaderCodeBtn");
     if (copyHeaderCodeBtn) {
       copyHeaderCodeBtn.onclick = function () { copyUserCodeToClipboard(getMyUserCode()); };
+    }
+    const grpAddFriendToggle = byId("azRedeGroupAddFriendToggleBtn");
+    if (grpAddFriendToggle) {
+      grpAddFriendToggle.onclick = function () {
+        ui.groupAddFriendOpen = !ui.groupAddFriendOpen;
+        renderView();
+      };
+    }
+    const grpAddSelBtn = byId("azRedeGroupAddSelectedBtn");
+    if (grpAddSelBtn) {
+      grpAddSelBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        if (!conv) return;
+        const checks = host.querySelectorAll("[data-rm-group-friend-uid]:checked");
+        let addedCount = 0;
+        checks.forEach(function (chk) {
+          const fUid = chk.getAttribute("data-rm-group-friend-uid") || "";
+          const fName = chk.getAttribute("data-rm-group-friend-name") || fUid;
+          const fNum = chk.getAttribute("data-rm-group-friend-num") || "";
+          if (!fUid) return;
+          ensureParticipante(conv.id, fUid, "MEMBRO");
+          if (global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
+            const invInfo = ensureGroupInviteState(conv, false);
+            global.AzTransport.publishInviteSignal({
+              type: "FRIEND_REQUEST",
+              fromId: getOrCreateUserNumber(),
+              fromUid: getMyUserCode(),
+              fromName: myProfile.indicativo,
+              toId: fNum,
+              toUid: fUid,
+              groupInvite: invInfo ? invInfo.uri : "",
+              timestamp: Date.now()
+            });
+          }
+          addedCount++;
+        });
+        ui.groupAddFriendOpen = false;
+        persistState();
+        const Az = getAz();
+        if (Az && typeof Az.showToast === "function") {
+          Az.showToast(addedCount > 0 ? (addedCount + " amigo(s) adicionado(s) ao grupo.") : "Selecione ao menos um amigo.", 2000);
+        }
+        renderView();
+      };
+    }
+    const grpCopyLinkBtn = byId("azRedeGroupCopyLinkBtn");
+    if (grpCopyLinkBtn) {
+      grpCopyLinkBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const inv = ensureGroupInviteState(conv, false);
+        if (inv) copyUserCodeToClipboard(inv.uri);
+      };
+    }
+    const grpShareLinkBtn = byId("azRedeGroupShareLinkBtn");
+    if (grpShareLinkBtn) {
+      grpShareLinkBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const inv = ensureGroupInviteState(conv, false);
+        if (!inv) return;
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          navigator.share({
+            title: "AZIMUTE \u2014 Convite de Grupo",
+            text: "Entre no grupo " + (conv.title || inv.roomId) + " no AZIMUTE",
+            url: inv.uri
+          }).catch(function () {
+            copyUserCodeToClipboard(inv.uri);
+          });
+        } else {
+          copyUserCodeToClipboard(inv.uri);
+        }
+      };
+    }
+    const grpRenewBtn = byId("azRedeGroupRenewTokenBtn");
+    if (grpRenewBtn) {
+      grpRenewBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        if (!conv) return;
+        ensureGroupInviteState(conv, true);
+        const Az = getAz();
+        if (Az && typeof Az.showToast === "function") Az.showToast("C\u00F3digo do grupo renovado. Link anterior invalidado.", 2200);
+        renderView();
+      };
+    }
+    const headerQrBtn = byId("azRedeHeaderQrBtn");
+    if (headerQrBtn) {
+      headerQrBtn.onclick = function () {
+        if (!global.AzQrModal || typeof global.AzQrModal.open !== "function") return;
+        global.AzQrModal.open({
+          onAddUser: function (parsed) {
+            if (!parsed || !parsed.code) return;
+            const conv = ensureDirectConversation(parsed.code, parsed.code, "", "");
+            if (conv) {
+              ui.activeConvId = conv.id;
+              ui.convScreen = "chat";
+              ui.convInfoOpen = false;
+              ui.chatHistoryLimit = 50;
+              loadConversationFromStore(conv.id, 50, false);
+              persistState();
+              renderView();
+            }
+            const Az = getAz();
+            if (Az && typeof Az.showToast === "function") Az.showToast("Convite enviado para " + parsed.code, 2200);
+          },
+          onJoinGroup: function (parsed) {
+            if (!parsed || !parsed.roomId) return;
+            const Az = getAz();
+            if (parsed.exp && Number(parsed.exp) > 0 && Date.now() > Number(parsed.exp)) {
+              if (Az && typeof Az.showToast === "function") Az.showToast("Convite expirado para o grupo " + parsed.roomId, 2600);
+              return;
+            }
+            const existingConv = Object.values(state.conversations || {}).find(function (c) {
+              if (!c || c.kind === "direct") return false;
+              const rc = String(c.roomCode || c.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+              return rc === parsed.roomId;
+            });
+            if (existingConv && existingConv.inviteToken && parsed.token && String(existingConv.inviteToken) !== String(parsed.token)) {
+              if (Az && typeof Az.showToast === "function") Az.showToast("C\u00F3digo de grupo inv\u00E1lido ou renovado.", 2600);
+              return;
+            }
+            if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+              global.AzTransport.joinRoomChannel(parsed.roomId);
+            }
+            let targetConv = existingConv;
+            if (!targetConv) {
+              const cid = "grp_" + parsed.roomId;
+              targetConv = state.conversations[cid] || {
+                id: cid,
+                kind: "garrison",
+                tipo: "grupo",
+                title: parsed.roomId,
+                roomCode: parsed.roomId,
+                inviteToken: parsed.token || "",
+                inviteExp: parsed.exp || 0,
+                unread: 0,
+                pinnedMsgIds: [],
+                messages: []
+              };
+              state.conversations[cid] = targetConv;
+            } else if (parsed.token) {
+              targetConv.inviteToken = parsed.token;
+              if (parsed.exp) targetConv.inviteExp = parsed.exp;
+            }
+            ui.activeConvId = targetConv.id;
+            ui.convScreen = "chat";
+            ui.convInfoOpen = false;
+            ui.chatHistoryLimit = 50;
+            persistState();
+            loadConversationFromStore(targetConv.id, 50, false);
+            if (Az && typeof Az.showToast === "function") Az.showToast("Entrando no grupo " + parsed.roomId, 2200);
+            renderView();
+          },
+          onNewGroup: function () {
+            const nb = byId("azRedeNewGroupBtn");
+            if (nb) nb.click();
+          }
+        });
+      };
     }
     const copyProfCodeBtn = byId("azRedeCopyProfileCodeBtn");
     if (copyProfCodeBtn) {
@@ -3045,6 +3288,28 @@
         saveUnifiedOperatorProfile({ indicativo: formattedInd, funcao: roleVal });
         const Az = getAz(); if (Az && typeof Az.showToast === "function") Az.showToast("Perfil salvo: " + formattedInd);
         renderView();
+      };
+    }
+    const meuCodigoCopyBtn = byId("azRedeMeuCodigoCopyBtn");
+    if (meuCodigoCopyBtn) {
+      meuCodigoCopyBtn.onclick = function () { copyUserCodeToClipboard(getMyUserCode()); };
+    }
+    const meuCodigoShareBtn = byId("azRedeMeuCodigoShareBtn");
+    if (meuCodigoShareBtn) {
+      meuCodigoShareBtn.onclick = function () {
+        const code = getMyUserCode();
+        const shareUrl = "azimute://u/" + code;
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          navigator.share({
+            title: "AZIMUTE \u2014 Meu C\u00F3digo",
+            text: "Conecte-se comigo no AZIMUTE usando o c\u00F3digo " + code,
+            url: shareUrl
+          }).catch(function () {
+            copyUserCodeToClipboard(code);
+          });
+        } else {
+          copyUserCodeToClipboard(code);
+        }
       };
     }
     const clearNomadBtn = byId("azRedeClearNomadVoiceBtn");

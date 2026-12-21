@@ -2791,3 +2791,110 @@ main#mainContainer > section#view-rede.azimute-active-view {
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
+.az-meu-codigo-card {
+  background: #161618;
+  border: 1px solid rgba(197, 168, 105, 0.35);
+  border-radius: 12px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.az-meu-codigo-qr-wrap {
+  background: #FFFFFF;
+  padding: 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.az-meu-codigo-qr-wrap svg {
+  display: block;
+}
+.az-meu-codigo-val {
+  font: 900 18px/1.2 monospace;
+  color: #C5A869;
+  letter-spacing: 1.6px;
+  text-align: center;
+  word-break: break-all;
+}
+.az-meu-codigo-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+.az-meu-codigo-btn {
+  flex: 1 1 0;
+  max-width: 140px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font: 800 11px system-ui, sans-serif;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  border: 1px solid #C5A869;
+}
+.az-meu-codigo-btn--primary {
+  background: #C5A869;
+  color: #0D0D0D;
+}
+.az-meu-codigo-btn--secondary {
+  background: #0D0D0D;
+  color: #C5A869;
+}
+.az-grupo-convite-box {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #222226;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.az-grupo-friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 130px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 8px;
+  background: #121214;
+  border: 1px solid #242428;
+}
+.az-grupo-friend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #161618;
+  color: #F5F5F5;
+  font: 700 11px system-ui, sans-serif;
+  cursor: pointer;
+}
+.az-grupo-friend-row input[type="checkbox"] {
+  accent-color: #C5A869;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.az-grupo-qr-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.az-grupo-renew-btn {
+  align-self: center;
+  background: transparent;
+  border: none;
+  color: #8E8E93;
+  font: 700 10px monospace;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 6px;
+}

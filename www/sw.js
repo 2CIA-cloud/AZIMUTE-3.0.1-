@@ -82,6 +82,7 @@ const ASSETS = [
   './js/modules/radio-converter.js',
   './js/modules/perf-ui.js',
   './js/modules/group-comms.js',
+  './js/modules/az-qr-modal.js',
   './js/modules/rede-mensagens.js',
   './js/modules/shake-action.js',
   './js/modules/ui/tactical-landscape-kb.js',
