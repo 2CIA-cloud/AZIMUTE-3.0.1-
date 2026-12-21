@@ -2898,3 +2898,145 @@ main#mainContainer > section#view-rede.azimute-active-view {
   cursor: pointer;
   padding: 2px 6px;
 }
+
+/* Refatoracao visual nativa da aba Rede */
+#view-rede,
+#view-rede * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#view-rede *::-webkit-scrollbar {
+  display: none;
+}
+.az-btn-primary {
+  background: #C5A869;
+  color: #0D0D0D;
+  border: 1px solid #C5A869;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font: 600 13px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.az-btn-secondary {
+  background: #1C1C1F;
+  color: #F5F5F5;
+  border: 1px solid #2A2A2E;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font: 600 13px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.az-btn-secondary--gold {
+  color: #C5A869;
+  border-color: rgba(197, 168, 105, 0.35);
+}
+.az-rede-conv-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: #0D0D0D;
+  padding-bottom: 76px;
+}
+.az-rede-conv-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #1E1E22;
+  text-align: left;
+  cursor: pointer;
+  color: #F5F5F5;
+  box-sizing: border-box;
+}
+.az-rede-conv-row:active {
+  background: #141416;
+}
+.az-rede-fab {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 25;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: #C5A869;
+  color: #0D0D0D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+.az-rede-settings-list {
+  display: flex;
+  flex-direction: column;
+  background: #0D0D0D;
+}
+.az-rede-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #1E1E22;
+  text-align: left;
+  cursor: pointer;
+  color: #F5F5F5;
+  box-sizing: border-box;
+}
+.az-rede-settings-row:active {
+  background: #141416;
+}
+.az-rede-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: rgba(13, 13, 13, 0.84);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.az-rede-sheet {
+  width: 100%;
+  max-height: 86%;
+  overflow-y: auto;
+  background: #161618;
+  border-top: 1px solid rgba(197, 168, 105, 0.35);
+  border-radius: 18px 18px 0 0;
+  padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+}
+.az-rede-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.az-rede-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #2A2A2E;
+  background: #1C1C1F;
+  color: #D1D5DB;
+  font: 600 12px/1.2 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.az-rede-chip.is-active {
+  background: #C5A869;
+  border-color: #C5A869;
+  color: #0D0D0D;
+}
+.az-rede-code-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 1px;
+}

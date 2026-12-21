@@ -1,6 +1,7 @@
 /**
- * AZIMUTE — Modal Leve de Leitura de QR Code e Entrada por Codigo
- * Suporta camera via BarcodeDetector nativo, imagem da galeria e entrada manual.
+ * AZIMUTE — Modal Nativo de QR Code, Meu Codigo, Adicao e Entrada em Sala
+ * Suporta Meu Codigo, camera via BarcodeDetector nativo, imagem da galeria,
+ * entrada manual de codigo AZ-XXXX e entrada/criacao de sala/grupo.
  */
 (function (global) {
   "use strict";
@@ -42,7 +43,7 @@
   }
 
   /**
-   * Interpreta links azimute://u/<codigo>, azimute://g/<roomId>?k=<token>&exp=<ts> ou codigo AZ-XXXX-XXXX.
+   * Interpreta links azimute://u/<codigo>, azimute://g/<roomId>?k=<token>&exp=<ts> ou codigo AZ-XXXX.
    */
   function parseQrPayload(rawInput) {
     const raw = String(rawInput || "").trim();
@@ -82,31 +83,16 @@
       }
       if (!roomId) return { kind: "invalid", raw: raw };
       if (exp > 0 && Date.now() > exp) {
-        return {
-          kind: "group_expired",
-          roomId: roomId,
-          token: token,
-          exp: exp,
-          raw: raw
-        };
+        return { kind: "group_expired", roomId: roomId, token: token, exp: exp, raw: raw };
       }
-      return {
-        kind: "group",
-        roomId: roomId,
-        token: token,
-        exp: exp,
-        raw: raw
-      };
+      return { kind: "group", roomId: roomId, token: token, exp: exp, raw: raw };
     }
 
     return { kind: "invalid", raw: raw };
   }
 
   function stopCamera() {
-    if (_scanTimer) {
-      clearTimeout(_scanTimer);
-      _scanTimer = null;
-    }
+    if (_scanTimer) { clearTimeout(_scanTimer); _scanTimer = null; }
     if (_stream) {
       try {
         const tracks = _stream.getTracks();
@@ -154,13 +140,22 @@
     el.style.color = isError ? "#EF4444" : "#9CA3AF";
   }
 
+  function copyText(val) {
+    const txt = String(val || "").trim();
+    if (!txt) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt);
+    } catch (_) {}
+    if (typeof _activeOpts.onCopy === "function") _activeOpts.onCopy(txt);
+  }
+
   function dispatchAddUser(parsed) {
     const tr = global.AzTransport;
     if (tr && typeof tr.publishInviteSignal === "function") {
       const myUid = (typeof tr.getUserCode === "function" ? tr.getUserCode() : "") ||
         (typeof tr.getPersistentDeviceUid === "function" ? tr.getPersistentDeviceUid() : "");
       const myNum = typeof tr.getUserNumber === "function" ? tr.getUserNumber() : "";
-      let myName = "USUARIO";
+      let myName = "Usuario";
       try {
         const rawProf = global.localStorage && global.localStorage.getItem("az_rede_operator_profile_v1");
         if (rawProf) {
@@ -177,16 +172,12 @@
         timestamp: Date.now()
       });
     }
-    if (typeof _activeOpts.onAddUser === "function") {
-      _activeOpts.onAddUser(parsed);
-    }
+    if (typeof _activeOpts.onAddUser === "function") _activeOpts.onAddUser(parsed);
     emitRuntimeEvent("rede:qr-add-user", parsed);
   }
 
   function dispatchJoinGroup(parsed) {
-    if (typeof _activeOpts.onJoinGroup === "function") {
-      _activeOpts.onJoinGroup(parsed);
-    }
+    if (typeof _activeOpts.onJoinGroup === "function") _activeOpts.onJoinGroup(parsed);
     emitRuntimeEvent("rede:qr-join-group", parsed);
   }
 
@@ -199,11 +190,11 @@
       stopCamera();
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:800 13px system-ui,sans-serif;color:#F5F5F5;">Adicionar <span style="color:#C5A869;font-family:monospace;">' + escHtml(parsed.code) + '</span>?</div>' +
-        '<div style="font:600 11px system-ui,sans-serif;color:#9CA3AF;">Abre a conversa direta e envia um convite de conexao.</div>' +
+        '<div style="font:700 14px system-ui,sans-serif;color:#F5F5F5;">Adicionar <span class="az-rede-code-mono" style="color:#C5A869;">' + escHtml(parsed.code) + '</span>?</div>' +
+        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Abre a conversa direta e envia um convite de conexao.</div>' +
         '<div style="display:flex;gap:8px;width:100%;margin-top:4px;">' +
-          '<button type="button" id="azQrConfirmCancelBtn" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2A2A2E;background:#0D0D0D;color:#D1D5DB;font:700 11px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
-          '<button type="button" id="azQrConfirmOkBtn" style="flex:1;padding:8px;border-radius:8px;border:1px solid #C5A869;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Confirmar</button>' +
+          '<button type="button" id="azQrConfirmCancelBtn" class="az-btn-secondary" style="flex:1;">Cancelar</button>' +
+          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Confirmar</button>' +
         '</div>';
       const cancelBtn = document.getElementById("azQrConfirmCancelBtn");
       const okBtn = document.getElementById("azQrConfirmOkBtn");
@@ -216,11 +207,11 @@
       stopCamera();
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:800 13px system-ui,sans-serif;color:#F5F5F5;">Entrar no grupo <span style="color:#C5A869;font-family:monospace;">' + escHtml(parsed.roomId) + '</span>?</div>' +
-        '<div style="font:600 11px system-ui,sans-serif;color:#9CA3AF;">Convite valido para acesso ao canal do grupo.</div>' +
+        '<div style="font:700 14px system-ui,sans-serif;color:#F5F5F5;">Entrar no grupo <span style="color:#C5A869;">' + escHtml(parsed.roomId) + '</span>?</div>' +
+        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Convite valido para acesso ao canal do grupo.</div>' +
         '<div style="display:flex;gap:8px;width:100%;margin-top:4px;">' +
-          '<button type="button" id="azQrConfirmCancelBtn" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2A2A2E;background:#0D0D0D;color:#D1D5DB;font:700 11px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
-          '<button type="button" id="azQrConfirmOkBtn" style="flex:1;padding:8px;border-radius:8px;border:1px solid #C5A869;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Entrar</button>' +
+          '<button type="button" id="azQrConfirmCancelBtn" class="az-btn-secondary" style="flex:1;">Cancelar</button>' +
+          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Entrar</button>' +
         '</div>';
       const cancelBtn = document.getElementById("azQrConfirmCancelBtn");
       const okBtn = document.getElementById("azQrConfirmOkBtn");
@@ -233,12 +224,12 @@
       stopCamera();
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:800 12.5px system-ui,sans-serif;color:#EF4444;">Convite expirado para o grupo ' + escHtml(parsed.roomId) + '.</div>' +
-        '<div style="font:600 11px system-ui,sans-serif;color:#9CA3AF;">Solicite um novo QR Code de convite.</div>';
+        '<div style="font:700 13px system-ui,sans-serif;color:#EF4444;">Convite expirado para o grupo ' + escHtml(parsed.roomId) + '.</div>' +
+        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Solicite um novo QR Code de convite.</div>';
       return;
     }
 
-    setStatusMessage("Codigo ou link invalido. Use AZ-XXXX-XXXX ou azimute://u/... / azimute://g/...", true);
+    setStatusMessage("Codigo ou link invalido. Use AZ-XXXX ou azimute://...", true);
   }
 
   async function startCameraScan() {
@@ -248,7 +239,7 @@
       return;
     }
     if (!global.navigator || !global.navigator.mediaDevices || typeof global.navigator.mediaDevices.getUserMedia !== "function") {
-      setStatusMessage("Camera indisponivel. Use a galeria ou digite o codigo manualmente.", true);
+      setStatusMessage("Camera indisponivel. Use a galeria ou digite o codigo.", true);
       return;
     }
     const vid = document.getElementById("azQrVideoPreview");
@@ -283,7 +274,7 @@
       _scanTimer = setTimeout(tick, 220);
     } catch (_) {
       stopCamera();
-      setStatusMessage("Permissao de camera negada ou indisponivel. Use a galeria ou digite o codigo.", true);
+      setStatusMessage("Permissao de camera negada. Use a galeria ou digite o codigo.", true);
     }
   }
 
@@ -291,7 +282,7 @@
     if (!file) return;
     const detector = getDetector();
     if (!detector) {
-      setStatusMessage("BarcodeDetector indisponivel para ler imagem. Cole ou digite o codigo manualmente.", true);
+      setStatusMessage("Leitor de imagem indisponivel neste navegador. Digite o codigo.", true);
       return;
     }
     setStatusMessage("Lendo QR Code da imagem...", false);
@@ -326,84 +317,153 @@
     close();
 
     const hasDetector = Boolean(getDetector());
+    const myCode = String(_activeOpts.myCode ||
+      (global.AzTransport && typeof global.AzTransport.getUserCode === "function" ? global.AzTransport.getUserCode() : "") ||
+      "").trim();
+    const initialTab = _activeOpts.initialTab === "mycode" && myCode
+      ? "mycode"
+      : (_activeOpts.initialTab === "room" ? "room" : "scan");
+    let currentTab = initialTab;
+
     const ov = document.createElement("div");
     ov.id = OVERLAY_ID;
     ov.style.cssText = "position:fixed;inset:0;z-index:100180;background:rgba(13,13,13,0.88);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;";
-    ov.innerHTML =
-      '<div style="width:min(380px,100%);background:#161618;border:1px solid rgba(197,168,105,0.45);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#F5F5F5;box-shadow:0 12px 32px rgba(0,0,0,0.75);box-sizing:border-box;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-          '<span style="font:900 13px system-ui,sans-serif;color:#C5A869;letter-spacing:.4px;">QR / CONECTAR</span>' +
-          '<button type="button" id="azQrCloseBtn" aria-label="Fechar" style="width:30px;height:30px;border-radius:8px;border:1px solid #2A2A2E;background:#0D0D0D;color:#D1D5DB;font:900 13px monospace;cursor:pointer;">X</button>' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<button type="button" id="azQrOpenCamBtn" style="flex:1;padding:7px 8px;border-radius:8px;border:1px solid #C5A869;background:#C5A869;color:#0D0D0D;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Escanear QR</button>' +
-          '<button type="button" id="azQrFocusManualBtn" style="flex:1;padding:7px 8px;border-radius:8px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Digitar c\u00F3digo</button>' +
-          '<button type="button" id="azQrNewGroupBtn" style="flex:1;padding:7px 8px;border-radius:8px;border:1px solid #2A2A2E;background:#0D0D0D;color:#C5A869;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Novo grupo</button>' +
-        '</div>' +
-        '<video id="azQrVideoPreview" playsinline muted autoplay style="display:none;width:100%;max-height:220px;border-radius:10px;background:#0D0D0D;border:1px solid rgba(197,168,105,0.35);object-fit:cover;"></video>' +
-        '<div id="azQrStatusMsg" style="font:600 11px/1.35 system-ui,sans-serif;color:#9CA3AF;min-height:16px;">' +
-          (hasDetector ? 'Toque em "Escanear QR" para abrir a c\u00E2mera ou use a galeria/entrada manual.' : 'Leitor de c\u00E2mera nativo indispon\u00EDvel. Use a galeria ou digite o c\u00F3digo abaixo.') +
-        '</div>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<button type="button" id="azQrGalleryBtn" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(197,168,105,0.35);background:#0D0D0D;color:#C5A869;font:800 11px system-ui,sans-serif;cursor:pointer;">Ler imagem da galeria</button>' +
-          '<input type="file" id="azQrGalleryInp" accept="image/*" style="display:none;" />' +
-        '</div>' +
-        '<div style="display:flex;gap:6px;">' +
-          '<input id="azQrManualInp" type="text" placeholder="AZ-XXXX ou azimute://..." style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(197,168,105,0.35);background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;outline:none;" />' +
-          '<button type="button" id="azQrManualSubmitBtn" style="padding:8px 12px;border-radius:8px;border:1px solid #C5A869;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">Validar</button>' +
-        '</div>' +
-        '<div id="azQrConfirmBox" style="display:none;flex-direction:column;gap:6px;padding:10px;border-radius:10px;background:#0D0D0D;border:1px solid #C5A869;"></div>' +
+
+    const renderBody = function () {
+      const tabBtn = function (id, label) {
+        const on = currentTab === id;
+        return '<button type="button" data-azqr-tab="' + id + '" class="' + (on ? 'az-btn-primary' : 'az-btn-secondary') + '" style="flex:1;padding:8px 6px;font-size:12px;">' + escHtml(label) + '</button>';
+      };
+
+      const tabsRow = '<div style="display:flex;gap:6px;">' +
+        (myCode ? tabBtn("mycode", "Meu C\u00F3digo") : '') +
+        tabBtn("scan", "Escanear") +
+        tabBtn("room", "Sala / Grupo") +
       '</div>';
 
-    document.body.appendChild(ov);
+      let panelHtml = "";
+      if (currentTab === "mycode" && myCode) {
+        panelHtml =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 0;">' +
+            '<div class="az-meu-codigo-qr-wrap">' + (_activeOpts.qrSvg || '') + '</div>' +
+            '<div class="az-meu-codigo-val az-rede-code-mono">' + escHtml(myCode) + '</div>' +
+            '<div style="display:flex;gap:8px;width:100%;">' +
+              '<button type="button" id="azQrMyCopyBtn" class="az-btn-primary" style="flex:1;">Copiar</button>' +
+              '<button type="button" id="azQrMyShareBtn" class="az-btn-secondary az-btn-secondary--gold" style="flex:1;">Compartilhar</button>' +
+            '</div>' +
+          '</div>';
+      } else if (currentTab === "room") {
+        panelHtml =
+          '<div style="display:flex;flex-direction:column;gap:10px;">' +
+            '<div style="font:600 13px system-ui,sans-serif;color:#D1D5DB;">Entrar em uma sala existente</div>' +
+            '<input id="azQrRoomCodeInp" type="text" value="' + escHtml(_activeOpts.currentRoomCode || "") + '" placeholder="C\u00F3digo da sala" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
+            '<input id="azQrRoomPassInp" type="password" placeholder="Senha da sala (opcional)" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
+            '<div style="display:flex;gap:8px;">' +
+              '<button type="button" id="azQrJoinRoomBtn" class="az-btn-primary" style="flex:1;">Entrar na sala</button>' +
+              '<button type="button" id="azQrNewGroupBtn" class="az-btn-secondary az-btn-secondary--gold" style="flex:1;">Novo grupo</button>' +
+            '</div>' +
+          '</div>';
+      } else {
+        panelHtml =
+          '<video id="azQrVideoPreview" playsinline muted autoplay style="display:none;width:100%;max-height:210px;border-radius:10px;background:#0D0D0D;object-fit:cover;"></video>' +
+          '<div id="azQrStatusMsg" style="font:400 12px/1.4 system-ui,sans-serif;color:#9CA3AF;">' +
+            (hasDetector ? 'Aponte a c\u00E2mera, escolha uma imagem ou digite o c\u00F3digo.' : 'Leitor de c\u00E2mera indispon\u00EDvel. Use a galeria ou digite o c\u00F3digo.') +
+          '</div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="azQrOpenCamBtn" class="az-btn-primary" style="flex:1;">Abrir c\u00E2mera</button>' +
+            '<button type="button" id="azQrGalleryBtn" class="az-btn-secondary" style="flex:1;">Galeria</button>' +
+            '<input type="file" id="azQrGalleryInp" accept="image/*" style="display:none;" />' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<input id="azQrManualInp" type="text" placeholder="C\u00F3digo AZ-XXXX ou link" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
+            '<button type="button" id="azQrManualSubmitBtn" class="az-btn-primary" style="flex-shrink:0;">Validar</button>' +
+          '</div>' +
+          '<div id="azQrConfirmBox" style="display:none;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:#0D0D0D;"></div>';
+      }
 
-    ov.onclick = function (ev) {
-      if (ev.target === ov) close();
+      ov.innerHTML =
+        '<div style="width:min(380px,100%);background:#161618;border:1px solid rgba(197,168,105,0.3);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;color:#F5F5F5;box-shadow:0 16px 36px rgba(0,0,0,0.75);box-sizing:border-box;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Conectar</span>' +
+            '<button type="button" id="azQrCloseBtn" aria-label="Fechar" class="az-btn-secondary" style="padding:6px 10px;font-size:12px;">Fechar</button>' +
+          '</div>' +
+          tabsRow +
+          panelHtml +
+        '</div>';
+
+      const closeBtn = document.getElementById("azQrCloseBtn");
+      if (closeBtn) closeBtn.onclick = close;
+
+      ov.querySelectorAll("[data-azqr-tab]").forEach(function (b) {
+        b.onclick = function () {
+          stopCamera();
+          currentTab = b.getAttribute("data-azqr-tab") || "scan";
+          renderBody();
+        };
+      });
+
+      const myCopyBtn = document.getElementById("azQrMyCopyBtn");
+      if (myCopyBtn) myCopyBtn.onclick = function () { copyText(myCode); };
+      const myShareBtn = document.getElementById("azQrMyShareBtn");
+      if (myShareBtn) {
+        myShareBtn.onclick = function () {
+          const url = "azimute://u/" + myCode;
+          if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+            navigator.share({ title: "AZIMUTE", text: "Meu codigo AZIMUTE: " + myCode, url: url }).catch(function () { copyText(myCode); });
+          } else {
+            copyText(myCode);
+          }
+        };
+      }
+
+      const camBtn = document.getElementById("azQrOpenCamBtn");
+      if (camBtn) camBtn.onclick = function () { startCameraScan(); };
+
+      const galBtn = document.getElementById("azQrGalleryBtn");
+      const galInp = document.getElementById("azQrGalleryInp");
+      if (galBtn && galInp) {
+        galBtn.onclick = function () { galInp.click(); };
+        galInp.onchange = function () {
+          const f = galInp.files && galInp.files[0];
+          if (f) scanGalleryFile(f);
+        };
+      }
+
+      const manualInp = document.getElementById("azQrManualInp");
+      const manualSubmitBtn = document.getElementById("azQrManualSubmitBtn");
+      if (manualSubmitBtn && manualInp) {
+        manualSubmitBtn.onclick = function () { showConfirmation(manualInp.value); };
+        manualInp.onkeydown = function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); showConfirmation(manualInp.value); }
+        };
+      }
+
+      const joinRoomBtn = document.getElementById("azQrJoinRoomBtn");
+      if (joinRoomBtn) {
+        joinRoomBtn.onclick = function () {
+          const rc = String(document.getElementById("azQrRoomCodeInp")?.value || "").trim().toUpperCase();
+          const pw = String(document.getElementById("azQrRoomPassInp")?.value || "").trim();
+          if (!rc) return;
+          if (typeof _activeOpts.onJoinRoomForm === "function") {
+            _activeOpts.onJoinRoomForm(rc, pw);
+          }
+          close();
+        };
+      }
+
+      const newGroupBtn = document.getElementById("azQrNewGroupBtn");
+      if (newGroupBtn) {
+        newGroupBtn.onclick = function () {
+          close();
+          if (typeof _activeOpts.onNewGroup === "function") _activeOpts.onNewGroup();
+          emitRuntimeEvent("rede:new-group-request", {});
+        };
+      }
     };
-    const closeBtn = document.getElementById("azQrCloseBtn");
-    if (closeBtn) closeBtn.onclick = close;
 
-    const camBtn = document.getElementById("azQrOpenCamBtn");
-    if (camBtn) camBtn.onclick = function () { startCameraScan(); };
-
-    const manualInp = document.getElementById("azQrManualInp");
-    const focusManualBtn = document.getElementById("azQrFocusManualBtn");
-    if (focusManualBtn && manualInp) {
-      focusManualBtn.onclick = function () {
-        stopCamera();
-        manualInp.focus();
-      };
-    }
-
-    const newGroupBtn = document.getElementById("azQrNewGroupBtn");
-    if (newGroupBtn) {
-      newGroupBtn.onclick = function () {
-        close();
-        if (typeof _activeOpts.onNewGroup === "function") _activeOpts.onNewGroup();
-        emitRuntimeEvent("rede:new-group-request", {});
-      };
-    }
-
-    const galBtn = document.getElementById("azQrGalleryBtn");
-    const galInp = document.getElementById("azQrGalleryInp");
-    if (galBtn && galInp) {
-      galBtn.onclick = function () { galInp.click(); };
-      galInp.onchange = function () {
-        const f = galInp.files && galInp.files[0];
-        if (f) scanGalleryFile(f);
-      };
-    }
-
-    const manualSubmitBtn = document.getElementById("azQrManualSubmitBtn");
-    if (manualSubmitBtn && manualInp) {
-      manualSubmitBtn.onclick = function () { showConfirmation(manualInp.value); };
-      manualInp.onkeydown = function (ev) {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          showConfirmation(manualInp.value);
-        }
-      };
-    }
+    document.body.appendChild(ov);
+    ov.onclick = function (ev) { if (ev.target === ov) close(); };
+    renderBody();
   }
 
   global.AzQrModal = {
