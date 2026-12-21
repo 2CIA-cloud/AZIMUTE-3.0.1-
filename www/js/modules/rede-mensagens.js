@@ -263,15 +263,125 @@
     return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" data-role-shape="' + meta.shape + '" style="flex-shrink:0;display:inline-block;vertical-align:middle;">' + inner + '</svg>';
   }
 
+  function getMyUserCode() {
+    if (global.AzTransport && typeof global.AzTransport.getUserCode === "function") {
+      return global.AzTransport.getUserCode();
+    }
+    if (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function") {
+      return global.AzTransport.getPersistentDeviceUid();
+    }
+    return myProfile.azCode || myProfile.uid || "";
+  }
+
+  function copyUserCodeToClipboard(code) {
+    const val = String(code || getMyUserCode() || "").trim();
+    if (!val) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val);
+      } else if (typeof document !== "undefined") {
+        const ta = document.createElement("textarea");
+        ta.value = val;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+    } catch (_) {}
+    const Az = getAz();
+    if (Az && typeof Az.showToast === "function") Az.showToast("Codigo copiado: " + val, 2000);
+  }
+
+  function formatDateGroupLabel(ts) {
+    const n = Number(ts) || Date.now();
+    const d = new Date(n);
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startMsg = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((startToday - startMsg) / 86400000);
+    if (diffDays === 0) return "HOJE";
+    if (diffDays === 1) return "ONTEM";
+    return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+  }
+
+  function dispatchReadAcksForConv(convId) {
+    const conv = state.conversations[convId];
+    if (!conv || conv.kind !== "direct") return;
+    if (!global.AzTransport || typeof global.AzTransport.sendMessageReceipt !== "function") return;
+    const msgs = Array.isArray(conv.messages) ? conv.messages : [];
+    let changed = false;
+    for (let i = 0; i < msgs.length; i++) {
+      const m = msgs[i];
+      if (!m || m.mine || m._readAckSent) continue;
+      const mid = String(m.msgId || m.id || "");
+      const targetUid = String(m.uid || conv.peerUid || "");
+      const targetId = String(m.userNumber || conv.peerUserNumber || "");
+      if (!mid || (!targetUid && !targetId)) continue;
+      m._readAckSent = true;
+      changed = true;
+      global.AzTransport.sendMessageReceipt("MSG_ACK_READ", targetUid, mid, conv.id, targetId);
+    }
+    if (changed) persistState();
+  }
+
+  function loadConversationFromStore(convId, limit, preserveScroll) {
+    if (!global.AzMsgStore || typeof global.AzMsgStore.listMessages !== "function") return;
+    const conv = state.conversations[convId];
+    if (!conv) return;
+    const lim = Math.max(50, Number(limit) || ui.chatHistoryLimit || 50);
+    const scrollerBefore = (preserveScroll && typeof document !== "undefined") ? document.getElementById("azRedeMessagesScroller") : null;
+    const prevHeight = scrollerBefore ? scrollerBefore.scrollHeight : 0;
+    const prevTop = scrollerBefore ? scrollerBefore.scrollTop : 0;
+    global.AzMsgStore.listMessages(convId, lim).then(function (storedList) {
+      if (!Array.isArray(storedList) || !storedList.length) return;
+      const existingMap = new Map();
+      (conv.messages || []).forEach(function (m) {
+        if (m && (m.msgId || m.id)) existingMap.set(String(m.msgId || m.id), m);
+      });
+      let added = false;
+      for (let i = 0; i < storedList.length; i++) {
+        const sm = storedList[i];
+        const sid = String(sm && (sm.msgId || sm.id) || "");
+        if (!sid) continue;
+        const cur = existingMap.get(sid);
+        if (!cur) {
+          existingMap.set(sid, sm);
+          added = true;
+        } else if (sm.status && sm.status !== cur.status) {
+          cur.status = sm.status;
+          added = true;
+        }
+      }
+      if (!added) return;
+      const merged = Array.from(existingMap.values()).sort(function (a, b) {
+        return (Number(a.ts) || 0) - (Number(b.ts) || 0);
+      });
+      conv.messages = merged;
+      if (ui.convScreen === "chat" && ui.activeConvId === convId) {
+        ui._preserveScrollDelta = preserveScroll ? { prevHeight: prevHeight, prevTop: prevTop } : null;
+        renderView();
+      }
+    }).catch(function () {});
+  }
+
   function renderReceiptTicksSvg(status) {
-    const st = String(status || "sent");
-    if (st === "queued" || st === "sent") {
-      const col = st === "queued" ? "#9CA3AF" : "#B0ACA1";
-      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" data-tick="single"><polyline points="4 13 9 18 20 6"/></svg>';
+    const meta = (global.AzMsgStore && typeof global.AzMsgStore.getReceiptMeta === "function")
+      ? global.AzMsgStore.getReceiptMeta(status === "queued" ? "pending" : status)
+      : null;
+    const st = meta ? meta.status : (status === "queued" ? "pending" : String(status || "sent"));
+    if (st === "pending") {
+      const col = meta ? meta.color : "#9CA3AF";
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" data-tick="pending"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+    }
+    if (st === "sent") {
+      const col = meta ? meta.color : "#9CA3AF";
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" data-tick="sent"><polyline points="4 13 9 18 20 6"/></svg>';
     }
     const isRead = st === "read";
-    const strokeCol = isRead ? "#C5A869" : "#E5E7EB";
-    return '<svg width="17" height="14" viewBox="0 0 24 24" fill="none" stroke="' + strokeCol + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" data-tick="' + (isRead ? 'read-gold' : 'delivered') + '"><polyline points="2 13 7 18 16 7"/><polyline points="8.5 13 13 18 22 7"/></svg>';
+    const strokeCol = isRead ? "#C5A869" : (meta ? meta.color : "#9CA3AF");
+    return '<svg width="17" height="14" viewBox="0 0 24 24" fill="none" stroke="' + strokeCol + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" data-tick="' + (isRead ? 'read-gold' : 'delivered') + '"><polyline points="2 13 7 18 16 7"/><polyline points="8.5 13 13 18 22 7"/></svg>';
   }
 
   function detectLiveTransportMode() {
@@ -794,13 +904,14 @@
 
     const ttl = o.ttlMode || ui.ttlMode || "none";
     const sendMode = o.sendMode || ui.sendMode || "normal";
-    const msgId = o.id || makeId("rmsg");
+    const msgId = o.id || ((global.AzMsgStore && typeof global.AzMsgStore.createMsgId === "function") ? global.AzMsgStore.createMsgId("msg") : makeId("rmsg"));
     const now = Date.now();
     const transportNow = detectLiveTransportMode();
 
     const myNum = getOrCreateUserNumber();
     const msg = {
       id: msgId,
+      msgId: msgId,
       convId: conv.id,
       topic: conv.kind === "garrison" ? String(o.topic || ui.activeTopic || "geral") : "geral",
       uid: myProfile.uid,
@@ -824,7 +935,7 @@
       poll: o.poll || null,
       pinAttachment: o.pinAttachment || null,
       transport: transportNow,
-      status: transportNow === "FILA-OFFLINE" ? "queued" : "sent",
+      status: transportNow === "FILA-OFFLINE" ? "pending" : "sent",
       readBy: []
     };
 
@@ -873,19 +984,30 @@
         priorityAlert: msg.priorityAlert,
         ts: now
       });
+      const directSignalPayload = {
+        type: "DIRECT_MSG",
+        msgId: msgId,
+        convId: conv.id,
+        fromId: myNum,
+        fromUid: getMyUserCode() || myProfile.uid,
+        fromName: myProfile.indicativo,
+        toId: targetUserNum,
+        toUid: conv.peerUid || "",
+        msg: wireMsg,
+        timestamp: now
+      };
       let sentDirectSignal = false;
       if (conv.kind === "direct" && (targetUserNum || conv.peerUid) && global.AzTransport && typeof global.AzTransport.publishInviteSignal === "function") {
-        sentDirectSignal = Boolean(global.AzTransport.publishInviteSignal({
-          type: "DIRECT_MSG",
-          fromId: myNum,
-          fromUid: (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function") ? (global.AzTransport.getPersistentDeviceUid() || myProfile.uid) : myProfile.uid,
-          fromName: myProfile.indicativo,
-          toId: targetUserNum,
-          toUid: conv.peerUid || "",
-          msg: wireMsg,
-          timestamp: now
-        }));
+        sentDirectSignal = Boolean(global.AzTransport.publishInviteSignal(directSignalPayload));
       }
+      const roomPayload = {
+        kind: "rede_room_msg",
+        roomCode: activeRoomCode,
+        conversaId: conv.id,
+        conversaTipo: conv.tipo || mapConvKindToTipo(conv.kind, conv.id),
+        conversaNome: conv.title || "Conversa",
+        msg: wireMsg
+      };
       let sentMqttRoom = false;
       if (conv.kind === "garrison" && activeRoomCode && global.AzTransport) {
         if (typeof global.AzTransport.joinRoomChannel === "function" &&
@@ -894,22 +1016,35 @@
           global.AzTransport.joinRoomChannel(activeRoomCode);
         }
         if (typeof global.AzTransport.publishRoomMessage === "function") {
-          sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, {
-            kind: "rede_room_msg",
-            roomCode: activeRoomCode,
-            conversaId: conv.id,
-            conversaTipo: conv.tipo || mapConvKindToTipo(conv.kind, conv.id),
-            conversaNome: conv.title || "Conversa",
-            msg: wireMsg
-          });
+          sentMqttRoom = global.AzTransport.publishRoomMessage(activeRoomCode, roomPayload);
         }
       }
-      if (sentMqttRoom || sentDirectSignal || dispatch.transport === "4G" || dispatch.deliveredImmediate) {
+      const isDirectBroker = conv.kind === "direct" && sentDirectSignal;
+      const isRoomBroker = conv.kind === "garrison" && sentMqttRoom;
+      if (isDirectBroker || isRoomBroker || dispatch.transport === "4G" || dispatch.deliveredImmediate) {
         msg.transport = (dispatch.transport === "RADIO-P2" && !sentMqttRoom && !sentDirectSignal) ? "RADIO-P2" : "4G";
-        msg.status = "delivered";
+        msg.status = "sent";
+        if (global.AzMsgStore && typeof global.AzMsgStore.saveMessage === "function") {
+          global.AzMsgStore.saveMessage(msg);
+        }
       } else {
         msg.transport = dispatch.transport;
-        msg.status = dispatch.transport === "FILA-OFFLINE" ? "queued" : (dispatch.transport === "RADIO-P2" ? "delivered" : "sent");
+        msg.status = dispatch.transport === "RADIO-P2" ? "delivered" : "pending";
+        if (msg.status === "pending" && global.AzMsgStore && typeof global.AzMsgStore.enqueueOutbox === "function") {
+          global.AzMsgStore.enqueueOutbox({
+            msgId: msgId,
+            convId: conv.id,
+            channel: conv.kind === "direct" ? "direct" : "room",
+            roomCode: activeRoomCode,
+            toUid: conv.peerUid || "",
+            toId: targetUserNum || "",
+            payload: conv.kind === "direct" ? directSignalPayload : roomPayload,
+            messageRecord: false
+          });
+        }
+        if (global.AzMsgStore && typeof global.AzMsgStore.saveMessage === "function") {
+          global.AzMsgStore.saveMessage(msg);
+        }
       }
 
       if (msg.priorityAlert === "REAGRUPAR") {
@@ -1497,9 +1632,15 @@
       : '';
 
     const tacRef = getTac();
+    let lastDateLabel = "";
     const threadHtml = msgs.length ? msgs.map(function (m, idx) {
+      const dateLabel = formatDateGroupLabel(m.ts);
+      const showDateSep = dateLabel !== lastDateLabel;
+      if (showDateSep) lastDateLabel = dateLabel;
+      const dateSepHtml = showDateSep ? ('<div class="az-rede-date-sep">' + escHtml(dateLabel) + '</div>') : '';
+
       const prevM = idx > 0 ? msgs[idx - 1] : null;
-      const sameAuthor = Boolean(prevM && (
+      const sameAuthor = Boolean(!showDateSep && prevM && (
         (prevM.uid && m.uid && prevM.uid === m.uid) ||
         (prevM.qra && m.qra && prevM.qra === m.qra && Boolean(prevM.mine) === Boolean(m.mine))
       ));
@@ -1555,41 +1696,46 @@
           '</div>')
         : '';
 
-      const bubbleBg = m.mine ? "#1D1912" : "#161616";
-      const bubbleBorder = senderCol || "#C5A869";
+      const bubbleBg = m.mine ? "#1E1A12" : "#18181B";
+      const bubbleBorder = m.mine ? "rgba(197,168,105,0.38)" : "#27272A";
       const bubbleRadius = m.mine
-        ? (sameAuthor ? "10px" : "10px 10px 2px 10px")
-        : (sameAuthor ? "10px" : "10px 10px 10px 2px");
+        ? (sameAuthor ? "16px 6px 6px 16px" : "16px 16px 4px 16px")
+        : (sameAuthor ? "6px 16px 16px 6px" : "16px 16px 16px 4px");
+      const showSenderRow = !sameAuthor;
 
-      return '<div style="display:flex;flex-direction:' + (m.mine ? 'row-reverse' : 'row') + ';align-items:flex-end;gap:6px;width:100%;margin-top:' + (sameAuthor ? '1px' : '5px') + ';">' +
+      return dateSepHtml + '<div style="display:flex;flex-direction:' + (m.mine ? 'row-reverse' : 'row') + ';align-items:flex-end;gap:6px;width:100%;margin-top:' + (sameAuthor ? '2px' : '10px') + ';">' +
         avatarSlotHtml +
-        '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(78%, 400px);min-width:116px;padding:6px 9px 5px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
-            '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:900 10.5px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
-              renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
-              '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
-            '</button>' +
-            '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
-              prioBadge + ttlBadge +
-              '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
-            '</div>' +
-          '</div>' +
+        '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(80%, 400px);min-width:92px;padding:7px 11px 6px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
+          (showSenderRow ? (
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
+              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:800 11px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
+                renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
+                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
+              '</button>' +
+              '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
+                prioBadge + ttlBadge +
+                '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
+              '</div>' +
+            '</div>'
+          ) : (
+            (prioBadge || ttlBadge) ? ('<div style="display:flex;justify-content:flex-end;gap:4px;margin-bottom:2px;">' + prioBadge + ttlBadge + '</div>') : ''
+          )) +
           compactMenuHtml +
           quoteHtml +
           (m.imageData ? ('<div style="margin-bottom:4px;"><img data-rm-view-img="' + escHtml(m.id) + '" src="' + escHtml(m.imageData) + '" alt="Imagem" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #C5A869;display:block;object-fit:cover;cursor:zoom-in;" /></div>') : '') +
-          (m.text ? ('<div style="font-size:12px;line-height:1.38;color:#F5F5F5;word-break:break-word;">' + escHtml(m.text) + '</div>') : '') +
+          (m.text ? ('<div style="font-size:13.5px;line-height:1.4;color:#F5F5F5;word-break:break-word;white-space:pre-wrap;">' + escHtml(m.text) + '</div>') : '') +
           pollHtml + pinCardHtml + readInfoHtml +
           '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:3px;gap:4px;">' +
             (m.mine ? ('<button type="button" data-rm-delmsg="' + escHtml(m.id) + '" title="Apagar mensagem" aria-label="Apagar mensagem" style="background:none;border:none;padding:2px;color:#8E8E93;cursor:pointer;display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>') : '') +
             renderTransportBadgeHtml(m.transport) +
-            '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:3px;color:#8E8E93;font:700 9px monospace;cursor:pointer;">' +
+            '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:3px;color:#8E8E93;font:700 9.5px monospace;cursor:pointer;">' +
               '<span>' + formatTimeShort(m.ts) + '</span>' +
               (m.mine ? renderReceiptTicksSvg(m.status) : '') +
             '</button>' +
           '</div>' +
         '</article>' +
       '</div>';
-    }).join("") : '<div style="margin:auto;padding:14px;text-align:center;color:#9CA3AF;font-size:11.5px;background:#161616;border:1px solid #262626;border-radius:8px;">Fio limpo neste canal/topico • Teclado nativo com corretor pronto abaixo.</div>';
+    }).join("") : '<div style="margin:auto;padding:16px 14px;text-align:center;color:#8E8E93;font-size:12.5px;">Nenhuma mensagem neste canal ainda.</div>';
     const replyBarHtml = ui.replyDraft
       ? ('<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#0D0D0D;border-left:3px solid #C5A869;border-radius:5px;font-size:10px;">' +
           '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">Respondendo a ' + escHtml(ui.replyDraft.qra) + ':</strong> ' + escHtml(ui.replyDraft.excerpt) + '</span>' +
@@ -1679,21 +1825,26 @@
 
     return roomHeaderHtml +
       (pinnedBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' + pinnedBarHtml + '</div>') : '') +
-      '<div id="azRedeMessagesScroller" style="flex:1;min-height:0;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:7px;background:#0D0D0D;">' +
-        threadHtml +
+      '<div id="azRedeMessagesWrap">' +
+        '<div id="azRedeMessagesScroller">' +
+          threadHtml +
+        '</div>' +
+        '<button type="button" id="azRedeScrollBottomBtn" aria-label="Ir para ultima mensagem" title="Descer para ultima mensagem">' +
+          '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' +
+        '</button>' +
       '</div>' +
       (replyBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#121212;border-top:1px solid #222;">' + replyBarHtml + '</div>') : '') +
       plusMenuHtml +
       '<input type="file" id="azRedeAttachGalleryInp" accept="image/*" style="display:none;" />' +
       '<input type="file" id="azRedeAttachCameraInp" accept="image/*" capture="environment" style="display:none;" />' +
       '<input type="file" id="azRedeAttachDocInp" accept="*/*" style="display:none;" />' +
-      '<footer id="azRedeComposerFooter" style="flex-shrink:0;background:#0D0D0D;border-top:1px solid #222222;padding:6px 8px;display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:nowrap;">' +
-        '<div style="flex:1;min-width:0;height:46px;background:#161616;border:1px solid rgba(197,168,105,0.35);border-radius:24px;display:flex;align-items:center;padding:0 8px 0 14px;gap:6px;box-sizing:border-box;">' +
-          '<input type="text" id="azRedeComposerInput" value="' + escHtml(ui.composerDraft || '') + '" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" placeholder="Mensagem" style="flex:1;min-width:0;height:100%;border:none;background:transparent;color:#F5F5F5;font-size:13px;outline:none;" />' +
+      '<footer id="azRedeComposerFooter">' +
+        '<div id="azRedeComposerPill">' +
+          '<textarea id="azRedeComposerInput" rows="1" maxlength="900" autocorrect="on" spellcheck="true" autocapitalize="sentences" autocomplete="on" placeholder="Mensagem">' + escHtml(ui.composerDraft || '') + '</textarea>' +
           '<button type="button" id="azRedePlusMenuBtn" aria-label="Anexar" title="Anexar" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:' + (ui.plusMenuOpen ? '#FFFFFF' : '#C5A869') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>' +
           '<button type="button" id="azRedeCamQuickBtn" aria-label="C\u00E2mera" title="C\u00E2mera" style="flex-shrink:0;width:30px;height:30px;padding:0;border:none;background:transparent;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>' +
         '</div>' +
-        '<button type="button" id="azRedeActionBtn" aria-label="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" title="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" style="flex-shrink:0;width:46px;height:46px;padding:0;border-radius:50%;border:none;background:' + (ui.pttRecording ? '#EF4444' : '#C5A869') + ';color:' + (ui.pttRecording ? '#FFFFFF' : '#0D0D0D') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;">' +
+        '<button type="button" id="azRedeActionBtn" aria-label="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" title="' + ((ui.composerDraft || '').trim() ? 'Enviar' : 'Segure para falar') + '" style="flex-shrink:0;width:44px;height:44px;padding:0;border-radius:50%;border:none;background:' + (ui.pttRecording ? '#EF4444' : '#C5A869') + ';color:' + (ui.pttRecording ? '#FFFFFF' : '#0D0D0D') + ';display:inline-flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;">' +
           ((ui.composerDraft || '').trim()
             ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>'
             : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>') +
@@ -1822,6 +1973,7 @@
 
   function renderAddSubView(inpCss, btnCss) {
     const myNum = getOrCreateUserNumber();
+    const myCode = getMyUserCode();
     const recList = Array.isArray(state.receivedInvites) ? state.receivedInvites : [];
     const friendsList = Array.isArray(state.friends) ? state.friends : [];
     const sentList = Array.isArray(state.sentInvites) ? state.sentInvites : [];
@@ -1859,9 +2011,12 @@
 
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #C5A869;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;">' +
-        '<div style="font:800 10px monospace;color:#8E8E93;letter-spacing:.6px;text-transform:uppercase;">Meu Número de Usuário</div>' +
-        '<div style="font:900 22px monospace;color:#C5A869;letter-spacing:2.5px;">' + escHtml(myNum) + '</div>' +
-        '<button type="button" id="azRedeCopyUserNumBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 14px;">Copiar Número</button>' +
+        '<div style="font:800 10px monospace;color:#8E8E93;letter-spacing:.6px;text-transform:uppercase;">Meu C\u00F3digo Fixo</div>' +
+        '<div style="font:900 20px monospace;color:#C5A869;letter-spacing:1.8px;">' + escHtml(myCode || myNum) + '</div>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">' +
+          '<button type="button" id="azRedeCopyProfileCodeBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 14px;">Copiar C\u00F3digo</button>' +
+          '<button type="button" id="azRedeCopyUserNumBtn" style="' + btnCss + 'padding:6px 12px;">N\u00FAmero #' + escHtml(myNum) + '</button>' +
+        '</div>' +
       '</div>' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
         '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Adicionar por Número</div>' +
@@ -1920,8 +2075,13 @@
         '</div>'
       )
       : '';
+    const myCode = getMyUserCode();
     const lobbyBarHtml =
-      '<div style="flex-shrink:0;background:#161616;border-bottom:1px solid #262626;padding:6px 10px;display:flex;flex-direction:column;gap:6px;">' +
+      '<div style="flex-shrink:0;background:#121214;border-bottom:1px solid #1E1E22;padding:6px 10px;display:flex;flex-direction:column;gap:6px;">' +
+        '<div id="azRedeUserCodeBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:8px;background:#161618;border:1px solid rgba(197,168,105,0.28);">' +
+          '<span style="font:700 10.5px monospace;color:#C5A869;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ID: ' + escHtml(myCode || getOrCreateUserNumber()) + '</span>' +
+          '<button type="button" id="azRedeCopyHeaderCodeBtn" style="' + btnCss + 'padding:3px 9px;font-size:9.5px;background:#C5A869;color:#0D0D0D;flex-shrink:0;">Copiar</button>' +
+        '</div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
           '<button type="button" id="azRedeToggleLobbyBtn" style="background:none;border:none;padding:2px 0;color:#C5A869;font:900 10.5px monospace;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">' +
             '<span>' + (curCode ? ('SALA: ' + escHtml(curCode)) : 'ENTRAR OU CRIAR SALA') + '</span>' +
@@ -2236,7 +2396,7 @@
       : '';
 
     host.innerHTML =
-      '<div id="azRedeShell" style="position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;border:1px solid #222222;border-radius:10px;overflow:hidden;">' +
+      '<div id="azRedeShell" style="position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;overflow:hidden;">' +
         subTabsBarHtml +
         drawerHtml +
         bodyHtml +
@@ -2268,13 +2428,39 @@
     }
 
     const scroller = byId("azRedeMessagesScroller");
+    const scrollBottomBtn = byId("azRedeScrollBottomBtn");
+    const syncScrollBottomBtn = function () {
+      if (!scroller || !scrollBottomBtn) return;
+      const distFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      if (distFromBottom > 120) scrollBottomBtn.classList.add("is-visible");
+      else scrollBottomBtn.classList.remove("is-visible");
+    };
+    if (scrollBottomBtn && scroller) {
+      scrollBottomBtn.onclick = function () {
+        scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+      };
+    }
     if (scroller) {
-      scroller.scrollTop = scroller.scrollHeight;
+      if (ui._preserveScrollDelta) {
+        const deltaH = scroller.scrollHeight - ui._preserveScrollDelta.prevHeight;
+        scroller.scrollTop = Math.max(0, ui._preserveScrollDelta.prevTop + Math.max(0, deltaH));
+        ui._preserveScrollDelta = null;
+      } else {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
       ui.lastScrollTop = scroller.scrollTop;
+      syncScrollBottomBtn();
       scroller.addEventListener("scroll", function () {
         const cur = scroller.scrollTop;
         const delta = cur - ui.lastScrollTop;
         ui.lastScrollTop = cur;
+        syncScrollBottomBtn();
+        if (cur <= 20 && delta < 0 && !ui._loadingMoreHistory && ui.activeConvId) {
+          ui._loadingMoreHistory = true;
+          ui.chatHistoryLimit = (ui.chatHistoryLimit || 50) + 50;
+          loadConversationFromStore(ui.activeConvId, ui.chatHistoryLimit, true);
+          setTimeout(function () { ui._loadingMoreHistory = false; }, 350);
+        }
         if (delta > 10 && cur > 24 && !ui.barsCollapsed) {
           ui.barsCollapsed = true;
           const b1 = byId("azRedeSecondaryBars"), b2 = byId("azRedeConvTopCollapse");
@@ -2354,6 +2540,14 @@
         a.remove();
       };
     });
+    const copyHeaderCodeBtn = byId("azRedeCopyHeaderCodeBtn");
+    if (copyHeaderCodeBtn) {
+      copyHeaderCodeBtn.onclick = function () { copyUserCodeToClipboard(getMyUserCode()); };
+    }
+    const copyProfCodeBtn = byId("azRedeCopyProfileCodeBtn");
+    if (copyProfCodeBtn) {
+      copyProfCodeBtn.onclick = function () { copyUserCodeToClipboard(getMyUserCode()); };
+    }
     const copyNumBtn = byId("azRedeCopyUserNumBtn");
     if (copyNumBtn) {
       copyNumBtn.onclick = function () {
@@ -2642,6 +2836,12 @@
       actBtn.setAttribute("aria-label", hasTxt ? "Enviar" : "Segure para falar");
       actBtn.title = hasTxt ? "Enviar" : "Segure para falar";
     };
+    const autoResizeComposer = function () {
+      if (!compInp) return;
+      compInp.style.height = "auto";
+      const nextH = Math.min(88, Math.max(22, compInp.scrollHeight || 22));
+      compInp.style.height = nextH + "px";
+    };
     const sendCurrentText = function () {
       if (!compInp) return;
       const v = compInp.value.trim();
@@ -2649,11 +2849,13 @@
       compInp.value = "";
       ui.composerDraft = "";
       ui.plusMenuOpen = false;
+      autoResizeComposer();
       syncActionBtnIcon();
       sendMessage({ text: v });
     };
     if (compInp) {
-      compInp.oninput = function () { ui.composerDraft = compInp.value; syncActionBtnIcon(); };
+      autoResizeComposer();
+      compInp.oninput = function () { ui.composerDraft = compInp.value; autoResizeComposer(); syncActionBtnIcon(); };
       compInp.onkeydown = function (ev) {
         if (ev.key === "Enter" && !ev.shiftKey) {
           ev.preventDefault();
@@ -3161,7 +3363,10 @@
         ui.activeConvId = cid;
         ui.convScreen = "chat";
         ui.convInfoOpen = false;
+        ui.chatHistoryLimit = 50;
         markConversationMessagesRead(cid);
+        dispatchReadAcksForConv(cid);
+        loadConversationFromStore(cid, 50, false);
         renderView();
       };
     });
@@ -3516,12 +3721,17 @@
         if (fr && senderUid && (!fr.uid || fr.uid.indexOf("num_") === 0)) fr.uid = senderUid;
       }
       if ((conv.messages || []).some(function (x) { return String(x.id) === mid; })) return true;
-      const storedMsg = Object.assign({}, m, { id: mid, convId: conv.id, mine: false, transport: "4G", status: "delivered" });
+      const storedMsg = Object.assign({}, m, { id: mid, msgId: mid, convId: conv.id, mine: false, transport: "4G", status: "delivered" });
       conv.messages.push(storedMsg);
       if (conv.messages.length > 250) conv.messages = conv.messages.slice(-250);
+      if (global.AzMsgStore && typeof global.AzMsgStore.saveMessage === "function") {
+        global.AzMsgStore.saveMessage(storedMsg);
+      }
       recordRelationalMessage(conv, storedMsg);
-      const isViewingThisConv = global.azimuteCurrentViewId === "rede" && ui.activeConvId === conv.id && (typeof document === "undefined" || !document.hidden);
-      if (!isViewingThisConv) {
+      const isViewingThisConv = global.azimuteCurrentViewId === "rede" && ui.convScreen === "chat" && ui.activeConvId === conv.id && (typeof document === "undefined" || !document.hidden);
+      if (isViewingThisConv) {
+        dispatchReadAcksForConv(conv.id);
+      } else {
         conv.unread = (conv.unread || 0) + 1;
         if (Az && typeof Az.showToast === "function") {
           Az.showToast("DM de " + (pkt.fromName || m.qra || ("#" + senderNum)) + ": " + String(m.text || "Nova mensagem").slice(0, 48), 3200);
@@ -3534,12 +3744,56 @@
     return false;
   }
 
+  function applyReceiptStatusToState(msgId, nextStatus) {
+    const id = String(msgId || "");
+    const st = String(nextStatus || "");
+    if (!id || !st) return;
+    let changed = false;
+    Object.values(state.conversations || {}).forEach(function (conv) {
+      if (!conv || !Array.isArray(conv.messages)) return;
+      for (let i = 0; i < conv.messages.length; i++) {
+        const m = conv.messages[i];
+        if (m && (String(m.msgId || "") === id || String(m.id || "") === id)) {
+          if (m.status !== st) {
+            m.status = st;
+            changed = true;
+          }
+        }
+      }
+    });
+    if (changed) {
+      persistState();
+      if (typeof document !== "undefined") {
+        const art = document.querySelector('article[data-rm-msgid="' + id.replace(/"/g, '\\"') + '"]');
+        if (art) {
+          const tickEl = art.querySelector("[data-tick]");
+          if (tickEl && tickEl.parentElement) {
+            const btn = tickEl.parentElement;
+            const timeSpan = btn.querySelector("span");
+            btn.innerHTML = (timeSpan ? timeSpan.outerHTML : "") + renderReceiptTicksSvg(st);
+            return;
+          }
+        }
+      }
+      renderView();
+    }
+  }
+
   function bindNavVisibilitySync() {
     if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function" && !ui._navSyncBound) {
       ui._navSyncBound = true;
       global.AzRuntime.events.on("rede:friend-signal", function (pkt) { handleFriendSignal(pkt); });
       global.AzRuntime.events.on("rede:room-msg", function (pkt) { handleRoomMessage(pkt); });
       global.AzRuntime.events.on("rede:room-flushed", function (ev) { markQueuedRoomMessagesDelivered(ev && ev.msgIds); });
+      global.AzRuntime.events.on("msg-store:status", function (ev) {
+        if (ev && ev.msgId && ev.status) applyReceiptStatusToState(ev.msgId, ev.status);
+      });
+      global.AzRuntime.events.on("rede:msg-ack", function (ev) {
+        if (ev && ev.msgId && ev.status) applyReceiptStatusToState(ev.msgId, ev.status);
+      });
+      global.AzRuntime.events.on("rede:msg-sent", function (ev) {
+        if (ev && ev.msgId) applyReceiptStatusToState(ev.msgId, "sent");
+      });
       global.AzRuntime.events.on("rede:room-connected", function () {
         if (global.AzTransport && typeof global.AzTransport.flushRoomOutbox === "function") {
           global.AzTransport.flushRoomOutbox();

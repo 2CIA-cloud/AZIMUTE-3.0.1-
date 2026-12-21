@@ -9,6 +9,14 @@
   const BROKER_CFG_KEY = "az_tac_broker_cfg_v1";
   const ICE_CFG_KEY = "az_tac_ice_cfg_v1";
   const DEVICE_UID_KEY = "az_device_uid_v1";
+  const USER_PROFILE_KEY = "az_rede_operator_profile_v1";
+  const USER_CODE_KEY = "az_user_code_v1";
+  const CROCKFORD_B32_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const DEVICE_SUFFIX_LABELS = Object.freeze({
+    "1": "celular principal",
+    "2": "secundario",
+    "3": "base"
+  });
   const DEFAULT_WS_URL = "wss://gff110ff.aka.us-east-1.emqxsl.com:8084/mqtt";
   const DEFAULT_TLS_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
   const DEFAULT_TLS_PORT = 8883;
@@ -325,15 +333,19 @@
   }
 
   /**
-   * Monta quadro CONNECT MQTT 3.1.1 com suporte a autenticacao username/password.
+   * Monta quadro CONNECT MQTT 3.1.1 com suporte a autenticacao username/password e cleanSession.
    */
-  function buildMqttConnectFrame(clientId, brokerCfg, keepAliveSec) {
+  function buildMqttConnectFrame(clientId, brokerCfg, keepAliveSec, options) {
     const cfg = (brokerCfg && typeof brokerCfg === "object") ? brokerCfg : getBrokerConfig();
+    const opts = (options && typeof options === "object") ? options : {};
     const cid = String(clientId || ("az_" + Math.floor(1000 + Math.random() * 8999)));
     const ka = Math.max(10, Math.min(65535, parseInt(keepAliveSec, 10) || 60));
     const hasUser = Boolean(cfg && cfg.username);
     const hasPass = Boolean(hasUser && cfg && cfg.password);
-    const flags = 0x02 | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
+    const cleanSession = opts.cleanSession !== undefined
+      ? Boolean(opts.cleanSession)
+      : (cfg && cfg.cleanSession !== undefined ? Boolean(cfg.cleanSession) : true);
+    const flags = (cleanSession ? 0x02 : 0x00) | (hasUser ? 0x80 : 0) | (hasPass ? 0x40 : 0);
     const header = new Uint8Array([
       0x00, 0x04, 0x4d, 0x51, 0x54, 0x54,
       0x04, flags,
@@ -366,25 +378,162 @@
     return buildMqttPacket(0x82, parts);
   }
 
+  let _memoryUserCode = "";
+
+  function generateCrockfordBase32(len) {
+    const size = Math.max(1, Number(len) || 8);
+    const cryptoObj = global.crypto || null;
+    let out = "";
+    if (cryptoObj && typeof cryptoObj.getRandomValues === "function") {
+      const bytes = new Uint8Array(size);
+      cryptoObj.getRandomValues(bytes);
+      for (let i = 0; i < size; i++) {
+        out += CROCKFORD_B32_ALPHABET[bytes[i] & 31];
+      }
+      return out;
+    }
+    for (let i = 0; i < size; i++) {
+      out += CROCKFORD_B32_ALPHABET[Math.floor(Math.random() * 32)];
+    }
+    return out;
+  }
+
+  function normalizeDeviceSuffix(suffix) {
+    const s = String(suffix == null ? "" : suffix).replace(/[^123]/g, "");
+    return (s === "1" || s === "2" || s === "3") ? s : "";
+  }
+
   /**
-   * Retorna ou gera identificador unico persistente por aparelho no localStorage,
-   * evitando colisao de sessao MQTT entre PC e celular na mesma conta/sala.
+   * Valida e normaliza codigo no formato AZ-XXXX-XXXX (Crockford Base32) com sufixo opcional (-1, -2, -3).
    */
-  function getPersistentDeviceUid() {
+  function parseUserCode(raw) {
+    const compact = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const m = /^AZ([0-9A-HJKMNP-TV-Z]{8})([123])?$/.exec(compact);
+    if (!m) return null;
+    const body = m[1];
+    const suffix = m[2] || "";
+    const baseCode = "AZ-" + body.slice(0, 4) + "-" + body.slice(4, 8);
+    const fullCode = suffix ? (baseCode + "-" + suffix) : baseCode;
+    return {
+      baseCode: baseCode,
+      suffix: suffix,
+      suffixLabel: suffix ? DEVICE_SUFFIX_LABELS[suffix] : "",
+      fullCode: fullCode,
+      baseCompact: "AZ" + body,
+      compact: "AZ" + body + suffix
+    };
+  }
+
+  function readLockedProfileCode(ls) {
+    if (!ls) return null;
+    try {
+      const rawProf = ls.getItem(USER_PROFILE_KEY);
+      if (rawProf) {
+        const prof = JSON.parse(rawProf);
+        if (prof && typeof prof === "object") {
+          const parsedProf = parseUserCode(prof.azCode || prof.userCode || prof.uid);
+          if (parsedProf) {
+            const profSuffix = normalizeDeviceSuffix(prof.azDeviceSuffix || parsedProf.suffix);
+            return parseUserCode(parsedProf.baseCode + (profSuffix ? ("-" + profSuffix) : ""));
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const fromCodeKey = parseUserCode(ls.getItem(USER_CODE_KEY));
+      if (fromCodeKey) return fromCodeKey;
+    } catch (_) {}
+    try {
+      const fromDevKey = parseUserCode(ls.getItem(DEVICE_UID_KEY));
+      if (fromDevKey) return fromDevKey;
+    } catch (_) {}
+    return null;
+  }
+
+  function persistLockedProfileCode(ls, parsed) {
+    if (!ls || !parsed) return;
+    try {
+      let prof = {};
+      const rawProf = ls.getItem(USER_PROFILE_KEY);
+      if (rawProf) {
+        const existing = JSON.parse(rawProf);
+        if (existing && typeof existing === "object") prof = existing;
+      }
+      // Trava o codigo base imutavel no perfil: nunca sobrescreve um azCode valido ja gravado.
+      const alreadyLocked = parseUserCode(prof.azCode || prof.userCode);
+      const lockedBase = alreadyLocked ? alreadyLocked.baseCode : parsed.baseCode;
+      const suffix = normalizeDeviceSuffix(parsed.suffix || prof.azDeviceSuffix);
+      const finalCode = suffix ? (lockedBase + "-" + suffix) : lockedBase;
+      prof.azCode = lockedBase;
+      prof.azCodeLocked = true;
+      if (suffix) prof.azDeviceSuffix = suffix;
+      else delete prof.azDeviceSuffix;
+      if (!prof.uid || !parseUserCode(prof.uid)) prof.uid = finalCode;
+      ls.setItem(USER_PROFILE_KEY, JSON.stringify(prof));
+      ls.setItem(USER_CODE_KEY, finalCode);
+      ls.setItem(DEVICE_UID_KEY, finalCode);
+    } catch (_) {}
+  }
+
+  /**
+   * Retorna ou gera e trava no perfil do usuario o codigo fixo imutavel AZ-XXXX-XXXX,
+   * aceitando sufixo opcional de dispositivo (-1 celular principal, -2 secundario, -3 base).
+   */
+  function getOrLockUserCode(deviceSuffix) {
     const ls = getStorage();
+    let parsed = readLockedProfileCode(ls);
+    if (!parsed) {
+      const memParsed = parseUserCode(_memoryUserCode);
+      if (memParsed) {
+        parsed = memParsed;
+      } else {
+        const body = generateCrockfordBase32(8);
+        parsed = parseUserCode("AZ-" + body.slice(0, 4) + "-" + body.slice(4, 8));
+      }
+    }
+    const reqSuffix = normalizeDeviceSuffix(deviceSuffix);
+    const activeSuffix = reqSuffix || parsed.suffix || "";
+    const resolved = parseUserCode(parsed.baseCode + (activeSuffix ? ("-" + activeSuffix) : "")) || parsed;
+    _memoryUserCode = resolved.fullCode;
+    persistLockedProfileCode(ls, resolved);
+    return resolved.fullCode;
+  }
+
+  function setDeviceCodeSuffix(deviceSuffix) {
+    const ls = getStorage();
+    const locked = parseUserCode(getOrLockUserCode());
+    if (!locked) return "";
+    const suffix = normalizeDeviceSuffix(deviceSuffix);
+    const nextCode = suffix ? (locked.baseCode + "-" + suffix) : locked.baseCode;
+    const nextParsed = parseUserCode(nextCode) || locked;
+    _memoryUserCode = nextParsed.fullCode;
     if (ls) {
       try {
-        const existing = String(ls.getItem(DEVICE_UID_KEY) || "").replace(/[^a-zA-Z0-9]/g, "");
-        if (existing.length >= 8) return existing.slice(0, 16);
-        const generated = (
-          Date.now().toString(36).slice(-5) +
-          Math.floor(Math.random() * 0xFFFFFF).toString(36).padStart(5, "0")
-        ).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12);
-        ls.setItem(DEVICE_UID_KEY, generated);
-        return generated;
+        let prof = {};
+        const rawProf = ls.getItem(USER_PROFILE_KEY);
+        if (rawProf) {
+          const existing = JSON.parse(rawProf);
+          if (existing && typeof existing === "object") prof = existing;
+        }
+        prof.azCode = locked.baseCode;
+        prof.azCodeLocked = true;
+        if (suffix) prof.azDeviceSuffix = suffix;
+        else delete prof.azDeviceSuffix;
+        prof.uid = nextParsed.fullCode;
+        ls.setItem(USER_PROFILE_KEY, JSON.stringify(prof));
+        ls.setItem(USER_CODE_KEY, nextParsed.fullCode);
+        ls.setItem(DEVICE_UID_KEY, nextParsed.fullCode);
       } catch (_) {}
     }
-    return "dev" + Math.floor(100000 + Math.random() * 899999);
+    return nextParsed.fullCode;
+  }
+
+  /**
+   * Retorna ou gera identificador unico persistente por aparelho no localStorage,
+   * usando o codigo imutavel AZ-XXXX-XXXX travado no perfil do usuario.
+   */
+  function getPersistentDeviceUid() {
+    return getOrLockUserCode();
   }
 
   function getPersistentDeviceClientId(channelTag) {
@@ -404,6 +553,8 @@
   function buildMqttPublishFrame(topic, payload, options) {
     const opts = (options && typeof options === "object") ? options : {};
     const retainBit = (options === true || opts.retain === true) ? 0x01 : 0x00;
+    const qos = opts.qos === 1 ? 1 : 0;
+    const qosBits = qos === 1 ? 0x02 : 0x00;
     const topicPart = encodeStrBytes(topic);
     let payloadPart;
     if (payload instanceof Uint8Array) {
@@ -415,7 +566,18 @@
     } else {
       payloadPart = toUtf8Bytes(payload);
     }
-    return buildMqttPacket(0x30 | retainBit, [topicPart, payloadPart]);
+    const parts = [topicPart];
+    if (qos > 0) {
+      const pid = Math.max(1, Math.min(65535, parseInt(opts.packetId, 10) || 1));
+      parts.push(new Uint8Array([(pid >> 8) & 0xff, pid & 0xff]));
+    }
+    parts.push(payloadPart);
+    return buildMqttPacket(0x30 | qosBits | retainBit, parts);
+  }
+
+  function buildMqttPubackFrame(packetId) {
+    const pid = Math.max(1, Math.min(65535, parseInt(packetId, 10) || 1));
+    return new Uint8Array([0x40, 0x02, (pid >> 8) & 0xff, pid & 0xff]);
   }
 
   function buildMqttPingFrame() {
@@ -456,18 +618,30 @@
       } else if (ptype === 3 && remLen >= 3) {
         const tLen = (buf[lenIdx] << 8) | buf[lenIdx + 1];
         let pStart = lenIdx + 2 + tLen;
+        const qos = (headerByte & 0x06) >> 1;
+        let packetId = 0;
         if (pStart <= end) {
           const topic = decodeUtf8Bytes(buf.slice(lenIdx + 2, lenIdx + 2 + tLen));
-          if ((headerByte & 0x06) > 0) pStart += 2;
+          if (qos > 0 && pStart + 2 <= end) {
+            packetId = (buf[pStart] << 8) | buf[pStart + 1];
+            pStart += 2;
+          }
           if (pStart <= end) {
             frames.push({
               type: "PUBLISH",
               flags: headerByte & 0x0f,
+              qos: qos,
+              packetId: packetId,
               topic: topic,
               payload: buf.slice(pStart, end)
             });
           }
         }
+      } else if (ptype === 4 && remLen >= 2) {
+        frames.push({
+          type: "PUBACK",
+          packetId: (buf[lenIdx] << 8) | buf[lenIdx + 1]
+        });
       } else if (ptype === 9) {
         frames.push({ type: "SUBACK" });
       } else if (ptype === 13) {
@@ -491,6 +665,13 @@
     let reconnectTimer = null;
     let disposed = false;
     let connacked = false;
+    let nextPacketId = 1;
+
+    function allocPacketId() {
+      const pid = nextPacketId;
+      nextPacketId = nextPacketId >= 65535 ? 1 : (nextPacketId + 1);
+      return pid;
+    }
 
     function clearTimers() {
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
@@ -504,13 +685,22 @@
       if (ws && (ws.readyState === 0 || ws.readyState === 1)) return true;
 
       const cfg = getBrokerConfig();
+      const fixedCid = typeof opts.clientId === "function"
+        ? String(opts.clientId() || "").trim()
+        : String(opts.clientId || "").trim();
       const cidPrefix = String(opts.clientIdPrefix || "az_cli").replace(/[^a-zA-Z0-9_]/g, "");
       const suffix = typeof opts.clientIdSuffix === "function"
         ? String(opts.clientIdSuffix() || "").replace(/[^a-zA-Z0-9_]/g, "")
         : "";
-      const clientId = suffix
-        ? (cidPrefix + "_" + getPersistentDeviceUid().slice(0, 8) + "_" + suffix).slice(0, 48)
-        : getPersistentDeviceClientId(cidPrefix);
+      const clientId = fixedCid
+        ? fixedCid.slice(0, 48)
+        : (suffix
+          ? (cidPrefix + "_" + getPersistentDeviceUid().slice(0, 8) + "_" + suffix).slice(0, 48)
+          : getPersistentDeviceClientId(cidPrefix));
+      const cleanSession = opts.cleanSession !== undefined ? Boolean(opts.cleanSession) : true;
+      const defaultSubQos = (opts.defaultSubscribeQos === 1 || opts.defaultSubscribeQos === 2)
+        ? opts.defaultSubscribeQos
+        : 0;
 
       try {
         const sock = new global.WebSocket(cfg.wsUrl || DEFAULT_WS_URL, "mqtt");
@@ -519,7 +709,7 @@
 
         sock.onopen = function () {
           try {
-            sock.send(buildMqttConnectFrame(clientId, cfg, opts.keepAliveSec || 60));
+            sock.send(buildMqttConnectFrame(clientId, cfg, opts.keepAliveSec || 60, { cleanSession: cleanSession }));
           } catch (_) {}
         };
 
@@ -534,7 +724,7 @@
                 connacked = true;
                 const topics = typeof opts.getTopics === "function" ? opts.getTopics() : opts.topics;
                 if (topics && (!Array.isArray(topics) || topics.length)) {
-                  try { sock.send(buildMqttSubscribeFrame(2, topics, 0)); } catch (_) {}
+                  try { sock.send(buildMqttSubscribeFrame(2, topics, defaultSubQos)); } catch (_) {}
                 }
                 clearInterval(pingTimer);
                 pingTimer = setInterval(function () {
@@ -548,7 +738,12 @@
               }
             } else if (frm.type === "DISCONNECT") {
               try { sock.close(); } catch (_) {}
+            } else if (frm.type === "PUBACK") {
+              if (typeof opts.onPuback === "function") opts.onPuback(frm.packetId, frm);
             } else if (frm.type === "PUBLISH") {
+              if (frm.qos === 1 && frm.packetId > 0 && sock.readyState === 1) {
+                try { sock.send(buildMqttPubackFrame(frm.packetId)); } catch (_) {}
+              }
               if (typeof opts.onPublish === "function") {
                 opts.onPublish(frm.topic, decodeUtf8Bytes(frm.payload), frm);
               }
@@ -581,7 +776,13 @@
     function publish(topic, payload, options) {
       if (!ws || ws.readyState !== 1 || !connacked || !topic) return false;
       try {
-        ws.send(buildMqttPublishFrame(topic, payload, options));
+        const pubOpts = (options && typeof options === "object")
+          ? Object.assign({}, options)
+          : (options === true ? { retain: true } : {});
+        if (pubOpts.qos === 1 && !pubOpts.packetId) {
+          pubOpts.packetId = allocPacketId();
+        }
+        ws.send(buildMqttPublishFrame(topic, payload, pubOpts));
         return true;
       } catch (_) {
         return false;
@@ -743,8 +944,14 @@
 
   let _inviteClient = null;
   function getInboxTopic(uid) {
-    const clean = String(uid || getPersistentDeviceUid() || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
+    const raw = String(uid || getPersistentDeviceUid() || "").trim();
+    const parsed = parseUserCode(raw);
+    const clean = parsed ? parsed.compact : raw.replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
     return clean ? (getTopicPrefix() + "/inbox/" + clean) : "";
+  }
+
+  function isReceiptAckType(type) {
+    return type === "MSG_ACK_DELIVERED" || type === "MSG_ACK_READ";
   }
 
   function flushInviteOutbox() {
@@ -757,25 +964,56 @@
       const msg = queue[i];
       if (!msg || (!msg.toId && !msg.toUid)) continue;
       const body = JSON.stringify(msg);
-      const isDirect = msg.type === "DIRECT_MSG";
+      const isDirect = msg.type === "DIRECT_MSG" || isReceiptAckType(msg.type);
       const okGlobal = isDirect ? false : _inviteClient.publish("azimute/invites", body);
-      const okUser = msg.toId ? _inviteClient.publish("azimute/user/" + String(msg.toId), body) : false;
+      const okUser = msg.toId ? _inviteClient.publish("azimute/user/" + String(msg.toId), body, { qos: 1 }) : false;
       const okUid = (msg.toUid && String(msg.toUid) !== ("num_" + String(msg.toId || "")))
-        ? _inviteClient.publish("azimute/user/" + String(msg.toUid), body)
+        ? _inviteClient.publish("azimute/user/" + String(msg.toUid), body, { qos: 1 })
         : false;
       const inboxTopic = (msg.toUid && String(msg.toUid) !== ("num_" + String(msg.toId || ""))) ? getInboxTopic(msg.toUid) : "";
-      const okInbox = inboxTopic ? _inviteClient.publish(inboxTopic, body) : false;
-      if (okGlobal || okUser || okUid || okInbox) sent++;
-      else remaining.push(msg);
+      const okInbox = inboxTopic ? _inviteClient.publish(inboxTopic, body, { qos: 1 }) : false;
+      if (okGlobal || okUser || okUid || okInbox) {
+        sent++;
+        if (msg.type === "DIRECT_MSG") {
+          const msgId = String(msg.msgId || msg.id || "");
+          if (msgId) {
+            if (global.AzMsgStore && typeof global.AzMsgStore.markAsSent === "function") {
+              global.AzMsgStore.markAsSent(msgId);
+            }
+            emitRuntimeEvent("rede:msg-sent", { msgId: msgId, convId: msg.convId || "" });
+          }
+        }
+      } else {
+        remaining.push(msg);
+      }
     }
     saveInviteQueue(INVITE_OUTBOX_KEY, remaining);
     return sent;
   }
 
+  function sendMessageReceipt(ackType, targetUid, msgId, convId, targetId) {
+    if (!isReceiptAckType(ackType) || !msgId || (!targetUid && !targetId)) return false;
+    const myUid = getPersistentDeviceUid();
+    return publishInviteSignal({
+      type: ackType,
+      msgId: String(msgId),
+      convId: String(convId || ""),
+      fromUid: myUid,
+      fromId: getLocalUserNumber(),
+      toUid: String(targetUid || ""),
+      toId: String(targetId || ""),
+      ts: Date.now()
+    });
+  }
+
   function ensureInviteClient() {
     if (_inviteClient) return _inviteClient;
     _inviteClient = createMqttClient({
-      clientIdPrefix: "az_inv",
+      clientId: function () {
+        return getWebClientId(getPersistentDeviceUid());
+      },
+      cleanSession: false,
+      defaultSubscribeQos: 1,
       canConnect: function () {
         return typeof global.WebSocket === "function" &&
           (typeof global.navigator === "undefined" || global.navigator.onLine !== false);
@@ -785,28 +1023,69 @@
         const topics = ["azimute/user/" + getLocalUserNumber(), "azimute/invites"];
         const devUid = getPersistentDeviceUid();
         if (devUid) {
+          const parsed = parseUserCode(devUid);
           const inboxTopic = getInboxTopic(devUid);
           if (inboxTopic) topics.unshift(inboxTopic);
+          if (parsed && parsed.suffix) {
+            const baseInbox = getInboxTopic(parsed.baseCode);
+            if (baseInbox && baseInbox !== inboxTopic) topics.unshift(baseInbox);
+          }
           topics.push("azimute/user/" + devUid);
+          if (parsed && parsed.compact && parsed.compact !== devUid) {
+            topics.push("azimute/user/" + parsed.compact);
+          }
         }
         return topics;
       },
       onConnack: function () {
         flushInviteOutbox();
+        emitRuntimeEvent("transport:invite-connected", {
+          clientId: getWebClientId(getPersistentDeviceUid())
+        });
       },
       onPublish: function (topic, payloadStr) {
         if (!payloadStr) return;
         let msg = null;
         try { msg = JSON.parse(payloadStr); } catch (_) {}
-        if (!msg || (msg.type !== "FRIEND_REQUEST" && msg.type !== "FRIEND_ACCEPT" && msg.type !== "DIRECT_MSG")) return;
+        if (!msg || (
+          msg.type !== "FRIEND_REQUEST" &&
+          msg.type !== "FRIEND_ACCEPT" &&
+          msg.type !== "DIRECT_MSG" &&
+          !isReceiptAckType(msg.type)
+        )) return;
         const myNum = getLocalUserNumber();
         const myUid = getPersistentDeviceUid();
+        const myParsed = parseUserCode(myUid);
         const toId = String(msg.toId || "");
         const toUid = String(msg.toUid || "");
-        const isForMe = (toId && toId === myNum) || (toUid && (toUid === myUid || toUid === ("num_" + myNum)));
+        const toParsed = parseUserCode(toUid);
+        const matchesCode = Boolean(
+          myParsed && toParsed &&
+          (toParsed.compact === myParsed.compact || toParsed.baseCompact === myParsed.baseCompact)
+        );
+        const isForMe = (toId && toId === myNum) ||
+          (toUid && (toUid === myUid || toUid === ("num_" + myNum) || matchesCode));
         if (!isForMe) return;
         if (String(msg.fromId || "") === myNum && !toUid) return;
         if (msg.fromUid && String(msg.fromUid) === myUid) return;
+
+        if (isReceiptAckType(msg.type)) {
+          const ackMsgId = String(msg.msgId || "");
+          const nextStatus = msg.type === "MSG_ACK_READ" ? "read" : "delivered";
+          if (ackMsgId && global.AzMsgStore && typeof global.AzMsgStore.updateMessageStatus === "function") {
+            global.AzMsgStore.updateMessageStatus(ackMsgId, nextStatus);
+          }
+          emitRuntimeEvent("rede:msg-ack", { msgId: ackMsgId, status: nextStatus, msg: msg });
+          return;
+        }
+
+        if (msg.type === "DIRECT_MSG") {
+          const rxMsgId = String(msg.msgId || msg.id || "");
+          if (rxMsgId && (msg.fromUid || msg.fromId)) {
+            sendMessageReceipt("MSG_ACK_DELIVERED", msg.fromUid || "", rxMsgId, msg.convId || "", msg.fromId || "");
+          }
+        }
+
         if (global.AzRedeMensagens && typeof global.AzRedeMensagens.handleFriendSignal === "function") {
           global.AzRedeMensagens.handleFriendSignal(msg);
         } else {
@@ -964,6 +1243,13 @@
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
     DEVICE_UID_KEY: DEVICE_UID_KEY,
+    USER_PROFILE_KEY: USER_PROFILE_KEY,
+    USER_CODE_KEY: USER_CODE_KEY,
+    CROCKFORD_B32_ALPHABET: CROCKFORD_B32_ALPHABET,
+    DEVICE_SUFFIX_LABELS: DEVICE_SUFFIX_LABELS,
+    parseUserCode: parseUserCode,
+    getUserCode: getOrLockUserCode,
+    setDeviceCodeSuffix: setDeviceCodeSuffix,
     getPersistentDeviceUid: getPersistentDeviceUid,
     getPersistentDeviceClientId: getPersistentDeviceClientId,
     getWebClientId: getWebClientId,
@@ -982,6 +1268,7 @@
     buildMqttConnectFrame: buildMqttConnectFrame,
     buildMqttSubscribeFrame: buildMqttSubscribeFrame,
     buildMqttPublishFrame: buildMqttPublishFrame,
+    buildMqttPubackFrame: buildMqttPubackFrame,
     buildMqttPingFrame: buildMqttPingFrame,
     decodeMqttIncomingFrames: decodeMqttIncomingFrames,
     createMqttClient: createMqttClient,
@@ -990,6 +1277,7 @@
     connectInviteChannel: startUserInviteChannel,
     getInboxTopic: getInboxTopic,
     publishInviteSignal: publishInviteSignal,
+    sendMessageReceipt: sendMessageReceipt,
     isInviteChannelConnected: function () { return Boolean(_inviteClient && _inviteClient.isConnected()); },
     joinRoomChannel: joinRoomChannel,
     leaveRoomChannel: leaveRoomChannel,

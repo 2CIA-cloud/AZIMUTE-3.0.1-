@@ -46,6 +46,7 @@ const ASSETS = [
   './js/core/gps-kalman-filter.js',
   './js/core/az-crypto.js',
   './js/core/az-transport.js',
+  './js/core/az-msg-store.js',
   './js/core/nav-manager.js',
   './js/core/notification-audio-hub.js',
   './js/core/az-idb.js',
