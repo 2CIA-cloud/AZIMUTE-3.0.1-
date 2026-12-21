@@ -4043,7 +4043,7 @@ await (async () => {
   const tr7 = sandbox.AzTransport;
   const uidA = tr7.getPersistentDeviceUid();
   const uidB = tr7.getPersistentDeviceUid();
-  assert(uidA && uidA === uidB && uidA.length >= 8, 'getPersistentDeviceUid deve ser persistente');
+  assert(uidA && uidA === uidB && uidA.length >= 7, 'getPersistentDeviceUid deve ser persistente');
   const cid1 = tr7.getPersistentDeviceClientId('live');
   const cid2 = tr7.getPersistentDeviceClientId('live');
   assert(cid1 && cid1 === cid2 && /^azimute_/.test(cid1), 'getPersistentDeviceClientId deve gerar clientId fixo por dispositivo');

@@ -2085,16 +2085,16 @@
         '<div style="font:900 20px monospace;color:#C5A869;letter-spacing:1.8px;">' + escHtml(myCode || myNum) + '</div>' +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;">' +
           '<button type="button" id="azRedeCopyProfileCodeBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 14px;">Copiar C\u00F3digo</button>' +
-          '<button type="button" id="azRedeCopyUserNumBtn" style="' + btnCss + 'padding:6px 12px;">N\u00FAmero #' + escHtml(myNum) + '</button>' +
+          '<button type="button" id="azRedeAddQrBtn" style="' + btnCss + 'background:#0D0D0D;color:#C5A869;padding:6px 14px;">Escanear QR</button>' +
         '</div>' +
       '</div>' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
-        '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Adicionar por Número</div>' +
+        '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Adicionar por C\u00F3digo</div>' +
         '<div style="display:flex;gap:6px;">' +
-          '<input id="azRedeAddNumInp" type="text" inputmode="numeric" placeholder="Digite o número do usuário" style="' + inpCss + 'flex:1;min-width:0;font-size:12px;" />' +
+          '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite AZ-XXXX, AZ-XXXX-XXXX ou n\u00FAmero" style="' + inpCss + 'flex:1;min-width:0;font-size:12px;" />' +
           '<button type="button" id="azRedeSendFriendInvBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:7px 12px;flex-shrink:0;">Enviar Convite</button>' +
         '</div>' +
-        (sentList.length ? ('<div style="font:600 10px monospace;color:#8E8E93;">Convites enviados pendentes: ' + sentList.map(function (s) { return '#' + escHtml(s.toUserNumber); }).join(', ') + '</div>') : '') +
+        (sentList.length ? ('<div style="font:600 10px monospace;color:#8E8E93;">Convites enviados pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || ('#' + s.toUserNumber)); }).join(', ') + '</div>') : '') +
       '</div>' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">' +
         '<div style="font:900 11px system-ui,sans-serif;color:#C5A869;">Convites Recebidos (' + recList.length + ')</div>' +
@@ -2712,81 +2712,82 @@
         renderView();
       };
     }
-    const headerQrBtn = byId("azRedeHeaderQrBtn");
-    if (headerQrBtn) {
-      headerQrBtn.onclick = function () {
-        if (!global.AzQrModal || typeof global.AzQrModal.open !== "function") return;
-        global.AzQrModal.open({
-          onAddUser: function (parsed) {
-            if (!parsed || !parsed.code) return;
-            const conv = ensureDirectConversation(parsed.code, parsed.code, "", "");
-            if (conv) {
-              ui.activeConvId = conv.id;
-              ui.convScreen = "chat";
-              ui.convInfoOpen = false;
-              ui.chatHistoryLimit = 50;
-              loadConversationFromStore(conv.id, 50, false);
-              persistState();
-              renderView();
-            }
-            const Az = getAz();
-            if (Az && typeof Az.showToast === "function") Az.showToast("Convite enviado para " + parsed.code, 2200);
-          },
-          onJoinGroup: function (parsed) {
-            if (!parsed || !parsed.roomId) return;
-            const Az = getAz();
-            if (parsed.exp && Number(parsed.exp) > 0 && Date.now() > Number(parsed.exp)) {
-              if (Az && typeof Az.showToast === "function") Az.showToast("Convite expirado para o grupo " + parsed.roomId, 2600);
-              return;
-            }
-            const existingConv = Object.values(state.conversations || {}).find(function (c) {
-              if (!c || c.kind === "direct") return false;
-              const rc = String(c.roomCode || c.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-              return rc === parsed.roomId;
-            });
-            if (existingConv && existingConv.inviteToken && parsed.token && String(existingConv.inviteToken) !== String(parsed.token)) {
-              if (Az && typeof Az.showToast === "function") Az.showToast("C\u00F3digo de grupo inv\u00E1lido ou renovado.", 2600);
-              return;
-            }
-            if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
-              global.AzTransport.joinRoomChannel(parsed.roomId);
-            }
-            let targetConv = existingConv;
-            if (!targetConv) {
-              const cid = "grp_" + parsed.roomId;
-              targetConv = state.conversations[cid] || {
-                id: cid,
-                kind: "garrison",
-                tipo: "grupo",
-                title: parsed.roomId,
-                roomCode: parsed.roomId,
-                inviteToken: parsed.token || "",
-                inviteExp: parsed.exp || 0,
-                unread: 0,
-                pinnedMsgIds: [],
-                messages: []
-              };
-              state.conversations[cid] = targetConv;
-            } else if (parsed.token) {
-              targetConv.inviteToken = parsed.token;
-              if (parsed.exp) targetConv.inviteExp = parsed.exp;
-            }
-            ui.activeConvId = targetConv.id;
+    const openRedeQrModal = function () {
+      if (!global.AzQrModal || typeof global.AzQrModal.open !== "function") return;
+      global.AzQrModal.open({
+        onAddUser: function (parsed) {
+          if (!parsed || !parsed.code) return;
+          const conv = ensureDirectConversation(parsed.code, parsed.code, "", "");
+          if (conv) {
+            ui.activeConvId = conv.id;
             ui.convScreen = "chat";
             ui.convInfoOpen = false;
             ui.chatHistoryLimit = 50;
+            loadConversationFromStore(conv.id, 50, false);
             persistState();
-            loadConversationFromStore(targetConv.id, 50, false);
-            if (Az && typeof Az.showToast === "function") Az.showToast("Entrando no grupo " + parsed.roomId, 2200);
             renderView();
-          },
-          onNewGroup: function () {
-            const nb = byId("azRedeNewGroupBtn");
-            if (nb) nb.click();
           }
-        });
-      };
-    }
+          const Az = getAz();
+          if (Az && typeof Az.showToast === "function") Az.showToast("Convite enviado para " + parsed.code, 2200);
+        },
+        onJoinGroup: function (parsed) {
+          if (!parsed || !parsed.roomId) return;
+          const Az = getAz();
+          if (parsed.exp && Number(parsed.exp) > 0 && Date.now() > Number(parsed.exp)) {
+            if (Az && typeof Az.showToast === "function") Az.showToast("Convite expirado para o grupo " + parsed.roomId, 2600);
+            return;
+          }
+          const existingConv = Object.values(state.conversations || {}).find(function (c) {
+            if (!c || c.kind === "direct") return false;
+            const rc = String(c.roomCode || c.id || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+            return rc === parsed.roomId;
+          });
+          if (existingConv && existingConv.inviteToken && parsed.token && String(existingConv.inviteToken) !== String(parsed.token)) {
+            if (Az && typeof Az.showToast === "function") Az.showToast("C\u00F3digo de grupo inv\u00E1lido ou renovado.", 2600);
+            return;
+          }
+          if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+            global.AzTransport.joinRoomChannel(parsed.roomId);
+          }
+          let targetConv = existingConv;
+          if (!targetConv) {
+            const cid = "grp_" + parsed.roomId;
+            targetConv = state.conversations[cid] || {
+              id: cid,
+              kind: "garrison",
+              tipo: "grupo",
+              title: parsed.roomId,
+              roomCode: parsed.roomId,
+              inviteToken: parsed.token || "",
+              inviteExp: parsed.exp || 0,
+              unread: 0,
+              pinnedMsgIds: [],
+              messages: []
+            };
+            state.conversations[cid] = targetConv;
+          } else if (parsed.token) {
+            targetConv.inviteToken = parsed.token;
+            if (parsed.exp) targetConv.inviteExp = parsed.exp;
+          }
+          ui.activeConvId = targetConv.id;
+          ui.convScreen = "chat";
+          ui.convInfoOpen = false;
+          ui.chatHistoryLimit = 50;
+          persistState();
+          loadConversationFromStore(targetConv.id, 50, false);
+          if (Az && typeof Az.showToast === "function") Az.showToast("Entrando no grupo " + parsed.roomId, 2200);
+          renderView();
+        },
+        onNewGroup: function () {
+          const nb = byId("azRedeNewGroupBtn");
+          if (nb) nb.click();
+        }
+      });
+    };
+    const headerQrBtn = byId("azRedeHeaderQrBtn");
+    if (headerQrBtn) headerQrBtn.onclick = openRedeQrModal;
+    const addQrBtn = byId("azRedeAddQrBtn");
+    if (addQrBtn) addQrBtn.onclick = openRedeQrModal;
     const copyProfCodeBtn = byId("azRedeCopyProfileCodeBtn");
     if (copyProfCodeBtn) {
       copyProfCodeBtn.onclick = function () { copyUserCodeToClipboard(getMyUserCode()); };
@@ -2805,26 +2806,47 @@
     if (sendFriendInvBtn) {
       sendFriendInvBtn.onclick = function () {
         const inp = byId("azRedeAddNumInp");
-        const targetNum = String(inp ? inp.value : "").replace(/\D+/g, "");
+        const rawInput = String(inp ? inp.value : "").trim();
+        const parsedCode = (global.AzTransport && typeof global.AzTransport.parseUserCode === "function")
+          ? global.AzTransport.parseUserCode(rawInput)
+          : null;
+        const targetNum = parsedCode ? "" : rawInput.replace(/\D+/g, "");
         const myNum = getOrCreateUserNumber();
+        const myCode = getMyUserCode();
+        const myParsed = (global.AzTransport && typeof global.AzTransport.parseUserCode === "function")
+          ? global.AzTransport.parseUserCode(myCode)
+          : null;
         const Az = getAz();
-        if (!targetNum || targetNum.length < 4) {
-          if (Az && Az.showToast) Az.showToast("Digite um número de usuário válido.", 2000);
+        if (!parsedCode && (!targetNum || targetNum.length < 4)) {
+          if (Az && Az.showToast) Az.showToast("Digite um c\u00F3digo AZ-XXXX v\u00E1lido ou n\u00FAmero.", 2000);
           return;
         }
-        if (targetNum === myNum) {
-          if (Az && Az.showToast) Az.showToast("Este já é o seu número de usuário.", 2000);
+        if ((parsedCode && myParsed && parsedCode.baseCode === myParsed.baseCode) || (targetNum && targetNum === myNum)) {
+          if (Az && Az.showToast) Az.showToast("Este j\u00E1 \u00E9 o seu c\u00F3digo de usu\u00E1rio.", 2000);
           return;
         }
-        if ((state.friends || []).some(function (f) { return String(f.userNumber) === targetNum; })) {
-          if (Az && Az.showToast) Az.showToast("Usuário já está na sua lista de amigos.", 2000);
+        const alreadyFriend = (state.friends || []).some(function (f) {
+          if (!f) return false;
+          if (targetNum && String(f.userNumber) === targetNum) return true;
+          if (parsedCode && f.uid) {
+            const fp = (global.AzTransport && typeof global.AzTransport.parseUserCode === "function")
+              ? global.AzTransport.parseUserCode(f.uid)
+              : null;
+            return Boolean(fp && fp.baseCode === parsedCode.baseCode) || String(f.uid) === parsedCode.fullCode;
+          }
+          return false;
+        });
+        if (alreadyFriend) {
+          if (Az && Az.showToast) Az.showToast("Usu\u00E1rio j\u00E1 est\u00E1 na sua lista de amigos.", 2000);
           return;
         }
-        const tacObj = getTac();
-        const myUid = (tacObj && tacObj.myId) || myProfile.uid;
-        const myQra = (myProfile.indicativo || "OPERADOR") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
+        const myQra = (myProfile.indicativo || "USUARIO") + (myProfile.funcao ? (" - " + myProfile.funcao) : "");
         const invId = makeId("finv");
-        if (!(state.sentInvites || []).some(function (s) { return String(s.toUserNumber) === targetNum; })) {
+        if (parsedCode) {
+          if (!(state.sentInvites || []).some(function (s) { return String(s.toUid || "") === parsedCode.fullCode; })) {
+            state.sentInvites.unshift({ id: invId, toUid: parsedCode.fullCode, toUserNumber: "", ts: Date.now(), status: "pending" });
+          }
+        } else if (!(state.sentInvites || []).some(function (s) { return String(s.toUserNumber) === targetNum; })) {
           state.sentInvites.unshift({ id: invId, toUserNumber: targetNum, ts: Date.now(), status: "pending" });
         }
         persistState();
@@ -2832,9 +2854,11 @@
           global.AzTransport.publishInviteSignal({
             type: "FRIEND_REQUEST",
             fromId: myNum,
+            fromUid: myCode || myProfile.uid,
             fromName: myQra,
             fromAvatar: myProfile.emblemaDataUrl || "",
             toId: targetNum,
+            toUid: parsedCode ? parsedCode.fullCode : "",
             timestamp: Date.now()
           });
         }

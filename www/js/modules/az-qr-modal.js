@@ -29,9 +29,11 @@
 
   function parseUserCodeFallback(raw) {
     const compact = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const m = /^AZ([0-9A-HJKMNP-TV-Z]{8})([123])?$/.exec(compact);
+    const m = /^AZ([0-9A-HJKMNP-TV-Z]{4}|[0-9A-HJKMNP-TV-Z]{8})([123])?$/.exec(compact);
     if (!m) return null;
-    const base = "AZ-" + m[1].slice(0, 4) + "-" + m[1].slice(4, 8);
+    const base = m[1].length === 8
+      ? ("AZ-" + m[1].slice(0, 4) + "-" + m[1].slice(4, 8))
+      : ("AZ-" + m[1]);
     return {
       baseCode: base,
       suffix: m[2] || "",
@@ -347,7 +349,7 @@
           '<input type="file" id="azQrGalleryInp" accept="image/*" style="display:none;" />' +
         '</div>' +
         '<div style="display:flex;gap:6px;">' +
-          '<input id="azQrManualInp" type="text" placeholder="AZ-XXXX-XXXX ou azimute://..." style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(197,168,105,0.35);background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;outline:none;" />' +
+          '<input id="azQrManualInp" type="text" placeholder="AZ-XXXX ou azimute://..." style="flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(197,168,105,0.35);background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;outline:none;" />' +
           '<button type="button" id="azQrManualSubmitBtn" style="padding:8px 12px;border-radius:8px;border:1px solid #C5A869;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">Validar</button>' +
         '</div>' +
         '<div id="azQrConfirmBox" style="display:none;flex-direction:column;gap:6px;padding:10px;border-radius:10px;background:#0D0D0D;border:1px solid #C5A869;"></div>' +

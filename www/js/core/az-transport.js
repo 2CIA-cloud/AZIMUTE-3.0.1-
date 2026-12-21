@@ -404,15 +404,17 @@
   }
 
   /**
-   * Valida e normaliza codigo no formato AZ-XXXX-XXXX (Crockford Base32) com sufixo opcional (-1, -2, -3).
+   * Valida e normaliza codigo no formato AZ-XXXX (ou legado AZ-XXXX-XXXX) Crockford Base32 com sufixo opcional (-1, -2, -3).
    */
   function parseUserCode(raw) {
     const compact = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    const m = /^AZ([0-9A-HJKMNP-TV-Z]{8})([123])?$/.exec(compact);
+    const m = /^AZ([0-9A-HJKMNP-TV-Z]{4}|[0-9A-HJKMNP-TV-Z]{8})([123])?$/.exec(compact);
     if (!m) return null;
     const body = m[1];
     const suffix = m[2] || "";
-    const baseCode = "AZ-" + body.slice(0, 4) + "-" + body.slice(4, 8);
+    const baseCode = body.length === 8
+      ? ("AZ-" + body.slice(0, 4) + "-" + body.slice(4, 8))
+      : ("AZ-" + body);
     const fullCode = suffix ? (baseCode + "-" + suffix) : baseCode;
     return {
       baseCode: baseCode,
@@ -476,7 +478,7 @@
   }
 
   /**
-   * Retorna ou gera e trava no perfil do usuario o codigo fixo imutavel AZ-XXXX-XXXX,
+   * Retorna ou gera e trava no perfil do usuario o codigo fixo imutavel AZ-XXXX,
    * aceitando sufixo opcional de dispositivo (-1 celular principal, -2 secundario, -3 base).
    */
   function getOrLockUserCode(deviceSuffix) {
@@ -487,8 +489,8 @@
       if (memParsed) {
         parsed = memParsed;
       } else {
-        const body = generateCrockfordBase32(8);
-        parsed = parseUserCode("AZ-" + body.slice(0, 4) + "-" + body.slice(4, 8));
+        const body = generateCrockfordBase32(4);
+        parsed = parseUserCode("AZ-" + body);
       }
     }
     const reqSuffix = normalizeDeviceSuffix(deviceSuffix);
