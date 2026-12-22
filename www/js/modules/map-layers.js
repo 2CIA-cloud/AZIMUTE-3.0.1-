@@ -259,11 +259,11 @@
 
   const TEAM_SHAPES = [
     { id: "hexagono", label: "01 · CMT (Hexágono)" },
-    { id: "triangulo", label: "02 · P1 (Triângulo)" },
-    { id: "circulo", label: "03 · MOT (Círculo)" },
+    { id: "circulo", label: "02 · MPT (Círculo)" },
+    { id: "triangulo", label: "03 · P1 (Triângulo)" },
     { id: "losango", label: "04 · P2 (Losango)" },
-    { id: "quadrado_cruz", label: "Quadrado Cruz (Drone)" },
-    { id: "quadrado", label: "Quadrado" }
+    { id: "quadrado_cruz", label: "Drone (Quadrado Cruz)" },
+    { id: "quadrado", label: "K9 (Quadrado)" }
   ];
 
   function normalizeOperatorShape(shapeId) {
@@ -275,11 +275,13 @@
   function resolveShapeForFunctionRole(roleRaw, fallbackShape) {
     const r = String(roleRaw || "").trim().toUpperCase();
     if (!r) return normalizeOperatorShape(fallbackShape);
-    if (r.indexOf("CMT") >= 0 || r.indexOf("01") === 0 || r.indexOf("COMANDANTE") >= 0) return "hexagono";
-    if (r.indexOf("P1") >= 0 || r.indexOf("02") === 0 || r.indexOf("PONTA") >= 0) return "triangulo";
-    if (r.indexOf("MPT") >= 0 || r.indexOf("MOT") >= 0 || r.indexOf("03") === 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("VTR") >= 0) return "circulo";
+    if (r.indexOf("ADM") >= 0 || r.indexOf("CMT") >= 0 || r.indexOf("01") === 0 || r.indexOf("COMANDANTE") >= 0) return "hexagono";
+    if (r.indexOf("MPT") >= 0 || r.indexOf("MOT") >= 0 || r.indexOf("02") === 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("VTR") >= 0) return "circulo";
+    if (r.indexOf("P1") >= 0 || r.indexOf("03") === 0 || r.indexOf("PONTA") >= 0) return "triangulo";
     if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0 || r.indexOf("APOIO") >= 0) return "losango";
     if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return "quadrado_cruz";
+    if (r.indexOf("K9") >= 0) return "quadrado";
+    if (r.indexOf("INTEGRANTE") >= 0 || r.indexOf("PE") >= 0) return "circulo";
     return normalizeOperatorShape(fallbackShape);
   }
 

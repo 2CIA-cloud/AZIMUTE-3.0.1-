@@ -1241,9 +1241,9 @@
     if (cfgRing) {
       const avUrl = getAvatarDataUrl();
       if (avUrl && /^data:image\/|^https?:\/\//i.test(avUrl)) {
-        cfgRing.innerHTML = '<img src="' + avUrl.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;" />';
+        cfgRing.innerHTML = '<img src="' + avUrl.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;pointer-events:none;" />';
       } else {
-        cfgRing.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
+        cfgRing.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
       }
     }
   }
@@ -1315,11 +1315,29 @@
     rd.readAsDataURL(file);
   }
 
+  function openAvatarFullscreen(url) {
+    if (!doc || !doc.body || !url) return;
+    const prev = doc.getElementById("azCfgAvatarFullscreenModal");
+    if (prev) prev.remove();
+    const m = doc.createElement("div");
+    m.id = "azCfgAvatarFullscreenModal";
+    m.style.cssText = "position:fixed;inset:0;z-index:100140;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;";
+    m.innerHTML =
+      '<img src="' + String(url).replace(/"/g, "&quot;") + '" alt="Foto de perfil" style="max-width:min(92vw,420px);max-height:72vh;border-radius:16px;border:1px solid #C5A869;object-fit:contain;background:#0D0D0D;" />' +
+      '<button type="button" id="azCfgAvatarFullCloseBtn" style="padding:10px 22px;border-radius:10px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 13px system-ui,sans-serif;cursor:pointer;">Fechar</button>';
+    doc.body.appendChild(m);
+    const close = function () { if (m && m.parentNode) m.parentNode.removeChild(m); };
+    m.onclick = function (ev) { if (ev && ev.target === m) close(); };
+    const cb = doc.getElementById("azCfgAvatarFullCloseBtn");
+    if (cb) cb.onclick = close;
+  }
+
   function openAvatarMenu() {
     if (!doc || !doc.body) return;
     const existing = doc.getElementById("azCfgAvatarSheet");
     if (existing) existing.remove();
-    const hasPhoto = Boolean(getAvatarDataUrl());
+    const curAvatar = getAvatarDataUrl();
+    const hasPhoto = Boolean(curAvatar);
     const sheet = doc.createElement("div");
     sheet.id = "azCfgAvatarSheet";
     sheet.style.cssText = "position:fixed;inset:0;z-index:100120;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;padding:12px;";
@@ -1329,7 +1347,9 @@
           '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Foto de perfil</span>' +
           '<button type="button" id="azCfgAvatarCloseBtn" style="background:none;border:none;color:#9CA3AF;font:600 13px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
         '</div>' +
-        '<button type="button" id="azCfgAvatarPickBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 14px system-ui,sans-serif;cursor:pointer;">' + (hasPhoto ? 'Trocar foto' : 'Adicionar foto') + '</button>' +
+        (hasPhoto ? '<button type="button" id="azCfgAvatarViewBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#F5F5F5;font:600 14px system-ui,sans-serif;cursor:pointer;">Ver foto</button>' : '') +
+        '<label for="azCfgAvatarSheetFileInp" style="width:100%;padding:12px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 14px system-ui,sans-serif;cursor:pointer;text-align:center;display:block;box-sizing:border-box;">' + (hasPhoto ? 'Trocar foto' : 'Adicionar foto') + '</label>' +
+        '<input type="file" id="azCfgAvatarSheetFileInp" accept="image/*" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0.01;" />' +
         (hasPhoto ? '<button type="button" id="azCfgAvatarRemoveBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#EF4444;font:600 14px system-ui,sans-serif;cursor:pointer;">Remover foto</button>' : '') +
       '</div>';
     doc.body.appendChild(sheet);
@@ -1337,28 +1357,22 @@
     sheet.onclick = function (ev) { if (ev && ev.target === sheet) closeSheet(); };
     const closeBtn = doc.getElementById("azCfgAvatarCloseBtn");
     if (closeBtn) closeBtn.onclick = closeSheet;
-    const pickBtn = doc.getElementById("azCfgAvatarPickBtn");
-    if (pickBtn) {
-      pickBtn.onclick = function () {
-        let inp = doc.getElementById("azCfgAvatarFileInput");
-        if (!inp) {
-          inp = doc.createElement("input");
-          inp.type = "file";
-          inp.accept = "image/*";
-          inp.id = "azCfgAvatarFileInput";
-          inp.style.display = "none";
-          doc.body.appendChild(inp);
-        }
-        inp.value = "";
-        inp.onchange = function () {
-          const f = inp.files && inp.files[0];
-          if (!f) return;
-          compressAvatarFile(f, function (dataUrl) {
-            setAvatarDataUrl(dataUrl);
-            closeSheet();
-          });
-        };
-        inp.click();
+    const viewBtn = doc.getElementById("azCfgAvatarViewBtn");
+    if (viewBtn) {
+      viewBtn.onclick = function () {
+        closeSheet();
+        openAvatarFullscreen(curAvatar);
+      };
+    }
+    const fileInp = doc.getElementById("azCfgAvatarSheetFileInp");
+    if (fileInp) {
+      fileInp.onchange = function () {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        compressAvatarFile(f, function (dataUrl) {
+          setAvatarDataUrl(dataUrl);
+          closeSheet();
+        });
       };
     }
     const remBtn = doc.getElementById("azCfgAvatarRemoveBtn");
@@ -1368,6 +1382,95 @@
         closeSheet();
       };
     }
+  }
+
+  async function queryBrowserPermission(name) {
+    try {
+      if (global.navigator && global.navigator.permissions && typeof global.navigator.permissions.query === "function") {
+        const res = await global.navigator.permissions.query({ name: name });
+        return res && res.state === "granted";
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function runDeviceDiagnostics() {
+    const listEl = doc && doc.getElementById("azDeviceDiagList");
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="py-2 text-gray-400">Verificando permiss\u00F5es e servi\u00E7os...</div>';
+    const nativePlug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    let st = null;
+    if (nativePlug && typeof nativePlug.getBackgroundReadinessJson === "function") {
+      try {
+        st = await nativePlug.getBackgroundReadinessJson();
+      } catch (_) {}
+    }
+    if (!st) {
+      const geoPerm = await queryBrowserPermission("geolocation");
+      const camPerm = await queryBrowserPermission("camera");
+      const micPerm = await queryBrowserPermission("microphone");
+      const notifOk = (typeof global.Notification !== "undefined") ? (global.Notification.permission === "granted") : false;
+      st = {
+        hasFineLocation: Boolean(geoPerm),
+        hasBackgroundLocation: false,
+        hasPostNotifications: notifOk,
+        ignoringBattery: true,
+        gpsSystemEnabled: Boolean(global.navigator && global.navigator.geolocation),
+        hasCamera: Boolean(camPerm),
+        hasMicrophone: Boolean(micPerm),
+        canScheduleExactAlarms: true,
+        serviceRunning: false,
+        _webFallback: true
+      };
+    }
+    const rows = [
+      { key: "fine_location", label: "Localiza\u00E7\u00E3o precisa", ok: Boolean(st.hasFineLocation), fixable: true },
+      { key: "bg_location", label: "Localiza\u00E7\u00E3o em segundo plano (Tempo todo)", ok: Boolean(st.hasBackgroundLocation), fixable: !st._webFallback },
+      { key: "notifications", label: "Notifica\u00E7\u00F5es", ok: Boolean(st.hasPostNotifications), fixable: true },
+      { key: "battery", label: "Bateria sem restri\u00E7\u00F5es", ok: Boolean(st.ignoringBattery), fixable: !st._webFallback },
+      { key: "gps_system", label: "GPS / Localiza\u00E7\u00E3o do sistema", ok: Boolean(st.gpsSystemEnabled), fixable: !st._webFallback },
+      { key: "camera", label: "C\u00E2mera (QR Code / Scanner)", ok: Boolean(st.hasCamera), fixable: true },
+      { key: "microphone", label: "Microfone (\u00E1udio / voz)", ok: Boolean(st.hasMicrophone), fixable: true },
+      { key: "exact_alarm", label: "Alarme exato", ok: Boolean(st.canScheduleExactAlarms), fixable: !st._webFallback },
+      { key: "bg_service", label: "Servi\u00E7o em segundo plano", ok: Boolean(st.serviceRunning), okText: "Ativo", failText: "Parado", fixable: false }
+    ];
+    listEl.innerHTML = rows.map(function (r) {
+      const okTxt = r.okText || "Habilitada";
+      const failTxt = r.failText || "Desabilitada";
+      const statusHtml = r.ok
+        ? '<span style="color:#4ADE80;font-weight:600;">' + okTxt + '</span>'
+        : '<span style="color:#F59E0B;font-weight:600;">' + failTxt + '</span>';
+      const fixBtn = (!r.ok && r.fixable)
+        ? '<button type="button" data-az-diag-fix="' + r.key + '" class="px-2.5 py-1 rounded-md bg-[#1C1C1F] border border-[#262629] text-[#C5A869] text-[11px] font-semibold cursor-pointer shrink-0">Corrigir</button>'
+        : '';
+      return '<div class="py-2.5 flex items-center justify-between gap-2">' +
+        '<div class="min-w-0">' +
+          '<div class="text-xs font-medium text-[#F5F5F5]">' + r.label + '</div>' +
+          '<div class="text-[11px] mt-0.5">' + statusHtml + '</div>' +
+        '</div>' +
+        fixBtn +
+      '</div>';
+    }).join("");
+    listEl.querySelectorAll("[data-az-diag-fix]").forEach(function (btn) {
+      btn.onclick = async function () {
+        const k = btn.getAttribute("data-az-diag-fix");
+        if (nativePlug && typeof nativePlug.openDiagnosticFix === "function") {
+          try { await nativePlug.openDiagnosticFix({ kind: k }); } catch (_) {}
+        } else {
+          if (k === "notifications" && typeof global.Notification !== "undefined" && global.Notification.requestPermission) {
+            try { await global.Notification.requestPermission(); } catch (_) {}
+          } else if (k === "fine_location" && global.navigator && global.navigator.geolocation) {
+            try { global.navigator.geolocation.getCurrentPosition(function () { runDeviceDiagnostics(); }, function () {}); } catch (_) {}
+          } else if ((k === "camera" || k === "microphone") && global.navigator && global.navigator.mediaDevices && global.navigator.mediaDevices.getUserMedia) {
+            try {
+              const stream = await global.navigator.mediaDevices.getUserMedia(k === "camera" ? { video: true } : { audio: true });
+              if (stream && stream.getTracks) stream.getTracks().forEach(function (t) { t.stop(); });
+            } catch (_) {}
+          }
+        }
+        setTimeout(runDeviceDiagnostics, 700);
+      };
+    });
   }
 
   function openAccountModal() {
@@ -1665,6 +1768,7 @@
     getAvatarDataUrl: getAvatarDataUrl,
     setAvatarDataUrl: setAvatarDataUrl,
     openAvatarMenu: openAvatarMenu,
+    runDeviceDiagnostics: runDeviceDiagnostics,
     renderRecurrentRosterLists: renderRecurrentRosterLists
   };
 })(typeof window !== "undefined" ? window : globalThis);

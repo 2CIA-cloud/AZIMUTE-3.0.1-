@@ -19,12 +19,12 @@
   ];
 
   const FUNCTION_ROLES = [
-    { id: "01_CMT", label: "01 CMT", shape: "losango" },
+    { id: "01_CMT", label: "01 CMT", shape: "hexagono" },
     { id: "02_MOT", label: "02 MPT", shape: "circulo" },
     { id: "03_P1", label: "03 P1", shape: "triangulo" },
-    { id: "04_P2", label: "04 P2", shape: "circulo" },
+    { id: "04_P2", label: "04 P2", shape: "losango" },
     { id: "DRONE", label: "Drone", shape: "quadrado_cruz" },
-    { id: "K9", label: "K9", shape: "hexagono" },
+    { id: "K9", label: "K9", shape: "quadrado" },
     { id: "INTEGRANTE_PE", label: "Integrante a Pé", shape: "circulo" }
   ];
 
@@ -244,23 +244,29 @@
   }
 
   function renderRoleGeometrySvg(roleIdOrText, colorHex, sizePx) {
-    const meta = resolveRoleMeta(roleIdOrText);
+    const Az = getAz();
+    const fallbackMeta = resolveRoleMeta(roleIdOrText);
+    const shape = (Az && typeof Az.resolveShapeForFunctionRole === "function")
+      ? Az.resolveShapeForFunctionRole(roleIdOrText, fallbackMeta.shape)
+      : fallbackMeta.shape;
     const col = String(colorHex || "#C5A869");
     const sz = Number(sizePx) || 18;
     let inner = "";
-    if (meta.shape === "losango") {
+    if (shape === "losango") {
       inner = '<polygon points="12,2 22,12 12,22 2,12" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>';
-    } else if (meta.shape === "triangulo") {
+    } else if (shape === "triangulo") {
       inner = '<polygon points="12,2.2 22,20.5 2,20.5" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>';
-    } else if (meta.shape === "quadrado_cruz") {
+    } else if (shape === "quadrado_cruz") {
       inner = '<rect x="3.5" y="3.5" width="17" height="17" rx="2.2" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>' +
               '<line x1="12" y1="6.8" x2="12" y2="17.2" stroke="#0D0D0D" stroke-width="2"/><line x1="6.8" y1="12" x2="17.2" y2="12" stroke="#0D0D0D" stroke-width="2"/>';
-    } else if (meta.shape === "hexagono") {
+    } else if (shape === "quadrado") {
+      inner = '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>';
+    } else if (shape === "hexagono") {
       inner = '<polygon points="12,2 20.8,7 20.8,17 12,22 3.2,17 3.2,7" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>';
     } else {
       inner = '<circle cx="12" cy="12" r="8.8" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.8"/>';
     }
-    return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" data-role-shape="' + meta.shape + '" style="flex-shrink:0;display:inline-block;vertical-align:middle;">' + inner + '</svg>';
+    return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" data-role-shape="' + shape + '" style="flex-shrink:0;display:inline-block;vertical-align:middle;">' + inner + '</svg>';
   }
 
   function getMyUserCode() {
@@ -1252,6 +1258,32 @@
     });
   }
 
+  function getTotalUnreadCount() {
+    let total = 0;
+    Object.values(state.conversations || {}).forEach(function (c) {
+      if (c && !c.archived && Number(c.unread) > 0) total += Number(c.unread) || 0;
+    });
+    return total;
+  }
+
+  function syncRedeUnreadBadge() {
+    if (typeof document === "undefined") return;
+    const total = getTotalUnreadCount();
+    const label = total > 99 ? "99+" : String(total);
+    ["azBnavRedeNotifBadge", "azHeaderRedeNotifBadge"].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = label;
+      if (total > 0) {
+        el.classList.remove("hidden");
+        el.classList.add("is-visible");
+      } else {
+        el.classList.add("hidden");
+        el.classList.remove("is-visible");
+      }
+    });
+  }
+
   function markConversationMessagesRead(convId) {
     const conv = state.conversations[convId || ui.activeConvId];
     if (!conv) return 0;
@@ -1271,6 +1303,7 @@
       });
     });
     persistState();
+    syncRedeUnreadBadge();
     return Object.keys(unreadIdsBySender).length;
   }
 
@@ -2462,6 +2495,7 @@
   }
 
   function renderView() {
+    syncRedeUnreadBadge();
     if (typeof document === "undefined") return;
     const host = document.getElementById("view-rede");
     if (!host) return;

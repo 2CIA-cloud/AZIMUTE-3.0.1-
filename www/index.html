@@ -226,6 +226,7 @@
                     <span id="headerRedePipe" class="text-pmmg-khaki/50 font-light text-base sm:text-lg select-none shrink-0">|</span>
                     <button type="button" onclick="openCurrentNetworkBattalionModal()" id="statusBarBtnRede" class="min-h-[44px] min-w-0 max-w-full px-2 sm:px-3 py-2 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-card border border-[#C5A869] text-pmmg-khaki font-mono font-extrabold text-[11px] sm:text-sm flex items-center justify-center overflow-hidden shadow-sm transition-all cursor-pointer" style="min-width:0;max-width:100%;" title="Ver dados do Batalhão da Rede atual">
                         <span id="statusBarRedeText" class="tracking-wide whitespace-nowrap block">Aguardando GPS</span>
+                        <span id="azHeaderRedeNotifBadge" class="hidden ml-1.5 px-1.5 py-0.5 rounded-full bg-[#C5A869] text-[#0D0D0D] font-mono text-[9.5px] font-extrabold leading-none shrink-0" aria-hidden="true">0</span>
                     </button>
                 </div>
 
@@ -2110,6 +2111,7 @@
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                 </svg>
                 <span class="truncate">Rede</span>
+                <span id="azBnavRedeNotifBadge" class="hidden" aria-hidden="true">0</span>
             </button>
             <button type="button" onclick="showView('atalhos')" id="bnav-atalhos" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-lg transition-all cursor-pointer" title="Funções, Alvos e Turno">
                 <i data-lucide="grid" class="w-4 h-4 mb-0.5"></i>

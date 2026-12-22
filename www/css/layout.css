@@ -472,7 +472,8 @@
         }
         /* Icone e selos de notificacao de mensagens nao lidas */
         #azTopNotifBadge,
-        #azBnavMapNotifBadge {
+        #azBnavMapNotifBadge,
+        #azBnavRedeNotifBadge {
             position: absolute;
             top: 2px;
             right: 2px;
@@ -491,10 +492,24 @@
             align-items: center;
             justify-content: center;
             pointer-events: none;
+            z-index: 2;
+        }
+        #azBnavRedeNotifBadge {
+            background: #C5A869;
+            color: #0D0D0D;
+            min-width: 16px;
+            height: 16px;
+            line-height: 14px;
         }
         #azTopNotifBadge.is-visible,
-        #azBnavMapNotifBadge.is-visible {
+        #azBnavMapNotifBadge.is-visible,
+        #azBnavRedeNotifBadge.is-visible {
             display: inline-flex !important;
+        }
+        #azHeaderRedeNotifBadge.is-visible {
+            display: inline-flex !important;
+            align-items: center;
+            justify-content: center;
         }
         #azTopNotifBtn.has-unread {
             border-color: #EF4444 !important;
