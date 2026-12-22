@@ -3320,8 +3320,8 @@
                 enabled: item.id !== 'foto_numeros' && item.defaultEnabled
             }));
             try {
-                if (localStorage.getItem('az_qa_home_v11') !== '1') {
-                    localStorage.setItem('az_qa_home_v11', '1');
+                if (localStorage.getItem('az_qa_home_v12') !== '1') {
+                    localStorage.setItem('az_qa_home_v12', '1');
                     localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(defaultList));
                     return defaultList;
                 }
@@ -3435,8 +3435,8 @@
             const mobileColCount = Math.min(Math.max(enabledItems.length, 1), 3);
 
             if (gridEl) {
-                gridEl.className = `grid grid-cols-${mobileColCount} sm:grid-cols-${smColCount} gap-2.5 sm:gap-3`;
-                const btnCls = 'min-h-[68px] py-2.5 bg-[#141416] hover:bg-[#1C1C1F] border border-[#262629] rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group font-sans';
+                gridEl.className = 'grid grid-cols-3 sm:grid-cols-3 gap-2.5 sm:gap-3';
+                const btnCls = 'az-flat-card min-h-[72px] py-2.5 bg-[#141416] hover:bg-[#1C1C1F] border border-[#262629] rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group font-sans';
                 gridEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, false);
                     const qaDisplayLabel = ['REDS','IMEI','APH','BNMP','QR'].includes(item.label) ? item.label : (item.label.charAt(0).toUpperCase() + item.label.slice(1).toLowerCase());

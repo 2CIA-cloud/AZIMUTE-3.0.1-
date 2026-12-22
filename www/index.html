@@ -1262,51 +1262,51 @@
 
                 <div id="homeNearestSupportCardsGrid" class="grid grid-cols-1 gap-2.5">
                     <!-- a) Unidade Policial mais próxima (Regra silenciosa de BSC 14h-23h nos bastidores) -->
-                    <div id="homeSupportPoliceCard" class="bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportPoliceCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span id="homeClosestPoliceTypeLabel" class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Unidade Policial Mais Próxima</span>
-                            <span id="homeClosestPoliceDist" class="text-[11px] font-mono font-semibold bg-[#1C1C1F] text-[#C5A869] px-2 py-0.5 rounded shrink-0">-- km</span>
+                            <span id="homeClosestPoliceDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <strong id="homeClosestPoliceName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">18º BPM • Sede (Beatriz)</strong>
                                 <span id="homeClosestPoliceAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. João César de Oliveira, 5400 - Contagem</span>
                             </div>
-                            <a id="homeClosestPoliceRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="min-h-[40px] min-w-[44px] px-3 py-1.5 bg-[#1C1C1F] hover:bg-[#26262B] text-[#C5A869] border border-[#C5A869]/50 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota imediata">
+                            <a id="homeClosestPoliceRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota imediata">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
                     </div>
 
                     <!-- b) Hospital Mais Próximo (Regra de Referência Máxima João XXIII) -->
-                    <div id="homeSupportHospitalCard" class="bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportHospitalCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Hospital Mais Próximo</span>
-                            <span id="homeClosestHospitalCardDist" class="text-[11px] font-mono font-semibold bg-[#1C1C1F] text-[#C5A869] px-2 py-0.5 rounded shrink-0">-- km</span>
+                            <span id="homeClosestHospitalCardDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <strong id="homeClosestHospitalCardName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">Hospital João XXIII</strong>
                                 <span id="homeClosestHospitalCardAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. Prof. Alfredo Balena, 400 - Santa Efigênia, BH</span>
                             </div>
-                            <a id="homeClosestHospitalCardRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="min-h-[40px] min-w-[44px] px-3 py-1.5 bg-[#1C1C1F] hover:bg-[#26262B] text-[#C5A869] border border-[#C5A869]/50 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Hospital Mais Próximo">
+                            <a id="homeClosestHospitalCardRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Hospital Mais Próximo">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
                     </div>
 
                     <!-- c) Ponto de Abastecimento mais próximo -->
-                    <div id="homeSupportFuelCard" class="bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportFuelCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento Mais Próximo</span>
-                            <span id="homeClosestFuelDist" class="text-[11px] font-mono font-semibold bg-[#1C1C1F] text-[#C5A869] px-2 py-0.5 rounded shrink-0">-- km</span>
+                            <span id="homeClosestFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0 flex-1">
                                 <strong id="homeClosestFuelName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">Abastecimento 18º BPM (Sede)</strong>
                                 <span id="homeClosestFuelAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. João César de Oliveira, 5400 - Contagem</span>
                             </div>
-                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="min-h-[40px] min-w-[44px] px-3 py-1.5 bg-[#1C1C1F] hover:bg-[#26262B] text-[#C5A869] border border-[#C5A869]/50 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento mais próximo">
+                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento mais próximo">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>

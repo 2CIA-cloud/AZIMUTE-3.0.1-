@@ -10,10 +10,10 @@
     <!-- SEÇÃO 1: TURNO E RÁDIO -->
     <div class="space-y-1">
         <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Turno e Rádio</div>
-        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+        <div class="az-flat-list">
             <!-- Alvos do turno -->
             <div id="azFuncoesAlvosHighlightCard">
-                <button type="button" id="btnToggleAtalhosAlvos" onclick="(function(){ var b=document.getElementById('boxAtalhosAlvosBody'), c=document.getElementById('icoAtalhosAlvos'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(90deg)'; })()" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <button type="button" id="btnToggleAtalhosAlvos" onclick="(function(){ var b=document.getElementById('boxAtalhosAlvosBody'), c=document.getElementById('icoAtalhosAlvos'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(90deg)'; })()" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                     <div class="flex items-center gap-3.5 min-w-0">
                         <i data-lucide="target" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">
@@ -43,7 +43,7 @@
             </div>
 
             <!-- Conversor de rádio -->
-            <button type="button" id="azFuncoesRadioConvBtn" onclick="if (typeof window.azOpenRadioConvModal === 'function') window.azOpenRadioConvModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesRadioConvBtn" onclick="if (typeof window.azOpenRadioConvModal === 'function') window.azOpenRadioConvModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="radio" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
@@ -55,7 +55,7 @@
             </button>
 
             <!-- Deslocamento -->
-            <button type="button" id="azFuncoesDeslocamentoBtn" onclick="if (typeof window.azOpenDeslocamentoModal === 'function') window.azOpenDeslocamentoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesDeslocamentoBtn" onclick="if (typeof window.azOpenDeslocamentoModal === 'function') window.azOpenDeslocamentoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="route" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
@@ -71,9 +71,9 @@
     <!-- SEÇÃO 2: CONSULTA E CAMPO -->
     <div class="space-y-1">
         <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Consulta e Campo</div>
-        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+        <div class="az-flat-list">
             <!-- Scanner OCR -->
-            <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="scan-line" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
@@ -85,7 +85,7 @@
             </button>
 
             <!-- Qualificação e trânsito -->
-            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="clipboard-check" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
@@ -97,7 +97,7 @@
             </button>
 
             <!-- Drones (M3E) -->
-            <button type="button" id="azFuncoesRpasBtn" onclick="if (typeof window.showView === 'function') window.showView('rpas');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesRpasBtn" onclick="if (typeof window.showView === 'function') window.showView('rpas');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></svg>
                     <div class="min-w-0">
@@ -109,7 +109,7 @@
             </button>
 
             <!-- Nomad (IA e voz) -->
-            <button type="button" id="azFuncoesNomadViewBtn" onclick="if (typeof window.showView === 'function') window.showView('nexo');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+            <button type="button" id="azFuncoesNomadViewBtn" onclick="if (typeof window.showView === 'function') window.showView('nexo');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="cpu" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
@@ -125,10 +125,10 @@
     <!-- SEÇÃO 3: SEGURANÇA -->
     <div class="space-y-1">
         <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Segurança</div>
-        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+        <div class="az-flat-list">
             <!-- Emergência e gravação -->
             <div id="atalhosSafetyModuleCard">
-                <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                     <div class="flex items-center gap-3.5 min-w-0">
                         <i data-lucide="shield-alert" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">
@@ -144,7 +144,7 @@
                             <div>
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-sm font-bold text-white">Emergência (Prioridade)</h4>
-                                    <span class="text-[10px] font-mono font-bold text-[#EF4444]">SOS + SMS</span>
+                                    <span class="text-[10px] font-bold text-[#EF4444]">SOS + SMS</span>
                                 </div>
                                 <p class="text-xs text-gray-400 mt-1">Alerta equipe no mapa, envia QTH/GPS por SMS e inicia backup sigiloso.</p>
                             </div>
@@ -154,7 +154,7 @@
                             <div>
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-sm font-bold text-white">Gravação discreta</h4>
-                                    <span id="azManualStealthRecStatus" class="text-[10px] font-mono font-bold text-[#C5A869]">AGUARDANDO</span>
+                                    <span id="azManualStealthRecStatus" class="text-[10px] font-bold text-[#C5A869]">AGUARDANDO</span>
                                 </div>
                                 <p class="text-xs text-gray-400 mt-1">Sem som, sem flash e salva com QTH automaticamente.</p>
                             </div>
@@ -169,7 +169,7 @@
 
             <!-- Cadastro e guarnição -->
             <div id="atalhosAccountModuleCard">
-                <button type="button" onclick="toggleAtalhosModuleBox('account')" id="btnToggleAtalhosAccountBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <button type="button" onclick="toggleAtalhosModuleBox('account')" id="btnToggleAtalhosAccountBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                     <div class="flex items-center gap-3.5 min-w-0">
                         <i data-lucide="user-check" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">

@@ -3052,3 +3052,90 @@ main#mainContainer > section#view-rede.azimute-active-view {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   letter-spacing: 1px;
 }
+
+/* ==================== ACABAMENTO NATIVO PLANO: INÍCIO, FUNÇÕES E AJUSTES ==================== */
+#view-home,
+#view-atalhos,
+#view-configuracoes,
+#view-home *:not(.font-mono),
+#view-atalhos *:not(.font-mono),
+#view-configuracoes *:not(.font-mono) {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+#view-home .font-mono,
+#view-atalhos .font-mono,
+#view-configuracoes .font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+.border-\[\#262629\] {
+  border-color: #262629 !important;
+}
+.bg-\[\#141416\] {
+  background-color: #141416 !important;
+}
+.bg-\[\#1C1C1F\] {
+  background-color: #1C1C1F !important;
+}
+.divide-\[\#262629\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #262629 !important;
+}
+
+.az-flat-card {
+  background: #141416 !important;
+  border: 1px solid #262629 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+.az-flat-list {
+  border-top: 1px solid #262629 !important;
+  border-bottom: 1px solid #262629 !important;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+.az-flat-list > * + * {
+  border-top: 1px solid #262629 !important;
+}
+
+.az-flat-row {
+  background: #141416 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.az-flat-row:hover,
+.az-flat-row:active {
+  background: #1A1A1D !important;
+}
+
+.az-dist-pill {
+  background: rgba(197, 168, 105, 0.15) !important;
+  color: #C5A869 !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+.az-route-btn {
+  background: #1C1C1F !important;
+  border: 1px solid rgba(197, 168, 105, 0.55) !important;
+  color: #C5A869 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+.az-profile-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 2px solid #C5A869 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #C5A869 !important;
+  flex-shrink: 0;
+}
