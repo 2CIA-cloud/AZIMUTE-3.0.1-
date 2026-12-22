@@ -16,76 +16,82 @@
             autocomplete="off"
             placeholder="Buscar bairro, via ou BPM..."
             class="az-flat-card w-full min-h-[44px] pl-10 pr-11 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A869] transition-all"
-            oninput="debouncedSyncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
+            oninput="debouncedSyncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown');(function(q){var s=String(q||'').trim().toLowerCase();document.querySelectorAll('#view-regioes [data-region-box]').forEach(function(box){var body=box.querySelector('[data-region-body]');var ico=box.querySelector('[data-region-ico]');var rows=box.querySelectorAll('button[data-unit-row]');if(!s){if(body)body.classList.add('hidden');if(ico)ico.style.transform='rotate(0deg)';rows.forEach(function(r){r.classList.remove('hidden');});return;}var any=false;rows.forEach(function(r){var match=(r.textContent||'').toLowerCase().indexOf(s)!==-1;r.classList.toggle('hidden',!match);if(match)any=true;});if(body)body.classList.toggle('hidden',!any);if(ico)ico.style.transform=any?'rotate(90deg)':'rotate(0deg)';});})(this.value);"
             onfocus="syncUnitsSearchWithGlobal(this.value, 'unidadesSearchResultsDropdown')"
         >
-        <button type="button" onclick="clearUnitsLocalSearch('unidadesSearchInput', 'unidadesSearchResultsDropdown')" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-[#C5A869] flex items-center justify-center" title="Limpar">
+        <button type="button" onclick="clearUnitsLocalSearch('unidadesSearchInput', 'unidadesSearchResultsDropdown');document.querySelectorAll('#view-regioes [data-region-box]').forEach(function(box){var b=box.querySelector('[data-region-body]');var i=box.querySelector('[data-region-ico]');if(b)b.classList.add('hidden');if(i)i.style.transform='rotate(0deg)';box.querySelectorAll('button[data-unit-row]').forEach(function(r){r.classList.remove('hidden');});});" class="w-11 h-11 min-w-[44px] min-h-[44px] absolute right-0 top-0 text-gray-400 hover:text-[#C5A869] flex items-center justify-center" title="Limpar">
             <i data-lucide="x" class="w-4 h-4"></i>
         </button>
         <div id="unidadesSearchResultsDropdown" class="hidden mt-1.5 bg-[#141416] text-white border border-[#262629] rounded-xl shadow-2xl max-h-[65vh] overflow-y-auto az-flat-list z-50"></div>
     </div>
 
-    <!-- 1ª RPM • BELO HORIZONTE (ordem numérica estritamente crescente, sem escudos/ícones antes do nome) -->
-    <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">1ª RPM • Belo Horizonte</div>
-        <div class="az-flat-list">
-            <button type="button" onclick="showView('1bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+    <!-- 1ª RPM • BELO HORIZONTE (caixa fechada por padrão) -->
+    <div class="az-flat-card overflow-hidden" data-region-box="rpm1">
+        <button type="button" onclick="(function(){ var b=document.getElementById('regBody-rpm1'), i=document.getElementById('regIco-rpm1'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; })()" class="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <div class="min-w-0">
+                <div class="text-sm font-semibold text-[#F5F5F5]">1ª RPM • Belo Horizonte</div>
+                <div class="text-xs text-gray-400 mt-0.5">1º, 5º, 13º, 16º, 22º, 34º, 41º, 49º BPM e BPTran</div>
+            </div>
+            <i data-lucide="chevron-right" id="regIco-rpm1" data-region-ico="1" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
+        </button>
+        <div id="regBody-rpm1" data-region-body="1" class="hidden az-flat-list">
+            <button type="button" data-unit-row="1" onclick="showView('1bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">1º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">1º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Centro-Sul • 3ª, 4ª, 5ª, 6ª Cia e 1ª Cia Móvel</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="showView('5bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="showView('5bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">5º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">5º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Oeste • 10ª, 126ª Cia e 7ª Cia Móvel</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('13º BPM', 'Belo Horizonte', 'Avenida Dr. Cristiano Guimarães, 2300 - Planalto')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('13º BPM', 'Belo Horizonte', 'Avenida Dr. Cristiano Guimarães, 2300 - Planalto')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">13º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Norte • Planalto, Itapoã e Pampulha</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="showView('16bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="showView('16bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-bold text-[#C5A869]">16º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">16º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">19ª, 20ª, 22ª, 23ª e 24ª Cia • Região Leste e Nordeste</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('22º BPM', 'Belo Horizonte', 'Avenida Arthur Bernardes, 1337 - Santa Lúcia')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('22º BPM', 'Belo Horizonte', 'Avenida Arthur Bernardes, 1337 - Santa Lúcia')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">22º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Centro-Sul • Santa Lúcia, Serra e Savassi</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="showView('34bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="showView('34bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">34º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">34º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Noroeste • 8ª, 9ª, 17ª, 21ª Cia e 2ª Cia Móvel</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="showView('41bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="showView('41bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">41º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">41º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Barreiro • 11ª, 12ª Cia e 96ª Cia Móvel</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="showView('49bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="showView('49bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">49º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">49º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Venda Nova • 14ª, 15ª Cia e 228ª Cia Móvel</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('BPRTRAN', 'Belo Horizonte', 'Avenida Amazonas, 6227 - Gameleira')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('BPRTRAN', 'Belo Horizonte', 'Avenida Amazonas, 6227 - Gameleira')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">BPTran</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Trânsito • Gameleira, Belo Horizonte</div>
@@ -95,60 +101,66 @@
         </div>
     </div>
 
-    <!-- 2ª RPM • CONTAGEM E REGIÃO -->
-    <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">2ª RPM • Contagem e Região</div>
-        <div class="az-flat-list">
-            <button type="button" onclick="showView('18bpm')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+    <!-- 2ª RPM • CONTAGEM E REGIÃO (caixa fechada por padrão) -->
+    <div class="az-flat-card overflow-hidden" data-region-box="rpm2">
+        <button type="button" onclick="(function(){ var b=document.getElementById('regBody-rpm2'), i=document.getElementById('regIco-rpm2'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; })()" class="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <div class="min-w-0">
+                <div class="text-sm font-semibold text-[#F5F5F5]">2ª RPM • Contagem e Região</div>
+                <div class="text-xs text-gray-400 mt-0.5">18º, 33º, 39º, 40º, 48º, 66º BPM, 6ª e 7ª Cia Ind</div>
+            </div>
+            <i data-lucide="chevron-right" id="regIco-rpm2" data-region-ico="1" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
+        </button>
+        <div id="regBody-rpm2" data-region-body="1" class="hidden az-flat-list">
+            <button type="button" data-unit-row="1" onclick="showView('18bpm')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
-                    <div class="text-sm font-semibold text-[#F5F5F5]">18º BPM</div>
+                    <div class="text-sm font-semibold text-[#C5A869]">18º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Contagem • Ressaca, São Joaquim e Eldorado</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('33º BPM', 'Betim', 'Rua Conceição Rosa Lima, 455 - Angola, Betim/MG')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('33º BPM', 'Betim', 'Rua Conceição Rosa Lima, 455 - Angola, Betim/MG')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">33º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Betim • Angola e Região</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('39º BPM', 'Contagem', 'Rua Tiradentes, 2750 - Industrial, Contagem/MG')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('39º BPM', 'Contagem', 'Rua Tiradentes, 2750 - Industrial, Contagem/MG')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">39º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Contagem • Industrial, Amazonas e Riacho</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('40º BPM', 'Ribeirão das Neves', 'Rodovia LMG-806, KM 04 - Fazenda Castro, Ribeirão das Neves/MG')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('40º BPM', 'Ribeirão das Neves', 'Rodovia LMG-806, KM 04 - Fazenda Castro, Ribeirão das Neves/MG')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">40º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Ribeirão das Neves • Justinópolis e Sede</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('48º BPM', 'Ibirité', 'Avenida Marechal Hermes, 228 - Durval de Barros, Ibirité/MG')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('48º BPM', 'Ibirité', 'Avenida Marechal Hermes, 228 - Durval de Barros, Ibirité/MG')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">48º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Ibirité • Durval de Barros e Região</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('66º BPM', 'Betim', 'Rua Barão do Rio Branco, 235 - Centro, Betim/MG')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('66º BPM', 'Betim', 'Rua Barão do Rio Branco, 235 - Centro, Betim/MG')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">66º BPM</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Betim • Centro e Região</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('6ª Cia PM Ind', 'Brumadinho', 'Sediada em Brumadinho (Atende Brumadinho, Mário Campos e Sarzedo)')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('6ª Cia PM Ind', 'Brumadinho', 'Sediada em Brumadinho (Atende Brumadinho, Mário Campos e Sarzedo)')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">6ª Cia PM Ind</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Brumadinho, Mário Campos e Sarzedo</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" onclick="openBattalionPlaceholder('7ª Cia PM Ind', 'Igarapé', 'Sediada em Igarapé (Atende Igarapé, São Joaquim de Bicas, Juatuba, Itatiaiuçu, Mateus Leme)')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" onclick="openBattalionPlaceholder('7ª Cia PM Ind', 'Igarapé', 'Sediada em Igarapé (Atende Igarapé, São Joaquim de Bicas, Juatuba, Itatiaiuçu, Mateus Leme)')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">7ª Cia PM Ind</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Igarapé, Bicas, Juatuba, Itatiaiuçu e Mateus Leme</div>
@@ -158,32 +170,44 @@
         </div>
     </div>
 
-    <!-- 3ª RPM • VETOR NORTE E LESTE -->
-    <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">3ª RPM • Vetor Norte e Leste</div>
-        <div class="az-flat-list">
-            <button type="button" onclick="showView('rpm3')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+    <!-- 3ª RPM • VETOR NORTE E LESTE (caixa fechada por padrão) -->
+    <div class="az-flat-card overflow-hidden" data-region-box="rpm3">
+        <button type="button" onclick="(function(){ var b=document.getElementById('regBody-rpm3'), i=document.getElementById('regIco-rpm3'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; })()" class="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <div class="min-w-0">
+                <div class="text-sm font-semibold text-[#F5F5F5]">3ª RPM • Vetor Norte e Leste</div>
+                <div class="text-xs text-gray-400 mt-0.5">Santa Luzia, Vespasiano, Lagoa Santa e Sabará</div>
+            </div>
+            <i data-lucide="chevron-right" id="regIco-rpm3" data-region-ico="1" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
+        </button>
+        <div id="regBody-rpm3" data-region-body="1" class="hidden az-flat-list">
+            <button type="button" data-unit-row="1" onclick="showView('rpm3')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">3ª RPM</div>
-                    <div class="text-xs text-gray-400 truncate mt-0.5">Santa Luzia, Vespasiano, Lagoa Santa e Sabará</div>
+                    <div class="text-xs text-gray-400 truncate mt-0.5">Nenhuma unidade cadastrada ainda</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
         </div>
     </div>
 
-    <!-- ESPECIALIZADAS E ARENAS -->
-    <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Especializadas e Arenas</div>
-        <div class="az-flat-list">
-            <button type="button" onclick="showView('especializadas')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+    <!-- ESPECIALIZADAS E ARENAS (caixa fechada por padrão) -->
+    <div class="az-flat-card overflow-hidden" data-region-box="esp">
+        <button type="button" onclick="(function(){ var b=document.getElementById('regBody-esp'), i=document.getElementById('regIco-esp'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; })()" class="w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <div class="min-w-0">
+                <div class="text-sm font-semibold text-[#F5F5F5]">Especializadas e Arenas</div>
+                <div class="text-xs text-gray-400 mt-0.5">CPE / CME, Mineirão, Arena MRV e Independência</div>
+            </div>
+            <i data-lucide="chevron-right" id="regIco-esp" data-region-ico="1" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
+        </button>
+        <div id="regBody-esp" data-region-body="1" class="hidden az-flat-list">
+            <button type="button" data-unit-row="1" onclick="showView('especializadas')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">Especializadas</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">GER, ROTAM, BOPE, Choque, ROCCA, BEPE, BPGd, MAmb, BPMRv e RCAT</div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
-            <button type="button" id="unidadesCardEstadios" onclick="showView('estadios')" class="az-flat-row w-full min-h-[60px] py-3 px-2 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <button type="button" data-unit-row="1" id="unidadesCardEstadios" onclick="showView('estadios')" class="az-flat-row w-full min-h-[56px] py-2.5 px-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div class="min-w-0">
                     <div class="text-sm font-semibold text-[#F5F5F5]">Estádios e Arenas</div>
                     <div class="text-xs text-gray-400 truncate mt-0.5">Mineirão, Arena MRV e Independência • 3 arenas offline</div>

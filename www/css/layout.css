@@ -2319,19 +2319,23 @@
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: var(--az-z-keyboard, 100105);
-    background: rgba(13, 13, 13, 0.86);
-    border-top: 1.5px solid #C5A869;
-    padding: 4px max(8px, var(--az-safe-right, env(safe-area-inset-right, 0px))) max(4px, var(--az-safe-bottom, env(safe-area-inset-bottom, 0px))) max(8px, var(--az-safe-left, env(safe-area-inset-left, 0px)));
+    z-index: var(--az-z-keyboard, 100105) !important;
+    background: #0D0D0D !important;
+    border-top: 1px solid #262629 !important;
+    padding: 6px max(8px, var(--az-safe-right, env(safe-area-inset-right, 0px))) max(6px, var(--az-safe-bottom, env(safe-area-inset-bottom, 0px))) max(8px, var(--az-safe-left, env(safe-area-inset-left, 0px)));
     display: none;
     flex-direction: column;
-    gap: 4px;
-    max-height: min(256px, 52dvh);
+    gap: 5px;
+    max-height: min(292px, 56dvh);
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
     user-select: none;
     -webkit-user-select: none;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  }
+  #azTacticalLandscapeKb * {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
   }
   #azTacticalLandscapeKb.is-open,
   #azTacticalLandscapeKb:popover-open {
@@ -2349,17 +2353,45 @@
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    min-height: 22px;
+    min-height: 24px;
     padding: 0 2px;
   }
   .az-tkb-title {
-    font-size: 10px;
-    font-weight: 800;
+    font-size: 11px;
+    font-weight: 600;
     color: #C5A869;
-    letter-spacing: 0.04em;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .az-tkb-suggestions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0 2px;
+  }
+  .az-tkb-sug-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 28px;
+    background: #141416 !important;
+    border: 1px solid #262629 !important;
+    border-radius: 6px;
+    color: #E5E7EB !important;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 0 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    text-align: center;
+  }
+  .az-tkb-sug-btn:active {
+    background: #262629 !important;
+    color: #C5A869 !important;
   }
   .az-tkb-rows-wrap {
     flex: 0 0 auto;
@@ -2379,22 +2411,23 @@
     height: clamp(34px, 9.5dvh, 44px);
     min-height: 34px;
     max-height: 46px;
-    border-radius: 6px;
-    background: #161616;
-    border: 1px solid rgba(197, 168, 105, 0.45);
-    color: #F2F0EA;
-    font-size: 14.5px;
-    font-weight: 800;
+    border-radius: 7px !important;
+    background: #1C1C1F !important;
+    border: none !important;
+    color: #F5F5F5 !important;
+    font-size: 15px;
+    font-weight: 600 !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     padding: 0 4px;
     white-space: nowrap;
+    box-shadow: none !important;
   }
   .az-tkb-key:active {
-    background: #C5A869 !important;
-    color: #0D0D0D !important;
+    background: #262629 !important;
+    color: #C5A869 !important;
   }
   .az-tkb-key.is-wide {
     flex: 3.2 1 0;
@@ -2402,15 +2435,17 @@
   .az-tkb-key.is-fn {
     flex: 1.35 1 0;
     font-size: 11px;
-    color: #C5A869;
-    background: #0D0D0D;
+    color: #C5A869 !important;
+    background: #141416 !important;
+    border: none !important;
   }
   .az-tkb-key.is-submit {
     flex: 1.75 1 0;
     background: #C5A869 !important;
     color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    border: none !important;
     font-size: 11.5px;
+    font-weight: 700 !important;
   }
   body.az-tactical-kb-open main#mainContainer {
     padding-bottom: calc(var(--az-tkb-h, 208px) + 18px) !important;

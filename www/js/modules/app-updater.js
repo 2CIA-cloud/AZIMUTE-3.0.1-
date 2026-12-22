@@ -1,9 +1,10 @@
 /* AZIMUTE v3.1.0 — www/js/modules/app-updater.js
- * Verificador interno de atualizações do APK via version.json + GitHub Releases.
+ * Verificador interno de atualizações do APK e cache web via version.json + sw.js.
  */
 (function (global) {
   "use strict";
 
+  const LOCAL_CACHE_NAME = "azimute-app-shell-v7.96";
   const LOCAL_VERSION = {
     versionName: "3.1.0",
     versionCode: 3,
@@ -12,6 +13,7 @@
   };
 
   const REMOTE_VERSION_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/data/version.json";
+  const REMOTE_SW_URL = "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/sw.js";
   const LAST_CHECK_LS_KEY = "az_app_updater_last_check_v1";
   const FETCH_TIMEOUT_MS = 6000;
 
@@ -55,6 +57,12 @@
       .replace(/"/g, "&quot;");
   }
 
+  function parseCacheVerNum(cacheName) {
+    const m = String(cacheName || "").match(/v(\d+)(?:\.(\d+))?/i);
+    if (!m) return 0;
+    return Number(m[1]) * 1000 + Number(m[2] || 0);
+  }
+
   function renderStatus(state) {
     const installedEl = document.getElementById("azUpdaterInstalledText");
     const lastCheckEl = document.getElementById("azUpdaterLastCheckText");
@@ -82,21 +90,29 @@
       const notesHtml = state.notes
         ? '<div style="font-size:12px;color:#D1D5DB;margin-top:4px;line-height:1.45;">' + escapeHtml(state.notes) + "</div>"
         : "";
+      const buildLabel = state.remoteCache
+        ? (escapeHtml(state.versionName) + " (" + escapeHtml(state.remoteCache.replace("azimute-app-shell-", "")) + ")")
+        : (escapeHtml(state.versionName) + " (build " + escapeHtml(state.versionCode) + ")");
       statusBox.classList.remove("hidden");
       statusBox.innerHTML = [
-        '<div style="font-size:13px;color:#C5A869;font-weight:700;">Nova versão disponível: '
-          + escapeHtml(state.versionName) + " (build " + escapeHtml(state.versionCode) + ")</div>",
+        '<div style="font-size:13px;color:#C5A869;font-weight:700;">Nova versão disponível: ' + buildLabel + "</div>",
         notesHtml,
-        '<div style="margin-top:10px;">',
+        '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">',
         '  <a href="' + escapeHtml(dlUrl) + '" target="_blank" rel="noopener noreferrer" id="azUpdaterDownloadBtn" '
           + 'style="display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:10px;'
           + 'background:#C5A869;color:#0D0D0D;font-weight:700;font-size:13px;text-decoration:none;cursor:pointer;">Baixar e Instalar</a>',
+        '  <button type="button" id="azUpdaterReloadBtn" onclick="window.location.reload(true)" '
+          + 'style="min-height:42px;padding:10px 14px;border-radius:10px;background:#1C1C1F;color:#F5F5F5;border:1px solid #262629;font-weight:600;font-size:13px;cursor:pointer;">Atualizar tela</button>',
         "</div>"
       ].join("");
     } else if (state.kind === "error") {
       statusBox.classList.remove("hidden");
       statusBox.innerHTML = '<div style="font-size:13px;color:#9CA3AF;">Sem conexão para verificar agora.</div>';
     }
+  }
+
+  async function fetchWithTimeout(url, signal) {
+    return fetch(url, { cache: "no-store", signal: signal });
   }
 
   async function checkForUpdate() {
@@ -110,33 +126,43 @@
     }, FETCH_TIMEOUT_MS) : null;
 
     try {
-      const url = REMOTE_VERSION_URL + "?t=" + Date.now();
-      const resp = await fetch(url, {
-        cache: "no-store",
-        signal: controller ? controller.signal : undefined
-      });
-      if (!resp || !resp.ok) {
-        throw new Error("http_" + (resp ? resp.status : "0"));
+      const bust = "?t=" + Date.now();
+      const [verResp, swResp] = await Promise.all([
+        fetchWithTimeout(REMOTE_VERSION_URL + bust, controller ? controller.signal : undefined),
+        fetchWithTimeout(REMOTE_SW_URL + bust, controller ? controller.signal : undefined).catch(function () { return null; })
+      ]);
+
+      let data = null;
+      if (verResp && verResp.ok) {
+        data = await verResp.json();
       }
-      const data = await resp.json();
-      if (!data || !Number.isFinite(Number(data.versionCode))) {
-        throw new Error("invalid_version_json");
+      let remoteCache = "";
+      if (swResp && swResp.ok) {
+        const swTxt = await swResp.text();
+        const m = swTxt.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/);
+        if (m && m[1]) remoteCache = m[1].trim();
       }
 
-      const now = Date.now();
-      saveLastCheckTs(now);
-      const remoteCode = Number(data.versionCode);
-      const remoteName = String(data.versionName || LOCAL_VERSION.versionName);
+      if (!data && !remoteCache) {
+        throw new Error("no_remote_metadata");
+      }
+
+      saveLastCheckTs(Date.now());
+      const remoteCode = data && Number.isFinite(Number(data.versionCode)) ? Number(data.versionCode) : LOCAL_VERSION.versionCode;
+      const remoteName = String((data && data.versionName) || LOCAL_VERSION.versionName);
+      const isNewerCode = remoteCode > LOCAL_VERSION.versionCode;
+      const isNewerSw = Boolean(remoteCache && remoteCache !== LOCAL_CACHE_NAME && parseCacheVerNum(remoteCache) > parseCacheVerNum(LOCAL_CACHE_NAME));
 
       checking = false;
-      if (remoteCode > LOCAL_VERSION.versionCode) {
+      if (isNewerCode || isNewerSw) {
         const updateInfo = {
           kind: "available",
           versionName: remoteName,
           versionCode: remoteCode,
-          releaseDate: String(data.releaseDate || ""),
-          apkUrl: String(data.apkUrl || LOCAL_VERSION.apkUrl),
-          notes: String(data.notes || "")
+          remoteCache: isNewerSw ? remoteCache : "",
+          releaseDate: String((data && data.releaseDate) || ""),
+          apkUrl: String((data && data.apkUrl) || LOCAL_VERSION.apkUrl),
+          notes: String((data && data.notes) || "Nova compilação disponível no repositório.")
         };
         renderStatus(updateInfo);
         return { ok: true, updateAvailable: true, remote: updateInfo };
@@ -165,8 +191,10 @@
   }
 
   global.AzAppUpdater = {
+    LOCAL_CACHE_NAME: LOCAL_CACHE_NAME,
     LOCAL_VERSION: Object.assign({}, LOCAL_VERSION),
     REMOTE_VERSION_URL: REMOTE_VERSION_URL,
+    REMOTE_SW_URL: REMOTE_SW_URL,
     checkForUpdate: checkForUpdate,
     bindSettingsUi: bindSettingsUi
   };

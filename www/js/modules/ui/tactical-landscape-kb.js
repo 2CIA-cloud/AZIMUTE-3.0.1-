@@ -5,14 +5,135 @@
   "use strict";
 
   const UI_SETTINGS_KEY = "azimute_ui_settings_v3";
+  const USER_WORDS_KEY = "az_tkb_user_words_v1";
+  const BASE_DICT = [
+    "Belo Horizonte", "Contagem", "Santa Tereza", "Floresta", "Lagoinha", "Savassi", "Barreiro",
+    "Venda Nova", "Pampulha", "Gameleira", "Prado", "Goiânia", "Ressaca", "Eldorado", "Betim",
+    "Ibirité", "Santa Luzia", "Vespasiano", "Ribeirão das Neves", "Cristiano Machado",
+    "Antônio Carlos", "Amazonas", "Contorno", "Andradas", "Anel Rodoviário", "Silviano Brandão",
+    "1º BPM", "5º BPM", "13º BPM", "16º BPM", "18º BPM", "22º BPM", "34º BPM", "41º BPM", "49º BPM", "66º BPM",
+    "Viatura", "Ocorrência", "Machado", "Abordagem", "Guarnição", "Hospital", "João XXIII",
+    "Odilon Behrens", "Beco", "Escada", "Sargenteação", "Comandante", "Observação",
+    "Emergência", "Suspeito", "Veículo", "Placa", "Endereço", "Telefone", "Indicativo"
+  ];
   let kbEl = null;
   let keysWrapEl = null;
+  let suggestionsEl = null;
   let activeInput = null;
   let shiftOn = false;
   let layoutMode = "abc"; // "abc" | "123" | "alt"
   let isOpen = false;
   let blurTimer = 0;
   let repeatTimer = 0;
+
+  function normAccents(s) {
+    return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  }
+
+  function loadUserWords() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(USER_WORDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function learnWordFromInput(el) {
+    if (!el || String(el.type || "").toLowerCase() === "password") return;
+    const val = String(el.value || "").trim();
+    if (!val) return;
+    const parts = val.split(/\s+/);
+    const last = parts[parts.length - 1] || "";
+    if (last.length < 3 || last.length > 32) return;
+    const words = loadUserWords();
+    if (!words.includes(last)) {
+      words.unshift(last);
+      try {
+        if (global.localStorage) {
+          global.localStorage.setItem(USER_WORDS_KEY, JSON.stringify(words.slice(0, 120)));
+        }
+      } catch (_) {}
+    }
+  }
+
+  function getCurrentToken(el) {
+    if (!el) return { token: "", start: 0, end: 0 };
+    const val = String(el.value || "");
+    const pos = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
+    const head = val.slice(0, pos);
+    const m = head.match(/([^\s]+)$/);
+    if (!m) return { token: "", start: pos, end: pos };
+    return { token: m[1], start: pos - m[1].length, end: pos };
+  }
+
+  function getSuggestionsForToken(token) {
+    const q = normAccents(token).trim();
+    const pool = loadUserWords().concat(BASE_DICT);
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < pool.length; i++) {
+      const w = String(pool[i] || "").trim();
+      if (!w) continue;
+      const nw = normAccents(w);
+      if (seen.has(nw)) continue;
+      if (!q || nw.startsWith(q)) {
+        seen.add(nw);
+        out.push(w);
+        if (out.length >= 3) break;
+      }
+    }
+    if (out.length < 3 && q.length >= 2) {
+      for (let i = 0; i < pool.length; i++) {
+        const w = String(pool[i] || "").trim();
+        const nw = normAccents(w);
+        if (!w || seen.has(nw)) continue;
+        if (nw.includes(q)) {
+          seen.add(nw);
+          out.push(w);
+          if (out.length >= 3) break;
+        }
+      }
+    }
+    return out;
+  }
+
+  function applySuggestion(word) {
+    const el = resolveLiveActiveInput();
+    if (!el || !word) return;
+    const val = String(el.value || "");
+    const tok = getCurrentToken(el);
+    const replacement = word + " ";
+    el.value = val.slice(0, tok.start) + replacement + val.slice(tok.end);
+    const caret = tok.start + replacement.length;
+    try { el.setSelectionRange(caret, caret); } catch (_) {}
+    emitInputEvents(el);
+    updateSuggestionsBar();
+  }
+
+  function updateSuggestionsBar() {
+    if (!suggestionsEl) return;
+    const el = resolveLiveActiveInput();
+    if (el && String(el.type || "").toLowerCase() === "password") {
+      suggestionsEl.innerHTML = "";
+      suggestionsEl.style.display = "none";
+      return;
+    }
+    suggestionsEl.style.display = "flex";
+    const tok = getCurrentToken(el);
+    const list = getSuggestionsForToken(tok.token);
+    suggestionsEl.innerHTML = "";
+    list.slice(0, 3).forEach(function (word) {
+      const btn = global.document.createElement("button");
+      btn.type = "button";
+      btn.className = "az-tkb-sug-btn";
+      btn.textContent = word;
+      btn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
+      btn.addEventListener("click", function () { applySuggestion(word); });
+      suggestionsEl.appendChild(btn);
+    });
+  }
 
   const LAYOUTS = {
     abc: [
@@ -115,6 +236,8 @@
     const caret = start + String(ch).length;
     try { el.setSelectionRange(caret, caret); } catch (_) {}
     emitInputEvents(el);
+    if (String(ch) === " ") learnWordFromInput(el);
+    updateSuggestionsBar();
     return true;
   }
 
@@ -148,6 +271,7 @@
       try { el.setSelectionRange(nextPos, nextPos); } catch (_) {}
     }
     emitInputEvents(el);
+    updateSuggestionsBar();
     return true;
   }
 
@@ -340,24 +464,28 @@
     kbEl = doc.createElement("div");
     kbEl.id = "azTacticalLandscapeKb";
     kbEl.setAttribute("role", "group");
-    kbEl.setAttribute("aria-label", "Teclado Tatico Paisagem");
+    kbEl.setAttribute("aria-label", "Teclado");
 
     const head = doc.createElement("div");
     head.className = "az-tkb-head";
     const title = doc.createElement("span");
     title.className = "az-tkb-title";
     title.id = "azTkbFieldTitle";
-    title.textContent = "TECLADO TATICO PAISAGEM";
+    title.textContent = "Digitar";
     const closeBtn = doc.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "az-tkb-key is-fn az-tkb-close";
-    closeBtn.style.cssText = "flex:0 0 auto;min-width:60px;min-height:26px;height:26px;max-height:26px;padding:0 8px;font-size:10px;";
-    closeBtn.textContent = "OCULTAR";
+    closeBtn.style.cssText = "flex:0 0 auto;min-width:60px;min-height:26px;height:26px;max-height:26px;padding:0 8px;font-size:11px;";
+    closeBtn.textContent = "Ocultar";
     closeBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
     closeBtn.addEventListener("click", function () { close(true); });
     head.appendChild(title);
     head.appendChild(closeBtn);
     kbEl.appendChild(head);
+
+    suggestionsEl = doc.createElement("div");
+    suggestionsEl.className = "az-tkb-suggestions";
+    kbEl.appendChild(suggestionsEl);
 
     keysWrapEl = doc.createElement("div");
     keysWrapEl.className = "az-tkb-rows-wrap";
@@ -394,8 +522,9 @@
     renderKbRows();
     const titleEl = global.document.getElementById("azTkbFieldTitle");
     if (titleEl) {
-      titleEl.textContent = "TECLADO TATICO: " + (inputEl.placeholder || inputEl.id || "CAMPO").slice(0, 34);
+      titleEl.textContent = (inputEl.placeholder || inputEl.id || "Digitar").slice(0, 38);
     }
+    updateSuggestionsBar();
     el.classList.add("is-open");
     isOpen = true;
     try {
