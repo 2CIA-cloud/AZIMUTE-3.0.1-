@@ -3053,20 +3053,53 @@ main#mainContainer > section#view-rede.azimute-active-view {
   letter-spacing: 1px;
 }
 
-/* ==================== ACABAMENTO NATIVO PLANO: INÍCIO, FUNÇÕES E AJUSTES ==================== */
+/* ==================== ACABAMENTO NATIVO PLANO: INÍCIO, UNIDADES, MAPA, FUNÇÕES E AJUSTES ==================== */
 #view-home,
+#view-regioes,
+#view-rpm1,
+#view-rpm2,
+#view-rpm3,
+#view-gps,
 #view-atalhos,
 #view-configuracoes,
 #view-home *:not(.font-mono),
+#view-regioes *:not(.font-mono),
+#view-rpm1 *:not(.font-mono),
+#view-rpm2 *:not(.font-mono),
+#view-rpm3 *:not(.font-mono),
+#view-gps *:not(.font-mono),
 #view-atalhos *:not(.font-mono),
 #view-configuracoes *:not(.font-mono) {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
 }
 
 #view-home .font-mono,
+#view-regioes .font-mono,
+#view-rpm1 .font-mono,
+#view-rpm2 .font-mono,
+#view-rpm3 .font-mono,
+#view-gps .font-mono,
 #view-atalhos .font-mono,
 #view-configuracoes .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+
+#view-gps #azGeoLeftOverlayCol button,
+#view-gps .az-geo-locate-fab,
+#view-gps .az-geo-compass-badge,
+#view-gps .az-geo-tilt-badge,
+#view-gps .az-geo-lock-badge {
+  background: rgba(20, 20, 22, 0.92) !important;
+  border: 1px solid #262629 !important;
+  box-shadow: none !important;
+}
+#view-gps .az-geo-layer-chip {
+  background: rgba(20, 20, 22, 0.9) !important;
+  border: 1px solid #262629 !important;
+}
+#view-gps .az-geo-layer-chip.is-on {
+  border-color: #C5A869 !important;
+  color: #C5A869 !important;
 }
 
 .border-\[\#262629\] {

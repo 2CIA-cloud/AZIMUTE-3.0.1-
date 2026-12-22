@@ -580,6 +580,20 @@
       </button>
   </div>
 
+  <div id="azMapBottomQthCard" class="az-flat-card mx-1.5 my-1.5 p-3 flex items-center justify-between gap-3">
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">QTH ao vivo</span>
+        <span id="azMapLiveMetaBadge" class="az-dist-pill text-[10.5px] font-mono font-semibold">-- m</span>
+      </div>
+      <div id="azMapLiveQthText" class="text-sm font-semibold text-[#F5F5F5] truncate mt-0.5">Aguardando localização...</div>
+      <div id="azMapLiveSectorText" class="text-xs text-gray-400 truncate mt-0.5">Setor em sincronização</div>
+    </div>
+    <a id="azMapBottomRouteBtn" href="#view-gps" onclick="var r=document.getElementById('homeClosestPoliceRouteBtn');if(r&&r.href){this.href=r.href;}" target="_blank" rel="noopener noreferrer" class="az-route-btn min-h-[40px] px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 shrink-0">
+      <i data-lucide="send" class="w-3.5 h-3.5"></i><span>Rota</span>
+    </a>
+  </div>
+
   <div id="azGeoLayersBox" class="az-geo-collapsible">
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid #262626;">
         <input type="file" id="azGisImportInput" accept=".kml,.geojson,.json" style="display:none;" />

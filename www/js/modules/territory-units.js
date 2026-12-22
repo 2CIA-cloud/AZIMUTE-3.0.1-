@@ -3354,23 +3354,15 @@
                 const status = card.querySelector('.rpm1-status');
                 const alreadyLoaded = Boolean(status && /Dados Carregados/i.test(status.textContent || ''));
                 const hasData = Boolean((unit && Array.isArray(unit.companhias) && unit.companhias.length > 0 && !unit.isSummaryOnly) || alreadyLoaded);
-                const badge = card.querySelector('.rpm1-badge');
                 const title = card.querySelector('.rpm1-title');
-                const foot = card.querySelector('.rpm1-foot');
-                if (hasData) {
-                    card.className = 'bg-[#141416] p-3.5 rounded-xl cursor-pointer';
-                    if (badge) badge.className = 'rpm1-badge text-[10px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2 py-0.5 rounded uppercase';
-                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-sans text-pmmg-gold font-bold uppercase mt-1';
-                    if (foot) foot.className = 'rpm1-foot mt-3 text-[11px] text-pmmg-gold flex items-center justify-between';
-                    if (status && unit && Array.isArray(unit.companhias) && unit.companhias.length > 0 && !unit.isSummaryOnly) {
-                        status.textContent = 'Dados Carregados • ' + unit.companhias.length + ' Cia(s)';
-                    }
-                } else {
-                    card.className = 'bg-[#141416] p-3.5 rounded-xl cursor-pointer';
-                    if (badge) badge.className = 'rpm1-badge text-[10px] bg-pmmg-dark text-gray-200 font-bold px-2 py-0.5 rounded uppercase';
-                    if (title) title.className = 'rpm1-title text-lg sm:text-xl font-sans text-white font-bold uppercase mt-1';
-                    if (foot) foot.className = 'rpm1-foot mt-3 text-[11px] text-gray-300 flex items-center justify-between';
-                    if (status) status.textContent = 'Nenhuma unidade cadastrada ainda';
+                const is16 = /16º/i.test(String(bpmName || ''));
+                if (title) {
+                    title.className = is16
+                        ? 'rpm1-title text-sm font-bold text-[#C5A869]'
+                        : 'rpm1-title text-sm font-semibold text-[#F5F5F5]';
+                }
+                if (!hasData && status && !alreadyLoaded) {
+                    status.textContent = 'Nenhuma unidade cadastrada ainda';
                 }
             });
         };
