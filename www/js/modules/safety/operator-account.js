@@ -1237,6 +1237,137 @@
     if (cfgSub) {
       cfgSub.textContent = "Indicativo • " + roleInfo.shortLabel;
     }
+    const cfgRing = doc.getElementById("azCfgProfileRing");
+    if (cfgRing) {
+      const avUrl = getAvatarDataUrl();
+      if (avUrl && /^data:image\/|^https?:\/\//i.test(avUrl)) {
+        cfgRing.innerHTML = '<img src="' + avUrl.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;" />';
+      } else {
+        cfgRing.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
+      }
+    }
+  }
+
+  function getAvatarDataUrl() {
+    try {
+      if (global.AzRedeMensagens && typeof global.AzRedeMensagens.getProfilePhoto === "function") {
+        const p = global.AzRedeMensagens.getProfilePhoto();
+        if (p) return p;
+      }
+      if (global.localStorage) {
+        const s = global.localStorage.getItem("az_user_avatar_v1");
+        if (s) return s;
+        const raw = global.localStorage.getItem("az_rede_operator_profile_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.emblemaDataUrl) return String(parsed.emblemaDataUrl);
+        }
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function setAvatarDataUrl(dataUrl) {
+    const val = String(dataUrl || "");
+    try {
+      if (global.localStorage) {
+        if (val) global.localStorage.setItem("az_user_avatar_v1", val);
+        else global.localStorage.removeItem("az_user_avatar_v1");
+      }
+    } catch (_) {}
+    if (global.AzRedeMensagens && typeof global.AzRedeMensagens.setProfilePhoto === "function") {
+      try { global.AzRedeMensagens.setProfilePhoto(val); } catch (_) {}
+    } else {
+      try {
+        if (global.localStorage) {
+          const raw = global.localStorage.getItem("az_rede_operator_profile_v1");
+          const parsed = raw ? JSON.parse(raw) : {};
+          parsed.emblemaDataUrl = val;
+          global.localStorage.setItem("az_rede_operator_profile_v1", JSON.stringify(parsed));
+        }
+      } catch (_) {}
+    }
+    syncAccountUiAll();
+  }
+
+  function compressAvatarFile(file, cb) {
+    if (!file || typeof FileReader === "undefined") return;
+    const rd = new FileReader();
+    rd.onload = function () {
+      const raw = String(rd.result || "");
+      if (typeof Image === "undefined" || !doc) { cb(raw); return; }
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const cv = doc.createElement("canvas");
+          cv.width = 160; cv.height = 160;
+          const ctx = cv.getContext("2d");
+          const s = Math.min(img.width || 160, img.height || 160);
+          const sx = Math.max(0, ((img.width || 160) - s) / 2);
+          const sy = Math.max(0, ((img.height || 160) - s) / 2);
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, 160, 160);
+          cb(cv.toDataURL("image/jpeg", 0.82));
+        } catch (_) { cb(raw); }
+      };
+      img.onerror = function () { cb(raw); };
+      img.src = raw;
+    };
+    rd.readAsDataURL(file);
+  }
+
+  function openAvatarMenu() {
+    if (!doc || !doc.body) return;
+    const existing = doc.getElementById("azCfgAvatarSheet");
+    if (existing) existing.remove();
+    const hasPhoto = Boolean(getAvatarDataUrl());
+    const sheet = doc.createElement("div");
+    sheet.id = "azCfgAvatarSheet";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:100120;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;padding:12px;";
+    sheet.innerHTML =
+      '<div style="width:100%;max-width:440px;background:#141416;border:1px solid #262629;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,sans-serif;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">' +
+          '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Foto de perfil</span>' +
+          '<button type="button" id="azCfgAvatarCloseBtn" style="background:none;border:none;color:#9CA3AF;font:600 13px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+        '</div>' +
+        '<button type="button" id="azCfgAvatarPickBtn" style="width:100%;padding:12px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 14px system-ui,sans-serif;cursor:pointer;">' + (hasPhoto ? 'Trocar foto' : 'Adicionar foto') + '</button>' +
+        (hasPhoto ? '<button type="button" id="azCfgAvatarRemoveBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#EF4444;font:600 14px system-ui,sans-serif;cursor:pointer;">Remover foto</button>' : '') +
+      '</div>';
+    doc.body.appendChild(sheet);
+    const closeSheet = function () { if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet); };
+    sheet.onclick = function (ev) { if (ev && ev.target === sheet) closeSheet(); };
+    const closeBtn = doc.getElementById("azCfgAvatarCloseBtn");
+    if (closeBtn) closeBtn.onclick = closeSheet;
+    const pickBtn = doc.getElementById("azCfgAvatarPickBtn");
+    if (pickBtn) {
+      pickBtn.onclick = function () {
+        let inp = doc.getElementById("azCfgAvatarFileInput");
+        if (!inp) {
+          inp = doc.createElement("input");
+          inp.type = "file";
+          inp.accept = "image/*";
+          inp.id = "azCfgAvatarFileInput";
+          inp.style.display = "none";
+          doc.body.appendChild(inp);
+        }
+        inp.value = "";
+        inp.onchange = function () {
+          const f = inp.files && inp.files[0];
+          if (!f) return;
+          compressAvatarFile(f, function (dataUrl) {
+            setAvatarDataUrl(dataUrl);
+            closeSheet();
+          });
+        };
+        inp.click();
+      };
+    }
+    const remBtn = doc.getElementById("azCfgAvatarRemoveBtn");
+    if (remBtn) {
+      remBtn.onclick = function () {
+        setAvatarDataUrl("");
+        closeSheet();
+      };
+    }
   }
 
   function openAccountModal() {
@@ -1531,6 +1662,9 @@
       if (!applyingRemoteSync && getAccount().loggedIn) scheduleMultiDeviceSyncPush();
     },
     syncAccountUiAll: syncAccountUiAll,
+    getAvatarDataUrl: getAvatarDataUrl,
+    setAvatarDataUrl: setAvatarDataUrl,
+    openAvatarMenu: openAvatarMenu,
     renderRecurrentRosterLists: renderRecurrentRosterLists
   };
 })(typeof window !== "undefined" ? window : globalThis);

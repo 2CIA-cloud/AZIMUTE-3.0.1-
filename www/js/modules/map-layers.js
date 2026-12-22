@@ -277,7 +277,7 @@
     if (!r) return normalizeOperatorShape(fallbackShape);
     if (r.indexOf("CMT") >= 0 || r.indexOf("01") === 0 || r.indexOf("COMANDANTE") >= 0) return "hexagono";
     if (r.indexOf("P1") >= 0 || r.indexOf("02") === 0 || r.indexOf("PONTA") >= 0) return "triangulo";
-    if (r.indexOf("MOT") >= 0 || r.indexOf("03") === 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("VTR") >= 0) return "circulo";
+    if (r.indexOf("MPT") >= 0 || r.indexOf("MOT") >= 0 || r.indexOf("03") === 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("VTR") >= 0) return "circulo";
     if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0 || r.indexOf("APOIO") >= 0) return "losango";
     if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return "quadrado_cruz";
     return normalizeOperatorShape(fallbackShape);

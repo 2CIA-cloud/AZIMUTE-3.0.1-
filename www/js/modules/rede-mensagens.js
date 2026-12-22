@@ -20,8 +20,8 @@
 
   const FUNCTION_ROLES = [
     { id: "01_CMT", label: "01 CMT", shape: "losango" },
-    { id: "02_MOT", label: "02 MOT", shape: "triangulo" },
-    { id: "03_P1", label: "03 P1", shape: "circulo" },
+    { id: "02_MOT", label: "02 MPT", shape: "circulo" },
+    { id: "03_P1", label: "03 P1", shape: "triangulo" },
     { id: "04_P2", label: "04 P2", shape: "circulo" },
     { id: "DRONE", label: "Drone", shape: "quadrado_cruz" },
     { id: "K9", label: "K9", shape: "hexagono" },
@@ -235,7 +235,7 @@
   function resolveRoleMeta(roleIdOrText) {
     const r = String(roleIdOrText || "").trim().toUpperCase();
     if (r.indexOf("ADM") >= 0 || r.indexOf("COMANDO") >= 0 || r.indexOf("CMT") >= 0 || r.indexOf("01") === 0) return FUNCTION_ROLES[0];
-    if (r.indexOf("MOT") >= 0 || r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("02") === 0) return FUNCTION_ROLES[1];
+    if (r.indexOf("MPT") >= 0 || r.indexOf("MOT") >= 0 || r.indexOf("VTR") >= 0 || r.indexOf("VIATURA") >= 0 || r.indexOf("02") === 0) return FUNCTION_ROLES[1];
     if (r.indexOf("P1") >= 0 || r.indexOf("03") === 0) return FUNCTION_ROLES[2];
     if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0) return FUNCTION_ROLES[3];
     if (r.indexOf("DRONE") >= 0 || r.indexOf("RPAS") >= 0) return FUNCTION_ROLES[4];
@@ -437,16 +437,33 @@
     return '<span data-transport-badge="' + escHtml(m) + '" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;background:#0D0D0D;border:1px solid ' + col + ';color:' + col + ';font:900 9px monospace;letter-spacing:.4px;">' + escHtml(m) + '</span>';
   }
 
+  const SHARED_AVATAR_KEY = "az_user_avatar_v1";
+
+  function isGroupConversation(conv) {
+    if (!conv || typeof conv !== "object") return false;
+    if (conv.tipo === "grupo") return true;
+    if (conv.tipo === "individual" || conv.tipo === "comunicado") return false;
+    if (String(conv.id || "").indexOf("dm_") === 0 || conv.kind === "direct") return false;
+    return conv.kind === "garrison" || conv.kind === "group" || conv.id === "__GUARNICAO__";
+  }
+
+  function isDirectConversation(conv) {
+    if (!conv || typeof conv !== "object") return false;
+    return conv.tipo === "individual" || conv.kind === "direct" || String(conv.id || "").indexOf("dm_") === 0;
+  }
+
   function loadProfile() {
     const tac = getTac();
     let saved = null;
+    let sharedAvatar = "";
     try { saved = JSON.parse(localStorage.getItem(STORAGE_PROFILE_KEY) || "null"); } catch (_) {}
+    try { sharedAvatar = localStorage.getItem(SHARED_AVATAR_KEY) || ""; } catch (_) {}
     return {
       uid: (tac && tac.myId) || (saved && saved.uid) || ("op_" + Date.now().toString(36)),
       indicativo: String((saved && saved.indicativo) || (tac && tac.myQra) || "OPERADOR").trim().toUpperCase().slice(0, 20),
       funcao: String((saved && saved.funcao) || (tac && tac.myCrewRole) || "VIATURA").trim().toUpperCase(),
       viaturaPrefixo: String((saved && saved.viaturaPrefixo) || "").trim().toUpperCase().slice(0, 20),
-      emblemaDataUrl: String((saved && saved.emblemaDataUrl) || ""),
+      emblemaDataUrl: String((saved && saved.emblemaDataUrl) || sharedAvatar || ""),
       status: String((saved && saved.status) || (tac && tac.myManualStatus) || "EM PATRULHA").trim().toUpperCase().slice(0, 32),
       isAdm: Boolean(saved && saved.isAdm)
     };
@@ -633,6 +650,8 @@
     plusMenuOpen: false,
     topDrawerOpen: false,
     activeMsgMenuId: null,
+    forwardMsgDraft: null,
+    convActionTarget: null,
     composerDraft: ""
   };
 
@@ -795,6 +814,51 @@
     return c.archived;
   }
 
+  function clearConversationHistory(conversaId) {
+    const cid = String(conversaId || "");
+    const c = state.conversations[cid];
+    if (!c) return false;
+    c.messages = [];
+    c.pinnedMsgIds = [];
+    c.unread = 0;
+    if (state.db && state.db.mensagens) {
+      Object.keys(state.db.mensagens).forEach(function (k) {
+        if (state.db.mensagens[k] && state.db.mensagens[k].conversaId === cid) {
+          delete state.db.mensagens[k];
+        }
+      });
+    }
+    if (global.AzMsgStore && typeof global.AzMsgStore.clearConversation === "function") {
+      try { global.AzMsgStore.clearConversation(cid); } catch (_) {}
+    }
+    persistState();
+    return true;
+  }
+
+  function deleteConversation(conversaId) {
+    const cid = String(conversaId || "");
+    if (!cid || cid === "__GUARNICAO__" || cid === "__MURAL__" || cid === "__INFORMES__") return false;
+    delete state.conversations[cid];
+    if (state.db && state.db.conversas) delete state.db.conversas[cid];
+    if (state.db && state.db.mensagens) {
+      Object.keys(state.db.mensagens).forEach(function (k) {
+        if (state.db.mensagens[k] && state.db.mensagens[k].conversaId === cid) {
+          delete state.db.mensagens[k];
+        }
+      });
+    }
+    if (global.AzMsgStore && typeof global.AzMsgStore.clearConversation === "function") {
+      try { global.AzMsgStore.clearConversation(cid); } catch (_) {}
+    }
+    if (ui.activeConvId === cid) {
+      ui.activeConvId = "__GUARNICAO__";
+      ui.convScreen = "inbox";
+      ui.convInfoOpen = false;
+    }
+    persistState();
+    return true;
+  }
+
   function persistState() { try { localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state)); } catch (_) {} }
   function persistProfile() { try { localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(myProfile)); } catch (_) {} }
   function saveUnifiedOperatorProfile(patch) {
@@ -802,7 +866,13 @@
       if (patch.indicativo != null) myProfile.indicativo = String(patch.indicativo).trim().toUpperCase().slice(0, 20) || myProfile.indicativo;
       if (patch.funcao != null) myProfile.funcao = String(patch.funcao).trim().toUpperCase();
       if (patch.viaturaPrefixo != null) myProfile.viaturaPrefixo = String(patch.viaturaPrefixo).trim().toUpperCase().slice(0, 20);
-      if (patch.emblemaDataUrl != null) myProfile.emblemaDataUrl = String(patch.emblemaDataUrl).slice(0, 85000);
+      if (patch.emblemaDataUrl != null) {
+        myProfile.emblemaDataUrl = String(patch.emblemaDataUrl).slice(0, 85000);
+        try {
+          if (myProfile.emblemaDataUrl) localStorage.setItem(SHARED_AVATAR_KEY, myProfile.emblemaDataUrl);
+          else localStorage.removeItem(SHARED_AVATAR_KEY);
+        } catch (_) {}
+      }
       if (patch.status != null) myProfile.status = String(patch.status).trim().toUpperCase().slice(0, 32) || "EM PATRULHA";
       if (typeof patch.isAdm === "boolean") myProfile.isAdm = patch.isAdm;
     }
@@ -830,6 +900,12 @@
     }
     if (Az && typeof Az.applyCrewRole === "function") {
       try { Az.applyCrewRole(myProfile.funcao); } catch (_) {}
+    }
+    if (global.AzOperatorAccount && typeof global.AzOperatorAccount.syncAccountUiAll === "function") {
+      try { global.AzOperatorAccount.syncAccountUiAll(); } catch (_) {}
+    }
+    if (patch && patch.emblemaDataUrl != null) {
+      emitRuntimeEvent("profile:avatar-updated", { avatarUrl: myProfile.emblemaDataUrl });
     }
     if (global.AzOperatorAccount && typeof global.AzOperatorAccount.saveProfile === "function") {
       try { global.AzOperatorAccount.saveProfile({ indicativo: myProfile.indicativo, platoonUnit: myProfile.viaturaPrefixo }); } catch (_) {}
@@ -913,14 +989,16 @@
     const cid = "dm_" + cleanUid;
     if (!state.conversations[cid]) {
       state.conversations[cid] = {
-        id: cid, kind: "direct", peerUid: cleanUid,
+        id: cid, kind: "direct", tipo: "individual", peerUid: cleanUid,
         title: String(peerQra || "INTEGRANTE").toUpperCase(),
         peerRole: String(peerRole || "VIATURA"),
         peerVtr: String(peerVtr || ""),
         pinnedConv: false, unread: 0, pinnedMsgIds: [], messages: []
       };
-    } else if (peerQra) {
-      state.conversations[cid].title = String(peerQra).toUpperCase();
+    } else {
+      state.conversations[cid].kind = "direct";
+      state.conversations[cid].tipo = "individual";
+      if (peerQra) state.conversations[cid].title = String(peerQra).toUpperCase();
     }
     persistState();
     return state.conversations[cid];
@@ -1663,6 +1741,7 @@
       : '';
 
     const tacRef = getTac();
+    const isGroupChatView = isGroupConversation(activeConv);
     let lastDateLabel = "";
     const threadHtml = msgs.length ? msgs.map(function (m, idx) {
       const dateLabel = formatDateGroupLabel(m.ts);
@@ -1685,9 +1764,11 @@
       const senderCol = getIndicativoColor(liveSenderName, Boolean(m.mine), m.senderColor || mateCol);
       const isPinned = (activeConv.pinnedMsgIds || []).includes(m.id);
       const menuOpen = ui.activeMsgMenuId === m.id;
-      const avatarSlotHtml = sameAuthor
-        ? '<div style="width:28px;flex-shrink:0;"></div>'
-        : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>');
+      const avatarSlotHtml = !isGroupChatView
+        ? ""
+        : (sameAuthor
+          ? '<div style="width:28px;flex-shrink:0;"></div>'
+          : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>'));
 
       const quoteHtml = m.replyTo
         ? ('<div style="padding:3px 6px;margin-bottom:4px;border-left:2px solid #C5A869;background:#0D0D0D;border-radius:4px;font-size:9.5px;color:#D1D5DB;"><strong>' + escHtml(m.replyTo.qra) + ':</strong> ' + escHtml(m.replyTo.excerpt) + '</div>')
@@ -1720,8 +1801,9 @@
         : '';
 
       const compactMenuHtml = menuOpen
-        ? ('<div id="azRedeMsgActionMenu" style="position:absolute;top:24px;' + (m.mine ? 'right:6px;' : 'left:6px;') + 'z-index:25;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;padding:3px;display:flex;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,0.8);">' +
+        ? ('<div id="azRedeMsgActionMenu" style="position:absolute;top:24px;' + (m.mine ? 'right:6px;' : 'left:6px;') + 'z-index:25;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;padding:3px;display:flex;flex-wrap:wrap;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,0.8);">' +
             '<button type="button" data-rm-reply="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">CITAR</button>' +
+            '<button type="button" data-rm-fwdmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#C5A869;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">ENCAMINHAR</button>' +
             '<button type="button" data-rm-pinmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:' + (isPinned ? '#C5A869' : '#F5F5F5') + ';font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">' + (isPinned ? 'DESAFIXAR' : 'FIXAR') + '</button>' +
             '<button type="button" data-rm-savemsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">SALVAR</button>' +
           '</div>')
@@ -1739,7 +1821,7 @@
         '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(80%, 400px);min-width:92px;padding:7px 11px 6px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
           (showSenderRow ? (
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
-              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:800 11px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
+              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:800 11px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
                 renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
                 '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
               '</button>' +
@@ -1810,11 +1892,11 @@
     const roomAvatarInner = (roomAvatarUrl && /^data:image\/|^https?:\/\//i.test(roomAvatarUrl))
       ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
       : renderRoleGeometrySvg("VIATURA", "#C5A869", 14);
-    const activeTipo = activeConv.tipo || mapConvKindToTipo(activeConv.kind, activeConv.id);
+    const isGroupConv = isGroupConversation(activeConv);
+    const activeTipo = isGroupConv ? "grupo" : (activeConv.tipo === "comunicado" ? "comunicado" : "individual");
     const tipoBadgeLabel = activeTipo === "individual" ? "PRIVADO" : (activeTipo === "comunicado" ? "COMUNICADO" : "GRUPO");
     const convParts = getParticipantesByConversa(activeConv.id);
     const convAnexos = getAnexosByConversa(activeConv.id);
-    const isGroupConv = activeTipo === "grupo";
     const grpInv = isGroupConv ? ensureGroupInviteState(activeConv, false) : null;
     const friendsListForGroup = isGroupConv && Array.isArray(state.friends) ? state.friends : [];
     const addFriendsPickerHtml = (isGroupConv && ui.groupAddFriendOpen)
@@ -1866,19 +1948,28 @@
             return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 9px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
           }).join("") + '</div>') : '<span style="font-size:10px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
           groupInviteSectionHtml +
-          '<button type="button" id="azRedeConvArchiveBtn" class="az-btn-secondary" style="margin-top:4px;padding:7px 10px;font-size:12px;">' + (activeConv.archived ? 'Desarquivar conversa' : 'Arquivar conversa') + '</button>' +
+          '<div style="display:flex;gap:8px;margin-top:4px;">' +
+            '<button type="button" id="azRedeConvClearBtn" class="az-btn-secondary" style="flex:1;padding:7px 10px;font-size:12px;color:#EF4444;">Limpar mensagens</button>' +
+            '<button type="button" id="azRedeConvArchiveBtn" class="az-btn-secondary" style="flex:1;padding:7px 10px;font-size:12px;">' + (activeConv.archived ? 'Desarquivar' : 'Arquivar') + '</button>' +
+          '</div>' +
         '</div>')
       : '';
+    const roomTitleHeaderHtml = isGroupConv
+      ? ('<button type="button" id="azRedeRoomRenameBtn" title="Renomear grupo" style="background:none;border:none;padding:0;display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;cursor:pointer;color:#F5F5F5;">' +
+          '<span style="display:inline-flex;align-items:center;gap:5px;max-width:100%;"><span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "GRUPO") + '</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>' +
+          '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + ' • ' + convParts.length + ' part.</span>' +
+        '</button>')
+      : ('<div style="display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;color:#F5F5F5;">' +
+          '<span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escHtml(activeConv.title || "Conversa") + '</span>' +
+          '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + '</span>' +
+        '</div>');
     const roomHeaderHtml =
       '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
           '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
             '<button type="button" id="azRedeBackToInboxBtn" aria-label="Voltar para Caixa de Entrada" title="Voltar para Mensagens" style="width:30px;height:30px;border-radius:8px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:900 15px/1 sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">←</button>' +
             '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
-            '<button type="button" id="azRedeRoomRenameBtn" title="Renomear conversa" style="background:none;border:none;padding:0;display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;cursor:pointer;color:#F5F5F5;">' +
-              '<span style="display:inline-flex;align-items:center;gap:5px;max-width:100%;"><span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "SALA") + '</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>' +
-              '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + ' • ' + convParts.length + ' part.</span>' +
-            '</button>' +
+            roomTitleHeaderHtml +
           '</div>' +
           '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
@@ -1888,10 +1979,12 @@
           '<button type="button" id="azRedeViewRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;">Ver foto da sala</button>' +
           '<button type="button" id="azRedeEditRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;background:#C5A869;color:#0D0D0D;">Alterar foto da sala</button>' +
         '</div>' +
-        '<div id="azRedeRoomRenameBox" style="display:none;gap:6px;align-items:center;padding:2px 0;">' +
-          '<input id="azRedeRoomRenameInp" type="text" value="' + escHtml(activeConv.title || "") + '" maxlength="32" placeholder="Novo nome da sala..." style="' + inpCss + 'flex:1;min-width:0;padding:5px 8px;" />' +
-          '<button type="button" id="azRedeRoomRenameSaveBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">Renomear Sala</button>' +
-        '</div>' +
+        (isGroupConv ? (
+          '<div id="azRedeRoomRenameBox" style="display:none;gap:6px;align-items:center;padding:2px 0;">' +
+            '<input id="azRedeRoomRenameInp" type="text" value="' + escHtml(activeConv.title || "") + '" maxlength="32" placeholder="Novo nome do grupo..." style="' + inpCss + 'flex:1;min-width:0;padding:5px 8px;" />' +
+            '<button type="button" id="azRedeRoomRenameSaveBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">Renomear Grupo</button>' +
+          '</div>'
+        ) : '') +
       '</div>';
 
     return roomHeaderHtml +
@@ -2204,8 +2297,28 @@
       '</button>';
     }).join("") : '<div style="margin:auto;padding:28px 18px;text-align:center;color:#8E8E93;font:500 13.5px system-ui,sans-serif;">Nenhuma conversa neste filtro.</div>';
 
+    const recInvsInbox = Array.isArray(state.receivedInvites) ? state.receivedInvites : [];
+    const inboxInvitesHtml = recInvsInbox.length
+      ? ('<div style="flex-shrink:0;background:#141416;border-bottom:1px solid #262629;padding:8px 14px;display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="font:700 11px system-ui,sans-serif;color:#C5A869;">Convites pendentes (' + recInvsInbox.length + ')</div>' +
+          recInvsInbox.map(function (inv) {
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<div style="min-width:0;">' +
+                '<div style="font:600 13px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
+                (inv.fromUid ? '<div class="az-rede-code-mono" style="font-size:11px;color:#9CA3AF;">' + escHtml(inv.fromUid) + '</div>' : '') +
+              '</div>' +
+              '<div style="display:flex;gap:6px;flex-shrink:0;">' +
+                '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="padding:5px 10px;font-size:11.5px;">Aceitar</button>' +
+                '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" class="az-btn-secondary" style="padding:5px 8px;font-size:11.5px;">Recusar</button>' +
+              '</div>' +
+            '</div>';
+          }).join("") +
+        '</div>')
+      : '';
+
     return '<div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
       headerBarHtml +
+      inboxInvitesHtml +
       '<div style="flex-shrink:0;padding:4px 14px 8px;">' +
         '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" style="width:100%;box-sizing:border-box;padding:9px 14px;border-radius:999px;border:none;background:#161618;color:#F5F5F5;font:400 13.5px system-ui,sans-serif;outline:none;" />' +
       '</div>' +
@@ -2434,6 +2547,8 @@
     const ct = ui.memberCardTarget;
     const ctMate = (ct && tac && tac.teammates) ? tac.teammates[ct.uid] : null;
     const ctPhoto = (ctMate && ctMate.emblemaDataUrl) || "";
+    const ctConv = state.conversations[ui.activeConvId];
+    const ctCanKick = Boolean(ctConv && isGroupConversation(ctConv) && (myProfile.isAdm || ctConv.createdByMe || ctConv.kind === "garrison"));
     const memberModalHtml = ct
       ? ('<div id="azRedeMemberQuickCard" style="position:absolute;inset:0;z-index:40;background:rgba(13,13,13,0.82);display:flex;align-items:center;justify-content:center;padding:14px;">' +
           '<div style="width:min(320px,100%);background:#161616;border:1.5px solid #C5A869;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;">' +
@@ -2445,7 +2560,7 @@
             '<div style="font:700 10px monospace;color:#D1D5DB;">Fun\u00E7\u00E3o: ' + escHtml(resolveRoleMeta(ct.role).label) + (ct.vtr ? ' • ' + escHtml(ct.vtr) : '') + '</div>' +
             '<button type="button" id="azRedeCardOpenDmBtn" style="' + btnCss + 'width:100%;background:#C5A869;color:#0D0D0D;">MENSAGEM DIRETA</button>' +
             '<button type="button" id="azRedeCardSeeMapBtn" style="' + btnCss + 'width:100%;">VER NO MAPA</button>' +
-            '<button type="button" data-rm-kick="' + escHtml(ct.uid + "|" + ct.qra) + '" style="' + btnCss + 'width:100%;border-color:#EF4444;color:#EF4444;">REMOVER DO GRUPO</button>' +
+            (ctCanKick ? ('<button type="button" data-rm-kick="' + escHtml(ct.uid + "|" + ct.qra) + '" style="' + btnCss + 'width:100%;border-color:#EF4444;color:#EF4444;">REMOVER DO GRUPO</button>') : '') +
           '</div></div>')
       : '';
 
@@ -2558,6 +2673,50 @@
         '</div>';
     }
 
+    let forwardModalHtml = "";
+    if (ui.forwardMsgDraft) {
+      const targetConvs = getFilteredConversationList();
+      forwardModalHtml =
+        '<div id="azRedeForwardModal" class="az-rede-sheet-backdrop">' +
+          '<div class="az-rede-sheet" style="max-height:76vh;overflow-y:auto;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+              '<span style="font:700 16px system-ui,sans-serif;color:#F5F5F5;">Encaminhar mensagem</span>' +
+              '<button type="button" id="azRedeForwardCloseBtn" class="az-btn-secondary" style="padding:5px 10px;font-size:12px;">Cancelar</button>' +
+            '</div>' +
+            '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;background:#0D0D0D;padding:8px 10px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
+              escHtml(ui.forwardMsgDraft.text || (ui.forwardMsgDraft.imageData ? "Foto" : "Anexo")) +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:4px;">' +
+              targetConvs.map(function (tc) {
+                const subLbl = isGroupConversation(tc) ? "Grupo" : "Conversa direta";
+                return '<button type="button" data-rm-fwd-target="' + escHtml(tc.id) + '" style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #262629;background:#141416;color:#F5F5F5;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
+                  '<span style="font:600 13.5px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(tc.title || tc.id) + '</span>' +
+                  '<span style="font:500 11px system-ui,sans-serif;color:#C5A869;flex-shrink:0;">' + subLbl + '</span>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    let convActionModalHtml = "";
+    if (ui.convActionTarget && state.conversations[ui.convActionTarget]) {
+      const targetC = state.conversations[ui.convActionTarget];
+      const canDeleteConv = targetC.id !== "__GUARNICAO__" && targetC.id !== "__MURAL__" && targetC.id !== "__INFORMES__";
+      convActionModalHtml =
+        '<div id="azRedeConvActionModal" class="az-rede-sheet-backdrop">' +
+          '<div class="az-rede-sheet">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+              '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(targetC.title || "Conversa") + '</span>' +
+              '<button type="button" id="azRedeConvActionCloseBtn" class="az-btn-secondary" style="padding:5px 10px;font-size:12px;">Fechar</button>' +
+            '</div>' +
+            '<button type="button" id="azRedeConvActionClearBtn" class="az-btn-secondary" style="width:100%;justify-content:center;">Limpar mensagens</button>' +
+            '<button type="button" id="azRedeConvActionArchiveBtn" class="az-btn-secondary" style="width:100%;justify-content:center;">' + (targetC.archived ? "Desarquivar conversa" : "Arquivar conversa") + '</button>' +
+            (canDeleteConv ? '<button type="button" id="azRedeConvActionDeleteBtn" class="az-btn-secondary" style="width:100%;justify-content:center;color:#EF4444;border-color:rgba(239,68,68,0.4);">Apagar conversa</button>' : '') +
+          '</div>' +
+        '</div>';
+    }
+
     host.innerHTML =
       '<div id="azRedeShell" style="position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;background:#0D0D0D;color:#F5F5F5;overflow:hidden;">' +
         subTabsBarHtml +
@@ -2565,6 +2724,8 @@
         bodyHtml +
         settingsSheetHtml +
         memberModalHtml +
+        forwardModalHtml +
+        convActionModalHtml +
       '</div>';
 
     bindRedeDomEvents(host);
@@ -2796,6 +2957,18 @@
         },
         onAddUser: function (parsed) {
           if (!parsed || !parsed.code) return;
+          if (!(state.sentInvites || []).some(function (s) { return s && (s.toUid === parsed.code || s.toUserNumber === parsed.code); })) {
+            state.sentInvites = state.sentInvites || [];
+            state.sentInvites.unshift({
+              toUserNumber: "",
+              toUid: parsed.code,
+              ts: Date.now()
+            });
+          }
+          if (global.AzTransport) {
+            if (typeof global.AzTransport.startUserInviteChannel === "function") global.AzTransport.startUserInviteChannel();
+            if (typeof global.AzTransport.flushInviteOutbox === "function") global.AzTransport.flushInviteOutbox();
+          }
           const conv = ensureDirectConversation(parsed.code, parsed.code, "", "");
           if (conv) {
             ui.activeConvId = conv.id;
@@ -2901,6 +3074,20 @@
     if (profQrBtn) profQrBtn.onclick = function () { openRedeQrModal("mycode"); };
     const addQrBtn = byId("azRedeAddQrBtn");
     if (addQrBtn) addQrBtn.onclick = function () { openRedeQrModal("scan"); };
+    const convClearBtn = byId("azRedeConvClearBtn");
+    if (convClearBtn) {
+      convClearBtn.onclick = function () {
+        const cid = ui.activeConvId;
+        if (!cid) return;
+        const ok = (typeof global.confirm === "function") ? global.confirm("Apagar todas as mensagens desta conversa?") : true;
+        if (!ok) return;
+        clearConversationHistory(cid);
+        ui.convInfoOpen = false;
+        const Az = getAz();
+        if (Az && Az.showToast) Az.showToast("Mensagens apagadas.", 1800);
+        renderView();
+      };
+    }
     const convArchiveBtn = byId("azRedeConvArchiveBtn");
     if (convArchiveBtn) {
       convArchiveBtn.onclick = function () {
@@ -3031,9 +3218,11 @@
           global.AzTransport.publishInviteSignal({
             type: "FRIEND_ACCEPT",
             fromId: myNum,
+            fromUid: getMyUserCode() || myUid,
             fromName: myQra,
             fromAvatar: myProfile.emblemaDataUrl || "",
-            toId: String(inv.fromUserNumber),
+            toId: String(inv.fromUserNumber || ""),
+            toUid: String(inv.fromUid || ""),
             timestamp: Date.now()
           });
         }
@@ -3063,10 +3252,12 @@
     });
     host.querySelectorAll("[data-rm-friend-dm]").forEach(function (b) {
       b.onclick = function () {
-        const num = b.getAttribute("data-rm-friend-dm");
-        const fr = (state.friends || []).find(function (f) { return String(f.userNumber) === String(num); });
+        const key = b.getAttribute("data-rm-friend-dm");
+        const fr = (state.friends || []).find(function (f) {
+          return (f.userNumber && String(f.userNumber) === String(key)) || String(f.uid) === String(key);
+        });
         if (!fr) return;
-        const dm = ensureDirectConversation(fr.uid || ("num_" + fr.userNumber), fr.qra || ("USER " + fr.userNumber), fr.role || "", fr.vtr || "");
+        const dm = ensureDirectConversation(fr.uid || ("num_" + fr.userNumber), fr.qra || fr.uid || ("USER " + fr.userNumber), fr.role || "", fr.vtr || "");
         ui.activeConvId = dm.id;
         ui.subView = "conversas";
         renderView();
@@ -3139,6 +3330,46 @@
     }
     host.querySelectorAll("[data-rm-pinmsg]").forEach(function (b) { b.onclick = function () { ui.activeMsgMenuId = null; togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-pinmsg")); }; });
     host.querySelectorAll("[data-rm-savemsg]").forEach(function (b) { b.onclick = function () { ui.activeMsgMenuId = null; saveMessageToVault(b.getAttribute("data-rm-savemsg"), ui.activeConvId); }; });
+    host.querySelectorAll("[data-rm-fwdmsg]").forEach(function (b) {
+      b.onclick = function () {
+        const mid = b.getAttribute("data-rm-fwdmsg");
+        const conv = state.conversations[ui.activeConvId];
+        const m = conv && (conv.messages || []).find(function (x) { return x.id === mid; });
+        ui.activeMsgMenuId = null;
+        if (m) {
+          ui.forwardMsgDraft = {
+            text: m.text || "",
+            imageData: m.imageData || "",
+            pinAttachment: m.pinAttachment || null,
+            type: m.type || "text"
+          };
+          renderView();
+        }
+      };
+    });
+    const fwdCloseBtn = byId("azRedeForwardCloseBtn");
+    if (fwdCloseBtn) fwdCloseBtn.onclick = function () { ui.forwardMsgDraft = null; renderView(); };
+    host.querySelectorAll("[data-rm-fwd-target]").forEach(function (b) {
+      b.onclick = function () {
+        const targetId = b.getAttribute("data-rm-fwd-target");
+        const draft = ui.forwardMsgDraft;
+        ui.forwardMsgDraft = null;
+        if (targetId && draft && state.conversations[targetId]) {
+          sendMessage({
+            convId: targetId,
+            text: draft.text,
+            imageData: draft.imageData,
+            pinAttachment: draft.pinAttachment,
+            type: draft.type
+          });
+          ui.activeConvId = targetId;
+          ui.convScreen = "chat";
+          const Az = getAz();
+          if (Az && Az.showToast) Az.showToast("Mensagem encaminhada.", 1800);
+        }
+        renderView();
+      };
+    });
     host.querySelectorAll("[data-rm-reply]").forEach(function (b) {
       b.onclick = function () {
         const mid = b.getAttribute("data-rm-reply");
@@ -3165,9 +3396,29 @@
     host.querySelectorAll("[data-rm-member-card]").forEach(function (b) {
       b.onclick = function () {
         const p = String(b.getAttribute("data-rm-member-card") || "").split("|");
+        const targetUid = String(p[0] || "").trim();
+        const isMineFlag = p[5] === "1";
+        const myCode = getMyUserCode();
+        const myDevUid = (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function")
+          ? global.AzTransport.getPersistentDeviceUid()
+          : "";
+        const myNum = getOrCreateUserNumber();
+        const isMe = isMineFlag || Boolean(targetUid && (
+          targetUid === myProfile.uid ||
+          (myCode && targetUid === myCode) ||
+          (myDevUid && targetUid === myDevUid) ||
+          (myNum && targetUid === ("num_" + myNum))
+        ));
+        if (isMe) {
+          ui.memberCardTarget = null;
+          ui.subView = "ajustes";
+          ui.settingsSheet = "profile";
+          renderView();
+          return;
+        }
         const conv = state.conversations[ui.activeConvId];
         const refM = conv && (conv.messages || []).find(function (x) { return x.id === p[4]; });
-        ui.memberCardTarget = { uid: p[0], qra: p[1], role: p[2], vtr: p[3], refMsg: refM ? { msgId: refM.id, qra: refM.qra, excerpt: String(refM.text || "").slice(0, 72) } : null };
+        ui.memberCardTarget = { uid: targetUid, qra: p[1], role: p[2], vtr: p[3], refMsg: refM ? { msgId: refM.id, qra: refM.qra, excerpt: String(refM.text || "").slice(0, 72) } : null };
         renderView();
       };
     });
@@ -3662,7 +3913,7 @@
         const newTitle = String(byId("azRedeRoomRenameInp")?.value || "").trim().slice(0, 32);
         if (!newTitle) return;
         const conv = state.conversations[ui.activeConvId];
-        if (conv) {
+        if (conv && isGroupConversation(conv)) {
           conv.title = newTitle;
           persistState();
           if (conv.id === "__GUARNICAO__") {
@@ -3673,7 +3924,7 @@
               global.AzTransport.publishRoomMessage(rc, { kind: "room_rename", title: newTitle, roomCode: rc, ts: Date.now() });
             }
           }
-          const Az = getAz(); if (Az && Az.showToast) Az.showToast("Sala renomeada: " + newTitle, 2000);
+          const Az = getAz(); if (Az && Az.showToast) Az.showToast("Grupo renomeado: " + newTitle, 2000);
           renderView();
         }
       };
@@ -3815,8 +4066,37 @@
       };
     });
     host.querySelectorAll("[data-rm-open-conv]").forEach(function (b) {
+      const cid = b.getAttribute("data-rm-open-conv");
+      let lpTimer = null;
+      let lpTriggered = false;
+      const cancelLp = function () {
+        if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+      };
+      b.onpointerdown = function () {
+        lpTriggered = false;
+        cancelLp();
+        lpTimer = setTimeout(function () {
+          lpTimer = null;
+          lpTriggered = true;
+          if (cid && state.conversations[cid]) {
+            ui.convActionTarget = cid;
+            renderView();
+          }
+        }, 480);
+      };
+      b.onpointerup = cancelLp;
+      b.onpointercancel = cancelLp;
+      b.onpointermove = cancelLp;
+      b.oncontextmenu = function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        cancelLp();
+        if (cid && state.conversations[cid]) {
+          ui.convActionTarget = cid;
+          renderView();
+        }
+      };
       b.onclick = function () {
-        const cid = b.getAttribute("data-rm-open-conv");
+        if (lpTriggered) { lpTriggered = false; return; }
         if (!cid || !state.conversations[cid]) return;
         ui.activeConvId = cid;
         ui.convScreen = "chat";
@@ -3828,6 +4108,51 @@
         renderView();
       };
     });
+    const convActClose = byId("azRedeConvActionCloseBtn");
+    if (convActClose) convActClose.onclick = function () { ui.convActionTarget = null; renderView(); };
+    const convActClear = byId("azRedeConvActionClearBtn");
+    if (convActClear) {
+      convActClear.onclick = function () {
+        const cid = ui.convActionTarget;
+        ui.convActionTarget = null;
+        if (!cid) { renderView(); return; }
+        const ok = (typeof global.confirm === "function") ? global.confirm("Apagar todas as mensagens desta conversa?") : true;
+        if (ok) {
+          clearConversationHistory(cid);
+          const Az = getAz();
+          if (Az && Az.showToast) Az.showToast("Mensagens apagadas.", 1800);
+        }
+        renderView();
+      };
+    }
+    const convActArchive = byId("azRedeConvActionArchiveBtn");
+    if (convActArchive) {
+      convActArchive.onclick = function () {
+        const cid = ui.convActionTarget;
+        ui.convActionTarget = null;
+        if (cid) {
+          const archivedNow = toggleArquivarConversa(cid);
+          const Az = getAz();
+          if (Az && Az.showToast) Az.showToast(archivedNow ? "Conversa arquivada." : "Conversa restaurada.", 1800);
+        }
+        renderView();
+      };
+    }
+    const convActDelete = byId("azRedeConvActionDeleteBtn");
+    if (convActDelete) {
+      convActDelete.onclick = function () {
+        const cid = ui.convActionTarget;
+        ui.convActionTarget = null;
+        if (!cid) { renderView(); return; }
+        const ok = (typeof global.confirm === "function") ? global.confirm("Apagar esta conversa e todo o hist\u00F3rico?") : true;
+        if (ok) {
+          deleteConversation(cid);
+          const Az = getAz();
+          if (Az && Az.showToast) Az.showToast("Conversa apagada.", 1800);
+        }
+        renderView();
+      };
+    }
     host.querySelectorAll("[data-rm-arch]").forEach(function (b) {
       b.onclick = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -4017,6 +4342,12 @@
     removeMember: removeGarrisonMember,
     handlePacket: handleIncomingRedePacket,
     handleFriendSignal: handleFriendSignal,
+    getProfilePhoto: function () { return myProfile.emblemaDataUrl || ""; },
+    setProfilePhoto: function (dataUrl) {
+      saveUnifiedOperatorProfile({ emblemaDataUrl: String(dataUrl || "") });
+      renderView();
+      return myProfile.emblemaDataUrl || "";
+    },
     handleRoomMessage: handleRoomMessage,
     onExternalReceipt: applyReceiptToLocalMessage,
     markMessageReadFromNotification: markMessageReadFromNotification,
@@ -4108,50 +4439,77 @@
     const myDevUid = (global.AzTransport && typeof global.AzTransport.getPersistentDeviceUid === "function")
       ? global.AzTransport.getPersistentDeviceUid()
       : "";
-    const toId = String(pkt.toId || "");
-    const toUid = String(pkt.toUid || "");
-    const fromId = String(pkt.fromId || "");
-    const fromUid = String(pkt.fromUid || "");
-    const matchesMyNum = Boolean(toId && toId === myNum);
-    const matchesMyUid = Boolean(toUid && (toUid === myUidNow || toUid === myDevUid || toUid === ("num_" + myNum)));
-    if ((!matchesMyNum && !matchesMyUid) || (fromId && fromId === myNum) || (fromUid && (fromUid === myUidNow || fromUid === myDevUid))) return false;
+    const myCodeNow = getMyUserCode() || myDevUid;
+    const parseCodeFn = (global.AzTransport && typeof global.AzTransport.parseUserCode === "function")
+      ? global.AzTransport.parseUserCode
+      : null;
+    const myParsed = parseCodeFn ? parseCodeFn(myCodeNow) : null;
+
+    const toId = String(pkt.toId || "").trim();
+    const toUid = String(pkt.toUid || "").trim();
+    const fromId = String(pkt.fromId || "").trim();
+    const fromUid = String(pkt.fromUid || "").trim();
+    const toParsed = parseCodeFn ? parseCodeFn(toUid) : null;
+    const fromParsed = parseCodeFn ? parseCodeFn(fromUid) : null;
+
+    const matchesMyNum = Boolean(toId && myNum && toId === myNum);
+    const matchesMyCode = Boolean(myParsed && toParsed && (toParsed.compact === myParsed.compact || toParsed.baseCompact === myParsed.baseCompact));
+    const matchesMyUid = Boolean(toUid && (toUid === myUidNow || toUid === myDevUid || toUid === myCodeNow || toUid === ("num_" + myNum) || matchesMyCode));
+    if (!matchesMyNum && !matchesMyUid) return false;
+    if ((fromId && myNum && fromId === myNum && !toUid) || (fromUid && (fromUid === myUidNow || fromUid === myDevUid || fromUid === myCodeNow)) || (myParsed && fromParsed && fromParsed.compact === myParsed.compact)) return false;
+
+    const sameSender = function (itemUid, itemNum) {
+      if (fromUid && itemUid) {
+        if (String(itemUid) === fromUid) return true;
+        if (fromParsed && parseCodeFn) {
+          const ip = parseCodeFn(itemUid);
+          if (ip && (ip.compact === fromParsed.compact || ip.baseCompact === fromParsed.baseCompact)) return true;
+        }
+      }
+      if (fromId && itemNum && String(itemNum) === fromId) return true;
+      return false;
+    };
+
     const Az = getAz();
     if (pkt.type === "FRIEND_REQUEST") {
-      const alreadyFriend = (state.friends || []).some(function (f) { return String(f.userNumber) === fromId; });
-      const alreadyInv = (state.receivedInvites || []).some(function (i) { return String(i.fromUserNumber) === fromId; });
+      const alreadyFriend = (state.friends || []).some(function (f) { return f && sameSender(f.uid, f.userNumber); });
+      const alreadyInv = (state.receivedInvites || []).some(function (i) { return i && sameSender(i.fromUid, i.fromUserNumber); });
       if (!alreadyFriend && !alreadyInv) {
         state.receivedInvites.unshift({
           id: makeId("inv"),
           fromUserNumber: fromId,
-          fromUid: fromUid || ("num_" + fromId),
-          fromQra: String(pkt.fromName || ("USER " + fromId)),
+          fromUid: fromUid || (fromId ? ("num_" + fromId) : ""),
+          fromQra: String(pkt.fromName || fromUid || ("USER " + fromId)),
           fromAvatar: String(pkt.fromAvatar || ""),
           fromRole: "",
           fromVtr: "",
           ts: Number(pkt.timestamp) || Date.now()
         });
         persistState();
-        if (Az && typeof Az.showToast === "function") Az.showToast("Novo convite de amizade", 2800);
+        if (Az && typeof Az.showToast === "function") Az.showToast("Novo convite de " + (pkt.fromName || fromUid || "contato"), 3200);
         renderView();
       }
       return true;
     }
     if (pkt.type === "FRIEND_ACCEPT") {
-      if (!(state.friends || []).some(function (f) { return String(f.userNumber) === fromId; })) {
+      const peerKey = fromUid || (fromId ? ("num_" + fromId) : "");
+      if (!(state.friends || []).some(function (f) { return f && sameSender(f.uid, f.userNumber); })) {
         state.friends.unshift({
           userNumber: fromId,
-          uid: fromUid || ("num_" + fromId),
-          qra: String(pkt.fromName || ("USER " + fromId)),
+          uid: peerKey,
+          qra: String(pkt.fromName || fromUid || ("USER " + fromId)),
           avatar: String(pkt.fromAvatar || ""),
           role: "",
           vtr: "",
           addedAt: Date.now()
         });
       }
-      state.sentInvites = (state.sentInvites || []).filter(function (s) { return String(s.toUserNumber) !== fromId; });
-      ensureDirectConversation("num_" + fromId, String(pkt.fromName || ("USER " + fromId)), "", "");
+      state.sentInvites = (state.sentInvites || []).filter(function (s) {
+        return !(s && sameSender(s.toUid, s.toUserNumber));
+      });
+      ensureDirectConversation(peerKey, String(pkt.fromName || fromUid || ("USER " + fromId)), "", "");
       persistState();
-      if (Az && typeof Az.showToast === "function") Az.showToast("Convite aceito por " + (pkt.fromName || ("#" + fromId)), 2800);
+      if (Az && typeof Az.showToast === "function") Az.showToast("Convite aceito por " + (pkt.fromName || fromUid || ("#" + fromId)), 2800);
       renderView();
       return true;
     }
@@ -4285,30 +4643,42 @@
   function bindViewportKeyboardSync() {
     if (typeof window === "undefined" || typeof document === "undefined" || ui._vvKbBound) return;
     ui._vvKbBound = true;
+    let baselineInnerH = window.innerHeight || 0;
     const syncVv = function () {
       const vv = window.visualViewport;
-      const vvH = vv ? Math.round(vv.height) : window.innerHeight;
-      const kbInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0))) : 0;
+      const curInnerH = window.innerHeight || 0;
+      if (curInnerH > baselineInnerH) baselineInnerH = curInnerH;
+      const vvH = vv ? Math.round(vv.height) : curInnerH;
+      const kbInset = vv ? Math.max(0, Math.round(curInnerH - vv.height - (vv.offsetTop || 0))) : 0;
+      const resizeDelta = Math.max(0, baselineInnerH - curInnerH);
+      const activeEl = document.activeElement;
+      const isRedeInput = Boolean(activeEl && activeEl.id === "azRedeComposerInput");
+      const isKbOpen = kbInset > 80 || resizeDelta > 120 || isRedeInput;
       const rootEl = document.documentElement;
       if (rootEl && rootEl.style) {
         rootEl.style.setProperty("--az-vv-h", vvH + "px");
         rootEl.style.setProperty("--az-kb-inset", kbInset + "px");
       }
       const host = document.getElementById("view-rede");
-      if (host && host.classList.contains("azimute-active-view")) {
+      const isRedeActive = Boolean(host && host.classList.contains("azimute-active-view"));
+      if (document.body) {
+        document.body.classList.toggle("az-rede-kb-open", Boolean(isRedeActive && isKbOpen));
+      }
+      if (isRedeActive) {
         const tkbOpen = document.body && document.body.classList.contains("az-tactical-kb-open");
         const tkbH = tkbOpen ? (parseInt(rootEl.style.getPropertyValue("--az-tkb-h"), 10) || 166) : 0;
         if (tkbOpen) {
           host.style.height = Math.max(220, vvH - tkbH) + "px";
-          host.style.paddingBottom = "4px";
+          host.style.paddingBottom = "0px";
+        } else if (isKbOpen) {
+          host.style.height = vvH + "px";
+          host.style.paddingBottom = "0px";
         } else {
           host.style.height = vvH + "px";
-          host.style.paddingBottom = kbInset > 80
-            ? "6px"
-            : "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
+          host.style.paddingBottom = "calc(var(--az-bnav-h, 58px) + var(--az-safe-bottom, env(safe-area-inset-bottom, 0px)) + 6px)";
         }
         const scroller = document.getElementById("azRedeMessagesScroller");
-        if (scroller) scroller.scrollTop = scroller.scrollHeight;
+        if (scroller && isKbOpen) scroller.scrollTop = scroller.scrollHeight;
       }
     };
     if (window.visualViewport) {

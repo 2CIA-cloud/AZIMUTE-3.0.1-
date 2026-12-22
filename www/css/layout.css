@@ -2448,12 +2448,29 @@
     font-weight: 700 !important;
   }
   body.az-tactical-kb-open main#mainContainer {
-    padding-bottom: calc(var(--az-tkb-h, 208px) + 18px) !important;
+    padding-bottom: 0 !important;
   }
   body.az-tactical-kb-open main#mainContainer > section#view-rede.azimute-active-view {
-    height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 208px)) !important;
-    max-height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 208px)) !important;
-    padding-bottom: 4px !important;
+    height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 166px)) !important;
+    max-height: calc(var(--az-vv-h, 100dvh) - var(--az-tkb-h, 166px)) !important;
+    padding-bottom: 0 !important;
+  }
+  body.az-tactical-kb-open #mobileBottomNav,
+  body.az-rede-kb-open #mobileBottomNav {
+    display: none !important;
+  }
+  body.az-rede-kb-open main#mainContainer {
+    padding-bottom: 0 !important;
+  }
+  body.az-rede-kb-open main#mainContainer > section#view-rede.azimute-active-view {
+    height: var(--az-vv-h, 100dvh) !important;
+    max-height: var(--az-vv-h, 100dvh) !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
+  body.az-rede-kb-open #azRedeComposerFooter,
+  body.az-tactical-kb-open #azRedeComposerFooter {
+    padding-bottom: 6px !important;
   }
   body.az-tactical-kb-open #azWhatsappGroupModal,
   body.az-tactical-kb-open #azTeamCommsModal {

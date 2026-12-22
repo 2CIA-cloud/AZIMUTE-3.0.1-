@@ -7,9 +7,10 @@
     <!-- Linha de perfil no topo -->
     <div class="border-b border-[#262629] py-3.5 px-1 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3.5 min-w-0">
-            <div class="az-profile-ring">
+            <button type="button" id="azCfgProfileRing" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAvatarMenu && window.AzOperatorAccount.openAvatarMenu()" title="Foto de perfil" aria-label="Foto de perfil" class="az-profile-ring cursor-pointer overflow-hidden p-0 bg-[#141416]">
                 <i data-lucide="circle-user-round" class="w-6 h-6"></i>
-            </div>
+            </button>
+            <input type="file" id="azCfgAvatarFileInput" accept="image/*" class="hidden" />
             <div class="min-w-0">
                 <div id="azCfgProfileName" class="text-base font-bold text-[#F5F5F5] truncate">Operador</div>
                 <div id="azCfgProfileSub" class="text-xs text-gray-400 truncate mt-0.5">Indicativo • Primário</div>
