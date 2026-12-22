@@ -1986,7 +1986,7 @@ const acctReg = await sandbox.AzOperatorAccount.registerOrLogin({
   }
 });
 assert.strictEqual(acctReg.ok, true);
-assert.strictEqual(acctReg.deviceRole.label, 'Colete (Aparelho Principal)');
+assert.strictEqual(acctReg.deviceRole.label, 'Secundário');
 assert.strictEqual(sandbox.AzSafety.getEmergencyConfig().contacts[0], '+5531991112222', 'Emergency contacts must mirror from Cadastro Unico');
 
 const encBundle = await sandbox.AzOperatorAccount.pushAccountSyncSnapshot();
@@ -1996,7 +1996,7 @@ assert.strictEqual(decBundle.account.profile.bloodType, 'O+');
 assert.strictEqual(decBundle.emergencyCfg.contacts[0], '+5531991112222');
 
 const bolsoRole = sandbox.AzOperatorAccount.setDeviceRole('bolso');
-assert.strictEqual(bolsoRole.label, 'Bolso (Aparelho Secundário)');
+assert.strictEqual(bolsoRole.label, 'Primário');
 const pcRole = sandbox.AzOperatorAccount.setDeviceRole('pc');
 assert.strictEqual(pcRole.label, 'Base / PC');
 
@@ -2543,7 +2543,7 @@ const appJsSrc = fs.readFileSync(path.join(wwwDir, 'js/app.js'), 'utf8');
 const footerCatMatch = appJsSrc.match(/const AZIMUTE_FOOTER_NAV_CATALOG = \[([\s\S]*?)\];/);
 assert(footerCatMatch, 'app.js must define AZIMUTE_FOOTER_NAV_CATALOG');
 const footerIdsOrder = Array.from(footerCatMatch[1].matchAll(/id:\s*'([^']+)'/g)).map(m => m[1]);
-assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'nexo', 'atalhos', 'configuracoes'], 'Footer catalog must follow 7 official tabs: Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes');
+assert.deepStrictEqual(footerIdsOrder.slice(0, 7), ['home', 'regioes', 'gps', 'saude', 'rede', 'atalhos', 'configuracoes'], 'Footer catalog must follow 7 official tabs: Inicio, Unidades, Mapa, APH, Rede, Funcoes, Ajustes');
 
 const qaCatMatch = appJsSrc.match(/const AZIMUTE_QUICK_ACCESS_CATALOG = \[([\s\S]*?)\];/);
 assert(qaCatMatch, 'app.js must define AZIMUTE_QUICK_ACCESS_CATALOG');

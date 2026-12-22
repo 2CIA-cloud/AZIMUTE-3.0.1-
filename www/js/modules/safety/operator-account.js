@@ -17,21 +17,21 @@
   const ROLE_META = {
     colete: {
       id: "colete",
-      label: "Colete (Aparelho Principal)",
-      shortLabel: "COLETE (OP)",
-      desc: "Aparelho principal no colete: transmissao ao vivo, voz/emergencia e envio automatico para o aparelho do bolso."
+      label: "Secundário",
+      shortLabel: "Secundário",
+      desc: "Aparelho secundário: transmissão ao vivo, voz/emergência e envio automático para o aparelho primário."
     },
     bolso: {
       id: "bolso",
-      label: "Bolso (Aparelho Secundário)",
-      shortLabel: "BOLSO (CONSULTA)",
-      desc: "Aparelho secundario no bolso: espelha contatos, palavra-chave, historico OCR, guarnicao e fichas medicas offline."
+      label: "Primário",
+      shortLabel: "Primário",
+      desc: "Aparelho primário: espelha contatos, palavra-chave, histórico OCR, guarnição e fichas médicas offline."
     },
     pc: {
       id: "pc",
       label: "Base / PC",
-      shortLabel: "BASE / PC",
-      desc: "Computador / base fixa para despacho, rastreio de aparelhos e coordenacao."
+      shortLabel: "Base / PC",
+      desc: "Computador / base fixa para despacho, rastreio de aparelhos e coordenação."
     }
   };
 
@@ -1088,7 +1088,7 @@
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
             '<div>',
               '<div style="font-size:10px;font-weight:900;color:#C5A869;letter-spacing:0.6px;">CADASTRO UNICO &amp; FICHA MEDICA APH</div>',
-              '<div id="azAcctModalSub" style="font-size:12px;font-weight:900;color:#FFFFFF;">COLETE + BOLSO (CACHE OFFLINE)</div>',
+              '<div id="azAcctModalSub" style="font-size:12px;font-weight:900;color:#FFFFFF;">PRIMÁRIO + SECUNDÁRIO (CACHE OFFLINE)</div>',
             '</div>',
             '<button type="button" id="azAcctCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
@@ -1101,8 +1101,8 @@
               '</div>',
               '<label style="font-size:10px;font-weight:800;color:#C5A869;">PAPEL DESTE APARELHO NA CONTA</label>',
               '<select id="azAcctRoleSelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:11.5px;font-weight:800;">',
-                '<option value="colete">Colete (Aparelho Principal)</option>',
-                '<option value="bolso">Bolso (Aparelho Secundario)</option>',
+                '<option value="bolso">Primário</option>',
+                '<option value="colete">Secundário</option>',
                 '<option value="pc">Base / PC</option>',
               '</select>',
               '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
@@ -1112,7 +1112,7 @@
               '<div id="azAcctSyncStatusTxt" style="font-size:10px;color:#9CA3AF;">Cache offline ativo (IndexedDB + localStorage).</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">',
-              '<div style="font-size:10px;font-weight:900;color:#C5A869;">2. FICHA MEDICA &amp; OPERACIONAL (APH / M.A.R.C.H)</div>',
+              '<div style="font-size:10px;font-weight:900;color:#C5A869;">2. FICHA MÉDICA (APH / M.A.R.C.H)</div>',
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
                 '<input id="azMedIndicativoInput" type="text" placeholder="Indicativo / Nome de Guerra" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
                 '<input id="azMedUnitInput" type="text" placeholder="Unidade (BPM / Cia)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
@@ -1227,7 +1227,15 @@
     }
     const cfgBadge = doc.getElementById("azCfgAcctStatusBadge");
     if (cfgBadge) {
-      cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "MODO LOCAL") + " • " + roleInfo.shortLabel + (devCount > 1 ? (" (" + devCount + " AP.)") : "");
+      cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "Modo local") + " • " + roleInfo.shortLabel + (devCount > 1 ? (" (" + devCount + " ap.)") : "");
+    }
+    const cfgName = doc.getElementById("azCfgProfileName");
+    if (cfgName) {
+      cfgName.textContent = (p.indicativo || acc.accountId || "Operador");
+    }
+    const cfgSub = doc.getElementById("azCfgProfileSub");
+    if (cfgSub) {
+      cfgSub.textContent = "Indicativo • " + roleInfo.shortLabel;
     }
   }
 

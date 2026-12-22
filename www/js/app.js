@@ -1881,18 +1881,17 @@
         const AZIMUTE_FOOTER_NAV_CATALOG = [
             { id: 'home', label: 'Início', icon: 'home', defaultEnabled: true },
             { id: 'regioes', label: 'Unidades', icon: 'shield', defaultEnabled: true },
-            { id: 'gps', label: 'Mapas', icon: 'locate-fixed', defaultEnabled: true },
+            { id: 'gps', label: 'Mapa', icon: 'locate-fixed', defaultEnabled: true },
             { id: 'saude', label: 'APH', icon: 'cross', defaultEnabled: true },
-            { id: 'nexo', label: 'NOMAD', icon: 'cpu', defaultEnabled: true },
+            { id: 'rede', label: 'Rede', icon: 'message-square', defaultEnabled: true },
             { id: 'atalhos', label: 'Funções', icon: 'grid', defaultEnabled: true },
-            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true },
-            { id: 'rede', label: 'Rede', icon: 'message-square', defaultEnabled: true }
+            { id: 'configuracoes', label: 'Ajustes', icon: 'settings', defaultEnabled: true }
         ];
 
         function getDefaultFooterButtonsConfig() {
             return AZIMUTE_FOOTER_NAV_CATALOG.map(item => ({
                 id: item.id,
-                enabled: item.id !== 'foto_numeros' && item.defaultEnabled
+                enabled: item.defaultEnabled
             }));
         }
 
@@ -1900,8 +1899,9 @@
             const def = getDefaultFooterButtonsConfig();
             // Migracao unica para as 7 Abas na ordem oficial (Inicio, Unidades, Mapas, APH, NOMAD, Funcoes, Ajustes)
             try {
-                if (localStorage.getItem('az_footer_corridors_v8') !== '1') {
-                    localStorage.setItem('az_footer_corridors_v8', '1');
+                if (localStorage.getItem('az_footer_corridors_v10') !== '1') {
+                    localStorage.setItem('az_footer_corridors_v10', '1');
+                    try { const rawUi = localStorage.getItem(AZIMUTE_UI_SETTINGS_STORAGE_KEY); if (rawUi) { const parsedUi = JSON.parse(rawUi); if (parsedUi && typeof parsedUi === 'object') { parsedUi.footerButtons = def; localStorage.setItem(AZIMUTE_UI_SETTINGS_STORAGE_KEY, JSON.stringify(parsedUi)); } } } catch (_) {}
                     return def;
                 }
             } catch (_) {}
@@ -3155,7 +3155,7 @@
             {
                 id: 'rede_mensagens',
                 label: 'REDE / MENSAGENS',
-                defaultEnabled: true,
+                defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('rede')",
                 iconType: 'lucide',
@@ -3164,7 +3164,7 @@
             {
                 id: 'geolocalizacao',
                 label: 'MAPA',
-                defaultEnabled: true,
+                defaultEnabled: false,
                 type: 'action',
                 onClick: "showView('gps')",
                 iconType: 'lucide',
@@ -3225,7 +3225,7 @@
             {
                 id: 'bnmp',
                 label: 'BNMP',
-                defaultEnabled: false,
+                defaultEnabled: true,
                 type: 'link',
                 href: 'https://portalbnmp.cnj.jus.br/#/captcha/%2Fpesquisa-peca',
                 iconType: 'lucide',
@@ -3320,6 +3320,11 @@
                 enabled: item.id !== 'foto_numeros' && item.defaultEnabled
             }));
             try {
+                if (localStorage.getItem('az_qa_home_v11') !== '1') {
+                    localStorage.setItem('az_qa_home_v11', '1');
+                    localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(defaultList));
+                    return defaultList;
+                }
                 const raw = localStorage.getItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY);
                 if (!raw) return defaultList;
                 const parsed = JSON.parse(raw);
@@ -3431,10 +3436,11 @@
 
             if (gridEl) {
                 gridEl.className = `grid grid-cols-${mobileColCount} sm:grid-cols-${smColCount} gap-2.5 sm:gap-3`;
-                const btnCls = 'min-h-[68px] py-2.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group shadow';
+                const btnCls = 'min-h-[68px] py-2.5 bg-[#141416] hover:bg-[#1C1C1F] border border-[#262629] rounded-xl flex flex-col items-center justify-center px-2 text-center transition-all active:scale-95 cursor-pointer group font-sans';
                 gridEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, false);
-                    const labelHtml = `<span class="text-[11px] sm:text-xs font-bold uppercase text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal tracking-tight w-full mt-0.5">${item.label.toUpperCase()}</span>`;
+                    const qaDisplayLabel = ['REDS','IMEI','APH','BNMP','QR'].includes(item.label) ? item.label : (item.label.charAt(0).toUpperCase() + item.label.slice(1).toLowerCase());
+                    const labelHtml = `<span class="text-xs font-semibold text-[#F5F5F5] group-hover:text-[#C5A869] leading-tight whitespace-nowrap w-full mt-1">${qaDisplayLabel}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${btnCls}">${iconHtml}${labelHtml}</a>`;
                     }

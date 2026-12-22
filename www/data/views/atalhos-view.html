@@ -1,649 +1,211 @@
-<!-- TÍTULO ÚNICO NO TOPO PADRONIZADO -->
-            <div class="px-1 pt-0.5 flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-pmmg-khaki">Funções &amp; Apoio Operacional</span>
-            </div>
+<div class="font-sans space-y-5 pb-6">
+    <!-- Cabeçalho limpo: apenas Funções em dourado + ícone de perfil à direita -->
+    <div class="flex items-center justify-between px-1 pt-1">
+        <h1 class="text-2xl font-bold text-[#C5A869] tracking-tight">Funções</h1>
+        <button type="button" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-10 h-10 rounded-full flex items-center justify-center text-gray-300 hover:text-[#C5A869] cursor-pointer transition-colors" title="Perfil e Conta" aria-label="Perfil e Conta">
+            <i data-lucide="circle-user-round" class="w-6 h-6"></i>
+        </button>
+    </div>
 
-            <!-- ALVOS & PLANEJAMENTO DE TURNO (INICIA RECOLHIDA POR PADRAO) -->
-            <div id="azFuncoesAlvosHighlightCard" class="bg-[#161616] border-2 border-[#C5A869] rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-                <button type="button" id="btnToggleAtalhosAlvos" onclick="(function(){ var b=document.getElementById('boxAtalhosAlvosBody'), c=document.getElementById('icoAtalhosAlvos'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)'; })()" class="w-full min-h-[44px] flex items-center justify-between gap-2 text-left cursor-pointer">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                        </div>
+    <!-- SEÇÃO 1: TURNO E RÁDIO -->
+    <div class="space-y-1">
+        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Turno e Rádio</div>
+        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+            <!-- Alvos do turno -->
+            <div id="azFuncoesAlvosHighlightCard">
+                <button type="button" id="btnToggleAtalhosAlvos" onclick="(function(){ var b=document.getElementById('boxAtalhosAlvosBody'), c=document.getElementById('icoAtalhosAlvos'); if(!b) return; var closed=b.classList.toggle('hidden'); if(c) c.style.transform = closed ? 'rotate(0deg)' : 'rotate(90deg)'; })()" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <i data-lucide="target" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">
-                            <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS &amp; Planejamento do Turno</h3>
-                            <p class="text-[11px] text-gray-300 font-semibold mt-1">Toque para expandir criação 1-toque ou abrir o painel completo.</p>
+                            <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Alvos do turno</div>
+                            <div class="text-xs text-gray-400 truncate mt-0.5">Planejamento e alvos em 1-toque</div>
                         </div>
                     </div>
-                    <i data-lucide="chevron-down" id="icoAtalhosAlvos" class="w-4 h-4 text-[#C5A869] shrink-0 transition-transform" style="transform:rotate(0deg);"></i>
+                    <i data-lucide="chevron-right" id="icoAtalhosAlvos" class="w-4 h-4 text-gray-400 shrink-0 transition-transform"></i>
                 </button>
-
-                <div id="boxAtalhosAlvosBody" class="hidden space-y-3 pt-2 border-t border-pmmg-border">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex-1 min-w-[180px] bg-[#0D0D0D] border border-[#2E2B24] rounded-xl p-2.5 text-[11px] font-mono text-[#FDE68A]">
-                            Dica rápida: Informe o nome do alvo e o endereço (ou deixe em branco para usar seu GPS atual) e toque em Criar para fixar no Mapa.
-                        </div>
-                        <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-xs font-extrabold text-[#C5A869] uppercase shrink-0 cursor-pointer">Painel Completo</button>
+                <div id="boxAtalhosAlvosBody" class="hidden bg-[#141416] rounded-xl p-3.5 mb-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-gray-300">Informe o nome do alvo e o endereço (ou deixe vazio para usar seu GPS atual).</span>
+                        <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="px-3 py-1.5 rounded-lg bg-[#1C1C1F] text-[#C5A869] text-xs font-semibold shrink-0 cursor-pointer">Painel completo</button>
                     </div>
-
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do Alvo / Ponto" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
-                        <select id="azFuncoesQuickTargetType" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs font-bold text-white cursor-pointer">
+                        <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do alvo ou ponto" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <select id="azFuncoesQuickTargetType" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-semibold text-white cursor-pointer">
                             <option value="principal">Alvo / Mandado</option>
                             <option value="trabalho">Ponto de Patrulha</option>
                             <option value="familiar">Referência / Familiar</option>
                             <option value="expedicao">Cerco / Vistoria</option>
                         </select>
-                        <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio p/ GPS atual)" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#2E2B24] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio para GPS atual)" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-white focus:outline-none focus:border-[#C5A869]">
                     </div>
-                    <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] font-extrabold text-xs uppercase tracking-wider cursor-pointer">+ Criar Alvo / Ponto (1 Toque) &amp; Ver no Mapa</button>
+                    <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[42px] rounded-lg bg-[#C5A869] text-[#0D0D0D] font-bold text-xs cursor-pointer">+ Criar alvo e ver no mapa</button>
                 </div>
             </div>
 
-            <!-- NOMAD (MOVIDO DO RODAPE PARA FUNCOES) -->
-            <button type="button" id="azFuncoesNomadViewBtn" onclick="if (typeof window.showView === 'function') window.showView('nexo');" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <i data-lucide="cpu" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NOMAD • IA, Voz &amp; Escala</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Assistente de voz, busca inteligente, rotas e calendário de turno</p>
+            <!-- Conversor de rádio -->
+            <button type="button" id="azFuncoesRadioConvBtn" onclick="if (typeof window.azOpenRadioConvModal === 'function') window.azOpenRadioConvModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="radio" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Conversor de rádio</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Motorola e Baofeng offline</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
 
-            <!-- DRONES / RPAS (MAVIC 3 ENTERPRISE) -->
-            <button type="button" id="azFuncoesRpasBtn" onclick="if (typeof window.showView === 'function') window.showView('rpas');" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Drones / RPAS • M3E</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">DJI Mavic 3 Enterprise, POIs no mapa, clima de voo, simulador 3D e relatório operacional</p>
+            <!-- Deslocamento -->
+            <button type="button" id="azFuncoesDeslocamentoBtn" onclick="if (typeof window.azOpenDeslocamentoModal === 'function') window.azOpenDeslocamentoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="route" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Deslocamento</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Registro e odômetro do turno</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
+        </div>
+    </div>
 
-            <!-- CONVERSOR DE RÁDIO MOTOROLA ↔ BAOFENG (100% OFFLINE) -->
-            <button type="button" id="azFuncoesRadioConvBtn" onclick="if (typeof window.azOpenRadioConvModal === 'function') window.azOpenRadioConvModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12v14H6z"/><path d="M9 7V2"/><path d="M9 11h6v4H9z"/><circle cx="12" cy="18" r="1"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Conversor Rádio (Motorola ↔ Baofeng)</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Canais 1–26 • Subtons CTCSS (0–38) e DCS (39–121) 100% offline</p>
+    <!-- SEÇÃO 2: CONSULTA E CAMPO -->
+    <div class="space-y-1">
+        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Consulta e Campo</div>
+        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+            <!-- Scanner OCR -->
+            <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="scan-line" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Scanner OCR</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Leitura de placas, documentos e chassis</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
 
-            <!-- NOMAD • CENTRAL TERRITORIAL & MONITOR -->
-            <button type="button" id="azFuncoesNexoBtn" onclick="if (typeof window.azOpenNexoModal === 'function') window.azOpenNexoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><circle cx="12" cy="12" r="3"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">NOMAD • Central Territorial &amp; Monitor</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Monitor 5 estágios, Central Contextual, Ponte IA, Fontes e Pesquisas</p>
+            <!-- Qualificação e trânsito -->
+            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="clipboard-check" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Qualificação e trânsito</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Formulários e consulta rápida</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
 
-            <!-- DESLOCAMENTO • PLANEJADOR DE VIAGENS E ACOMPANHAMENTO (ADITIVO) -->
-            <button type="button" id="azFuncoesDeslocamentoBtn" onclick="if (typeof window.azOpenDeslocamentoModal === 'function') window.azOpenDeslocamentoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">DESLOCAMENTO • Planejador de Viagem</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Rotas, alternativas, paradas, consumo, apoio no corredor e progresso NOMAD</p>
+            <!-- Drones (M3E) -->
+            <button type="button" id="azFuncoesRpasBtn" onclick="if (typeof window.showView === 'function') window.showView('rpas');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 9 5.5 5.5"/><path d="M15 9l3.5-3.5"/><path d="M9 15l-3.5 3.5"/><path d="M15 15l3.5 3.5"/><circle cx="4.5" cy="4.5" r="2.5"/><circle cx="19.5" cy="4.5" r="2.5"/><circle cx="4.5" cy="19.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/></svg>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Drones (M3E)</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">DJI Mavic 3 Enterprise e clima de voo</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
 
-            <!-- SCANNER (DIGITALIZADOR OFFLINE DE DOCUMENTOS E CODIGOS) -->
-            <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Scanner</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Digitalizar documentos (CNH, RG, CPF, Nome, Mãe, Pai), IMEI, Placa e Chassi para copiar em 1 toque</p>
+            <!-- Nomad (IA e voz) -->
+            <button type="button" id="azFuncoesNomadViewBtn" onclick="if (typeof window.showView === 'function') window.showView('nexo');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="cpu" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Nomad (IA e voz)</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Assistente de voz e busca inteligente</div>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
+        </div>
+    </div>
 
-            <!-- MODO QUALIFICACAO & INTELIGENCIA DE TRANSITO -->
-            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal();" class="w-full bg-[#161616] border border-[#C5A869]/60 hover:border-[#C5A869] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-xl">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M9 14l2 2 4-4"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">Qualificação &amp; Trânsito</h3>
-                        <p class="text-[11px] text-gray-400 font-semibold mt-1">Dossiê de abordagem, envolvidos, anexo PDF, DIAO, CTB e pátios de plantão</p>
-                    </div>
-                </div>
-                <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
-            </button>
-
-            <!-- MODULO 1 CONSOLIDADO: SEGURANCA OPERACIONAL E GRAVACAO DISCRETA -->
-            <div id="atalhosSafetyModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#EF4444] border border-[#EF4444]/45 shrink-0">
-                            <i data-lucide="shield-alert" class="w-5 h-5"></i>
-                        </div>
+    <!-- SEÇÃO 3: SEGURANÇA -->
+    <div class="space-y-1">
+        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Segurança</div>
+        <div class="divide-y divide-[#262629] border-t border-b border-[#262629]">
+            <!-- Emergência e gravação -->
+            <div id="atalhosSafetyModuleCard">
+                <button type="button" onclick="toggleAtalhosModuleBox('safety')" id="btnToggleAtalhosSafetyBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <i data-lucide="shield-alert" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">
-                            <h3 class="text-base sm:text-lg font-military text-pmmg-khaki uppercase tracking-wide leading-none">Seguranca &amp; Gravacao Discreta</h3>
-                            <p class="text-[11px] text-gray-400 font-mono mt-1">Acionamento de emergencia, SOS em rede e gravacao sigilosa por voz ou toque</p>
+                            <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Emergência e gravação</div>
+                            <div class="text-xs text-gray-400 truncate mt-0.5">Acionamento silencioso e gravação discreta</div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-[10px] font-mono font-extrabold text-[#C5A869] uppercase">PRONTO</span>
-                        <span id="lblAtalhosSafetyToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoAtalhosSafetyChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
+                    <i data-lucide="chevron-right" id="icoAtalhosSafetyChevron" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
                 </button>
-
-                <div id="boxAtalhosSafetyBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border/60">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="bg-[#0D0D0D] border border-[#EF4444]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                            <div class="flex items-start gap-3">
-                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#EF4444] border border-[#EF4444]/45 shrink-0 mt-0.5">
-                                    <i data-lucide="siren" class="w-5 h-5"></i>
+                <div id="boxAtalhosSafetyBody" class="hidden pb-3 pt-1 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="bg-[#141416] rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-sm font-bold text-white">Emergência (Prioridade)</h4>
+                                    <span class="text-[10px] font-mono font-bold text-[#EF4444]">SOS + SMS</span>
                                 </div>
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Emergencia (Prioridade)</h4>
-                                        <span class="text-[9.5px] font-mono font-extrabold text-[#EF4444] uppercase shrink-0">SOS + SMS</span>
-                                    </div>
-                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Alerta equipe no mapa, envia QTH/GPS com token Web por SMS e inicia backup sigiloso.</p>
-                                </div>
+                                <p class="text-xs text-gray-400 mt-1">Alerta equipe no mapa, envia QTH/GPS por SMS e inicia backup sigiloso.</p>
                             </div>
-                            <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[44px] px-3 py-2.5 rounded-xl bg-[#EF4444] text-white font-mono text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-all">Acionar Emergencia (Socorro)</button>
+                            <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#EF4444] text-white text-xs font-bold cursor-pointer">Acionar emergência</button>
                         </div>
-
-                        <div class="bg-[#0D0D0D] border border-[#C5A869]/55 rounded-xl p-3.5 flex flex-col justify-between gap-3">
-                            <div class="flex items-start gap-3">
-                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0 mt-0.5">
-                                    <i data-lucide="video" class="w-5 h-5"></i>
+                        <div class="bg-[#141416] rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-sm font-bold text-white">Gravação discreta</h4>
+                                    <span id="azManualStealthRecStatus" class="text-[10px] font-mono font-bold text-[#C5A869]">AGUARDANDO</span>
                                 </div>
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Gravacao Discreta</h4>
-                                        <span id="azManualStealthRecStatus" class="text-[9.5px] font-mono font-bold text-[#C5A869] uppercase shrink-0">AGUARDANDO</span>
-                                    </div>
-                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Gatilho "PEDRAO", "FILMA", "GRAVA" ou toque. Sem som, sem flash e salva com QTH.</p>
-                                </div>
+                                <p class="text-xs text-gray-400 mt-1">Sem som, sem flash e salva com QTH automaticamente.</p>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
-                                <button type="button" id="azManualStealthRecBtn" onclick="window.AzSafety && (window.AzSafety.isStealthRecordingActive() ? window.AzSafety.stopStealthRecording() : window.AzSafety.startStealthRecording({ source: 'atalhos' }))" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869] font-mono text-[11px] font-extrabold uppercase cursor-pointer">Iniciar Gravacao Discreta</button>
-                                <button type="button" id="azStealthRecListBtn" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-white border border-pmmg-border font-mono text-[11px] font-bold uppercase cursor-pointer">Registros Salvos</button>
+                                <button type="button" id="azManualStealthRecBtn" onclick="window.AzSafety && (window.AzSafety.isStealthRecordingActive() ? window.AzSafety.stopStealthRecording() : window.AzSafety.startStealthRecording({ source: 'atalhos' }))" class="min-h-[42px] px-2.5 py-2 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Iniciar gravação</button>
+                                <button type="button" id="azStealthRecListBtn" onclick="window.AzSafety && window.AzSafety.openStealthRecordsModal()" class="min-h-[42px] px-2.5 py-2 rounded-lg bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Registros</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- MODULO 2 CONSOLIDADO: CADASTRO UNICO & FICHA MEDICA DA GUARNICAO -->
-            <div id="atalhosAccountModuleCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleAtalhosModuleBox('account')" id="btnToggleAtalhosAccountBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="p-2.5 rounded-xl bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                            <i data-lucide="users" class="w-5 h-5"></i>
-                        </div>
+            <!-- Cadastro e guarnição -->
+            <div id="atalhosAccountModuleCard">
+                <button type="button" onclick="toggleAtalhosModuleBox('account')" id="btnToggleAtalhosAccountBox" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#141416] transition-colors">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <i data-lucide="user-check" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                         <div class="min-w-0">
-                            <h3 class="text-base sm:text-lg font-military text-pmmg-khaki uppercase tracking-wide leading-none">Cadastro Unico &amp; Guarnicao</h3>
-                            <p class="text-[11px] text-gray-400 font-mono mt-1">Sincronizacao Colete/Bolso, contatos SOS e prontuarios medicos offline</p>
+                            <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Cadastro e guarnição</div>
+                            <div class="text-xs text-gray-400 truncate mt-0.5">Sincronização e ficha do aparelho</div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-[10px] font-mono font-bold text-gray-400 uppercase">CACHE OFFLINE</span>
-                        <span id="lblAtalhosAccountToggle" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoAtalhosAccountChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
+                    <i data-lucide="chevron-right" id="icoAtalhosAccountChevron" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
                 </button>
-
-                <div id="boxAtalhosAccountBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border/60">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                    <i data-lucide="smartphone" class="w-5 h-5"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Cadastro Unico (Colete / Bolso)</h4>
-                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Login offline, papel do aparelho, contatos SOS e sincronizacao OCR.</p>
-                                </div>
+                <div id="boxAtalhosAccountBody" class="hidden pb-3 pt-1">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#141416] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-white">Cadastro único (Primário / Secundário)</div>
+                                <div class="text-xs text-gray-400 mt-0.5">Login offline, papel do aparelho e contatos SOS.</div>
                             </div>
-                            <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-[#C5A869] shrink-0"></i>
                         </button>
-
-                        <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#0D0D0D] border border-[#C5A869]/50 hover:border-[#C5A869] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left transition-all cursor-pointer">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 shrink-0">
-                                    <i data-lucide="heart-pulse" class="w-5 h-5"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <h4 class="text-sm font-military text-white uppercase tracking-wide leading-tight">Guarnicao &amp; Recorrentes (APH)</h4>
-                                    <p class="text-[11px] text-gray-400 mt-1 leading-snug">Fichas ABO/Rh, alergias, privacidade e liberacao em SOS.</p>
-                                </div>
+                        <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#141416] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-white">Guarnição e recorrentes (APH)</div>
+                                <div class="text-xs text-gray-400 mt-0.5">Fichas ABO/Rh, alergias e privacidade em SOS.</div>
                             </div>
-                            <span class="text-xs font-extrabold text-[#C5A869] uppercase shrink-0">Abrir</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-[#C5A869] shrink-0"></i>
                         </button>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- GAVETA 1 — "ABORDAGEM E MONITORAMENTO" (FECHADA POR PADRÃO) -->
-            <!-- CONVERSOR DE RÁDIO MOTOROLA ↔ BAOFENG (100% OFFLINE) -->
-
-            <div id="apoioCatAbordagemCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleApoioCategoryBox('abordagem')" id="btnToggleApoioCat-abordagem" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869]/40 shrink-0">
-                            <i data-lucide="radar" class="w-5 h-5 text-pmmg-gold"></i>
-                        </div>
-                        <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">Abordagem e Monitoramento</h3>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblApoioCat-abordagem" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoApoioCat-abordagem" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
-                </button>
-
-                <div id="boxApoioCat-abordagem" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <!-- 1. BNMP -->
-                        <a data-az-tool-id="bnmp" href="https://portalbnmp.cnj.jus.br/#/captcha/%2Fpesquisa-peca" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="scale" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">BNMP</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 2. CONSULTAR IMEI -->
-                        <a data-az-tool-id="imei" href="https://www.consultaaparelhoimpedido.com.br/public-web/home?cid=174624" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="smartphone" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">CONSULTAR IMEI</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 3. HELIOS -->
-                        <a data-az-tool-id="helios" href="https://helios.policiamilitar.mg.gov.br/#/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="eye" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-[#C5A869] transition-colors truncate">HÉLIOS</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-                    </div>
-
-                    <!-- CONSULTA RAPIDA IMEI: VALIDACAO LUHN OFFLINE + AUTO-COPIA + PORTAL OFICIAL (SEM BYPASS CAPTCHA) -->
-                    <div id="azQuickImeiCard" class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl p-3.5 space-y-2.5">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="p-2 rounded-lg bg-[#161616] text-[#C5A869] border border-[#C5A869]/40 shrink-0">
-                                    <i data-lucide="shield-check" class="w-4 h-4"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <h4 class="text-xs sm:text-sm font-military text-white uppercase tracking-wide">Consulta Rapida IMEI (Luhn + Auto-Copia)</h4>
-                                    <p class="text-[10.5px] text-gray-400 font-mono">Validacao offline antes do portal Anatel (o CAPTCHA humano externo e preservado).</p>
-                                </div>
-                            </div>
-                            <span id="azQuickImeiLuhnBadge" class="text-[10px] font-mono font-extrabold px-2 py-1 rounded border border-[#3A362C] bg-[#161616] text-gray-400 uppercase shrink-0">AGUARDANDO 15 DIGITOS</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <input id="azQuickImeiInput" type="text" inputmode="numeric" maxlength="20" oninput="window.AzPhotoNumbers && window.AzPhotoNumbers.syncQuickImeiUi && window.AzPhotoNumbers.syncQuickImeiUi(this.value)" placeholder="Digite ou cole o IMEI (15 digitos)" class="sm:col-span-6 min-h-[44px] px-3 py-2 bg-[#161616] text-white text-xs font-mono font-bold rounded-xl border border-[#3A362C] focus:outline-none focus:border-[#C5A869]" />
-                            <button type="button" id="azQuickImeiLookupBtn" onclick="window.AzPhotoNumbers && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy((document.getElementById('azQuickImeiInput')||{}).value, this)" class="sm:col-span-6 min-h-[44px] px-3 py-2 rounded-xl bg-[#C5A869] text-[#010101] font-mono text-[11px] font-extrabold uppercase tracking-wider cursor-pointer">Validar, Copiar + Portal Anatel</button>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1 border-t border-pmmg-border/50">
-                            <input id="azInstImeiUrlInput" type="url" onchange="window.AzPhotoNumbers && window.AzPhotoNumbers.setInstitutionalImeiUrl && window.AzPhotoNumbers.setInstitutionalImeiUrl(this.value)" placeholder="URL opcional de portal interno/corporativo (se autorizado)" class="sm:col-span-8 min-h-[44px] px-3 py-2 bg-[#161616] text-gray-200 text-[11px] font-mono rounded-xl border border-[#3A362C] focus:outline-none focus:border-[#C5A869]" />
-                            <button type="button" id="azInstImeiOpenBtn" onclick="window.AzPhotoNumbers && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy && window.AzPhotoNumbers.lookupImeiWithLuhnAndCopy((document.getElementById('azQuickImeiInput')||{}).value, this, { useInstitutional: true })" class="sm:col-span-4 min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] text-[#C5A869] border border-[#C5A869]/60 font-mono text-[11px] font-bold uppercase cursor-pointer">Abrir Portal Interno</button>
-                        </div>
-                    </div>
-
-                    <!-- APPS DO APARELHO (ABERTURA DIRETA ANDROID VIA INTENT / APPLAUNCHER) -->
-                    <div id="azNativeAppsLaunchBox" class="pt-2 border-t border-pmmg-border/60 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-khaki">Apps do Aparelho (Abertura Direta)</span>
-                            <span class="text-[9.5px] font-mono text-gray-400 uppercase">Intent / AppLauncher</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <button type="button" id="azLaunchAppQappBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'qapp', packageName: 'br.gov.mg.policiamilitar.qapp2', label: 'QAPP PMMG' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/55 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
-                                        <i data-lucide="smartphone" class="w-4 h-4"></i>
-                                    </div>
-                                    <span class="text-sm font-military text-white font-bold uppercase truncate">QAPP (PMMG)</span>
-                                </div>
-                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
-                            </button>
-
-                            <button type="button" id="azLaunchAppCameraBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'camera', label: 'Camera do Aparelho' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/45 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
-                                        <i data-lucide="camera" class="w-4 h-4"></i>
-                                    </div>
-                                    <span class="text-sm font-military text-white font-bold uppercase truncate">Camera Nativa</span>
-                                </div>
-                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
-                            </button>
-
-                            <button type="button" id="azLaunchAppBrowserBtn" onclick="window.azLaunchNativeAppShortcut && window.azLaunchNativeAppShortcut({ appId: 'browser', fallbackUrl: 'https://www.google.com', label: 'Navegador' })" class="min-h-[44px] bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/45 hover:border-[#C5A869] flex items-center justify-between gap-2.5 text-left cursor-pointer transition-all">
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <div class="p-2 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg shrink-0">
-                                        <i data-lucide="globe" class="w-4 h-4"></i>
-                                    </div>
-                                    <span class="text-sm font-military text-white font-bold uppercase truncate">Navegador</span>
-                                </div>
-                                <span class="text-[9.5px] font-mono font-bold text-[#4ADE80] uppercase shrink-0">App Direto</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GAVETA 2 — "REGISTRO E CLASSIFICAÇÃO" (FECHADA POR PADRÃO) -->
-            <div id="apoioCatRegistroCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleApoioCategoryBox('registro')" id="btnToggleApoioCat-registro" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869]/40 shrink-0">
-                            <i data-lucide="file-text" class="w-5 h-5 text-pmmg-gold"></i>
-                        </div>
-                        <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">Registro e Classificação</h3>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblApoioCat-registro" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoApoioCat-registro" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
-                </button>
-
-                <div id="boxApoioCat-registro" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <!-- 1. REDS -->
-                        <a data-az-tool-id="reds" href="https://api-sso.sids.mg.gov.br/authenticationendpoint/login.do?client_id=kT8uHiArnyXY4UrLHxYwEcaJsIUa&commonAuthCallerPath=%2Foauth2%2Fauthorize&forceAuth=false&passiveAuth=false&redirect_uri=https%3A%2F%2Fweb.sids.mg.gov.br%2Freds%2Findex.do&response_type=code&scope=openid&tenantDomain=carbon.super&sessionDataKey=0d7a6245-ae7c-4816-a15e-68d8167dfe8d&relyingParty=kT8uHiArnyXY4UrLHxYwEcaJsIUa&type=oidc&sp=REDS&isSaaSApp=false&authenticators=BasicAuthenticator%3ALOCAL" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="file-text" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">REDS</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 2. ASSISTENTE REDS -->
-                        <a data-az-tool-id="assistente_reds" href="https://chatgpt.com/g/g-68a72c60b49081918fe5a2dbb207baae-policial-assistente-reds-pmmg" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="pen-tool" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-pmmg-gold font-bold uppercase group-hover:text-white transition-colors truncate">ASSISTENTE REDS</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 3. DIAO -->
-                        <a data-az-tool-id="diao" href="https://diao.sids.mg.gov.br/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-[#C5A869] border border-[#C5A869]/45 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="shield-check" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-[#C5A869] transition-colors truncate">DIAO</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GAVETA 3 — "GESTÃO E CATÁLOGOS" (FECHADA POR PADRÃO) -->
-            <div id="apoioCatGestaoCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleApoioCategoryBox('gestao')" id="btnToggleApoioCat-gestao" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869]/40 shrink-0">
-                            <i data-lucide="folder-kanban" class="w-5 h-5 text-pmmg-gold"></i>
-                        </div>
-                        <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">Gestão e Catálogos</h3>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblApoioCat-gestao" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoApoioCat-gestao" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
-                </button>
-
-                <div id="boxApoioCat-gestao" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        <!-- 1º INTRANET -->
-                        <a data-az-tool-id="intranet" href="https://intranet.policiamilitar.mg.gov.br/autenticacaosso/login.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="shield" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">INTRANET</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 2º SIGOP -->
-                        <a data-az-tool-id="sigop" href="https://intranet.policiamilitar.mg.gov.br/lite/daop/web/" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="activity" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">SIGOP</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 3º STELECOM -->
-                        <a data-az-tool-id="stelecom" href="https://intranet.policiamilitar.mg.gov.br/telefonia/paginas/pesquisaTelefones/pesquisaTelefones.jsf" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-khaki border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="phone-call" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-khaki transition-colors truncate">STELECOM</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-
-                        <!-- 4º CÓDIGO Q (COM ALFABETO FONÉTICO INTERNACIONAL OTAN) -->
-                        <button type="button" onclick="toggleApoioQcodeInnerBox()" id="btnToggleApoioQcodeInner" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all text-left cursor-pointer">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="radio" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-pmmg-khaki font-bold uppercase group-hover:text-white transition-colors truncate">CÓDIGO Q</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span id="lblApoioQcodeInner" class="text-[10px] font-bold text-pmmg-khaki uppercase">Abrir</span>
-                                <i data-lucide="chevron-down" id="icoApoioQcodeInner" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                            </div>
-                        </button>
-
-                        <!-- 5º EMENTÁRIO -->
-                        <a data-az-tool-id="ementario" href="https://ementario.policiamilitar.mg.gov.br/principal" target="_blank" rel="noopener noreferrer" class="bg-[#0D0D0D] p-3.5 rounded-xl border border-[#C5A869]/40 hover:border-[#C5A869] flex items-center justify-between gap-3 group transition-all">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="p-2.5 bg-[#161616] text-pmmg-gold border border-[#C5A869]/40 rounded-lg group-hover:border-[#C5A869] transition-colors shrink-0">
-                                    <i data-lucide="book-open" class="w-5 h-5"></i>
-                                </div>
-                                <span class="text-lg sm:text-xl font-military text-white font-bold uppercase group-hover:text-pmmg-gold transition-colors truncate">EMENTÁRIO</span>
-                            </div>
-                            <span class="text-[10px] font-mono text-[#C5A869] uppercase shrink-0">Visor Web</span>
-                        </a>
-                    </div>
-
-                    <!-- Nota discreta logo abaixo dos botões SIGOP e STELECOM -->
-                    <p class="text-[11px] text-gray-400 italic px-1">
-                        Para acessar os links do SIGOP e STELECOM, é necessário estar previamente logado na Intranet.
-                    </p>
-
-                    <!-- PAINEL EXPANSÍVEL DO CÓDIGO Q E ALFABETO FONÉTICO INTERNACIONAL (OTAN) -->
-                    <div id="boxApoioQcodeInner" class="hidden bg-[#0D0D0D] p-4 pt-3 rounded-xl border border-[#C5A869]/40 space-y-5 text-xs">
-                        <!-- 1. ALFABETO FONÉTICO INTERNACIONAL (OTAN) -->
-                        <div>
-                            <h4 class="font-bold text-pmmg-khaki border-b border-pmmg-border pb-1.5 mb-2.5 uppercase">Alfabeto Fonético Internacional (OTAN)</h4>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 font-mono">
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">A:</strong> Alpha</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">B:</strong> Bravo</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">C:</strong> Charlie</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">D:</strong> Delta</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">E:</strong> Echo</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">F:</strong> Foxtrot</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">G:</strong> Golf</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">H:</strong> Hotel</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">I:</strong> India</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">J:</strong> Juliett</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">K:</strong> Kilo</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">L:</strong> Lima</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">M:</strong> Mike</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">N:</strong> November</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">O:</strong> Oscar</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">P:</strong> Papa</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">Q:</strong> Quebec</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">R:</strong> Romeo</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">S:</strong> Sierra</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">T:</strong> Tango</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">U:</strong> Uniform</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">V:</strong> Victor</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">W:</strong> Whiskey</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">X:</strong> X-ray</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">Y:</strong> Yankee</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">Z:</strong> Zulu</div>
-                            </div>
-                        </div>
-
-                        <!-- 2. CÓDIGO Q PRINCIPAL -->
-                        <div>
-                            <h4 class="font-bold text-pmmg-khaki border-b border-pmmg-border pb-1.5 mb-2.5 uppercase">Código Q • Comunicação Via Rádio</h4>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 font-mono">
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QAP:</strong> Na escuta / Em prontidão</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">Nome:</strong> Nome do operador / unidade</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QRL:</strong> Ocupado / Em ocorrência</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QRM:</strong> Interferência de rádio</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QRU:</strong> Ocorrência / Novidades</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QRV:</strong> À disposição / Pronto</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QRX:</strong> Aguarde um momento</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QSL:</strong> Entendido / Confirmado</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QSO:</strong> Contato / Comunicação</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QTA:</strong> Cancelar mensagem / missão</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QTC:</strong> Mensagem / Comunicado</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QTH:</strong> Endereço / Localização exata</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QTI:</strong> A caminho / Destino</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">QTR:</strong> Horário exato</div>
-                                <div class="bg-[#161616] p-2 rounded border border-pmmg-border"><strong class="text-pmmg-gold">TKS:</strong> Obrigado / Ciente</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GAVETA 4 — "VIATURAS" (FECHADA POR PADRÃO) -->
-            <div id="apoioCatViaturasCard" class="bg-[#161616] border border-[#C5A869]/45 rounded-2xl overflow-hidden shadow-xl">
-                <button type="button" onclick="toggleApoioCategoryBox('viaturas')" id="btnToggleApoioCat-viaturas" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-[#0D0D0D] text-pmmg-khaki border border-[#C5A869]/40 shrink-0">
-                            <i data-lucide="wrench" class="w-5 h-5 text-pmmg-gold"></i>
-                        </div>
-                        <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">Viaturas</h3>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span id="lblApoioCat-viaturas" class="text-[11px] font-bold text-pmmg-khaki">Abrir</span>
-                        <i data-lucide="chevron-down" id="icoApoioCat-viaturas" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                    </div>
-                </button>
-
-                <div id="boxApoioCat-viaturas" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border">
-                    <div class="bg-[#0D0D0D] border border-[#C5A869]/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-center gap-2.5">
-                            <div class="p-2.5 rounded-xl bg-pmmg-khakiBadge text-pmmg-gold border border-pmmg-gold/50 shrink-0">
-                                <i data-lucide="bot" class="w-5 h-5"></i>
-                            </div>
-                            <strong class="text-lg sm:text-xl font-military text-white uppercase tracking-wide">Assistente de Viaturas (NotebookLM)</strong>
-                        </div>
-                        <button type="button" onclick="openViaturasManutencaoSubpage()" class="px-4 py-2.5 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-gold border border-[#C5A869] font-extrabold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-all">
-                            <i data-lucide="external-link" class="w-4 h-4"></i>
-                            <span>Abrir Assistente (NotebookLM)</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-<!-- SEÇÃO "VIATURAS" (IDÊNTICA AO CARD DO NOTEBOOKLM DE APH: APENAS O CARD DO ASSISTENTE RESERVADO PARA O LINK DO CADERNO DO NOTEBOOKLM DE MANUTENÇÃO) -->
-            <div id="viaturasManutencaoSubpage" class="hidden fixed inset-0 z-[100070] bg-black/85  flex items-center justify-center p-2.5 sm:p-5 overflow-y-auto" onclick="if(event.target === this) closeViaturasManutencaoSubpage()">
-                <div class="max-w-4xl w-full my-auto app-screen-animate space-y-2">
-                    <div class="flex justify-end">
-                        <button type="button" onclick="closeViaturasManutencaoSubpage()" class="px-3 py-1.5 rounded-xl bg-pmmg-card hover:bg-pmmg-border text-gray-200 hover:text-white border border-pmmg-border text-xs font-extrabold cursor-pointer">
-                            Fechar
-                        </button>
-                    </div>
-
-                    <div id="viaturasNotebookLmCard" class="bg-pmmg-card border-2 border-pmmg-gold/60 rounded-2xl p-4 sm:p-5 shadow-xl space-y-3">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div class="flex items-start gap-3">
-                                <div class="p-3 rounded-xl bg-pmmg-khakiBadge text-pmmg-gold border border-pmmg-gold/50 shrink-0">
-                                    <i data-lucide="bot" class="w-6 h-6"></i>
-                                </div>
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider bg-pmmg-khakiBadge text-pmmg-gold px-2 py-0.5 rounded border border-pmmg-gold/40">
-                                            Assistente IA • NotebookLM
-                                        </span>
-                                        <span class="text-[10px] font-mono text-gray-400">Áudio • Texto • Foto</span>
-                                    </div>
-                                    <h3 class="text-xl sm:text-2xl font-military text-white uppercase tracking-wide leading-none">
-                                        Assistente de Manutenção (NotebookLM)
-                                    </h3>
-                                    <p class="text-xs text-gray-200 leading-relaxed">
-                                        Em caso de dúvida ou pane na viatura, acesse o assistente para enviar áudio, texto ou foto e receber orientação complementar baseada nos manuais de manutenção.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                <a id="btnOpenNotebookLmManutencao" href="https://notebooklm.google.com/" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-gold border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all">
-                                    <i data-lucide="external-link" class="w-4 h-4"></i>
-                                    <span>Acessar Assistente (NotebookLM)</span>
-                                </a>
-                                <button type="button" onclick="toggleConfigNotebookLmManutencaoUrl()" class="p-2.5 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border rounded-xl text-xs font-bold transition-colors cursor-pointer" title="Configurar / Colar Link do Caderno NotebookLM de Manutenção">
-                                    <i data-lucide="settings" class="w-4 h-4"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Gaveta opcional para vincular URL específica do Caderno NotebookLM de Manutenção -->
-                        <div id="notebookLmManutencaoUrlConfigBox" class="hidden pt-3 border-t border-pmmg-border space-y-2">
-                            <label class="text-[10px] font-bold uppercase tracking-wider text-pmmg-khaki block">
-                                Link do Caderno NotebookLM de Manutenção (Salvo no Aparelho):
-                            </label>
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <input type="url" id="inputNotebookLmManutencaoUrl" placeholder="https://notebooklm.google.com/notebook/..." class="flex-1 px-3 py-2 bg-pmmg-dark text-xs text-white rounded-lg border border-pmmg-border focus:outline-none focus:border-pmmg-gold font-mono">
-                                <button type="button" onclick="saveNotebookLmManutencaoUrl()" class="px-4 py-2 bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-lg text-xs uppercase shrink-0 cursor-pointer">
-                                    Salvar Link
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <!-- Compatibilidade oculta para scripts legados -->
+    <div class="hidden" aria-hidden="true">
+        <span id="lblAtalhosSafetyToggle"></span>
+        <span id="lblAtalhosAccountToggle"></span>
+        <input type="text" id="azQuickImeiInput" />
+        <button type="button" id="azFuncoesNexoBtn" onclick="if (typeof window.azOpenNexoModal === 'function') window.azOpenNexoModal();"></button>
+    </div>
+</div>
