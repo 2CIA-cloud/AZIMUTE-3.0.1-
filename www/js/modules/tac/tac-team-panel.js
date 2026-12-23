@@ -1609,10 +1609,300 @@
     return item;
   }
 
+  const CUSTOM_AREAS_KEY = "az_tac_custom_areas_v1";
+  const AREA_COLORS = ["#C5A869", "#EF4444", "#3B82F6", "#22C55E", "#F97316", "#06B6D4", "#F8FAFC"];
+  let _customAreas = [];
+  let _areaDrawActive = false;
+  let _areaDraftPoints = [];
+  let _areaDraftColor = "#C5A869";
+  let _editingAreaId = null;
+
+  function loadCustomAreas() {
+    try {
+      const raw = JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(CUSTOM_AREAS_KEY)) || "[]");
+      _customAreas = Array.isArray(raw) ? raw.filter(function (a) { return a && a.id && Array.isArray(a.coords) && a.coords.length >= 3; }) : [];
+    } catch (_) {
+      _customAreas = [];
+    }
+  }
+
+  function saveCustomAreas() {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(CUSTOM_AREAS_KEY, JSON.stringify(_customAreas));
+    } catch (_) {}
+  }
+
+  function getAreaCentroid(coords) {
+    if (!coords || !coords.length) return [0, 0];
+    let sx = 0, sy = 0;
+    coords.forEach(function (c) { sx += c[0]; sy += c[1]; });
+    return [sx / coords.length, sy / coords.length];
+  }
+
+  function getTargetMaps() {
+    const tac = getTac();
+    const list = (tac && Array.isArray(tac.maps) && tac.maps.length) ? tac.maps : (global.azGeoMap ? [global.azGeoMap] : []);
+    return list.filter(function (m) { return m && typeof m.getSource === "function"; });
+  }
+
+  function renderCustomAreasOnMaps() {
+    const polyFeatures = _customAreas.map(function (a) {
+      const ring = a.coords.slice();
+      if (ring.length >= 3) ring.push(ring[0]);
+      return {
+        type: "Feature",
+        properties: { id: a.id, name: a.name || "Área", color: a.color || "#C5A869" },
+        geometry: { type: "Polygon", coordinates: [ring] }
+      };
+    });
+    const labelFeatures = _customAreas.map(function (a) {
+      return {
+        type: "Feature",
+        properties: { name: a.name || "Área", color: a.color || "#C5A869" },
+        geometry: { type: "Point", coordinates: getAreaCentroid(a.coords) }
+      };
+    });
+    const draftLine = (_areaDrawActive && _areaDraftPoints.length >= 2)
+      ? [{
+          type: "Feature",
+          properties: { color: _areaDraftColor || "#C5A869" },
+          geometry: { type: "LineString", coordinates: _areaDraftPoints.concat(_areaDraftPoints.length >= 3 ? [_areaDraftPoints[0]] : []) }
+        }]
+      : [];
+    const draftPts = (_areaDrawActive ? _areaDraftPoints : []).map(function (pt, idx) {
+      return { type: "Feature", properties: { idx: String(idx + 1), color: _areaDraftColor || "#C5A869" }, geometry: { type: "Point", coordinates: pt } };
+    });
+
+    getTargetMaps().forEach(function (map) {
+      try {
+        if (!map.isStyleLoaded || !map.isStyleLoaded()) return;
+        const fcPoly = { type: "FeatureCollection", features: polyFeatures };
+        const fcLbl = { type: "FeatureCollection", features: labelFeatures };
+        const fcDraft = { type: "FeatureCollection", features: draftLine.concat(draftPts) };
+
+        if (!map.getSource("az-custom-areas-src")) {
+          map.addSource("az-custom-areas-src", { type: "geojson", data: fcPoly });
+          map.addLayer({ id: "az-custom-areas-fill", type: "fill", source: "az-custom-areas-src", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.24 } });
+          map.addLayer({ id: "az-custom-areas-line", type: "line", source: "az-custom-areas-src", paint: { "line-color": ["get", "color"], "line-width": 2.5, "line-opacity": 0.95 } });
+        } else {
+          map.getSource("az-custom-areas-src").setData(fcPoly);
+        }
+
+        if (!map.getSource("az-custom-areas-lbl-src")) {
+          map.addSource("az-custom-areas-lbl-src", { type: "geojson", data: fcLbl });
+          map.addLayer({
+            id: "az-custom-areas-label",
+            type: "symbol",
+            source: "az-custom-areas-lbl-src",
+            layout: { "text-field": ["get", "name"], "text-size": 12, "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"] },
+            paint: { "text-color": "#FFFFFF", "text-halo-color": "#0D0D0D", "text-halo-width": 2 }
+          });
+        } else {
+          map.getSource("az-custom-areas-lbl-src").setData(fcLbl);
+        }
+
+        if (!map.getSource("az-area-draft-src")) {
+          map.addSource("az-area-draft-src", { type: "geojson", data: fcDraft });
+          map.addLayer({ id: "az-area-draft-line", type: "line", source: "az-area-draft-src", filter: ["==", "$type", "LineString"], paint: { "line-color": ["get", "color"], "line-width": 2.5, "line-dasharray": [2, 2] } });
+          map.addLayer({ id: "az-area-draft-pts", type: "circle", source: "az-area-draft-src", filter: ["==", "$type", "Point"], paint: { "circle-radius": 6, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#0D0D0D" } });
+        } else {
+          map.getSource("az-area-draft-src").setData(fcDraft);
+        }
+      } catch (_) {}
+    });
+  }
+
+  function calcMetersDistance(lat1, lng1, lat2, lng2) {
+    const tac = getTac();
+    if (tac && typeof tac.calcDistAndBearing === "function") {
+      return tac.calcDistAndBearing(lat1, lng1, lat2, lng2).dist;
+    }
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  const _webState = { active: false, selectedPins: [] };
+
+  function renderWebOnMaps() {
+    const lines = [];
+    const labels = [];
+    const pts = _webState.selectedPins || [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const distM = Math.round(calcMetersDistance(a.lat, a.lng, b.lat, b.lng));
+      lines.push({
+        type: "Feature",
+        properties: { dist: distM + " m" },
+        geometry: { type: "LineString", coordinates: [[a.lng, a.lat], [b.lng, b.lat]] }
+      });
+      labels.push({
+        type: "Feature",
+        properties: { dist: distM + " m" },
+        geometry: { type: "Point", coordinates: [(a.lng + b.lng) / 2, (a.lat + b.lat) / 2] }
+      });
+    }
+    getTargetMaps().forEach(function (map) {
+      try {
+        if (!map.isStyleLoaded || !map.isStyleLoaded()) return;
+        const fcLine = { type: "FeatureCollection", features: lines };
+        const fcLbl = { type: "FeatureCollection", features: labels };
+        if (!map.getSource("az-pins-web-src")) {
+          map.addSource("az-pins-web-src", { type: "geojson", data: fcLine });
+          map.addLayer({ id: "az-pins-web-lines", type: "line", source: "az-pins-web-src", paint: { "line-color": "#C5A869", "line-width": 2.5, "line-dasharray": [2, 2] } });
+        } else {
+          map.getSource("az-pins-web-src").setData(fcLine);
+        }
+        if (!map.getSource("az-pins-web-lbl-src")) {
+          map.addSource("az-pins-web-lbl-src", { type: "geojson", data: fcLbl });
+          map.addLayer({
+            id: "az-pins-web-labels",
+            type: "symbol",
+            source: "az-pins-web-lbl-src",
+            layout: { "text-field": ["get", "dist"], "text-size": 11, "text-font": ["Open Sans Bold", "Arial Unicode MS Bold"] },
+            paint: { "text-color": "#FFFFFF", "text-halo-color": "#0D0D0D", "text-halo-width": 2 }
+          });
+        } else {
+          map.getSource("az-pins-web-lbl-src").setData(fcLbl);
+        }
+      } catch (_) {}
+    });
+  }
+
+  function updateWebFloatingBar() {
+    if (typeof document === "undefined") return;
+    let bar = document.getElementById("azPinsWebFloatingBar");
+    if (!_webState.active) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "azPinsWebFloatingBar";
+      bar.style.cssText = "position:fixed;left:50%;bottom:calc(68px + var(--az-safe-bottom,0px));transform:translateX(-50%);z-index:100075;background:rgba(13,13,13,0.96);border:1px solid #C5A869;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);box-sizing:border-box;font-family:system-ui,sans-serif;";
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML =
+      '<span style="font:700 11px system-ui,sans-serif;color:#F5F5F5;">Teia: <strong style="color:#C5A869;">' + _webState.selectedPins.length + '</strong> pins</span>' +
+      '<button type="button" id="azWebBarListBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Lista</button>' +
+      '<button type="button" id="azWebBarDoneBtn" style="padding:5px 10px;border-radius:7px;border:none;background:#C5A869;color:#0D0D0D;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
+      '<button type="button" id="azWebBarClearBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#1C0C0C;color:#FCA5A5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>';
+    document.getElementById("azWebBarListBtn").onclick = function () {
+      const modal = document.getElementById("azPinsSummaryModal");
+      if (modal) { renderPinsSummaryModal(); modal.style.display = "flex"; }
+    };
+    document.getElementById("azWebBarDoneBtn").onclick = function () {
+      _webState.active = false;
+      updateWebFloatingBar();
+    };
+    document.getElementById("azWebBarClearBtn").onclick = function () {
+      _webState.selectedPins = [];
+      _webState.active = false;
+      renderWebOnMaps();
+      updateWebFloatingBar();
+    };
+  }
+
+  global.AzPinsWebMode = {
+    get active() { return _webState.active; },
+    togglePin: function (pinObj) {
+      if (!pinObj) return;
+      const pid = pinObj.id;
+      const idx = _webState.selectedPins.findIndex(function (p) { return p.id === pid; });
+      if (idx >= 0) _webState.selectedPins.splice(idx, 1);
+      else _webState.selectedPins.push({ id: pid, lat: pinObj.lat, lng: pinObj.lng, name: pinObj.rawTitle || pinObj.label || pinObj.name || "Pin" });
+      renderWebOnMaps();
+      updateWebFloatingBar();
+      const modal = document.getElementById("azPinsSummaryModal");
+      if (modal && modal.style.display === "flex") renderPinsSummaryModal();
+    }
+  };
+
+  function updateAreaDrawBar() {
+    if (typeof document === "undefined") return;
+    let bar = document.getElementById("azAreaDrawFloatingBar");
+    if (!_areaDrawActive) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "azAreaDrawFloatingBar";
+      bar.style.cssText = "position:fixed;left:50%;bottom:calc(68px + var(--az-safe-bottom,0px));transform:translateX(-50%);z-index:100075;background:rgba(13,13,13,0.96);border:1px solid #C5A869;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 24px));box-sizing:border-box;font-family:system-ui,sans-serif;";
+      document.body.appendChild(bar);
+    }
+    const existingName = (document.getElementById("azAreaDraftNameInp") && document.getElementById("azAreaDraftNameInp").value) || "";
+    bar.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+        '<span style="font:800 11px system-ui,sans-serif;color:#C5A869;">DESENHAR ÁREA (' + _areaDraftPoints.length + ' vértices)</span>' +
+        '<span style="font:500 10px system-ui,sans-serif;color:#9CA3AF;">Toque no mapa</span>' +
+      '</div>' +
+      '<input type="text" id="azAreaDraftNameInp" value="' + escPinHtml(existingName) + '" placeholder="Nome curto da área..." maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+      '<div style="display:flex;align-items:center;gap:6px;">' +
+        AREA_COLORS.map(function (c) {
+          const act = c.toUpperCase() === _areaDraftColor.toUpperCase();
+          return '<button type="button" data-area-col="' + c + '" style="width:20px;height:20px;border-radius:50%;background:' + c + ';border:' + (act ? '2px solid #FFFFFF' : '1px solid #262629') + ';cursor:pointer;"></button>';
+        }).join("") +
+      '</div>' +
+      '<div style="display:flex;gap:6px;">' +
+        '<button type="button" id="azAreaUndoBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Desfazer</button>' +
+        '<button type="button" id="azAreaFinishBtn" style="flex:1;padding:6px 10px;border-radius:8px;border:none;background:' + (_areaDraftPoints.length >= 3 ? '#C5A869' : '#262629') + ';color:' + (_areaDraftPoints.length >= 3 ? '#0D0D0D' : '#6B7280') + ';font:800 10.5px system-ui,sans-serif;cursor:pointer;">Fechar Área</button>' +
+        '<button type="button" id="azAreaCancelBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#9CA3AF;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
+      '</div>';
+
+    bar.querySelectorAll("[data-area-col]").forEach(function (b) {
+      b.onclick = function () {
+        _areaDraftColor = b.getAttribute("data-area-col") || "#C5A869";
+        renderCustomAreasOnMaps();
+        updateAreaDrawBar();
+      };
+    });
+    document.getElementById("azAreaUndoBtn").onclick = function () {
+      _areaDraftPoints.pop();
+      renderCustomAreasOnMaps();
+      updateAreaDrawBar();
+    };
+    document.getElementById("azAreaCancelBtn").onclick = function () {
+      _areaDrawActive = false;
+      _areaDraftPoints = [];
+      renderCustomAreasOnMaps();
+      updateAreaDrawBar();
+    };
+    document.getElementById("azAreaFinishBtn").onclick = function () {
+      if (_areaDraftPoints.length < 3) return;
+      const nm = ((document.getElementById("azAreaDraftNameInp") && document.getElementById("azAreaDraftNameInp").value) || "").trim() || ("Área " + (_customAreas.length + 1));
+      _customAreas.push({ id: "area_" + Date.now(), name: nm, color: _areaDraftColor, coords: _areaDraftPoints.slice() });
+      saveCustomAreas();
+      _areaDrawActive = false;
+      _areaDraftPoints = [];
+      renderCustomAreasOnMaps();
+      updateAreaDrawBar();
+    };
+  }
+
+  function bindAreaMapClicks() {
+    getTargetMaps().forEach(function (map) {
+      if (map._azAreaClickBound) return;
+      map._azAreaClickBound = true;
+      map.on("click", function (ev) {
+        if (!_areaDrawActive || !ev || !ev.lngLat) return;
+        _areaDraftPoints.push([ev.lngLat.lng, ev.lngLat.lat]);
+        renderCustomAreasOnMaps();
+        updateAreaDrawBar();
+      });
+    });
+  }
+
   function renderPinsSummaryModal() {
     if (typeof document === "undefined") return;
     const modal = document.getElementById("azPinsSummaryModal");
     if (!modal) return;
+    modal.style.background = "#0D0D0D";
+    modal.style.border = "1px solid #262629";
     const allPins = getAllUnifiedPinsList();
     updatePinsBadgeCount();
 
@@ -1622,56 +1912,108 @@
       const key = rawType.toLowerCase();
       if (!typeMap.has(key)) typeMap.set(key, rawType);
     });
-    const types = allPins.length ? ["Todos"].concat(Array.from(typeMap.values())) : [];
-    const activeFilterKey = String(_pinsFilterType || "Todos").trim().toLowerCase();
-    if (activeFilterKey !== "todos" && !typeMap.has(activeFilterKey)) {
-      _pinsFilterType = "Todos";
-    }
-    const normFilter = String(_pinsFilterType || "Todos").trim().toLowerCase();
+    const baseTypes = ["Todos"];
+    ["Olheiro", "Casa"].forEach(function (t) {
+      if (!typeMap.has(t.toLowerCase())) baseTypes.push(t);
+    });
+    Array.from(typeMap.values()).forEach(function (t) {
+      if (baseTypes.every(function (b) { return b.toLowerCase() !== t.toLowerCase(); })) baseTypes.push(t);
+    });
+    baseTypes.push("Áreas");
 
-    const filtered = allPins.filter(function (p) {
+    const normFilter = String(_pinsFilterType || "Todos").trim().toLowerCase();
+    const q = _pinsFilterRegion.trim().toLowerCase();
+
+    const filteredPins = normFilter === "áreas" ? [] : allPins.filter(function (p) {
       const pTypeNorm = String((p && p.type) || "Pin").trim().toLowerCase();
       if (normFilter !== "todos" && pTypeNorm !== normFilter) return false;
-      if (_pinsFilterRegion.trim()) {
-        const q = _pinsFilterRegion.trim().toLowerCase();
+      if (q) {
         const hay = ((p.region || "") + " " + (p.name || "") + " " + (p.description || "") + " " + (p.type || "")).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
     });
 
-    const filterBarHtml = types.length
-      ? ('<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
-          types.map(function (tp) {
-            const act = String(tp).trim().toLowerCase() === normFilter;
-            return '<button type="button" data-pins-ftype="' + escPinHtml(tp) + '" style="padding:4px 9px;border-radius:999px;border:1px solid ' + (act ? '#C5A869' : '#2A2A2A') + ';background:' + (act ? '#C5A869' : '#161616') + ';color:' + (act ? '#0D0D0D' : '#D1D5DB') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' + escPinHtml(tp) + '</button>';
-          }).join("") +
-        '</div>')
-      : '';
+    const filteredAreas = (normFilter === "todos" || normFilter === "áreas") ? _customAreas.filter(function (a) {
+      if (!q) return true;
+      return String(a.name || "").toLowerCase().indexOf(q) !== -1;
+    }) : [];
 
-    modal.innerHTML =
-      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#161616;border-bottom:1px solid #262626;">' +
-        '<div style="display:flex;align-items:center;gap:8px;">' +
-          '<span style="font:900 12px system-ui,sans-serif;color:#C5A869;letter-spacing:.5px;">PINS E MARCADORES</span>' +
-          '<span style="font:800 10px monospace;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">' + allPins.length + '</span>' +
+    const filterBarHtml = '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
+      baseTypes.map(function (tp) {
+        const act = String(tp).trim().toLowerCase() === normFilter;
+        return '<button type="button" data-pins-ftype="' + escPinHtml(tp) + '" style="padding:4px 10px;border-radius:999px;border:1px solid ' + (act ? '#C5A869' : '#262629') + ';background:' + (act ? '#C5A869' : '#141416') + ';color:' + (act ? '#0D0D0D' : '#D1D5DB') + ';font:700 10.5px system-ui,sans-serif;cursor:pointer;">' + escPinHtml(tp) + '</button>';
+      }).join("") +
+    '</div>';
+
+    const pinsHtml = filteredPins.map(function (p) {
+      const selIdx = _webState.selectedPins.findIndex(function (sp) { return sp.id === p.id; });
+      const isSel = selIdx >= 0;
+      const borderStyle = isSel ? '1.5px solid #C5A869' : '1px solid #262629';
+      return '<button type="button" data-pins-jump="' + escPinHtml(p.id) + '" style="width:100%;text-align:left;background:#141416;border:' + borderStyle + ';border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:#F5F5F5;box-sizing:border-box;">' +
+        '<div style="min-width:0;flex:1;">' +
+          '<div style="font:700 10px monospace;color:#C5A869;">' + escPinHtml((isSel ? ("#" + (selIdx + 1) + " • ") : "") + String(p.type || "Pin").toUpperCase() + (p.region ? (" • " + p.region) : "")) + '</div>' +
+          '<div style="font:700 12.5px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(String(p.name || "").replace(/^\[FOTO\]\s*/i, "")) + '</div>' +
+          '<div style="font:500 10px monospace;color:#9CA3AF;">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '</div>' +
         '</div>' +
-        '<button type="button" id="azClosePinsSummaryBtn" style="min-width:34px;min-height:34px;border-radius:8px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:900 13px sans-serif;cursor:pointer;">\u00D7</button>' +
+        '<span style="font:700 10px system-ui,sans-serif;color:' + (isSel ? '#0D0D0D' : '#C5A869') + ';background:' + (isSel ? '#C5A869' : 'transparent') + ';border:1px solid #C5A869;border-radius:6px;padding:4px 8px;flex-shrink:0;">' + (_webState.active ? (isSel ? 'Selecionado' : 'Selecionar') : 'Ver') + '</span>' +
+      '</button>';
+    }).join("");
+
+    const areasHtml = filteredAreas.map(function (a) {
+      const isEditingThis = _editingAreaId === a.id;
+      if (isEditingThis) {
+        return '<div style="background:#141416;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">' +
+          '<input type="text" id="azAreaEditNameInp" value="' + escPinHtml(a.name || "") + '" maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+          '<div style="display:flex;align-items:center;gap:5px;">' +
+            AREA_COLORS.map(function (c) {
+              const act = c.toUpperCase() === String(a.color || "#C5A869").toUpperCase();
+              return '<button type="button" data-area-edit-col="' + c + '" style="width:18px;height:18px;border-radius:50%;background:' + c + ';border:' + (act ? '2px solid #FFFFFF' : '1px solid #262629') + ';cursor:pointer;"></button>';
+            }).join("") +
+            '<button type="button" id="azAreaEditSaveBtn" style="margin-left:auto;padding:4px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 10px system-ui,sans-serif;cursor:pointer;">Salvar</button>' +
+          '</div>' +
+        '</div>';
+      }
+      return '<div style="width:100%;background:#141416;border:1px solid #262629;border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;">' +
+        '<button type="button" data-area-jump="' + escPinHtml(a.id) + '" style="min-width:0;flex:1;text-align:left;background:none;border:none;color:#F5F5F5;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0;">' +
+          '<span style="width:12px;height:12px;border-radius:3px;background:' + escPinHtml(a.color || "#C5A869") + ';border:1px solid #262629;flex-shrink:0;"></span>' +
+          '<div style="min-width:0;">' +
+            '<div style="font:700 12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(a.name || "Área") + '</div>' +
+            '<div style="font:500 10px monospace;color:#9CA3AF;">Área • ' + a.coords.length + ' vértices</div>' +
+          '</div>' +
+        '</button>' +
+        '<div style="display:flex;gap:4px;flex-shrink:0;">' +
+          '<button type="button" data-area-edit="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10px system-ui,sans-serif;cursor:pointer;">Editar</button>' +
+          '<button type="button" data-area-del="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#EF4444;font:700 10px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    const hasWeb = _webState.active || _webState.selectedPins.length > 0;
+    modal.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#141416;border-bottom:1px solid #262629;">' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span style="font:800 12.5px system-ui,sans-serif;color:#C5A869;letter-spacing:.4px;">PINS &amp; ÁREAS</span>' +
+          '<span style="font:800 10px monospace;color:#C5A869;background:#0D0D0D;border:1px solid #262629;border-radius:999px;padding:2px 8px;">' + (allPins.length + _customAreas.length) + '</span>' +
+        '</div>' +
+        '<button type="button" id="azClosePinsSummaryBtn" style="min-width:34px;min-height:34px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:800 14px sans-serif;cursor:pointer;">\u00D7</button>' +
       '</div>' +
-      '<div style="padding:8px 12px;background:#121212;border-bottom:1px solid #222;display:flex;flex-direction:column;gap:6px;">' +
+      '<div style="padding:8px 12px;background:#0D0D0D;border-bottom:1px solid #262629;display:flex;flex-direction:column;gap:6px;">' +
         filterBarHtml +
-        '<input id="azPinsRegionFilterInp" type="text" value="' + escPinHtml(_pinsFilterRegion) + '" placeholder="Filtrar por Batalh\u00E3o / Regi\u00E3o ou nome..." style="width:100%;box-sizing:border-box;padding:6px 10px;border-radius:8px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+        '<input id="azPinsRegionFilterInp" type="text" value="' + escPinHtml(_pinsFilterRegion) + '" placeholder="Filtrar por nome, região ou área..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:500 11.5px system-ui,sans-serif;" />' +
       '</div>' +
       '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">' +
-        (filtered.length ? filtered.map(function (p) {
-          return '<button type="button" data-pins-jump="' + escPinHtml(p.id) + '" style="width:100%;text-align:left;background:#161616;border:1px solid #262626;border-left:3px solid #C5A869;border-radius:9px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:#F5F5F5;">' +
-            '<div style="min-width:0;flex:1;">' +
-              '<div style="font:900 10px monospace;color:#C5A869;">' + escPinHtml(p.seqNum + " • " + String(p.type || "Pin").toUpperCase() + (p.region ? (" • " + p.region) : "")) + '</div>' +
-              '<div style="font:800 12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(p.name) + '</div>' +
-              '<div style="font:600 10px monospace;color:#8E8E93;">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '</div>' +
-            '</div>' +
-            '<span style="font:800 10px system-ui,sans-serif;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:4px 8px;flex-shrink:0;">Ver</span>' +
-          '</button>';
-        }).join("") : '<div style="padding:20px;text-align:center;color:#8E8E93;font-size:11.5px;">' + (allPins.length ? "Nenhum marcador encontrado." : "Nenhum marcador ativo no mapa.") + '</div>') +
+        ((pinsHtml || areasHtml) ? (pinsHtml + areasHtml) : '<div style="padding:20px;text-align:center;color:#9CA3AF;font-size:11.5px;">Nenhum item encontrado.</div>') +
+      '</div>' +
+      '<div style="padding:10px 12px;background:#141416;border-top:1px solid #262629;display:flex;flex-direction:column;gap:6px;">' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<button type="button" id="azPinsWebStartBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:none;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Gerar Teia entre Pins</button>' +
+          '<button type="button" id="azPinsDrawAreaBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:700 11px system-ui,sans-serif;cursor:pointer;">Desenhar Área (Polígono)</button>' +
+        '</div>' +
+        (hasWeb ? '<div style="display:flex;gap:6px;">' +
+          '<button type="button" id="azPinsWebDoneBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
+          '<button type="button" id="azPinsWebClearBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#FCA5A5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>' +
+        '</div>' : '') +
       '</div>';
 
     document.getElementById("azClosePinsSummaryBtn").onclick = function () { modal.style.display = "none"; };
@@ -1695,12 +2037,19 @@
         const pid = jb.getAttribute("data-pins-jump");
         const target = allPins.find(function (x) { return x.id === pid; });
         if (!target) return;
+        if (_webState.active) {
+          global.AzPinsWebMode.togglePin(target);
+          return;
+        }
         modal.style.display = "none";
         const tac = getTac();
         const m = (tac && tac.maps && tac.maps[0]) || global.azGeoMap;
         if (m && typeof m.flyTo === "function") m.flyTo({ center: [target.lng, target.lat], zoom: 17, essential: true });
         if (_structuredPins.some(function (sp) { return sp.id === pid; })) {
           openStructuredPinDetailCard(pid);
+        } else if (tac && typeof tac.openPinDetailCard === "function" && tac.pins) {
+          const rawPin = tac.pins.find(function (rp) { return rp.id === pid; });
+          if (rawPin) tac.openPinDetailCard(rawPin);
         } else if (target.type === "Destino" && typeof global.azimuteRequestRoute === "function") {
           global.azimuteRequestRoute(target.lat, target.lng, target.name, {});
         } else if (typeof global.azOpenStreetView360 === "function") {
@@ -1708,11 +2057,99 @@
         }
       };
     });
+
+    modal.querySelectorAll("[data-area-jump]").forEach(function (ab) {
+      ab.onclick = function () {
+        const aid = ab.getAttribute("data-area-jump");
+        const area = _customAreas.find(function (x) { return x.id === aid; });
+        if (!area) return;
+        modal.style.display = "none";
+        const ctr = getAreaCentroid(area.coords);
+        const m = getTargetMaps()[0];
+        if (m && typeof m.flyTo === "function") m.flyTo({ center: ctr, zoom: 16.5, essential: true });
+      };
+    });
+    modal.querySelectorAll("[data-area-del]").forEach(function (db) {
+      db.onclick = function () {
+        const aid = db.getAttribute("data-area-del");
+        _customAreas = _customAreas.filter(function (x) { return x.id !== aid; });
+        saveCustomAreas();
+        renderCustomAreasOnMaps();
+        renderPinsSummaryModal();
+      };
+    });
+    modal.querySelectorAll("[data-area-edit]").forEach(function (eb) {
+      eb.onclick = function () {
+        _editingAreaId = eb.getAttribute("data-area-edit");
+        renderPinsSummaryModal();
+      };
+    });
+    modal.querySelectorAll("[data-area-edit-col]").forEach(function (cb) {
+      cb.onclick = function () {
+        const area = _customAreas.find(function (x) { return x.id === _editingAreaId; });
+        if (area) area.color = cb.getAttribute("data-area-edit-col") || "#C5A869";
+        renderCustomAreasOnMaps();
+        renderPinsSummaryModal();
+      };
+    });
+    const saveAreaBtn = document.getElementById("azAreaEditSaveBtn");
+    if (saveAreaBtn) {
+      saveAreaBtn.onclick = function () {
+        const area = _customAreas.find(function (x) { return x.id === _editingAreaId; });
+        const nmInp = document.getElementById("azAreaEditNameInp");
+        if (area && nmInp && nmInp.value.trim()) area.name = nmInp.value.trim();
+        _editingAreaId = null;
+        saveCustomAreas();
+        renderCustomAreasOnMaps();
+        renderPinsSummaryModal();
+      };
+    }
+
+    const webStartBtn = document.getElementById("azPinsWebStartBtn");
+    if (webStartBtn) {
+      webStartBtn.onclick = function () {
+        _webState.active = true;
+        modal.style.display = "none";
+        updateWebFloatingBar();
+      };
+    }
+    const webDoneBtn = document.getElementById("azPinsWebDoneBtn");
+    if (webDoneBtn) {
+      webDoneBtn.onclick = function () {
+        _webState.active = false;
+        updateWebFloatingBar();
+        renderPinsSummaryModal();
+      };
+    }
+    const webClearBtn = document.getElementById("azPinsWebClearBtn");
+    if (webClearBtn) {
+      webClearBtn.onclick = function () {
+        _webState.selectedPins = [];
+        _webState.active = false;
+        renderWebOnMaps();
+        updateWebFloatingBar();
+        renderPinsSummaryModal();
+      };
+    }
+    const drawAreaBtn = document.getElementById("azPinsDrawAreaBtn");
+    if (drawAreaBtn) {
+      drawAreaBtn.onclick = function () {
+        modal.style.display = "none";
+        _areaDrawActive = true;
+        _areaDraftPoints = [];
+        bindAreaMapClicks();
+        renderCustomAreasOnMaps();
+        updateAreaDrawBar();
+      };
+    }
   }
 
   function initStructuredPinsAndModal() {
     loadStructuredPins();
+    loadCustomAreas();
     renderStructuredPinsOnMap();
+    renderCustomAreasOnMaps();
+    bindAreaMapClicks();
     const openBtn = typeof document !== "undefined" ? document.getElementById("azPinsSummaryOpenBtn") : null;
     if (openBtn && !openBtn._azBound) {
       openBtn._azBound = true;
@@ -1725,7 +2162,12 @@
     }
     if (typeof global !== "undefined") {
       global.addEventListener("az:map-style-load", function () {
-        setTimeout(renderStructuredPinsOnMap, 120);
+        setTimeout(function () {
+          renderStructuredPinsOnMap();
+          renderCustomAreasOnMaps();
+          renderWebOnMaps();
+          bindAreaMapClicks();
+        }, 120);
       });
     }
   }

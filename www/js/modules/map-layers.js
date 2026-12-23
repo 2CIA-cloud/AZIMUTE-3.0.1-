@@ -1500,6 +1500,7 @@
             try { map.setLayoutProperty(l.id, "visibility", "none"); } catch (_) {}
           }
         });
+        applyHybridSatVectorStyling(map, true);
       } else {
         if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
         if (map.getLayer(lblLayerId)) map.setLayoutProperty(lblLayerId, "visibility", "none");
@@ -4381,9 +4382,8 @@
           const el = document.createElement("div");
           el.className = "az-flag-pin";
           el.style.setProperty("--flag-color", dispCol);
-          const photoBadge = f.photoUrl ? " [FOTO]" : "";
           el.innerHTML =
-            `<div class="az-flag-badge">${f.label} (${f.radiusM || 45}m)${photoBadge}</div>` +
+            `<div class="az-flag-badge">${f.label} (${f.radiusM || 45}m)</div>` +
             `<svg width="20" height="20" viewBox="0 0 24 24" fill="${dispCol}" stroke="#0D0D0D" stroke-width="2"><path d="M5 21V4"/><path d="M5 4h11l-1.5 4L16 12H5"/></svg>`;
           const isBeingFineTuned = tac.fineTuneTarget && tac.fineTuneTarget.kind === "flag" && tac.fineTuneTarget.ref && tac.fineTuneTarget.ref.id === f.id;
           const mk = new window.maplibregl.Marker({ element: el, anchor: "bottom", draggable: Boolean(isBeingFineTuned) }).setLngLat([f.lng, f.lat]).addTo(map);
@@ -5729,18 +5729,26 @@
     return PIN_SVG_LIBRARY.find(function (ic) { return ic.id === norm; }) || PIN_SVG_LIBRARY[0];
   }
 
+  function buildPinCircleIconHtml(iconId, strokeCol, sizePx) {
+    const def = getPinIconDef(iconId || "padrao");
+    const col = strokeCol || "#C5A869";
+    const sz = sizePx || 28;
+    const svgSz = Math.round(sz * 0.54);
+    if (def && def.svg) {
+      return `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;background:#0D0D0D;border:1.5px solid ${col};border-radius:50%;width:${sz}px;height:${sz}px;box-sizing:border-box;"><svg width="${svgSz}" height="${svgSz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">${def.svg}</svg></div>`;
+    }
+    return `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;background:#0D0D0D;border:1.5px solid ${col};border-radius:50%;width:${sz}px;height:${sz}px;box-sizing:border-box;"><span style="width:${Math.round(sz * 0.34)}px;height:${Math.round(sz * 0.34)}px;border-radius:50%;background:${col};display:block;"></span></div>`;
+  }
+
   function buildPinVisualHtml(pinObj, smartCol) {
+    const cleanLabel = String((pinObj && pinObj.label) || "").replace(/^\[FOTO\]\s*/i, "");
     if (pinObj && (pinObj.type === "red_dot" || pinObj.iconId === "red_dot")) {
-      return `<div class="az-tac-pin-badge" style="background:rgba(13,13,13,0.92);color:#FCA5A5;border:1px solid rgba(239,68,68,0.65);">${pinObj.label || "A1"}</div><div class="az-tac-pin-dot" style="background:#EF4444;width:14px;height:14px;border:2px solid #FFFFFF;border-radius:50%;box-shadow:0 0 8px rgba(239,68,68,0.85);"></div>`;
+      return `<div class="az-tac-pin-badge" style="background:rgba(13,13,13,0.92);color:#FCA5A5;border:1px solid rgba(239,68,68,0.65);">${cleanLabel || "A1"}</div><div class="az-tac-pin-dot" style="background:#EF4444;width:14px;height:14px;border:2px solid #FFFFFF;border-radius:50%;box-shadow:0 0 8px rgba(239,68,68,0.85);"></div>`;
     }
     const iconId = (pinObj && pinObj.iconId) || "padrao";
-    const def = getPinIconDef(iconId);
     const strokeCol = smartCol || "#C5A869";
-    let innerIcon = '<div class="az-tac-pin-dot"></div>';
-    if (def && def.svg) {
-      innerIcon = `<div class="az-tac-pin-icon-wrap" style="display:flex;align-items:center;justify-content:center;background:#0D0D0D;border:1.5px solid ${strokeCol};border-radius:50%;width:28px;height:28px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">${def.svg}</svg></div>`;
-    }
-    return `<div class="az-tac-pin-badge">${pinObj.label}</div>${innerIcon}`;
+    const innerIcon = buildPinCircleIconHtml(iconId, strokeCol, 28);
+    return `<div class="az-tac-pin-badge">${cleanLabel}</div>${innerIcon}`;
   }
 
   function buildCameraFovFeature(lng, lat, angleDeg, colorHex, spreadDeg, rangeM) {
@@ -5876,6 +5884,11 @@
       });
     });
 
+    const hdrIcon = document.getElementById("azPinEditorHeaderIcon");
+    if (hdrIcon) {
+      hdrIcon.innerHTML = buildPinCircleIconHtml(tac.editingPinIconId || "padrao", previewHex, 30);
+    }
+
     if (camBox) {
       const isCam = tac.editingPinIconId === "camera";
       camBox.style.display = isCam ? "flex" : "none";
@@ -5888,24 +5901,66 @@
     if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();
   }
 
+  function getPinPhotos(p) {
+    if (!p) return [];
+    const arr = Array.isArray(p.photoUrls) ? p.photoUrls.filter(Boolean) : [];
+    if (arr.length > 0) return arr.slice();
+    return p.photoUrl ? [p.photoUrl] : [];
+  }
+
+  function syncPinEditorPhotoUi() {
+    const gal = document.getElementById("azPinEditorPhotoGallery");
+    const swapBtn = document.getElementById("azPinEditorPhotoSwapBtn");
+    const delBtn = document.getElementById("azPinEditorPhotoDelBtn");
+    const list = Array.isArray(tac.editingPinPhotoUrls) ? tac.editingPinPhotoUrls.filter(Boolean) : [];
+    const hasPhoto = list.length > 0;
+    if (gal) {
+      gal.innerHTML = list.map(function (src, idx) {
+        return `<div style="position:relative;width:60px;height:42px;border-radius:6px;overflow:hidden;border:1px solid #262629;flex-shrink:0;">` +
+          `<img src="${src}" alt="Foto ${idx + 1}" style="width:100%;height:100%;object-fit:cover;display:block;">` +
+          `<button type="button" data-pin-ed-del-idx="${idx}" style="position:absolute;top:1px;right:1px;width:16px;height:16px;border-radius:50%;border:none;background:rgba(13,13,13,0.85);color:#EF4444;font-size:10px;font-weight:900;line-height:1;cursor:pointer;">×</button>` +
+        `</div>`;
+      }).join("");
+      gal.querySelectorAll("[data-pin-ed-del-idx]").forEach(function (btn) {
+        btn.onclick = function (ev) {
+          ev.stopPropagation();
+          const i = parseInt(btn.getAttribute("data-pin-ed-del-idx"), 10);
+          if (!Number.isNaN(i)) {
+            tac.editingPinPhotoUrls.splice(i, 1);
+            syncPinEditorPhotoUi();
+          }
+        };
+      });
+    }
+    if (swapBtn) swapBtn.style.display = hasPhoto ? "inline-flex" : "none";
+    if (delBtn) delBtn.style.display = hasPhoto ? "inline-flex" : "none";
+  }
+
   function openPinEditorModal(editObj, coords, defaultType) {
     tac.editingPinObj = editObj || null;
     tac.pendingPinCoords = coords || (editObj ? { lng: editObj.lng, lat: editObj.lat } : null);
     tac.pendingPinType = (editObj && editObj.type) || defaultType || "custom";
     tac.editingPinColorHex = (editObj && editObj.colorHex) || getColorHex(tac.myColorId);
-    tac.editingPinIconId = (editObj && editObj.iconId) || (tac.pendingPinType === "vtr" ? "carro" : "padrao");
+    tac.editingPinIconId = (editObj && editObj.iconId) || (tac.pendingPinType === "vtr" ? "carro" : (tac.pendingPinType === "casa" ? "casa" : "padrao"));
     tac.editingPinCamAngle = (editObj && typeof editObj.camAngleDeg === "number") ? editObj.camAngleDeg : 0;
+    tac.editingPinPhotoUrls = getPinPhotos(editObj);
+    tac._pinPhotoSwapMode = false;
 
     const hdr = document.getElementById("azPinModalHeader");
+    const subId = document.getElementById("azPinModalSubId");
     const inp = document.getElementById("azPinCustomNameInput");
+    const obsInp = document.getElementById("azPinObsInput");
     const typeSel = document.getElementById("azPinTypeSelect");
     const delBtn = document.getElementById("azDeletePinEditorBtn");
     const colRow = document.getElementById("azPinColorRow");
 
-    if (hdr) hdr.textContent = editObj ? "EDITAR MARCADOR / PIN" : (tac.pendingPinType === "vtr" ? "MARCAR VIATURA" : "MARCADOR TÁTICO");
-    if (inp) inp.value = editObj ? (editObj.rawTitle || editObj.label || "") : "";
-    if (typeSel) typeSel.value = ["custom", "gpe", "vtr", "photo_pin"].includes(tac.pendingPinType) ? tac.pendingPinType : "custom";
+    if (hdr) hdr.textContent = editObj ? "EDITAR MARCADOR" : (tac.pendingPinType === "vtr" ? "MARCAR VIATURA" : "NOVO MARCADOR");
+    if (subId) subId.textContent = editObj ? ("Marcador ID: #" + String(editObj.id || "").slice(-4)) : "Novo marcador";
+    if (inp) inp.value = editObj ? String(editObj.rawTitle || editObj.label || "").replace(/^\[FOTO\]\s*/i, "") : "";
+    if (obsInp) obsInp.value = editObj ? String(editObj.observacao || "") : "";
+    if (typeSel) typeSel.value = ["custom", "casa", "gpe", "vtr", "photo_pin"].includes(tac.pendingPinType) ? tac.pendingPinType : "custom";
     if (delBtn) delBtn.style.display = editObj ? "inline-flex" : "none";
+    syncPinEditorPhotoUi();
 
     if (colRow) {
       const opts = [getColorHex(tac.myColorId), "#EF4444", "#C5A869", "#3B82F6", "#22C55E", "#F97316", "#06B6D4", "#F8FAFC"]
@@ -6971,6 +7026,13 @@
     applySatelliteLayer(targetMap, m === "satelite");
     applyClaroOsmLayer(targetMap, m === "claro");
     applyWazeDarkLayer(targetMap, m === "escuro");
+    if (m === "satelite") {
+      applyHybridSatVectorStyling(targetMap, true);
+    } else if (m === "escuro" && typeof window._azEnhanceMapReadability === "function") {
+      window._azEnhanceMapReadability(targetMap);
+    } else {
+      applyHybridSatVectorStyling(targetMap, false);
+    }
     const satBtn = document.getElementById("azSatToggleBtn");
     if (satBtn) satBtn.classList.toggle("is-active", m !== "escuro");
     const satTile = document.getElementById("azGridSatTile");
@@ -7555,6 +7617,68 @@
     }, { passive: true, capture: true });
   }
 
+  function openPinDetailCard(pinObj) {
+    if (!pinObj) return;
+    tac.activePin = pinObj;
+    const iconEl = document.getElementById("azPhotoViewerIcon");
+    const titleEl = document.getElementById("azPhotoViewerTitle");
+    const coordsEl = document.getElementById("azPhotoViewerCoords");
+    const imgEl = document.getElementById("azPhotoViewerImg");
+    const galEl = document.getElementById("azPhotoViewerGallery");
+    const obsWrap = document.getElementById("azPhotoViewerObsWrap");
+    const capEl = document.getElementById("azPhotoViewerCaption");
+
+    const smartCol = resolveSmartDisplayColor(pinObj.colorHex || "#C5A869", "pin");
+    if (iconEl) iconEl.innerHTML = buildPinCircleIconHtml(pinObj.iconId || "padrao", smartCol, 30);
+    if (titleEl) titleEl.textContent = String(pinObj.rawTitle || pinObj.label || "MARCADOR").replace(/^\[FOTO\]\s*/i, "");
+    if (coordsEl) {
+      const addr = String(pinObj.endereco || "").trim();
+      coordsEl.textContent = addr || `${Number(pinObj.lat).toFixed(6)}, ${Number(pinObj.lng).toFixed(6)}`;
+    }
+    const photos = getPinPhotos(pinObj);
+    if (imgEl) {
+      if (photos.length > 0) {
+        imgEl.src = photos[0];
+        imgEl.style.display = "block";
+      } else {
+        imgEl.removeAttribute("src");
+        imgEl.style.display = "none";
+      }
+    }
+    if (galEl) {
+      if (photos.length > 1) {
+        galEl.style.display = "flex";
+        galEl.innerHTML = photos.map(function (src, idx) {
+          return `<button type="button" data-card-photo-idx="${idx}" style="width:54px;height:36px;padding:0;border-radius:6px;overflow:hidden;border:1.5px solid ${idx === 0 ? "#C5A869" : "#262629"};background:#0D0D0D;flex-shrink:0;cursor:pointer;"><img src="${src}" alt="Foto ${idx + 1}" style="width:100%;height:100%;object-fit:cover;display:block;"></button>`;
+        }).join("");
+        galEl.querySelectorAll("[data-card-photo-idx]").forEach(function (btn) {
+          btn.onclick = function () {
+            const idx = parseInt(btn.getAttribute("data-card-photo-idx"), 10);
+            if (imgEl && photos[idx]) imgEl.src = photos[idx];
+            galEl.querySelectorAll("[data-card-photo-idx]").forEach(function (b2, j) {
+              b2.style.borderColor = j === idx ? "#C5A869" : "#262629";
+            });
+          };
+        });
+      } else {
+        galEl.innerHTML = "";
+        galEl.style.display = "none";
+      }
+    }
+    const obs = String(pinObj.observacao || "").trim();
+    if (obsWrap && capEl) {
+      if (obs) {
+        capEl.textContent = obs;
+        obsWrap.style.display = "flex";
+      } else {
+        capEl.textContent = "";
+        obsWrap.style.display = "none";
+      }
+    }
+    const modal = document.getElementById("azPhotoViewerModal");
+    if (modal) modal.classList.add("is-open");
+  }
+
   function attachPinToMap(pinObj, mapInst) {
     if (!mapInst || !window.maplibregl) return;
     const el = document.createElement("div");
@@ -7593,19 +7717,11 @@
         showToast(`Última posição: ${pinObj.lat.toFixed(5)}, ${pinObj.lng.toFixed(5)} • ${pinObj.lastSeenStr || ""}`, 4500);
         return;
       }
-      if (pinObj.type === "photo_pin") {
-        tac.activePin = pinObj;
-        document.getElementById("azPhotoViewerTitle").textContent = pinObj.label;
-        document.getElementById("azPhotoViewerCaption").textContent = pinObj.rawTitle || "";
-        document.getElementById("azPhotoViewerCoords").textContent = `${pinObj.lat.toFixed(6)}, ${pinObj.lng.toFixed(6)}`;
-        const img = document.getElementById("azPhotoViewerImg");
-        if (pinObj.photoUrl) { img.src = pinObj.photoUrl; img.style.display = "block"; } else img.style.display = "none";
-        document.getElementById("azPhotoViewerModal").classList.add("is-open");
+      if (window.AzPinsWebMode && window.AzPinsWebMode.active && typeof window.AzPinsWebMode.togglePin === "function") {
+        window.AzPinsWebMode.togglePin(pinObj);
         return;
       }
-      tac.activePin = pinObj;
-      tac.wheelMode = "existing_pin";
-      openRadialWheelAt(ev.clientX, ev.clientY, "existing_pin");
+      openPinDetailCard(pinObj);
     });
   }
 
@@ -10848,34 +10964,99 @@
   onClick("azPinCamMinusBtn", function (ev) { ev.stopPropagation(); syncPinCamAngle((tac.editingPinCamAngle || 0) - 45); });
   onClick("azPinCamPlusBtn", function (ev) { ev.stopPropagation(); syncPinCamAngle((tac.editingPinCamAngle || 0) + 45); });
 
+  onClick("azClosePinEditorCancelBtn", function () {
+    tac.editingPinObj = null;
+    tac.pendingPinCoords = null;
+    document.getElementById("azPinEditorModal").classList.remove("is-open");
+  });
+  onClick("azPinEditorPhotoPickBtn", function () {
+    tac._pinPhotoSwapMode = false;
+    const inp = document.getElementById("azPinEditorPhotoFileInp");
+    if (inp) inp.click();
+  });
+  onClick("azPinEditorPhotoSwapBtn", function () {
+    tac._pinPhotoSwapMode = true;
+    const inp = document.getElementById("azPinEditorPhotoFileInp");
+    if (inp) inp.click();
+  });
+  onClick("azPinEditorPhotoDelBtn", function () {
+    tac.editingPinPhotoUrls = [];
+    syncPinEditorPhotoUi();
+  });
+  const pinEdPhotoInp = document.getElementById("azPinEditorPhotoFileInp");
+  if (pinEdPhotoInp) {
+    pinEdPhotoInp.addEventListener("change", function () {
+      const files = this.files ? Array.from(this.files) : [];
+      if (!files.length) return;
+      if (!Array.isArray(tac.editingPinPhotoUrls)) tac.editingPinPhotoUrls = [];
+      if (tac._pinPhotoSwapMode && tac.editingPinPhotoUrls.length > 0) {
+        tac.editingPinPhotoUrls = [];
+      }
+      files.forEach(function (f) {
+        const rd = new FileReader();
+        rd.onload = function () {
+          const raw = String(rd.result || "");
+          const im = new Image();
+          im.onload = function () {
+            try {
+              const maxW = 720;
+              const sc = im.width > maxW ? (maxW / im.width) : 1;
+              const cv = document.createElement("canvas");
+              cv.width = Math.max(1, Math.round(im.width * sc));
+              cv.height = Math.max(1, Math.round(im.height * sc));
+              cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+              tac.editingPinPhotoUrls.push(cv.toDataURL("image/jpeg", 0.72));
+            } catch (_) {
+              tac.editingPinPhotoUrls.push(raw);
+            }
+            syncPinEditorPhotoUi();
+          };
+          im.onerror = function () {
+            tac.editingPinPhotoUrls.push(raw);
+            syncPinEditorPhotoUi();
+          };
+          im.src = raw;
+        };
+        rd.readAsDataURL(f);
+      });
+      tac._pinPhotoSwapMode = false;
+      this.value = "";
+    });
+  }
+
   onClick("azConfirmPinSaveBtn", function () {
-    const txt = (document.getElementById("azPinCustomNameInput").value || "MARCADOR").trim().toUpperCase();
+    const rawName = (document.getElementById("azPinCustomNameInput").value || "MARCADOR").trim().toUpperCase().replace(/^\[FOTO\]\s*/i, "");
+    const txt = rawName || "MARCADOR";
+    const obsTxt = (document.getElementById("azPinObsInput") && document.getElementById("azPinObsInput").value || "").trim();
     const chosenType = (document.getElementById("azPinTypeSelect") && document.getElementById("azPinTypeSelect").value) || "custom";
     const chosenCol = tac.editingPinColorHex || getColorHex(tac.myColorId);
-    const chosenIcon = tac.editingPinIconId || "padrao";
+    const chosenIcon = tac.editingPinIconId || (chosenType === "casa" ? "casa" : "padrao");
     const chosenCamAng = chosenIcon === "camera" ? (tac.editingPinCamAngle || 0) : 0;
+    const chosenPhotos = Array.isArray(tac.editingPinPhotoUrls) ? tac.editingPinPhotoUrls.filter(Boolean) : [];
+    const chosenPhoto = chosenPhotos[0] || "";
     const fmtLabel = function (tp, name) {
       if (tp === "vtr") return name.startsWith("[VTR]") ? name : `[VTR] ${name}`;
       if (tp === "gpe") return name.startsWith("[PRIO]") ? name : `[PRIO] ${name}`;
-      if (tp === "photo_pin") return name.startsWith("[FOTO]") ? name : `[FOTO] ${name}`;
       return name;
     };
     if (tac.editingPinObj) {
       const ed = tac.editingPinObj;
       const prevSnap = {
-        id: ed.id, type: ed.type, label: ed.label, rawTitle: ed.rawTitle,
+        id: ed.id, type: ed.type, label: ed.label, rawTitle: ed.rawTitle, observacao: ed.observacao || "",
         colorHex: ed.colorHex, iconId: ed.iconId || "padrao", camAngleDeg: ed.camAngleDeg || 0,
-        photoUrl: ed.photoUrl || "", lng: ed.lng, lat: ed.lat
+        photoUrl: ed.photoUrl || "", photoUrls: getPinPhotos(ed), lng: ed.lng, lat: ed.lat
       };
       const nextSnap = {
         id: ed.id,
         type: chosenType,
         label: fmtLabel(chosenType, txt),
         rawTitle: txt,
+        observacao: obsTxt,
         colorHex: chosenCol,
         iconId: chosenIcon,
         camAngleDeg: chosenCamAng,
-        photoUrl: ed.photoUrl || "",
+        photoUrl: chosenPhoto,
+        photoUrls: chosenPhotos,
         lng: ed.lng,
         lat: ed.lat
       };
@@ -10890,9 +11071,12 @@
         type: tp,
         label: fmtLabel(tp, txt),
         rawTitle: txt,
+        observacao: obsTxt,
         colorHex: chosenCol,
         iconId: chosenIcon,
         camAngleDeg: chosenCamAng,
+        photoUrl: chosenPhoto,
+        photoUrls: chosenPhotos,
         lng: tac.pendingPinCoords.lng,
         lat: tac.pendingPinCoords.lat
       }, false);
@@ -10915,9 +11099,25 @@
   onClick("azPasteCoordBtn", async function () { try { document.getElementById("azPhotoCoordInput").value = (await navigator.clipboard.readText()).trim(); } catch (_) {} });
   onClick("azUseMyGpsCoordBtn", function () { if (tac.myPos) document.getElementById("azPhotoCoordInput").value = `${tac.myPos.lat.toFixed(6)}, ${tac.myPos.lng.toFixed(6)}`; });
   onClick("azConfirmPhotoPinSaveBtn", function () {
-    const cap = (document.getElementById("azPhotoCaptionInput").value || "REGISTRO FOTO").trim().toUpperCase();
+    const cap = (document.getElementById("azPhotoCaptionInput").value || "REGISTRO FOTO").trim().toUpperCase().replace(/^\[FOTO\]\s*/i, "");
     const c = document.getElementById("azPhotoTelestrateCanvas");
     const photoUrl = tac.hasTelestrationBase && c ? c.toDataURL("image/jpeg", 0.62) : "";
+    if (tac.photoTargetPin) {
+      const p = tac.photoTargetPin;
+      const existingPhotos = getPinPhotos(p);
+      if (photoUrl) existingPhotos.push(photoUrl);
+      const nextSnap = Object.assign({}, p, {
+        photoUrl: existingPhotos[0] || "",
+        photoUrls: existingPhotos,
+        observacao: p.observacao || (cap && cap !== "REGISTRO FOTO" ? cap : "")
+      });
+      upsertTacticalPin(nextSnap, false, true);
+      tac.photoTargetPin = null;
+      document.getElementById("azPhotoPinModal").classList.remove("is-open");
+      openPinDetailCard(nextSnap);
+      showToast("Foto vinculada ao marcador.");
+      return;
+    }
     if (tac.photoTargetFlag) {
       const f = tac.photoTargetFlag;
       const prevSnap = { lat: f.lat, lng: f.lng, radiusM: f.radiusM, photoUrl: f.photoUrl || "", photoCaption: f.photoCaption || "" };
@@ -10935,7 +11135,7 @@
     const m = (document.getElementById("azPhotoCoordInput").value || "").match(/-?\d{1,3}\.\d+/g);
     if (!m || m.length < 2) { showToast("Informe ou cole coordenadas válidas."); return; }
     const lat = parseFloat(m[0]), lng = parseFloat(m[1]);
-    upsertTacticalPin({ id: "photo_" + Date.now(), type: "photo_pin", label: `[FOTO] ${cap}`, rawTitle: cap, photoUrl: photoUrl, colorHex: getColorHex(tac.myColorId), lng: lng, lat: lat }, false);
+    upsertTacticalPin({ id: "photo_" + Date.now(), type: "photo_pin", label: cap || "MARCADOR", rawTitle: cap || "MARCADOR", photoUrl: photoUrl, colorHex: getColorHex(tac.myColorId), lng: lng, lat: lat }, false);
     document.getElementById("azPhotoPinModal").classList.remove("is-open");
   });
 
@@ -11539,6 +11739,22 @@
   });
 
   onClick("azClosePhotoViewerBtn", function () { document.getElementById("azPhotoViewerModal").classList.remove("is-open"); });
+  onClick("azPhotoViewerStreetBtn", function () {
+    if (!tac.activePin) return;
+    if (typeof window.azOpenStreetView360 === "function") {
+      window.azOpenStreetView360(tac.activePin.lat, tac.activePin.lng);
+      return;
+    }
+    const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${Number(tac.activePin.lat).toFixed(6)},${Number(tac.activePin.lng).toFixed(6)}`;
+    window.open(svUrl, "_blank", "noopener,noreferrer");
+  });
+  onClick("azPhotoViewerPhotoBtn", function () {
+    if (!tac.activePin) return;
+    document.getElementById("azPhotoViewerModal").classList.remove("is-open");
+    tac.photoTargetPin = tac.activePin;
+    tac.photoTargetFlag = null;
+    if (typeof openPhotoPinModal === "function") openPhotoPinModal(tac.activePin.lat, tac.activePin.lng);
+  });
   onClick("azPhotoViewerRouteBtn", function () { document.getElementById("azPhotoViewerModal").classList.remove("is-open"); if (tac.activePin) generateRouteToTarget(tac.activePin.lat, tac.activePin.lng, tac.activePin.label); });
   onClick("azPhotoViewerEditBtn", function () {
     document.getElementById("azPhotoViewerModal").classList.remove("is-open");
@@ -13332,6 +13548,10 @@ function checkReagruparProximity() {
     renderMateInspectorContent: renderMateInspectorContent,
     upsertTacticalPin: upsertTacticalPin,
     deletePinById: deletePinById,
+    openPinDetailCard: openPinDetailCard,
+    openPinEditorModal: openPinEditorModal,
+    buildPinCircleIconHtml: buildPinCircleIconHtml,
+    resolveSmartDisplayColor: resolveSmartDisplayColor,
     renderBreadcrumbRoute: renderBreadcrumbRoute,
     updateHud: updateHud,
     syncSinglePttMode: syncSinglePttMode,

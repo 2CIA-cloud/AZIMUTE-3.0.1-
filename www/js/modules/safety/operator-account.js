@@ -1290,26 +1290,165 @@
     syncAccountUiAll();
   }
 
-  function compressAvatarFile(file, cb) {
+  function openAvatarCropModal(file, onSave, onCancel) {
     if (!file || typeof FileReader === "undefined") return;
     const rd = new FileReader();
     rd.onload = function () {
       const raw = String(rd.result || "");
-      if (typeof Image === "undefined" || !doc) { cb(raw); return; }
+      if (typeof Image === "undefined" || !doc || !doc.body) { onSave(raw); return; }
       const img = new Image();
       img.onload = function () {
-        try {
-          const cv = doc.createElement("canvas");
-          cv.width = 160; cv.height = 160;
-          const ctx = cv.getContext("2d");
-          const s = Math.min(img.width || 160, img.height || 160);
-          const sx = Math.max(0, ((img.width || 160) - s) / 2);
-          const sy = Math.max(0, ((img.height || 160) - s) / 2);
-          ctx.drawImage(img, sx, sy, s, s, 0, 0, 160, 160);
-          cb(cv.toDataURL("image/jpeg", 0.82));
-        } catch (_) { cb(raw); }
+        const prev = doc.getElementById("azCfgAvatarCropModal");
+        if (prev) prev.remove();
+
+        const modal = doc.createElement("div");
+        modal.id = "azCfgAvatarCropModal";
+        modal.style.cssText = "position:fixed;inset:0;z-index:100150;background:rgba(0,0,0,0.86);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;";
+        modal.innerHTML =
+          '<div style="width:100%;max-width:min(400px,100%);background:#141416;border:1px solid #262629;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;font-family:system-ui,sans-serif;box-sizing:border-box;overflow:hidden;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;max-width:100%;">' +
+              '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Enquadrar foto</span>' +
+              '<button type="button" id="azCfgAvatarCropResetBtn" style="background:none;border:none;color:#C5A869;font:600 12px system-ui,sans-serif;cursor:pointer;padding:4px 6px;box-sizing:border-box;">Centralizar</button>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;box-sizing:border-box;max-width:100%;">' +
+              '<canvas id="azCfgAvatarCropCanvas" width="160" height="160" style="width:168px;height:168px;max-width:100%;border-radius:9999px;border:2px solid #C5A869;background:#0D0D0D;touch-action:none;cursor:grab;display:block;box-sizing:border-box;"></canvas>' +
+              '<span style="font:500 11px system-ui,sans-serif;color:#9CA3AF;text-align:center;">Arraste a foto ou ajuste os controles abaixo</span>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:100%;box-sizing:border-box;">' +
+              '<label style="display:flex;align-items:center;gap:8px;width:100%;max-width:100%;box-sizing:border-box;font:600 12px system-ui,sans-serif;color:#D1D5DB;">' +
+                '<span style="width:46px;flex-shrink:0;">Zoom</span>' +
+                '<input type="range" id="azCfgAvatarZoomRange" min="1" max="3" step="0.05" value="1" style="flex:1;min-width:0;max-width:100%;accent-color:#C5A869;box-sizing:border-box;" />' +
+              '</label>' +
+              '<label style="display:flex;align-items:center;gap:8px;width:100%;max-width:100%;box-sizing:border-box;font:600 12px system-ui,sans-serif;color:#D1D5DB;">' +
+                '<span style="width:46px;flex-shrink:0;">Pos. X</span>' +
+                '<input type="range" id="azCfgAvatarPosXRange" min="-100" max="100" step="1" value="0" style="flex:1;min-width:0;max-width:100%;accent-color:#C5A869;box-sizing:border-box;" />' +
+              '</label>' +
+              '<label style="display:flex;align-items:center;gap:8px;width:100%;max-width:100%;box-sizing:border-box;font:600 12px system-ui,sans-serif;color:#D1D5DB;">' +
+                '<span style="width:46px;flex-shrink:0;">Pos. Y</span>' +
+                '<input type="range" id="azCfgAvatarPosYRange" min="-100" max="100" step="1" value="0" style="flex:1;min-width:0;max-width:100%;accent-color:#C5A869;box-sizing:border-box;" />' +
+              '</label>' +
+            '</div>' +
+            '<div style="display:flex;gap:8px;width:100%;max-width:100%;box-sizing:border-box;">' +
+              '<button type="button" id="azCfgAvatarCropCancelBtn" style="flex:1;min-width:0;max-width:100%;padding:11px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#F5F5F5;font:600 13px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Cancelar</button>' +
+              '<button type="button" id="azCfgAvatarCropSaveBtn" style="flex:1;min-width:0;max-width:100%;padding:11px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 13px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Salvar foto</button>' +
+            '</div>' +
+          '</div>';
+        doc.body.appendChild(modal);
+
+        const cv = doc.getElementById("azCfgAvatarCropCanvas");
+        const ctx = cv && cv.getContext ? cv.getContext("2d") : null;
+        const zoomInp = doc.getElementById("azCfgAvatarZoomRange");
+        const xInp = doc.getElementById("azCfgAvatarPosXRange");
+        const yInp = doc.getElementById("azCfgAvatarPosYRange");
+        const resetBtn = doc.getElementById("azCfgAvatarCropResetBtn");
+        const cancelBtn = doc.getElementById("azCfgAvatarCropCancelBtn");
+        const saveBtn = doc.getElementById("azCfgAvatarCropSaveBtn");
+
+        const iw = img.width || 160;
+        const ih = img.height || 160;
+        const baseScale = Math.max(160 / iw, 160 / ih);
+        let zoom = 1;
+        let panX = 0;
+        let panY = 0;
+
+        function getPanLimits() {
+          const scale = baseScale * zoom;
+          const drawW = iw * scale;
+          const drawH = ih * scale;
+          return {
+            scale: scale,
+            drawW: drawW,
+            drawH: drawH,
+            maxX: Math.max(24, (drawW - 160) / 2),
+            maxY: Math.max(24, (drawH - 160) / 2)
+          };
+        }
+
+        function renderCrop() {
+          if (!ctx) return;
+          const lim = getPanLimits();
+          const dx = (160 - lim.drawW) / 2 + (panX / 100) * lim.maxX;
+          const dy = (160 - lim.drawH) / 2 + (panY / 100) * lim.maxY;
+          ctx.fillStyle = "#0D0D0D";
+          ctx.fillRect(0, 0, 160, 160);
+          ctx.drawImage(img, dx, dy, lim.drawW, lim.drawH);
+        }
+
+        renderCrop();
+
+        if (zoomInp) zoomInp.oninput = function () { zoom = Number(zoomInp.value) || 1; renderCrop(); };
+        if (xInp) xInp.oninput = function () { panX = Number(xInp.value) || 0; renderCrop(); };
+        if (yInp) yInp.oninput = function () { panY = Number(yInp.value) || 0; renderCrop(); };
+
+        if (resetBtn) {
+          resetBtn.onclick = function () {
+            zoom = 1; panX = 0; panY = 0;
+            if (zoomInp) zoomInp.value = "1";
+            if (xInp) xInp.value = "0";
+            if (yInp) yInp.value = "0";
+            renderCrop();
+          };
+        }
+
+        if (cv) {
+          let dragging = false;
+          let lastX = 0;
+          let lastY = 0;
+          cv.onpointerdown = function (ev) {
+            dragging = true;
+            lastX = ev.clientX;
+            lastY = ev.clientY;
+            cv.style.cursor = "grabbing";
+            if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (_) {} }
+          };
+          cv.onpointermove = function (ev) {
+            if (!dragging) return;
+            const lim = getPanLimits();
+            const dpxX = ev.clientX - lastX;
+            const dpxY = ev.clientY - lastY;
+            lastX = ev.clientX;
+            lastY = ev.clientY;
+            panX = Math.max(-100, Math.min(100, panX + (dpxX / lim.maxX) * 100));
+            panY = Math.max(-100, Math.min(100, panY + (dpxY / lim.maxY) * 100));
+            if (xInp) xInp.value = String(Math.round(panX));
+            if (yInp) yInp.value = String(Math.round(panY));
+            renderCrop();
+          };
+          const stopDrag = function () {
+            dragging = false;
+            cv.style.cursor = "grab";
+          };
+          cv.onpointerup = stopDrag;
+          cv.onpointercancel = stopDrag;
+        }
+
+        const closeModal = function () {
+          if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
+        };
+        modal.onclick = function (ev) {
+          if (ev && ev.target === modal) {
+            closeModal();
+            if (typeof onCancel === "function") onCancel();
+          }
+        };
+        if (cancelBtn) {
+          cancelBtn.onclick = function () {
+            closeModal();
+            if (typeof onCancel === "function") onCancel();
+          };
+        }
+        if (saveBtn) {
+          saveBtn.onclick = function () {
+            let out = raw;
+            try {
+              if (cv) out = cv.toDataURL("image/jpeg", 0.85);
+            } catch (_) {}
+            closeModal();
+            onSave(out);
+          };
+        }
       };
-      img.onerror = function () { cb(raw); };
+      img.onerror = function () { onSave(raw); };
       img.src = raw;
     };
     rd.readAsDataURL(file);
@@ -1321,10 +1460,10 @@
     if (prev) prev.remove();
     const m = doc.createElement("div");
     m.id = "azCfgAvatarFullscreenModal";
-    m.style.cssText = "position:fixed;inset:0;z-index:100140;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;";
+    m.style.cssText = "position:fixed;inset:0;z-index:100140;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;box-sizing:border-box;";
     m.innerHTML =
-      '<img src="' + String(url).replace(/"/g, "&quot;") + '" alt="Foto de perfil" style="max-width:min(92vw,420px);max-height:72vh;border-radius:16px;border:1px solid #C5A869;object-fit:contain;background:#0D0D0D;" />' +
-      '<button type="button" id="azCfgAvatarFullCloseBtn" style="padding:10px 22px;border-radius:10px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 13px system-ui,sans-serif;cursor:pointer;">Fechar</button>';
+      '<img src="' + String(url).replace(/"/g, "&quot;") + '" alt="Foto de perfil" style="max-width:min(100%,420px);max-height:72vh;border-radius:16px;border:1px solid #C5A869;object-fit:contain;background:#0D0D0D;box-sizing:border-box;" />' +
+      '<button type="button" id="azCfgAvatarFullCloseBtn" style="max-width:100%;padding:10px 22px;border-radius:10px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 13px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Fechar</button>';
     doc.body.appendChild(m);
     const close = function () { if (m && m.parentNode) m.parentNode.removeChild(m); };
     m.onclick = function (ev) { if (ev && ev.target === m) close(); };
@@ -1340,17 +1479,17 @@
     const hasPhoto = Boolean(curAvatar);
     const sheet = doc.createElement("div");
     sheet.id = "azCfgAvatarSheet";
-    sheet.style.cssText = "position:fixed;inset:0;z-index:100120;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;padding:12px;";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:100120;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box;";
     sheet.innerHTML =
-      '<div style="width:100%;max-width:440px;background:#141416;border:1px solid #262629;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,sans-serif;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">' +
+      '<div style="width:100%;max-width:min(440px,100%);background:#141416;border:1px solid #262629;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,sans-serif;box-sizing:border-box;overflow:hidden;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;max-width:100%;box-sizing:border-box;">' +
           '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Foto de perfil</span>' +
-          '<button type="button" id="azCfgAvatarCloseBtn" style="background:none;border:none;color:#9CA3AF;font:600 13px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+          '<button type="button" id="azCfgAvatarCloseBtn" style="background:none;border:none;color:#9CA3AF;font:600 13px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Fechar</button>' +
         '</div>' +
-        (hasPhoto ? '<button type="button" id="azCfgAvatarViewBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#F5F5F5;font:600 14px system-ui,sans-serif;cursor:pointer;">Ver foto</button>' : '') +
-        '<label for="azCfgAvatarSheetFileInp" style="width:100%;padding:12px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 14px system-ui,sans-serif;cursor:pointer;text-align:center;display:block;box-sizing:border-box;">' + (hasPhoto ? 'Trocar foto' : 'Adicionar foto') + '</label>' +
+        (hasPhoto ? '<button type="button" id="azCfgAvatarViewBtn" style="width:100%;max-width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#F5F5F5;font:600 14px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Ver foto</button>' : '') +
+        '<label for="azCfgAvatarSheetFileInp" style="width:100%;max-width:100%;padding:12px;border-radius:10px;border:none;background:#C5A869;color:#0D0D0D;font:700 14px system-ui,sans-serif;cursor:pointer;text-align:center;display:block;box-sizing:border-box;">' + (hasPhoto ? 'Trocar foto' : 'Adicionar foto') + '</label>' +
         '<input type="file" id="azCfgAvatarSheetFileInp" accept="image/*" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0.01;" />' +
-        (hasPhoto ? '<button type="button" id="azCfgAvatarRemoveBtn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#EF4444;font:600 14px system-ui,sans-serif;cursor:pointer;">Remover foto</button>' : '') +
+        (hasPhoto ? '<button type="button" id="azCfgAvatarRemoveBtn" style="width:100%;max-width:100%;padding:12px;border-radius:10px;border:1px solid #262629;background:#1C1C1F;color:#EF4444;font:600 14px system-ui,sans-serif;cursor:pointer;box-sizing:border-box;">Remover foto</button>' : '') +
       '</div>';
     doc.body.appendChild(sheet);
     const closeSheet = function () { if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet); };
@@ -1369,9 +1508,11 @@
       fileInp.onchange = function () {
         const f = fileInp.files && fileInp.files[0];
         if (!f) return;
-        compressAvatarFile(f, function (dataUrl) {
+        openAvatarCropModal(f, function (dataUrl) {
           setAvatarDataUrl(dataUrl);
           closeSheet();
+        }, function () {
+          fileInp.value = "";
         });
       };
     }

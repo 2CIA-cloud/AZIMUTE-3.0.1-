@@ -1185,25 +1185,54 @@
   body:not(.az-map-fullscreen):not(.az-map-expanded) #azTopHudSlot {
     display: none !important;
   }
+  body.az-map-fullscreen #azTopHudSlot,
+  body.az-map-expanded #azTopHudSlot {
+    position: fixed !important;
+    top: calc(8px + var(--az-safe-top, 0px)) !important;
+    left: calc(8px + var(--az-safe-left, 0px)) !important;
+    right: calc(8px + var(--az-safe-right, 0px)) !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: block !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+  }
   #azTopHudShell {
     position: fixed !important;
     top: calc(8px + var(--az-safe-top, 0px)) !important;
-    left: calc(6px + var(--az-safe-left, 0px)) !important;
-    right: calc(6px + var(--az-safe-right, 0px)) !important;
+    left: calc(8px + var(--az-safe-left, 0px)) !important;
+    right: calc(8px + var(--az-safe-right, 0px)) !important;
     z-index: var(--az-z-map-hud, 100044) !important;
     display: none;
-    align-items: center;
-    gap: 4px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
     pointer-events: none;
+    background: transparent !important;
   }
-  body.az-map-fullscreen:not(.az-map-expanded) #azTopHudSlot #azTopHudShell {
+  body.az-map-fullscreen #azTopHudSlot #azTopHudShell,
+  body.az-map-expanded #azTopHudSlot #azTopHudShell {
     position: relative !important;
     top: auto !important;
     left: auto !important;
     right: auto !important;
     width: 100% !important;
     margin: 0 !important;
-    pointer-events: none;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+  #azTopHudRightGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(13, 13, 13, 0.94);
+    border: 1px solid #262629;
+    border-radius: 10px;
+    padding: 3px;
+    flex-shrink: 0;
+    pointer-events: auto;
   }
   body.az-map-fullscreen #azTopHudShell #azSlimLayersBtn,
   body.az-map-expanded #azTopHudShell #azSlimLayersBtn {
@@ -1275,22 +1304,21 @@
     .az-hud-line-course { font-size: 8.5px; }
   }
   .az-hud-hosp-btn {
-    border-color: #EF4444 !important;
-    color: #EF4444 !important;
-    background: #1C0C0C !important;
-    font-size: 18px !important;
-    font-weight: 900 !important;
+    border-color: #262629 !important;
+    color: #C5A869 !important;
+    background: #141416 !important;
   }
 
   #azMicroTelemetryHud {
-    flex: 1 1 auto;
-    min-width: 120px;
+    flex: 0 1 auto;
+    min-width: 110px;
+    max-width: min(260px, 46vw);
     min-height: 36px;
     height: auto;
     background: rgba(13, 13, 13, 0.94) !important;
-    border: 1px solid rgba(197, 168, 105, 0.45) !important;
-    border-radius: 7px;
-    padding: 3px 8px;
+    border: 1px solid #262629 !important;
+    border-radius: 10px !important;
+    padding: 4px 10px !important;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -1664,10 +1692,93 @@
 
   .az-atak-grid-3x3 {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .az-dock-view-switch {
+    display: inline-flex;
+    align-items: center;
+    background: #0D0D0D;
+    border: 1px solid #262629;
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .az-dock-switch-btn {
+    border: none;
+    background: transparent;
+    color: #9CA3AF;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  .az-dock-switch-btn.is-active {
+    background: #C5A869;
+    color: #0D0D0D;
+    font-weight: 800;
+  }
+  .az-dock-filter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: #0D0D0D;
+    border: 1px solid #262629;
+    border-radius: 9px;
+    padding: 0 10px;
+    min-height: 36px;
+  }
+  #azDockFilterInput {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #F5F5F5;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  #azDockFilterInput::placeholder {
+    color: #6B7280;
+  }
+  .az-atak-list {
+    display: flex;
+    flex-direction: column;
+  }
+  .az-atak-list .az-grid-tile {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    gap: 10px !important;
+    min-height: 40px !important;
+    padding: 7px 8px !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid #262629 !important;
+    border-radius: 0 !important;
+    text-align: left !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+  }
+  .az-atak-list .az-grid-tile:last-child {
+    border-bottom: none !important;
+  }
+  .az-atak-list .az-grid-tile svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .az-atak-list .az-grid-num {
+    position: static !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    color: #9E9A8F;
+    min-width: 18px;
   }
   .az-grid-tile {
+    position: relative;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
@@ -1699,6 +1810,20 @@
     border-color: #C5A869 !important;
     background: #221E15 !important;
     color: #C5A869 !important;
+  }
+  .az-grid-num {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+    color: #9E9A8F;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .az-grid-tile.is-on .az-grid-num {
+    color: #C5A869;
   }
 
   /* Menu Hambúrguer Personalizável (Olho / Reordenar / Pastas / Ocultas) */
@@ -3151,6 +3276,15 @@ main#mainContainer > section#view-rede.azimute-active-view {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
+#view-gps #azGeoLeftOverlayCol {
+  top: calc(58px + var(--az-safe-top, 0px)) !important;
+  left: calc(8px + var(--az-safe-left, 0px)) !important;
+  background: rgba(13, 13, 13, 0.94) !important;
+  border: 1px solid #262629 !important;
+  border-radius: 12px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+}
 #view-gps #azGeoLeftOverlayCol button,
 #view-gps .az-geo-locate-fab,
 #view-gps .az-geo-compass-badge,
@@ -3159,6 +3293,14 @@ main#mainContainer > section#view-rede.azimute-active-view {
   background: rgba(20, 20, 22, 0.92) !important;
   border: 1px solid #262629 !important;
   box-shadow: none !important;
+}
+#view-gps #azGeoLeftOverlayCol button {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 8px !important;
+}
+#view-gps #azGeoLeftOverlayCol button:hover {
+  background: #1A1A1D !important;
 }
 #view-gps .az-geo-layer-chip {
   background: rgba(20, 20, 22, 0.9) !important;
@@ -3196,14 +3338,29 @@ main#mainContainer > section#view-rede.azimute-active-view {
   border-right: none !important;
 }
 
-.az-flat-list > * + * {
-  border-top: 1px solid #262629 !important;
-}
-
 .az-flat-row {
   background: #141416 !important;
   border: none !important;
   box-shadow: none !important;
+}
+
+.az-flat-list > *:not(:last-child) {
+  border-bottom: 1px solid #262629 !important;
+}
+
+.az-contacts-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.az-contacts-table thead tr,
+.az-contacts-table tbody tr {
+  border-bottom: 1px solid #262629 !important;
+}
+
+.az-contacts-table tbody tr:last-child {
+  border-bottom: none !important;
 }
 
 .az-flat-row:hover,

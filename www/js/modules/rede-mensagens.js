@@ -1270,7 +1270,7 @@
     if (typeof document === "undefined") return;
     const total = getTotalUnreadCount();
     const label = total > 99 ? "99+" : String(total);
-    ["azBnavRedeNotifBadge", "azHeaderRedeNotifBadge"].forEach(function (id) {
+    ["azBnavRedeNotifBadge", "azHeaderRedeNotifBadge", "azTopRedeNotifBadge"].forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = label;

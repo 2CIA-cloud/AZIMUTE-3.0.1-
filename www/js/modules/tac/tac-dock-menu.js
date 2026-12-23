@@ -25,7 +25,7 @@
     const DEFAULT_BOX_DEFS = [
       { id: "box_nav", name: "Navegação e Orientação", collapsed: false, items: ["sim_3d_tool", "toggle_ruler", "trail_tool", "draw_route", "clear_route_tool", "grg_tool", "drone_mode", "pilot_overlay_tool"] },
       { id: "box_layers", name: "Camadas e Cartografia", collapsed: false, items: ["toggle_sat", "mapeador_tool", "trace_escada", "trace_beco", "trace_cerca", "trace_barricada", "geom_tool", "circle_tool"] },
-      { id: "box_actions", name: "Ações de Mapa", collapsed: false, items: ["clear_all", "kml_export_tool", "planta_tool", "qr_sync_tool", "gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool", "undo_redo_bar", "draw_free", "eraser_tool", "text_tool", "radio_conv_tool", "drone_live_pub_tool", "photo_numbers_tool", "enlace_tool", "pinned_poll_tool", "wheel_settings"] }
+      { id: "box_actions", name: "Ações de Mapa", collapsed: false, items: ["clear_all", "kml_export_tool", "planta_tool", "qr_sync_tool", "gpe", "pin_edit", "vtr_pin", "photo_coord_pin", "flag_tool", "bloodhound_pick", "wasp_tool", "undo_redo_bar", "draw_free", "eraser_tool", "text_tool", "radio_conv_tool", "drone_live_pub_tool", "enlace_tool", "pinned_poll_tool", "wheel_settings"] }
     ];
 
     const dockEl = document.getElementById("azAtakRightDock");
@@ -78,10 +78,6 @@
     }
 
     function loadDockLayout() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) || "null");
-        if (raw && raw.mode === "grid") return buildDefaultGridLayout();
-      } catch (_) {}
       return buildGroupedByTypeLayout();
     }
 
@@ -235,79 +231,113 @@
       return wrap;
     }
 
+    const DOCK_VIEW_MODE_KEY = "az_tac_dock_view_mode_v1";
+    let dockViewMode = "grade";
+    try {
+      const savedView = localStorage.getItem(DOCK_VIEW_MODE_KEY);
+      if (savedView === "lista" || savedView === "grade") dockViewMode = savedView;
+    } catch (_) {}
+    let dockFilterText = "";
+
+    function setTileSeqNumber(btn, seq) {
+      if (!btn) return;
+      let badge = btn.querySelector(".az-grid-num");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "az-grid-num";
+        btn.insertBefore(badge, btn.firstChild);
+      }
+      badge.textContent = String(seq).padStart(2, "0");
+    }
+
+    function matchesDockFilter(btn, q) {
+      if (!q) return true;
+      const txt = (btn.textContent || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return txt.includes(q);
+    }
+
     function renderDockLayout() {
       tac.dockOrganizeMode = false;
       dockEl.classList.remove("is-organizing");
       const gridBtn = document.getElementById("azDockResetLayoutBtn");
-      const typeBtn = document.getElementById("azDockGroupByTypeBtn");
-      const isTypeMode = layout.mode === "type";
-      if (gridBtn) gridBtn.classList.toggle("is-active", !isTypeMode);
-      if (typeBtn) typeBtn.classList.toggle("is-active", isTypeMode);
+      const listBtn = document.getElementById("azDockGroupByTypeBtn");
+      const isListMode = dockViewMode === "lista";
+      if (gridBtn) gridBtn.classList.toggle("is-active", !isListMode);
+      if (listBtn) listBtn.classList.toggle("is-active", isListMode);
 
       mainGrid.innerHTML = "";
+      mainGrid.style.display = "none";
       foldersWrap.innerHTML = "";
       hiddenDrawer.innerHTML = "";
       hiddenDrawer.style.display = "none";
 
-      if (!isTypeMode) {
-        mainGrid.style.display = "grid";
-        mainGrid.className = "az-atak-grid-3x3";
-        layout.mainOrder.forEach(function (act) {
+      const normQ = String(dockFilterText || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      let seqNum = 1;
+      layout.folders.forEach(function (fld) {
+        const visibleItems = [];
+        fld.items.forEach(function (act) {
           const btn = tileByAct[act];
-          if (btn) mainGrid.appendChild(btn);
-        });
-      } else {
-        mainGrid.style.display = "none";
-        layout.folders.forEach(function (fld) {
-          const box = document.createElement("div");
-          box.className = "az-dock-folder";
-
-          const head = document.createElement("div");
-          head.className = "az-dock-folder-head";
-          const title = document.createElement("div");
-          title.className = "az-dock-folder-title";
-          title.style.color = "#C5A869";
-          title.textContent = `${fld.name} (${fld.items.length})`;
-          const chev = document.createElement("span");
-          chev.style.fontSize = "9px";
-          chev.style.fontWeight = "900";
-          chev.style.color = "#9E9A8F";
-          chev.textContent = fld.collapsed ? "▸" : "▾";
-          head.appendChild(title);
-          head.appendChild(chev);
-          head.addEventListener("click", function () {
-            fld.collapsed = !fld.collapsed;
-            renderDockLayout();
-          });
-          box.appendChild(head);
-
-          if (!fld.collapsed) {
-            const fGrid = document.createElement("div");
-            fGrid.className = "az-atak-grid-3x3";
-            fld.items.forEach(function (act) {
-              const btn = tileByAct[act];
-              if (btn) fGrid.appendChild(btn);
-            });
-            box.appendChild(fGrid);
+          if (!btn) return;
+          const mySeq = seqNum++;
+          if (matchesDockFilter(btn, normQ)) {
+            visibleItems.push({ btn: btn, seq: mySeq });
           }
-          foldersWrap.appendChild(box);
         });
-      }
+        if (normQ && visibleItems.length === 0) return;
+
+        const box = document.createElement("div");
+        box.className = "az-dock-folder";
+
+        const head = document.createElement("div");
+        head.className = "az-dock-folder-head";
+        const title = document.createElement("div");
+        title.className = "az-dock-folder-title";
+        title.style.color = "#9CA3AF";
+        title.textContent = fld.name.toUpperCase();
+        const chev = document.createElement("span");
+        chev.style.fontSize = "9px";
+        chev.style.fontWeight = "900";
+        chev.style.color = "#9E9A8F";
+        chev.textContent = fld.collapsed ? "▸" : "▾";
+        head.appendChild(title);
+        head.appendChild(chev);
+        head.addEventListener("click", function () {
+          fld.collapsed = !fld.collapsed;
+          renderDockLayout();
+        });
+        box.appendChild(head);
+
+        if (!fld.collapsed || normQ) {
+          const container = document.createElement("div");
+          container.className = isListMode ? "az-atak-list" : "az-atak-grid-3x3";
+          visibleItems.forEach(function (entry) {
+            setTileSeqNumber(entry.btn, entry.seq);
+            container.appendChild(entry.btn);
+          });
+          box.appendChild(container);
+        }
+        foldersWrap.appendChild(box);
+      });
       syncHamburgerAndDockToolsUi();
     }
 
     onClick("azDockGroupByTypeBtn", function () {
-      layout = buildGroupedByTypeLayout();
-      saveDockLayout();
+      dockViewMode = "lista";
+      try { localStorage.setItem(DOCK_VIEW_MODE_KEY, "lista"); } catch (_) {}
       renderDockLayout();
-      showToast("Ferramentas organizadas por tipo.");
     });
     onClick("azDockResetLayoutBtn", function () {
-      layout = buildDefaultGridLayout();
-      saveDockLayout();
+      dockViewMode = "grade";
+      try { localStorage.setItem(DOCK_VIEW_MODE_KEY, "grade"); } catch (_) {}
       renderDockLayout();
-      showToast("Menu exibido em Grade 3x3.");
     });
+    const filterInp = document.getElementById("azDockFilterInput");
+    if (filterInp) {
+      filterInp.addEventListener("input", function () {
+        dockFilterText = this.value || "";
+        renderDockLayout();
+      });
+    }
 
     renderDockLayout();
   })();

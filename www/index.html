@@ -502,22 +502,22 @@
         <button type="button" id="azDroneLiveDismissBtn" class="az-drone-pip-btn" aria-label="Dispensar aviso">✕</button>
       </div>
       <button type="button" id="azGeoRecenterNavBtn" style="display:none;position:absolute;left:50%;bottom:calc(70px + var(--az-safe-bottom,0px));transform:translate3d(-50%,0,0);z-index:var(--az-z-map-popover,100058);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:7px 14px;font-size:11px;font-weight:900;cursor:pointer;">RECENTRALIZAR</button>
-      <div id="azGeoLeftOverlayCol" class="az-controls-collapsed" style="display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:95;">
-        <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;position:relative;z-index:95;">▼</button>
-        <div class="az-geo-zoom-stack" style="display:none;flex-direction:column;gap:4px;">
-          <button type="button" id="azGeoZoomInBtn" aria-label="Zoom +" title="Zoom +" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">+</button>
-          <button type="button" id="azGeoZoomOutBtn" aria-label="Zoom -" title="Zoom -" style="width:44px;height:36px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:15px;font-weight:900;cursor:pointer;">−</button>
+      <div id="azGeoLeftOverlayCol" style="display:flex;flex-direction:column;gap:2px;pointer-events:auto;z-index:95;">
+        <button type="button" id="azMapControlsDrawerBtn" aria-label="Gaveta de Controles" title="Mostrar / Ocultar Controles do Mapa" style="width:40px;height:38px;min-width:40px;min-height:38px;border-radius:8px;background:transparent;border:none;color:#C5A869;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;position:relative;z-index:95;">▲</button>
+        <div class="az-geo-zoom-stack" style="display:flex;flex-direction:column;gap:2px;">
+          <button type="button" id="azGeoZoomInBtn" aria-label="Zoom +" title="Zoom +" style="width:40px;height:38px;border-radius:8px;background:transparent;border:none;color:#F5F5F5;font-size:16px;font-weight:700;cursor:pointer;">+</button>
+          <button type="button" id="azGeoZoomOutBtn" aria-label="Zoom -" title="Zoom -" style="width:40px;height:38px;border-radius:8px;background:transparent;border:none;color:#F5F5F5;font-size:16px;font-weight:700;cursor:pointer;">−</button>
         </div>
-        <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Pesquisar endereco" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <button type="button" class="az-hud-glass-btn" id="azHudSearchToggleBtn" title="Pesquisar endereco" style="display:inline-flex;width:40px;height:38px;border-radius:8px;background:transparent;border:none;color:#F5F5F5;align-items:center;justify-content:center;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </button>
-        <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar Mapa" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;cursor:pointer;">
-          <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        <button type="button" id="azLockMapDrawBtn" aria-label="Travar movimento do mapa" title="Travar Mapa" style="display:inline-flex;width:40px;height:38px;border-radius:8px;background:transparent;border:none;color:#F5F5F5;align-items:center;justify-content:center;cursor:pointer;">
+          <svg id="azLockMapIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
         </button>
-        <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Satelite" title="Satelite" style="display:none;width:44px;height:40px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;align-items:center;justify-content:center;">
+        <button type="button" class="az-hud-glass-btn" id="azSatToggleBtn" aria-label="Satelite" title="Satelite" style="display:inline-flex;width:40px;height:38px;border-radius:8px;background:transparent;border:none;color:#F5F5F5;align-items:center;justify-content:center;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
         </button>
-        <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="PINS" style="display:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:2px;border-radius:7px;background:#161616;border:1px solid #C5A869;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:8.5px;font-weight:900;color:#C5A869;">
+        <button type="button" class="az-hud-glass-btn" id="azPinsSummaryOpenBtn" title="PINS" style="display:inline-flex;width:40px;height:42px;min-width:40px;min-height:42px;padding:2px;border-radius:8px;background:transparent;border:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:8px;font-weight:800;color:#C5A869;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
           <span>PINS <span id="azTopPinsCount">0</span></span>
         </button>
@@ -2219,7 +2219,7 @@
 <input type="file" id="azNativeCameraInput" accept="image/*" capture="environment" style="display:none;">
 <input type="file" id="azNativeGalleryInput" accept="image/*" style="display:none;">
 
-<!-- Barra Superior -->
+<!-- Barra Superior Flutuante -->
 <div id="azTopHudShell">
   <div id="azMicroTelemetryHud" title="QTH e Rede">
     <div class="az-hud-line-top" id="azHudUnitNetLine">Aguardando GPS</div>
@@ -2227,36 +2227,41 @@
     <div class="az-hud-line-course" id="azHudCornerLine" style="display:none;color:#D1D5DB;"></div>
     <div class="az-hud-line-course" id="azHudCourseLine" style="display:none;"></div>
   </div>
-  <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo">+</button>
-  <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Resumo da Equipe (Efetivo ao Vivo)" style="width:auto !important;padding:0 6px !important;gap:3px;font-size:10px;font-weight:900;color:#C5A869 !important;">
-    <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    <span>EFETIVO</span>
-    <span id="azTopEfetivoCount" style="background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:0 4px;font-size:8.5px;color:#4ADE80;">1</span>
-  </button>
-  <button type="button" class="az-hud-glass-btn" id="azTopRedeShortcutBtn" title="Toque: Abrir Rede | Segure: Dividir Tela Mapa/Rede" style="width:auto !important;padding:0 8px !important;gap:4px;font-size:10px;font-weight:900;background:#0D0D0D !important;border:1px solid #C5A869 !important;color:#C5A869 !important;">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    <span>REDE</span>
-  </button>
-  <button type="button" class="az-hud-glass-btn hidden" id="azWhatsappGroupOpenBtn" aria-hidden="true" title="REDE / MENSAGENS" style="display:none !important;">
-    <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-    <span id="azTopGroupBadge">REDE</span>
-  </button>
-  <button type="button" class="az-hud-glass-btn" id="azSlimLayersBtn" title="Camadas (Toque: Satélite | Segure: Claro/Escuro)" aria-label="Camadas">
-    <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-  </button>
-  <button type="button" class="az-hud-glass-btn" id="azExpandMapScreenBtn" title="Expandir / Minimizar Mapa">
-    <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-  </button>
-  <button type="button" class="az-hud-glass-btn" id="azHudStealthBtn" title="Áudio Ativo (Toque para Mutar)">
-    <svg viewBox="0 0 24 24">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-      <g id="azStealthSoundWaves"><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></g>
-      <g id="azStealthMuteX" style="display:none;"><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></g>
-    </svg>
-  </button>
-  <button type="button" class="az-hud-glass-btn" id="azAtakHamburgerBtn" title="Menu Principal" aria-label="Menu Principal">
-    <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-  </button>
+  <div id="azTopHudRightGroup">
+    <button type="button" class="az-hud-glass-btn az-hud-hosp-btn" id="azQuickHospitalRouteBtn" title="Rota Hospital Próximo" aria-label="Rota Hospital Próximo">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azTeamSummaryOpenBtn" title="Resumo da Equipe (Efetivo ao Vivo)" style="width:auto !important;padding:0 7px !important;gap:4px;font-size:10px;font-weight:800;color:#F5F5F5 !important;">
+      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>EFETIVO</span>
+      <span id="azTopEfetivoCount" style="font-size:10px;font-weight:800;color:#C5A869;">0</span>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azTopRedeShortcutBtn" title="Toque: Abrir Rede | Segure: Dividir Tela Mapa/Rede" style="width:auto !important;padding:0 8px !important;gap:4px;font-size:10px;font-weight:800;color:#F5F5F5 !important;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>REDE</span>
+      <span id="azTopRedeNotifBadge" class="hidden ml-0.5 px-1.5 py-0.5 rounded-full bg-[#C5A869] text-[#0D0D0D] font-mono text-[9.5px] font-extrabold leading-none shrink-0" aria-hidden="true">0</span>
+    </button>
+    <button type="button" class="az-hud-glass-btn hidden" id="azWhatsappGroupOpenBtn" aria-hidden="true" title="REDE / MENSAGENS" style="display:none !important;">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span id="azTopGroupBadge">REDE</span>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azSlimLayersBtn" title="Camadas (Toque: Satélite | Segure: Claro/Escuro)" aria-label="Camadas">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azExpandMapScreenBtn" title="Expandir / Minimizar Mapa">
+      <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azHudStealthBtn" title="Áudio Ativo (Toque para Mutar)">
+      <svg viewBox="0 0 24 24">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <g id="azStealthSoundWaves"><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></g>
+        <g id="azStealthMuteX" style="display:none;"><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></g>
+      </svg>
+    </button>
+    <button type="button" class="az-hud-glass-btn" id="azAtakHamburgerBtn" title="Menu Principal" aria-label="Menu Principal">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+  </div>
 </div>
 
 <!-- Modal legado de grupo removido: redirecionado para a aba Rede -->
@@ -2483,13 +2488,19 @@
 
 <!-- Menu Lateral Estilo ATAK -->
 <aside id="azAtakRightDock">
-  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #28271F;padding-bottom:5px;gap:6px;">
-    <span id="azDockHeaderTitle" style="font-size:10.5px;font-weight:900;letter-spacing:0.3px;white-space:nowrap;flex-shrink:0;">TOOLS • EDIÇÃO</span>
-    <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
-      <button type="button" class="az-atak-tool-btn is-active" id="azDockResetLayoutBtn" style="min-height:36px;padding:0 8px;font-size:9px;" title="Exibição em Grade">Grade</button>
-      <button type="button" class="az-atak-tool-btn" id="azDockGroupByTypeBtn" style="min-height:36px;padding:0 8px;font-size:9px;" title="Agrupar por Tipo">Por Tipo</button>
-      <button type="button" class="az-atak-tool-btn" id="azCloseDockXBtn" aria-label="Fechar" style="min-height:44px;min-width:44px;">✕</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #262629;padding-bottom:8px;gap:6px;">
+    <span id="azDockHeaderTitle" style="font-size:11px;font-weight:800;letter-spacing:0.6px;color:#F5F5F5;white-space:nowrap;flex-shrink:0;">FERRAMENTAS</span>
+    <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+      <div class="az-dock-view-switch" role="group" aria-label="Modo de exibição">
+        <button type="button" class="az-dock-switch-btn is-active" id="azDockResetLayoutBtn" title="Exibição em Grade">Grade</button>
+        <button type="button" class="az-dock-switch-btn" id="azDockGroupByTypeBtn" title="Exibição em Lista">Lista</button>
+      </div>
+      <button type="button" class="az-atak-tool-btn" id="azCloseDockXBtn" aria-label="Fechar" style="min-height:34px;min-width:34px;border-radius:8px;border:1px solid #262629;background:#141416;color:#9CA3AF;font-size:14px;">×</button>
     </div>
+  </div>
+  <div class="az-dock-filter-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" style="flex-shrink:0;"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" id="azDockFilterInput" placeholder="Filtrar ferramentas..." autocomplete="off" />
   </div>
 
   <div class="az-atak-grid-3x3" id="azDockMainGrid">
@@ -2641,10 +2652,6 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 14v5h-5M17 20h4"/></svg>
       QR Tático
     </button>
-    <button type="button" class="az-grid-tile" id="azGridPhotoNumTile" data-grid-act="photo_numbers_tool">
-      <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="12" y1="9" x2="12" y2="17"/></svg>
-      Scanner
-    </button>
     <button type="button" class="az-grid-tile" id="azGridSim3dTile" data-grid-act="sim_3d_tool">
       <svg viewBox="0 0 24 24"><polygon points="12 2 22 7.5 22 16.5 12 22 2 16.5 2 7.5 12 2"/><polyline points="12 22 12 12"/><polyline points="22 7.5 12 12 2 7.5"/></svg>
       Simulador 3D
@@ -2727,23 +2734,33 @@
 
 <!-- Modal Pin / Editar -->
 <div id="azPinEditorModal">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <span id="azPinModalHeader" style="font-size:10px;font-weight:900;color:#C5A869;">MARCADOR TÁTICO</span>
-    <button type="button" id="azClosePinEditorBtn" style="background:none;border:none;color:#9E9A8F;font-weight:900;cursor:pointer;">✕</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+      <div id="azPinEditorHeaderIcon" style="flex-shrink:0;"></div>
+      <div style="min-width:0;">
+        <span id="azPinModalHeader" style="font-size:12px;font-weight:800;color:#C5A869;display:block;line-height:1.2;">EDITAR MARCADOR</span>
+        <span id="azPinModalSubId" style="font-size:9.5px;color:#9CA3AF;display:block;">Novo marcador</span>
+      </div>
+    </div>
+    <button type="button" id="azClosePinEditorBtn" style="background:none;border:none;color:#9E9A8F;font-size:15px;font-weight:800;cursor:pointer;padding:4px 6px;">✕</button>
   </div>
-  <input type="text" id="azPinCustomNameInput" class="az-team-input" placeholder="Nome / Prefixo / Ordem" maxlength="30" autocomplete="off">
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;">
+  <div>
+    <label for="azPinCustomNameInput" style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">NOME DO MARCADOR</label>
+    <input type="text" id="azPinCustomNameInput" class="az-team-input" placeholder="Ex: CHEFE, PORTÃO, VTR 01" maxlength="30" autocomplete="off" style="width:100%;box-sizing:border-box;">
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start;">
     <div>
-      <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:2px;">TIPO DE PIN</label>
-      <select id="azPinTypeSelect" class="az-team-input" style="width:100%;">
+      <label for="azPinTypeSelect" style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">TIPO DE PIN</label>
+      <select id="azPinTypeSelect" class="az-team-input" style="width:100%;box-sizing:border-box;">
         <option value="custom">Marcador Padrão</option>
+        <option value="casa">Casa / Imóvel</option>
         <option value="gpe">Prioridade [PRIO]</option>
         <option value="vtr">Viatura [VTR]</option>
-        <option value="photo_pin">Registro [FOTO]</option>
+        <option value="photo_pin">Registro com Foto</option>
       </select>
     </div>
     <div>
-      <label style="font-size:8.5px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:2px;">COR DO PIN</label>
+      <label style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">COR DO PIN</label>
       <div class="az-text-color-row" id="azPinColorRow"></div>
     </div>
   </div>
@@ -2753,8 +2770,8 @@
     <button type="button" class="az-qra-chip" data-pin-preset="VTR 01">VTR 01</button>
     <button type="button" class="az-qra-chip" data-pin-preset="ALVO">ALVO</button>
   </div>
-  <div style="background:#101010;border:1px solid #2A2A24;border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:5px;">
-    <span style="font-size:8.5px;font-weight:900;color:#C5A869;">ÍCONE TÁTICO SVG</span>
+  <div style="background:#101010;border:1px solid #262629;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">
+    <span style="font-size:9px;font-weight:800;color:#C5A869;">ÍCONE</span>
     <div class="az-pin-icon-cats" id="azPinIconCatsRow">
       <button type="button" class="az-pin-icon-cat-btn is-active" data-pin-cat="ALL">TODOS</button>
       <button type="button" class="az-pin-icon-cat-btn" data-pin-cat="imoveis">IMÓVEIS</button>
@@ -2763,7 +2780,7 @@
       <button type="button" class="az-pin-icon-cat-btn" data-pin-cat="urbano">URBANO</button>
     </div>
     <div class="az-pin-icon-grid" id="azPinIconPickerGrid"></div>
-    <div id="azPinCamAngleBox" style="display:none;flex-direction:column;gap:4px;border-top:1px solid #2A2A24;padding-top:5px;">
+    <div id="azPinCamAngleBox" style="display:none;flex-direction:column;gap:4px;border-top:1px solid #262629;padding-top:5px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span style="font-size:8.5px;font-weight:800;color:#9E9A8F;">DIREÇÃO DA LENTE (CÂMERA)</span>
         <strong id="azPinCamAngleVal" style="font-size:9.5px;color:#C5A869;">0°</strong>
@@ -2775,10 +2792,27 @@
       </div>
     </div>
   </div>
+  <div>
+    <label for="azPinObsInput" style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:3px;">OBSERVAÇÃO / ANOTAÇÃO</label>
+    <textarea id="azPinObsInput" rows="2" class="az-team-input" placeholder="Detalhes e observações do local..." style="width:100%;box-sizing:border-box;resize:vertical;min-height:48px;"></textarea>
+  </div>
+  <div>
+    <label style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:4px;">FOTO DO LOCAL</label>
+    <div id="azPinEditorPhotoGallery" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoPickBtn" style="min-height:32px;padding:0 10px;font-size:10.5px;">+ Adicionar foto</button>
+      <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoSwapBtn" style="display:none;min-height:32px;padding:0 10px;font-size:10.5px;">Trocar</button>
+      <button type="button" class="az-atak-tool-btn is-danger" id="azPinEditorPhotoDelBtn" style="display:none;min-height:32px;padding:0 10px;font-size:10.5px;">Remover</button>
+      <input type="file" id="azPinEditorPhotoFileInp" accept="image/*" multiple style="display:none;">
+    </div>
+  </div>
   <div style="display:flex;gap:6px;">
-    <button type="button" class="az-atak-tool-btn is-active" id="azConfirmPinSaveBtn" style="flex:1;min-height:40px;">Salvar</button>
-    <button type="button" class="az-atak-tool-btn" id="azSharePinQrBtn" style="min-height:40px;padding:0 10px;">QR Tático</button>
-    <button type="button" class="az-atak-tool-btn is-danger" id="azDeletePinEditorBtn" style="display:none;min-height:40px;padding:0 10px;">Apagar</button>
+    <button type="button" class="az-atak-tool-btn" id="azClosePinEditorCancelBtn" style="flex:1;min-height:40px;">Cancelar</button>
+    <button type="button" class="az-atak-tool-btn is-active" id="azConfirmPinSaveBtn" style="flex:1;min-height:40px;">Salvar Alterações</button>
+  </div>
+  <div style="display:flex;gap:6px;">
+    <button type="button" class="az-atak-tool-btn" id="azSharePinQrBtn" style="flex:1;min-height:34px;font-size:10px;">QR Code</button>
+    <button type="button" class="az-atak-tool-btn is-danger" id="azDeletePinEditorBtn" style="display:none;flex:1;min-height:34px;font-size:10px;">Apagar</button>
   </div>
 </div>
 
@@ -2803,21 +2837,34 @@
   <button type="button" class="az-atak-tool-btn is-active" id="azConfirmPhotoPinSaveBtn" style="width:100%;height:34px;">PLOTAR NO MAPA</button>
 </div>
 
-<!-- Visualizador Foto -->
+<!-- Card de Detalhes do Marcador -->
 <div id="azPhotoViewerModal">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <span id="azPhotoViewerTitle" style="font-size:10.5px;font-weight:900;color:#C5A869;">REGISTRO FOTOGRÁFICO</span>
-    <button type="button" id="azClosePhotoViewerBtn" style="background:none;border:none;color:#9E9A8F;font-weight:900;cursor:pointer;">✕</button>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+    <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+      <div id="azPhotoViewerIcon" style="flex-shrink:0;"></div>
+      <div style="min-width:0;flex:1;">
+        <span id="azPhotoViewerTitle" style="font-size:13px;font-weight:800;color:#C5A869;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">MARCADOR</span>
+        <span id="azPhotoViewerCoords" style="font-size:10.5px;color:#9CA3AF;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">--</span>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+      <button type="button" class="az-atak-tool-btn" id="azPhotoViewerEditBtn" style="min-height:32px;padding:0 10px;font-size:11px;border-color:#C5A869 !important;color:#C5A869 !important;">Editar</button>
+      <button type="button" id="azClosePhotoViewerBtn" style="background:none;border:none;color:#9E9A8F;font-size:15px;font-weight:800;cursor:pointer;padding:4px;">✕</button>
+    </div>
   </div>
-  <img id="azPhotoViewerImg" style="width:100%;max-height:240px;object-fit:cover;border-radius:8px;border:1px solid #C5A869;display:none;" alt="Registro">
-  <div id="azPhotoViewerCaption" style="font-size:11.5px;font-weight:800;"></div>
-  <div id="azPhotoViewerCoords" style="font-size:9.5px;font-family:monospace;color:#C5A869;"></div>
-  <div class="az-team-row" style="flex-wrap:wrap;">
-    <button type="button" class="az-atak-tool-btn is-active" id="azPhotoViewerRouteBtn" style="flex:1;">GERAR ROTA</button>
-    <button type="button" class="az-atak-tool-btn" id="azPhotoViewerEditBtn" style="flex:1;">EDITAR</button>
-    <button type="button" class="az-atak-tool-btn" id="azPhotoViewerMoveBtn" style="padding:0 10px;">MOVER</button>
-    <button type="button" class="az-atak-tool-btn is-danger" id="azPhotoViewerDeleteBtn" style="width:auto;padding:0 12px;">EXCLUIR</button>
+  <img id="azPhotoViewerImg" style="width:100%;max-height:190px;object-fit:cover;border-radius:10px;border:1px solid #262629;display:none;" alt="Foto do local">
+  <div id="azPhotoViewerGallery" style="display:none;gap:6px;overflow-x:auto;padding:2px 0;align-items:center;"></div>
+  <div id="azPhotoViewerObsWrap" style="display:none;flex-direction:column;gap:2px;">
+    <span style="font-size:9px;font-weight:800;color:#9CA3AF;letter-spacing:0.4px;">OBSERVAÇÕES</span>
+    <div id="azPhotoViewerCaption" style="font-size:12px;font-weight:500;color:#F5F5F5;line-height:1.4;"></div>
   </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+    <button type="button" class="az-atak-tool-btn" id="azPhotoViewerStreetBtn" style="min-height:34px;font-size:10.5px;padding:0 4px;">Vista da Rua</button>
+    <button type="button" class="az-atak-tool-btn" id="azPhotoViewerPhotoBtn" style="min-height:34px;font-size:10.5px;padding:0 4px;">Foto</button>
+    <button type="button" class="az-atak-tool-btn" id="azPhotoViewerRouteBtn" style="min-height:34px;font-size:10.5px;padding:0 4px;">Rota</button>
+    <button type="button" class="az-atak-tool-btn is-danger" id="azPhotoViewerDeleteBtn" style="min-height:34px;font-size:10.5px;padding:0 4px;">Excluir</button>
+  </div>
+  <button type="button" id="azPhotoViewerMoveBtn" style="display:none;" aria-hidden="true"></button>
 </div>
 
 <!-- Modal Ações da Bandeira -->

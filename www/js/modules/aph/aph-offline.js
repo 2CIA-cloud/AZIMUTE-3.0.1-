@@ -621,14 +621,14 @@
 
             if (st.running) {
                 if (stateLbl) {
-                    stateLbl.textContent = 'ATIVO • PULSANDO';
-                    stateLbl.className = 'text-[10px] font-mono font-extrabold uppercase text-emerald-400 animate-pulse';
+                    stateLbl.textContent = 'ATIVO';
+                    stateLbl.className = 'text-[10px] font-mono font-bold uppercase text-emerald-400 animate-pulse';
                 }
                 if (btn) {
-                    btn.className = 'min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-khaki hover:bg-pmmg-gold active:scale-95 text-pmmg-black font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
+                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer';
                 }
                 if (txt) {
-                    txt.textContent = (type === 'adult') ? 'PARAR METRÔNOMO ADULTO' : 'PARAR METRÔNOMO PEDIÁTRICO';
+                    txt.textContent = 'Parar';
                 }
             } else {
                 if (stateLbl) {
@@ -636,10 +636,10 @@
                     stateLbl.className = 'text-[10px] font-mono font-bold uppercase text-gray-400';
                 }
                 if (btn) {
-                    btn.className = 'min-h-[44px] col-span-2 py-3 px-4 bg-pmmg-dark hover:bg-pmmg-border active:scale-95 text-pmmg-khaki border border-pmmg-gold/60 font-extrabold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg uppercase tracking-wider transition-all cursor-pointer';
+                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer';
                 }
                 if (txt) {
-                    txt.textContent = (type === 'adult') ? 'INICIAR METRÔNOMO ADULTO' : 'INICIAR METRÔNOMO PEDIÁTRICO';
+                    txt.textContent = 'Iniciar';
                 }
             }
         }
@@ -802,8 +802,8 @@ window.azStopAllAphMetronomes = function() {
             if (!btn) return;
             const active = i === idx;
             btn.className = active
-                ? 'min-h-[44px] rounded-xl bg-[#161616] border-2 border-[#C5A869] text-[#C5A869] text-xs font-extrabold uppercase cursor-pointer'
-                : 'min-h-[44px] rounded-xl bg-[#161616] border border-[#3A362C] text-gray-200 text-xs font-extrabold uppercase cursor-pointer';
+                ? 'min-h-[42px] rounded-xl bg-[#2A1414] border border-red-500/70 text-white text-sm font-extrabold cursor-pointer'
+                : 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer';
         });
         if (o.speak) {
             if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
@@ -864,10 +864,10 @@ window.azStopAllAphMetronomes = function() {
             }
         }
         if (btnEl) {
-            btnEl.textContent = tourniquetState.running ? 'Pausar Torniquete' : 'Iniciar Torniquete';
+            btnEl.textContent = tourniquetState.running ? 'Pausar' : 'Iniciar';
             btnEl.className = tourniquetState.running
-                ? 'min-h-[44px] px-3.5 py-2 rounded-lg bg-red-600 border-2 border-red-400 text-white text-xs font-extrabold uppercase cursor-pointer'
-                : 'min-h-[44px] px-3.5 py-2 rounded-lg bg-[#161616] border-2 border-red-500 text-red-300 text-xs font-extrabold uppercase cursor-pointer';
+                ? 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7F1D1D] border border-red-500 text-white text-xs font-bold cursor-pointer'
+                : 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer';
         }
         if (alertEl) alertEl.classList.toggle('hidden', sec < 5400);
     }

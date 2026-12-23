@@ -3528,14 +3528,19 @@
                     </div>`;
             } else if (tab === 'contatos') {
                 const contatos = currentDrawerUnit.contatos || [];
-                container.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` + contatos.map(ct => `
-                    <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-center">
-                        <div>
-                            <h5 class="font-bold text-pmmg-khaki text-sm">${ct.setor}</h5>
-                            <p class="text-base font-mono text-white font-bold mt-0.5">${ct.telefone}</p>
-                        </div>
-                        <a href="tel:${(ct.telefone || '').replace(/\D/g,'')}"class="p-2.5 bg-pmmg-khaki text-pmmg-black rounded-lg font-bold text-xs">Ligar</a>
-                    </div>`).join('') + `</div>`;
+                const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                const rowsHtml = contatos.map(ct => {
+                    const telRaw = String(ct.telefone || '').trim();
+                    const telDigits = telRaw.replace(/\D/g, '');
+                    const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '#');
+                    const telEsc = esc(telRaw);
+                    const setorEsc = esc(ct.setor);
+                    const actionsHtml = telDigits
+                        ? `<div class="flex items-center justify-end gap-1.5"><a href="${telHref}" class="p-1.5 bg-[#1C1C1F] text-[#C5A869] rounded-lg" title="Ligar"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('${telEsc}')" class="p-1.5 bg-[#1C1C1F] text-gray-300 rounded-lg" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div>`
+                        : `<span class="text-[11px] text-gray-500">—</span>`;
+                    return `<tr class="hover:bg-[#1A1A1E] border-b border-[#262629]"><td class="p-2.5 sm:p-3 font-sans font-medium text-white break-words">${setorEsc}</td><td class="p-2.5 sm:p-3 text-[#C5A869] font-mono font-bold break-words sm:whitespace-nowrap">${telEsc}</td><td class="p-2.5 sm:p-3 text-right w-px whitespace-nowrap">${actionsHtml}</td></tr>`;
+                }).join('');
+                container.innerHTML = `<div class="font-sans"><div class="bg-[#141416] rounded-xl overflow-hidden"><table class="az-contacts-table w-full text-left text-xs"><thead class="bg-[#0D0D0D] text-[#C5A869]"><tr class="border-b border-[#262629]"><th class="p-2.5 sm:p-3 font-semibold">Local</th><th class="p-2.5 sm:p-3 font-semibold">Telefone</th><th class="p-2.5 sm:p-3 font-semibold text-right">Ações</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
