@@ -2402,7 +2402,7 @@ const atalhosHtml = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.h
 const aphHtml = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-view.html'), 'utf8');
 const estadiosHtml = fs.readFileSync(path.join(wwwDir, 'data/views/estadios-view.html'), 'utf8');
 assert(atalhosHtml.includes('atalhosSafetyModuleCard') && atalhosHtml.includes('atalhosAccountModuleCard') && atalhosHtml.includes('azQuickImeiInput'));
-assert(aphHtml.includes('aphProntuarioModuleBox') && aphHtml.includes('data-lucide="user-check"') && aphHtml.includes('data-lucide="activity"'));
+assert(aphHtml.includes('aphProntuarioModuleBox') && aphHtml.includes('aphTacticalAssistSection') && aphHtml.includes('aphTourniquetCard') && aphHtml.includes('btnToggleMetro-adult'));
 assert(estadiosHtml.includes('btnMinOpenInteractiveMap'));
 const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 assert(!emojiRe.test(atalhosHtml) && !emojiRe.test(aphHtml), 'UI view modules must contain zero emojis');
@@ -2571,7 +2571,7 @@ const atalhosHtml5 = fs.readFileSync(path.join(wwwDir, 'data/views/atalhos-view.
 assert(/id="boxAtalhosSafetyBody"[^>]*class="hidden/.test(atalhosHtml5) && /id="boxAtalhosAccountBody"[^>]*class="hidden/.test(atalhosHtml5), 'Atalhos main boxes must start closed');
 
 const aphHtml5 = fs.readFileSync(path.join(wwwDir, 'js/modules/aph/aph-view.html'), 'utf8');
-assert(/id="aphProntuarioBody"[^>]*class="hidden/.test(aphHtml5) && /id="aphTacticalAssistBody"[^>]*class="hidden/.test(aphHtml5), 'APH main boxes must start closed');
+assert(/id="aphProntuarioBody"[^>]*class="hidden/.test(aphHtml5) && /id="offlineAphGuideExpandableBody"[^>]*class="hidden/.test(aphHtml5), 'APH collapsible boxes must start closed');
 
 // ==================== 17. 1o, 41o E 49o BPM STANDARDIZATION ====================
 const batchSpecs = [
