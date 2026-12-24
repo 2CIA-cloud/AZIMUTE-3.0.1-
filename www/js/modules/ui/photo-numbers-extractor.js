@@ -1160,6 +1160,8 @@
     return src.slice(endIdx).trim();
   }
 
+  const DOC_NAME_BLACKLIST_RE = /(?:^|\b)(CNH|CARTEIRA(?:\s+NACIONAL)?|HABILIT[A-Z]*|REGISTRO\s+GERAL|IDENTIDAD[A-Z]*|RG|CPF|CIN|CRLV|CRV|DOCUMENTO[S]?|REPUBLICA|FEDERATIV[A-Z]*|BRASIL|MINISTERIO|INFRAESTRUTURA|TRANSPORTES|DETRAN|SENATRAN|DENATRAN|SECRETARI[A-Z]*|SEGURANCA|VALID[A-Z]*|EMISS[A-Z]*|FILIAC[A-Z]*|ASSINAT[A-Z]*|CATEG[A-Z]*|MOTORISTA|PERMISS[A-Z]*|N[O0]ME|MOME|DOC\.?\s*IDENT[A-Z]*|REGISTR[A-Z]*|NASC[A-Z]*|EXPED[A-Z]*|ORIGEM|NATURALID[A-Z]*|OBSERV[A-Z]*|TERRITORI[A-Z]*|DIRETOR|INSTITUT[A-Z]*|PROIBIDO|ELEITOR[A-Z]*|JUSTICA|MATRICUL[A-Z]*|NAME|SURNAME|FILIATION|CERTIDAO|GOVERNO|ESTADUAL)(?:\b|$)/;
+
   function cleanPersonNameValue(rawVal) {
     let s = String(rawVal || "")
       .replace(/\s*\/\s*(?:NAME|FIRST\s+NAME|SURNAME|FILIATION|MOTHER|FATHER|NOMBRE).*$/i, "")
@@ -1168,13 +1170,24 @@
       .trim();
     if (!s || s.length < 3 || /\d/.test(s)) return "";
     const uf = normFold(s);
-    if (/^(?:\d+\s*(?:E|AND)?\s*\d*\s+)?(?:NOME(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?|FILIACAO|MAE|PAI|GENITORA?)$/.test(uf)) {
+    if (/^(?:\d+\s*(?:E|AND)?\s*\d*\s+)?(?:(?:N[O0]ME|MOME)(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?|FILIACAO|MAE|PAI|GENITORA?)$/.test(uf)) {
       return "";
     }
-    if (/(?:^|\b)(FILIAC[A-Z]*|ASSINAT[A-Z]*|DOC\.?\s*IDENT[A-Z]*|IDENTIDAD[A-Z]*|CPF|REGISTR[A-Z]*|VALID[A-Z]*|CATEG[A-Z]*|NASC[A-Z]*|EXPED[A-Z]*|EMISS[A-Z]*|ORIGEM|NATURALID[A-Z]*|PERMISS[A-Z]*|HABILIT[A-Z]*|OBSERV[A-Z]*|REPUBLICA|FEDERATIV[A-Z]*|MINISTERIO|SENATRAN|DETRAN|DENATRAN|TRANSPORTES|CARTEIRA|TERRITORI[A-Z]*|DIRETOR|SECRETARI[A-Z]*|SEGURANCA|INSTITUT[A-Z]*|PROIBIDO|ELEITOR[A-Z]*|JUSTICA|MATRICUL[A-Z]*|NAME|SURNAME|FILIATION|CERTIDAO|GOVERNO|ESTADUAL)(?:\b|$)/.test(uf)) {
+    if (DOC_NAME_BLACKLIST_RE.test(uf)) {
       return "";
     }
     return /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}/i.test(s) ? s : "";
+  }
+
+  function cleanFullPersonNameValue(rawVal) {
+    const s = cleanPersonNameValue(rawVal);
+    if (!s) return "";
+    if (!/^[A-ZÁÉÍÓÚÂÊÔÃÕÇÀÈÌÒÙÄËÏÖÜŸ\s]+$/i.test(s)) return "";
+    const words = s.split(/\s+/).filter(Boolean);
+    if (words.length < 2) return "";
+    const longWords = words.filter(function (w) { return w.length >= 2; });
+    if (longWords.length < 2) return "";
+    return s;
   }
 
   function classifyDocumentStructure(rawTextOrLines, visualSig) {
@@ -1679,15 +1692,21 @@
     let nomeFound = "";
     for (let i = 0; i < lineObjs.length; i++) {
       const o = lineObjs[i];
-      if (!/\bNOME\b/.test(o.fold) || /\bNOME\s+D[OA]\s+(?:MAE|PAI)\b/.test(o.fold)) continue;
-      const inlineTail = stripAfterFoldLabel(o.text, /^.*?\bNOME(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?(?:\s*\/\s*NAME(?:\s+AND\s+SURNAME)?)?\s*[:\-]?\s*/);
-      let cand = cleanPersonNameValue(inlineTail);
+      if (!/\b(?:N[O0]ME|MOME)\b/.test(o.fold) || /\b(?:N[O0]ME|MOME)\s+D[OA]\s+(?:MAE|PAI)\b/.test(o.fold)) continue;
+      const inlineTail = stripAfterFoldLabel(o.text, /^.*?\b(?:N[O0]ME|MOME)(?:\s+COMPLETO|\s+SOCIAL|\s+E\s+SOBRENOME)?(?:\s*\/\s*NAME(?:\s+AND\s+SURNAME)?)?\s*[:\-]?\s*/);
+      let cand = cleanFullPersonNameValue(inlineTail);
       let curAnchor = o;
       if (!cand) {
-        const below = findBelowOrNextLines(o, 2);
+        const below = findBelowOrNextLines(o, 3);
         for (let b = 0; b < below.length; b++) {
-          cand = cleanPersonNameValue(below[b].text);
+          cand = cleanFullPersonNameValue(below[b].text);
           if (cand) { curAnchor = below[b]; break; }
+        }
+        if (!cand) {
+          for (let step = 1; step <= 3 && (i + step) < lineObjs.length; step++) {
+            cand = cleanFullPersonNameValue(lineObjs[i + step].text);
+            if (cand) { curAnchor = lineObjs[i + step]; break; }
+          }
         }
       }
       if (cand) {
@@ -1752,14 +1771,14 @@
       }
     }
 
-    // Em RG tradicional sem rotulo "NOME" legivel, busca nome em destaque na metade superior acima da filiacao
-    if (!nomeFound && (docClsInitial.isRg || docClsInitial.isCin || docClsInitial.isCnh)) {
+    // Fallback: quando o OCR nao ler o rotulo "NOME", busca linha valida na metade superior acima da filiacao
+    if (!nomeFound && (docClsInitial.isRg || docClsInitial.isCin || docClsInitial.isCnh || docClsInitial.isCivilIdentity)) {
       const filIdx = lineObjs.findIndex(function (x) { return /\bFILIACAO\b/.test(x.fold); });
-      const searchLimit = filIdx > 0 ? filIdx : Math.ceil(lineObjs.length * 0.65);
+      const searchLimit = filIdx > 0 ? filIdx : Math.ceil(lineObjs.length * 0.7);
       for (let i = 0; i < searchLimit; i++) {
         const o = lineObjs[i];
-        if (/\b(?:REGISTRO|GERAL|TERRITORIO|REPUBLICA|ESTAD|INSTITUTO|POLICIA|CARTEIRA|SECRETARIA|DETRAN|SENATRAN)\b/.test(o.fold)) continue;
-        const c = cleanPersonNameValue(o.text);
+        if (DOC_NAME_BLACKLIST_RE.test(o.fold)) continue;
+        const c = cleanFullPersonNameValue(o.text);
         if (c && c.split(/\s+/).length >= 2 && c.split(/\s+/).length <= 6 && c !== maeFound && c !== paiFound && parentCollected.indexOf(c) < 0) {
           nomeFound = c;
           break;
