@@ -475,6 +475,26 @@
             const flashBox = document.getElementById('rcpVisualFlashBox-' + type);
             const card = document.getElementById('rcpMetroCard-' + type);
             const beatCounter = document.getElementById('rcpBeatCounter-' + type);
+            const led = document.getElementById('rcpBeatLed-' + type);
+
+            if (led) {
+                const isEnd = (beatInCycle === targetRatio);
+                const ledColor = isEnd ? '#EF4444' : '#C5A869';
+                const ledGlow = isEnd ? '0 0 12px rgba(239,68,68,0.85)' : '0 0 12px rgba(197,168,105,0.85)';
+                requestAnimationFrame(() => {
+                    led.style.backgroundColor = ledColor;
+                    led.style.borderColor = '#FFFFFF';
+                    led.style.boxShadow = ledGlow;
+                    led.style.transform = 'scale(1.22)';
+                });
+                if (led._dimTimer) clearTimeout(led._dimTimer);
+                led._dimTimer = setTimeout(() => {
+                    led.style.backgroundColor = '#262629';
+                    led.style.borderColor = '#3A3A40';
+                    led.style.boxShadow = 'none';
+                    led.style.transform = 'scale(1)';
+                }, 130);
+            }
 
             if (beatCounter) {
                 beatCounter.textContent = beatInCycle + '/' + targetRatio;
@@ -594,6 +614,14 @@
                 getAzimuteAudioContext();
                 st.running = true;
                 updateRcpMetronomeControlsUi(type);
+            const led = document.getElementById('rcpBeatLed-' + type);
+            if (led) {
+                if (led._dimTimer) clearTimeout(led._dimTimer);
+                led.style.backgroundColor = '#262629';
+                led.style.borderColor = '#3A3A40';
+                led.style.boxShadow = 'none';
+                led.style.transform = 'scale(1)';
+            }
                 startRcpMetronomeLoops(type);
             }
         };
@@ -611,6 +639,14 @@
                 st.timerIntervalId = null;
             }
             updateRcpMetronomeControlsUi(type);
+            const led = document.getElementById('rcpBeatLed-' + type);
+            if (led) {
+                if (led._dimTimer) clearTimeout(led._dimTimer);
+                led.style.backgroundColor = '#262629';
+                led.style.borderColor = '#3A3A40';
+                led.style.boxShadow = 'none';
+                led.style.transform = 'scale(1)';
+            }
         }
 
         function updateRcpMetronomeControlsUi(type) {
@@ -683,6 +719,26 @@
             st.cycleNumber = 1;
 
             const beatCounter = document.getElementById('rcpBeatCounter-' + type);
+            const led = document.getElementById('rcpBeatLed-' + type);
+
+            if (led) {
+                const isEnd = (beatInCycle === targetRatio);
+                const ledColor = isEnd ? '#EF4444' : '#C5A869';
+                const ledGlow = isEnd ? '0 0 12px rgba(239,68,68,0.85)' : '0 0 12px rgba(197,168,105,0.85)';
+                requestAnimationFrame(() => {
+                    led.style.backgroundColor = ledColor;
+                    led.style.borderColor = '#FFFFFF';
+                    led.style.boxShadow = ledGlow;
+                    led.style.transform = 'scale(1.22)';
+                });
+                if (led._dimTimer) clearTimeout(led._dimTimer);
+                led._dimTimer = setTimeout(() => {
+                    led.style.backgroundColor = '#262629';
+                    led.style.borderColor = '#3A3A40';
+                    led.style.boxShadow = 'none';
+                    led.style.transform = 'scale(1)';
+                }, 130);
+            }
             const tDisp = document.getElementById('rcpTimerDisplay-' + type);
             const cycEl = document.getElementById('rcpCycleCount-' + type);
             const banner = document.getElementById('rcpCycleAlertBanner-' + type);
@@ -730,15 +786,40 @@ window.azStopAllAphMetronomes = function() {
         : [];
 
     let activeStepIdx = 0;
+    let isMarchBoxOpen = false;
     let tourniquetIntervalId = null;
     let tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: 'MSD' };
+    let tourniquetsList = [];
+    const TQ_MILESTONES_SEC = [1800, 3600, 5400, 7200]; // 30m, 60m, 90m, 120m
     try {
         const rawT = localStorage.getItem(TOURNIQUET_KEY);
         if (rawT) {
             const p = JSON.parse(rawT);
             if (p && typeof p === 'object') {
                 tourniquetState = Object.assign(tourniquetState, p);
+                if (Array.isArray(p.items)) {
+                    tourniquetsList = p.items.map(it => Object.assign({
+                        id: 'tq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        name: 'TQ #1',
+                        running: false,
+                        startedAtMs: 0,
+                        appliedAtMs: 0,
+                        elapsedBeforeSec: 0,
+                        lastAlertMilestoneSec: 0
+                    }, it));
+                }
             }
+        }
+        if (tourniquetsList.length === 0 && (tourniquetState.running || tourniquetState.elapsedBeforeSec > 0)) {
+            tourniquetsList.push({
+                id: 'tq_primary',
+                name: 'TQ Principal (' + (tourniquetState.region || 'MSD') + ')',
+                running: !!tourniquetState.running,
+                startedAtMs: tourniquetState.startedAtMs || 0,
+                appliedAtMs: tourniquetState.startedAtMs || 0,
+                elapsedBeforeSec: tourniquetState.elapsedBeforeSec || 0,
+                lastAlertMilestoneSec: 0
+            });
         }
     } catch (_) {}
 
@@ -782,17 +863,41 @@ window.azStopAllAphMetronomes = function() {
         } catch (_) {}
     }
 
+    function collapseMarchSteps() {
+        isMarchBoxOpen = false;
+        const box = document.getElementById('aphMarchActiveStepBox');
+        if (box) box.classList.add('hidden');
+        MARCH_STEPS.forEach((s) => {
+            const btn = document.getElementById('btnAphMarchStep-' + s.code);
+            if (!btn) return;
+            btn.className = 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer';
+        });
+    }
+
     function selectMarchStep(codeOrIdx, opts) {
         const o = opts || {};
+        if (o.init) {
+            collapseMarchSteps();
+            return MARCH_STEPS[0];
+        }
         let idx = typeof codeOrIdx === 'number'
             ? ((codeOrIdx % MARCH_STEPS.length) + MARCH_STEPS.length) % MARCH_STEPS.length
             : MARCH_STEPS.findIndex(s => s.code === String(codeOrIdx || '').toUpperCase().trim());
         if (idx < 0) idx = 0;
+
+        if (isMarchBoxOpen && idx === activeStepIdx && !o.forceOpen && !o.speak) {
+            collapseMarchSteps();
+            return MARCH_STEPS[idx];
+        }
+
         activeStepIdx = idx;
+        isMarchBoxOpen = true;
         const step = MARCH_STEPS[idx];
+        const box = document.getElementById('aphMarchActiveStepBox');
         const titleEl = document.getElementById('aphMarchStepTitle');
         const progEl = document.getElementById('aphMarchStepProgress');
         const bodyEl = document.getElementById('aphMarchStepBody');
+        if (box) box.classList.remove('hidden');
         if (titleEl) titleEl.textContent = step.title;
         if (progEl) progEl.textContent = `Etapa ${idx + 1}/${MARCH_STEPS.length}`;
         if (bodyEl) bodyEl.textContent = step.body;
@@ -831,7 +936,79 @@ window.azStopAllAphMetronomes = function() {
         return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
     }
 
+    function triggerAphHaptic(pattern) {
+        const arr = Array.isArray(pattern) ? pattern : [0, Number(pattern) || 70];
+        try {
+            if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative && typeof window.Capacitor.Plugins.AzimuteNative.vibrateHaptic === 'function') {
+                window.Capacitor.Plugins.AzimuteNative.vibrateHaptic({ pattern: arr }).catch(() => {});
+                return;
+            }
+        } catch (_) {}
+        try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                navigator.vibrate(arr);
+            }
+        } catch (_) {}
+    }
+
+    function getItemElapsedSec(item) {
+        if (!item) return 0;
+        let total = item.elapsedBeforeSec || 0;
+        if (item.running && item.startedAtMs > 0) {
+            total += Math.max(0, Math.floor((Date.now() - item.startedAtMs) / 1000));
+        }
+        return total;
+    }
+
+    function syncPrimaryFromList() {
+        if (tourniquetsList.length > 0) {
+            const p = tourniquetsList[0];
+            tourniquetState.running = !!p.running;
+            tourniquetState.startedAtMs = p.startedAtMs || 0;
+            tourniquetState.elapsedBeforeSec = p.elapsedBeforeSec || 0;
+        } else {
+            tourniquetState.running = false;
+            tourniquetState.startedAtMs = 0;
+            tourniquetState.elapsedBeforeSec = 0;
+        }
+    }
+
+    let _lastNativeNotifKey = '';
+    function syncNativeAphTourniquetNotification(force) {
+        try {
+            const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+            if (!plugin || typeof plugin.updateAphTourniquetNotification !== 'function') return;
+            const runningItems = tourniquetsList.filter(it => it.running && it.startedAtMs > 0);
+            if (runningItems.length === 0) {
+                if (_lastNativeNotifKey !== 'off' || force) {
+                    _lastNativeNotifKey = 'off';
+                    plugin.updateAphTourniquetNotification({ active: false }).catch(() => {});
+                }
+                return;
+            }
+            const earliestStartedAtMs = runningItems.reduce((min, it) => Math.min(min, it.startedAtMs - ((it.elapsedBeforeSec || 0) * 1000)), Infinity);
+            const namesText = runningItems.map(it => {
+                const hhmm = new Date(it.appliedAtMs || it.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                return `${it.name || 'Torniquete'} (${hhmm})`;
+            }).join(' • ');
+            const key = `${runningItems.length}|${earliestStartedAtMs}|${namesText}`;
+            if (key !== _lastNativeNotifKey || force) {
+                _lastNativeNotifKey = key;
+                const title = runningItems.length === 1
+                    ? `APH • ${runningItems[0].name || 'Torniquete Ativo'}`
+                    : `APH • ${runningItems.length} Torniquetes Ativos`;
+                plugin.updateAphTourniquetNotification({
+                    active: true,
+                    title: title,
+                    text: namesText,
+                    startedAtMs: Math.max(1, Math.floor(earliestStartedAtMs))
+                }).catch(() => {});
+            }
+        } catch (_) {}
+    }
+
     function getTourniquetElapsedSec() {
+        if (tourniquetsList.length > 0) return getItemElapsedSec(tourniquetsList[0]);
         let total = tourniquetState.elapsedBeforeSec || 0;
         if (tourniquetState.running && tourniquetState.startedAtMs > 0) {
             total += Math.max(0, Math.floor((Date.now() - tourniquetState.startedAtMs) / 1000));
@@ -840,44 +1017,178 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function persistTourniquet() {
-        try { localStorage.setItem(TOURNIQUET_KEY, JSON.stringify(tourniquetState)); } catch (_) {}
+        syncPrimaryFromList();
+        try {
+            const payload = Object.assign({}, tourniquetState, { items: tourniquetsList });
+            localStorage.setItem(TOURNIQUET_KEY, JSON.stringify(payload));
+        } catch (_) {}
+    }
+
+    function checkTourniquetMilestones() {
+        let changed = false;
+        tourniquetsList.forEach(it => {
+            if (!it.running) return;
+            const sec = getItemElapsedSec(it);
+            TQ_MILESTONES_SEC.forEach(msSec => {
+                if (sec >= msSec && (it.lastAlertMilestoneSec || 0) < msSec) {
+                    it.lastAlertMilestoneSec = msSec;
+                    changed = true;
+                    triggerAphHaptic([0, 180, 90, 180, 90, 220]);
+                    if (typeof showToast === 'function') {
+                        const mins = Math.round(msSec / 60);
+                        showToast(`Alerta Torniquete (${it.name}): ${mins} min decorridos!`);
+                    }
+                }
+            });
+        });
+        if (changed) persistTourniquet();
     }
 
     function renderTourniquetUi() {
+        checkTourniquetMilestones();
         const txtEl = document.getElementById('aphTourniquetTimerText');
         const appliedEl = document.getElementById('aphTourniquetAppliedAtText');
         const btnEl = document.getElementById('btnAphTourniquetToggle');
         const alertEl = document.getElementById('aphTourniquetAlertLine');
         const regEl = document.getElementById('aphTourniquetRegionSelect');
+        const listEl = document.getElementById('aphTourniquetsList');
         if (regEl && tourniquetState.region) regEl.value = tourniquetState.region;
 
+        const primary = tourniquetsList[0] || tourniquetState;
         const sec = getTourniquetElapsedSec();
         if (txtEl) txtEl.textContent = formatMmSs(sec);
         if (appliedEl) {
-            if (tourniquetState.running && tourniquetState.startedAtMs > 0) {
-                const hhmm = new Date(tourniquetState.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-                appliedEl.textContent = `Ativo (${tourniquetState.region || 'MSD'}) • Aplicado ${hhmm}`;
+            if (primary.running && primary.startedAtMs > 0) {
+                const hhmm = new Date(primary.appliedAtMs || primary.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                appliedEl.textContent = `Ativo • ${hhmm}`;
             } else if (sec > 0) {
-                appliedEl.textContent = `Pausado (${tourniquetState.region || 'MSD'})`;
+                appliedEl.textContent = 'Pausado';
             } else {
-                appliedEl.textContent = 'Parado • Horário --:--';
+                appliedEl.textContent = 'Parado • --:--';
             }
         }
         if (btnEl) {
-            btnEl.textContent = tourniquetState.running ? 'Pausar' : 'Iniciar';
-            btnEl.className = tourniquetState.running
+            btnEl.textContent = primary.running ? 'Pausar' : 'Iniciar';
+            btnEl.className = primary.running
                 ? 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7F1D1D] border border-red-500 text-white text-xs font-bold cursor-pointer'
                 : 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer';
         }
-        if (alertEl) alertEl.classList.toggle('hidden', sec < 5400);
+        const anyOver90 = tourniquetsList.some(it => getItemElapsedSec(it) >= 5400) || sec >= 5400;
+        if (alertEl) alertEl.classList.toggle('hidden', !anyOver90);
+
+        if (listEl) {
+            if (tourniquetsList.length === 0) {
+                listEl.innerHTML = '';
+            } else {
+                listEl.innerHTML = tourniquetsList.map((it, idx) => {
+                    const itSec = getItemElapsedSec(it);
+                    const hhmm = (it.appliedAtMs || it.startedAtMs)
+                        ? new Date(it.appliedAtMs || it.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                        : '--:--';
+                    const over90 = itSec >= 5400;
+                    return `
+                    <div class="bg-[#0D0D0D] border ${over90 ? 'border-red-500/70' : (it.running ? 'border-[#C5A869]/50' : 'border-[#262629]')} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold text-[#C5A869] truncate">${escHtml(it.name || ('TQ #' + (idx + 1)))}</span>
+                                <span class="text-[10px] text-gray-400 shrink-0">${hhmm}</span>
+                            </div>
+                            <span class="text-sm font-mono font-extrabold ${over90 ? 'text-red-400' : 'text-white'}">${formatMmSs(itSec)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg ${it.running ? 'bg-[#7F1D1D] text-white' : 'bg-[#1C1C1F] text-gray-200'} border border-[#262629] text-[11px] font-semibold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] w-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-xs font-bold cursor-pointer" title="Encerrar / Remover">✕</button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
     }
 
     function ensureTourniquetTick() {
         if (tourniquetIntervalId) { clearInterval(tourniquetIntervalId); tourniquetIntervalId = null; }
-        if (tourniquetState.running) {
+        const anyRunning = tourniquetsList.some(it => it.running) || tourniquetState.running;
+        if (anyRunning) {
             tourniquetIntervalId = setInterval(renderTourniquetUi, 1000);
         }
         renderTourniquetUi();
+        syncNativeAphTourniquetNotification(false);
+    }
+
+    function addTourniquetItem(customName, autoStart) {
+        const cleanName = String(customName || '').trim() || ('TQ #' + (tourniquetsList.length + 1));
+        const now = Date.now();
+        const item = {
+            id: 'tq_' + now + '_' + Math.random().toString(36).slice(2, 6),
+            name: cleanName,
+            running: !!autoStart,
+            startedAtMs: autoStart ? now : 0,
+            appliedAtMs: autoStart ? now : 0,
+            elapsedBeforeSec: 0,
+            lastAlertMilestoneSec: 0
+        };
+        tourniquetsList.push(item);
+        persistTourniquet();
+        ensureTourniquetTick();
+        if (autoStart) {
+            triggerAphHaptic([0, 80]);
+            syncNativeAphTourniquetNotification(true);
+        }
+        return item;
+    }
+
+    function toggleAddTourniquetForm(forceOpen) {
+        const form = document.getElementById('aphAddTourniquetForm');
+        const inp = document.getElementById('aphNewTourniquetNameInput');
+        if (!form) return;
+        const willOpen = forceOpen !== undefined ? !!forceOpen : form.classList.contains('hidden');
+        form.classList.toggle('hidden', !willOpen);
+        if (willOpen && inp) {
+            inp.value = '';
+            inp.focus();
+        }
+    }
+
+    function fillNewTourniquetSuggestion(label) {
+        const inp = document.getElementById('aphNewTourniquetNameInput');
+        if (inp) {
+            inp.value = String(label || '');
+            inp.focus();
+        }
+    }
+
+    function confirmAddTourniquet() {
+        const inp = document.getElementById('aphNewTourniquetNameInput');
+        const name = inp ? inp.value.trim() : '';
+        addTourniquetItem(name || ('TQ #' + (tourniquetsList.length + 1)), true);
+        toggleAddTourniquetForm(false);
+    }
+
+    function toggleTourniquetById(id) {
+        const it = tourniquetsList.find(x => x.id === id);
+        if (!it) return;
+        if (it.running) {
+            it.elapsedBeforeSec = getItemElapsedSec(it);
+            it.running = false;
+            it.startedAtMs = 0;
+        } else {
+            const now = Date.now();
+            it.running = true;
+            it.startedAtMs = now;
+            if (!it.appliedAtMs) it.appliedAtMs = now;
+        }
+        triggerAphHaptic([0, 75]);
+        persistTourniquet();
+        ensureTourniquetTick();
+        syncNativeAphTourniquetNotification(true);
+    }
+
+    function removeTourniquetById(id) {
+        tourniquetsList = tourniquetsList.filter(x => x.id !== id);
+        triggerAphHaptic([0, 50]);
+        persistTourniquet();
+        ensureTourniquetTick();
+        syncNativeAphTourniquetNotification(true);
     }
 
     function startTourniquetTimer(opts) {
@@ -885,45 +1196,57 @@ window.azStopAllAphMetronomes = function() {
         const regEl = document.getElementById('aphTourniquetRegionSelect');
         if (opts && opts.region) tourniquetState.region = String(opts.region);
         else if (regEl && regEl.value) tourniquetState.region = regEl.value;
-        if (!tourniquetState.running) {
-            tourniquetState.running = true;
-            tourniquetState.startedAtMs = Date.now();
+        if (tourniquetsList.length === 0) {
+            addTourniquetItem((opts && opts.name) || ('TQ Principal (' + (tourniquetState.region || 'MSD') + ')'), true);
+        } else if (!tourniquetsList[0].running) {
+            const now = Date.now();
+            tourniquetsList[0].running = true;
+            tourniquetsList[0].startedAtMs = now;
+            if (!tourniquetsList[0].appliedAtMs) tourniquetsList[0].appliedAtMs = now;
+            triggerAphHaptic([0, 80]);
             persistTourniquet();
             ensureTourniquetTick();
+            syncNativeAphTourniquetNotification(true);
         }
-        selectMarchStep('M', { speak: false });
         return getTourniquetState();
     }
 
     function stopTourniquetTimer() {
-        if (tourniquetState.running) {
-            tourniquetState.elapsedBeforeSec = getTourniquetElapsedSec();
-            tourniquetState.running = false;
-            tourniquetState.startedAtMs = 0;
+        if (tourniquetsList.length > 0 && tourniquetsList[0].running) {
+            tourniquetsList[0].elapsedBeforeSec = getItemElapsedSec(tourniquetsList[0]);
+            tourniquetsList[0].running = false;
+            tourniquetsList[0].startedAtMs = 0;
+            triggerAphHaptic([0, 70]);
             persistTourniquet();
         }
         ensureTourniquetTick();
+        syncNativeAphTourniquetNotification(true);
         return getTourniquetState();
     }
 
     function toggleTourniquetTimer() {
-        return tourniquetState.running ? stopTourniquetTimer() : startTourniquetTimer();
+        const isRunning = tourniquetsList.length > 0 ? tourniquetsList[0].running : tourniquetState.running;
+        return isRunning ? stopTourniquetTimer() : startTourniquetTimer();
     }
 
     function resetTourniquetTimer() {
+        tourniquetsList = [];
         tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: tourniquetState.region || 'MSD' };
+        triggerAphHaptic([0, 50]);
         persistTourniquet();
         ensureTourniquetTick();
+        syncNativeAphTourniquetNotification(true);
         return getTourniquetState();
     }
 
     function getTourniquetState() {
         return {
-            running: tourniquetState.running,
+            running: tourniquetsList.length > 0 ? tourniquetsList[0].running : tourniquetState.running,
             elapsedSec: getTourniquetElapsedSec(),
             formatted: formatMmSs(getTourniquetElapsedSec()),
-            startedAtMs: tourniquetState.startedAtMs,
-            region: tourniquetState.region
+            startedAtMs: tourniquetsList.length > 0 ? tourniquetsList[0].startedAtMs : tourniquetState.startedAtMs,
+            region: tourniquetState.region,
+            items: tourniquetsList.slice()
         };
     }
 
@@ -1237,7 +1560,7 @@ window.azStopAllAphMetronomes = function() {
                 fInp.value = '';
             });
         }
-        selectMarchStep(activeStepIdx, { speak: false });
+        selectMarchStep(activeStepIdx, { speak: false, init: true });
         ensureTourniquetTick();
         loadCaseRecords();
     }
@@ -1247,6 +1570,7 @@ window.azStopAllAphMetronomes = function() {
     window.AzAphAssist = {
         MARCH_STEPS: MARCH_STEPS,
         selectMarchStep: selectMarchStep,
+        collapseMarchSteps: collapseMarchSteps,
         nextMarchStep: nextMarchStep,
         speakActiveStep: speakActiveStep,
         getActiveMarchStep: function () { return MARCH_STEPS[activeStepIdx] || MARCH_STEPS[0]; },
@@ -1255,6 +1579,11 @@ window.azStopAllAphMetronomes = function() {
         toggleTourniquetTimer: toggleTourniquetTimer,
         resetTourniquetTimer: resetTourniquetTimer,
         getTourniquetState: getTourniquetState,
+        toggleAddTourniquetForm: toggleAddTourniquetForm,
+        fillNewTourniquetSuggestion: fillNewTourniquetSuggestion,
+        confirmAddTourniquet: confirmAddTourniquet,
+        toggleTourniquetById: toggleTourniquetById,
+        removeTourniquetById: removeTourniquetById,
         openCamera: openCamera,
         closeCamera: closeCamera,
         switchCameraFacing: switchCameraFacing,

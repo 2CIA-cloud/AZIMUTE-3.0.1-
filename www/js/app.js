@@ -3891,6 +3891,7 @@
                     if (typeof window.toggleSaudeSmartHospitalBox === 'function') window.toggleSaudeSmartHospitalBox(false);
                     if (typeof window.toggleOfflineAphGuideBox === 'function') window.toggleOfflineAphGuideBox(false);
                     if (typeof window.toggleAphMarchProtocolBox === 'function') window.toggleAphMarchProtocolBox(false);
+                    if (window.AzAphAssist && typeof window.AzAphAssist.collapseMarchSteps === 'function') window.AzAphAssist.collapseMarchSteps();
                     if (typeof window.toggleRcpMetronomeModuleBox === 'function') window.toggleRcpMetronomeModuleBox(false);
                     if (typeof window.toggleSaudeAssistantIaBox === 'function') window.toggleSaudeAssistantIaBox(false);
                     if (typeof window.toggleSaudeHospitalNetworkListBox === 'function') window.toggleSaudeHospitalNetworkListBox(false);

@@ -1952,6 +1952,97 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void openDiagnosticFix(PluginCall call) {
+        String kind = call.getString("kind", "");
+        boolean ok = false;
+        Activity act = getActivity();
+        if (act == null) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            if ("fine_location".equals(kind)) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(act, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                    androidx.core.app.ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 9101);
+                    ok = true;
+                } else {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    ok = true;
+                }
+            } else if ("camera".equals(kind)) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(act, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    androidx.core.app.ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.CAMERA}, 9102);
+                    ok = true;
+                } else {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    ok = true;
+                }
+            } else if ("microphone".equals(kind)) {
+                if (androidx.core.content.ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    androidx.core.app.ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.RECORD_AUDIO}, 9103);
+                    ok = true;
+                } else {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    ok = true;
+                }
+            } else if ("notifications".equals(kind)) {
+                if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(act, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    androidx.core.app.ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9104);
+                    ok = true;
+                } else {
+                    Intent i = new Intent();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        i.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i.putExtra(Settings.EXTRA_APP_PACKAGE, act.getPackageName());
+                    } else {
+                        i.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        i.setData(Uri.parse("package:" + act.getPackageName()));
+                    }
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    ok = true;
+                }
+            } else if ("bg_location".equals(kind)) {
+                if (act instanceof MainActivity) {
+                    ok = ((MainActivity) act).requestBackgroundLocationSettings();
+                }
+            } else if ("battery".equals(kind)) {
+                if (act instanceof MainActivity) {
+                    ok = ((MainActivity) act).requestBatteryExemption();
+                }
+            } else if ("gps_system".equals(kind)) {
+                Intent i = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(i);
+                ok = true;
+            } else if ("exact_alarm".equals(kind)) {
+                Intent i;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + act.getPackageName()));
+                } else {
+                    i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()));
+                }
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(i);
+                ok = true;
+            }
+        } catch (Exception ignored) {
+            ok = false;
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void notifyWebSocketReady(PluginCall call) {
         boolean ready = Boolean.TRUE.equals(call.getBoolean("ready", false));
         if (getActivity() instanceof MainActivity) {
@@ -2729,6 +2820,132 @@ public class AzimuteNativePlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("ok", true);
         call.resolve(ret);
+    }
+
+    private static final String APH_TIMER_CHANNEL_ID = "azimute_aph_timer_v1";
+    private static final int APH_TIMER_NOTIF_ID = 30102;
+
+    @PluginMethod
+    public void updateAphTourniquetNotification(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                call.reject("NotificationManager unavailable");
+                return;
+            }
+            boolean active = call.getBoolean("active", false);
+            if (!active) {
+                nm.cancel(APH_TIMER_NOTIF_ID);
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("active", false);
+                call.resolve(ret);
+                return;
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = nm.getNotificationChannel(APH_TIMER_CHANNEL_ID);
+                if (ch == null) {
+                    ch = new NotificationChannel(
+                        APH_TIMER_CHANNEL_ID,
+                        "Cronômetro APH / Torniquete",
+                        NotificationManager.IMPORTANCE_LOW
+                    );
+                    ch.setDescription("Exibe o tempo decorrido dos torniquetes ativos na tela bloqueada.");
+                    ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                    ch.setSound(null, null);
+                    ch.enableVibration(false);
+                    nm.createNotificationChannel(ch);
+                }
+            }
+
+            String title = call.getString("title", "APH • Torniquete Ativo");
+            String text = call.getString("text", "Cronômetro em andamento");
+            Long startedAtObj = call.getLong("startedAtMs");
+            long startedAtMs = (startedAtObj != null && startedAtObj > 0L) ? startedAtObj : System.currentTimeMillis();
+
+            Intent launchIntent = new Intent(ctx, MainActivity.class);
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getActivity(ctx, APH_TIMER_NOTIF_ID, launchIntent, piFlags);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, APH_TIMER_CHANNEL_ID)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setUsesChronometer(true)
+                .setWhen(startedAtMs)
+                .setShowWhen(true)
+                .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setColor(0xFFC5A869)
+                .setContentIntent(pi);
+
+            nm.notify(APH_TIMER_NOTIF_ID, builder.build());
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("active", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("updateAphTourniquetNotification failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void vibrateHaptic(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            Vibrator vibrator = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) vibrator = vm.getDefaultVibrator();
+            } else {
+                vibrator = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) {
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                call.resolve(ret);
+                return;
+            }
+
+            JSArray arr = call.getArray("pattern");
+            long[] pattern = null;
+            if (arr != null && arr.length() > 0) {
+                pattern = new long[arr.length()];
+                for (int i = 0; i < arr.length(); i++) {
+                    pattern[i] = Math.max(0L, arr.optLong(i, 60L));
+                }
+            }
+            int durationMs = Math.max(15, call.getInt("durationMs", 70));
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (pattern != null && pattern.length > 1) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+                } else {
+                    long d = (pattern != null && pattern.length == 1) ? Math.max(15L, pattern[0]) : durationMs;
+                    vibrator.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+                }
+            } else {
+                if (pattern != null && pattern.length > 1) {
+                    vibrator.vibrate(pattern, -1);
+                } else {
+                    vibrator.vibrate(durationMs);
+                }
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("vibrateHaptic failed: " + err.getMessage());
+        }
     }
 
     private void dismissInAppWebDialogLocked() {

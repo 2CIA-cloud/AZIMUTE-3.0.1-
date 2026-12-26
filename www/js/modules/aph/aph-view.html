@@ -33,14 +33,14 @@
                 <span class="text-[11px] font-bold uppercase tracking-wider text-[#C5A869] block">SOCORRO IMEDIATO • PROTOCOLO M.A.R.C.H.</span>
 
                 <div class="grid grid-cols-5 gap-1.5" role="tablist" aria-label="Etapas M.A.R.C.H.">
-                    <button type="button" id="btnAphMarchStep-M" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('M', { speak: false })" class="min-h-[42px] rounded-xl bg-[#2A1414] border border-red-500/70 text-white text-sm font-extrabold cursor-pointer">M</button>
+                    <button type="button" id="btnAphMarchStep-M" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('M', { speak: false })" class="min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer">M</button>
                     <button type="button" id="btnAphMarchStep-A" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('A', { speak: false })" class="min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer">A</button>
                     <button type="button" id="btnAphMarchStep-R" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('R', { speak: false })" class="min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer">R</button>
                     <button type="button" id="btnAphMarchStep-C" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('C', { speak: false })" class="min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer">C</button>
                     <button type="button" id="btnAphMarchStep-H" onclick="window.AzAphAssist && window.AzAphAssist.selectMarchStep('H', { speak: false })" class="min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer">H</button>
                 </div>
 
-                <div id="aphMarchActiveStepBox" class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 space-y-2.5">
+                <div id="aphMarchActiveStepBox" class="hidden bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <span id="aphMarchStepTitle" class="text-sm font-bold text-[#F5F5F5]">M • Hemorragia Maciça (&lt; 60s)</span>
                         <span id="aphMarchStepProgress" class="text-[11px] font-semibold text-gray-400">Etapa 1/5</span>
@@ -75,16 +75,33 @@
                             <i data-lucide="timer" class="w-3.5 h-3.5 text-[#C5A869]"></i>
                             <span>Cronômetro de Torniquete</span>
                         </span>
-                        <span id="aphTourniquetAppliedAtText" class="text-[11px] font-medium text-gray-400">Parado • --:--</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="aphTourniquetAppliedAtText" class="text-[11px] font-medium text-gray-400">Parado • --:--</span>
+                            <button type="button" id="btnAphAddTourniquet" onclick="window.AzAphAssist && window.AzAphAssist.toggleAddTourniquetForm()" class="w-7 h-7 rounded-lg bg-[#1C1C1F] border border-[#C5A869]/50 text-[#C5A869] hover:bg-[#262629] text-sm font-bold flex items-center justify-center cursor-pointer" title="Adicionar outro torniquete">+</button>
+                        </div>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <strong id="aphTourniquetTimerText" class="text-2xl font-mono font-extrabold text-white tracking-tight">00:00</strong>
                         <div class="flex items-center gap-1.5">
                             <input type="hidden" id="aphTourniquetRegionSelect" value="MSD" />
                             <button type="button" id="btnAphTourniquetToggle" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetTimer()" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer">Iniciar</button>
-                            <button type="button" id="btnAphTourniquetReset" onclick="window.AzAphAssist && window.AzAphAssist.resetTourniquetTimer()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-medium cursor-pointer">Marcar Hora</button>
+                            <button type="button" id="btnAphTourniquetReset" onclick="window.AzAphAssist && window.AzAphAssist.resetTourniquetTimer()" class="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-medium cursor-pointer">Zerar</button>
                         </div>
                     </div>
+                    <div id="aphAddTourniquetForm" class="hidden bg-[#0D0D0D] border border-[#262629] rounded-xl p-2.5 space-y-2">
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="aphNewTourniquetNameInput" autocomplete="off" placeholder="Nome do torniquete (ex.: TQ Duplo PER)" class="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#C5A869]" />
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.confirmAddTourniquet()" class="min-h-[34px] px-3 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer shrink-0">Adicionar</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1">
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.fillNewTourniquetSuggestion('TQ Duplo PER')" class="px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-[10px] text-gray-300 hover:text-[#C5A869] cursor-pointer">TQ Duplo PER</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.fillNewTourniquetSuggestion('TQ Braço Esquerdo')" class="px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-[10px] text-gray-300 hover:text-[#C5A869] cursor-pointer">TQ Braço Esquerdo</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.fillNewTourniquetSuggestion('TQ Braço Direito')" class="px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-[10px] text-gray-300 hover:text-[#C5A869] cursor-pointer">TQ Braço Direito</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.fillNewTourniquetSuggestion('TQ Perna Esquerda')" class="px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-[10px] text-gray-300 hover:text-[#C5A869] cursor-pointer">TQ Perna Esquerda</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.fillNewTourniquetSuggestion('TQ Perna Direita')" class="px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-[10px] text-gray-300 hover:text-[#C5A869] cursor-pointer">TQ Perna Direita</button>
+                        </div>
+                    </div>
+                    <div id="aphTourniquetsList" class="space-y-1.5"></div>
                     <div id="aphTourniquetAlertLine" class="hidden text-xs font-semibold text-red-300 bg-[#1A1010] border border-red-500/60 rounded-lg px-2.5 py-1.5">Atenção: Mais de 90 min — reavaliar prioridade.</div>
                 </div>
 
@@ -95,7 +112,10 @@
                             <i data-lucide="heart-pulse" class="w-3.5 h-3.5 text-red-400"></i>
                             <span>Metrônomo RCP • 110 BPM</span>
                         </span>
-                        <span id="rcpStateLabel-adult" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="rcpBeatLed-adult" class="w-3.5 h-3.5 rounded-full bg-[#262629] border border-[#3A3A40] transition-all duration-75 shrink-0" aria-hidden="true"></span>
+                            <span id="rcpStateLabel-adult" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
+                        </div>
                     </div>
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5">
