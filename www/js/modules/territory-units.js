@@ -2184,6 +2184,39 @@
         window.filter41BpmContent = filter41BpmContent;
         window.filter49BpmContent = filter49BpmContent;
 
+        function azIsAutoCloseBoxesEnabled() {
+            try {
+                if (typeof getAzimuteUiSettings === 'function') {
+                    const s = getAzimuteUiSettings();
+                    if (s && typeof s.autoCloseBoxes === 'boolean') return s.autoCloseBoxes;
+                }
+                const raw = localStorage.getItem('azimute_ui_settings_v3');
+                if (!raw) return true;
+                const parsed = JSON.parse(raw);
+                return parsed.autoCloseBoxes !== false;
+            } catch (_) {
+                return true;
+            }
+        }
+
+        window.toggleUnitsRegionAccordion = function(regionKey) {
+            const key = String(regionKey || '');
+            const body = document.getElementById('regBody-' + key);
+            const ico = document.getElementById('regIco-' + key);
+            if (!body) return;
+            const willOpen = body.classList.contains('hidden');
+            if (willOpen && azIsAutoCloseBoxesEnabled()) {
+                document.querySelectorAll('#view-regioes [data-region-box]').forEach(box => {
+                    const b = box.querySelector('[data-region-body]');
+                    const i = box.querySelector('[data-region-ico]');
+                    if (b && b !== body) b.classList.add('hidden');
+                    if (i && i !== ico) i.style.transform = 'rotate(0deg)';
+                });
+            }
+            body.classList.toggle('hidden', !willOpen);
+            if (ico) ico.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        };
+
         function toggleBattalionCiaAccordion(unitNum, ciaKey) {
             const num = String(unitNum || '18');
             const body = document.getElementById('ciaBody-' + ciaKey);
@@ -2194,8 +2227,8 @@
             try {
                 const s = typeof getAzimuteUiSettings === 'function' ? getAzimuteUiSettings() : null;
                 const scopeSel = `#sub${num}-cias`;
-                if (willOpen && (!s || s.autoCloseBoxes !== false)) {
-                    document.querySelectorAll(`${scopeSel} .az-cia-acc-body`).forEach(el => {
+                if (willOpen && azIsAutoCloseBoxesEnabled()) {
+                    document.querySelectorAll(`${scopeSel} .az-cia-acc-body, ${scopeSel} [id^="ciaBody-"]`).forEach(el => {
                         if (el !== body) el.classList.add('hidden');
                     });
                     document.querySelectorAll(`${scopeSel} [id^="ciaHdr-"]`).forEach(el => {
@@ -2226,7 +2259,7 @@
             const willOpen = body.classList.contains('hidden');
             try {
                 const s = typeof getAzimuteUiSettings === 'function' ? getAzimuteUiSettings() : null;
-                if (willOpen && (!s || s.autoCloseBoxes !== false)) {
+                if (willOpen && azIsAutoCloseBoxesEnabled()) {
                     document.querySelectorAll('#drawerDynamicBody .az-drawer-cia-acc-body').forEach(el => {
                         if (el !== body) el.classList.add('hidden');
                     });
@@ -3601,7 +3634,7 @@
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
 window.switch16Tab=function(t){document.querySelectorAll('.sub16-content').forEach(e=>e.classList.add('hidden'));document.querySelectorAll('.nav-16-tab').forEach(b=>b.className='nav-16-tab px-3.5 py-2 rounded-lg bg-pmmg-dark text-gray-300 border border-pmmg-border');const s=document.getElementById('sub16-'+t),a=document.getElementById('tab-16-'+t);if(s)s.classList.remove('hidden');if(a)a.className='nav-16-tab px-3.5 py-2 rounded-lg bg-pmmg-card text-pmmg-khaki border border-pmmg-gold font-extrabold';if(t==='apoio'&&typeof window.azInjectPrimeIntoBattalionView==='function'){window.azInjectPrimeIntoBattalionView('16');}};
-window.toggle16CiaAccordion=function(id){const b=document.getElementById('ciaBody-16-'+id);if(b)b.classList.toggle('hidden');};
+window.toggle16CiaAccordion=function(id){toggleBattalionCiaAccordion('16','16-'+id);};
 window.filter16BpmContent=function(q){const s=String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');document.querySelectorAll('#view-16bpm [data-cia-card]').forEach(c=>{const ok=!s||c.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(s);c.classList.toggle('hidden',!ok);if(ok&&s){const b=c.querySelector('.az-cia-acc-body');if(b)b.classList.remove('hidden');}});};
 window.save16NotepadContent=function(){const t=document.getElementById('notepad16');if(t)localStorage.setItem('pmmg_16bpm_notepad',t.value);};
 
