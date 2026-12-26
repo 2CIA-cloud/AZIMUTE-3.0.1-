@@ -100,7 +100,7 @@
             : [
             // 22º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "22º BPM", cia: "124ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro do Papagaio", "Santa Lúcia", "Santo Antônio", "Belvedere", "Santa Rita de Cássia", "Vila Barragem Santa Lúcia", "Vila Estrela", "Cidade Jardim", "São Bento", "São Pedro"] },
-            { bpm: "22º BPM", cia: "125ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro das Pedras", "Prado", "Nova Suíssa", "Nova Suissa", "Gutierrez", "Calafate", "Vila Santa Sofia", "Vila São Jorge", "Vila Leonina", "Jardim América", "Nova Granada", "Barroca", "Grajaú"] },
+            { bpm: "22º BPM", cia: "125ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro das Pedras", "Prado", "Nova Suíça", "Nova Suica", "Nova Suíssa", "Nova Suissa", "Gutierrez", "Calafate", "Vila Santa Sofia", "Vila São Jorge", "Vila Leonina", "Jardim América", "Nova Granada", "Barroca", "Grajaú"] },
             { bpm: "22º BPM", cia: "127ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Aglomerado da Serra", "Serra", "Sion", "Cruzeiro", "Vila Nossa Senhora de Fátima", "Vila Marçola", "Vila Marcola", "Vila Santana do Cafezal", "Mangabeiras", "São Lucas", "Carmo", "Anchieta"] },
             { bpm: "22º BPM", cia: "128ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Alto Vera Cruz", "Paraíso", "Saudade", "Esplanada", "Conjunto Taquaril", "Taquaril", "Santa Efigênia", "Pompéia"] },
             // 5º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
@@ -144,7 +144,7 @@
                 .toLowerCase()
                 .normalize('NFD')
                 .replace(/[\u0300-\u036f]/g, '')
-                .replace(/[^a-z0-9\s-]/g, ' ')
+                .replace(/[^a-z0-9\s]/g, ' ')
                 .replace(/\s+/g, ' ')
                 .trim();
         }
@@ -183,8 +183,9 @@
                     ? AZIMUTE_DB.all
                     : [...(AZIMUTE_DB.rpm1 || []), ...(AZIMUTE_DB.rpm2 || [])];
 
-                // Duas passadas: 1ª exigindo compatibilidade de cidade, 2ª apenas se cidade genérica
-                for (let pass = 0; pass < 2; pass++) {
+                const normQueryCity = azNormTerritoryName(rawCity);
+                const allowCrossCityPass = !normQueryCity || normQueryCity === 'rmbh' || normQueryCity === 'offline' || normQueryCity === 'regiao metropolitana';
+                for (let pass = 0; pass < (allowCrossCityPass ? 2 : 1); pass++) {
                     for (const u of allUnits) {
                         if (pass === 0 && !azCityMatches(u.cidade, rawCity)) continue;
                         for (const c of (u.companhias || [])) {
@@ -210,8 +211,10 @@
                 }
             }
 
-            // 2. Consulta na tabela verificada de bairros (sem chute por distância)
-            for (let pass = 0; pass < 2; pass++) {
+            // 2. Consulta na tabela verificada de bairros (exige cidade quando informada para evitar colisão de homônimos)
+            const normCityFallback = azNormTerritoryName(rawCity);
+            const allowCrossCityFallback = !normCityFallback || normCityFallback === 'rmbh' || normCityFallback === 'offline' || normCityFallback === 'regiao metropolitana';
+            for (let pass = 0; pass < (allowCrossCityFallback ? 2 : 1); pass++) {
                 for (const entry of AZIMUTE_VERIFIED_BAIRROS_INDEX) {
                     if (pass === 0 && !azCityMatches(entry.cidade, rawCity)) continue;
                     const hit = entry.bairros.some(b => {
