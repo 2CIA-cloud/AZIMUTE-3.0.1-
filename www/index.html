@@ -1310,10 +1310,10 @@
                         </div>
                     </div>
 
-                    <!-- c) Ponto de Abastecimento mais próximo -->
+                    <!-- c) Ponto de Abastecimento (Orgânico) mais próximo -->
                     <div id="homeSupportFuelCard" role="button" tabindex="0" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento Mais Próximo</span>
+                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento (Orgânico)</span>
                             <span id="homeClosestFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
@@ -1321,7 +1321,28 @@
                                 <strong id="homeClosestFuelName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">Abastecimento 18º BPM (Sede)</strong>
                                 <span id="homeClosestFuelAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. João César de Oliveira, 5400 - Contagem</span>
                             </div>
-                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento mais próximo" onclick="event.stopPropagation()">
+                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento (Orgânico) mais próximo" onclick="event.stopPropagation()">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- d) Posto PRIME (Rede Credenciada SEPLAG-MG) mais próximo -->
+                    <div id="homeSupportPrimeFuelCard" role="button" tabindex="0" class="az-flat-card bg-[#0D0D0D] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento (PRIME)</span>
+                            <span id="homeClosestPrimeFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">PRIME MG</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1 space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <strong id="homeClosestPrimeFuelName" class="text-sm font-bold text-[#F5F5F5] break-words leading-snug">Posto Rede Credenciada PRIME</strong>
+                                    <span id="homeClosestPrimeFuelBandeira" class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/30">--</span>
+                                </div>
+                                <span id="homeClosestPrimeFuelAddr" class="text-xs text-gray-400 block break-words leading-snug">Aguardando localização ou cidade...</span>
+                                <span id="homeClosestPrimeFuelInfo" class="text-[11px] text-gray-500 block break-words leading-snug">Tel: -- • Horário: --</span>
+                            </div>
+                            <a id="homeClosestPrimeFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=Belo+Horizonte+MG&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Posto PRIME mais próximo" onclick="event.stopPropagation()">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
@@ -4220,6 +4241,7 @@
     <script defer src="./js/core/nexos-sdk.js"></script>
     <script defer src="./js/ui/mission-modes.js"></script>
     <script defer src="./data/territory-lookup.js"></script>
+    <script defer src="./data/prime-postos.js"></script>
     <script defer src="./js/modules/territory-units.js"></script>
     <script defer src="./js/modules/orientation-orbe.js"></script>
     <script defer src="./js/map/pmtiles-adapter.js"></script>

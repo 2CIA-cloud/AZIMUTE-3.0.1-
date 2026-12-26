@@ -383,6 +383,15 @@
             bindCard('homeSupportHospitalCard', () => {
                 if (typeof showView === 'function') showView('saude');
             });
+            bindCard('homeSupportPrimeFuelCard', () => {
+                const unitText = (document.getElementById('homeBpmDisplay')?.textContent || '').trim();
+                const bpmMatch = unitText.match(/\d+º\s*BPM/i);
+                if (bpmMatch && typeof window.openBattalionPlaceholder === 'function') {
+                    window.openBattalionPlaceholder(bpmMatch[0], 'RMBH', '');
+                } else if (typeof showView === 'function') {
+                    showView('regioes');
+                }
+            });
             bindCard('homeSupportFuelCard', () => {
                 const name = (document.getElementById('homeClosestFuelName')?.textContent || '').trim();
                 const addr = (document.getElementById('homeClosestFuelAddr')?.textContent || '').trim();
@@ -414,6 +423,8 @@
             if (cardPol) cardPol.classList.toggle('hidden', !prefs.showPolice);
             if (cardHosp) cardHosp.classList.toggle('hidden', !prefs.showHospital);
             if (cardFuel) cardFuel.classList.toggle('hidden', !prefs.showFuel);
+            const cardPrimeFuel = document.getElementById('homeSupportPrimeFuelCard');
+            if (cardPrimeFuel) cardPrimeFuel.classList.toggle('hidden', !prefs.showFuel);
             if (boxSaved) boxSaved.classList.toggle('hidden', !prefs.showSaved);
         }
 
