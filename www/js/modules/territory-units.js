@@ -483,6 +483,77 @@
         }
         window.azFormatUnifiedStatusQth = formatFullStatusBarQth;
 
+        window.azResolveTerritoryBadge = function (suburbOrText, cityStr, lat, lng) {
+            try {
+                const rawText = String(suburbOrText || '').trim();
+                const rawCity = String(cityStr || '').trim();
+                if (rawText) {
+                    const direct = resolveTerritorialJurisdiction(rawText, rawCity);
+                    if (direct && direct.confirmed && direct.battalion) {
+                        const ciaPart = direct.cia ? (' • ' + direct.cia) : '';
+                        return {
+                            bpm: direct.battalion,
+                            cia: direct.cia || '',
+                            label: direct.battalion + ciaPart
+                        };
+                    }
+                    const normText = azNormTerritoryName(rawText);
+                    let bestEntry = null;
+                    let bestLen = 0;
+                    for (const entry of AZIMUTE_VERIFIED_BAIRROS_INDEX) {
+                        if (rawCity && !azCityMatches(entry.cidade, rawCity)) continue;
+                        for (const b of (entry.bairros || [])) {
+                            const nb = azNormTerritoryName(b);
+                            if (nb.length >= 4 && normText.includes(nb) && nb.length > bestLen) {
+                                bestLen = nb.length;
+                                bestEntry = entry;
+                            }
+                        }
+                    }
+                    if (bestEntry) {
+                        const ciaPart = bestEntry.cia ? (' • ' + bestEntry.cia) : '';
+                        return {
+                            bpm: bestEntry.bpm,
+                            cia: bestEntry.cia || '',
+                            label: bestEntry.bpm + ciaPart
+                        };
+                    }
+                    const bpmMatch = rawText.match(/\b(\d{1,3})\s*[ºo°]?\s*BPM\b/i);
+                    const ciaMatch = rawText.match(/\b(\d{1,3})\s*[ªa°]?\s*Cia(?:\s*Esp\.?)?\b/i);
+                    if (bpmMatch) {
+                        const bpmStr = bpmMatch[1] + 'º BPM';
+                        const ciaStr = ciaMatch ? (ciaMatch[1] + 'ª Cia') : '';
+                        return {
+                            bpm: bpmStr,
+                            cia: ciaStr,
+                            label: ciaStr ? (bpmStr + ' • ' + ciaStr) : bpmStr
+                        };
+                    }
+                }
+                const lt = Number(lat);
+                const ln = Number(lng);
+                if (Number.isFinite(lt) && Number.isFinite(ln) && typeof AZIMUTE_UNIDADES_POLICIAIS !== 'undefined' && Array.isArray(AZIMUTE_UNIDADES_POLICIAIS)) {
+                    let bestU = null;
+                    let bestKm = 8;
+                    for (const u of AZIMUTE_UNIDADES_POLICIAIS) {
+                        const uLat = Number(u.lat);
+                        const uLon = Number(u.lon !== undefined ? u.lon : u.lng);
+                        if (!Number.isFinite(uLat) || !Number.isFinite(uLon)) continue;
+                        const km = haversineKm(lt, ln, uLat, uLon);
+                        const m = String(u.nome || '').match(/\b(\d{1,3})\s*[ºo°]?\s*BPM\b/i);
+                        if (m && km < bestKm) {
+                            bestKm = km;
+                            bestU = m[1] + 'º BPM';
+                        }
+                    }
+                    if (bestU) {
+                        return { bpm: bestU, cia: '', label: bestU };
+                    }
+                }
+            } catch (_) {}
+            return null;
+        };
+
         // Salva e restaura o último QTH válido no LocalStorage
 
         function azFormatDepArrClock(mins) {

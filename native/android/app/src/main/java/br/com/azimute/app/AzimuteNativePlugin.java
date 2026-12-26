@@ -1268,6 +1268,88 @@ public class AzimuteNativePlugin extends Plugin {
         call.resolve(ret);
     }
 
+    @PluginMethod
+    public void openNavigation(PluginCall call) {
+        Double latObj = call.getDouble("lat");
+        Double lngObj = call.getDouble("lng");
+        if (lngObj == null) lngObj = call.getDouble("lon");
+        if (latObj == null || lngObj == null) {
+            call.reject("Coordenadas invalidas para navegacao");
+            return;
+        }
+        String app = call.getString("app", "auto");
+        String label = call.getString("label", "Destino");
+        double lat = latObj.doubleValue();
+        double lng = lngObj.doubleValue();
+        String coordsStr = String.format(Locale.US, "%.6f,%.6f", lat, lng);
+        String appNorm = app != null ? app.trim().toLowerCase(Locale.ROOT) : "auto";
+
+        boolean launched = false;
+        String usedApp = "fallback";
+
+        if ("waze".equals(appNorm)) {
+            launched = tryLaunchUri("waze://?ll=" + coordsStr + "&navigate=yes", "com.waze");
+            if (!launched) {
+                launched = tryLaunchUri("https://waze.com/ul?ll=" + coordsStr + "&navigate=yes", null);
+            }
+            if (launched) usedApp = "waze";
+        } else if ("gmaps".equals(appNorm) || "google_maps".equals(appNorm) || "maps".equals(appNorm)) {
+            launched = tryLaunchUri("google.navigation:q=" + coordsStr, "com.google.android.apps.maps");
+            if (!launched) {
+                launched = tryLaunchUri("https://www.google.com/maps/dir/?api=1&destination=" + coordsStr + "&travelmode=driving", null);
+            }
+            if (launched) usedApp = "google_maps";
+        } else {
+            launched = tryLaunchUri("google.navigation:q=" + coordsStr, "com.google.android.apps.maps");
+            if (launched) usedApp = "google_maps";
+            if (!launched) {
+                launched = tryLaunchUri("waze://?ll=" + coordsStr + "&navigate=yes", "com.waze");
+                if (launched) usedApp = "waze";
+            }
+            if (!launched) {
+                launched = tryLaunchUri("geo:" + coordsStr + "?q=" + coordsStr + "(" + Uri.encode(label) + ")", null);
+                if (launched) usedApp = "geo_intent";
+            }
+            if (!launched) {
+                launched = tryLaunchUri("https://www.google.com/maps/dir/?api=1&destination=" + coordsStr + "&travelmode=driving", null);
+                if (launched) usedApp = "browser_maps";
+            }
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", launched);
+        ret.put("usedApp", usedApp);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openStreetView(PluginCall call) {
+        Double latObj = call.getDouble("lat");
+        Double lngObj = call.getDouble("lng");
+        if (lngObj == null) lngObj = call.getDouble("lon");
+        if (latObj == null || lngObj == null) {
+            call.reject("Coordenadas invalidas para Street View");
+            return;
+        }
+        String coordsStr = String.format(Locale.US, "%.6f,%.6f", latObj.doubleValue(), lngObj.doubleValue());
+
+        boolean launched = tryLaunchUri("google.streetview:cbll=" + coordsStr, "com.google.android.apps.maps");
+        String usedApp = "streetview_maps";
+        if (!launched) {
+            launched = tryLaunchUri("google.streetview:cbll=" + coordsStr, null);
+            if (launched) usedApp = "streetview_intent";
+        }
+        if (!launched) {
+            launched = tryLaunchUri("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + coordsStr, null);
+            if (launched) usedApp = "browser_streetview";
+        }
+
+        JSObject ret = new JSObject();
+        ret.put("ok", launched);
+        ret.put("usedApp", usedApp);
+        call.resolve(ret);
+    }
+
     private boolean tryLaunchUri(String uriStr, String pkg) {
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uriStr));

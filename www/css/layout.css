@@ -3252,6 +3252,7 @@ main#mainContainer > section#view-rede.azimute-active-view {
 #view-rpm2,
 #view-rpm3,
 #view-gps,
+#view-saude,
 #view-atalhos,
 #view-configuracoes,
 #view-home *:not(.font-mono),
@@ -3260,6 +3261,7 @@ main#mainContainer > section#view-rede.azimute-active-view {
 #view-rpm2 *:not(.font-mono),
 #view-rpm3 *:not(.font-mono),
 #view-gps *:not(.font-mono),
+#view-saude *:not(.font-mono),
 #view-atalhos *:not(.font-mono),
 #view-configuracoes *:not(.font-mono) {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
@@ -3271,6 +3273,7 @@ main#mainContainer > section#view-rede.azimute-active-view {
 #view-rpm2 .font-mono,
 #view-rpm3 .font-mono,
 #view-gps .font-mono,
+#view-saude .font-mono,
 #view-atalhos .font-mono,
 #view-configuracoes .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;

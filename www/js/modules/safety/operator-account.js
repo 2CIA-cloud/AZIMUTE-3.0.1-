@@ -1595,18 +1595,48 @@
     listEl.querySelectorAll("[data-az-diag-fix]").forEach(function (btn) {
       btn.onclick = async function () {
         const k = btn.getAttribute("data-az-diag-fix");
+        const notifyBlocked = function (msg) {
+          if (typeof global.showToast === "function") {
+            global.showToast(msg, 4500, true);
+          }
+        };
         if (nativePlug && typeof nativePlug.openDiagnosticFix === "function") {
-          try { await nativePlug.openDiagnosticFix({ kind: k }); } catch (_) {}
+          try {
+            const res = await nativePlug.openDiagnosticFix({ kind: k });
+            if (res && res.ok === false) notifyBlocked("Abra as Configurações do aparelho para liberar esta permissão.");
+          } catch (err) {
+            notifyBlocked("Não foi possível abrir o ajuste automático. Libere nas Configurações do aparelho.");
+          }
         } else {
           if (k === "notifications" && typeof global.Notification !== "undefined" && global.Notification.requestPermission) {
-            try { await global.Notification.requestPermission(); } catch (_) {}
+            try {
+              const p = await global.Notification.requestPermission();
+              if (p === "denied") notifyBlocked("Notificações bloqueadas no navegador. Libere nas configurações do site.");
+            } catch (_) {
+              notifyBlocked("Não foi possível solicitar permissão de notificações neste navegador.");
+            }
           } else if (k === "fine_location" && global.navigator && global.navigator.geolocation) {
-            try { global.navigator.geolocation.getCurrentPosition(function () { runDeviceDiagnostics(); }, function () {}); } catch (_) {}
+            try {
+              global.navigator.geolocation.getCurrentPosition(
+                function () { runDeviceDiagnostics(); },
+                function (geoErr) {
+                  if (geoErr && geoErr.code === 1) notifyBlocked("Localização bloqueada no navegador. Libere o GPS nas permissões do site.");
+                  else notifyBlocked("Não foi possível obter localização agora. Verifique o GPS do aparelho.");
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+              );
+            } catch (_) {
+              notifyBlocked("Localização indisponível neste navegador.");
+            }
           } else if ((k === "camera" || k === "microphone") && global.navigator && global.navigator.mediaDevices && global.navigator.mediaDevices.getUserMedia) {
             try {
               const stream = await global.navigator.mediaDevices.getUserMedia(k === "camera" ? { video: true } : { audio: true });
               if (stream && stream.getTracks) stream.getTracks().forEach(function (t) { t.stop(); });
-            } catch (_) {}
+            } catch (_) {
+              notifyBlocked((k === "camera" ? "Câmera" : "Microfone") + " bloqueado(a) no navegador. Libere nas permissões do site.");
+            }
+          } else {
+            notifyBlocked("Libere esta permissão nas configurações do navegador ou aparelho.");
           }
         }
         setTimeout(runDeviceDiagnostics, 700);

@@ -648,6 +648,58 @@
 
   global.azBuildExternalNavUrl = buildExternalNavigationUrl;
 
+  async function openNavigation(lat, lng, app, label) {
+    const latN = Number(lat);
+    const lngN = Number(lng);
+    if (!Number.isFinite(latN) || !Number.isFinite(lngN)) return { ok: false };
+    const appKey = String(app || "gmaps").toLowerCase().trim();
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.openNavigation === "function") {
+      try {
+        const res = await plugin.openNavigation({
+          lat: latN,
+          lng: lngN,
+          app: appKey,
+          label: String(label || "Destino")
+        });
+        if (res && res.ok) return Object.assign({ native: true }, res);
+      } catch (_) {}
+    }
+    const coords = latN.toFixed(6) + "," + lngN.toFixed(6);
+    const fallbackUrl = appKey === "waze"
+      ? "https://waze.com/ul?ll=" + coords + "&navigate=yes"
+      : "https://www.google.com/maps/dir/?api=1&destination=" + coords + "&travelmode=driving";
+    try {
+      if (typeof global.open === "function") {
+        global.open(fallbackUrl, "_blank", "noopener,noreferrer");
+        return { ok: true, url: fallbackUrl };
+      }
+    } catch (_) {}
+    return { ok: false, url: fallbackUrl };
+  }
+
+  async function openStreetView(lat, lng) {
+    const latN = Number(lat);
+    const lngN = Number(lng);
+    if (!Number.isFinite(latN) || !Number.isFinite(lngN)) return { ok: false };
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (plugin && typeof plugin.openStreetView === "function") {
+      try {
+        const res = await plugin.openStreetView({ lat: latN, lng: lngN });
+        if (res && res.ok) return Object.assign({ native: true }, res);
+      } catch (_) {}
+    }
+    const coords = latN.toFixed(6) + "," + lngN.toFixed(6);
+    const fallbackUrl = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + coords;
+    try {
+      if (typeof global.open === "function") {
+        global.open(fallbackUrl, "_blank", "noopener,noreferrer");
+        return { ok: true, url: fallbackUrl };
+      }
+    } catch (_) {}
+    return { ok: false, url: fallbackUrl };
+  }
+
   function buildTargetNavUrl(targetApp, lat, lon, label) {
     const latN = Number(lat);
     const lonN = Number(lon);
@@ -1132,6 +1184,8 @@
       getSystemUiStatus: getSystemUiStatus,
       buildExternalNavigationUrl: buildExternalNavigationUrl,
       openExternalNavigation: openExternalNavigation,
+      openNavigation: openNavigation,
+      openStreetView: openStreetView,
       buildTargetNavUrl: buildTargetNavUrl,
       openNavigationTarget: openNavigationTarget,
       probeExternalUrl: probeExternalUrl,

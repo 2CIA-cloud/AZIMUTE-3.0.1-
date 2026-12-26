@@ -10228,8 +10228,14 @@
       }
       list.innerHTML = res.slice(0, 6).map(function (it, i) {
         const eta = tac.myPos ? ` (${formatDistance(it._dist)} • ~${Math.max(1, Math.round((it._dist / 1000) * 2.2))} min)` : "";
+        const terrBadge = (typeof window.azResolveTerritoryBadge === "function")
+          ? window.azResolveTerritoryBadge(it.subtitle || it.display_name || it.title, "", it.lat, it.lng !== undefined ? it.lng : it.lon)
+          : null;
+        const badgeHtml = terrBadge && terrBadge.label
+          ? ` <span class="az-bpm-badge">${terrBadge.label}</span>`
+          : "";
         return `<div style="display:flex;gap:4px;align-items:stretch;">
-          <button type="button" class="az-search-res-item" data-sr="${i}" style="flex:1;">${it.display_name}${eta}</button>
+          <button type="button" class="az-search-res-item" data-sr="${i}" style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>${it.display_name}${eta}</span>${badgeHtml}</button>
           <button type="button" class="az-atak-tool-btn is-active" data-sr-bh="${i}" style="height:auto !important;padding:0 8px !important;border-color:#F97316 !important;color:#F97316 !important;" title="Travar Cão de Busca">ALVO</button>
         </div>`;
       }).join("");
@@ -10239,7 +10245,14 @@
           if (it) {
             const targetLat = parseFloat(it.lat);
             const targetLng = parseFloat(it.lng !== undefined ? it.lng : it.lon);
-            if (typeof window.azimuteShowSearchDestination === "function") {
+            if (window.AzHybridSearch && typeof window.AzHybridSearch.selectDestination2D === "function") {
+              window.AzHybridSearch.selectDestination2D({
+                title: it.title || it.shortName || q,
+                subtitle: it.subtitle || "",
+                lat: targetLat,
+                lng: targetLng
+              });
+            } else if (typeof window.azimuteShowSearchDestination === "function") {
               window.azimuteShowSearchDestination(it.title || it.shortName || q, it.subtitle || "", targetLat, targetLng);
             } else {
               if (typeof window.azimuteSetCameraFocus === "function") window.azimuteSetCameraFocus("none");

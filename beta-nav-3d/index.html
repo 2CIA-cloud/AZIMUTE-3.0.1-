@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AZIMUTE BETA — Navegação 3D</title>
+
+  <!-- MapLibre GL JS (CDN, sem chave de API) -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- Tipografia técnica limpa -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- HUD Superior: Barra de Pesquisa + Rotas Rápidas + Botão 3D/2D -->
+  <header class="top-hud">
+    <div class="search-column">
+      <div class="search-box">
+        <span class="search-brand">AZIMUTE</span>
+        <div class="search-divider"></div>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Buscar endereço ou local em Belo Horizonte..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="searchBtn" class="btn-icon" type="button" title="Traçar rota">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+        <div id="searchResults" class="search-results hidden"></div>
+      </div>
+
+      <div class="quick-routes">
+        <button id="btnRouteA" class="btn-quick" type="button">
+          <span class="badge-gold">ROTA A</span>
+          <span class="route-label">R. Perimetral, 930 &rarr; 5º BPM</span>
+        </button>
+        <button id="btnRouteB" class="btn-quick" type="button">
+          <span class="badge-gold">ROTA B</span>
+          <span class="route-label">R. Perimetral, 930 &rarr; EFSD (Prado)</span>
+        </button>
+      </div>
+
+      <!-- Banner discreto de próxima manobra -->
+      <div id="maneuverBanner" class="maneuver-banner hidden">
+        <div id="maneuverIcon" class="maneuver-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+        </div>
+        <div class="maneuver-text">
+          <div id="maneuverInstruction" class="maneuver-main">Siga em frente</div>
+          <div id="maneuverStreet" class="maneuver-sub">Aguardando início da rota</div>
+        </div>
+        <div id="maneuverDist" class="maneuver-dist">-- m</div>
+      </div>
+    </div>
+
+    <div class="top-right-controls">
+      <button id="btnToggleView" class="btn-view-mode" type="button" title="Alternar visão 3D / 2D">
+        <span id="viewModeLabel">3D</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Indicador de Área / Região (cruzamento de limites) -->
+  <div id="zoneToast" class="zone-toast hidden">
+    <span class="zone-toast-label">LIMITE DE ÁREA</span>
+    <span id="zoneToastValue" class="zone-toast-value">--</span>
+  </div>
+
+  <!-- Painel Inferior Compacto: Telemetria + Controles de Simulação -->
+  <footer class="bottom-dock">
+    <div class="dock-telemetry">
+      <div class="speed-block">
+        <span id="speedValue" class="speed-num">0</span>
+        <span class="speed-unit">km/h</span>
+      </div>
+      <div class="dock-sep"></div>
+      <div class="meta-block">
+        <div class="meta-row">
+          <span class="meta-label">ÁREA</span>
+          <span id="regionValue" class="meta-value">Prado &bull; 5º BPM</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">RESTANTE</span>
+          <span id="remainingValue" class="meta-value">-- km &bull; -- min</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock-controls">
+      <div class="sim-buttons">
+        <button id="btnStart" class="btn-sim btn-sim-primary" type="button" disabled>START</button>
+        <button id="btnPause" class="btn-sim" type="button" disabled>PAUSE</button>
+        <button id="btnStop" class="btn-sim" type="button" disabled>STOP</button>
+      </div>
+
+      <div class="speed-multiplier" role="group" aria-label="Velocidade simulada">
+        <button class="btn-mult active" data-mult="1" type="button">1x</button>
+        <button class="btn-mult" data-mult="2" type="button">2x</button>
+        <button class="btn-mult" data-mult="4" type="button">4x</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Status discreto de carregamento / erro -->
+  <div id="statusPill" class="status-pill hidden"></div>
+
+  <script src="map-style.js"></script>
+  <script src="vehicle-icon.js"></script>
+  <script src="routing.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

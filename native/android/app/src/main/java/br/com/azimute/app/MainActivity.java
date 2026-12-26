@@ -12,6 +12,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
@@ -323,6 +324,20 @@ public class MainActivity extends BridgeActivity {
                 AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
                 exactAlarm = am != null && am.canScheduleExactAlarms();
             }
+            boolean hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            boolean hasMicrophone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean gpsSystemEnabled = false;
+            try {
+                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                if (lm != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        gpsSystemEnabled = lm.isLocationEnabled();
+                    } else {
+                        gpsSystemEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                            || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+                    }
+                }
+            } catch (Exception ignored) {}
             org.json.JSONObject obj = new org.json.JSONObject();
             obj.put("hasFineLocation", fine);
             obj.put("hasCoarseLocation", coarse);
@@ -330,6 +345,9 @@ public class MainActivity extends BridgeActivity {
             obj.put("hasPostNotifications", postNotif);
             obj.put("ignoringBattery", ignoringBattery);
             obj.put("canScheduleExactAlarms", exactAlarm);
+            obj.put("hasCamera", hasCamera);
+            obj.put("hasMicrophone", hasMicrophone);
+            obj.put("gpsSystemEnabled", gpsSystemEnabled);
             obj.put("serviceRunning", AzimuteBgMqttService.isRunning());
             obj.put("webSocketReady", AzimuteBgMqttService.isWebSocketReady());
             return obj.toString();

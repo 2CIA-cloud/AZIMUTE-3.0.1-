@@ -65,6 +65,7 @@ const ASSETS = [
   './js/modules/voice/voice-tactical.js',
   './js/modules/map-draw-canvas.js',
   './js/modules/map-layers.js',
+  './js/modules/hybrid-search.js',
   './js/modules/nexo/nexo-engine.js',
   './js/modules/nexo/az-catalog.js',
   './js/modules/nexo/nexo-central.js',
