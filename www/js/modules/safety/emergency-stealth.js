@@ -1246,9 +1246,14 @@
         : (snap.allergies ? (" | Alerg: " + snap.allergies) : "");
       sub.textContent = (scr.suburbLine && scr.suburbLine !== "--" ? scr.suburbLine : (snap.suburb || "--")) + medResume;
     }
-    const latOut = scr.lat !== undefined && scr.lat !== null ? scr.lat : snap.lat;
-    const lngOut = scr.lng !== undefined && scr.lng !== null ? scr.lng : snap.lng;
-    if (coords) coords.textContent = (latOut !== null && lngOut !== null) ? (latOut + ", " + lngOut) : "GPS --";
+    const latOut = (snap.lat !== undefined && snap.lat !== null) ? snap.lat : scr.lat;
+    const lngOut = (snap.lng !== undefined && snap.lng !== null) ? snap.lng : scr.lng;
+    if (coords) {
+      const latNum = Number(latOut), lngNum = Number(lngOut);
+      coords.textContent = (Number.isFinite(latNum) && Number.isFinite(lngNum))
+        ? (latNum.toFixed(5) + ", " + lngNum.toFixed(5))
+        : "GPS --";
+    }
     if (bpm) bpm.textContent = (scr.bpmCia && scr.bpmCia !== "--") ? scr.bpmCia : (snap.bpmCia || "--");
     if (hosp) hosp.textContent = (scr.closestHospitalDisplay && scr.closestHospitalDisplay !== "--") ? scr.closestHospitalDisplay : (snap.closestHospitalDisplay || "--");
     if (bat) {
@@ -1280,6 +1285,13 @@
       } catch (_) {}
     }
     return null;
+  }
+
+  if (global && typeof global.addEventListener === "function") {
+    global.addEventListener("az:gps-motion-tick", function () {
+      const m = doc && doc.getElementById("azBigQthModal");
+      if (m && m.style.display !== "none") syncBigQthOverlayContent();
+    });
   }
 
   function showEnlargedQthOverlay(opts) {

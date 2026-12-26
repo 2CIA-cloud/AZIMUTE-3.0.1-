@@ -70,19 +70,19 @@
             { unidade: "18º BPM • 39ª Cia (Nacional / Ceasa)", rede: "REDE: 2ª RPM / 18º BPM A", lat: -19.8690, lon: -44.0430 },
             { unidade: "18º BPM • 283ª Cia (Petrolândia)", rede: "REDE: 2ª RPM / 18º BPM A", lat: -19.9340, lon: -44.1180 },
             { unidade: "18º BPM • 38ª Cia Esp. (Nova Contagem)", rede: "REDE: 2ª RPM / 18º BPM A", lat: -19.8350, lon: -44.1480 },
-            { unidade: "39º BPM (Industrial / Eldorado - Contagem)", rede: "REDE: 2ª RPM / 39º BPM", lat: -19.9540, lon: -44.0320 },
-            { unidade: "66º BPM (Betim - Divisa 18º BPM)", rede: "REDE: 2ª RPM / 66º BPM", lat: -19.9610, lon: -44.1350 },
-            { unidade: "33º BPM (Betim Centro)", rede: "REDE: 2ª RPM / 33º BPM", lat: -19.9670, lon: -44.1980 },
-            { unidade: "40º BPM (Ribeirão das Neves)", rede: "REDE: 2ª RPM / 40º BPM", lat: -19.7670, lon: -44.0860 },
-            { unidade: "48º BPM (Ibirité)", rede: "REDE: 2ª RPM / 48º BPM", lat: -20.0210, lon: -44.0580 },
+            { unidade: "39º BPM (Industrial / Eldorado - Contagem)", rede: "REDE: 2ª RPM / 39º BPM A", lat: -19.9540, lon: -44.0320 },
+            { unidade: "66º BPM (Betim - Divisa 18º BPM)", rede: "REDE: 2ª RPM / 66º BPM B", lat: -19.9610, lon: -44.1350 },
+            { unidade: "33º BPM (Betim Centro)", rede: "REDE: 2ª RPM / 33º BPM B", lat: -19.9670, lon: -44.1980 },
+            { unidade: "40º BPM (Ribeirão das Neves)", rede: "REDE: 2ª RPM / 40º BPM A", lat: -19.7670, lon: -44.0860 },
+            { unidade: "48º BPM (Ibirité)", rede: "REDE: 2ª RPM / 48º BPM A", lat: -20.0210, lon: -44.0580 },
             { unidade: "5º BPM (BH Oeste / Gameleira / Arena MRV)", rede: "REDE: 1ª RPM / 5º BPM A", lat: -19.9320, lon: -43.9930 },
             { unidade: "34º BPM (BH Noroeste / Pampulha / Mineirão)", rede: "REDE: 1ª RPM / 34º BPM B", lat: -19.9032, lon: -43.9636 },
             { unidade: "16º BPM (BH Leste / Horto / Independência)", rede: "REDE: 1ª RPM / 16º BPM A", lat: -19.9083, lon: -43.9178 },
-            { unidade: "22º BPM (BH Centro-Sul / Aglomerados)", rede: "REDE: 1ª RPM / 22º BPM", lat: -19.9460, lon: -43.9300 },
-            { unidade: "1º BPM (BH Centro / Santa Efigênia)", rede: "REDE: 1ª RPM / 1º BPM", lat: -19.9220, lon: -43.9350 },
-            { unidade: "41º BPM (BH Barreiro)", rede: "REDE: 1ª RPM / 41º BPM", lat: -19.9760, lon: -44.0180 },
-            { unidade: "13º BPM (BH Planalto / Norte)", rede: "REDE: 1ª RPM / 13º BPM", lat: -19.8320, lon: -43.9450 },
-            { unidade: "49º BPM (BH Venda Nova)", rede: "REDE: 1ª RPM / 49º BPM", lat: -19.8140, lon: -43.9680 }
+            { unidade: "22º BPM (BH Centro-Sul / Aglomerados)", rede: "REDE: 1ª RPM / 22º BPM A", lat: -19.9460, lon: -43.9300 },
+            { unidade: "1º BPM (BH Centro / Santa Efigênia)", rede: "REDE: 1ª RPM / 1º BPM A", lat: -19.9220, lon: -43.9350 },
+            { unidade: "41º BPM (BH Barreiro)", rede: "REDE: 1ª RPM / 41º BPM B", lat: -19.9760, lon: -44.0180 },
+            { unidade: "13º BPM (BH Planalto / Norte)", rede: "REDE: 1ª RPM / 13º BPM A", lat: -19.8320, lon: -43.9450 },
+            { unidade: "49º BPM (BH Venda Nova)", rede: "REDE: 1ª RPM / 49º BPM B", lat: -19.8140, lon: -43.9680 }
         ];
 
         let azimuteWatchId = null;
@@ -95,7 +95,9 @@
         let azimuteCurrentCity = "";
 
         // Base verificada de jurisdição Bairro -> Batalhão/Cia/Rede (consulta prioritária em AZIMUTE_DB e fallback apenas nesta base verificada, nunca por chute de distância)
-        const AZIMUTE_VERIFIED_BAIRROS_INDEX = [
+        const AZIMUTE_VERIFIED_BAIRROS_INDEX = (window.AzTerritoryLookup && Array.isArray(window.AzTerritoryLookup.VERIFIED_BAIRROS_INDEX))
+            ? window.AzTerritoryLookup.VERIFIED_BAIRROS_INDEX
+            : [
             // 22º BPM (Belo Horizonte - 1ª RPM)
             { bpm: "22º BPM", cia: "124ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro do Papagaio", "Santa Lúcia", "Santo Antônio", "Belvedere", "Santa Rita de Cássia", "Vila Barragem Santa Lúcia", "Vila Estrela", "Cidade Jardim", "São Bento", "São Pedro"] },
             { bpm: "22º BPM", cia: "125ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 22º BPM A", bairros: ["Morro das Pedras", "Prado", "Nova Suíssa", "Nova Suissa", "Gutierrez", "Calafate", "Vila Santa Sofia", "Vila São Jorge", "Vila Leonina", "Jardim América", "Nova Granada", "Barroca", "Grajaú"] },
@@ -105,10 +107,10 @@
             { bpm: "5º BPM", cia: "10ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Gameleira", "Nova Gameleira", "Califórnia", "Conjunto Califórnia", "Camargos", "Dom Bosco", "Madre Gertrudes", "Minas Brasil", "Nova Cintra", "Salgado Filho", "Betânia", "Cabana", "Cabana do Pai Tomás", "Estrela do Oriente", "Palmeiras", "Cinquentenário", "Vista Alegre", "Vila Oeste", "Conjunto Pongelupe", "Oeste"] },
             { bpm: "5º BPM", cia: "126ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 5º BPM A", bairros: ["Estoril", "Buritis", "Buritis A", "Buritis B", "Havaí", "Havai", "Estrela Dalva", "Olhos d'Água", "Olhos d Agua", "Pilar", "Ventosa", "Jardim América A", "Jardim América B"] },
             // 1º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
-            { bpm: "1º BPM", cia: "3ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Área Hospitalar", "Area Hospitalar", "Funcionários", "Funcionarios", "Floresta"] },
-            { bpm: "1º BPM", cia: "4ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Savassi", "Boa Viagem", "Lourdes"] },
-            { bpm: "1º BPM", cia: "5ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Barro Preto", "Santo Agostinho", "Assembleia"] },
-            { bpm: "1º BPM", cia: "6ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM", bairros: ["Centro", "Hipercentro", "Terminal Rodoviário", "Praça Sete", "Mercado Central"] },
+            { bpm: "1º BPM", cia: "3ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM A", bairros: ["Área Hospitalar", "Area Hospitalar", "Funcionários", "Funcionarios", "Floresta"] },
+            { bpm: "1º BPM", cia: "4ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM A", bairros: ["Savassi", "Boa Viagem", "Lourdes"] },
+            { bpm: "1º BPM", cia: "5ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM A", bairros: ["Barro Preto", "Santo Agostinho", "Assembleia"] },
+            { bpm: "1º BPM", cia: "6ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 1º BPM A", bairros: ["Centro", "Hipercentro", "Terminal Rodoviário", "Praça Sete", "Mercado Central"] },
             // 16º BPM (Belo Horizonte - 1ª RPM - Cias conforme base consolidada)
             { bpm: "16º BPM", cia: "20ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["Sagrada Família", "Santa Tereza", "Colégio Batista", "Horto", "Horto Florestal", "Cachoeirinha", "Silveira", "Concórdia", "Bernardo Vasconcelos", "Graça", "Bairro da Graça", "Renascença", "Nova Floresta"] },
             { bpm: "16º BPM", cia: "22ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 16º BPM A", bairros: ["São Paulo", "Vila São Paulo", "Andiroba", "Goiânia", "Santa Cruz", "Fernão Dias", "Penha", "Dom Joaquim", "Ipiranga", "Palmares", "Pirajá", "Maria Goretti", "São Marcos", "Ipê", "Maria Virgínia"] },
@@ -120,13 +122,13 @@
             { bpm: "34º BPM", cia: "17ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Santa Terezinha", "Ouro Preto", "Bandeirantes", "Pampulha", "São Luiz", "Sao Luiz", "São Luís", "Sao Luis", "Julita Nogueira Soares", "Conceição do Mato Dentro", "Conceicao do Mato Dentro", "Confisco", "Paquetá", "Paqueta", "Jardim Alvorada", "São Francisco", "Sao Francisco", "Mineirão", "Mineirao", "Parque Ecológico", "Parque Ecologico", "Aeroporto", "Engenho Nogueira", "Braúnas", "Braunas", "Garças", "Garcas", "Trevo"] },
             { bpm: "34º BPM", cia: "21ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 34º BPM B", bairros: ["Pedreira Prado Lopes", "PPL", "Pedreira Prado Lopes (PPL)", "Ermelinda", "Aparecida", "Lagoinha", "Pinheiros", "Vila dos Pinheiros", "Sumaré", "Sumare", "Sunare", "Santo André", "Santo Andre", "Bonfim", "Bom Jesus", "Pedro II", "Nova Esperança", "Nova Esperanca", "São Cristóvão", "Sao Cristovao", "Indaiá", "Indaia"] },
             // 41º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
-            { bpm: "41º BPM", cia: "11ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Barreiro", "Barreiro de Baixo", "Barreiro de Cima", "Cardoso", "Diamante", "Vila Cemig", "Bairro das Indústrias", "Olaria", "Marieta I", "Bonsucesso", "Araguaia", "Flávio de Oliveira", "Alta Tensão", "Santa Margarida", "Átila de Paiva", "Flávio Marques Lisboa", "Teixeira Dias", "Milionários", "Novo das Indústrias", "Santa Helena", "Miramar"] },
-            { bpm: "41º BPM", cia: "12ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM", bairros: ["Vila Pinho", "Vale do Jatobá", "Tirol", "Lindéia", "Lindeia", "Independência", "Itaipu", "Vila Batik", "Conjunto Jatobá", "CDI Jatobá", "João Paulo II", "Mangueiras", "Ernesto Nascimento", "Petrópolis", "Santa Cecília", "Jardim do Vale", "Jatobá", "Regina", "Marilândia"] },
+            { bpm: "41º BPM", cia: "11ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM B", bairros: ["Barreiro", "Barreiro de Baixo", "Barreiro de Cima", "Cardoso", "Diamante", "Vila Cemig", "Bairro das Indústrias", "Olaria", "Marieta I", "Bonsucesso", "Araguaia", "Flávio de Oliveira", "Alta Tensão", "Santa Margarida", "Átila de Paiva", "Flávio Marques Lisboa", "Teixeira Dias", "Milionários", "Novo das Indústrias", "Santa Helena", "Miramar"] },
+            { bpm: "41º BPM", cia: "12ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 41º BPM B", bairros: ["Vila Pinho", "Vale do Jatobá", "Tirol", "Lindéia", "Lindeia", "Independência", "Itaipu", "Vila Batik", "Conjunto Jatobá", "CDI Jatobá", "João Paulo II", "Mangueiras", "Ernesto Nascimento", "Petrópolis", "Santa Cecília", "Jardim do Vale", "Jatobá", "Regina", "Marilândia"] },
             // 13º BPM (Belo Horizonte - 1ª RPM)
-            { bpm: "13º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 13º BPM", bairros: ["Planalto", "Guarani", "Tupi", "Aarão Reis", "Floramar", "Heliópolis", "Jaqueline", "Jardim Guanabara", "Providência", "São Bernardo", "Vila Clóris"] },
+            { bpm: "13º BPM", cia: "", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 13º BPM A", bairros: ["Planalto", "Guarani", "Tupi", "Aarão Reis", "Floramar", "Heliópolis", "Jaqueline", "Jardim Guanabara", "Providência", "São Bernardo", "Vila Clóris"] },
             // 49º BPM (Belo Horizonte - 1ª RPM - Cias oficiais conforme PDF)
-            { bpm: "49º BPM", cia: "14ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM", bairros: ["Venda Nova", "Jardim dos Comerciários", "Jardim Comerciários", "Letícia", "Leticia", "Serra Verde", "Mantiqueira", "Cenáculo", "Cenaculo", "São João Batista", "Rio Branco", "Piratininga"] },
-            { bpm: "49º BPM", cia: "15ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM", bairros: ["Jardim Leblon", "Céu Azul", "Ceu Azul", "Santa Amélia", "Santa Amelia", "Santa Mônica", "Santa Monica", "Enseada das Garças", "Copacabana"] },
+            { bpm: "49º BPM", cia: "14ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM B", bairros: ["Venda Nova", "Jardim dos Comerciários", "Jardim Comerciários", "Letícia", "Leticia", "Serra Verde", "Mantiqueira", "Cenáculo", "Cenaculo", "São João Batista", "Rio Branco", "Piratininga"] },
+            { bpm: "49º BPM", cia: "15ª Cia", cidade: "Belo Horizonte", rede: "REDE: 1ª RPM / 49º BPM B", bairros: ["Jardim Leblon", "Céu Azul", "Ceu Azul", "Santa Amélia", "Santa Amelia", "Santa Mônica", "Santa Monica", "Enseada das Garças", "Copacabana"] },
             // 18º BPM (Contagem - 2ª RPM)
             { bpm: "18º BPM", cia: "133ª Cia", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Centro", "Sede", "Fonte Grande", "Nossa Senhora do Carmo", "Bernardo Monteiro", "Alvorada", "Camilo Alves", "Santa Helena", "Colonial", "Praia", "Três Barras"] },
             { bpm: "18º BPM", cia: "131ª Cia", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Ressaca", "Laguna", "Cabral", "Arpoador", "São Joaquim", "Candida Ferreira", "Guanabara", "Colorado", "Oitis", "Morada Nova"] },
@@ -134,7 +136,7 @@
             { bpm: "18º BPM", cia: "283ª Cia", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Petrolândia", "Sapucaias", "Tropical", "São Luiz", "Industrial São Luiz", "Beija-Flor", "Duque de Caxias", "Campo Alto"] },
             { bpm: "18º BPM", cia: "38ª Cia Esp.", cidade: "Contagem", rede: "REDE: 2ª RPM / 18º BPM A", bairros: ["Nova Contagem", "Ipê Amarelo", "Vila Renascer", "Retiro", "Vila Nova Esperança", "Estância do Hibisco", "Icaivera", "Darcy Ribeiro"] },
             // 39º BPM (Contagem - 2ª RPM)
-            { bpm: "39º BPM", cia: "", cidade: "Contagem", rede: "REDE: 2ª RPM / 39º BPM", bairros: ["Eldorado", "Industrial", "Riacho das Pedras", "Novo Riacho", "Inconfidentes", "Agua Branca", "Água Branca", "Cidade Industrial", "Amazonas", "Bandeirantes", "Flamengo", "Monte Castelo", "Parque São João", "Santa Cruz Industrial"] }
+            { bpm: "39º BPM", cia: "", cidade: "Contagem", rede: "REDE: 2ª RPM / 39º BPM A", bairros: ["Eldorado", "Industrial", "Riacho das Pedras", "Novo Riacho", "Inconfidentes", "Agua Branca", "Água Branca", "Cidade Industrial", "Amazonas", "Bandeirantes", "Flamengo", "Monte Castelo", "Parque São João", "Santa Cruz Industrial"] }
         ];
 
         function azNormTerritoryName(s) {
@@ -193,7 +195,7 @@
                             });
                             if (exactHit) {
                                 const ciaShort = (c.nome || '').replace(/\s*PM$/i, '').replace(/Companhia/i, 'Cia').replace(/ESPECIAL/i, 'Esp.').trim();
-                                const redeVal = u.rede_radio || ('REDE: ' + u.nome);
+                                const redeVal = (window.AzTerritoryLookup && window.AzTerritoryLookup.resolveRadioRedeForBpm) ? window.AzTerritoryLookup.resolveRadioRedeForBpm(u.nome, u.rede_radio) : (u.rede_radio || ('REDE: ' + u.nome));
                                 return {
                                     confirmed: true,
                                     battalion: u.nome,
@@ -1463,8 +1465,28 @@
                             });
                             setGpsOnlineState(false, 'GPS Offline (Índice Local)');
                         } else if (!vecMatch) {
-                            setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
+                        const coordLabel = lat.toFixed(5) + ', ' + lon.toFixed(5);
+                        if (!azimuteLastStreet || /Sincronizando/i.test(azimuteLastStreet)) {
+                            applyResolvedQthUi({
+                                road: 'Modo Offline (' + coordLabel + ')',
+                                resolvedNumber: '',
+                                numberKind: 'none',
+                                cornerRoad: null,
+                                suburb: azimuteCurrentSuburb || 'GPS Ativo',
+                                city: azimuteCurrentCity || 'Offline',
+                                postcode: '',
+                                qthSource: 'gps-offline-coords',
+                                lat: lat,
+                                lon: lon,
+                                acc: acc
+                            });
+                        } else if (window.azLatestTrustedQth && window.azLatestTrustedQth.value) {
+                            window.azLatestTrustedQth.value.lat = lat;
+                            window.azLatestTrustedQth.value.lon = lon;
+                            window.azLatestTrustedQth.value.acc = acc;
                         }
+                        setGpsOnlineState(false, 'GPS Offline • ' + coordLabel, acc);
+                    }
                     }
                 } else {
                     const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')

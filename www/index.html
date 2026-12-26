@@ -1277,7 +1277,7 @@
 
                 <div id="homeNearestSupportCardsGrid" class="grid grid-cols-1 gap-2.5">
                     <!-- a) Unidade Policial mais próxima (Regra silenciosa de BSC 14h-23h nos bastidores) -->
-                    <div id="homeSupportPoliceCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportPoliceCard" role="button" tabindex="0" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
                         <div class="flex items-center justify-between gap-2">
                             <span id="homeClosestPoliceTypeLabel" class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Unidade Policial Mais Próxima</span>
                             <span id="homeClosestPoliceDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
@@ -1287,14 +1287,14 @@
                                 <strong id="homeClosestPoliceName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">18º BPM • Sede (Beatriz)</strong>
                                 <span id="homeClosestPoliceAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. João César de Oliveira, 5400 - Contagem</span>
                             </div>
-                            <a id="homeClosestPoliceRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota imediata">
+                            <a id="homeClosestPoliceRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota imediata" onclick="event.stopPropagation()">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
                     </div>
 
                     <!-- b) Hospital Mais Próximo (Regra de Referência Máxima João XXIII) -->
-                    <div id="homeSupportHospitalCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportHospitalCard" role="button" tabindex="0" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Hospital Mais Próximo</span>
                             <span id="homeClosestHospitalCardDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
@@ -1304,14 +1304,14 @@
                                 <strong id="homeClosestHospitalCardName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">Hospital João XXIII</strong>
                                 <span id="homeClosestHospitalCardAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. Prof. Alfredo Balena, 400 - Santa Efigênia, BH</span>
                             </div>
-                            <a id="homeClosestHospitalCardRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Hospital Mais Próximo">
+                            <a id="homeClosestHospitalCardRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9242,-43.9317&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Hospital Mais Próximo" onclick="event.stopPropagation()">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
                     </div>
 
                     <!-- c) Ponto de Abastecimento mais próximo -->
-                    <div id="homeSupportFuelCard" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5">
+                    <div id="homeSupportFuelCard" role="button" tabindex="0" class="az-flat-card bg-[#141416] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento Mais Próximo</span>
                             <span id="homeClosestFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">-- km</span>
@@ -1321,7 +1321,7 @@
                                 <strong id="homeClosestFuelName" class="text-sm font-bold text-[#F5F5F5] block break-words leading-snug">Abastecimento 18º BPM (Sede)</strong>
                                 <span id="homeClosestFuelAddr" class="text-xs text-gray-400 block break-words leading-snug mt-0.5">Av. João César de Oliveira, 5400 - Contagem</span>
                             </div>
-                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento mais próximo">
+                            <a id="homeClosestFuelRouteBtn" href="https://www.google.com/maps/dir/?api=1&destination=-19.9162,-44.0809&travelmode=driving" target="_blank" class="az-route-btn min-h-[40px] min-w-[44px] px-3 py-1.5 font-semibold rounded-lg text-xs flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95" title="Traçar rota para o Ponto de Abastecimento mais próximo" onclick="event.stopPropagation()">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Rota</span>
                             </a>
                         </div>
@@ -2800,9 +2800,11 @@
     <label style="font-size:9px;font-weight:800;color:#9E9A8F;display:block;margin-bottom:4px;">FOTO DO LOCAL</label>
     <div id="azPinEditorPhotoGallery" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;"></div>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-      <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoPickBtn" style="min-height:32px;padding:0 10px;font-size:10.5px;">+ Adicionar foto</button>
+      <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoCamBtn" style="min-height:32px;padding:0 10px;font-size:10.5px;">Tirar foto</button>
+      <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoPickBtn" style="min-height:32px;padding:0 10px;font-size:10.5px;">Escolher da galeria</button>
       <button type="button" class="az-atak-tool-btn" id="azPinEditorPhotoSwapBtn" style="display:none;min-height:32px;padding:0 10px;font-size:10.5px;">Trocar</button>
       <button type="button" class="az-atak-tool-btn is-danger" id="azPinEditorPhotoDelBtn" style="display:none;min-height:32px;padding:0 10px;font-size:10.5px;">Remover</button>
+      <input type="file" id="azPinEditorPhotoCamInp" accept="image/*" capture="environment" style="display:none;">
       <input type="file" id="azPinEditorPhotoFileInp" accept="image/*" multiple style="display:none;">
     </div>
   </div>
@@ -4217,11 +4219,13 @@
     <script defer src="./js/core/az-idb.js"></script>
     <script defer src="./js/core/nexos-sdk.js"></script>
     <script defer src="./js/ui/mission-modes.js"></script>
+    <script defer src="./data/territory-lookup.js"></script>
     <script defer src="./js/modules/territory-units.js"></script>
     <script defer src="./js/modules/orientation-orbe.js"></script>
     <script defer src="./js/map/pmtiles-adapter.js"></script>
     <script defer src="./js/modules/map-core.js"></script>
     <script defer src="./js/modules/voice/voice-tactical.js"></script>
+    <script defer src="./js/modules/map-draw-canvas.js"></script>
     <script defer src="./js/modules/map-layers.js"></script>
     <script defer src="./js/modules/tac/tac-planta-ui.js"></script>
     <script defer src="./js/modules/tac/tac-dock-menu.js"></script>

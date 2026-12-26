@@ -60,6 +60,11 @@ public class AzimuteQthService extends Service implements SensorEventListener {
     private String lastSuburb = "PATRULHAMENTO";
     private String lastUnit = "";
     private String lastAcc = "";
+    private String lastCity = "";
+    private String lastBearingLabel = "";
+    private float lastBearingDeg = Float.NaN;
+    private double prevMotionLat = Double.NaN;
+    private double prevMotionLon = Double.NaN;
     private double lastResolvedLat = Double.NaN;
     private double lastResolvedLon = Double.NaN;
     private long lastJsUpdateMs = 0L;
@@ -303,6 +308,58 @@ public class AzimuteQthService extends Service implements SensorEventListener {
         super.onDestroy();
     }
 
+    private static String bearingToCardinalLabel(float deg) {
+        float norm = ((deg % 360f) + 360f) % 360f;
+        if (norm >= 337.5f || norm < 22.5f) return "Norte";
+        if (norm < 67.5f) return "Nordeste";
+        if (norm < 112.5f) return "Leste";
+        if (norm < 157.5f) return "Sudeste";
+        if (norm < 202.5f) return "Sul";
+        if (norm < 247.5f) return "Sudoeste";
+        if (norm < 292.5f) return "Oeste";
+        return "Noroeste";
+    }
+
+    private void updateBearingFromLocation(Location loc) {
+        if (loc == null) return;
+        double lat = loc.getLatitude();
+        double lon = loc.getLongitude();
+        float spd = loc.hasSpeed() ? loc.getSpeed() : 0f;
+        float distM = 0f;
+        if (!Double.isNaN(prevMotionLat) && !Double.isNaN(prevMotionLon)) {
+            float[] res = new float[1];
+            Location.distanceBetween(prevMotionLat, prevMotionLon, lat, lon, res);
+            distM = res[0];
+        }
+        boolean movingFast = spd >= 1.39f; // >= 5 km/h
+        boolean movedEnough = distM >= 15f;
+        if (movingFast || movedEnough) {
+            float nextDeg = Float.NaN;
+            if (loc.hasBearing() && movingFast) {
+                nextDeg = loc.getBearing();
+            } else if (!Double.isNaN(prevMotionLat) && !Double.isNaN(prevMotionLon) && distM >= 8f) {
+                Location prev = new Location("prev");
+                prev.setLatitude(prevMotionLat);
+                prev.setLongitude(prevMotionLon);
+                nextDeg = prev.bearingTo(loc);
+            }
+            if (!Float.isNaN(nextDeg)) {
+                float normDeg = ((nextDeg % 360f) + 360f) % 360f;
+                float diff = Float.isNaN(lastBearingDeg) ? 180f : Math.abs(normDeg - lastBearingDeg);
+                if (diff > 180f) diff = 360f - diff;
+                if (lastBearingLabel.isEmpty() || diff >= 22f) {
+                    lastBearingDeg = normDeg;
+                    lastBearingLabel = bearingToCardinalLabel(normDeg);
+                }
+            }
+            prevMotionLat = lat;
+            prevMotionLon = lon;
+        } else if (Double.isNaN(prevMotionLat)) {
+            prevMotionLat = lat;
+            prevMotionLon = lon;
+        }
+    }
+
     private static String sanitizeStreetText(String raw) {
         if (raw == null) return "";
         String s = raw.trim().replaceFirst("^(?i)QTH\\s*:\\s*", "");
@@ -342,6 +399,11 @@ public class AzimuteQthService extends Service implements SensorEventListener {
         String rawStreet = sanitizeStreetText(lastStreet);
         if (rawStreet.isEmpty()) {
             rawStreet = "Sincronizando endereço via GPS...";
+        } else if (!lastBearingLabel.isEmpty() && !rawStreet.toLowerCase(Locale.ROOT).contains("sentido")) {
+            rawStreet = rawStreet + " • sentido " + lastBearingLabel;
+        }
+        if (!lastCity.isEmpty() && !suburbDisplay.toLowerCase(Locale.ROOT).contains(lastCity.toLowerCase(Locale.ROOT))) {
+            suburbDisplay = suburbDisplay + ", " + lastCity;
         }
 
         // Título principal em negrito com a via/número (sem prefixos QTH: / BAIRRO: nem repetição no corpo)
@@ -481,6 +543,7 @@ public class AzimuteQthService extends Service implements SensorEventListener {
         if (!forceResolve && (now - lastJsUpdateMs) < 4000L) {
             return;
         }
+        updateBearingFromLocation(loc);
         final double lat = loc.getLatitude();
         final double lon = loc.getLongitude();
         final float acc = loc.hasAccuracy() ? loc.getAccuracy() : 0f;
@@ -529,6 +592,9 @@ public class AzimuteQthService extends Service implements SensorEventListener {
                         lastSuburb = cleanSub;
                     }
                     String cleanCity = a.getLocality() != null ? a.getLocality().trim() : (a.getSubAdminArea() != null ? a.getSubAdminArea().trim() : "");
+                    if (!cleanCity.isEmpty()) {
+                        lastCity = cleanCity;
+                    }
                     if (!resolvedRoadOnly.isEmpty()) {
                         try {
                             Intent qthBr = new Intent("br.com.azimute.app.NATIVE_QTH_RESOLVED");

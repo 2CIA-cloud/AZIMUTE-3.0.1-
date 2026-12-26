@@ -622,7 +622,7 @@
       }
       if (m.doubleClickZoom) (panLockTool || fullLock) ? m.doubleClickZoom.disable() : m.doubleClickZoom.enable();
       if (m.dragRotate) fullLock ? m.dragRotate.disable() : m.dragRotate.enable();
-      if (m.scrollZoom) fullLock ? m.scrollZoom.disable() : m.scrollZoom.enable();
+      if (m.scrollZoom) (panLockTool || fullLock) ? m.scrollZoom.disable() : m.scrollZoom.enable();
       if (m.touchPitch) (drawOrErase || fullLock) ? m.touchPitch.disable() : m.touchPitch.enable();
       if (m.boxZoom) fullLock ? m.boxZoom.disable() : m.boxZoom.enable();
       const c = typeof m.getContainer === "function" ? m.getContainer() : null;
@@ -7164,6 +7164,9 @@
     };
     map._azResetPointers = function () {
       if (isFreeDrawing) finishFreeStroke();
+      if (window.AzDrawCanvas && typeof window.AzDrawCanvas.end === "function") {
+        window.AzDrawCanvas.end();
+      }
       activePointers.clear();
       pendingTextPick = null;
       isFreeDrawing = false;
@@ -7189,6 +7192,9 @@
     const finishFreeStroke = function () {
       if (!isFreeDrawing) return;
       isFreeDrawing = false;
+      if (window.AzDrawCanvas && typeof window.AzDrawCanvas.end === "function") {
+        window.AzDrawCanvas.end();
+      }
       if (drawRafPending) {
         cancelAnimationFrame(drawRafPending);
         drawRafPending = 0;
@@ -7287,15 +7293,26 @@
         const wPx = Math.max(2, Math.min(16, Number(tac.penWidth) || 4));
         const initCoords = [[ll.lng, ll.lat], [ll.lng + 1e-6, ll.lat]];
         initCoords._azSeededTwo = true;
+        const strokeCol = tac.activeDrawColor || getColorHex(tac.myColorId);
         tac.drawStrokes.push({
           id: "stk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
           coords: initCoords,
-          color: tac.activeDrawColor || getColorHex(tac.myColorId),
+          color: strokeCol,
           width: wPx,
           strokeWidth: wPx,
           updatedAt: Date.now()
         });
-        renderFreehandStrokes(false, true);
+        if (window.AzDrawCanvas && typeof window.AzDrawCanvas.begin === "function") {
+          const rDown = container.getBoundingClientRect();
+          window.AzDrawCanvas.begin(container, {
+            x: ev.clientX - rDown.left,
+            y: ev.clientY - rDown.top,
+            color: resolveSmartDisplayColor(strokeCol, "stroke"),
+            width: wPx
+          });
+        } else {
+          renderFreehandStrokes(false, true);
+        }
         return;
       }
 
@@ -7540,7 +7557,9 @@
               }
             }
           }
-          if (!drawRafPending) {
+          if (window.AzDrawCanvas && typeof window.AzDrawCanvas.addPoint === "function") {
+            window.AzDrawCanvas.addPoint(ev.clientX - r.left, ev.clientY - r.top);
+          } else if (!drawRafPending) {
             drawRafPending = requestAnimationFrame(function () {
               drawRafPending = 0;
               if (isFreeDrawing) renderFreehandStrokes(false, true);
@@ -10969,6 +10988,11 @@
     tac.pendingPinCoords = null;
     document.getElementById("azPinEditorModal").classList.remove("is-open");
   });
+  onClick("azPinEditorPhotoCamBtn", function () {
+    tac._pinPhotoSwapMode = false;
+    const inp = document.getElementById("azPinEditorPhotoCamInp");
+    if (inp) inp.click();
+  });
   onClick("azPinEditorPhotoPickBtn", function () {
     tac._pinPhotoSwapMode = false;
     const inp = document.getElementById("azPinEditorPhotoFileInp");
@@ -10983,10 +11007,8 @@
     tac.editingPinPhotoUrls = [];
     syncPinEditorPhotoUi();
   });
-  const pinEdPhotoInp = document.getElementById("azPinEditorPhotoFileInp");
-  if (pinEdPhotoInp) {
-    pinEdPhotoInp.addEventListener("change", function () {
-      const files = this.files ? Array.from(this.files) : [];
+  const handlePinEditorPhotoSelection = function (fileList) {
+      const files = fileList ? Array.from(fileList) : [];
       if (!files.length) return;
       if (!Array.isArray(tac.editingPinPhotoUrls)) tac.editingPinPhotoUrls = [];
       if (tac._pinPhotoSwapMode && tac.editingPinPhotoUrls.length > 0) {
@@ -11020,9 +11042,17 @@
         rd.readAsDataURL(f);
       });
       tac._pinPhotoSwapMode = false;
-      this.value = "";
-    });
-  }
+  };
+  ["azPinEditorPhotoFileInp", "azPinEditorPhotoCamInp"].forEach(function (inpId) {
+    const el = document.getElementById(inpId);
+    if (el && !el.dataset.azBound) {
+      el.dataset.azBound = "1";
+      el.addEventListener("change", function () {
+        handlePinEditorPhotoSelection(this.files);
+        this.value = "";
+      });
+    }
+  });
 
   onClick("azConfirmPinSaveBtn", function () {
     const rawName = (document.getElementById("azPinCustomNameInput").value || "MARCADOR").trim().toUpperCase().replace(/^\[FOTO\]\s*/i, "");

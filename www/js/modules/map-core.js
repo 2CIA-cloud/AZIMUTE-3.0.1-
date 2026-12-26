@@ -285,8 +285,8 @@ function initAzimuteGeo() {
     collectResourceTiming: false,
     renderWorldCopies: false,
     cancelPendingTileRequestsWhileZooming: false,
-    maxTileCacheSize: isNativeApk ? 680 : (isMobileGpu ? 680 : 960),
-    maxTileCacheZoomLevels: 7,
+    maxTileCacheSize: isNativeApk ? 960 : (isMobileGpu ? 960 : 1280),
+    maxTileCacheZoomLevels: 9,
     preserveDrawingBuffer: false,
     trackResize: true,
     pixelRatio: getTargetPixelRatio(mapQualityMode),
@@ -438,7 +438,7 @@ function initAzimuteGeo() {
     if (typeof azimuteCurrentViewId === "string" && azimuteCurrentViewId !== "gps") return;
     if (!isStyleReady(map)) return;
     const now = Date.now();
-    if (now - _azLastPrefetchMs < 900) return;
+    if (now - _azLastPrefetchMs < 2500) return;
     const tpls = getActiveVectorTileTemplates();
     if (!tpls.length) return;
     _azLastPrefetchMs = now;
@@ -481,10 +481,9 @@ function initAzimuteGeo() {
       }
       prefetchForwardTiles();
     };
-    _azPrefetchTimer = setTimeout(exec, 260);
+    _azPrefetchTimer = setTimeout(exec, 550);
   }
-  map.on("move", scheduleForwardTilePrefetch);
-  map.on("moveend", scheduleForwardTilePrefetch);
+    map.on("moveend", scheduleForwardTilePrefetch);
   map.on("idle", scheduleForwardTilePrefetch);
 
   function safeMapResize() {

@@ -361,7 +361,41 @@
             }
         }
 
+        function azBindHomeProximityCardClicks() {
+            const bindCard = (cardId, handler) => {
+                const el = document.getElementById(cardId);
+                if (!el || el.dataset.azCardBound === '1') return;
+                el.dataset.azCardBound = '1';
+                el.addEventListener('click', (ev) => {
+                    if (ev && ev.target && ev.target.closest && ev.target.closest('.az-route-btn, a, button')) return;
+                    handler();
+                });
+            };
+            bindCard('homeSupportPoliceCard', () => {
+                const name = (document.getElementById('homeClosestPoliceName')?.textContent || '').trim();
+                const addr = (document.getElementById('homeClosestPoliceAddr')?.textContent || '').trim();
+                if (name && typeof window.openBattalionPlaceholder === 'function') {
+                    window.openBattalionPlaceholder(name, 'RMBH', addr);
+                } else if (typeof showView === 'function') {
+                    showView('regioes');
+                }
+            });
+            bindCard('homeSupportHospitalCard', () => {
+                if (typeof showView === 'function') showView('saude');
+            });
+            bindCard('homeSupportFuelCard', () => {
+                const name = (document.getElementById('homeClosestFuelName')?.textContent || '').trim();
+                const addr = (document.getElementById('homeClosestFuelAddr')?.textContent || '').trim();
+                if (name && /d+ºs*BPM/i.test(name) && typeof window.openBattalionPlaceholder === 'function') {
+                    window.openBattalionPlaceholder(name.match(/d+ºs*BPM/i)[0], 'RMBH', addr);
+                } else if (typeof showView === 'function') {
+                    showView('regioes');
+                }
+            });
+        }
+
         function applyNearestSupportPrefsToDom() {
+            azBindHomeProximityCardClicks();
             const prefs = getNearestSupportPrefs();
             const cPol = document.getElementById('chkSupportShowPolice');
             const cHosp = document.getElementById('chkSupportShowHospital');
@@ -3947,7 +3981,8 @@
                     const tPos = window.azimuteTacState && window.azimuteTacState.myPos;
                     const latC = (tPos && typeof tPos.lat === 'number') ? tPos.lat : (typeof azimuteLastGeoLat === 'number' ? azimuteLastGeoLat : null);
                     const lngC = (tPos && typeof tPos.lng === 'number') ? tPos.lng : (typeof azimuteLastGeoLon === 'number' ? azimuteLastGeoLon : null);
-                    if (gm && latC !== null && lngC !== null && typeof gm.jumpTo === 'function') {
+                    if (gm && !gm._azInitialCentered && latC !== null && lngC !== null && typeof gm.jumpTo === 'function') {
+                        gm._azInitialCentered = true;
                         gm.jumpTo({ center: [lngC, latC], zoom: Math.max(gm.getZoom ? gm.getZoom() : 14, 15.2) });
                     }
                 }, 30);
