@@ -3827,6 +3827,220 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
     window.azInjectPrimeIntoBattalionView = azInjectPrimeIntoBattalionView;
     window.azInjectPrimeIntoDrawerApoio = azInjectPrimeIntoDrawerApoio;
 
+    const AZ_PRIME_RMBH_PRIORITY = [
+        'BELO HORIZONTE', 'CONTAGEM', 'BETIM', 'RIBEIRAO DAS NEVES', 'IBIRITE',
+        'SANTA LUZIA', 'SABARA', 'NOVA LIMA', 'VESPASIANO', 'LAGOA SANTA',
+        'PEDRO LEOPOLDO', 'ESMERALDAS', 'BRUMADINHO', 'MATEUS LEME', 'IGARAPE',
+        'JUATUBA', 'SARZEDO', 'MARIO CAMPOS', 'SAO JOAQUIM DE BICAS', 'CAETE',
+        'RAPOSOS', 'RIO ACIMA', 'CONFINS', 'SAO JOSE DA LAPA'
+    ];
+
+    let azPrimeDirSortMode = 'proximidade'; // 'proximidade' | 'az'
+    let azPrimeDirOpenCities = new Set();
+
+    function azPrimeBuildCityGroups() {
+        const list = Array.isArray(window.AZIMUTE_PRIME_POSTOS) ? window.AZIMUTE_PRIME_POSTOS : [];
+        const groups = new Map();
+        list.forEach(p => {
+            const rawCity = String(p.cidade || 'OUTROS').trim() || 'OUTROS';
+            const key = azPrimeNorm(rawCity);
+            if (!groups.has(key)) {
+                groups.set(key, { key, label: rawCity, items: [] });
+            }
+            groups.get(key).items.push(p);
+        });
+        return Array.from(groups.values());
+    }
+
+    function azPrimeSortCityGroups(groups, mode) {
+        const curCityNorm = azPrimeNorm(typeof azimuteCurrentCity === 'string' ? azimuteCurrentCity : '');
+        const copy = groups.slice();
+        if (mode === 'az') {
+            copy.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+            return copy;
+        }
+        // Proximidade: cidade atual primeiro -> RMBH prioritárias -> demais em ordem alfabética
+        copy.sort((a, b) => {
+            const aCur = curCityNorm && (a.key === curCityNorm || a.key.includes(curCityNorm) || curCityNorm.includes(a.key));
+            const bCur = curCityNorm && (b.key === curCityNorm || b.key.includes(curCityNorm) || curCityNorm.includes(b.key));
+            if (aCur && !bCur) return -1;
+            if (!aCur && bCur) return 1;
+            const aIdx = AZ_PRIME_RMBH_PRIORITY.indexOf(a.key.toUpperCase());
+            const bIdx = AZ_PRIME_RMBH_PRIORITY.indexOf(b.key.toUpperCase());
+            if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+            if (aIdx !== -1) return -1;
+            if (bIdx !== -1) return 1;
+            return a.label.localeCompare(b.label, 'pt-BR');
+        });
+        return copy;
+    }
+
+    function azRenderPrimeDirectoryList() {
+        const listEl = document.getElementById('azPrimeDirList');
+        const countEl = document.getElementById('azPrimeDirCount');
+        const searchEl = document.getElementById('azPrimeDirSearch');
+        if (!listEl) return;
+
+        const q = azPrimeNorm(searchEl ? searchEl.value : '');
+        const curCityNorm = azPrimeNorm(typeof azimuteCurrentCity === 'string' ? azimuteCurrentCity : '');
+        const curSubNorm = azPrimeNorm(typeof azimuteCurrentSuburb === 'string' ? azimuteCurrentSuburb : '');
+
+        let groups = azPrimeSortCityGroups(azPrimeBuildCityGroups(), azPrimeDirSortMode);
+
+        let totalMatched = 0;
+        const filteredGroups = [];
+        groups.forEach(g => {
+            let items = g.items;
+            if (q) {
+                const cityMatches = g.key.includes(q);
+                items = cityMatches ? g.items : g.items.filter(p => {
+                    const hay = azPrimeNorm([p.nomeFantasia, p.razaoSocial, p.bandeira, p.bairro, p.enderecoCompleto, p.cidade].join(' '));
+                    return hay.includes(q);
+                });
+            }
+            if (items.length > 0) {
+                totalMatched += items.length;
+                filteredGroups.push({ key: g.key, label: g.label, items });
+            }
+        });
+
+        if (countEl) {
+            countEl.textContent = `${totalMatched} posto${totalMatched === 1 ? '' : 's'} em ${filteredGroups.length} cidade${filteredGroups.length === 1 ? '' : 's'}`;
+        }
+
+        if (!filteredGroups.length) {
+            listEl.innerHTML = `<div class="bg-[#141416] border border-[#262629] rounded-xl p-5 text-center text-xs text-gray-400">Nenhum posto PRIME encontrado para essa busca.</div>`;
+            return;
+        }
+
+        const autoExpand = q.length >= 2;
+        listEl.innerHTML = filteredGroups.map(g => {
+            const isCurCity = curCityNorm && (g.key === curCityNorm || g.key.includes(curCityNorm) || curCityNorm.includes(g.key));
+            const isOpen = autoExpand || azPrimeDirOpenCities.has(g.key) || (!q && azPrimeDirSortMode === 'proximidade' && isCurCity && azPrimeDirOpenCities.size === 0);
+
+            const sortedItems = g.items.slice().sort((a, b) => {
+                if (isCurCity && curSubNorm) {
+                    const aSub = azPrimeNorm(a.bairro).includes(curSubNorm) ? 0 : 1;
+                    const bSub = azPrimeNorm(b.bairro).includes(curSubNorm) ? 0 : 1;
+                    if (aSub !== bSub) return aSub - bSub;
+                }
+                return (a.bairro || '').localeCompare(b.bairro || '', 'pt-BR') || (a.nomeFantasia || '').localeCompare(b.nomeFantasia || '', 'pt-BR');
+            });
+
+            const cardsHtml = isOpen ? `<div class="p-3 pt-0 space-y-2 border-t border-[#262629]">${sortedItems.map(p => {
+                const telDigits = String(p.telefone || '').replace(/\D/g, '');
+                const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
+                return `
+                <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#262629] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2">
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <strong class="text-xs sm:text-sm font-bold text-[#F5F5F5] break-words">${azPrimeEsc(p.nomeFantasia || p.razaoSocial)}</strong>
+                            <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40">${azPrimeEsc(p.bandeira || 'PRIME')}</span>
+                        </div>
+                        <p class="text-xs text-gray-300 break-words">${azPrimeEsc(p.enderecoCompleto)} — ${azPrimeEsc(p.bairro)}</p>
+                        <p class="text-[11px] text-gray-400 break-words">
+                            ${telHref ? `<a href="${telHref}" class="text-[#C5A869] font-mono font-semibold underline">${azPrimeEsc(p.telefone)}</a>` : `<span>${azPrimeEsc(p.telefone || 'Tel: --')}</span>`}
+                            ${p.horarioFuncionamento ? ` • ${azPrimeEsc(p.horarioFuncionamento)}` : ''}
+                        </p>
+                    </div>
+                    <a href="${azPrimeBuildRouteUrl(p)}" target="_blank" class="az-route-btn min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center shrink-0">Rota</a>
+                </div>`;
+            }).join('')}</div>` : '';
+
+            return `
+            <div class="bg-[#141416] border ${isCurCity ? 'border-[#C5A869]/60' : 'border-[#262629]'} rounded-xl overflow-hidden">
+                <button type="button" onclick="window.azTogglePrimeDirCity('${azPrimeEsc(g.key)}')" class="w-full min-h-[50px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#1A1A1E] transition-colors">
+                    <div class="min-w-0 flex items-center gap-2">
+                        <span class="text-sm font-bold ${isCurCity ? 'text-[#C5A869]' : 'text-[#F5F5F5]'} truncate">${azPrimeEsc(g.label)}</span>
+                        ${isCurCity ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#C5A869]/15 text-[#C5A869] border border-[#C5A869]/40 shrink-0">Atual</span>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs font-mono text-[#C5A869]">${g.items.length}</span>
+                        <span class="text-xs text-gray-400">${isOpen ? '▲' : '▼'}</span>
+                    </div>
+                </button>
+                ${cardsHtml}
+            </div>`;
+        }).join('');
+    }
+
+    function azTogglePrimeDirCity(cityKey) {
+        if (azPrimeDirOpenCities.has(cityKey)) {
+            azPrimeDirOpenCities.delete(cityKey);
+        } else {
+            azPrimeDirOpenCities.add(cityKey);
+        }
+        azRenderPrimeDirectoryList();
+    }
+
+    function azSetPrimeDirSort(mode) {
+        azPrimeDirSortMode = mode === 'az' ? 'az' : 'proximidade';
+        const btnProx = document.getElementById('azPrimeSortProxBtn');
+        const btnAz = document.getElementById('azPrimeSortAzBtn');
+        if (btnProx) {
+            btnProx.className = azPrimeDirSortMode === 'proximidade'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer';
+        }
+        if (btnAz) {
+            btnAz.className = azPrimeDirSortMode === 'az'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer';
+        }
+        azRenderPrimeDirectoryList();
+    }
+
+    function openPrimePostosDirectory() {
+        let modal = document.getElementById('azPrimeDirectoryModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'azPrimeDirectoryModal';
+            modal.className = 'fixed inset-0 z-[9990] bg-[#09090B]/95 backdrop-blur-sm flex flex-col font-sans';
+            modal.innerHTML = `
+                <div class="max-w-3xl w-full mx-auto flex flex-col h-full p-3 sm:p-4 gap-3">
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#C5A869] block">Rede Credenciada SEPLAG-MG</span>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#F5F5F5]">Postos PRIME por Cidade</h2>
+                        </div>
+                        <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[#141416] border border-[#262629] text-gray-300 hover:text-[#C5A869] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
+                    </div>
+                    <div class="space-y-2">
+                        <input id="azPrimeDirSearch" type="text" autocomplete="off" placeholder="Buscar por cidade, bairro, nome do posto ou bandeira..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#262629] text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A869]">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="azPrimeSortProxBtn" onclick="window.azSetPrimeDirSort('proximidade')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer">Proximidade</button>
+                                <button type="button" id="azPrimeSortAzBtn" onclick="window.azSetPrimeDirSort('az')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer">Ordem Alfabética (A–Z)</button>
+                            </div>
+                            <span id="azPrimeDirCount" class="text-[11px] font-mono text-[#C5A869]">--</span>
+                        </div>
+                    </div>
+                    <div id="azPrimeDirList" class="flex-1 overflow-y-auto space-y-2 pb-6"></div>
+                </div>`;
+            document.body.appendChild(modal);
+            const inp = document.getElementById('azPrimeDirSearch');
+            if (inp) {
+                let tmr = null;
+                inp.addEventListener('input', () => {
+                    clearTimeout(tmr);
+                    tmr = setTimeout(azRenderPrimeDirectoryList, 120);
+                });
+            }
+        }
+        modal.classList.remove('hidden');
+        azSetPrimeDirSort(azPrimeDirSortMode);
+    }
+
+    function closePrimePostosDirectory() {
+        const modal = document.getElementById('azPrimeDirectoryModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    window.azTogglePrimeDirCity = azTogglePrimeDirCity;
+    window.azSetPrimeDirSort = azSetPrimeDirSort;
+    window.openPrimePostosDirectory = openPrimePostosDirectory;
+    window.closePrimePostosDirectory = closePrimePostosDirectory;
+
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', () => {
             azUpdateHomePrimeFuelCard(typeof azimuteCurrentCity === 'string' ? azimuteCurrentCity : '', typeof azimuteCurrentSuburb === 'string' ? azimuteCurrentSuburb : '');

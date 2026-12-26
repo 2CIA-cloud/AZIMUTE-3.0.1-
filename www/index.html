@@ -1331,7 +1331,10 @@
                     <div id="homeSupportPrimeFuelCard" role="button" tabindex="0" class="az-flat-card bg-[#0D0D0D] p-3.5 rounded-xl border border-[#262629] space-y-1.5 cursor-pointer hover:border-[#C5A869]/60 transition-colors">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869]">Abastecimento (PRIME)</span>
-                            <span id="homeClosestPrimeFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">PRIME MG</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="event.stopPropagation(); if(typeof window.openPrimePostosDirectory==='function') window.openPrimePostosDirectory();" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40 hover:bg-[#262629] transition-colors cursor-pointer">Por Cidades</button>
+                                <span id="homeClosestPrimeFuelDist" class="az-dist-pill text-[11px] font-mono font-semibold shrink-0">PRIME MG</span>
+                            </div>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0 flex-1 space-y-0.5">
