@@ -10236,7 +10236,6 @@
           : "";
         return `<div style="display:flex;gap:4px;align-items:stretch;">
           <button type="button" class="az-search-res-item" data-sr="${i}" style="flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>${it.display_name}${eta}</span>${badgeHtml}</button>
-          <button type="button" class="az-atak-tool-btn is-active" data-sr-bh="${i}" style="height:auto !important;padding:0 8px !important;border-color:#F97316 !important;color:#F97316 !important;" title="Travar Cão de Busca">ALVO</button>
         </div>`;
       }).join("");
       list.querySelectorAll("[data-sr]").forEach(function (b) {
@@ -10264,21 +10263,6 @@
           document.getElementById("azMapSearchOverlay").classList.remove("is-open");
           const togBtn = document.getElementById("azHudSearchToggleBtn");
           if (togBtn) togBtn.classList.remove("is-active");
-        });
-      });
-      list.querySelectorAll("[data-sr-bh]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          const it = res[parseInt(b.getAttribute("data-sr-bh"), 10)];
-          if (it) {
-            const targetLat = parseFloat(it.lat);
-            const targetLng = parseFloat(it.lng !== undefined ? it.lng : it.lon);
-            const shortName = it.shortName || it.title || (it.display_name || "ALVO").split(",")[0];
-            setBloodhoundTarget({ type: "point", id: "bh_" + Date.now(), label: shortName.toUpperCase(), lat: targetLat, lng: targetLng });
-            const m = getActiveMap();
-            if (m) m.flyTo({ center: [targetLng, targetLat], zoom: 16, essential: true });
-            showToast("CÃO DE BUSCA travado: " + shortName);
-          }
-          document.getElementById("azMapSearchOverlay").classList.remove("is-open");
         });
       });
     } catch (_) { list.innerHTML = `<div style="font-size:9.5px;color:#EF4444;">Falha na busca.</div>`; }

@@ -7,13 +7,15 @@
   "use strict";
 
   const LOCAL_DEBOUNCE_MS = 150;
-  const NOMINATIM_DEBOUNCE_MS = 1050;
+  const NOMINATIM_DEBOUNCE_MS = 700;
+  const NOMINATIM_MIN_GAP_MS = 1000;
   const BH_VIEWBOX = "-44.55,-19.45,-43.45,-20.30";
 
   let localInputTimer = null;
   let nominatimTimer = null;
   let nominatimAbort = null;
   let lastNominatimAt = 0;
+  let activeSearchSeq = 0;
   let shardCache = null;
   let activeDest = null;
   let vectorEnabled = false;
@@ -226,28 +228,30 @@
 
   async function queryNominatimFallback(query) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return [];
-    const now = Date.now();
-    const waitMs = Math.max(0, 1000 - (now - lastNominatimAt));
-    if (waitMs > 0) {
-      await new Promise((r) => setTimeout(r, waitMs));
-    }
     if (nominatimAbort) {
       try { nominatimAbort.abort(); } catch (_) {}
     }
-    nominatimAbort = new AbortController();
+    const ctrl = new AbortController();
+    nominatimAbort = ctrl;
+
+    const now = Date.now();
+    const waitMs = Math.max(0, NOMINATIM_MIN_GAP_MS - (now - lastNominatimAt));
+    if (waitMs > 0) {
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+    if (ctrl.signal.aborted) return [];
     lastNominatimAt = Date.now();
 
     const qNorm = normText(query);
-    const fullQ = qNorm.includes("minas gerais") || qNorm.includes("belo horizonte")
-      ? query
-      : `${query}, Belo Horizonte, MG, Brasil`;
+    const hasUfOrCity = /\b(mg|minas gerais|belo horizonte|contagem|betim|ibirite|sabara|nova lima|ribeirao das neves|santa luzia|vespasiano)\b/.test(qNorm);
+    const fullQ = hasUfOrCity ? query : `${query}, Minas Gerais, Brasil`;
 
     const url =
-      `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&countrycodes=br&viewbox=${BH_VIEWBOX}&bounded=1&accept-language=pt-BR&q=${encodeURIComponent(fullQ)}`;
+      `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&viewbox=${BH_VIEWBOX}&bounded=1&accept-language=pt-BR&q=${encodeURIComponent(fullQ)}`;
 
     const res = await fetch(url, {
       headers: { Accept: "application/json" },
-      signal: nominatimAbort.signal
+      signal: ctrl.signal
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -255,10 +259,10 @@
 
     return (Array.isArray(data) ? data : []).map((it) => {
       const addr = it.address || {};
-      const road = addr.road || addr.pedestrian || it.name || (it.display_name || "").split(",")[0];
+      const road = addr.road || addr.pedestrian || addr.footway || it.name || (it.display_name || "").split(",")[0];
       const num = addr.house_number ? `, ${addr.house_number}` : "";
       const suburb = addr.suburb || addr.neighbourhood || addr.quarter || "";
-      const city = addr.city || addr.town || addr.municipality || "Belo Horizonte";
+      const city = addr.city || addr.town || addr.municipality || "RMBH";
       const lt = Number(it.lat);
       const ln = Number(it.lon);
       const badge = resolveBadge(suburb || it.display_name, city, lt, ln);
@@ -268,17 +272,22 @@
         lat: lt,
         lng: ln,
         badge,
-        category: "OSM",
+        category: "Rua",
         distKm: haversineKm(gps.lat, gps.lng, lt, ln),
         source: "nominatim"
       };
     });
   }
 
-  function renderResultsList(listEl, results, onSelect) {
+  function renderResultsList(listEl, results, onSelect, opts) {
     if (!listEl) return;
+    const isLoading = Boolean(opts && opts.loading);
+    const emptyMsg = (opts && opts.emptyMsg) || "Nenhum endereço encontrado.";
+
     if (!results.length) {
-      listEl.innerHTML = `<div class="az-hybrid-empty">Nenhum local encontrado na base offline.</div>`;
+      listEl.innerHTML = isLoading
+        ? `<div class="az-hybrid-loading">Buscando ruas...</div>`
+        : `<div class="az-hybrid-empty">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
@@ -303,7 +312,7 @@
           </button>
         `;
       })
-      .join("");
+      .join("") + (isLoading ? `<div class="az-hybrid-loading">Buscando mais ruas...</div>` : "");
 
     listEl.querySelectorAll("[data-hyb-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -511,31 +520,60 @@
     inputEl.addEventListener("input", () => {
       clearTimeout(localInputTimer);
       clearTimeout(nominatimTimer);
+      if (nominatimAbort) {
+        try { nominatimAbort.abort(); } catch (_) {}
+      }
+      const seq = ++activeSearchSeq;
       const q = (inputEl.value || "").trim();
       if (q.length < 2) {
         listEl.innerHTML = "";
         return;
       }
 
+      const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+
       // 1. Autocomplete instantâneo offline-first (150 ms)
       localInputTimer = setTimeout(async () => {
+        if (seq !== activeSearchSeq) return;
         await ensureShardLoaded();
-        const localHits = buildLocalCandidates(q);
-        renderResultsList(listEl, localHits, selectDestination2D);
+        if (seq !== activeSearchSeq) return;
 
-        // 2. Complemento online opcional (Nominatim >= 1000 ms)
-        if (q.length >= 4 && localHits.length < 3 && (typeof navigator === "undefined" || navigator.onLine !== false)) {
+        const localHits = buildLocalCandidates(q);
+        const shouldQueryOnline = isOnline && q.length >= 3 && localHits.length < 3;
+
+        renderResultsList(listEl, localHits, selectDestination2D, {
+          loading: shouldQueryOnline,
+          emptyMsg: isOnline ? "Nenhum endereço encontrado." : "Nenhum local encontrado na base offline."
+        });
+
+        // 2. Complemento automático online (Nominatim BH/RMBH) enquanto digita
+        if (shouldQueryOnline) {
           nominatimTimer = setTimeout(async () => {
+            if (seq !== activeSearchSeq) return;
             try {
               const onlineHits = await queryNominatimFallback(q);
-              if (!onlineHits.length) return;
+              if (seq !== activeSearchSeq) return;
               const merged = [...localHits];
-              const seen = new Set(localHits.map((x) => normText(x.title)));
+              const seen = new Set(localHits.map((x) => `${normText(x.title)}_${x.lat.toFixed(4)}`));
               onlineHits.forEach((oh) => {
-                if (!seen.has(normText(oh.title))) merged.push(oh);
+                const k = `${normText(oh.title)}_${oh.lat.toFixed(4)}`;
+                if (!seen.has(k)) {
+                  seen.add(k);
+                  merged.push(oh);
+                }
               });
-              renderResultsList(listEl, merged.slice(0, 8), selectDestination2D);
-            } catch (_) {}
+              renderResultsList(listEl, merged.slice(0, 8), selectDestination2D, {
+                loading: false,
+                emptyMsg: "Nenhum endereço encontrado na RMBH."
+              });
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+              if (seq !== activeSearchSeq) return;
+              renderResultsList(listEl, localHits, selectDestination2D, {
+                loading: false,
+                emptyMsg: "Nenhum endereço encontrado."
+              });
+            }
           }, NOMINATIM_DEBOUNCE_MS);
         }
       }, LOCAL_DEBOUNCE_MS);

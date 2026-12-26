@@ -3682,6 +3682,13 @@
   color: #9E9A8F;
 }
 
+.az-hybrid-loading {
+  padding: 7px 10px;
+  font-size: 10.5px;
+  color: #C5A869;
+  font-style: italic;
+}
+
 .az-hybrid-dest-pin {
   width: 14px;
   height: 14px;

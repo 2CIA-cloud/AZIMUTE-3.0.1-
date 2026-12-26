@@ -389,7 +389,7 @@
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
                     </div>
-                    <div id="gridQuickAccessGrid" class="grid grid-cols-5 gap-1.5">
+                    <div id="gridQuickAccessGrid" class="grid grid-cols-3 gap-1.5">
                         <!-- Preenchido dinamicamente por renderQuickAccessGrid() -->
                     </div>
                 </div>
@@ -1140,7 +1140,7 @@
                 </div>
 
                 <!-- GRADE DINÂMICA DE BOTÕES DO ACESSO RÁPIDO -->
-                <div id="homeQuickAccessGrid" class="grid grid-cols-5 gap-2 sm:gap-3">
+                <div id="homeQuickAccessGrid" class="grid grid-cols-3 gap-2 sm:gap-3">
                     <!-- 1º Mapa -->
                     <button type="button" onclick="showView('gps')" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
                         <i data-lucide="locate-fixed" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
@@ -1169,6 +1169,12 @@
                     <button type="button" onclick="showView('estadios')" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
                         <i data-lucide="trophy" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
                         <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">Estádios</span>
+                    </button>
+
+                    <!-- 6º Scanner -->
+                    <button type="button" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="min-h-[46px] py-1.5 bg-pmmg-dark hover:bg-pmmg-card border border-pmmg-gold/40 hover:border-pmmg-gold rounded-xl flex flex-col items-center justify-center px-1.5 text-center transition-all active:scale-95 cursor-pointer group shadow">
+                        <i data-lucide="camera" stroke-width="1.5" class="w-4 h-4 text-pmmg-gold mb-0.5 group-hover:scale-105 transition-transform"></i>
+                        <span class="text-[10px] sm:text-xs font-bold text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-normal break-words w-full">Scanner</span>
                     </button>
                 </div>
             </div>
