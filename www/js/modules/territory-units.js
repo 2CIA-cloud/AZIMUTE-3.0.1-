@@ -2865,7 +2865,11 @@
                 saude_delegacias: [
                     { tipo: "Saúde / Trauma", nome: "Hospital João XXIII (FHEMIG)", endereco: "Av. Professor Alfredo Balena, 400 - Santa Efigênia, BH", telefone: "(31) 3239-9200" },
                     { tipo: "Saúde / Referência", nome: "Hospital Mater Dei Santo Agostinho", endereco: "Rua Mato Grosso, 1100 - Santo Agostinho, BH", telefone: "(31) 3339-9000" },
-                    { tipo: "Delegacia / CEFLAN", nome: "CEFLAN II / DEPLAN Centro-Sul", endereco: "Av. Barbacena, 288 - Barro Preto, BH", telefone: "(31) 3330-1600" }
+                    { tipo: "Condução / Plantão 24h (125ª Cia)", nome: "DEPLAN 3 (CEFLAN III) — Barreiro", endereco: "Av. Sinfrônio Brochado, 940 - Barreiro, BH", telefone: "(31) 3389-4200" },
+                    { tipo: "Condução / Plantão 24h (124ª e 127ª Cias)", nome: "DEPLAN 2 (CEFLAN II) — Centro-Sul / Leste", endereco: "Rua Conselheiro Rocha, 321 - Floresta, BH", telefone: "(31) 3214-1931" },
+                    { tipo: "Condução / Plantão 24h (128ª Cia)", nome: "DEPLAN 1 (CEFLAN I) — Leste / Centro-Sul", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
+                    { tipo: "Condução / Plantão 24h (DEAM — Mulher)", nome: "Delegacia Especializada de Atendimento à Mulher (DEAM)", endereco: "Rua Rio Grande do Sul, 661 - Barro Preto, BH", telefone: "(31) 3330-5752" },
+                    { tipo: "Condução / Plantão 24h (Adolescente)", nome: "DOPCAD / CIA-BH", endereco: "Av. Afonso Pena, 2.300 - Funcionários, BH", telefone: "(31) 3277-4689" }
                 ],
                 contatos: [
                     { setor: "SOU / Sala de Operações 22º BPM", telefone: "(31) 2123-1800" },
@@ -3138,7 +3142,12 @@
                 companhias: [{ nome: "Área Leste / 16º BPM", setor: "Santa Tereza / Horto / Sagrada Família / Independência", endereco: "Rua Tenente Vitorino, 71 - Santa Tereza", telefone: "190", bairros: ["Santa Tereza", "Horto", "Horto Florestal", "Sagrada Família", "Cidade Nova", "Silveira", "Nova Floresta", "União", "Bairro da Graça", "Colégio Batista", "Renascença", "São Geraldo", "Boa Vista", "Casa Branca", "Santa Inês"], vias: ["Av. dos Andradas", "Av. Silviano Brandão", "Av. José Cândido da Silveira", "Av. Cristiano Machado"] }],
                 apoio_abastecimento: [{ nome: "Sede 16º BPM", endereco: "Rua Tenente Vitorino, 71 - Santa Tereza, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Rua+Tenente+Vitorino+71+Santa+Tereza+BH" }],
                 divisas: "1º BPM (Centro) • 22º BPM (Centro-Sul) • 13º BPM (Norte) • 61º BPM (Sabará)",
-                saude_delegacias: [{ tipo: "Saúde / UPA", nome: "UPA Leste", endereco: "Av. dos Andradas, 7180 - Vera Cruz", telefone: "192" }],
+                saude_delegacias: [
+                    { tipo: "Condução / Plantão 24h (20ª e 23ª Cias)", nome: "DEPLAN 1 (CEFLAN I) — Floresta", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
+                    { tipo: "Condução / Plantão 24h (22ª e 24ª Cias)", nome: "DEPLAN 2 (CEFLAN II) — Floresta", endereco: "Rua Conselheiro Rocha, 321 - Floresta, BH", telefone: "(31) 3214-1931" },
+                    { tipo: "Condução / Plantão 24h (DEAM — Mulher)", nome: "Delegacia Especializada de Atendimento à Mulher (DEAM)", endereco: "Rua Rio Grande do Sul, 661 - Barro Preto, BH", telefone: "(31) 3330-5752" },
+                    { tipo: "Saúde / UPA", nome: "UPA Leste", endereco: "Av. dos Andradas, 7180 - Vera Cruz", telefone: "192" }
+                ],
                 contatos: [{ setor: "COPOM / 16º BPM", telefone: "190" }]
             },
             {
@@ -3217,7 +3226,11 @@
                 companhias: [{ nome: "Área Norte / Planalto", setor: "Planalto / Guarani / Tupi / Floramar", endereco: "Av. Dr. Cristiano Guimarães, 2300 - Planalto", telefone: "190", bairros: ["Planalto", "Guarani", "Tupi", "Aarão Reis", "Floramar", "Heliópolis", "Jaqueline", "Jardim Guanabara", "Providência", "São Bernardo", "Vila Clóris"], vias: ["Av. Cristiano Machado", "Av. Pedro I", "Av. Saramenha", "MG-020"] }],
                 apoio_abastecimento: [{ nome: "Sede 13º BPM", endereco: "Av. Dr. Cristiano Guimarães, 2300 - Planalto, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Cristiano+Guimaraes+2300+Planalto+BH" }],
                 divisas: "16º BPM (Leste) • 34º BPM (Pampulha) • 49º BPM (Venda Nova) • 35º BPM (Santa Luzia)",
-                saude_delegacias: [{ tipo: "Saúde / Hospital", nome: "Hospital Risoleta Tolentino Neves", endereco: "Rua das Gabirobas, 1 - Vila Clóris, BH", telefone: "(31) 3459-3200" }],
+                saude_delegacias: [
+                    { tipo: "Condução / Plantão 24h (CEFLAN IV)", nome: "DEPLAN 4 — Central de Flagrantes Noroeste / Norte", endereco: "Av. João XXIII, 287 - Alípio de Melo, BH", telefone: "(31) 3479-5300" },
+                    { tipo: "Delegacia Física (Expediente — Não recebe flagrante 24h)", nome: "4ª Delegacia de Polícia Civil de Venda Nova", endereco: "Av. Joaquim Clemente, 478 - Floramar, BH", telefone: "(31) 3257-7116" },
+                    { tipo: "Saúde / Hospital", nome: "Hospital Risoleta Tolentino Neves", endereco: "Rua das Gabirobas, 1 - Vila Clóris, BH", telefone: "(31) 3459-3200" }
+                ],
                 contatos: [{ setor: "COPOM / 13º BPM", telefone: "190" }]
             },
             {
@@ -3259,8 +3272,10 @@
                 ],
                 divisas: "13º BPM (Sudeste/Leste) • 34º BPM (Sul) • 18º BPM (Contagem) • 40º BPM (Ribeirão das Neves) • 36º BPM (Vespasiano) • 35º BPM (Santa Luzia)",
                 saude_delegacias: [
-                    { tipo: "DEPLAN / Plantão 24h", nome: "3ª Delegacia Regional de Polícia Civil de Venda Nova (Nova Sede)", endereco: "Av. Expedicionário Benvindo Belém de Lima, 104 - São Luiz (Pampulha), BH • CEP 31310-040", telefone: "197" },
-                    { tipo: "Distrital (8h30-18h30)", nome: "3ª Delegacia de Polícia Civil (Pampulha / Venda Nova)", endereco: "Av. Otacílio Negrão de Lima, 640 - São Luiz, BH", telefone: "(31) 3257-7128" },
+                    { tipo: "Condução / Plantão 24h (CEFLAN IV)", nome: "DEPLAN 4 — Central de Flagrantes Noroeste / Venda Nova", endereco: "Av. João XXIII, 287 - Alípio de Melo, BH", telefone: "(31) 3479-5300" },
+                    { tipo: "Delegacia Física (Expediente — Não recebe flagrante 24h)", nome: "3ª Delegacia Regional de Polícia Civil de Venda Nova (Nova Sede)", endereco: "Av. Expedicionário Benvindo Belém de Lima, 104 - São Luiz (Pampulha), BH • CEP 31310-040", telefone: "197" },
+                    { tipo: "Delegacia Física (Expediente — Não recebe flagrante 24h)", nome: "3ª Delegacia de Polícia Civil (Pampulha / Venda Nova)", endereco: "Av. Otacílio Negrão de Lima, 640 - São Luiz, BH", telefone: "(31) 3257-7128" },
+                    { tipo: "Delegacia Física (Expediente — Não recebe flagrante 24h)", nome: "4ª Delegacia de Polícia Civil de Venda Nova", endereco: "Av. Joaquim Clemente, 478 - Floramar, BH", telefone: "(31) 3257-7116" },
                     { tipo: "Distrital (8h-18h)", nome: "4ª Delegacia de Polícia Civil de Venda Nova", endereco: "Av. Joaquim Clemente, 478 - Floramar, BH", telefone: "(31) 3257-7116" },
                     { tipo: "Saúde / UPA", nome: "UPA Venda Nova", endereco: "Rua Padre Pedro Pinto, 175 - Venda Nova, BH", telefone: "192" }
                 ],
@@ -3302,7 +3317,10 @@
                 companhias: [{ nome: "Área Industrial / Eldorado", setor: "Industrial / Eldorado / Riacho das Pedras", endereco: "Rua Tiradentes, 2750 - Industrial, Contagem", telefone: "190", bairros: ["Eldorado", "Industrial", "Riacho das Pedras", "Novo Riacho", "Inconfidentes", "Água Branca", "Cidade Industrial", "Amazonas", "Bandeirantes", "Flamengo", "Monte Castelo", "Parque São João", "Santa Cruz Industrial"], vias: ["Av. João César de Oliveira", "Av. Cardeal Eugênio Pacelli", "Via Expressa", "BR-381"] }],
                 apoio_abastecimento: [{ nome: "Sede 39º BPM", endereco: "Rua Tiradentes, 2750 - Industrial, Contagem/MG", maps_url: "https://www.google.com/maps/search/?api=1&query=Rua+Tiradentes+2750+Industrial+Contagem+MG" }],
                 divisas: "18º BPM (Contagem) • 5º BPM (BH Oeste) • 41º BPM (Barreiro) • 48º BPM (Ibirité)",
-                saude_delegacias: [{ tipo: "Saúde / Hospital", nome: "Hospital Municipal de Contagem (HMC)", endereco: "Av. João César de Oliveira, 4495 - Contagem", telefone: "(31) 3363-5800" }],
+                saude_delegacias: [
+                    { tipo: "Condução / Plantão 24h", nome: "DRPC / Plantão 24h de Contagem (6ª DP)", endereco: "Rua Dr. José Américo Cançado Bahia, 1550 - Cidade Industrial, Contagem", telefone: "(31) 3351-2462" },
+                    { tipo: "Saúde / Hospital", nome: "Hospital Municipal de Contagem (HMC)", endereco: "Av. João César de Oliveira, 4495 - Contagem", telefone: "(31) 3363-5800" }
+                ],
                 contatos: [{ setor: "SOU / 2ª RPM", telefone: "190" }]
             }
         ];
@@ -3550,7 +3568,9 @@
                         <h4 class="text-lg font-bold text-white">Divisas & Pontos de Cerco do ${currentDrawerUnit.nome}</h4>
                         <p class="text-xs text-gray-200 leading-relaxed">${currentDrawerUnit.divisas || 'Em alimentação.'}</p>
                     </div>`;
-            } else if (tab === 'orgaos') {
+            } else if (tab === 'orgaos' && typeof window.azRenderDrawerOrgaosTab === 'function') {
+                window.azRenderDrawerOrgaosTab(container, currentDrawerUnit);
+            } else if (false && tab === 'orgaos') {
                 const orgaos = currentDrawerUnit.saude_delegacias || [];
                 container.innerHTML = orgaos.length ? orgaos.map(o => `
                     <div class="bg-pmmg-card p-4 rounded-xl tactical-border">
@@ -4040,6 +4060,80 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
     window.azSetPrimeDirSort = azSetPrimeDirSort;
     window.openPrimePostosDirectory = openPrimePostosDirectory;
     window.closePrimePostosDirectory = closePrimePostosDirectory;
+
+    window.azRenderDrawerOrgaosTab = function (container, unitObj) {
+        if (!container || !unitObj) return;
+        const rawOrgaos = Array.isArray(unitObj.saude_delegacias) ? unitObj.saude_delegacias.slice() : [];
+        const rmbhPlantaoMap = {
+            'contagem': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Contagem (6ª DP)', endereco: 'Rua Dr. José Américo Cançado Bahia, 1550 - Cidade Industrial, Contagem', telefone: '(31) 3351-2462' },
+            'betim': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Betim', endereco: 'Rua Cecília Júlia do Prado, 255 - Centro, Betim', telefone: '197' },
+            'ribeirao das neves': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Ribeirão das Neves', endereco: 'Rua Artur José Alves, 10 - Savassi, Ribeirão das Neves', telefone: '197' },
+            'ibirite': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Ibirité', endereco: 'Rua Afonso de Matos, 84 - Central Park, Ibirité', telefone: '197' },
+            'santa luzia': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Santa Luzia', endereco: 'Rua Baldim, 395 - Rio das Velhas / Frimiza, Santa Luzia', telefone: '197' },
+            'vespasiano': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Vespasiano', endereco: 'Av. Portugal, 7 - Centro, Vespasiano', telefone: '197' },
+            'sabara': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Sabará', endereco: 'Rua Mestra Ritinha, s/n - Centro, Sabará', telefone: '197' },
+            'nova lima': { tipo: 'Condução / Plantão 24h', nome: 'DRPC / Plantão 24h de Nova Lima', endereco: 'Praça Coronel Aristides, 100 - Centro, Nova Lima', telefone: '197' }
+        };
+        const hasPlantao = rawOrgaos.some(o => /condu[cç][aã]o|plant[aã]o|deplan|ceflan/i.test(String(o.tipo || '') + ' ' + String(o.nome || '')));
+        const cityKey = azPrimeNorm(unitObj.cidade || '');
+        if (!hasPlantao && rmbhPlantaoMap[cityKey]) {
+            rawOrgaos.unshift(rmbhPlantaoMap[cityKey]);
+        }
+
+        const plantoes = [];
+        const fisicas = [];
+        const saude = [];
+        rawOrgaos.forEach(o => {
+            const t = String(o.tipo || '').toLowerCase();
+            if (/sa[úu]de|upa|hospital|trauma|refer[êe]ncia/.test(t)) {
+                saude.push(o);
+            } else if (/f[ií]sica|distrital|expediente|n[aã]o recebe/.test(t)) {
+                fisicas.push(o);
+            } else {
+                plantoes.push(o);
+            }
+        });
+
+        const renderCard = (o, isPlantao) => {
+            const mapsQ = encodeURIComponent([o.nome, o.endereco].filter(Boolean).join(' '));
+            const telRaw = String(o.telefone || '').trim();
+            const telDigits = telRaw.replace(/\D/g, '');
+            const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
+            const badgeCls = isPlantao
+                ? 'text-[10px] bg-pmmg-khakiBadge text-[#C5A869] font-bold px-2 py-0.5 rounded uppercase border border-[#C5A869]/40'
+                : 'text-[10px] bg-[#1C1C1F] text-gray-300 font-bold px-2 py-0.5 rounded uppercase';
+            const cardCls = isPlantao
+                ? 'bg-pmmg-card p-4 rounded-xl border border-[#C5A869]/60 flex justify-between items-start gap-3'
+                : 'bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-start gap-3';
+            return `
+            <div class="${cardCls}">
+                <div class="min-w-0 flex-1 space-y-1">
+                    <span class="${badgeCls} inline-block">${azPrimeEsc(o.tipo)}</span>
+                    <h4 class="text-base font-bold text-white">${azPrimeEsc(o.nome)}</h4>
+                    <p class="text-xs text-gray-300">${azPrimeEsc(o.endereco)}</p>
+                    <p class="text-xs font-mono text-[#C5A869]">${telHref ? `<a href="${telHref}" class="underline">${azPrimeEsc(telRaw)}</a>` : azPrimeEsc(telRaw || '--')}</p>
+                </div>
+                <a href="https://www.google.com/maps/search/?api=1&query=${mapsQ}" target="_blank" class="px-3 py-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded text-xs font-bold shrink-0">Mapa</a>
+            </div>`;
+        };
+
+        const sections = [];
+        if (plantoes.length) {
+            sections.push(`<div class="space-y-2.5"><h4 class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Condução / Registro (Plantão 24h / CEFLAN)</h4>${plantoes.map(o => renderCard(o, true)).join('')}</div>`);
+        }
+        if (fisicas.length) {
+            sections.push(`<div class="space-y-2.5"><h4 class="text-xs font-bold uppercase tracking-wider text-gray-300">Delegacia Física na Área (Expediente / Investigação)</h4>${fisicas.map(o => renderCard(o, false)).join('')}</div>`);
+        }
+        if (saude.length) {
+            sections.push(`<div class="space-y-2.5"><h4 class="text-xs font-bold uppercase tracking-wider text-gray-300">Rede de Urgência e Saúde</h4>${saude.map(o => renderCard(o, false)).join('')}</div>`);
+        }
+
+        container.innerHTML = sections.length ? `<div class="space-y-5">${sections.join('')}</div>` : `
+            <div class="bg-pmmg-card p-5 rounded-xl tactical-border">
+                <h4 class="text-base font-bold text-white">UPAs, Hospitais e CEFLAN (${azPrimeEsc(unitObj.nome)})</h4>
+                <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de saúde e delegacias desta unidade.</p>
+            </div>`;
+    };
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', () => {
