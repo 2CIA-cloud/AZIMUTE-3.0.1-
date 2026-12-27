@@ -2500,6 +2500,22 @@ window.azStopAllAphMetronomes = function() {
         if (typeof renderMannequin === 'function') renderMannequin();
     }
 
+    function toggleWatchPatientMode(forceState) {
+        if (!window.AzBiometrics || typeof window.AzBiometrics.setPatientMode !== 'function') return false;
+        const cur = window.AzBiometrics.getSnapshot ? Boolean(window.AzBiometrics.getSnapshot().patientMode) : false;
+        const next = typeof forceState === 'boolean' ? forceState : !cur;
+        window.AzBiometrics.setPatientMode(next);
+        const banner = document.getElementById('aphPatientModeBanner');
+        const btn = document.getElementById('btnAphWatchPatientMode');
+        if (banner) banner.classList.toggle('hidden', !next);
+        if (btn) {
+            btn.textContent = next ? 'Encerrar Modo Paciente' : 'Aferir com Meu Relógio';
+            btn.style.background = next ? '#C5A869' : '#0D0D0D';
+            btn.style.color = next ? '#0D0D0D' : '#C5A869';
+        }
+        return next;
+    }
+
     bindAphCameraEvents();
 
     window.AzAphAssist = {
@@ -2533,6 +2549,7 @@ window.azStopAllAphMetronomes = function() {
         toggleRescueTimer: toggleRescueTimer,
         resetRescueTimer: resetRescueTimer,
         evaluateTriage: evaluateTriage,
+        toggleWatchPatientMode: toggleWatchPatientMode,
         toggleTriageSign: toggleTriageSign,
         renderIfakGrid: renderIfakGrid,
         adjustIfakQty: adjustIfakQty,

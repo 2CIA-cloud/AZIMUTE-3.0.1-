@@ -201,9 +201,16 @@
 
                             <!-- ETAPA A/R: VIA AÉREA, INCONSCIÊNCIA, RESPIRAÇÃO & SINAIS -->
                             <div id="aphTriagePanel" class="hidden bg-[#141416] border border-[#262629] rounded-xl p-3 space-y-2.5">
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-xs font-bold text-[#C5A869]">A/R • Dados Rápidos da Vítima</span>
-                                    <span id="aphTriageStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0D0D0D] border border-[#262629] text-gray-300">Aguardando dados</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" id="btnAphWatchPatientMode" onclick="window.AzAphAssist && window.AzAphAssist.toggleWatchPatientMode()" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] cursor-pointer">Aferir com Meu Relógio</button>
+                                        <span id="aphTriageStatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#0D0D0D] border border-[#262629] text-gray-300">Aguardando dados</span>
+                                    </div>
+                                </div>
+                                <div id="aphPatientModeBanner" class="hidden rounded-lg px-3 py-2 bg-[#2B200B] border border-[#C5A869] flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-black text-[#C5A869] tracking-wide">MODO PACIENTE ATIVO — LEITURA TRANSFERIDA PARA TRIAGEM</span>
+                                    <button type="button" id="btnAphExitPatientMode" onclick="window.AzAphAssist && window.AzAphAssist.toggleWatchPatientMode(false)" class="px-2 py-0.5 rounded bg-[#0D0D0D] border border-[#C5A869] text-[10px] font-bold text-[#F5F5F5] cursor-pointer">Encerrar</button>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <button type="button" id="btnAphUnconsciousToggle" data-aph-sign="inconsciente" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('inconsciente')" class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left">

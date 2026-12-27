@@ -8311,9 +8311,47 @@
     const mateEmblemHtml = mate.emblemaDataUrl
       ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:5px 7px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;"><img src="${escapeHtmlTac(mate.emblemaDataUrl)}" alt="Emblema" style="width:30px;height:30px;border-radius:6px;object-fit:cover;border:1px solid #C5A869;" /><div><strong style="color:#C5A869;">${escapeHtmlTac(mate.qra || "INTEGRANTE")}</strong><div style="font-size:10px;color:#D1D5DB;">${escapeHtmlTac(mateFuncLabel)}${mateVtrPrefix ? " • " + escapeHtmlTac(mateVtrPrefix) : ""}</div></div></div>`
       : "";
+    const bio = mate.biometrics && typeof mate.biometrics === "object" ? mate.biometrics : null;
+    const bioBorderCol = bio && bio.severity === "critico" ? "#B71C1C" : (bio && bio.severity === "atencao" ? "#C5A869" : "#2E7D32");
+    const bioFcTxt = bio && Number.isFinite(bio.fc) ? `${Math.round(bio.fc)} bpm` : "--";
+    const bioSpTxt = bio && Number.isFinite(bio.spo2) ? `${Math.round(bio.spo2)}%` : "--";
+    const bioTmpTxt = bio && Number.isFinite(bio.temp) ? `${bio.temp.toFixed(1)}°C` : "--";
+    const bioStTxt = bio && bio.status ? escapeHtmlTac(bio.status) : "Sem sensor";
+    const bioHtml = `<div style="margin:6px 0;padding:6px 8px;background:#141414;border:1px solid ${bio ? bioBorderCol : "#262629"};border-radius:7px;font-size:10.5px;">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;"><strong style="color:#C5A869;">SINAIS VITAIS</strong><span style="color:${bio ? bioBorderCol : "#9CA3AF"};font-weight:800;">${bioStTxt}</span></div>` +
+      `<div style="color:#F5F5F5;">FC: <strong>${bioFcTxt}</strong> • SpO2: <strong>${bioSpTxt}</strong> • Temp: <strong>${bioTmpTxt}</strong></div>` +
+      (bio && bio.reason && bio.severity !== "normal" ? `<div style="color:${bioBorderCol};font-size:10px;margin-top:2px;">${escapeHtmlTac(bio.reason)}</div>` : "") +
+      `</div>`;
+    const layersInfo = (window.AzIntegrityCheck && typeof window.AzIntegrityCheck.evaluateMateLayers === "function")
+      ? window.AzIntegrityCheck.evaluateMateLayers(mate)
+      : null;
+    const lvlCol = function (lv) { return lv === "red" ? "#B71C1C" : (lv === "amber" ? "#C5A869" : "#2E7D32"); };
+    const dualLayerHtml = layersInfo
+      ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;">` +
+          `<div style="padding:6px 8px;background:#141414;border:1px solid ${lvlCol(layersInfo.link.level)};border-radius:7px;">` +
+            `<div style="font-size:9px;font-weight:900;color:#C5A869;">ENLACE</div>` +
+            `<div style="font-size:10.5px;font-weight:800;color:${lvlCol(layersInfo.link.level)};">${escapeHtmlTac(layersInfo.link.label)}</div>` +
+            `<div style="font-size:9px;color:#9CA3AF;">${escapeHtmlTac(layersInfo.link.detail)}</div>` +
+          `</div>` +
+          `<div style="padding:6px 8px;background:#141414;border:1px solid ${lvlCol(layersInfo.integrity.level)};border-radius:7px;">` +
+            `<div style="font-size:9px;font-weight:900;color:#C5A869;">INTEGRIDADE</div>` +
+            `<div style="font-size:10.5px;font-weight:800;color:${lvlCol(layersInfo.integrity.level)};">${escapeHtmlTac(layersInfo.integrity.label)}</div>` +
+            `<div style="font-size:9px;color:#9CA3AF;">${escapeHtmlTac(layersInfo.integrity.detail)}</div>` +
+          `</div>` +
+        `</div>`
+      : "";
+    const sosDetailHtml = mate.emergency
+      ? `<div style="margin:6px 0;padding:8px;background:#2A0B0B;border:1.5px solid #D32F2F;border-radius:7px;font-size:10.5px;">` +
+          `<div style="font-weight:900;color:#EF4444;">MODO DE SOCORRO ATIVO${mate.sosOrigin ? " (" + escapeHtmlTac(mate.sosOrigin) + ")" : ""}</div>` +
+          (mate.sosBundle && mate.sosBundle.qth ? `<div style="color:#F5F5F5;margin-top:2px;">QTH: ${escapeHtmlTac(mate.sosBundle.qth)}</div>` : "") +
+          `<button type="button" id="azMateSosRouteBtn" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">ROTA ATE INTEGRANTE</button>` +
+        `</div>`
+      : "";
+    const reqCheckBtnHtml = `<div style="margin-top:6px;"><button type="button" id="azMateReqIntegrityBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1px solid #C5A869;background:#141414;color:#F5F5F5;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Solicitar Checagem</button></div>`;
     const dmQuickBtnHtml = `<div style="margin-top:7px;"><button type="button" id="azMateDirectMsgBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;">MENSAGEM DIRETA (REDE / MENSAGENS)</button></div>`;
     body.innerHTML =
       mateEmblemHtml +
+      sosDetailHtml +
       `Status: <strong style="color:${stCol};">${mateStatus}</strong> • Transporte: <strong style="color:#C5A869;">${mateTransport}</strong><br>` +
       `Função / Setor: <strong style="color:#C5A869;">${escapeHtmlTac(mateFuncLabel)} • ${escapeHtmlTac(subroomLbl)}</strong><br>` +
       (mateVtrPrefix ? `Viatura / Prefixo: <strong style="color:#C5A869;">${escapeHtmlTac(mateVtrPrefix)}</strong><br>` : "") +
@@ -8327,8 +8365,15 @@
       `Bateria real: <strong>${batStr}</strong><br>` +
       `Estático há: <strong>${staticLabel}</strong><br>` +
       `Coord: <code>${mate.lat.toFixed(5)}, ${mate.lng.toFixed(5)}</code>` +
+      dualLayerHtml +
+      bioHtml +
       medHtml +
+      reqCheckBtnHtml +
       dmQuickBtnHtml;
+    const reqChkBtn = document.getElementById("azMateReqIntegrityBtn");
+    if (reqChkBtn) { reqChkBtn.onclick = function () { if (window.AzIntegrityCheck && typeof window.AzIntegrityCheck.requestCheck === "function") window.AzIntegrityCheck.requestCheck(mate.uid); }; }
+    const sosRouteBtn = document.getElementById("azMateSosRouteBtn");
+    if (sosRouteBtn) { sosRouteBtn.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (typeof window.startAzimuteRouteTo === "function") window.startAzimuteRouteTo(mate.lat, mate.lng, mate.qra || "SOS"); }; }
     const dmBtnEl = document.getElementById("azMateDirectMsgBtn");
     if (dmBtnEl) { dmBtnEl.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (window.AzRedeMensagens && typeof window.AzRedeMensagens.openDirectChat === "function") window.AzRedeMensagens.openDirectChat(mate.uid, mate.qra); }; }
     const k9InspBtn = document.getElementById("azMateInspectBloodhoundBtn");
@@ -8565,7 +8610,12 @@
       }
       return;
     }
-    list.innerHTML = mates.map(function (m) {
+    const sortedMates = mates.slice().sort(function (a, b) {
+      const aScore = a.emergency ? 2 : (a.integrityStatus === "NO_ACK" || a.integrityStatus === "NEED_SUPPORT" ? 1 : 0);
+      const bScore = b.emergency ? 2 : (b.integrityStatus === "NO_ACK" || b.integrityStatus === "NEED_SUPPORT" ? 1 : 0);
+      return bScore - aScore;
+    });
+    list.innerHTML = sortedMates.map(function (m) {
       const sig = getSignalVisuals(m);
       const prox = tac.myPos ? formatMateProximity(m) : null;
       const distBadge = prox
@@ -8575,11 +8625,12 @@
         : "";
       const bat = typeof m.batteryPct === "number" ? `BAT ${m.batteryPct}%` : "";
       const offTag = sig.offline ? `<strong style="color:#EF4444;">[SEM SINAL] </strong>` : "";
-      const sosTag = m.emergency ? `<strong style="color:#EF4444;">SOS </strong>` : "";
+      const noAckTag = (!m.emergency && m.integrityStatus === "NO_ACK") ? `<strong style="color:#EF4444;">[SEM RESPOSTA] </strong>` : "";
+      const sosTag = m.emergency ? `<strong style="color:#EF4444;">MODO DE SOCORRO ATIVO • </strong>` : "";
       const mCol = m.emergency ? "#EF4444" : getColorHex(m.colorId);
       const mSvg = buildOperatorShapeSvg(m.shape, mCol, 14, 0, { emergency: Boolean(m.emergency) });
       const subTag = (m.subroomName && m.subroomId !== "geral") ? ` <small style="color:#C5A869;">[${escapeHtmlTac(m.subroomName)}]</small>` : "";
-      return `<div class="az-member-row" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency || sig.offline ? "#EF4444" : mCol};"><span style="display:inline-flex;align-items:center;gap:5px;">${mSvg}<span>${sosTag}${offTag}${escapeHtmlTac(m.qra || "ALIADO")}${subTag}</span></span><span>${distBadge} ${bat}</span></div>`;
+      return `<div class="az-member-row${m.emergency ? " is-emergency-alert" : ""}" data-inspect-uid="${m.uid}" style="cursor:pointer;border-color:${m.emergency || sig.offline || m.integrityStatus === "NO_ACK" ? "#B71C1C" : mCol};"><span style="display:inline-flex;align-items:center;gap:5px;">${mSvg}<span>${sosTag}${noAckTag}${offTag}${escapeHtmlTac(m.qra || "ALIADO")}${subTag}</span></span><span>${distBadge} ${bat}</span></div>`;
     }).join("");
     list.querySelectorAll("[data-inspect-uid]").forEach(function (el) {
       el.addEventListener("click", function () {
@@ -9111,6 +9162,25 @@
       }
       return;
     }
+    if (pkt.kind === "sos_priority" && window.AzSosPriority && typeof window.AzSosPriority.handleIncomingPacket === "function") {
+      window.AzSosPriority.handleIncomingPacket(pkt);
+      return;
+    }
+    if ((pkt.kind === "integrity_ping" || pkt.kind === "integrity_ack") && window.AzIntegrityCheck && typeof window.AzIntegrityCheck.handleIncomingPacket === "function") {
+      window.AzIntegrityCheck.handleIncomingPacket(pkt);
+      return;
+    }
+    if (pkt.kind === "biometrics") {
+      const target = tac.teammates[pkt.uid];
+      const parsedBio = (window.AzBiometrics && typeof window.AzBiometrics.handleIncomingBiometrics === "function")
+        ? window.AzBiometrics.handleIncomingBiometrics(pkt)
+        : { fc: pkt.fc, spo2: pkt.spo2, temp: pkt.temp, status: pkt.status, severity: pkt.severity || "normal", reason: pkt.reason || "", ts: pkt.ts || Date.now() };
+      if (target && parsedBio) {
+        target.biometrics = parsedBio;
+        if (tac.selectedMateUid === pkt.uid) renderMateInspectorContent();
+      }
+      return;
+    }
     if (pkt.kind === "pos" && typeof pkt.lat === "number") {
       removeGhostForUid(pkt.uid);
       const prev = tac.teammates[pkt.uid];
@@ -9153,6 +9223,7 @@
         unitBpmCia: pkt.unitBpmCia || pkt.bpmCia || (prev ? prev.unitBpmCia : ""),
         phone: pkt.phone || (pkt.medicalSummary && pkt.medicalSummary.phone) || (prev ? prev.phone : ""),
         deviceRole: pkt.deviceRole || (prev ? prev.deviceRole : ""),
+        biometrics: prev ? prev.biometrics : null,
         shareMedicalMode: pkt.shareMedicalMode || (prev ? prev.shareMedicalMode : "guarnicao"),
         medicalSummary: pkt.medicalSummary || (prev ? prev.medicalSummary : null),
         qth: pkt.qth || (prev ? prev.qth : ""),
@@ -13811,6 +13882,7 @@ function checkReagruparProximity() {
     getSignalVisuals: getSignalVisuals,
     triggerAutoEnlaceCheckForMate: triggerAutoEnlaceCheckForMate,
     runAutoStaticEnlaceSweep: runAutoStaticEnlaceSweep,
+    renderOnlineMembersList: renderOnlineMembersList,
     renderMateInspectorContent: renderMateInspectorContent,
     upsertTacticalPin: upsertTacticalPin,
     deletePinById: deletePinById,

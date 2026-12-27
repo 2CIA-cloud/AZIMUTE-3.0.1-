@@ -1187,6 +1187,21 @@
                   '<label style="display:flex;flex-direction:column;gap:2px;grid-column:span 2;">Contatos de Emergencia<select id="azVisContactsSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
                 '</div>',
               '</div>',
+              '<div id="azBioProfileBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">',
+                  '<span style="font-size:9.5px;font-weight:900;color:#C5A869;">DISPOSITIVO BIOMETRICO (BLE / HEALTH CONNECT)</span>',
+                  '<span id="azBioStatusBadge" style="font-size:9.5px;font-weight:800;color:#9CA3AF;">Desconectado</span>',
+                '</div>',
+                '<div id="azBioReadoutTxt" style="font-size:10.5px;color:#D6D3C9;">FC: -- bpm • Bateria: -- • Ultimo pacote: --</div>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:10px;color:#D6D3C9;">',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">FC Repouso (bpm)<input id="azBioRestHrInput" type="number" min="35" max="130" value="70" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">Limite Alerta FC<input id="azBioLimitHrInput" type="number" min="100" max="220" value="160" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
+                '</div>',
+                '<div style="display:flex;gap:6px;">',
+                  '<button type="button" id="azBioPairBleBtn" style="flex:1;min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;">Parear Relogio BLE</button>',
+                  '<button type="button" id="azBioDisconnectBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#D6D3C9;font-size:10.5px;font-weight:700;cursor:pointer;">Desconectar</button>',
+                '</div>',
+              '</div>',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
                 '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
@@ -1222,9 +1237,42 @@
         if (st) st.textContent = r.ok ? "Pacote cifrado (Colete <-> Bolso) sincronizado." : "Conecte a conta com ID e Senha para sincronizar entre aparelhos.";
       });
       doc.getElementById("azMedSaveBtn").addEventListener("click", async function () {
+        if (global.AzBiometrics && typeof global.AzBiometrics.saveConfig === "function") {
+          const rEl = doc.getElementById("azBioRestHrInput");
+          const lEl = doc.getElementById("azBioLimitHrInput");
+          global.AzBiometrics.saveConfig({
+            restingHr: rEl ? Number(rEl.value) : 70,
+            hrAlertLimit: lEl ? Number(lEl.value) : 160
+          });
+        }
         await saveProfile(readProfileFromModalInputs());
         if (typeof global.showToast === "function") global.showToast("Ficha medica e contatos salvos no cache offline.");
       });
+      const bioPairBtn = doc.getElementById("azBioPairBleBtn");
+      if (bioPairBtn) {
+        bioPairBtn.addEventListener("click", async function () {
+          if (!global.AzBiometrics || typeof global.AzBiometrics.connectBle !== "function") return;
+          try {
+            await global.AzBiometrics.connectBle();
+            if (typeof global.showToast === "function") global.showToast("Relogio BLE pareado.");
+          } catch (err) {
+            if (typeof global.showToast === "function") global.showToast("BLE indisponivel ou cancelado.");
+          }
+          syncBiometricProfileUi();
+        });
+      }
+      const bioDiscBtn = doc.getElementById("azBioDisconnectBtn");
+      if (bioDiscBtn) {
+        bioDiscBtn.addEventListener("click", function () {
+          if (global.AzBiometrics && typeof global.AzBiometrics.disconnectDevice === "function") {
+            global.AzBiometrics.disconnectDevice();
+          }
+          syncBiometricProfileUi();
+        });
+      }
+      if (global.AzBiometrics && typeof global.AzBiometrics.subscribe === "function") {
+        global.AzBiometrics.subscribe(function () { syncBiometricProfileUi(); });
+      }
       doc.getElementById("azMedOpenGuarnicaoBtn").addEventListener("click", function () {
         closeAccountModal();
         openGuarnicaoRosterModal();
@@ -1251,6 +1299,27 @@
       },
       shareMedicalMode: doc.getElementById("azMedPrivacySelect") ? doc.getElementById("azMedPrivacySelect").value : "guarnicao"
     };
+  }
+
+  function syncBiometricProfileUi() {
+    if (!global.AzBiometrics || typeof global.AzBiometrics.getSnapshot !== "function") return;
+    const snap = global.AzBiometrics.getSnapshot();
+    const stEl = doc.getElementById("azBioStatusBadge");
+    const rdEl = doc.getElementById("azBioReadoutTxt");
+    const restEl = doc.getElementById("azBioRestHrInput");
+    const limEl = doc.getElementById("azBioLimitHrInput");
+    if (stEl) {
+      stEl.textContent = snap.status || "Desconectado";
+      stEl.style.color = snap.status === "Conectado" ? "#2E7D32" : (snap.status === "Reconectando" ? "#C5A869" : "#9CA3AF");
+    }
+    if (rdEl) {
+      const fcTxt = Number.isFinite(snap.fc) ? Math.round(snap.fc) + " bpm" : "-- bpm";
+      const batTxt = Number.isFinite(snap.batteryPct) ? snap.batteryPct + "%" : "--";
+      const pktTxt = snap.lastPacketTs ? new Date(snap.lastPacketTs).toLocaleTimeString("pt-BR") : "--";
+      rdEl.textContent = "FC: " + fcTxt + " • Bateria: " + batTxt + " • Ultimo pacote: " + pktTxt;
+    }
+    if (restEl && doc.activeElement !== restEl) restEl.value = String(snap.restingHr || 70);
+    if (limEl && doc.activeElement !== limEl) limEl.value = String(snap.hrAlertLimit || 160);
   }
 
   function syncAccountUiAll() {
@@ -1300,6 +1369,7 @@
       const avail = items.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) { return x.label + " (" + x.qty + ")"; });
       sumEl.textContent = avail.length ? ("IFAK disponível: " + avail.join(", ")) : "IFAK disponível: nenhum item registrado.";
     }
+    syncBiometricProfileUi();
 
     const devCount = acc.devices && typeof acc.devices === "object" ? Object.keys(acc.devices).length : 0;
     const dockBadge = doc.getElementById("azDockDeviceRoleBadge");

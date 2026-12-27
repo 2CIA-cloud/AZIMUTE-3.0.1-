@@ -205,6 +205,9 @@
           showPendingAlertBox("voice_keyword", msg);
           broadcastFieldAlert("voice_keyword", msg);
           sendLockscreenAlert("Alerta por Voz", msg, "az-voice-alert");
+          if (hit === "socorro" && global.AzSosPriority && typeof global.AzSosPriority.activate === "function") {
+            global.AzSosPriority.activate("VOZ_SOCORRO");
+          }
           break;
         }
       }
@@ -279,6 +282,9 @@
           const msg = `Possível disparo detectado próximo a ${getOperatorLabel()} em ${getCurrentQthText()}.`;
           showPendingAlertBox("gunshot", msg);
           sendLockscreenAlert("Alerta Acústico", msg, "az-gunshot-alert");
+          if (global.AzSosPriority && typeof global.AzSosPriority.activate === "function") {
+            global.AzSosPriority.activate("DISPARO");
+          }
         }
         state.audioRaf = requestAnimationFrame(tick);
       };
