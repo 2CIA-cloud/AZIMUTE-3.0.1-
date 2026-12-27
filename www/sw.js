@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-33';
+const CACHE_NAME = 'azimute-app-shell-v7.99-34';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -67,6 +67,7 @@ const ASSETS = [
   './js/modules/map/pin-enrichment.js',
   './js/modules/map/mate-inspector-ui.js',
   './js/modules/map/map-history-store.js',
+  './js/modules/map/map-draw-geometries.js',
   './js/modules/map/convergence-alerts.js',
   './js/modules/comms/webrtc-ptt.js',
   './js/modules/comms/room-transport.js',
