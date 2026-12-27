@@ -2783,6 +2783,17 @@
     border-radius: 5px;
     padding: 1px 6px;
   }
+
+  @keyframes azAphBlinkYellow {
+    0%, 100% { border-color: #EAB308; box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35); }
+    50% { border-color: #422006; box-shadow: none; }
+  }
+  @keyframes azAphBlinkRed {
+    0%, 100% { border-color: #EF4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.45); }
+    50% { border-color: #450A0A; box-shadow: none; }
+  }
+  .az-aph-blink-yellow { animation: azAphBlinkYellow 1s infinite; }
+  .az-aph-blink-red { animation: azAphBlinkRed 0.75s infinite; }
   #azPinnedComposerModal {
     position: fixed !important;
     top: 50% !important;
