@@ -87,6 +87,10 @@ public class AzimuteBgMqttService extends Service {
     public static final String EXTRA_WS_READY = "wsReady";
     public static final String ACTION_WATCHDOG_PULSE = "br.com.azimute.app.ACTION_WATCHDOG_PULSE";
     public static final String ACTION_BG_GPS_FIX = "br.com.azimute.app.BG_GPS_FIX";
+    public static final String ACTION_APRS_BG_START = "br.com.azimute.app.ACTION_APRS_BG_START";
+    public static final String ACTION_APRS_BG_STOP = "br.com.azimute.app.ACTION_APRS_BG_STOP";
+    public static final String ACTION_APRS_RX_PACKET = "br.com.azimute.app.APRS_RX_PACKET";
+    private volatile AzimuteAprsAudioBridge bgAprsBridge;
     private static final int WATCHDOG_REQ_CODE = 30119;
     private static final String PREFS_BG_SESSION = "az_bg_session_state";
 
@@ -182,7 +186,13 @@ public class AzimuteBgMqttService extends Service {
             }
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                int fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    fgsType |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                }
+                startForeground(NOTIF_ID_BG_SVC, notif, fgsType);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(NOTIF_ID_BG_SVC, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             } else {
                 startForeground(NOTIF_ID_BG_SVC, notif);
@@ -215,6 +225,22 @@ public class AzimuteBgMqttService extends Service {
 
         if (ACTION_WS_STATE.equals(action) && intent != null) {
             webSocketReady = intent.getBooleanExtra(EXTRA_WS_READY, false);
+            return START_STICKY;
+        }
+
+        if (ACTION_APRS_BG_START.equals(action)) {
+            ensureBgChannel();
+            if (!running) {
+                if (!startForegroundSafe(buildForegroundStatusNotification(), false)) return START_NOT_STICKY;
+                running = true;
+            }
+            acquirePartialWakeLock();
+            startBgAprsK1();
+            return START_STICKY;
+        }
+
+        if (ACTION_APRS_BG_STOP.equals(action)) {
+            stopBgAprsK1();
             return START_STICKY;
         }
 
@@ -729,6 +755,7 @@ public class AzimuteBgMqttService extends Service {
         unregisterNetworkWatcher();
         stopBgLocationTracking();
         stopMqttWorker();
+        stopBgAprsK1();
         if (rxAudioTrack != null) {
             try { rxAudioTrack.stop(); } catch (Exception ignored) {}
             try { rxAudioTrack.release(); } catch (Exception ignored) {}
@@ -737,6 +764,65 @@ public class AzimuteBgMqttService extends Service {
         releaseWifiLock();
         releasePartialWakeLock();
         try { stopForeground(true); } catch (Exception ignored) {}
+    }
+
+    private synchronized void startBgAprsK1() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        if (bgAprsBridge == null) {
+            bgAprsBridge = new AzimuteAprsAudioBridge(this, pkt -> {
+                Intent br = new Intent(ACTION_APRS_RX_PACKET);
+                br.setPackage(getPackageName());
+                br.putExtra("src", pkt.getFullSrc());
+                br.putExtra("srcCall", pkt.srcCall);
+                br.putExtra("srcSsid", pkt.srcSsid);
+                br.putExtra("dst", pkt.getFullDst());
+                br.putExtra("path", pkt.path);
+                br.putExtra("info", pkt.info);
+                br.putExtra("timestampMs", pkt.timestampMs);
+                sendBroadcast(br);
+
+                if (!appInForeground) {
+                    showAprsHeadsUpNotification(pkt);
+                }
+            });
+        }
+        bgAprsBridge.startRx();
+    }
+
+    private synchronized void stopBgAprsK1() {
+        if (bgAprsBridge != null) {
+            bgAprsBridge.stopRx();
+        }
+    }
+
+    private void showAprsHeadsUpNotification(AzimuteAprsModem.AprsPacket pkt) {
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr == null) return;
+            String chId = "azimute_aprs_rx_v1";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.getNotificationChannel(chId) == null) {
+                NotificationChannel ch = new NotificationChannel(chId, "Mensagens APRS K1", NotificationManager.IMPORTANCE_HIGH);
+                ch.enableVibration(true);
+                mgr.createNotificationChannel(ch);
+            }
+            Intent openApp = new Intent(this, MainActivity.class);
+            openApp.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent pi = PendingIntent.getActivity(this, 30431, openApp, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+            Notification notif = new NotificationCompat.Builder(this, chId)
+                .setSmallIcon(R.drawable.ic_stat_azimute)
+                .setContentTitle("APRS RX • " + pkt.getFullSrc())
+                .setContentText(pkt.info)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(pkt.info))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .build();
+            mgr.notify(30431, notif);
+        } catch (Exception ignored) {}
     }
 
     private void ensureBgChannel() {

@@ -646,6 +646,31 @@
     return { ok: true, url: webUrl };
   }
 
+  async function callAprsNative(method, args) {
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (!plugin || typeof plugin[method] !== "function") {
+      return { ok: false, reason: "aprs_native_unavailable" };
+    }
+    try {
+      return await plugin[method](args || {});
+    } catch (err) {
+      return { ok: false, reason: String(err && err.message ? err.message : err) };
+    }
+  }
+
+  function onAprsPacket(callback) {
+    const plugin = getCapacitorPlugin("AzimuteNative");
+    if (!plugin || typeof plugin.addListener !== "function" || typeof callback !== "function") {
+      return function () {};
+    }
+    const handle = plugin.addListener("aprsPacketReceived", callback);
+    return function () {
+      try {
+        if (handle && typeof handle.remove === "function") handle.remove();
+      } catch (_) {}
+    };
+  }
+
   global.azBuildExternalNavUrl = buildExternalNavigationUrl;
 
   async function openNavigation(lat, lng, app, label) {
@@ -1186,6 +1211,14 @@
       openExternalNavigation: openExternalNavigation,
       openNavigation: openNavigation,
       openStreetView: openStreetView,
+      startAprsK1: function () { return callAprsNative("startAprsK1"); },
+      stopAprsK1: function () { return callAprsNative("stopAprsK1"); },
+      startAprsBgK1: function () { return callAprsNative("startAprsBgK1"); },
+      stopAprsBgK1: function () { return callAprsNative("stopAprsBgK1"); },
+      sendAprsPacket: function (opts) { return callAprsNative("sendAprsPacket", opts); },
+      testAprsTone: function (opts) { return callAprsNative("testAprsTone", opts); },
+      getAprsStatus: function () { return callAprsNative("getAprsStatus"); },
+      onAprsPacket: onAprsPacket,
       buildTargetNavUrl: buildTargetNavUrl,
       openNavigationTarget: openNavigationTarget,
       probeExternalUrl: probeExternalUrl,

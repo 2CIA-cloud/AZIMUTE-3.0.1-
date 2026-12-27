@@ -147,6 +147,7 @@ public class AzimuteNativePlugin extends Plugin {
         super.load();
         prewarmNativeTts();
         registerAudioRouteWatcher();
+        registerAprsBgReceiver();
     }
 
     private void prewarmNativeTts() {
@@ -250,6 +251,10 @@ public class AzimuteNativePlugin extends Plugin {
         compassWatchActive = false;
         unregisterNativeCompassListener();
         unregisterAudioRouteWatcher();
+        if (aprsBgReceiver != null) {
+            try { getContext().unregisterReceiver(aprsBgReceiver); } catch (Exception ignored) {}
+            aprsBgReceiver = null;
+        }
         super.handleOnDestroy();
     }
 
@@ -3042,6 +3047,182 @@ public class AzimuteNativePlugin extends Plugin {
                 inAppWebDialog = null;
             }
         } catch (Throwable ignored) {}
+    }
+
+    private volatile AzimuteAprsAudioBridge aprsBridge;
+    private BroadcastReceiver aprsBgReceiver;
+
+    private void registerAprsBgReceiver() {
+        try {
+            if (aprsBgReceiver != null) return;
+            aprsBgReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || !AzimuteBgMqttService.ACTION_APRS_RX_PACKET.equals(intent.getAction())) return;
+                    JSObject ev = new JSObject();
+                    ev.put("src", intent.getStringExtra("src"));
+                    ev.put("srcCall", intent.getStringExtra("srcCall"));
+                    ev.put("srcSsid", intent.getIntExtra("srcSsid", 0));
+                    ev.put("dst", intent.getStringExtra("dst"));
+                    ev.put("path", intent.getStringExtra("path"));
+                    ev.put("info", intent.getStringExtra("info"));
+                    ev.put("timestampMs", intent.getLongExtra("timestampMs", System.currentTimeMillis()));
+                    notifyListeners("aprsPacketReceived", ev);
+                }
+            };
+            IntentFilter filter = new IntentFilter(AzimuteBgMqttService.ACTION_APRS_RX_PACKET);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                getContext().registerReceiver(aprsBgReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                getContext().registerReceiver(aprsBgReceiver, filter);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @PluginMethod
+    public void startAprsBgK1(PluginCall call) {
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "record_audio_permission_required");
+            call.resolve(ret);
+            return;
+        }
+        if (aprsBridge != null) {
+            aprsBridge.stopRx();
+        }
+        Intent svc = new Intent(getContext(), AzimuteBgMqttService.class);
+        svc.setAction(AzimuteBgMqttService.ACTION_APRS_BG_START);
+        ContextCompat.startForegroundService(getContext(), svc);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("background", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopAprsBgK1(PluginCall call) {
+        Intent svc = new Intent(getContext(), AzimuteBgMqttService.class);
+        svc.setAction(AzimuteBgMqttService.ACTION_APRS_BG_STOP);
+        getContext().startService(svc);
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("background", false);
+        call.resolve(ret);
+    }
+
+    private synchronized AzimuteAprsAudioBridge getOrCreateAprsBridge() {
+        if (aprsBridge == null) {
+            aprsBridge = new AzimuteAprsAudioBridge(getContext(), pkt -> {
+                JSObject ev = new JSObject();
+                ev.put("src", pkt.getFullSrc());
+                ev.put("srcCall", pkt.srcCall);
+                ev.put("srcSsid", pkt.srcSsid);
+                ev.put("dst", pkt.getFullDst());
+                ev.put("path", pkt.path);
+                ev.put("info", pkt.info);
+                ev.put("timestampMs", pkt.timestampMs);
+                notifyListeners("aprsPacketReceived", ev);
+            });
+        }
+        return aprsBridge;
+    }
+
+    @PluginMethod
+    public void startAprsK1(PluginCall call) {
+        if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Activity act = getActivity();
+            if (act != null) {
+                ActivityCompat.requestPermissions(act, new String[]{Manifest.permission.RECORD_AUDIO}, 30421);
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("running", false);
+            ret.put("reason", "record_audio_permission_required");
+            call.resolve(ret);
+            return;
+        }
+        boolean started = getOrCreateAprsBridge().startRx();
+        JSObject ret = new JSObject();
+        ret.put("ok", started);
+        ret.put("running", started);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopAprsK1(PluginCall call) {
+        if (aprsBridge != null) {
+            aprsBridge.stopRx();
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("running", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void sendAprsPacket(PluginCall call) {
+        String srcCall = call.getString("srcCall", "AZIMUT");
+        int srcSsid = call.getInt("srcSsid", 7);
+        String dstCall = call.getString("dstCall", "APAZM1");
+        int dstSsid = call.getInt("dstSsid", 0);
+        String path = call.getString("path", "WIDE1-1");
+        String info = call.getString("info", "");
+        int preambleMs = call.getInt("preambleMs", 450);
+        Double gainObj = call.getDouble("gain", 0.55);
+        double gain = gainObj != null ? gainObj.doubleValue() : 0.55;
+
+        if (info == null || info.trim().isEmpty()) {
+            call.reject("Payload APRS vazio");
+            return;
+        }
+
+        getOrCreateAprsBridge().sendPacketAsync(
+            srcCall, srcSsid, dstCall, dstSsid, path, info, preambleMs, gain,
+            () -> {
+                JSObject ret = new JSObject();
+                ret.put("ok", true);
+                ret.put("txPackets", getOrCreateAprsBridge().getTxPacketsCount());
+                call.resolve(ret);
+            }
+        );
+    }
+
+    @PluginMethod
+    public void testAprsTone(PluginCall call) {
+        Double freqObj = call.getDouble("freqHz", 1200.0);
+        double freqHz = freqObj != null ? freqObj.doubleValue() : 1200.0;
+        int durationMs = call.getInt("durationMs", 600);
+        Double gainObj = call.getDouble("gain", 0.50);
+        double gain = gainObj != null ? gainObj.doubleValue() : 0.50;
+
+        getOrCreateAprsBridge().playTestToneAsync(freqHz, durationMs, gain, () -> {
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void getAprsStatus(PluginCall call) {
+        AzimuteAprsAudioBridge bridge = aprsBridge;
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("running", bridge != null && bridge.isRunning());
+        ret.put("rxLevel", bridge != null ? bridge.getRxLevelPct() : 0);
+        ret.put("rxPackets", bridge != null ? bridge.getRxPacketsCount() : 0);
+        ret.put("txPackets", bridge != null ? bridge.getTxPacketsCount() : 0);
+        if (bridge != null && bridge.getLastPacket() != null) {
+            AzimuteAprsModem.AprsPacket lp = bridge.getLastPacket();
+            JSObject pktObj = new JSObject();
+            pktObj.put("src", lp.getFullSrc());
+            pktObj.put("dst", lp.getFullDst());
+            pktObj.put("path", lp.path);
+            pktObj.put("info", lp.info);
+            pktObj.put("timestampMs", lp.timestampMs);
+            ret.put("lastPacket", pktObj);
+        }
+        call.resolve(ret);
     }
 
     private void dispatchService(PluginCall call, String action) {

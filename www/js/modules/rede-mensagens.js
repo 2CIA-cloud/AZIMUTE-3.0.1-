@@ -429,6 +429,8 @@
     const mqttRoomUp = Boolean(global.AzTransport && typeof global.AzTransport.isRoomChannelConnected === "function" && global.AzTransport.isRoomChannelConnected());
     const mqttInvUp = Boolean(global.AzTransport && typeof global.AzTransport.isInviteChannelConnected === "function" && global.AzTransport.isInviteChannelConnected());
     if (!netOff && ((tac && tac.ws && tac.ws.readyState === 1) || mqttRoomUp || mqttInvUp)) return "4G";
+    const aprsUp = Boolean(global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active());
+    if (aprsUp) return "APRS";
     const radioUp = Boolean(global.AzMeshCodec && (
       global.AzMeshCodec.active ||
       (global.AzAudioRouteGuard && typeof global.AzAudioRouteGuard.getState === "function" && global.AzAudioRouteGuard.getState().hasHeadphones) ||
@@ -439,7 +441,9 @@
 
   function renderTransportBadgeHtml(mode) {
     const m = String(mode || detectLiveTransportMode()).toUpperCase();
-    const col = m === "4G" ? "#4ADE80" : (m === "RADIO-P2" ? "#C5A869" : "#F59E0B");
+    const col = (m === "4G" || m === "MQTT")
+      ? "#4ADE80"
+      : ((m === "APRS" || m === "MESH" || m === "RADIO-P2") ? "#C5A869" : "#F59E0B");
     return '<span data-transport-badge="' + escHtml(m) + '" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;background:#0D0D0D;border:1px solid ' + col + ';color:' + col + ';font:900 9px monospace;letter-spacing:.4px;">' + escHtml(m) + '</span>';
   }
 
@@ -936,10 +940,39 @@
     const transport = detectLiveTransportMode();
     let sent4g = false;
     let sentRf = false;
+    let sentAprs = false;
     if (Az && tac && tac.roomCode && typeof Az.broadcastPacket === "function") {
       try { sent4g = Boolean(Az.broadcastPacket(Object.assign({ urgentQueue: true }, pkt))); } catch (_) {}
     }
-    if (transport === "RADIO-P2" && global.AzMeshCodec && typeof global.AzMeshCodec.transmitPacket === "function") {
+    const aprsCfg = (global.AzTransport && typeof global.AzTransport.getAprsConfig === "function")
+      ? global.AzTransport.getAprsConfig()
+      : null;
+    const aprsReady = Boolean(global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active());
+    if (aprsReady && (transport === "APRS" || (!sent4g && aprsCfg && aprsCfg.mode === "auto"))) {
+      try {
+        const msgObj = pkt.msg || {};
+        const hasCoords = Number.isFinite(Number(pkt.lat)) && Number.isFinite(Number(pkt.lng));
+        if (hasCoords && !msgObj.text) {
+          global.AzTransport.sendAprsEnvelope({
+            type: "Q",
+            msgId: msgObj.id || makeId("aprs"),
+            qra: myProfile.indicativo,
+            lat: Number(pkt.lat),
+            lng: Number(pkt.lng)
+          });
+          sentAprs = true;
+        } else if (msgObj.text) {
+          global.AzTransport.sendAprsEnvelope({
+            type: "T",
+            msgId: msgObj.id || makeId("aprs"),
+            qra: myProfile.indicativo,
+            text: msgObj.text
+          });
+          sentAprs = true;
+        }
+      } catch (_) {}
+    }
+    if (!sentAprs && transport === "RADIO-P2" && global.AzMeshCodec && typeof global.AzMeshCodec.transmitPacket === "function") {
       try {
         const pos = (tac && tac.myPos) || { lat: pkt.lat || -19.9191, lng: pkt.lng || -43.9386 };
         global.AzMeshCodec.transmitPacket({
@@ -955,8 +988,8 @@
       } catch (_) {}
     }
     return {
-      transport: sent4g && transport === "4G" ? "4G" : (sentRf ? "RADIO-P2" : transport),
-      deliveredImmediate: Boolean(sent4g || sentRf)
+      transport: sent4g && transport === "4G" ? "4G" : (sentAprs ? "APRS" : (sentRf ? "RADIO-P2" : transport)),
+      deliveredImmediate: Boolean(sent4g || sentAprs || sentRf)
     };
   }
 
@@ -2271,10 +2304,13 @@
           '<span style="font:700 18px/1.2 system-ui,sans-serif;color:#F5F5F5;">Conversas</span>' +
           (curCode ? ('<button type="button" id="azRedeRoomBadgeBtn" style="padding:3px 9px;border-radius:999px;border:1px solid rgba(197,168,105,0.35);background:#161618;color:#C5A869;font:600 11px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">' + escHtml(curCode) + ' \u2022 ' + String(onlineCnt) + '</button>') : '') +
         '</div>' +
-        '<button type="button" id="azRedeCopyHeaderCodeBtn" title="Copiar seu c\u00F3digo" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid #2A2A2E;background:#161618;color:#C5A869;font:700 11.5px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">' +
-          '<span class="az-rede-code-mono">' + escHtml(myCode) + '</span>' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
-        '</button>' +
+        '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+          '<button type="button" id="azRedeHeaderAprsBtn" title="Configurar enlace APRS K1" style="display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;border:1px solid ' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#2A2A2E') + ';background:#161618;color:' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#9CA3AF') + ';font:700 10.5px monospace;cursor:pointer;">' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? 'APRS ON' : 'APRS K1') + '</button>' +
+          '<button type="button" id="azRedeCopyHeaderCodeBtn" title="Copiar seu c\u00F3digo" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid #2A2A2E;background:#161618;color:#C5A869;font:700 11.5px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">' +
+            '<span class="az-rede-code-mono">' + escHtml(myCode) + '</span>' +
+            '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
+          '</button>' +
+        '</div>' +
       '</div>';
 
     const fltChip = function (id, lbl) {
@@ -3098,6 +3134,8 @@
         }
       });
     };
+    const headerAprsBtn = byId("azRedeHeaderAprsBtn");
+    if (headerAprsBtn) headerAprsBtn.onclick = function () { openAprsK1Modal(); };
     const headerQrBtn = byId("azRedeHeaderQrBtn");
     if (headerQrBtn) headerQrBtn.onclick = function () { openRedeQrModal("scan"); };
     const fabAddBtn = byId("azRedeFabAddBtn");
@@ -4736,10 +4774,186 @@
     }, true);
   }
 
+  function openAprsK1Modal() {
+    if (typeof document === "undefined") return;
+    let modal = document.getElementById("azRedeAprsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "azRedeAprsModal";
+      modal.style.cssText = "position:fixed;inset:0;z-index:100060;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:14px;";
+      document.body.appendChild(modal);
+    }
+    const cfg = (global.AzTransport && typeof global.AzTransport.getAprsConfig === "function")
+      ? global.AzTransport.getAprsConfig()
+      : { callsign: "AZIMUT", ssid: 7, path: "WIDE1-1", mode: "auto", preambleMs: 450, gain: 0.55 };
+    const active = Boolean(global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active());
+    const stats = (global.AzTransport && typeof global.AzTransport.getAprsK1Stats === "function")
+      ? global.AzTransport.getAprsK1Stats()
+      : { rxCount: 0, txCount: 0, ackRx: 0 };
+
+    modal.innerHTML =
+      '<div style="width:100%;max-width:420px;background:#0D0D0D;border:1px solid #C5A869;border-radius:12px;padding:14px;color:#F5F5F5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:10px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+          '<span style="font:800 13px monospace;color:#C5A869;letter-spacing:.06em;">ENLACE APRS K1</span>' +
+          '<button type="button" id="azAprsCloseBtn" style="width:28px;height:28px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#9CA3AF;font-weight:700;cursor:pointer;">X</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">' +
+          '<label style="font-size:11px;color:#9CA3AF;">Indicativo<input id="azAprsCallInp" value="' + escHtml(cfg.callsign) + '" maxlength="6" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;text-transform:uppercase;"></label>' +
+          '<label style="font-size:11px;color:#9CA3AF;">SSID (0-15)<input id="azAprsSsidInp" type="number" min="0" max="15" value="' + String(cfg.ssid) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;"></label>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<label style="font-size:11px;color:#9CA3AF;">Modo de Envio<select id="azAprsModeSel" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font-size:12px;">' +
+            '<option value="auto"' + (cfg.mode === "auto" ? " selected" : "") + '>Auto Failover</option>' +
+            '<option value="manual"' + (cfg.mode === "manual" ? " selected" : "") + '>Manual</option>' +
+          '</select></label>' +
+          '<label style="font-size:11px;color:#9CA3AF;">Preâmbulo VOX (ms)<input id="azAprsPreInp" type="number" min="100" max="1500" step="50" value="' + String(cfg.preambleMs) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;"></label>' +
+        '</div>' +
+        '<label style="font-size:11px;color:#9CA3AF;">Ganho TX: <strong id="azAprsGainLbl" style="color:#C5A869;">' + Math.round(cfg.gain * 100) + '%</strong>' +
+          '<input id="azAprsGainInp" type="range" min="10" max="95" value="' + Math.round(cfg.gain * 100) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;">' +
+        '</label>' +
+        '<div style="padding:8px 10px;border-radius:8px;background:#161618;border:1px solid #2A2A2E;display:flex;align-items:center;justify-content:space-between;font:600 11px monospace;">' +
+          '<span id="azAprsRxLvlTxt" style="color:#C5A869;">RX Nível: 0%</span>' +
+          '<span style="color:#9CA3AF;">TX:' + stats.txCount + ' • RX:' + stats.rxCount + ' • ACK:' + stats.ackRx + '</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<button type="button" id="azAprsToggleBtn" style="height:36px;border-radius:8px;border:1px solid #C5A869;background:' + (active ? 'rgba(197,168,105,0.2)' : '#C5A869') + ';color:' + (active ? '#C5A869' : '#0D0D0D') + ';font:800 11.5px monospace;cursor:pointer;">' + (active ? 'DESARMAR K1' : 'ARMAR K1') + '</button>' +
+          '<button type="button" id="azAprsToneBtn" style="height:36px;border-radius:8px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 11.5px monospace;cursor:pointer;">TOM VOX (1200 Hz)</button>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+          '<button type="button" id="azAprsTestPktBtn" style="height:34px;border-radius:8px;border:1px solid #2A2A2E;background:#161618;color:#C5A869;font:700 11px monospace;cursor:pointer;">ENVIAR PACOTE TESTE</button>' +
+          '<button type="button" id="azAprsSaveBtn" style="height:34px;border-radius:8px;border:1px solid rgba(197,168,105,0.5);background:#161618;color:#F5F5F5;font:700 11px monospace;cursor:pointer;">SALVAR</button>' +
+        '</div>' +
+      '</div>';
+
+    modal.style.display = "flex";
+    let pollTimer = null;
+    const closeModal = function () {
+      if (pollTimer) clearInterval(pollTimer);
+      modal.style.display = "none";
+    };
+    const readInputs = function () {
+      return {
+        callsign: document.getElementById("azAprsCallInp").value,
+        ssid: Number(document.getElementById("azAprsSsidInp").value),
+        mode: document.getElementById("azAprsModeSel").value,
+        preambleMs: Number(document.getElementById("azAprsPreInp").value),
+        gain: Number(document.getElementById("azAprsGainInp").value) / 100
+      };
+    };
+
+    document.getElementById("azAprsCloseBtn").onclick = closeModal;
+    document.getElementById("azAprsGainInp").oninput = function (e) {
+      document.getElementById("azAprsGainLbl").textContent = e.target.value + "%";
+    };
+    document.getElementById("azAprsSaveBtn").onclick = function () {
+      if (global.AzTransport && typeof global.AzTransport.saveAprsConfig === "function") {
+        global.AzTransport.saveAprsConfig(readInputs());
+      }
+      const Az = getAz();
+      if (Az && Az.showToast) Az.showToast("Configuração APRS K1 salva.", 1600);
+      closeModal();
+      renderView();
+    };
+    document.getElementById("azAprsToggleBtn").onclick = async function () {
+      if (global.AzTransport && typeof global.AzTransport.saveAprsConfig === "function") {
+        global.AzTransport.saveAprsConfig(readInputs());
+      }
+      if (active) {
+        if (global.AzTransport && global.AzTransport.stopAprsK1Link) await global.AzTransport.stopAprsK1Link();
+      } else {
+        if (global.AzTransport && global.AzTransport.startAprsK1Link) await global.AzTransport.startAprsK1Link();
+      }
+      closeModal();
+      renderView();
+    };
+    document.getElementById("azAprsToneBtn").onclick = function () {
+      const inp = readInputs();
+      if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.testAprsTone === "function") {
+        global.AzNexos.native.testAprsTone({ freqHz: 1200, durationMs: 650, gain: inp.gain });
+      }
+    };
+    document.getElementById("azAprsTestPktBtn").onclick = function () {
+      if (global.AzTransport && typeof global.AzTransport.saveAprsConfig === "function") {
+        global.AzTransport.saveAprsConfig(readInputs());
+      }
+      if (global.AzTransport && typeof global.AzTransport.sendAprsEnvelope === "function") {
+        global.AzTransport.sendAprsEnvelope({ type: "T", qra: myProfile.indicativo, text: "Teste K1 AZIMUTE" });
+      }
+    };
+    pollTimer = setInterval(async function () {
+      if (modal.style.display === "none") { clearInterval(pollTimer); return; }
+      if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.getAprsStatus === "function") {
+        const st = await global.AzNexos.native.getAprsStatus();
+        const el = document.getElementById("azAprsRxLvlTxt");
+        if (el && st && st.ok) el.textContent = "RX Nível: " + String(st.rxLevel || 0) + "%";
+      }
+    }, 400);
+  }
+
+  function handleIncomingAprsPacket(decoded) {
+    if (!decoded) return;
+    const conv = state.conversations["__GUARNICAO__"] || Object.values(state.conversations)[0];
+    if (!conv) return;
+    if (!Array.isArray(conv.messages)) conv.messages = [];
+    if (conv.messages.some(function (m) { return m && m.id === decoded.msgId; })) return;
+
+    const text = decoded.type === "Q" && Number.isFinite(decoded.lat) && Number.isFinite(decoded.lng)
+      ? ("QTH via APRS: " + decoded.lat.toFixed(5) + ", " + decoded.lng.toFixed(5))
+      : String(decoded.text || "");
+    if (!text) return;
+
+    conv.messages.push({
+      id: decoded.msgId,
+      msgId: decoded.msgId,
+      convId: conv.id,
+      topic: "geral",
+      uid: "aprs_" + String(decoded.src || "rx"),
+      qra: decoded.qra || decoded.src || "APRS",
+      mine: false,
+      type: "text",
+      text: text,
+      ts: decoded.timestampMs || Date.now(),
+      transport: "APRS",
+      status: "delivered",
+      readBy: []
+    });
+    if (conv.messages.length > 250) conv.messages = conv.messages.slice(-250);
+    persistState();
+    renderView();
+  }
+
+  function handleIncomingAprsAck(ack) {
+    if (!ack || !ack.msgId) return;
+    let changed = false;
+    Object.keys(state.conversations).forEach(function (cid) {
+      const conv = state.conversations[cid];
+      if (!conv || !Array.isArray(conv.messages)) return;
+      conv.messages.forEach(function (m) {
+        if (m && (m.id === ack.msgId || m.msgId === ack.msgId)) {
+          m.status = "delivered";
+          changed = true;
+        }
+      });
+    });
+    if (changed) {
+      persistState();
+      renderView();
+    }
+  }
+
   if (typeof document !== "undefined") {
     const bootRede = function () {
       bindNavVisibilitySync();
       bindViewportKeyboardSync();
+      if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function") {
+        global.AzRuntime.events.on("aprs:packet", handleIncomingAprsPacket);
+        global.AzRuntime.events.on("aprs:ack", handleIncomingAprsAck);
+        global.AzRuntime.events.on("aprs:status", function () { renderView(); });
+      }
+      const savedAprs = (global.AzTransport && typeof global.AzTransport.getAprsConfig === "function") ? global.AzTransport.getAprsConfig() : null;
+      if (savedAprs && savedAprs.enabled && global.AzTransport && typeof global.AzTransport.startAprsK1Link === "function") {
+        global.AzTransport.startAprsK1Link();
+      }
       const tacObj = getTac();
       const savedRoom = normalizeRoomCodeRede(tacObj && tacObj.roomCode);
       if (savedRoom && global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {

@@ -1241,6 +1241,243 @@
     return true;
   }
 
+  const APRS_CFG_KEY = "az_aprs_k1_cfg_v1";
+  const APRS_SEEN_MAX = 512;
+  const APRS_SEEN_TTL_MS = 600000;
+  const _aprsSeenMap = new Map();
+  const _aprsTxQueue = [];
+  let _aprsTxBusy = false;
+  let _aprsRxListenerOff = null;
+  let _aprsActive = false;
+  const _aprsStats = { txCount: 0, rxCount: 0, ackSent: 0, ackRx: 0, relaysSent: 0, duplicatesDropped: 0 };
+
+  function getAprsConfig() {
+    const ls = getStorage();
+    const def = {
+      enabled: false,
+      callsign: "AZIMUT",
+      ssid: 7,
+      path: "WIDE1-1",
+      mode: "auto",
+      preambleMs: 450,
+      gain: 0.55
+    };
+    if (!ls) return def;
+    try {
+      const raw = ls.getItem(APRS_CFG_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      return Object.assign({}, def, parsed || {});
+    } catch (_) {
+      return def;
+    }
+  }
+
+  function saveAprsConfig(partial) {
+    const merged = Object.assign({}, getAprsConfig(), partial || {});
+    merged.callsign = String(merged.callsign || "AZIMUT").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "AZIMUT";
+    merged.ssid = Math.max(0, Math.min(15, parseInt(merged.ssid, 10) || 0));
+    merged.preambleMs = Math.max(100, Math.min(1500, parseInt(merged.preambleMs, 10) || 450));
+    merged.gain = Math.max(0.05, Math.min(0.95, Number(merged.gain) || 0.55));
+    merged.mode = merged.mode === "manual" ? "manual" : "auto";
+    const ls = getStorage();
+    if (ls) {
+      try { ls.setItem(APRS_CFG_KEY, JSON.stringify(merged)); } catch (_) {}
+    }
+    return merged;
+  }
+
+  function pruneAprsSeen(now) {
+    if (_aprsSeenMap.size <= APRS_SEEN_MAX) return;
+    _aprsSeenMap.forEach(function (ts, key) {
+      if (now - ts > APRS_SEEN_TTL_MS || _aprsSeenMap.size > APRS_SEEN_MAX) {
+        _aprsSeenMap.delete(key);
+      }
+    });
+  }
+
+  function encodeAprsEnvelope(pkt) {
+    const p = pkt || {};
+    const type = String(p.type || "T").toUpperCase().slice(0, 1);
+    const msgId = String(p.msgId || p.id || Date.now().toString(36)).replace(/\|/g, "").slice(-10);
+    const ttl = Math.max(0, Math.min(3, typeof p.ttl === "number" ? (p.ttl | 0) : 2));
+    const qra = String(p.qra || p.senderQra || getOrLockUserCode() || "OP").replace(/\|/g, "").slice(0, 12);
+
+    if (type === "Q" && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))) {
+      return `@AZ|Q|${msgId}|${ttl}|${qra}|${Number(p.lat).toFixed(5)},${Number(p.lng).toFixed(5)}`;
+    }
+    if (type === "A") {
+      return `@AZ|A|${msgId}|0|${qra}|OK`;
+    }
+    const cleanText = String(p.text || p.info || "").replace(/[\r\n|]+/g, " ").trim().slice(0, 110);
+    return `@AZ|T|${msgId}|${ttl}|${qra}|${cleanText}`;
+  }
+
+  function decodeAprsEnvelope(rawInfo, rawPacket) {
+    const info = String(rawInfo || "").trim();
+    const meta = rawPacket && typeof rawPacket === "object" ? rawPacket : {};
+    if (!info) return null;
+
+    if (info.indexOf("@AZ|") === 0) {
+      const parts = info.split("|");
+      if (parts.length >= 6) {
+        const type = parts[1];
+        const msgId = parts[2];
+        const ttl = Math.max(0, Math.min(3, parseInt(parts[3], 10) || 0));
+        const qra = parts[4] || meta.src || "APRS";
+        const body = parts.slice(5).join("|");
+        const out = {
+          protocol: "AZ_APRS",
+          type: type,
+          msgId: msgId,
+          ttl: ttl,
+          qra: qra,
+          src: meta.src || qra,
+          transport: "APRS",
+          timestampMs: meta.timestampMs || Date.now()
+        };
+        if (type === "Q") {
+          const coords = body.split(",");
+          const lt = parseFloat(coords[0]);
+          const ln = parseFloat(coords[1]);
+          if (Number.isFinite(lt) && Number.isFinite(ln)) {
+            out.lat = lt;
+            out.lng = ln;
+          }
+        } else {
+          out.text = body;
+        }
+        return out;
+      }
+    }
+
+    // Fallback para pacotes APRS padrao externos (!DDMM.MMN/DDDMM.MMW> ou texto livre)
+    return {
+      protocol: "RAW_APRS",
+      type: "T",
+      msgId: "raw_" + String(meta.timestampMs || Date.now()),
+      ttl: 0,
+      qra: meta.src || "APRS",
+      src: meta.src || "APRS",
+      text: info,
+      transport: "APRS",
+      timestampMs: meta.timestampMs || Date.now()
+    };
+  }
+
+  function drainAprsTxQueue() {
+    if (_aprsTxBusy || !_aprsTxQueue.length) return;
+    const nat = global.AzNexos && global.AzNexos.native;
+    if (!nat || typeof nat.sendAprsPacket !== "function") {
+      _aprsTxQueue.length = 0;
+      return;
+    }
+    _aprsTxBusy = true;
+    const nextItem = _aprsTxQueue.shift();
+    const cfg = getAprsConfig();
+    nat.sendAprsPacket({
+      srcCall: cfg.callsign,
+      srcSsid: cfg.ssid,
+      dstCall: "APAZM1",
+      dstSsid: 0,
+      path: cfg.path,
+      info: nextItem.info,
+      preambleMs: cfg.preambleMs,
+      gain: cfg.gain
+    }).then(function (res) {
+      if (res && res.ok) _aprsStats.txCount++;
+      if (typeof nextItem.resolve === "function") nextItem.resolve(res || { ok: false });
+    }).catch(function () {
+      if (typeof nextItem.resolve === "function") nextItem.resolve({ ok: false });
+    }).finally(function () {
+      setTimeout(function () {
+        _aprsTxBusy = false;
+        drainAprsTxQueue();
+      }, 220);
+    });
+  }
+
+  function sendAprsEnvelope(pkt) {
+    const info = encodeAprsEnvelope(pkt);
+    return new Promise(function (resolve) {
+      _aprsTxQueue.push({ info: info, resolve: resolve });
+      drainAprsTxQueue();
+    });
+  }
+
+  async function startAprsK1Link() {
+    const nat = global.AzNexos && global.AzNexos.native;
+    if (!nat || typeof nat.startAprsK1 !== "function") {
+      return { ok: false, running: false, reason: "aprs_native_unavailable" };
+    }
+    if (!_aprsRxListenerOff && typeof nat.onAprsPacket === "function") {
+      _aprsRxListenerOff = nat.onAprsPacket(function (rawPkt) {
+        const decoded = decodeAprsEnvelope(rawPkt && rawPkt.info, rawPkt);
+        if (!decoded) return;
+        const now = Date.now();
+        const dedupKey = decoded.msgId + "|" + decoded.type;
+        if (_aprsSeenMap.has(dedupKey)) {
+          _aprsStats.duplicatesDropped++;
+          return;
+        }
+        _aprsSeenMap.set(dedupKey, now);
+        pruneAprsSeen(now);
+        _aprsStats.rxCount++;
+
+        if (decoded.type === "A") {
+          _aprsStats.ackRx++;
+          emitRuntimeEvent("aprs:ack", decoded);
+        } else {
+          emitRuntimeEvent("aprs:packet", decoded);
+          if (decoded.type === "T" && decoded.protocol === "AZ_APRS") {
+            _aprsStats.ackSent++;
+            sendAprsEnvelope({ type: "A", msgId: decoded.msgId });
+          }
+          // Retransmissao Mesh multissalto (TTL > 0) com jitter CSMA/CA anti-colisao
+          const myUid = String(getOrLockUserCode() || "");
+          if (decoded.protocol === "AZ_APRS" && decoded.ttl > 0 && decoded.qra !== myUid) {
+            const nextTtl = decoded.ttl - 1;
+            const csmaJitterMs = 260 + Math.floor(Math.random() * 420);
+            setTimeout(function () {
+              if (!_aprsActive) return;
+              _aprsStats.relaysSent++;
+              sendAprsEnvelope({
+                type: decoded.type,
+                msgId: decoded.msgId,
+                ttl: nextTtl,
+                qra: decoded.qra,
+                text: decoded.text,
+                lat: decoded.lat,
+                lng: decoded.lng
+              });
+            }, csmaJitterMs);
+          }
+        }
+      });
+    }
+    const res = (typeof nat.startAprsBgK1 === "function") ? await nat.startAprsBgK1() : await nat.startAprsK1();
+    _aprsActive = Boolean(res && (res.running || res.background || res.ok));
+    saveAprsConfig({ enabled: _aprsActive });
+    emitRuntimeEvent("aprs:status", { active: _aprsActive });
+    return res;
+  }
+
+  async function stopAprsK1Link() {
+    _aprsActive = false;
+    saveAprsConfig({ enabled: false });
+    const nat = global.AzNexos && global.AzNexos.native;
+    if (nat) {
+      if (typeof nat.stopAprsBgK1 === "function") {
+        try { await nat.stopAprsBgK1(); } catch (_) {}
+      }
+      if (typeof nat.stopAprsK1 === "function") {
+        try { await nat.stopAprsK1(); } catch (_) {}
+      }
+    }
+    emitRuntimeEvent("aprs:status", { active: false });
+    return { ok: true, running: false };
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -1286,6 +1523,15 @@
     publishRoomMessage: publishRoomMessage,
     flushRoomOutbox: flushRoomOutbox,
     normalizeRoomCode: normalizeRoomCode,
-    isRoomChannelConnected: function () { return Boolean(_roomClient && _roomClient.isConnected()); }
+    isRoomChannelConnected: function () { return Boolean(_roomClient && _roomClient.isConnected()); },
+    getAprsConfig: getAprsConfig,
+    saveAprsConfig: saveAprsConfig,
+    encodeAprsEnvelope: encodeAprsEnvelope,
+    decodeAprsEnvelope: decodeAprsEnvelope,
+    startAprsK1Link: startAprsK1Link,
+    stopAprsK1Link: stopAprsK1Link,
+    sendAprsEnvelope: sendAprsEnvelope,
+    isAprsK1Active: function () { return _aprsActive; },
+    getAprsK1Stats: function () { return Object.assign({ active: _aprsActive, queueDepth: _aprsTxQueue.length }, _aprsStats); }
   };
 })(typeof window !== "undefined" ? window : globalThis);
