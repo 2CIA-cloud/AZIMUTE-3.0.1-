@@ -297,31 +297,57 @@ function initAzimuteGeo() {
     }
   } catch (_) {}
 
-  const map = new maplibregl.Map({
-    container: "azGeoMap",
-    style: initialMapStyle,
-    center: savedCam ? savedCam.center : [-43.9386, -19.9191],
-    zoom: savedCam ? savedCam.zoom : 13,
-    bearing: savedCam ? savedCam.bearing : 0,
-    pitch: savedCam ? savedCam.pitch : 0,
-    maxPitch: 58,
-    antialias: false,
-    fadeDuration: 0,
-    refreshExpiredTiles: false,
-    collectResourceTiming: false,
-    renderWorldCopies: false,
-    cancelPendingTileRequestsWhileZooming: false,
-    maxTileCacheSize: isNativeApk ? 960 : (isMobileGpu ? 960 : 1280),
-    maxTileCacheZoomLevels: 9,
-    preserveDrawingBuffer: false,
-    trackResize: true,
-    pixelRatio: getTargetPixelRatio(mapQualityMode),
-    dragRotate: true,
-    touchZoomRotate: true,
-    touchPitch: true,
-    pitchWithRotate: true,
-    attributionControl: false
-  });
+  function showMapDiagBadge(msg) {
+    try {
+      const stage = document.getElementById("azGeoStage");
+      if (!stage) return;
+      let b = document.getElementById("azMapDiagBadge");
+      if (!msg) {
+        if (b) b.remove();
+        return;
+      }
+      if (!b) {
+        b = document.createElement("div");
+        b.id = "azMapDiagBadge";
+        b.style.cssText = "position:absolute;left:50%;bottom:82px;transform:translateX(-50%);z-index:100045;background:rgba(13,13,13,0.9);border:1px solid #C5A869;color:#C5A869;padding:4px 10px;border-radius:8px;font:600 11px monospace;pointer-events:none;max-width:90%;text-align:center;";
+        stage.appendChild(b);
+      }
+      b.textContent = msg;
+    } catch (_) {}
+  }
+
+  let map;
+  try {
+    map = new maplibregl.Map({
+      container: "azGeoMap",
+      style: initialMapStyle,
+      center: savedCam ? savedCam.center : [-43.9386, -19.9191],
+      zoom: savedCam ? savedCam.zoom : 13,
+      bearing: savedCam ? savedCam.bearing : 0,
+      pitch: savedCam ? savedCam.pitch : 0,
+      maxPitch: 58,
+      antialias: false,
+      fadeDuration: 0,
+      refreshExpiredTiles: false,
+      collectResourceTiming: false,
+      renderWorldCopies: false,
+      cancelPendingTileRequestsWhileZooming: false,
+      maxTileCacheSize: isNativeApk ? 960 : (isMobileGpu ? 960 : 1280),
+      maxTileCacheZoomLevels: 9,
+      preserveDrawingBuffer: false,
+      trackResize: true,
+      pixelRatio: getTargetPixelRatio(mapQualityMode),
+      dragRotate: true,
+      touchZoomRotate: true,
+      touchPitch: true,
+      pitchWithRotate: true,
+      attributionControl: false
+    });
+  } catch (mapInitErr) {
+    showMapDiagBadge("Falha WebGL/Mapa: " + (mapInitErr && mapInitErr.message ? mapInitErr.message : "erro"));
+    try { ensureQuadranteCardMounted(); } catch (_) {}
+    return;
+  }
   window.azGeoMap = map;
   window.__azimuteGeoInitialized = true;
   try { ensureQuadranteCardMounted(); } catch (_) {}
@@ -385,9 +411,11 @@ function initAzimuteGeo() {
   setTimeout(() => {
     if (!isStyleReady(map)) applyDarkOfflineFallbackStyle();
   }, navigator.onLine === false ? 800 : 4200);
+  map.on("load", () => { showMapDiagBadge(""); });
   map.on("error", (ev) => {
     if (_fallbackStyleApplied || isStyleReady(map)) return;
     if (ev && ev.error && /style|fetch|network|failed/i.test(String(ev.error.message || ev.error))) {
+      showMapDiagBadge("Estilo remoto indisponivel; carregando fallback...");
       applyDarkOfflineFallbackStyle();
     }
   });

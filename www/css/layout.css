@@ -2305,7 +2305,7 @@
     touch-action: none;
   }
   #azGeoMap {
-    contain: layout size style;
+    contain: layout style;
   }
   body.az-perf-noblur #azTopHudShell .az-hud-glass-btn,
   body.az-perf-noblur #azGeoLeftOverlayCol .az-geo-zoom-stack,
