@@ -2984,7 +2984,8 @@ assert(
   'group-comms.js deve usar barramento onIncomingPacket, chunks de foto, ack/read e ticks SVG'
 );
 const mapLayersSrcAudit = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8') + '\n' +
-  fs.readFileSync(path.join(root, 'www/js/modules/map/map-draw-geometries.js'), 'utf8');
+  fs.readFileSync(path.join(root, 'www/js/modules/map/map-draw-geometries.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(root, 'www/js/modules/map/map-floorplans-terrain.js'), 'utf8');
 assert(
   mapLayersSrcAudit.includes('buildMqttPublishFrame') &&
   !mapLayersSrcAudit.includes('[...mqttEncodeStr(topic)') &&
