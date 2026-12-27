@@ -96,7 +96,8 @@ public final class AzimuteAprsAudioBridge {
 
         if (rec == null) return false;
 
-        audioRecord = rec;
+        final AudioRecord activeRec = rec;
+        audioRecord = activeRec;
         rxRunning.set(true);
 
         final AzimuteAprsModem.AprsStreamDecoder decoder = new AzimuteAprsModem.AprsStreamDecoder(pkt -> {
@@ -110,9 +111,9 @@ public final class AzimuteAprsAudioBridge {
         rxThread = new Thread(() -> {
             short[] buffer = new short[1024];
             try {
-                rec.startRecording();
+                activeRec.startRecording();
                 while (rxRunning.get()) {
-                    int read = rec.read(buffer, 0, buffer.length);
+                    int read = activeRec.read(buffer, 0, buffer.length);
                     if (read <= 0) continue;
 
                     // Medicao RMS para calibracao visual na bancada (0..100)
