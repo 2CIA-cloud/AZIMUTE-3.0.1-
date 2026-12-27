@@ -10075,11 +10075,19 @@
     const ov = document.getElementById("azMapSearchOverlay");
     const open = ov.classList.toggle("is-open");
     this.classList.toggle("is-active", open);
-    if (open) document.getElementById("azMapAddressInput").focus();
-  });
-  onClick("azCloseAddressSearchBtn", function () {
-    document.getElementById("azMapSearchOverlay").classList.remove("is-open");
-    document.getElementById("azHudSearchToggleBtn").classList.remove("is-active");
+    if (open) {
+      if (window.AzHybridSearch && typeof window.AzHybridSearch.resetSearchInputState === "function") {
+        window.AzHybridSearch.resetSearchInputState();
+      } else {
+        const inp = document.getElementById("azMapAddressInput");
+        if (inp) {
+          inp.value = "";
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+      const inp = document.getElementById("azMapAddressInput");
+      if (inp) inp.focus();
+    }
   });
   const hudAddrInpEl = document.getElementById("azMapAddressInput");
   if (hudAddrInpEl) {

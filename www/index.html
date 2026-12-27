@@ -2412,11 +2412,17 @@
 
 <!-- Lupa Busca -->
 <div id="azMapSearchOverlay">
-  <div class="az-team-row">
-    <input type="text" id="azMapAddressInput" class="az-team-input" placeholder="Buscar rua, unidade, hospital ou -19.92, -43.93" autocomplete="off">
-    <button type="button" class="az-atak-tool-btn is-active" id="azRunAddressSearchBtn">IR</button>
-    <button type="button" class="az-atak-tool-btn" id="azCloseAddressSearchBtn">✕</button>
+  <div class="az-search-pill" id="azSearchPillBar">
+    <button type="button" class="az-search-pill-btn az-search-menu-btn" id="azSearchHamburgerBtn" title="Menu da busca" aria-label="Menu da busca" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    </button>
+    <input type="text" id="azMapAddressInput" class="az-search-pill-input" placeholder="Buscar rua, unidade, hospital ou -19.92, -43.93" autocomplete="off">
+    <button type="button" class="az-search-pill-btn az-search-go-btn" id="azRunAddressSearchBtn" title="Buscar" aria-label="Buscar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    </button>
+    <button type="button" class="az-search-pill-btn az-search-close-btn" id="azCloseAddressSearchBtn" title="Limpar ou fechar busca" aria-label="Limpar ou fechar busca">✕</button>
   </div>
+  <div id="azSearchHamburgerMenu" class="az-search-menu-dropdown" style="display:none;"></div>
   <div class="az-search-results-list" id="azAddressResultsList"></div>
 </div>
 

@@ -1237,17 +1237,16 @@
     background: #C5A869;
   }
 
-  /* Busca Lupa */
+  /* Busca Lupa — Barra unificada estilo Google Maps (#0D0D0D / #C5A869) */
   #azMapSearchOverlay {
     position: fixed !important;
     top: max(var(--az-top-hud-safe, 58px), calc(96px + var(--az-safe-top, 0px))) !important;
     left: calc(8px + var(--az-safe-left, 0px)) !important;
     right: calc(8px + var(--az-safe-right, 0px)) !important;
     z-index: var(--az-z-map-popover, 100058) !important;
-    background: #0D0D0D !important;
-    border: 1.5px solid #C5A869 !important;
-    border-radius: 10px;
-    padding: 8px;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0;
     display: none;
     flex-direction: column;
     gap: 6px;
@@ -1257,23 +1256,253 @@
     top: max(var(--az-top-hud-safe, 54px), calc(54px + var(--az-safe-top, 0px))) !important;
   }
   #azMapSearchOverlay.is-open { display: flex !important; }
+  .az-search-pill {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #0D0D0D;
+    border: 1.5px solid #C5A869;
+    border-radius: 999px;
+    padding: 4px 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
+  }
+  .az-search-pill-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 0;
+    background: transparent;
+    color: #C5A869;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .az-search-pill-btn:hover,
+  .az-search-pill-btn.is-active {
+    background: rgba(197, 168, 105, 0.18);
+    color: #F2F0EA;
+  }
+  .az-search-pill-input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    border: 0;
+    background: transparent;
+    color: #F2F0EA;
+    font-size: 13px;
+    font-weight: 500;
+    outline: none;
+    padding: 0 4px;
+  }
+  .az-search-pill-input::placeholder {
+    color: #8E8A7E;
+  }
+  .az-search-menu-dropdown {
+    background: #0D0D0D;
+    border: 1.5px solid #C5A869;
+    border-radius: 14px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 280px;
+    overflow-y: auto;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+  }
+  .az-search-menu-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(197, 168, 105, 0.22);
+    background: #141416;
+    color: #F2F0EA;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .az-search-menu-item:hover {
+    border-color: #C5A869;
+    background: rgba(197, 168, 105, 0.14);
+  }
+  .az-search-menu-item-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .az-search-menu-count {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #C5A869;
+  }
+  .az-search-menu-subhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 6px 6px;
+    border-bottom: 1px solid rgba(197, 168, 105, 0.22);
+    margin-bottom: 2px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #C5A869;
+  }
+  .az-search-menu-back {
+    background: transparent;
+    border: 1px solid rgba(197, 168, 105, 0.4);
+    border-radius: 6px;
+    color: #C5A869;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    cursor: pointer;
+  }
   .az-search-results-list {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    max-height: 170px;
+    max-height: 230px;
     overflow-y: auto;
+    background: #0D0D0D;
+    border: 1px solid rgba(197, 168, 105, 0.55);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+  }
+  .az-search-results-list:empty {
+    display: none;
+  }
+  .az-search-res-row {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
   }
   .az-search-res-item {
+    flex: 1;
+    min-width: 0;
     background: #161616;
     border: 1px solid #28271F;
-    border-radius: 6px;
-    padding: 6px 8px;
+    border-radius: 8px;
+    padding: 7px 9px;
     color: #F2F0EA;
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 11px;
+    font-weight: 600;
     text-align: left;
     cursor: pointer;
+  }
+  .az-search-res-item:hover {
+    border-color: rgba(197, 168, 105, 0.6);
+  }
+  .az-search-res-save-btn {
+    flex-shrink: 0;
+    padding: 0 9px;
+    border-radius: 8px;
+    border: 1px solid #C5A869;
+    background: transparent;
+    color: #C5A869;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .az-search-res-save-btn.is-saved {
+    background: #C5A869;
+    color: #0D0D0D;
+  }
+  .az-search-hist-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #141416;
+    border: 1px solid #28271F;
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .az-search-hist-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: 0;
+    color: #F2F0EA;
+    text-align: left;
+    cursor: pointer;
+    padding: 0;
+  }
+  .az-search-hist-texts {
+    min-width: 0;
+    flex: 1;
+  }
+  .az-search-hist-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #F2F0EA;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-search-hist-sub {
+    font-size: 10px;
+    color: #9E9A8F;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-search-hist-del {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: #9E9A8F;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .az-search-hist-del:hover {
+    color: #F2F0EA;
+    border-color: #C5A869;
+  }
+  .az-search-didyoumean {
+    width: 100%;
+    text-align: left;
+    background: rgba(197, 168, 105, 0.12);
+    border: 1px solid rgba(197, 168, 105, 0.5);
+    border-radius: 8px;
+    padding: 7px 10px;
+    color: #F2F0EA;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .az-search-didyoumean strong {
+    color: #C5A869;
+  }
+  .az-search-toast {
+    position: fixed;
+    bottom: calc(var(--az-bnav-h, 64px) + 74px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100090;
+    background: #0D0D0D;
+    color: #C5A869;
+    border: 1px solid #C5A869;
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
   }
 
   /* Cadeado Travar Tela abaixo de Camadas na coluna esquerda */
@@ -3796,9 +4025,62 @@
 }
 
 .az-dest-card-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
-  gap: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 2px;
+}
+
+.az-dest-action-item {
+  flex: 1;
+  min-width: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  color: #F2F2F4;
+}
+
+.az-dest-action-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid #C5A869;
+  background: #141416;
+  color: #C5A869;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.az-dest-action-item.is-primary .az-dest-action-circle {
+  background: rgba(197, 168, 105, 0.18);
+}
+
+.az-dest-action-item.is-saved .az-dest-action-circle {
+  background: #C5A869;
+  color: #0D0D0D;
+  border-color: #C5A869;
+}
+
+.az-dest-action-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #E2DFD7;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.az-dest-action-item.is-saved .az-dest-action-label {
+  color: #C5A869;
 }
 
 .az-dest-btn {
