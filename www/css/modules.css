@@ -778,9 +778,14 @@
     }
 
     /* ORBE • PERCEPÇÃO ESPACIAL RADIAL 360° (VETORIAL + SONAR PULSE) */
+    #azOrbeHudSlot {
+      width: 100%;
+      margin: 0;
+    }
     .az-quad-inline-card {
-      margin-top: 10px;
-      margin-bottom: 10px;
+      margin: 0;
+      width: 100%;
+      box-sizing: border-box;
       background: #0D0D0D;
       border: 1px solid #C5A869;
       border-radius: 10px;

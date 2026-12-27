@@ -853,6 +853,7 @@
     z-index: auto !important;
     transform: none !important;
     contain: none !important;
+    overflow: hidden !important;
   }
   body.az-map-fullscreen:not(.az-map-expanded) #azGeoDrawerToggle {
     position: fixed !important;
@@ -963,6 +964,7 @@
     z-index: auto !important;
     transform: none !important;
     contain: none !important;
+    overflow: hidden !important;
   }
   body.az-map-fullscreen #azGeoMap,
   body.az-map-expanded #azGeoMap {
@@ -1064,7 +1066,13 @@
     top: max(var(--az-top-hud-safe, 52px), calc(52px + var(--az-safe-top, 0px))) !important;
     z-index: var(--az-z-map-hud, 100044) !important;
   }
-  body.az-map-fullscreen #azGeoLockBadge,
+  body.az-map-fullscreen:not(.az-map-expanded) #azGeoLockBadge {
+    position: absolute !important;
+    top: 52px !important;
+    right: 52px !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: flex !important;
+  }
   body.az-map-expanded #azGeoLockBadge {
     position: fixed !important;
     top: max(var(--az-top-hud-safe, 52px), calc(52px + var(--az-safe-top, 0px))) !important;
@@ -1072,7 +1080,13 @@
     z-index: var(--az-z-map-hud, 100044) !important;
     display: flex !important;
   }
-  body.az-map-fullscreen #azGeoNorthBadge,
+  body.az-map-fullscreen:not(.az-map-expanded) #azGeoNorthBadge {
+    position: absolute !important;
+    top: 52px !important;
+    right: 10px !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: flex !important;
+  }
   body.az-map-expanded #azGeoNorthBadge {
     position: fixed !important;
     top: max(var(--az-top-hud-safe, 52px), calc(52px + var(--az-safe-top, 0px))) !important;
@@ -1080,7 +1094,13 @@
     z-index: var(--az-z-map-hud, 100044) !important;
     display: flex !important;
   }
-  body.az-map-fullscreen #azGeoTiltBadge,
+  body.az-map-fullscreen:not(.az-map-expanded) #azGeoTiltBadge {
+    position: absolute !important;
+    top: 92px !important;
+    right: 10px !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: flex !important;
+  }
   body.az-map-expanded #azGeoTiltBadge {
     position: fixed !important;
     top: calc(max(var(--az-top-hud-safe, 52px), calc(52px + var(--az-safe-top, 0px))) + 40px) !important;
@@ -1109,7 +1129,13 @@
     background: #C5A869;
     color: #0D0D0D;
   }
-  body.az-map-fullscreen #azGeoCalHudBtn,
+  body.az-map-fullscreen:not(.az-map-expanded) #azGeoCalHudBtn {
+    position: absolute !important;
+    top: 92px !important;
+    right: 52px !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: flex !important;
+  }
   body.az-map-expanded #azGeoCalHudBtn {
     position: fixed !important;
     top: calc(max(var(--az-top-hud-safe, 52px), calc(52px + var(--az-safe-top, 0px))) + 40px) !important;
@@ -1186,7 +1212,19 @@
   body:not(.az-map-fullscreen):not(.az-map-expanded) #azTopHudSlot {
     display: none !important;
   }
-  body.az-map-fullscreen #azTopHudSlot,
+  body.az-map-fullscreen:not(.az-map-expanded) #azTopHudSlot {
+    position: absolute !important;
+    top: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    z-index: var(--az-z-map-hud, 100044) !important;
+    display: block !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    pointer-events: none !important;
+  }
   body.az-map-expanded #azTopHudSlot {
     position: fixed !important;
     top: calc(8px + var(--az-safe-top, 0px)) !important;
