@@ -322,3 +322,4 @@ console.log(JSON.stringify({
   smokeAzimute5: 'PASS',
   suites: ['biometrics_patient_mode', 'integrity_2_layers', 'sos_priority_and_aprs', 'aph_multi_tq_and_anatomy', 'map_layers_contracts', 'device_identity_ecdsa_revocation', 'az_idb_schema_v5_migration']
 }, null, 2));
+process.exit(0);

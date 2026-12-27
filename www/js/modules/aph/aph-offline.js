@@ -823,20 +823,6 @@ window.azStopAllAphMetronomes = function() {
                 }
             }
         }
-        if (tourniquetsList.length === 0) {
-            tourniquetsList.push({
-                id: 'tq_primary',
-                name: 'Vítima 01',
-                patientName: 'Vítima 01',
-                region: tourniquetState.region || 'MSD',
-                running: !!tourniquetState.running,
-                startedAtMs: tourniquetState.startedAtMs || 0,
-                appliedAtMs: tourniquetState.startedAtMs || 0,
-                elapsedBeforeSec: tourniquetState.elapsedBeforeSec || 0,
-                lastAlertMin: 0,
-                lastAlertMilestoneSec: 0
-            });
-        }
     } catch (_) {}
 
     let aphCamStream = null;
@@ -1116,7 +1102,10 @@ window.azStopAllAphMetronomes = function() {
         if (alertEl) alertEl.classList.toggle('hidden', !anyCritical);
 
         if (listEl) {
-            listEl.innerHTML = tourniquetsList.map((it, idx) => {
+            if (!tourniquetsList.length) {
+                listEl.innerHTML = '<div class="rounded-xl border border-[#262629] bg-[#0D0D0D] px-3 py-2.5 text-xs text-gray-400">Nenhum torniquete aplicado. Use + Adicionar Torniquete ou toque no mapa anatômico.</div>';
+            } else {
+                listEl.innerHTML = tourniquetsList.map((it, idx) => {
                 const itSec = getItemElapsedSec(it);
                 const mins = Math.floor(itSec / 60);
                 const hhmm = (it.appliedAtMs || it.startedAtMs)
@@ -1180,9 +1169,11 @@ window.azStopAllAphMetronomes = function() {
                         </div>
                     </div>
                 </div>`;
-            }).join('');
+                }).join('');
+            }
         }
         if (typeof renderMannequin === 'function') renderMannequin();
+        if (typeof updateAphNavBadge === 'function') updateAphNavBadge();
     }
 
     function ensureTourniquetTick() {
@@ -1190,6 +1181,7 @@ window.azStopAllAphMetronomes = function() {
         const anyRunning = tourniquetsList.some(it => it.running) || tourniquetState.running;
         if (anyRunning) {
             tourniquetIntervalId = setInterval(renderTourniquetUi, 1000);
+            if (tourniquetIntervalId && typeof tourniquetIntervalId.unref === 'function') tourniquetIntervalId.unref();
         }
         renderTourniquetUi();
         syncNativeAphTourniquetNotification(false);
@@ -2087,6 +2079,57 @@ window.azStopAllAphMetronomes = function() {
         if (typeof showToast === 'function') showToast('Torniquete conferido e reapertado.');
     }
 
+    function isAnatomyBodyHit(clientX, clientY) {
+        const layer = document.getElementById('aphAnatomyTransformLayer');
+        if (!layer) return null;
+        const rect = layer.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+            return null;
+        }
+        const xPct = ((clientX - rect.left) / rect.width) * 100;
+        const yPct = ((clientY - rect.top) / rect.height) * 100;
+
+        // Verificacao de silhueta via canvas offscreen (evita cliques fora do avatar)
+        const imgEl = document.getElementById('aphAnatomyImg');
+        if (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+            try {
+                const srcKey = imgEl.getAttribute('src') || 'default';
+                if (!isAnatomyBodyHit._cache || isAnatomyBodyHit._cache.src !== srcKey) {
+                    const cw = 96;
+                    const ch = Math.max(96, Math.round((imgEl.naturalHeight / imgEl.naturalWidth) * cw));
+                    const c = document.createElement('canvas');
+                    c.width = cw;
+                    c.height = ch;
+                    const ctx = c.getContext('2d', { willReadFrequently: true });
+                    if (ctx) {
+                        ctx.drawImage(imgEl, 0, 0, cw, ch);
+                        isAnatomyBodyHit._cache = { src: srcKey, cw: cw, ch: ch, data: ctx.getImageData(0, 0, cw, ch).data };
+                    }
+                }
+                const cache = isAnatomyBodyHit._cache;
+                if (cache && cache.data) {
+                    const px = Math.max(0, Math.min(cache.cw - 1, Math.floor((xPct / 100) * cache.cw)));
+                    const py = Math.max(0, Math.min(cache.ch - 1, Math.floor((yPct / 100) * cache.ch)));
+                    const idx = (py * cache.cw + px) * 4;
+                    const r = cache.data[idx];
+                    const g = cache.data[idx + 1];
+                    const b = cache.data[idx + 2];
+                    const a = cache.data[idx + 3];
+                    if (a < 24 || (r > 240 && g > 240 && b > 240)) {
+                        return null;
+                    }
+                }
+            } catch (_) {}
+        } else {
+            if (xPct < 14 || xPct > 86 || yPct < 4 || yPct > 97) return null;
+        }
+        return {
+            xPct: Math.max(5, Math.min(95, xPct)),
+            yPct: Math.max(5, Math.min(95, yPct))
+        };
+    }
+
     function bindAnatomyViewportEvents() {
         const vp = document.getElementById('aphAnatomyViewport');
         if (!vp || vp._azAnatomyBound) return;
@@ -2213,11 +2256,14 @@ window.azStopAllAphMetronomes = function() {
             dragTarget = null;
             if (!wasTap) return;
 
-            const layer = document.getElementById('aphAnatomyTransformLayer');
-            const rect = (layer && layer.getBoundingClientRect().width > 0) ? layer.getBoundingClientRect() : vp.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
-            const xPct = Math.max(5, Math.min(95, ((ev.clientX - rect.left) / rect.width) * 100));
-            const yPct = Math.max(5, Math.min(95, ((ev.clientY - rect.top) / rect.height) * 100));
+            const hit = isAnatomyBodyHit(ev.clientX, ev.clientY);
+            if (!hit) {
+                const titleEl = document.getElementById('aphMannequinZoneTitle');
+                if (titleEl) titleEl.textContent = 'Toque diretamente sobre o corpo para marcar';
+                return;
+            }
+            const xPct = hit.xPct;
+            const yPct = hit.yPct;
             const v = getActiveVictim();
             if (!v) return;
             const region = inferRegionFromPct(xPct, yPct, v.side);
@@ -2320,15 +2366,12 @@ window.azStopAllAphMetronomes = function() {
                 const def = defaultCoordsForRegion(it.region || 'MSD');
                 const xPct = Number.isFinite(Number(it.xPct)) ? Number(it.xPct) : def.xPct;
                 const yPct = Number.isFinite(Number(it.yPct)) ? Number(it.yPct) : def.yPct;
-                const tqCode = 'TQ-' + String(idx + 1).padStart(2, '0');
-                const pat = it.patientName || it.name || 'Vítima';
+                const tqShort = 'TQ' + (idx + 1);
                 overlayItems.push(
-                    `<div data-marker-kind="tq" data-marker-id="${escHtml(it.id)}" style="position:absolute;left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:12;">` +
-                        `<div style="background:#0D0D0D;border:1.5px solid ${col};color:#F5F5F5;font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.45);" class="flex items-center gap-1.5 font-mono tabular-nums">` +
-                            `<span style="width:7px;height:7px;border-radius:9999px;background:${col};display:inline-block;"></span>` +
-                            `<span>${tqCode} • ${escHtml(it.region || 'MSD')} • ${escHtml(pat)} • ${formatElapsedTourniquet(sec)}</span>` +
-                            `<button type="button" data-marker-remove="1" onclick="event.stopPropagation();window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" style="color:#FCA5A5;font-weight:900;cursor:pointer;">×</button>` +
-                        `</div>` +
+                    `<div data-marker-kind="tq" data-marker-id="${escHtml(it.id)}" title="${escHtml(tqShort + ' • ' + (it.region || 'MSD') + ' • ' + formatElapsedTourniquet(sec))}" style="position:absolute;left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:12;" class="flex items-center gap-1">` +
+                        `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:7px;border-radius:3px;background:${col};border:1px solid #0D0D0D;box-shadow:0 1px 4px rgba(0,0,0,0.7);"></span>` +
+                        `<span style="background:rgba(13,13,13,0.88);color:${col};font-size:8px;font-weight:800;padding:0 3px;border-radius:3px;line-height:11px;" class="font-mono tabular-nums">${tqShort}</span>` +
+                        `<button type="button" data-marker-remove="1" onclick="event.stopPropagation();window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" style="background:#0D0D0D;color:#FCA5A5;font-size:9px;font-weight:900;line-height:10px;padding:0 3px;border-radius:3px;cursor:pointer;">×</button>` +
                     `</div>`
                 );
             }
@@ -2384,16 +2427,29 @@ window.azStopAllAphMetronomes = function() {
                     const cat = getAllIfakCatalog().find(c => c.id === id);
                     const lbl = cat ? cat.label : id;
                     const qty = Number(ifakInventory[id] || 0);
-                    if (qty > 0) return `<span class="text-[#4ADE80]">• ${escHtml(lbl)} (${qty})</span>`;
+                    if (qty > 0) return `<span class="px-1.5 py-0.5 rounded bg-[#0D0D0D] border border-[#2E7D32]/60 text-[#4ADE80]">${escHtml(lbl)} (${qty})</span>`;
                     const ally = findTeamMemberWithIfakItem(id);
                     return ally
-                        ? `<span class="text-[#C5A869]">• ${escHtml(lbl)} (c/ ${escHtml(ally)})</span>`
-                        : `<span class="text-red-300">• ${escHtml(lbl)} (em falta)</span>`;
+                        ? `<span class="px-1.5 py-0.5 rounded bg-[#1F1809] border border-[#C5A869]/60 text-[#C5A869]">${escHtml(lbl)} (c/ ${escHtml(ally)})</span>`
+                        : `<span class="px-1.5 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 font-bold">${escHtml(lbl)} (0)</span>`;
                 }).join(' ');
-                adviceEl.innerHTML = `<div class="font-bold text-[#C5A869]">${escHtml(k.title)}</div><div>${escHtml(k.action)}</div><div class="flex flex-wrap gap-x-2 gap-y-0.5 pt-0.5">${itemsHtml}</div>`;
+                const pharmaReady = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) > 0);
+                const pharmaZero = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) <= 0);
+                const pharmaHtml = (pharmaReady.length || pharmaZero.length)
+                    ? `<div class="pt-1 border-t border-[#262629] text-[10px] flex flex-wrap gap-1.5 items-center"><span class="text-gray-400">Farmácia:</span>` +
+                        pharmaReady.slice(0, 3).map(p => `<span class="text-[#C5A869]">${escHtml(p.label)} (${Number(p.qty || 0)})</span>`).join(' ') +
+                        pharmaZero.slice(0, 2).map(p => `<span class="text-red-400 font-bold">${escHtml(p.label)} (0)</span>`).join(' ') +
+                      `</div>`
+                    : '';
+                adviceEl.innerHTML =
+                    `<div class="font-bold text-[#C5A869]">${escHtml(k.title)}</div>` +
+                    `<div class="text-gray-200"><strong class="text-[#F5F5F5]">Conduta / Uso:</strong> ${escHtml(k.action)}</div>` +
+                    `<div class="flex flex-wrap gap-1 pt-0.5 text-[10px]">${itemsHtml}</div>` +
+                    pharmaHtml;
                 adviceEl.classList.remove('hidden');
             }
         }
+        if (typeof updateAphNavBadge === 'function') updateAphNavBadge();
     }
 
     /* ==================== ATENDIMENTO M.A.R.C.H. + CRONÔMETRO DE SOCORRO ==================== */
@@ -2643,6 +2699,36 @@ window.azStopAllAphMetronomes = function() {
         renderPharmacyGrid();
     }
 
+    function updateAphNavBadge() {
+        const badgeEl = document.getElementById('azBnavAphNotifBadge');
+        if (!badgeEl) return;
+        let count = 0;
+        const cat = getAllIfakCatalog();
+        cat.forEach(it => {
+            if (Number(ifakInventory[it.id] || 0) <= 0) count += 1;
+        });
+        (Array.isArray(pharmacyItems) ? pharmacyItems : []).forEach(it => {
+            if (Number(it.qty || 0) <= 0) count += 1;
+        });
+        const intervalMin = Math.max(15, Number(tourniquetState.alertIntervalMin) || 15);
+        tourniquetsList.forEach(it => {
+            const sec = getItemElapsedSec(it);
+            const mins = Math.floor(sec / 60);
+            const isRecheck = it.running && mins >= intervalMin && (sec % (intervalMin * 60)) <= 60 && (!it.lastRecheckAt || (Date.now() - it.lastRecheckAt) > 90000);
+            if (mins >= 120 || isRecheck) count += 1;
+        });
+        const v = getActiveVictim();
+        if (v && Array.isArray(v.wounds) && v.wounds.length > 0) count += v.wounds.length;
+
+        if (count > 0) {
+            badgeEl.textContent = count > 99 ? '99+' : String(count);
+            badgeEl.classList.remove('hidden');
+        } else {
+            badgeEl.textContent = '0';
+            badgeEl.classList.add('hidden');
+        }
+    }
+
     function renderPharmacyGrid() {
         const grid = document.getElementById('aphPharmacyItemsGrid');
         const subEl = document.getElementById('aphPharmacyCountSub');
@@ -2651,28 +2737,31 @@ window.azStopAllAphMetronomes = function() {
                 ? `${pharmacyItems.length} medicamento(s) registrado(s)`
                 : 'Toque para anotar medicamentos que carrega';
         }
-        if (!grid) return;
-        if (!pharmacyItems.length) {
-            grid.innerHTML = '<div class="text-xs text-gray-400 col-span-full">Nenhum medicamento anotado.</div>';
-            return;
+        if (grid) {
+            if (!pharmacyItems.length) {
+                grid.innerHTML = '<div class="text-xs text-gray-400 col-span-full">Nenhum medicamento anotado.</div>';
+            } else {
+                grid.innerHTML = pharmacyItems.map(it => {
+                    const qty = Math.max(0, Number(it.qty || 0));
+                    const has = qty > 0;
+                    return `
+                    <div class="${has ? 'bg-[#141416] border-[#262629]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
+                            <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Comigo' : 'Zerado (0)'}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                            <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir">✕</button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
         }
-        grid.innerHTML = pharmacyItems.map(it => {
-            const qty = Math.max(0, Number(it.qty || 0));
-            return `
-            <div class="bg-[#141416] border border-[#262629] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <span class="text-xs font-semibold text-[#F5F5F5] block truncate">${escHtml(it.label)}</span>
-                    <span class="text-[10px] text-[#C5A869]">${qty > 0 ? 'Comigo' : 'Zerado'}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
-                    <span class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">${qty}</span>
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir">✕</button>
-                </div>
-            </div>`;
-        }).join('');
         renderLeftIfakSummary();
+        updateAphNavBadge();
     }
 
     function renderLeftIfakSummary() {
@@ -2726,28 +2815,30 @@ window.azStopAllAphMetronomes = function() {
                 }
             }
         }
-        if (!grid) return;
-        grid.innerHTML = getAllIfakCatalog().map(it => {
-            const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
-            const has = qty > 0;
-            const delBtn = it.isCustom
-                ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir item">✕</button>`
-                : '';
-            return `
-            <div class="bg-[#141416] border ${has ? 'border-[#262629]' : 'border-red-500/40'} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
-                    <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
-                    <span class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">${qty}</span>
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
-                    ${delBtn}
-                </div>
-            </div>`;
-        }).join('');
+        if (grid) {
+            grid.innerHTML = getAllIfakCatalog().map(it => {
+                const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
+                const has = qty > 0;
+                const delBtn = it.isCustom
+                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir item">✕</button>`
+                    : '';
+                return `
+                <div class="${has ? 'bg-[#141416] border-[#262629]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
+                        <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                        <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                        ${delBtn}
+                    </div>
+                </div>`;
+            }).join('');
+        }
         renderLeftIfakSummary();
+        updateAphNavBadge();
     }
 
     function renderLeftIfakSummary() {
@@ -2947,18 +3038,23 @@ window.azStopAllAphMetronomes = function() {
     bindAphCameraEvents();
     renderTourniquetUi();
     renderIfakGrid();
+    renderPharmacyGrid();
     renderMannequin();
+    updateAphNavBadge();
     if (window.AzIdb && typeof window.AzIdb.loadState === 'function') {
         window.AzIdb.loadState(VICTIMS_KEY, VICTIMS_KEY).then(function (vSaved) {
             if (Array.isArray(vSaved) && vSaved.length > 0 && victimsList.length <= 1 && (!victimsList[0] || !victimsList[0].wounds || !victimsList[0].wounds.length)) {
                 victimsList = vSaved;
                 renderVictimsTabs();
                 renderMannequin();
+                updateAphNavBadge();
             }
         }).catch(function () {});
     }
 
     window.AzAphAssist = {
+        updateAphNavBadge: updateAphNavBadge,
+        isAnatomyBodyHit: isAnatomyBodyHit,
         MARCH_STEPS: MARCH_STEPS,
         selectMarchStep: selectMarchStep,
         collapseMarchSteps: collapseMarchSteps,
