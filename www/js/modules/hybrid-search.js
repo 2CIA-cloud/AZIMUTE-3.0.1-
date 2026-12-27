@@ -1338,7 +1338,7 @@
         if (
           ov.contains(target) ||
           (tog && tog.contains(target)) ||
-          (target && target.closest && target.closest("#azTacticalKeyboard, #azMapSearchOverlay, #azHudSearchToggleBtn, .az-tkb-wrap, .az-tactical-kb, [data-az-kb]"))
+          (target && target.closest && target.closest("#azTacticalLandscapeKb, #azTacticalKeyboard, #azMapSearchOverlay, #azHudSearchToggleBtn, .az-tkb-wrap, .az-tkb-rows-wrap, .az-tkb-key, .az-tkb-sug-btn, .az-tactical-kb, [data-az-kb]"))
         ) return;
         closeSearchOverlay();
       });

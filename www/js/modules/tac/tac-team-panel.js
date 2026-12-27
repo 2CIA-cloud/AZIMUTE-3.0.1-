@@ -2047,6 +2047,8 @@
         }
         modal.style.display = "none";
         const tac = getTac();
+        if (tac) tac._searchCameraLock = true;
+        if (typeof global.azPauseGpsFollow === "function") global.azPauseGpsFollow();
         const m = (tac && tac.maps && tac.maps[0]) || global.azGeoMap;
         if (m && typeof m.flyTo === "function") m.flyTo({ center: [target.lng, target.lat], zoom: 17, essential: true });
         if (_structuredPins.some(function (sp) { return sp.id === pid; })) {
@@ -2068,6 +2070,9 @@
         const area = _customAreas.find(function (x) { return x.id === aid; });
         if (!area) return;
         modal.style.display = "none";
+        const tacArea = getTac();
+        if (tacArea) tacArea._searchCameraLock = true;
+        if (typeof global.azPauseGpsFollow === "function") global.azPauseGpsFollow();
         const ctr = getAreaCentroid(area.coords);
         const m = getTargetMaps()[0];
         if (m && typeof m.flyTo === "function") m.flyTo({ center: ctr, zoom: 16.5, essential: true });

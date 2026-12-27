@@ -2865,6 +2865,13 @@ function initAzimuteGeo() {
     }
     updateDirectionalIcons(true);
   }
+  window.azPauseGpsFollow = function () {
+    setFollowState(false);
+    try {
+      const tacSt = getTacState();
+      if (tacSt) tacSt._searchCameraLock = true;
+    } catch (_) {}
+  };
   setFollowState(followGps);
   setHeadingUpState(headingUpMode, false);
 
@@ -6541,7 +6548,7 @@ function initAzimuteGeo() {
       safeMapResize();
       map.jumpTo({ center: [longitude, latitude], zoom: 17 });
       if (headingUpMode) applyMapHeadingUp(stableHeading, true);
-    } else if (allowGpsCameraMove && (followGps || camTarget === "operator") && camTarget !== "drone" && Date.now() >= userTouchPauseUntil) {
+    } else if (allowGpsCameraMove && (followGps || camTarget === "operator") && camTarget !== "drone" && !(getTacState()._searchCameraLock) && Date.now() >= userTouchPauseUntil) {
       const curC = map.getCenter ? map.getCenter() : null;
       const curB = map.getBearing ? map.getBearing() : 0;
       const camDistKm = curC ? calcDistanceKm(curC.lat, curC.lng, latitude, longitude) : 1;
