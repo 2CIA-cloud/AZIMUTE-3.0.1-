@@ -154,7 +154,7 @@
       updatedAt: Number(src.updatedAt || 0),
       rev: Number(src.rev || 0),
       profile: {
-        indicativo: String(p.indicativo || "").trim().toUpperCase().slice(0, 28),
+        indicativo: (/^(OPERADOR\s+)?COMANDO01$|^COMANDO\s+MASTER$/i.test(String(p.indicativo || "").trim()) ? "ADMINISTRADOR" : String(p.indicativo || "").trim().toUpperCase().slice(0, 28)),
         unitBpmCia: String(p.unitBpmCia || "").trim().slice(0, 48),
         phone: normalizePhoneStr(p.phone || ""),
         bloodType: normalizeBloodType(p.bloodType),
@@ -1310,9 +1310,11 @@
     if (cfgBadge) {
       cfgBadge.textContent = (acc.loggedIn ? (p.indicativo || acc.accountId) : "Modo local") + " • " + roleInfo.shortLabel + (devCount > 1 ? (" (" + devCount + " ap.)") : "");
     }
+    const rawDisplayName = (p.indicativo || acc.accountId || "ADMINISTRADOR");
+    const cleanDisplayName = /^(OPERADOR\s+)?COMANDO01$|^COMANDO\s+MASTER$/i.test(String(rawDisplayName).trim()) ? "ADMINISTRADOR" : rawDisplayName;
     const cfgName = doc.getElementById("azCfgProfileName");
     if (cfgName) {
-      cfgName.textContent = (p.indicativo || acc.accountId || "Operador");
+      cfgName.textContent = cleanDisplayName;
     }
     const cfgSub = doc.getElementById("azCfgProfileSub");
     if (cfgSub) {
@@ -1329,7 +1331,7 @@
       : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
     if (cfgRing) cfgRing.innerHTML = ringHtml;
     if (aphRing) aphRing.innerHTML = ringHtml;
-    if (aphName) aphName.textContent = (p.indicativo || acc.accountId || "Integrante");
+    if (aphName) aphName.textContent = cleanDisplayName;
     if (aphSub) aphSub.textContent = (p.bloodType && p.bloodType !== "NI" ? ("ABO: " + p.bloodType + " • ") : "") + "Prontuário, alergias e IFAK";
   }
 
