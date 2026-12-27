@@ -48,7 +48,7 @@ jobs:
 
       - name: Initialize Capacitor Android Project
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/background-geolocation@1.2.15
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor-community/background-geolocation@1.3.2
           rm -rf android
           npx cap add android
           npx cap sync android
