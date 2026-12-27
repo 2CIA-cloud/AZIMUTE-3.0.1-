@@ -2037,6 +2037,7 @@
             '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
             roomTitleHeaderHtml +
           '</div>' +
+          (activeTipo === "individual" ? '<button type="button" id="azRedeAttendAphBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;border-color:#B71C1C;background:#2A1111;color:#FCA5A5;flex-shrink:0;">APH</button>' : '') +
           '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
@@ -4116,6 +4117,38 @@
       convInfoToggleBtn.onclick = function () {
         ui.convInfoOpen = !ui.convInfoOpen;
         renderView();
+      };
+    }
+    const attendAphBtn = byId("azRedeAttendAphBtn");
+    if (attendAphBtn) {
+      attendAphBtn.onclick = function () {
+        const curConv = state.conversations[ui.activeConvId];
+        if (!curConv) return;
+        const pUid = curConv.peerUid || String(curConv.id || "").replace(/^dm_/, "");
+        const pQra = curConv.peerQra || curConv.title || "Operador";
+        const tacObj = getTac();
+        const mate = tacObj && tacObj.teammates ? tacObj.teammates[pUid] : null;
+        let rosterOp = null;
+        if (!mate && global.AzOperatorAccount && typeof global.AzOperatorAccount.readRecurrentRoster === "function") {
+          try {
+            rosterOp = global.AzOperatorAccount.readRecurrentRoster().find(function (op) {
+              return op && (op.uid === pUid || String(op.indicativo || "").toUpperCase() === String(pQra).toUpperCase());
+            }) || null;
+          } catch (_) {}
+        }
+        const payload = mate
+          ? { uid: mate.uid, qra: mate.qra, phone: mate.phone, medicalSummary: mate.medicalSummary || {}, biometrics: mate.biometrics || null }
+          : (rosterOp || { uid: pUid, qra: pQra });
+        if (global.AzAphAssist && typeof global.AzAphAssist.attendOperator === "function") {
+          global.AzAphAssist.attendOperator(payload);
+        } else if (typeof global.showView === "function") {
+          global.showView("saude");
+          setTimeout(function () {
+            if (global.AzAphAssist && typeof global.AzAphAssist.attendOperator === "function") {
+              global.AzAphAssist.attendOperator(payload);
+            }
+          }, 450);
+        }
       };
     }
     const inboxSearchInp = byId("azRedeInboxSearchInp");

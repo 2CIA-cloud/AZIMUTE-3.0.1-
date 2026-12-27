@@ -8347,7 +8347,10 @@
           `<button type="button" id="azMateSosRouteBtn" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">ROTA ATE INTEGRANTE</button>` +
         `</div>`
       : "";
-    const reqCheckBtnHtml = `<div style="margin-top:6px;"><button type="button" id="azMateReqIntegrityBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1px solid #C5A869;background:#141414;color:#F5F5F5;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Solicitar Checagem</button></div>`;
+    const reqCheckBtnHtml = `<div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">` +
+      `<button type="button" id="azMateReqIntegrityBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #C5A869;background:#141414;color:#F5F5F5;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Solicitar Checagem</button>` +
+      `<button type="button" id="azMateAttendAphBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font:900 10.5px system-ui,sans-serif;cursor:pointer;">APH • ATENDER</button>` +
+      `</div>`;
     const dmQuickBtnHtml = `<div style="margin-top:7px;"><button type="button" id="azMateDirectMsgBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;">MENSAGEM DIRETA (REDE / MENSAGENS)</button></div>`;
     body.innerHTML =
       mateEmblemHtml +
@@ -8372,6 +8375,22 @@
       dmQuickBtnHtml;
     const reqChkBtn = document.getElementById("azMateReqIntegrityBtn");
     if (reqChkBtn) { reqChkBtn.onclick = function () { if (window.AzIntegrityCheck && typeof window.AzIntegrityCheck.requestCheck === "function") window.AzIntegrityCheck.requestCheck(mate.uid); }; }
+    const attendAphBtn = document.getElementById("azMateAttendAphBtn");
+    if (attendAphBtn) {
+      attendAphBtn.onclick = function () {
+        document.getElementById("azMateInspectModal").classList.remove("is-open");
+        if (window.AzAphAssist && typeof window.AzAphAssist.attendOperator === "function") {
+          window.AzAphAssist.attendOperator({ uid: mate.uid, qra: mate.qra, phone: resolvedPhone, medicalSummary: mergedMed, biometrics: mate.biometrics || null });
+        } else if (typeof window.showView === "function") {
+          window.showView("saude");
+          setTimeout(function () {
+            if (window.AzAphAssist && typeof window.AzAphAssist.attendOperator === "function") {
+              window.AzAphAssist.attendOperator({ uid: mate.uid, qra: mate.qra, phone: resolvedPhone, medicalSummary: mergedMed, biometrics: mate.biometrics || null });
+            }
+          }, 450);
+        }
+      };
+    }
     const sosRouteBtn = document.getElementById("azMateSosRouteBtn");
     if (sosRouteBtn) { sosRouteBtn.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (typeof window.startAzimuteRouteTo === "function") window.startAzimuteRouteTo(mate.lat, mate.lng, mate.qra || "SOS"); }; }
     const dmBtnEl = document.getElementById("azMateDirectMsgBtn");

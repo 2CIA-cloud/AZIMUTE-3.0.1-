@@ -59,9 +59,23 @@
 
                 <div id="aphTacticalAssistBody" class="hidden p-3.5 pt-2.5 border-t border-[#262629] bg-[#0D0D0D] space-y-3">
                     <!-- Barra de Vítimas (cada vítima tem seu avatar/manequim) -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-                        <div id="aphVictimsTabsRow" class="flex items-center gap-1.5"></div>
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.addVictimProfile()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#C5A869]/60 text-[#C5A869] text-[11px] font-bold cursor-pointer shrink-0">+ Nova Vítima</button>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                            <div id="aphVictimsTabsRow" class="flex items-center gap-1.5"></div>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleVictimEditor()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-200 text-[11px] font-semibold cursor-pointer shrink-0">Editar / Prontuário</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.addVictimProfile()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#C5A869]/60 text-[#C5A869] text-[11px] font-bold cursor-pointer shrink-0">+ Nova Vítima</button>
+                        </div>
+                        <div id="aphVictimEditPanel" class="hidden bg-[#141416] border border-[#C5A869]/50 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+                            <div>
+                                <label for="aphVictimNameInput" class="text-[10px] text-gray-400 block">Nome da Vítima / Operador</label>
+                                <input id="aphVictimNameInput" type="text" placeholder="Ex.: Vítima 01 ou Indicativo" oninput="window.AzAphAssist && window.AzAphAssist.updateActiveVictimName(this.value)" class="w-full h-8 px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5]" />
+                            </div>
+                            <div>
+                                <label for="aphVictimLookupInput" class="text-[10px] text-gray-400 block">Colar ID, Indicativo ou Telefone</label>
+                                <input id="aphVictimLookupInput" type="text" placeholder="Ex.: 31999990000 ou ALFA01" class="w-full h-8 px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5]" />
+                            </div>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.pullVictimFromRoster()" class="h-8 px-3 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-[11px] font-bold cursor-pointer shrink-0">Puxar Prontuário</button>
+                        </div>
                     </div>
 
                     <!-- Grid Principal 2 Colunas (Horizontal/Paisagem): Esquerda Dados & Controle | Direita Mapa Anatômico -->
@@ -111,6 +125,10 @@
                                 <div id="aphPatientModeBanner" class="hidden rounded-lg px-3 py-2 bg-[#2B200B] border border-[#C5A869] flex items-center justify-between gap-2">
                                     <span class="text-[10px] font-black text-[#C5A869] tracking-wide">MODO PACIENTE ATIVO — LEITURA TRANSFERIDA PARA TRIAGEM</span>
                                     <button type="button" id="btnAphExitPatientMode" onclick="window.AzAphAssist && window.AzAphAssist.toggleWatchPatientMode(false)" class="px-2 py-0.5 rounded bg-[#0D0D0D] border border-[#C5A869] text-[10px] font-bold text-[#F5F5F5] cursor-pointer">Encerrar</button>
+                                </div>
+                                <div id="aphWatchReadingMeta" class="rounded-lg px-2.5 py-1.5 bg-[#0D0D0D] border border-[#262629] text-[10.5px] text-gray-300 flex flex-wrap items-center justify-between gap-1 tabular-nums">
+                                    <span>Relógio: Indisponível</span>
+                                    <span class="text-gray-400">Aferição: --</span>
                                 </div>
                                 <div class="grid grid-cols-3 gap-1.5">
                                     <div>
@@ -210,14 +228,10 @@
                                 </div>
                                 <div class="flex items-center gap-1">
                                     <div class="inline-flex rounded-lg bg-[#0D0D0D] border border-[#262629] p-0.5">
-                                        <button type="button" id="btnAphManViewFront" onclick="window.AzAphAssist && window.AzAphAssist.setMannequinSide('front')" class="px-2 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer">FRENTE</button>
-                                        <button type="button" id="btnAphManViewBack" onclick="window.AzAphAssist && window.AzAphAssist.setMannequinSide('back')" class="px-2 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer">COSTAS</button>
+                                        <button type="button" id="btnAphManViewFront" onclick="window.AzAphAssist && window.AzAphAssist.setMannequinSide('front')" class="px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer">FRENTE</button>
+                                        <button type="button" id="btnAphManViewBack" onclick="window.AzAphAssist && window.AzAphAssist.setMannequinSide('back')" class="px-2.5 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer">COSTAS</button>
                                     </div>
-                                    <div class="inline-flex rounded-lg bg-[#0D0D0D] border border-[#262629] p-0.5">
-                                        <button type="button" id="btnAphManZoomIn" onclick="window.AzAphAssist && window.AzAphAssist.zoomAnatomy(0.25)" class="w-6 h-6 rounded text-xs font-bold text-[#F5F5F5] cursor-pointer">+</button>
-                                        <button type="button" id="btnAphManZoomOut" onclick="window.AzAphAssist && window.AzAphAssist.zoomAnatomy(-0.25)" class="w-6 h-6 rounded text-xs font-bold text-[#F5F5F5] cursor-pointer">-</button>
-                                        <button type="button" id="btnAphManZoomReset" onclick="window.AzAphAssist && window.AzAphAssist.resetAnatomyView()" class="px-1.5 h-6 rounded text-[10px] font-semibold text-[#C5A869] cursor-pointer">Resetar</button>
-                                    </div>
+                                    <button type="button" id="btnAphManZoomReset" onclick="window.AzAphAssist && window.AzAphAssist.resetAnatomyView()" class="px-2 h-6 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[10px] font-semibold text-[#C5A869] cursor-pointer">Resetar</button>
                                 </div>
                             </div>
 
@@ -230,9 +244,9 @@
                                 <button type="button" id="btnAphManClearAll" onclick="window.AzAphAssist && window.AzAphAssist.clearAllAnatomyMarkers()" class="px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 font-semibold cursor-pointer">Limpar Mapa</button>
                             </div>
 
-                            <!-- Viewport Branco Puro (#FFFFFF) com Pan/Zoom e Overlay x%/y% -->
-                            <div id="aphAnatomyViewport" class="relative w-full h-[390px] sm:h-[440px] bg-[#FFFFFF] rounded-xl overflow-hidden border border-[#262629] select-none touch-none flex items-center justify-center">
-                                <div id="aphAnatomyTransformLayer" class="relative inline-block origin-center transition-transform duration-75" style="width: 245px; max-width: 100%;">
+                            <!-- Viewport Escuro (#0D0D0D) com Pinch-to-Zoom e Overlay x%/y% -->
+                            <div id="aphAnatomyViewport" class="relative w-full h-[450px] sm:h-[520px] bg-[#0D0D0D] rounded-xl overflow-hidden border border-[#262629] select-none touch-none flex items-center justify-center cursor-crosshair">
+                                <div id="aphAnatomyTransformLayer" class="relative inline-block origin-center" style="width: 270px; max-width: 92%;">
                                     <img id="aphAnatomyImg" src="./assets/aph/anatomy-body-front.png" alt="Mapa Anatômico" draggable="false" class="block w-full h-auto select-none pointer-events-none" />
                                     <div id="aphAnatomyOverlay" class="absolute inset-0"></div>
                                 </div>
