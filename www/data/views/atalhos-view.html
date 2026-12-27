@@ -161,6 +161,35 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- SENSORES DE CAMPO: VOZ, DISPAROS E CORRIDA -->
+                    <div id="aphFieldSensorsPanel" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3 font-sans">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Sensores de Campo e Alerta</span>
+                            <span id="aphFieldSensorStatusPill" class="text-[10.5px] font-mono text-gray-400">Inativo</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button type="button" id="btnFieldVoiceToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleVoice()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="text-xs font-semibold text-[#F5F5F5]">Palavras-chave de Voz</span>
+                                <span id="lblFieldVoiceState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                            </button>
+                            <button type="button" id="btnFieldGunshotToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleGunshot()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="text-xs font-semibold text-[#F5F5F5]">Detector de Disparos</span>
+                                <span id="lblFieldGunshotState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                            </button>
+                            <button type="button" id="btnFieldRunToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleRun()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="text-xs font-semibold text-[#F5F5F5]">Alerta de Corrida</span>
+                                <span id="lblFieldRunState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                            </button>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="aphFieldVoiceKeywordsInput" placeholder="Palavras-chave: socorro, ajuda, emergencia, disparo" onchange="window.AzFieldSensors && window.AzFieldSensors.saveKeywords(this.value)" class="flex-1 min-h-[36px] px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                        </div>
+                        <div id="aphFieldSensorAlertBox" class="hidden bg-[#B71C1C]/20 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <span id="aphFieldSensorAlertText" class="text-xs font-semibold text-red-200">--</span>
+                            <button type="button" onclick="window.AzFieldSensors && window.AzFieldSensors.confirmPendingAlert()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B71C1C] text-white text-xs font-bold shrink-0 cursor-pointer">Confirmar</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 

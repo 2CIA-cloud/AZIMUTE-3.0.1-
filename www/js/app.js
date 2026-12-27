@@ -2287,6 +2287,9 @@
             boxEl.classList.toggle('hidden', !willOpen);
             if (lblEl) lblEl.textContent = willOpen ? 'Fechar' : 'Abrir';
             if (icoEl) icoEl.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            if (isSafety && willOpen && window.AzFieldSensors && typeof window.AzFieldSensors.init === 'function') {
+                window.AzFieldSensors.init();
+            }
         };
 
         window.toggleApoioCategoryBox = function(catKey, forceOpen = null) {

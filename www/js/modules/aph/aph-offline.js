@@ -15,6 +15,10 @@
             toggleGenericAphBox('aphProntuarioBody', 'lblAphProntuarioToggle', 'icoAphProntuarioChevron', forceOpen);
         };
 
+        window.toggleAphIfakBox = function(forceOpen = null) {
+            toggleGenericAphBox('aphIfakBody', 'lblAphIfakToggle', 'icoAphIfakChevron', forceOpen);
+        };
+
         window.toggleAphTacticalAssistBox = function(forceOpen = null) {
             toggleGenericAphBox('aphTacticalAssistBody', 'lblAphTacticalAssistToggle', 'icoAphTacticalAssistChevron', forceOpen);
         };
@@ -920,6 +924,10 @@ window.azStopAllAphMetronomes = function() {
             if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
             speakAphGuidance(step.speechText);
         }
+        const code = String(step.code || '').toUpperCase();
+        if (code === 'M') selectAtendimentoStage('tq');
+        else if (code === 'A' || code === 'R') selectAtendimentoStage('triage');
+        else if (code === 'C' || code === 'H') selectAtendimentoStage('rcp');
         return step;
     }
 
@@ -1659,13 +1667,95 @@ window.azStopAllAphMetronomes = function() {
         }
         selectMarchStep(activeStepIdx, { speak: false, init: true });
         ensureTourniquetTick();
+        ensureRescueTick();
         loadCaseRecords();
         renderIfakGrid();
         evaluateTriage();
     }
 
+    /* ==================== ATENDIMENTO M.A.R.C.H. + CRONÔMETRO DE SOCORRO ==================== */
+    function selectAtendimentoStage(stage) {
+        const map = {
+            tq: { panel: 'aphTourniquetCard', tab: 'btnAphStageTab-tq' },
+            triage: { panel: 'aphTriagePanel', tab: 'btnAphStageTab-triage' },
+            rcp: { panel: 'aphRcpStagePanel', tab: 'btnAphStageTab-rcp' }
+        };
+        const activeKey = map[stage] ? stage : 'tq';
+        Object.keys(map).forEach(k => {
+            const pEl = document.getElementById(map[k].panel);
+            const tEl = document.getElementById(map[k].tab);
+            const isAct = k === activeKey;
+            if (pEl) pEl.classList.toggle('hidden', !isAct);
+            if (tEl) {
+                tEl.className = isAct
+                    ? 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[11px] font-bold cursor-pointer'
+                    : 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer';
+            }
+        });
+    }
+
+    const RESCUE_KEY = 'az_aph_rescue_timer_v1';
+    let rescueState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0 };
+    let rescueIntervalId = 0;
+    try {
+        const rawR = localStorage.getItem(RESCUE_KEY);
+        if (rawR) rescueState = Object.assign(rescueState, JSON.parse(rawR) || {});
+    } catch (_) {}
+
+    function getRescueElapsedSec() {
+        let s = Number(rescueState.elapsedBeforeSec || 0);
+        if (rescueState.running && rescueState.startedAtMs > 0) {
+            s += Math.max(0, Math.floor((Date.now() - rescueState.startedAtMs) / 1000));
+        }
+        return s;
+    }
+
+    function persistRescueTimer() {
+        try { localStorage.setItem(RESCUE_KEY, JSON.stringify(rescueState)); } catch (_) {}
+    }
+
+    function renderRescueTimer() {
+        const el = document.getElementById('aphRescueTimerText');
+        const btn = document.getElementById('btnAphRescueToggle');
+        if (el) el.textContent = formatElapsedTourniquet(getRescueElapsedSec());
+        if (btn) {
+            btn.textContent = rescueState.running ? 'Pausar' : 'Iniciar';
+            btn.className = rescueState.running
+                ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B71C1C] text-white text-xs font-bold cursor-pointer'
+                : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer';
+        }
+    }
+
+    function ensureRescueTick() {
+        if (rescueIntervalId) { clearInterval(rescueIntervalId); rescueIntervalId = 0; }
+        if (rescueState.running) {
+            rescueIntervalId = setInterval(renderRescueTimer, 1000);
+        }
+        renderRescueTimer();
+    }
+
+    function toggleRescueTimer() {
+        if (rescueState.running) {
+            rescueState.elapsedBeforeSec = getRescueElapsedSec();
+            rescueState.running = false;
+            rescueState.startedAtMs = 0;
+        } else {
+            rescueState.running = true;
+            rescueState.startedAtMs = Date.now();
+        }
+        persistRescueTimer();
+        ensureRescueTick();
+    }
+
+    function resetRescueTimer() {
+        rescueState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0 };
+        persistRescueTimer();
+        ensureRescueTick();
+    }
+
     /* ==================== IFAK & TRIAGEM INTELIGENTE (M.A.R.C.H.) ==================== */
     const IFAK_KEY = 'az_aph_ifak_v1';
+    const IFAK_CUSTOM_KEY = 'az_aph_ifak_custom_v1';
     const IFAK_REVIEW_KEY = 'az_aph_ifak_reviewed_at';
     const IFAK_CATALOG = [
         { id: 'torniquete', label: 'Torniquete' },
@@ -1677,6 +1767,15 @@ window.azStopAllAphMetronomes = function() {
         { id: 'luvas', label: 'Luvas' },
         { id: 'tesoura', label: 'Tesoura' }
     ];
+    let customIfakItems = [];
+    try {
+        const rawCust = localStorage.getItem(IFAK_CUSTOM_KEY);
+        if (rawCust) {
+            const parsedCust = JSON.parse(rawCust);
+            if (Array.isArray(parsedCust)) customIfakItems = parsedCust;
+        }
+    } catch (_) {}
+    let newIfakDraftQty = 1;
     let ifakInventory = {};
     try {
         const rawIfak = localStorage.getItem(IFAK_KEY);
@@ -1688,11 +1787,16 @@ window.azStopAllAphMetronomes = function() {
         }
     });
 
+    function getAllIfakCatalog() {
+        return IFAK_CATALOG.concat(customIfakItems.map(c => Object.assign({}, c, { isCustom: true })));
+    }
+
     const triageSigns = { hemorragia: false, torax: false, pulso_ausente: false, hipotermia: false, inconsciente: false };
 
     function saveIfakInventory() {
         try {
             localStorage.setItem(IFAK_KEY, JSON.stringify(ifakInventory));
+            localStorage.setItem(IFAK_CUSTOM_KEY, JSON.stringify(customIfakItems));
         } catch (_) {}
         if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncIfakSummary === 'function') {
             window.AzOperatorAccount.syncIfakSummary(getIfakSummary());
@@ -1700,7 +1804,7 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function getIfakSummary() {
-        return IFAK_CATALOG.map(it => ({ id: it.id, label: it.label, qty: Math.max(0, Number(ifakInventory[it.id] || 0)) }));
+        return getAllIfakCatalog().map(it => ({ id: it.id, label: it.label, qty: Math.max(0, Number(ifakInventory[it.id] || 0)) }));
     }
 
     function adjustIfakQty(itemId, delta) {
@@ -1708,6 +1812,38 @@ window.azStopAllAphMetronomes = function() {
         saveIfakInventory();
         renderIfakGrid();
         evaluateTriage();
+    }
+
+    function adjustNewIfakQty(delta) {
+        newIfakDraftQty = Math.max(1, newIfakDraftQty + delta);
+        const el = document.getElementById('aphIfakNewQtyVal');
+        if (el) el.textContent = String(newIfakDraftQty);
+    }
+
+    function addCustomIfakItem() {
+        const inp = document.getElementById('aphIfakNewNameInput');
+        const label = inp ? inp.value.trim() : '';
+        if (!label) {
+            if (typeof showToast === 'function') showToast('Informe o nome do item.');
+            return;
+        }
+        const id = 'cust_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+        customIfakItems.push({ id, label });
+        ifakInventory[id] = newIfakDraftQty;
+        newIfakDraftQty = 1;
+        if (inp) inp.value = '';
+        const qEl = document.getElementById('aphIfakNewQtyVal');
+        if (qEl) qEl.textContent = '1';
+        saveIfakInventory();
+        renderIfakGrid();
+        if (typeof showToast === 'function') showToast(`Item "${label}" adicionado ao IFAK.`);
+    }
+
+    function removeCustomIfakItem(itemId) {
+        customIfakItems = customIfakItems.filter(c => c.id !== itemId);
+        delete ifakInventory[itemId];
+        saveIfakInventory();
+        renderIfakGrid();
     }
 
     function confirmIfakReview() {
@@ -1726,32 +1862,36 @@ window.azStopAllAphMetronomes = function() {
             try { lastTs = Number(localStorage.getItem(IFAK_REVIEW_KEY) || 0); } catch (_) {}
             if (!lastTs) {
                 revEl.textContent = 'Revisão pendente — conferir validades e quantidades.';
-                revEl.className = 'text-[11px] text-[#D4A017] font-semibold';
+                revEl.className = 'text-xs text-[#D4A017] truncate mt-0.5';
             } else {
                 const days = Math.floor((Date.now() - lastTs) / 86400000);
                 if (days >= 30) {
                     revEl.textContent = `Revisar IFAK (${days} dias desde a última conferência).`;
-                    revEl.className = 'text-[11px] text-red-300 font-semibold';
+                    revEl.className = 'text-xs text-red-300 truncate mt-0.5';
                 } else {
                     revEl.textContent = `Revisado há ${days} dia(s) • Próxima em ${30 - days} dia(s).`;
-                    revEl.className = 'text-[11px] text-gray-400';
+                    revEl.className = 'text-xs text-gray-400 truncate mt-0.5';
                 }
             }
         }
         if (!grid) return;
-        grid.innerHTML = IFAK_CATALOG.map(it => {
+        grid.innerHTML = getAllIfakCatalog().map(it => {
             const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
             const has = qty > 0;
+            const delBtn = it.isCustom
+                ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir item">✕</button>`
+                : '';
             return `
-            <div class="bg-[#0D0D0D] border ${has ? 'border-[#262629]' : 'border-red-500/40'} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+            <div class="bg-[#141416] border ${has ? 'border-[#262629]' : 'border-red-500/40'} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
                     <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${it.id}', -1)" class="w-7 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
                     <span class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">${qty}</span>
-                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${it.id}', 1)" class="w-7 h-7 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                    ${delBtn}
                 </div>
             </div>`;
         }).join('');
@@ -1759,11 +1899,25 @@ window.azStopAllAphMetronomes = function() {
 
     function toggleTriageSign(signKey) {
         triageSigns[signKey] = !triageSigns[signKey];
-        const btn = document.querySelector(`[data-aph-sign="${signKey}"]`);
-        if (btn) {
-            btn.className = triageSigns[signKey]
-                ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[11px] font-bold text-[#0D0D0D] cursor-pointer'
-                : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer';
+        if (signKey === 'inconsciente') {
+            const uBtn = document.getElementById('btnAphUnconsciousToggle');
+            const uLbl = document.getElementById('lblAphUnconsciousState');
+            if (uBtn) {
+                uBtn.className = triageSigns.inconsciente
+                    ? 'bg-[#B71C1C]/25 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left'
+                    : 'bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left';
+            }
+            if (uLbl) {
+                uLbl.textContent = triageSigns.inconsciente ? 'INCONSCIENTE' : 'Consciente';
+                uLbl.className = triageSigns.inconsciente ? 'text-xs font-bold text-red-300' : 'text-xs font-bold text-[#F5F5F5]';
+            }
+        } else {
+            const btn = document.querySelector(`[data-aph-sign="${signKey}"]`);
+            if (btn) {
+                btn.className = triageSigns[signKey]
+                    ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[11px] font-bold text-[#0D0D0D] cursor-pointer'
+                    : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer';
+            }
         }
         evaluateTriage();
     }
@@ -1788,12 +1942,14 @@ window.azStopAllAphMetronomes = function() {
         const spo2 = Number((document.getElementById('aphTriageSpo2') || {}).value || 0);
         const hr = Number((document.getElementById('aphTriageHr') || {}).value || 0);
         const pas = Number((document.getElementById('aphTriagePas') || {}).value || 0);
-        const hasAnyVital = spo2 > 0 || hr > 0 || pas > 0 || Object.values(triageSigns).some(Boolean);
+        const blood = String((document.getElementById('aphTriageBloodSelect') || {}).value || 'NI');
+        const allergy = String((document.getElementById('aphTriageAllergyInput') || {}).value || '').trim();
+        const hasAnyVital = spo2 > 0 || hr > 0 || pas > 0 || blood !== 'NI' || allergy.length > 0 || Object.values(triageSigns).some(Boolean);
 
         if (!hasAnyVital) {
             badge.textContent = 'Aguardando dados';
             badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1C1C1F] border border-[#262629] text-gray-300';
-            conductEl.textContent = 'Informe SpO2, FC, PA ou sinais clínicos para gerar conduta M.A.R.C.H. imediata.';
+            conductEl.textContent = 'Informe sinais rápidos ou dados vitais para gerar conduta M.A.R.C.H. imediata.';
             if (ifakBox) ifakBox.classList.add('hidden');
             return;
         }
@@ -1900,10 +2056,16 @@ window.azStopAllAphMetronomes = function() {
         setTourniquetPatient: setTourniquetPatient,
         setTourniquetRegion: setTourniquetRegion,
         setTourniquetAlertInterval: setTourniquetAlertInterval,
+        selectAtendimentoStage: selectAtendimentoStage,
+        toggleRescueTimer: toggleRescueTimer,
+        resetRescueTimer: resetRescueTimer,
         evaluateTriage: evaluateTriage,
         toggleTriageSign: toggleTriageSign,
         renderIfakGrid: renderIfakGrid,
         adjustIfakQty: adjustIfakQty,
+        adjustNewIfakQty: adjustNewIfakQty,
+        addCustomIfakItem: addCustomIfakItem,
+        removeCustomIfakItem: removeCustomIfakItem,
         confirmIfakReview: confirmIfakReview,
         getIfakSummary: getIfakSummary,
         openCamera: openCamera,

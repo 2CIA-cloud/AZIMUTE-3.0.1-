@@ -224,7 +224,7 @@
     if (!reg[pol]) {
       reg[pol] = {
         policeNumber: pol,
-        name: "OPERADOR " + pol,
+        name: pol === "ADMINISTRADOR" ? "ADMINISTRADOR" : ("OPERADOR " + pol),
         qra: "OP " + pol,
         phone: "",
         iceContact: "",
@@ -1045,10 +1045,11 @@
     if (candidateHash !== getStoredMasterPinHash()) {
       return { ok: false, error: "PIN Administrativo invalido." };
     }
-    const pol = normPoliceNumber(customPol || "COMANDO01") || "COMANDO01";
+    const pol = normPoliceNumber(customPol || "ADMINISTRADOR") || "ADMINISTRADOR";
     const reg = readRegistry();
     const rec = ensureDefaultRecord(reg, pol);
-    rec.name = String(customName || rec.name || "COMANDO MASTER").trim();
+    const isOldDefault = !rec.name || /^OPERADOR\s+(COMANDO01|ADMINISTRADOR)$/i.test(rec.name) || /^COMANDO\s+MASTER$/i.test(rec.name);
+    rec.name = String(customName || (isOldDefault ? "ADMINISTRADOR" : rec.name) || "ADMINISTRADOR").trim();
     rec.qra = rec.name;
     rec.role = "ADMIN";
     rec.status = "AUTORIZADO";
@@ -1185,9 +1186,9 @@
     const blood = normBlood(u.bloodType);
     const bloodColor = blood === "Não informado" ? "#9CA3AF" : "#EF4444";
     const rawPol = String(u.policeNumber || "").trim();
-    const hasRealPol = Boolean(rawPol && !/^COMANDO01$/i.test(rawPol) && rawPol !== "--");
+    const hasRealPol = Boolean(rawPol && !/^(COMANDO01|ADMINISTRADOR)$/i.test(rawPol) && rawPol !== "--");
     const rawName = String(u.name || u.qra || "").trim();
-    const displayName = (rawName && !/^OPERADOR\s+COMANDO01$/i.test(rawName)) ? rawName : "Integrante";
+    const displayName = (rawName && !/^OPERADOR\s+(COMANDO01|ADMINISTRADOR)$/i.test(rawName)) ? rawName : "Integrante";
     return [
       '<div class="az-health-efetivo-card" style="background:#0D0D0D;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,-apple-system,sans-serif;">',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">',

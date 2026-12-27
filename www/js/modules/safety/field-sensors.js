@@ -362,6 +362,7 @@
   }
 
   global.AzFieldSensors = {
+    init: initFieldSensors,
     toggleVoice,
     toggleGunshot,
     toggleRun,

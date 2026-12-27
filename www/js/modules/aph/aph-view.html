@@ -63,147 +63,153 @@
                         <button type="button" id="btnAphMarchNext" onclick="window.AzAphAssist && window.AzAphAssist.nextMarchStep({ speak: true })" class="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Próximo →</button>
                     </div>
                 </div>
-            </div>
 
-            <!-- TORNIQUETE + METRÔNOMO RCP LADO A LADO -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-sans">
-                <!-- Cronômetro de Torniquete -->
-                <!-- Gestão Multi-Torniquete (M.A.R.C.H.) -->
-                <div id="aphTourniquetCard" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-semibold text-[#F5F5F5] flex items-center gap-1.5">
-                            <i data-lucide="timer" class="w-3.5 h-3.5 text-[#C5A869]"></i>
-                            <span>Torniquetes (M.A.R.C.H.)</span>
-                        </span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <select id="aphTqAlertIntervalSelect" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetAlertInterval(this.value)" class="h-7 px-1.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[10px] font-semibold text-[#C5A869] focus:outline-none" title="Intervalo de reavaliação">
-                                <option value="15">Alerta 15m</option>
-                                <option value="30">Alerta 30m</option>
-                            </select>
-                            <button type="button" id="btnAphAddTourniquet" onclick="window.AzAphAssist && window.AzAphAssist.addNewTourniquetCard()" class="w-7 h-7 rounded-lg bg-[#1C1C1F] border border-[#C5A869]/60 text-[#C5A869] hover:bg-[#262629] text-sm font-bold flex items-center justify-center cursor-pointer" title="Adicionar torniquete">+</button>
-                        </div>
+                <!-- FERRAMENTAS DE ATENDIMENTO INTEGRADO AO M.A.R.C.H. -->
+                <div class="pt-1 border-t border-[#262629] space-y-2.5">
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" id="btnAphStageTab-tq" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('tq')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[11px] font-bold cursor-pointer">M • Torniquetes</button>
+                        <button type="button" id="btnAphStageTab-triage" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('triage')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer">A/R • Dados Rápidos</button>
+                        <button type="button" id="btnAphStageTab-rcp" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('rcp')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer">C/H • RCP 110 BPM</button>
                     </div>
-                    <div class="hidden">
-                        <strong id="aphTourniquetTimerText">00:00</strong>
-                        <span id="aphTourniquetAppliedAtText">Parado • --:--</span>
-                        <input type="hidden" id="aphTourniquetRegionSelect" value="MSD" />
-                        <button type="button" id="btnAphTourniquetToggle"></button>
-                        <button type="button" id="btnAphTourniquetReset"></button>
-                    </div>
-                    <div id="aphTourniquetsList" class="space-y-2 max-h-[340px] overflow-y-auto pr-0.5"></div>
-                    <div id="aphTourniquetAlertLine" class="hidden text-xs font-semibold text-red-200 bg-[#B71C1C]/20 border border-[#B71C1C] rounded-lg px-2.5 py-1.5">Alerta: Torniquete com tempo crítico — reavaliar imediatamente.</div>
-                </div>
 
-                <!-- Metrônomo RCP • 110 BPM -->
-                <div class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
-                            <i data-lucide="heart-pulse" class="w-3.5 h-3.5 text-red-400"></i>
-                            <span>Metrônomo RCP • 110 BPM</span>
-                        </span>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <span id="rcpBeatLed-adult" class="w-3.5 h-3.5 rounded-full bg-[#262629] border border-[#3A3A40] transition-all duration-75 shrink-0" aria-hidden="true"></span>
-                            <span id="rcpStateLabel-adult" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5">
-                            <div>
-                                <strong class="text-lg font-mono font-extrabold text-white block leading-none">110 BPM</strong>
-                                <span class="text-[11px] text-gray-400 block mt-0.5">Ritmo ideal (30:2)</span>
+                    <!-- PAINEL 1 (M): MULTI-TORNIQUETE -->
+                    <div id="aphTourniquetCard" class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 flex flex-col justify-between gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-[#F5F5F5] flex items-center gap-1.5">
+                                <i data-lucide="timer" class="w-3.5 h-3.5 text-[#C5A869]"></i>
+                                <span>Torniquetes (M.A.R.C.H.)</span>
+                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <select id="aphTqAlertIntervalSelect" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetAlertInterval(this.value)" class="h-7 px-1.5 rounded-lg bg-[#141416] border border-[#262629] text-[10px] font-semibold text-[#C5A869] focus:outline-none" title="Intervalo de reavaliação">
+                                    <option value="15">Alerta 15m</option>
+                                    <option value="30">Alerta 30m</option>
+                                </select>
+                                <button type="button" id="btnAphAddTourniquet" onclick="window.AzAphAssist && window.AzAphAssist.addNewTourniquetCard()" class="w-7 h-7 rounded-lg bg-[#1C1C1F] border border-[#C5A869]/60 text-[#C5A869] hover:bg-[#262629] text-sm font-bold flex items-center justify-center cursor-pointer" title="Adicionar torniquete">+</button>
                             </div>
-                            <svg width="36" height="18" viewBox="0 0 36 18" fill="none" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 10 8 10 11 4 15 15 19 2 23 13 26 10 35 10"/></svg>
                         </div>
-                        <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer">
-                            <span id="txtToggleMetro-adult">Iniciar</span>
-                        </button>
+                        <div class="hidden">
+                            <strong id="aphTourniquetTimerText">00:00</strong>
+                            <span id="aphTourniquetAppliedAtText">Parado • --:--</span>
+                            <input type="hidden" id="aphTourniquetRegionSelect" value="MSD" />
+                            <button type="button" id="btnAphTourniquetToggle"></button>
+                            <button type="button" id="btnAphTourniquetReset"></button>
+                        </div>
+                        <div id="aphTourniquetsList" class="space-y-2 max-h-[340px] overflow-y-auto pr-0.5"></div>
+                        <div id="aphTourniquetAlertLine" class="hidden text-xs font-semibold text-red-200 bg-[#B71C1C]/20 border border-[#B71C1C] rounded-lg px-2.5 py-1.5">Alerta: Torniquete com tempo crítico — reavaliar imediatamente.</div>
                     </div>
-                </div>
-            </div>
 
-            <!-- TRIAGEM INTELIGENTE E PARÂMETROS VITAIS (M.A.R.C.H.) -->
-            <div id="aphTriagePanel" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3 font-sans">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Triagem e Parâmetros Vitais</span>
-                    <span id="aphTriageStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1C1C1F] border border-[#262629] text-gray-300">Aguardando dados</span>
-                </div>
-                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                    <div>
-                        <label for="aphTriageWeight" class="text-[10px] font-semibold text-gray-400 block mb-1">Peso (kg)</label>
-                        <input id="aphTriageWeight" type="number" inputmode="decimal" min="1" max="300" placeholder="75" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                    <div>
-                        <label for="aphTriageAge" class="text-[10px] font-semibold text-gray-400 block mb-1">Idade</label>
-                        <input id="aphTriageAge" type="number" inputmode="numeric" min="0" max="120" placeholder="32" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                    <div>
-                        <label for="aphTriageSpo2" class="text-[10px] font-semibold text-gray-400 block mb-1">SpO2 (%)</label>
-                        <input id="aphTriageSpo2" type="number" inputmode="numeric" min="40" max="100" placeholder="98" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                    <div>
-                        <label for="aphTriageHr" class="text-[10px] font-semibold text-gray-400 block mb-1">FC (BPM)</label>
-                        <input id="aphTriageHr" type="number" inputmode="numeric" min="20" max="250" placeholder="80" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                    <div>
-                        <label for="aphTriagePas" class="text-[10px] font-semibold text-gray-400 block mb-1">PAS (mmHg)</label>
-                        <input id="aphTriagePas" type="number" inputmode="numeric" min="40" max="260" placeholder="120" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                    <div>
-                        <label for="aphTriagePad" class="text-[10px] font-semibold text-gray-400 block mb-1">PAD (mmHg)</label>
-                        <input id="aphTriagePad" type="number" inputmode="numeric" min="20" max="160" placeholder="80" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
-                    </div>
-                </div>
-                <div class="flex flex-wrap gap-1.5" id="aphTriageSignsRow">
-                    <button type="button" data-aph-sign="hemorragia" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('hemorragia')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Hemorragia ativa</button>
-                    <button type="button" data-aph-sign="torax" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('torax')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Lesão torácica</button>
-                    <button type="button" data-aph-sign="pulso_ausente" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('pulso_ausente')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Pulso radial ausente</button>
-                    <button type="button" data-aph-sign="hipotermia" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('hipotermia')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Hipotermia / frio</button>
-                    <button type="button" data-aph-sign="inconsciente" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('inconsciente')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Inconsciente</button>
-                </div>
-                <div id="aphTriageDecisionBox" class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 space-y-2 text-xs">
-                    <div id="aphTriageConductText" class="text-gray-300 font-medium leading-relaxed">Informe SpO2, FC, PA ou sinais clínicos para gerar conduta M.A.R.C.H. imediata.</div>
-                    <div id="aphTriageIfakMatchBox" class="hidden pt-2 border-t border-[#262629] space-y-1.5"></div>
-                </div>
-            </div>
+                    <!-- PAINEL 2 (A/R): DADOS RÁPIDOS DE CAMPO (INICIA FECHADO) -->
+                    <div id="aphTriagePanel" class="hidden bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 space-y-3 font-sans">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Atendimento Rápido</span>
+                            <span id="aphTriageStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1C1C1F] border border-[#262629] text-gray-300">Aguardando dados</span>
+                        </div>
 
-            <!-- INVENTÁRIO IFAK & REDE DE APOIO -->
-            <div id="aphIfakPanel" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3 font-sans">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869] block">IFAK • Inventário Individual</span>
-                        <span id="aphIfakReviewStatus" class="text-[11px] text-gray-400">Verificando última revisão...</span>
-                    </div>
-                    <button type="button" id="btnAphIfakConfirmReview" onclick="window.AzAphAssist && window.AzAphAssist.confirmIfakReview()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#1C1C1F] border border-[#C5A869]/50 text-[#C5A869] text-[11px] font-semibold cursor-pointer">Confirmar revisão (30d)</button>
-                </div>
-                <div id="aphIfakItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-            </div>
+                        <!-- Cronômetro de Socorro + Inconsciência (1 toque) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div class="bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-semibold text-gray-400 block">Cronômetro de Socorro</span>
+                                    <strong id="aphRescueTimerText" class="text-lg font-mono font-extrabold text-[#F5F5F5] tabular-nums">00:00</strong>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" id="btnAphRescueToggle" onclick="window.AzAphAssist && window.AzAphAssist.toggleRescueTimer()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer">Iniciar</button>
+                                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.resetRescueTimer()" class="min-h-[32px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs cursor-pointer">Zerar</button>
+                                </div>
+                            </div>
+                            <button type="button" id="btnAphUnconsciousToggle" data-aph-sign="inconsciente" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('inconsciente')" class="bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left">
+                                <div>
+                                    <span class="text-[10px] font-semibold text-gray-400 block">Nível de Consciência</span>
+                                    <strong id="lblAphUnconsciousState" class="text-xs font-bold text-[#F5F5F5]">Consciente</strong>
+                                </div>
+                                <span class="text-[10px] font-mono font-bold text-[#C5A869] px-2 py-1 rounded bg-[#0D0D0D] border border-[#262629]">Alternar</span>
+                            </button>
+                        </div>
 
-            <!-- SENSORES DE CAMPO: VOZ, DISPAROS E CORRIDA -->
-            <div id="aphFieldSensorsPanel" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3 font-sans">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Sensores de Campo e Alerta</span>
-                    <span id="aphFieldSensorStatusPill" class="text-[10.5px] font-mono text-gray-400">Inativo</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <button type="button" id="btnFieldVoiceToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleVoice()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-semibold text-[#F5F5F5]">Palavras-chave de Voz</span>
-                        <span id="lblFieldVoiceState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
-                    </button>
-                    <button type="button" id="btnFieldGunshotToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleGunshot()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-semibold text-[#F5F5F5]">Detector de Disparos</span>
-                        <span id="lblFieldGunshotState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
-                    </button>
-                    <button type="button" id="btnFieldRunToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleRun()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-semibold text-[#F5F5F5]">Alerta de Corrida</span>
-                        <span id="lblFieldRunState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
-                    </button>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="text" id="aphFieldVoiceKeywordsInput" placeholder="Palavras-chave: socorro, ajuda, emergencia, disparo" onchange="window.AzFieldSensors && window.AzFieldSensors.saveKeywords(this.value)" class="flex-1 min-h-[36px] px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
-                </div>
-                <div id="aphFieldSensorAlertBox" class="hidden bg-[#B71C1C]/20 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2">
-                    <span id="aphFieldSensorAlertText" class="text-xs font-semibold text-red-200">--</span>
-                    <button type="button" onclick="window.AzFieldSensors && window.AzFieldSensors.confirmPendingAlert()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#B71C1C] text-white text-xs font-bold shrink-0 cursor-pointer">Confirmar</button>
+                        <!-- Tipo Sanguíneo + Alergia -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label for="aphTriageBloodSelect" class="text-[10px] font-semibold text-gray-400 block mb-1">Tipo Sanguíneo</label>
+                                <select id="aphTriageBloodSelect" onchange="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#141416] border border-[#262629] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]">
+                                    <option value="NI">Não informado (NI)</option>
+                                    <option value="O-">O-</option><option value="O+">O+</option>
+                                    <option value="A-">A-</option><option value="A+">A+</option>
+                                    <option value="B-">B-</option><option value="B+">B+</option>
+                                    <option value="AB-">AB-</option><option value="AB+">AB+</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="aphTriageAllergyInput" class="text-[10px] font-semibold text-gray-400 block mb-1">Alergia</label>
+                                <input id="aphTriageAllergyInput" type="text" placeholder="Ex.: Sem alergia, Dipirona" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[38px] px-2.5 rounded-lg bg-[#141416] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                        </div>
+
+                        <!-- Sinais rápidos de campo + SpO2/FC/PA compactos -->
+                        <div class="flex flex-wrap gap-1.5" id="aphTriageSignsRow">
+                            <button type="button" data-aph-sign="hemorragia" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('hemorragia')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Hemorragia ativa</button>
+                            <button type="button" data-aph-sign="torax" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('torax')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Lesão torácica</button>
+                            <button type="button" data-aph-sign="pulso_ausente" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('pulso_ausente')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Pulso radial ausente</button>
+                            <button type="button" data-aph-sign="hipotermia" onclick="window.AzAphAssist && window.AzAphAssist.toggleTriageSign('hipotermia')" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer">Hipotermia / frio</button>
+                        </div>
+
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                            <div>
+                                <label for="aphTriageSpo2" class="text-[10px] font-semibold text-gray-400 block mb-1">SpO2 (%)</label>
+                                <input id="aphTriageSpo2" type="number" inputmode="numeric" min="40" max="100" placeholder="98" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                            <div>
+                                <label for="aphTriageHr" class="text-[10px] font-semibold text-gray-400 block mb-1">FC (BPM)</label>
+                                <input id="aphTriageHr" type="number" inputmode="numeric" min="20" max="250" placeholder="80" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                            <div>
+                                <label for="aphTriagePas" class="text-[10px] font-semibold text-gray-400 block mb-1">PAS</label>
+                                <input id="aphTriagePas" type="number" inputmode="numeric" min="40" max="260" placeholder="120" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                            <div>
+                                <label for="aphTriagePad" class="text-[10px] font-semibold text-gray-400 block mb-1">PAD</label>
+                                <input id="aphTriagePad" type="number" inputmode="numeric" min="20" max="160" placeholder="80" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                            <div>
+                                <label for="aphTriageWeight" class="text-[10px] font-semibold text-gray-400 block mb-1">Peso (kg)</label>
+                                <input id="aphTriageWeight" type="number" inputmode="decimal" min="1" max="300" placeholder="75" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                            <div>
+                                <label for="aphTriageAge" class="text-[10px] font-semibold text-gray-400 block mb-1">Idade</label>
+                                <input id="aphTriageAge" type="number" inputmode="numeric" min="0" max="120" placeholder="32" oninput="window.AzAphAssist && window.AzAphAssist.evaluateTriage()" class="w-full min-h-[36px] px-2 rounded-lg bg-[#141416] border border-[#262629] text-xs font-mono text-[#F5F5F5] tabular-nums focus:outline-none focus:border-[#C5A869]" />
+                            </div>
+                        </div>
+
+                        <div id="aphTriageDecisionBox" class="bg-[#141416] border border-[#262629] rounded-xl p-3 space-y-2 text-xs">
+                            <div id="aphTriageConductText" class="text-gray-300 font-medium leading-relaxed">Informe sinais rápidos ou dados vitais para gerar conduta M.A.R.C.H. imediata.</div>
+                            <div id="aphTriageIfakMatchBox" class="hidden pt-2 border-t border-[#262629] space-y-1.5"></div>
+                        </div>
+                    </div>
+
+                    <!-- PAINEL 3 (C/H): METRÔNOMO RCP • 110 BPM (INICIA FECHADO) -->
+                    <div id="aphRcpStagePanel" class="hidden bg-[#0D0D0D] border border-[#262629] rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
+                                <i data-lucide="heart-pulse" class="w-3.5 h-3.5 text-red-400"></i>
+                                <span>Metrônomo RCP • 110 BPM</span>
+                            </span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span id="rcpBeatLed-adult" class="w-3.5 h-3.5 rounded-full bg-[#262629] border border-[#3A3A40] transition-all duration-75 shrink-0" aria-hidden="true"></span>
+                                <span id="rcpStateLabel-adult" class="text-[10px] font-mono font-bold uppercase text-gray-400">PARADO</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div>
+                                    <strong class="text-lg font-mono font-extrabold text-white block leading-none">110 BPM</strong>
+                                    <span class="text-[11px] text-gray-400 block mt-0.5">Ritmo ideal (30:2)</span>
+                                </div>
+                                <svg width="36" height="18" viewBox="0 0 36 18" fill="none" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 10 8 10 11 4 15 15 19 2 23 13 26 10 35 10"/></svg>
+                            </div>
+                            <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer">
+                                <span id="txtToggleMetro-adult">Iniciar</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -287,7 +293,40 @@
                     </div>
                 </div>
 
-                <!-- Item 2: Prontuário e Guarnição -->
+                <!-- Item 2: IFAK • Inventário Individual (INICIA FECHADO) -->
+                <div id="aphIfakPanel">
+                    <button type="button" onclick="window.toggleAphIfakBox && window.toggleAphIfakBox()" id="btnToggleAphIfakBox" class="w-full min-h-[60px] py-3 px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <i data-lucide="briefcase-medical" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">IFAK • Inventário Individual</div>
+                                <div id="aphIfakReviewStatus" class="text-xs text-gray-400 truncate mt-0.5">Toque para abrir e gerenciar itens</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 text-xs font-semibold text-gray-300 shrink-0">
+                            <i data-lucide="chevron-right" id="icoAphIfakChevron" class="w-4 h-4 text-gray-400 transition-transform duration-200"></i>
+                            <span id="lblAphIfakToggle">Abrir</span>
+                        </div>
+                    </button>
+                    <div id="aphIfakBody" class="hidden p-3.5 pt-2.5 border-t border-[#262629] bg-[#0D0D0D] space-y-3">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-[11px] text-gray-400">Ajuste quantidades ou adicione novos itens</span>
+                            <button type="button" id="btnAphIfakConfirmReview" onclick="window.AzAphAssist && window.AzAphAssist.confirmIfakReview()" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[11px] font-semibold cursor-pointer">Confirmar revisão (30d)</button>
+                        </div>
+                        <div class="bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+                            <input type="text" id="aphIfakNewNameInput" placeholder="Nome do item (ex.: Soro, Atadura)" class="flex-1 min-w-[140px] min-h-[36px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustNewIfakQty(-1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                                <span id="aphIfakNewQtyVal" class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">1</span>
+                                <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustNewIfakQty(1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                            </div>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.addCustomIfakItem()" class="min-h-[36px] px-3 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer shrink-0">Salvar</button>
+                        </div>
+                        <div id="aphIfakItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Item 3: Prontuário e Guarnição -->
                 <div id="aphProntuarioModuleBox">
                     <button type="button" onclick="window.toggleAphProntuarioBox && window.toggleAphProntuarioBox()" id="btnToggleAphProntuarioBox" class="w-full min-h-[60px] py-3 px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row">
                         <div class="flex items-center gap-3 min-w-0 flex-1">
