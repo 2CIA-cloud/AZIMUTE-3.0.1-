@@ -601,7 +601,150 @@
     });
   }
 
+  function exportGrgTacticalPng(ctx) {
+    var tac = ctx.tac, getActiveMap = ctx.getActiveMap, getGrgContrastColors = ctx.getGrgContrastColors, showToast = ctx.showToast, calcDistAndBearing = ctx.calcDistAndBearing, savePegadasToStorage = ctx.savePegadasToStorage, clearPegadasTimeMarkers = ctx.clearPegadasTimeMarkers, resolveSmartDisplayColor = ctx.resolveSmartDisplayColor, getColorHex = ctx.getColorHex, formatPegadaAgeLabel = ctx.formatPegadaAgeLabel, canDrawOnMap = ctx.canDrawOnMap, scheduleStyleRehydrate = ctx.scheduleStyleRehydrate;
+    if (!tac.grgConfig) { showToast("Gere uma grade GRG antes de exportar."); return; }
+    const n = tac.grgConfig.dim;
+    const size = 760, pad = 60, cell = (size - pad * 2) / n;
+    const cv = document.createElement("canvas");
+    cv.width = size; cv.height = size + 64;
+    const c2d = cv.getContext("2d");
+    c2d.fillStyle = "#0D0D0D";
+    c2d.fillRect(0, 0, cv.width, cv.height);
+    c2d.fillStyle = "#C5A869";
+    c2d.font = "bold 18px monospace";
+    c2d.fillText(`AZIMUTE GRG ${n}x${n} (${tac.grgConfig.cellMeters}m/quad)`, 24, 34);
+    c2d.fillStyle = "#9E9A8F";
+    c2d.font = "12px monospace";
+    c2d.fillText(`CENTRO: ${tac.grgConfig.centerLat.toFixed(5)}, ${tac.grgConfig.centerLng.toFixed(5)} | N ↑`, 24, 54);
+    c2d.strokeStyle = "#C5A869";
+    c2d.lineWidth = 2;
+    for (let i = 0; i <= n; i++) {
+      c2d.beginPath(); c2d.moveTo(pad, pad + 40 + i * cell); c2d.lineTo(size - pad, pad + 40 + i * cell); c2d.stroke();
+      c2d.beginPath(); c2d.moveTo(pad + i * cell, pad + 40); c2d.lineTo(pad + i * cell, size - pad + 40); c2d.stroke();
+    }
+    c2d.fillStyle = "#FFFFFF";
+    c2d.font = "bold 16px monospace";
+    c2d.textAlign = "center"; c2d.textBaseline = "middle";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        c2d.fillText(String.fromCharCode(65 + r) + (c + 1), pad + (c + 0.5) * cell, pad + 40 + (r + 0.5) * cell);
+      }
+    }
+    const a = document.createElement("a");
+    a.href = cv.toDataURL("image/png");
+    a.download = `AZIMUTE_GRG_${n}x${n}.png`;
+    a.click();
+    showToast("Grade GRG exportada em imagem PNG.");
+  }
+
+  function appendPointToPegadasBuffer(ctx, arr, lat, lng, ts) {
+    var tac = ctx.tac, getActiveMap = ctx.getActiveMap, getGrgContrastColors = ctx.getGrgContrastColors, showToast = ctx.showToast, calcDistAndBearing = ctx.calcDistAndBearing, savePegadasToStorage = ctx.savePegadasToStorage, clearPegadasTimeMarkers = ctx.clearPegadasTimeMarkers, resolveSmartDisplayColor = ctx.resolveSmartDisplayColor, getColorHex = ctx.getColorHex, formatPegadaAgeLabel = ctx.formatPegadaAgeLabel, canDrawOnMap = ctx.canDrawOnMap, scheduleStyleRehydrate = ctx.scheduleStyleRehydrate;
+    if (!Array.isArray(arr) || typeof lat !== "number" || typeof lng !== "number") return false;
+    const tStamp = ts || Date.now();
+    if (arr.length > 0) {
+      const last = arr[arr.length - 1];
+      const d = calcDistAndBearing(last[0], last[1], lat, lng).dist;
+      if (d < 15) return false;
+    }
+    arr.push([Number(lat.toFixed(6)), Number(lng.toFixed(6)), tStamp]);
+    // Mantém buffer circular dos últimos 2.000 metros (2 km)
+    while (arr.length > 2) {
+      let totalM = 0;
+      for (let i = 1; i < arr.length; i++) {
+        totalM += calcDistAndBearing(arr[i - 1][0], arr[i - 1][1], arr[i][0], arr[i][1]).dist;
+      }
+      if (totalM <= 2000) break;
+      arr.shift();
+    }
+    return true;
+  }
+
+  function renderPegadasOnMaps(ctx) {
+    var tac = ctx.tac, getActiveMap = ctx.getActiveMap, getGrgContrastColors = ctx.getGrgContrastColors, showToast = ctx.showToast, calcDistAndBearing = ctx.calcDistAndBearing, savePegadasToStorage = ctx.savePegadasToStorage, clearPegadasTimeMarkers = ctx.clearPegadasTimeMarkers, resolveSmartDisplayColor = ctx.resolveSmartDisplayColor, getColorHex = ctx.getColorHex, formatPegadaAgeLabel = ctx.formatPegadaAgeLabel, canDrawOnMap = ctx.canDrawOnMap, scheduleStyleRehydrate = ctx.scheduleStyleRehydrate;
+    clearPegadasTimeMarkers();
+    const features = [];
+    const markerSamples = [];
+
+    Object.keys(tac.visiblePegadasUids || {}).forEach(function (uid) {
+      if (!tac.visiblePegadasUids[uid]) return;
+      let pts = [];
+      let colorId = tac.myColorId;
+      let labelOwner = tac.myQra || "VOCÊ";
+
+      if (uid === tac.myId) {
+        pts = tac.myPassivePegadas || [];
+      } else {
+        const mate = tac.teammates[uid];
+        const mirror = tac.matePassivePegadas[uid];
+        pts = (mirror && Array.isArray(mirror.points)) ? mirror.points : [];
+        colorId = (mate && mate.colorId) || (mirror && mirror.colorId) || "ciano";
+        labelOwner = (mate && mate.qra) || (mirror && mirror.qra) || "ALIADO";
+      }
+
+      if (pts.length >= 2) {
+        const col = resolveSmartDisplayColor(getColorHex(colorId), "line");
+        features.push({
+          type: "Feature",
+          geometry: {
+            type: "LineString",
+            coordinates: pts.map(function (p) { return [p[1], p[0]]; })
+          },
+          properties: { color: col, uid: uid }
+        });
+
+        const idxs = [0];
+        if (pts.length >= 5) idxs.push(Math.floor(pts.length / 2));
+        idxs.push(pts.length - 1);
+        idxs.forEach(function (pi, idxPos) {
+          const p = pts[pi];
+          const isLast = pi === pts.length - 1;
+          markerSamples.push({
+            lat: p[0],
+            lng: p[1],
+            col: col,
+            text: (idxPos === 0 ? `${labelOwner} • ` : "") + formatPegadaAgeLabel(p[2], isLast)
+          });
+        });
+      }
+    });
+
+    const gj = { type: "FeatureCollection", features: features };
+    tac.maps.forEach(function (m) {
+      if (!canDrawOnMap(m)) return;
+      if (m.getSource("az-pegadas-src")) m.getSource("az-pegadas-src").setData(gj);
+      else if (features.length > 0) {
+        m.addSource("az-pegadas-src", { type: "geojson", data: gj });
+        m.addLayer({
+          id: "az-pegadas-line",
+          type: "line",
+          source: "az-pegadas-src",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: {
+            "line-color": ["coalesce", ["get", "color"], "#C5A869"],
+            "line-width": 3.4,
+            "line-dasharray": [2, 1.5],
+            "line-opacity": 0.92
+          }
+        });
+      }
+      if (window.maplibregl) {
+        markerSamples.forEach(function (ms) {
+          const el = document.createElement("div");
+          el.className = "az-pegada-time-pin";
+          el.style.setProperty("--peg-col", ms.col);
+          el.textContent = ms.text;
+          const mk = new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([ms.lng, ms.lat]).addTo(m);
+          tac.pegadasTimeMarkers.push(mk);
+        });
+      }
+    });
+  }
+
   global.AzMapFloorplansTerrain = {
+    exportGrgTacticalPng: exportGrgTacticalPng,
+    appendPointToPegadasBuffer: appendPointToPegadasBuffer,
+    renderPegadasOnMaps: renderPegadasOnMaps,
     renderTerrainTracesOnMaps: renderTerrainTracesOnMaps,
     updateFloorplanSourceFast: updateFloorplanSourceFast,
     syncFloorplanAdjustBar: syncFloorplanAdjustBar,

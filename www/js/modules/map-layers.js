@@ -2662,6 +2662,11 @@
       showToast: showToast,
       playTone: playTone,
       calcDistAndBearing: calcDistAndBearing,
+      getGrgContrastColors: getGrgContrastColors,
+      savePegadasToStorage: savePegadasToStorage,
+      clearPegadasTimeMarkers: clearPegadasTimeMarkers,
+      resolveSmartDisplayColor: resolveSmartDisplayColor,
+      formatPegadaAgeLabel: formatPegadaAgeLabel,
       getActiveMap: getActiveMap
     };
   }
@@ -2916,41 +2921,7 @@
 
   function checkGeofenceProximityAlerts() { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.checkGeofenceProximityAlerts(_fpTerrainCtx()); }
 
-  function exportGrgTacticalPng() {
-    if (!tac.grgConfig) { showToast("Gere uma grade GRG antes de exportar."); return; }
-    const n = tac.grgConfig.dim;
-    const size = 760, pad = 60, cell = (size - pad * 2) / n;
-    const cv = document.createElement("canvas");
-    cv.width = size; cv.height = size + 64;
-    const ctx = cv.getContext("2d");
-    ctx.fillStyle = "#0D0D0D";
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = "#C5A869";
-    ctx.font = "bold 18px monospace";
-    ctx.fillText(`AZIMUTE GRG ${n}x${n} (${tac.grgConfig.cellMeters}m/quad)`, 24, 34);
-    ctx.fillStyle = "#9E9A8F";
-    ctx.font = "12px monospace";
-    ctx.fillText(`CENTRO: ${tac.grgConfig.centerLat.toFixed(5)}, ${tac.grgConfig.centerLng.toFixed(5)} | N ↑`, 24, 54);
-    ctx.strokeStyle = "#C5A869";
-    ctx.lineWidth = 2;
-    for (let i = 0; i <= n; i++) {
-      ctx.beginPath(); ctx.moveTo(pad, pad + 40 + i * cell); ctx.lineTo(size - pad, pad + 40 + i * cell); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(pad + i * cell, pad + 40); ctx.lineTo(pad + i * cell, size - pad + 40); ctx.stroke();
-    }
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "bold 16px monospace";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        ctx.fillText(String.fromCharCode(65 + r) + (c + 1), pad + (c + 0.5) * cell, pad + 40 + (r + 0.5) * cell);
-      }
-    }
-    const a = document.createElement("a");
-    a.href = cv.toDataURL("image/png");
-    a.download = `AZIMUTE_GRG_${n}x${n}.png`;
-    a.click();
-    showToast("Grade GRG exportada em imagem PNG.");
-  }
+  function exportGrgTacticalPng() { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.exportGrgTacticalPng(_fpTerrainCtx()); }
   window.azimuteSetBloodhoundTarget = function (label, lat, lng, type, id) {
     if (typeof lat !== "number" || typeof lng !== "number" || isNaN(lat) || isNaN(lng)) return;
     if (typeof window.showView === "function") window.showView("gps");
@@ -2965,26 +2936,7 @@
     showToast("CÃO DE BUSCA travado: " + (label || "ALVO"));
   };
 
-  function appendPointToPegadasBuffer(arr, lat, lng, ts) {
-    if (!Array.isArray(arr) || typeof lat !== "number" || typeof lng !== "number") return false;
-    const tStamp = ts || Date.now();
-    if (arr.length > 0) {
-      const last = arr[arr.length - 1];
-      const d = calcDistAndBearing(last[0], last[1], lat, lng).dist;
-      if (d < 15) return false;
-    }
-    arr.push([Number(lat.toFixed(6)), Number(lng.toFixed(6)), tStamp]);
-    // Mantém buffer circular dos últimos 2.000 metros (2 km)
-    while (arr.length > 2) {
-      let totalM = 0;
-      for (let i = 1; i < arr.length; i++) {
-        totalM += calcDistAndBearing(arr[i - 1][0], arr[i - 1][1], arr[i][0], arr[i][1]).dist;
-      }
-      if (totalM <= 2000) break;
-      arr.shift();
-    }
-    return true;
-  }
+  function appendPointToPegadasBuffer(arr, lat, lng, ts) { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.appendPointToPegadasBuffer(_fpTerrainCtx(), arr, lat, lng, ts); }
 
   function clearPegadasTimeMarkers() {
     if (Array.isArray(tac.pegadasTimeMarkers)) {
@@ -3000,85 +2952,7 @@
     return `há ${diffMin} min`;
   }
 
-  function renderPegadasOnMaps() {
-    clearPegadasTimeMarkers();
-    const features = [];
-    const markerSamples = [];
-
-    Object.keys(tac.visiblePegadasUids || {}).forEach(function (uid) {
-      if (!tac.visiblePegadasUids[uid]) return;
-      let pts = [];
-      let colorId = tac.myColorId;
-      let labelOwner = tac.myQra || "VOCÊ";
-
-      if (uid === tac.myId) {
-        pts = tac.myPassivePegadas || [];
-      } else {
-        const mate = tac.teammates[uid];
-        const mirror = tac.matePassivePegadas[uid];
-        pts = (mirror && Array.isArray(mirror.points)) ? mirror.points : [];
-        colorId = (mate && mate.colorId) || (mirror && mirror.colorId) || "ciano";
-        labelOwner = (mate && mate.qra) || (mirror && mirror.qra) || "ALIADO";
-      }
-
-      if (pts.length >= 2) {
-        const col = resolveSmartDisplayColor(getColorHex(colorId), "line");
-        features.push({
-          type: "Feature",
-          geometry: {
-            type: "LineString",
-            coordinates: pts.map(function (p) { return [p[1], p[0]]; })
-          },
-          properties: { color: col, uid: uid }
-        });
-
-        const idxs = [0];
-        if (pts.length >= 5) idxs.push(Math.floor(pts.length / 2));
-        idxs.push(pts.length - 1);
-        idxs.forEach(function (pi, idxPos) {
-          const p = pts[pi];
-          const isLast = pi === pts.length - 1;
-          markerSamples.push({
-            lat: p[0],
-            lng: p[1],
-            col: col,
-            text: (idxPos === 0 ? `${labelOwner} • ` : "") + formatPegadaAgeLabel(p[2], isLast)
-          });
-        });
-      }
-    });
-
-    const gj = { type: "FeatureCollection", features: features };
-    tac.maps.forEach(function (m) {
-      if (!canDrawOnMap(m)) return;
-      if (m.getSource("az-pegadas-src")) m.getSource("az-pegadas-src").setData(gj);
-      else if (features.length > 0) {
-        m.addSource("az-pegadas-src", { type: "geojson", data: gj });
-        m.addLayer({
-          id: "az-pegadas-line",
-          type: "line",
-          source: "az-pegadas-src",
-          layout: { "line-cap": "round", "line-join": "round" },
-          paint: {
-            "line-color": ["coalesce", ["get", "color"], "#C5A869"],
-            "line-width": 3.4,
-            "line-dasharray": [2, 1.5],
-            "line-opacity": 0.92
-          }
-        });
-      }
-      if (window.maplibregl) {
-        markerSamples.forEach(function (ms) {
-          const el = document.createElement("div");
-          el.className = "az-pegada-time-pin";
-          el.style.setProperty("--peg-col", ms.col);
-          el.textContent = ms.text;
-          const mk = new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([ms.lng, ms.lat]).addTo(m);
-          tac.pegadasTimeMarkers.push(mk);
-        });
-      }
-    });
-  }
+  function renderPegadasOnMaps() { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.renderPegadasOnMaps(_fpTerrainCtx()); }
 
   function togglePegadasForUid(uid, qra, colorId) {
     if (!uid) return;
@@ -3967,6 +3841,15 @@
       markTacItemDeleted: markTacItemDeleted,
       scheduleRoomPersist: scheduleRoomPersist,
       cloneTacData: cloneTacData,
+      getRelativeLuminance: getRelativeLuminance,
+      renderMapTextsOnMaps: renderMapTextsOnMaps,
+      renderFlagsOnMaps: renderFlagsOnMaps,
+      renderCircleOnMaps: renderCircleOnMaps,
+      renderEdgeIndicators: renderEdgeIndicators,
+      upsertTacticalPin: upsertTacticalPin,
+      updateBloodhoundVector: updateBloodhoundVector,
+      updateCameraConesGeoJsonOnly: updateCameraConesGeoJsonOnly,
+      openPinEditorModal: openPinEditorModal,
       showToast: showToast
     };
   }
@@ -4269,289 +4152,17 @@
   /* =====================================================================
      AJUSTE FINO QUADRADO (8 DIREÇÕES INCLUINDO DIAGONAIS)
      ===================================================================== */
-  function updateRemoteCoordReadout() {
-    const el = document.getElementById("azRemoteCoordReadout");
-    if (!el) return;
-    const tgt = tac.fineTuneTarget;
-    if (tgt && (tgt.kind === "flag" || tgt.kind === "text") && tgt.ref) {
-      el.textContent = `${tgt.ref.lat.toFixed(6)}, ${tgt.ref.lng.toFixed(6)}`;
-    } else if (tgt && tgt.kind === "circle" && tac.circleCenter) {
-      el.textContent = `${tac.circleCenter.lat.toFixed(6)}, ${tac.circleCenter.lng.toFixed(6)}`;
-    } else if (tac.fineTunePin) {
-      el.textContent = `${tac.fineTunePin.lat.toFixed(6)}, ${tac.fineTunePin.lng.toFixed(6)}`;
-    }
-  }
+  function updateRemoteCoordReadout() { return window.AzMapPinsEditor && window.AzMapPinsEditor.updateRemoteCoordReadout(_pinsEditorCtx()); }
 
-  function setRemoteFineTunePart(partNum) {
-    const p1 = document.getElementById("azRemotePart1Pane");
-    const p2 = document.getElementById("azRemotePart2Pane");
-    const t1 = document.getElementById("azRemoteTab1Btn");
-    const t2 = document.getElementById("azRemoteTab2Btn");
-    const isP2 = String(partNum) === "2";
-    if (p1) p1.style.display = isP2 ? "none" : "block";
-    if (p2) p2.style.display = isP2 ? "flex" : "none";
-    if (t1) t1.classList.toggle("is-active", !isP2);
-    if (t2) t2.classList.toggle("is-active", isP2);
-    if (isP2) renderRemoteFineTunePart2();
-  }
+  function setRemoteFineTunePart(partNum) { return window.AzMapPinsEditor && window.AzMapPinsEditor.setRemoteFineTunePart(_pinsEditorCtx(), partNum); }
 
-  function renderRemoteFineTunePart2() {
-    const body = document.getElementById("azRemotePart2Body");
-    const tgt = tac.fineTuneTarget;
-    if (!body || !tgt) return;
+  function renderRemoteFineTunePart2() { return window.AzMapPinsEditor && window.AzMapPinsEditor.renderRemoteFineTunePart2(_pinsEditorCtx()); }
 
-    if (tgt.kind === "pin" && tac.fineTunePin) {
-      const p = tac.fineTunePin;
-      const curHex = String(p.colorHex || getColorHex(tac.myColorId)).toUpperCase();
-      const swatches = [getColorHex(tac.myColorId), "#3B82F6", "#22C55E", "#EF4444", "#C5A869", "#F97316", "#06B6D4", "#F8FAFC"]
-        .filter(function (c, i, a) { return a.findIndex(function (x) { return x.toUpperCase() === c.toUpperCase(); }) === i; })
-        .map(function (hex) {
-          const act = hex.toUpperCase() === curHex ? " is-active" : "";
-          return `<button type="button" class="az-text-color-swatch${act}" data-ft-pin-col="${hex}" style="background:${hex};width:20px;height:20px;"></button>`;
-        }).join("");
-      const camHtml = p.iconId === "camera"
-        ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-             <span style="color:#9E9A8F;">LENTE (<strong id="azFtCamAngVal" style="color:#38BDF8;">${p.camAngleDeg || 0}°</strong>)</span>
-             <div style="display:flex;gap:3px;">
-               <button type="button" class="az-remote-mini-btn" data-ft-cam="-15">-15°</button>
-               <button type="button" class="az-remote-mini-btn" data-ft-cam="15">+15°</button>
-               <button type="button" class="az-remote-mini-btn" data-ft-cam="90">↻90°</button>
-             </div>
-           </div>`
-        : "";
-      body.innerHTML = `
-        <div style="font-size:8.5px;color:#9E9A8F;font-weight:800;">COR DO MARCADOR:</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;">${swatches}</div>
-        ${camHtml}
-        <button type="button" id="azFtOpenPinModalBtn" class="az-atak-tool-btn" style="width:100%;min-height:44px;font-size:9.5px;">TROCAR ÍCONE / RÓTULO</button>`;
+  function openRemoteFineTuneTarget(kind, refObj) { return window.AzMapPinsEditor && window.AzMapPinsEditor.openRemoteFineTuneTarget(_pinsEditorCtx(), kind, refObj); }
 
-      body.querySelectorAll("[data-ft-pin-col]").forEach(function (sw) {
-        sw.addEventListener("click", function () {
-          p.colorHex = sw.getAttribute("data-ft-pin-col");
-          const disp = resolveSmartDisplayColor(p.colorHex, "pin");
-          const txtC = getRelativeLuminance(disp) > 0.42 ? "#0D0D0D" : "#FFFFFF";
-          p.markers.forEach(function (it) {
-            if (it.el) {
-              it.el.style.setProperty("--pin-color", disp);
-              it.el.style.setProperty("--pin-text-color", txtC);
-              if (p.iconId === "camera") it.el.innerHTML = buildPinVisualHtml(p, disp);
-            }
-          });
-          updateCameraConesGeoJsonOnly();
-          renderRemoteFineTunePart2();
-        });
-      });
-      body.querySelectorAll("[data-ft-cam]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          const d = parseInt(b.getAttribute("data-ft-cam"), 10) || 0;
-          p.camAngleDeg = (((Number(p.camAngleDeg) || 0) + d) % 360 + 360) % 360;
-          const disp = resolveSmartDisplayColor(p.colorHex || "#C5A869", "pin");
-          p.markers.forEach(function (it) { if (it.el) it.el.innerHTML = buildPinVisualHtml(p, disp); });
-          updateCameraConesGeoJsonOnly();
-          const av = document.getElementById("azFtCamAngVal");
-          if (av) av.textContent = `${p.camAngleDeg}°`;
-        });
-      });
-      onClick("azFtOpenPinModalBtn", function () {
-        closeRemoteFineTune(true);
-        openPinEditorModal(p, { lng: p.lng, lat: p.lat }, p.type || "custom");
-      });
-    } else if ((tgt.kind === "flag" && tgt.ref) || tgt.kind === "circle") {
-      const curR = tgt.kind === "flag" ? (tgt.ref.radiusM || 45) : (tac.circleRadius || 150);
-      body.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="color:#9E9A8F;font-weight:800;">RAIO DE ALERTA:</span>
-          <strong id="azFtRadVal" style="color:#4ADE80;">${curR} m</strong>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
-          <button type="button" class="az-remote-mini-btn" data-ft-rad="-25">-25m</button>
-          <button type="button" class="az-remote-mini-btn" data-ft-rad="-5">-5m</button>
-          <button type="button" class="az-remote-mini-btn" data-ft-rad="5">+5m</button>
-          <button type="button" class="az-remote-mini-btn" data-ft-rad="25">+25m</button>
-        </div>`;
-      body.querySelectorAll("[data-ft-rad]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          const delta = parseInt(b.getAttribute("data-ft-rad"), 10) || 0;
-          if (tgt.kind === "flag" && tgt.ref) {
-            tgt.ref.radiusM = Math.max(10, Math.min(1000, (tgt.ref.radiusM || 45) + delta));
-            updateFlagRingsGeoJsonOnly();
-            const el = document.getElementById("azFtRadVal");
-            if (el) el.textContent = `${tgt.ref.radiusM} m`;
-          } else {
-            tac.circleRadius = Math.max(20, Math.min(3000, (tac.circleRadius || 150) + delta));
-            if (tac.circleCenter) renderCircleOnMaps(tac.circleCenter.lng, tac.circleCenter.lat, tac.circleRadius, true, true);
-            const el = document.getElementById("azFtRadVal");
-            if (el) el.textContent = `${tac.circleRadius} m`;
-          }
-        });
-      });
-    } else if (tgt.kind === "text" && tgt.ref) {
-      const tx = tgt.ref;
-      body.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="color:#9E9A8F;">GIRO (${tx.angleDeg || 0}°)</span>
-          <div style="display:flex;gap:4px;">
-            <button type="button" class="az-remote-mini-btn" data-ft-tang="-15">-15°</button>
-            <button type="button" class="az-remote-mini-btn" data-ft-tang="15">+15°</button>
-          </div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span style="color:#9E9A8F;">TAMANHO (${tx.sizePx || 14}px)</span>
-          <div style="display:flex;gap:4px;">
-            <button type="button" class="az-remote-mini-btn" data-ft-tsize="-2">-2px</button>
-            <button type="button" class="az-remote-mini-btn" data-ft-tsize="2">+2px</button>
-          </div>
-        </div>`;
-      body.querySelectorAll("[data-ft-tang]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          tx.angleDeg = (((Number(tx.angleDeg) || 0) + parseInt(b.getAttribute("data-ft-tang"), 10)) % 360 + 360) % 360;
-          renderMapTextsOnMaps(true);
-          renderRemoteFineTunePart2();
-        });
-      });
-      body.querySelectorAll("[data-ft-tsize]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          tx.sizePx = Math.max(10, Math.min(36, (Number(tx.sizePx) || 14) + parseInt(b.getAttribute("data-ft-tsize"), 10)));
-          renderMapTextsOnMaps(true);
-          renderRemoteFineTunePart2();
-        });
-      });
-    }
-  }
+  function openRemoteFineTune(pinObj) { return window.AzMapPinsEditor && window.AzMapPinsEditor.openRemoteFineTune(_pinsEditorCtx(), pinObj); }
 
-  function openRemoteFineTuneTarget(kind, refObj) {
-    if ((kind === "pin" || kind === "flag" || kind === "text") && !refObj) return;
-    if (kind === "circle" && !tac.circleCenter) return;
-
-    tac.fineTuneTarget = { kind: kind, ref: refObj || tac.circleCenter };
-    if (kind === "pin") {
-      tac.fineTunePin = refObj;
-      tac.fineTuneStartPos = { lat: refObj.lat, lng: refObj.lng, colorHex: refObj.colorHex, camAngleDeg: refObj.camAngleDeg || 0 };
-      document.getElementById("azRemoteTargetLabel").textContent = `AJUSTE: ${refObj.label}`;
-      refObj.markers.forEach(function (it) {
-        if (it.marker && it.marker.setDraggable) it.marker.setDraggable(true);
-      });
-    } else if (kind === "flag") {
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = { lat: refObj.lat, lng: refObj.lng, radiusM: refObj.radiusM || 45 };
-      document.getElementById("azRemoteTargetLabel").textContent = `AJUSTE: ${refObj.label}`;
-      tac.flagMarkers.forEach(function (mk) {
-        if (mk && mk._flagId === refObj.id && mk.setDraggable) mk.setDraggable(true);
-      });
-    } else if (kind === "text") {
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = { lat: refObj.lat, lng: refObj.lng, angleDeg: refObj.angleDeg || 0, sizePx: refObj.sizePx || 14 };
-      document.getElementById("azRemoteTargetLabel").textContent = `AJUSTE: TEXTO`;
-      tac.textMarkers.forEach(function (mk) {
-        if (mk && mk._textId === refObj.id && mk.setDraggable) mk.setDraggable(true);
-      });
-    } else if (kind === "circle") {
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = { lat: tac.circleCenter.lat, lng: tac.circleCenter.lng, radius: tac.circleRadius };
-      document.getElementById("azRemoteTargetLabel").textContent = `AJUSTE: PERÍMETRO (${tac.circleRadius}m)`;
-    }
-
-    setRemoteFineTunePart(1);
-    updateRemoteCoordReadout();
-    document.getElementById("azRemoteFineTunePad").classList.add("is-open");
-  }
-
-  function openRemoteFineTune(pinObj) {
-    openRemoteFineTuneTarget("pin", pinObj);
-  }
-
-  function closeRemoteFineTune(commit) {
-    const tgt = tac.fineTuneTarget;
-    const p = tac.fineTunePin;
-
-    if (tgt && tgt.kind === "text" && tgt.ref) {
-      const tx = tgt.ref;
-      if (!commit && tac.fineTuneStartPos) {
-        tx.lat = tac.fineTuneStartPos.lat;
-        tx.lng = tac.fineTuneStartPos.lng;
-      } else if (commit && tac.fineTuneStartPos && (tac.fineTuneStartPos.lat !== tx.lat || tac.fineTuneStartPos.lng !== tx.lng)) {
-        pushUndoAction({
-          type: "text_edit",
-          id: tx.id,
-          prev: { lat: tac.fineTuneStartPos.lat, lng: tac.fineTuneStartPos.lng },
-          next: { lat: tx.lat, lng: tx.lng }
-        });
-      }
-      document.getElementById("azRemoteFineTunePad").classList.remove("is-open");
-      tac.fineTuneTarget = null;
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = null;
-      renderMapTextsOnMaps(!commit);
-      if (commit) showToast("Texto reposicionado.");
-      refreshLeftControls();
-      return;
-    }
-
-    if (tgt && tgt.kind === "flag" && tgt.ref) {
-      const f = tgt.ref;
-      if (!commit && tac.fineTuneStartPos) {
-        f.lat = tac.fineTuneStartPos.lat;
-        f.lng = tac.fineTuneStartPos.lng;
-      } else if (commit && tac.fineTuneStartPos && (tac.fineTuneStartPos.lat !== f.lat || tac.fineTuneStartPos.lng !== f.lng)) {
-        pushUndoAction({
-          type: "flag_edit",
-          id: f.id,
-          prev: { lat: tac.fineTuneStartPos.lat, lng: tac.fineTuneStartPos.lng, radiusM: f.radiusM, photoUrl: f.photoUrl, photoCaption: f.photoCaption },
-          next: { lat: f.lat, lng: f.lng, radiusM: f.radiusM, photoUrl: f.photoUrl, photoCaption: f.photoCaption }
-        });
-      }
-      document.getElementById("azRemoteFineTunePad").classList.remove("is-open");
-      tac.fineTuneTarget = null;
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = null;
-      renderFlagsOnMaps(!commit);
-      if (commit) showToast(`${f.label} reposicionada.`);
-      renderEdgeIndicators();
-      return;
-    }
-
-    if (tgt && tgt.kind === "circle") {
-      if (!commit && tac.fineTuneStartPos) {
-        renderCircleOnMaps(tac.fineTuneStartPos.lng, tac.fineTuneStartPos.lat, tac.fineTuneStartPos.radius || tac.circleRadius, true, true);
-      } else if (commit && tac.circleCenter && tac.fineTuneStartPos) {
-        pushUndoAction({
-          type: "circle",
-          prev: { center: { lng: tac.fineTuneStartPos.lng, lat: tac.fineTuneStartPos.lat }, radius: tac.fineTuneStartPos.radius || tac.circleRadius },
-          next: { center: { lng: tac.circleCenter.lng, lat: tac.circleCenter.lat }, radius: tac.circleRadius },
-          _ts: Date.now()
-        });
-        renderCircleOnMaps(tac.circleCenter.lng, tac.circleCenter.lat, tac.circleRadius, false, true);
-        showToast("Perímetro reposicionado.");
-      }
-      document.getElementById("azRemoteFineTunePad").classList.remove("is-open");
-      tac.fineTuneTarget = null;
-      tac.fineTunePin = null;
-      tac.fineTuneStartPos = null;
-      renderEdgeIndicators();
-      return;
-    }
-
-    if (!commit && p && tac.fineTuneStartPos) {
-      p.lat = tac.fineTuneStartPos.lat;
-      p.lng = tac.fineTuneStartPos.lng;
-      if (tac.fineTuneStartPos.colorHex) p.colorHex = tac.fineTuneStartPos.colorHex;
-      if (typeof tac.fineTuneStartPos.camAngleDeg === "number") p.camAngleDeg = tac.fineTuneStartPos.camAngleDeg;
-      upsertTacticalPin(p, true, true);
-    }
-    if (p) {
-      p.markers.forEach(function (it) { if (it.marker && it.marker.setDraggable) it.marker.setDraggable(false); });
-    }
-    document.getElementById("azRemoteFineTunePad").classList.remove("is-open");
-    tac.fineTuneTarget = null;
-    tac.fineTunePin = null;
-    tac.fineTuneStartPos = null;
-    if (commit && p) {
-      upsertTacticalPin(p, false);
-    } else if (p && tac.bloodhoundTarget && tac.bloodhoundTarget.type === "pin" && tac.bloodhoundTarget.id === p.id) {
-      updateBloodhoundVector();
-    }
-    renderEdgeIndicators();
-  }
+  function closeRemoteFineTune(commit) { return window.AzMapPinsEditor && window.AzMapPinsEditor.closeRemoteFineTune(_pinsEditorCtx(), commit); }
 
   function pushUndoAction(entry) {
     if (!Array.isArray(tac.undoHistory)) tac.undoHistory = [];
