@@ -9,6 +9,8 @@
     activatedAt: 0,
     bundle: null,
     alarmLoopTimer: null,
+    preSosTimer: null,
+    preSosSec: 0,
     ackPendingUids: {}, // uid -> pkt
     audioCtx: null
   };
@@ -94,6 +96,61 @@
         ttl: 3
       });
     } catch (_) {}
+  }
+
+  function cancelPreSos() {
+    if (state.preSosTimer) {
+      clearInterval(state.preSosTimer);
+      state.preSosTimer = null;
+    }
+    state.preSosSec = 0;
+    var modal = document.getElementById("azPreSosCancelModal");
+    if (modal) modal.style.display = "none";
+  }
+
+  function schedulePreSos(origin, delaySec) {
+    if (state.active || state.preSosTimer) return false;
+    var secs = Math.max(3, Math.min(10, Number(delaySec) || 5));
+    state.preSosSec = secs;
+    var modal = document.getElementById("azPreSosCancelModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "azPreSosCancelModal";
+      modal.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;padding:16px;";
+      modal.innerHTML =
+        '<div style="width:100%;max-width:340px;background:#0D0D0D;border:2px solid #D32F2F;border-radius:14px;padding:16px;color:#F5F5F5;font-family:system-ui,sans-serif;">' +
+          '<div style="font-size:12px;font-weight:900;color:#EF4444;">CONFIRMACAO DE SOCORRO AUTOMATICO</div>' +
+          '<div id="azPreSosSub" style="font-size:12px;color:#D1D5DB;margin-top:6px;">Enviando alerta em <strong id="azPreSosSecs" style="color:#C5A869;">5</strong>s...</div>' +
+          '<div style="display:flex;gap:8px;margin-top:12px;">' +
+            '<button type="button" id="azPreSosCancelBtn" style="flex:1;min-height:42px;border-radius:9px;border:1px solid #C5A869;background:#161616;color:#C5A869;font-weight:900;font-size:11px;cursor:pointer;">CANCELAR (FALSO ALARME)</button>' +
+            '<button type="button" id="azPreSosNowBtn" style="min-height:42px;padding:0 12px;border-radius:9px;border:1px solid #D32F2F;background:#B71C1C;color:#FFF;font-weight:900;font-size:11px;cursor:pointer;">ENVIAR AGORA</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      document.getElementById("azPreSosCancelBtn").onclick = function () { cancelPreSos(); };
+      document.getElementById("azPreSosNowBtn").onclick = function () {
+        var org = modal.dataset.origin || "AUTO";
+        cancelPreSos();
+        activate(org);
+      };
+    }
+    modal.dataset.origin = String(origin || "AUTO");
+    var secEl = document.getElementById("azPreSosSecs");
+    if (secEl) secEl.textContent = String(secs);
+    modal.style.display = "flex";
+    if (!isDiscreetMode() && navigator.vibrate) {
+      try { navigator.vibrate([200, 120, 200]); } catch (_) {}
+    }
+    state.preSosTimer = setInterval(function () {
+      state.preSosSec -= 1;
+      if (secEl) secEl.textContent = String(Math.max(0, state.preSosSec));
+      if (state.preSosSec <= 0) {
+        var org = modal.dataset.origin || "AUTO";
+        cancelPreSos();
+        activate(org);
+      }
+    }, 1000);
+    return true;
   }
 
   function activate(origin) {
@@ -212,9 +269,15 @@
   }
 
   function fireMaxPriorityNotification(qra, bundle) {
+    var body = (qra || "Integrante") + " em MODO DE SOCORRO (" + (bundle.origin || "SOS") + ") • " + (bundle.qth || "QTH");
+    try {
+      var nativePlug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nativePlug && typeof nativePlug.showSosPriorityAlert === "function") {
+        nativePlug.showSosPriorityAlert({ title: "MODO DE SOCORRO ATIVO", body: body });
+      }
+    } catch (_) {}
     try {
       if ("Notification" in window && Notification.permission === "granted") {
-        var body = (qra || "Integrante") + " em MODO DE SOCORRO (" + (bundle.origin || "SOS") + ") • " + (bundle.qth || "QTH");
         if (navigator.serviceWorker && navigator.serviceWorker.ready) {
           navigator.serviceWorker.ready.then(function (reg) {
             if (reg && typeof reg.showNotification === "function") {
@@ -239,6 +302,12 @@
       clearInterval(state.alarmLoopTimer);
       state.alarmLoopTimer = null;
     }
+    try {
+      var nativePlug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (nativePlug && typeof nativePlug.cancelSosPriorityAlert === "function") {
+        nativePlug.cancelSosPriorityAlert();
+      }
+    } catch (_) {}
     var rec = document.getElementById("azSosReceiverBanner");
     if (rec) rec.style.display = "none";
   }
@@ -357,6 +426,8 @@
 
   global.AzSosPriority = {
     activate: activate,
+    schedulePreSos: schedulePreSos,
+    cancelPreSos: cancelPreSos,
     deactivate: deactivate,
     isActive: function () { return state.active; },
     isDiscreetMode: isDiscreetMode,

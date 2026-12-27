@@ -233,8 +233,129 @@
     }
   }
 
+  const DEVICE_ID_KEY = "az_crypto_device_identity_v5";
+  const REVOKED_KEY = "az_crypto_revoked_devices_v5";
+  let cachedDeviceIdentity = null;
+
+  function bufToB64Url(buf) {
+    const u8 = new Uint8Array(buf);
+    let bin = "";
+    for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function b64UrlToBuf(s) {
+    const pad = String(s || "").replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(pad);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
+  }
+
+  async function ensureDeviceIdentity() {
+    if (cachedDeviceIdentity && cachedDeviceIdentity.privateKey && cachedDeviceIdentity.publicKeyJwk) {
+      return { deviceKeyId: cachedDeviceIdentity.deviceKeyId, publicKeyJwk: cachedDeviceIdentity.publicKeyJwk };
+    }
+    const api = getSubtle();
+    if (!api) return null;
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(DEVICE_ID_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.privateKeyJwk && parsed.publicKeyJwk && parsed.deviceKeyId) {
+          const priv = await api.subtle.importKey("jwk", parsed.privateKeyJwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+          cachedDeviceIdentity = {
+            deviceKeyId: parsed.deviceKeyId,
+            publicKeyJwk: parsed.publicKeyJwk,
+            privateKey: priv
+          };
+          return { deviceKeyId: cachedDeviceIdentity.deviceKeyId, publicKeyJwk: cachedDeviceIdentity.publicKeyJwk };
+        }
+      }
+    } catch (_) {}
+
+    const kp = await api.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const pubJwk = await api.subtle.exportKey("jwk", kp.publicKey);
+    const privJwk = await api.subtle.exportKey("jwk", kp.privateKey);
+    const devId = "dev_" + sha256HexSync(JSON.stringify(pubJwk)).slice(0, 16);
+    cachedDeviceIdentity = { deviceKeyId: devId, publicKeyJwk: pubJwk, privateKey: kp.privateKey };
+    const record = { deviceKeyId: devId, publicKeyJwk: pubJwk, privateKeyJwk: privJwk };
+    try {
+      if (global.localStorage) global.localStorage.setItem(DEVICE_ID_KEY, JSON.stringify(record));
+      if (global.AzIdb && typeof global.AzIdb.saveState === "function") global.AzIdb.saveState(DEVICE_ID_KEY, record, false);
+    } catch (_) {}
+    return { deviceKeyId: devId, publicKeyJwk: pubJwk };
+  }
+
+  async function signEnvelope(pkt) {
+    if (!pkt || typeof pkt !== "object") return pkt;
+    const api = getSubtle();
+    if (!api) return pkt;
+    const id = await ensureDeviceIdentity();
+    if (!id || !cachedDeviceIdentity || !cachedDeviceIdentity.privateKey) return pkt;
+    const canonical = [pkt.kind || "", pkt.uid || "", pkt.ts || 0, id.deviceKeyId].join("|");
+    const sigBuf = await api.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, cachedDeviceIdentity.privateKey, toUtf8Bytes(canonical));
+    pkt._devId = id.deviceKeyId;
+    pkt._pub = id.publicKeyJwk;
+    pkt._sig = bufToB64Url(sigBuf);
+    return pkt;
+  }
+
+  async function verifyEnvelope(pkt) {
+    if (!pkt || !pkt._sig || !pkt._pub || !pkt._devId) return { valid: false, reason: "missing_sig" };
+    const api = getSubtle();
+    if (!api) return { valid: false, reason: "no_webcrypto" };
+    try {
+      const expectedId = "dev_" + sha256HexSync(JSON.stringify(pkt._pub)).slice(0, 16);
+      if (expectedId !== pkt._devId) return { valid: false, reason: "key_id_mismatch" };
+      const pubKey = await api.subtle.importKey("jwk", pkt._pub, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      const canonical = [pkt.kind || "", pkt.uid || "", pkt.ts || 0, pkt._devId].join("|");
+      const ok = await api.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pubKey, b64UrlToBuf(pkt._sig), toUtf8Bytes(canonical));
+      return { valid: Boolean(ok), deviceKeyId: pkt._devId };
+    } catch (_) {
+      return { valid: false, reason: "verify_error" };
+    }
+  }
+
+  function readRevokedMap() {
+    try { return JSON.parse((global.localStorage && global.localStorage.getItem(REVOKED_KEY)) || "{}") || {}; } catch (_) { return {}; }
+  }
+  function revokeDevice(roomCode, deviceKeyId) {
+    const r = String(roomCode || "DEFAULT").trim().toUpperCase();
+    const d = String(deviceKeyId || "").trim();
+    if (!d) return false;
+    const map = readRevokedMap();
+    const list = Array.isArray(map[r]) ? map[r] : [];
+    if (!list.includes(d)) list.push(d);
+    map[r] = list;
+    try { if (global.localStorage) global.localStorage.setItem(REVOKED_KEY, JSON.stringify(map)); } catch (_) {}
+    return true;
+  }
+  function unrevokeDevice(roomCode, deviceKeyId) {
+    const r = String(roomCode || "DEFAULT").trim().toUpperCase();
+    const d = String(deviceKeyId || "").trim();
+    const map = readRevokedMap();
+    if (!Array.isArray(map[r])) return false;
+    map[r] = map[r].filter(function (x) { return x !== d; });
+    try { if (global.localStorage) global.localStorage.setItem(REVOKED_KEY, JSON.stringify(map)); } catch (_) {}
+    return true;
+  }
+  function isDeviceRevoked(roomCode, deviceKeyId) {
+    if (!deviceKeyId) return false;
+    const r = String(roomCode || "DEFAULT").trim().toUpperCase();
+    const map = readRevokedMap();
+    return Array.isArray(map[r]) && map[r].includes(String(deviceKeyId).trim());
+  }
+  function listRevokedDevices(roomCode) {
+    const r = String(roomCode || "DEFAULT").trim().toUpperCase();
+    const map = readRevokedMap();
+    return Array.isArray(map[r]) ? map[r].slice() : [];
+  }
+
+  // Nota regulatoria: o canal de fallback APRS/K1 em RF trafega em AX.25 aberto (sem criptografia de camada fisica)
+  // por restricao do protocolo de radioamador/voz analogo; apenas o canal IP/MQTT aplica AES-GCM-256 + ECDSA.
   global.AzCrypto = {
-    version: "3.1.0",
+    version: "5.0.0",
     hasAesGcm: function () { return Boolean(getSubtle()); },
     sha256HexSync: sha256HexSync,
     hkdfSha25632Sync: hkdfSha25632Sync,
@@ -244,6 +365,14 @@
     encryptJson: encryptJson,
     decryptJson: decryptJson,
     encryptBytes: encryptBytes,
-    decryptBytes: decryptBytes
+    decryptBytes: decryptBytes,
+    ensureDeviceIdentity: ensureDeviceIdentity,
+    getCachedDeviceId: function () { return cachedDeviceIdentity ? cachedDeviceIdentity.deviceKeyId : ""; },
+    signEnvelope: signEnvelope,
+    verifyEnvelope: verifyEnvelope,
+    revokeDevice: revokeDevice,
+    unrevokeDevice: unrevokeDevice,
+    isDeviceRevoked: isDeviceRevoked,
+    listRevokedDevices: listRevokedDevices
   };
 })(window);

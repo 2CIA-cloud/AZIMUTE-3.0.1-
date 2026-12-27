@@ -3013,7 +3013,7 @@ const cardHtmlPhone = sandbox.AzOperatorAccount.buildMedicalCardHtml(
   { inAuthorizedRoom: true }
 );
 assert(
-  cardHtmlPhone.includes('TELEFONE DO OPERADOR') &&
+  (cardHtmlPhone.includes('TELEFONE DO INTEGRANTE') || cardHtmlPhone.includes('TELEFONE DO OPERADOR')) &&
   cardHtmlPhone.includes('href="tel:+5531999881122"') &&
   cardHtmlPhone.includes('href="tel:+5531988880000"'),
   'buildMedicalCardHtml deve renderizar links tel: clicaveis para operador e contatos de emergencia'

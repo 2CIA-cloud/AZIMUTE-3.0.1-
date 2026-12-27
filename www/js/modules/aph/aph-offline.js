@@ -896,10 +896,10 @@ window.azStopAllAphMetronomes = function() {
             collapseMarchSteps();
             return MARCH_STEPS[0];
         }
-        let idx = typeof codeOrIdx === 'number'
-            ? ((codeOrIdx % MARCH_STEPS.length) + MARCH_STEPS.length) % MARCH_STEPS.length
+        let idx = (typeof codeOrIdx === 'number' && Number.isFinite(codeOrIdx))
+            ? ((Math.trunc(codeOrIdx) % MARCH_STEPS.length) + MARCH_STEPS.length) % MARCH_STEPS.length
             : MARCH_STEPS.findIndex(s => s.code === String(codeOrIdx || '').toUpperCase().trim());
-        if (idx < 0) idx = 0;
+        if (!Number.isFinite(idx) || idx < 0) idx = 0;
 
         if (isMarchBoxOpen && idx === activeStepIdx && !o.forceOpen && !o.speak) {
             collapseMarchSteps();
@@ -1784,6 +1784,9 @@ window.azStopAllAphMetronomes = function() {
 
     function saveVictimsList() {
         try { localStorage.setItem(VICTIMS_KEY, JSON.stringify(victimsList)); } catch (_) {}
+        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
+            window.AzIdb.saveState(VICTIMS_KEY, victimsList, false);
+        }
     }
 
     function addVictimProfile() {
@@ -2523,6 +2526,10 @@ window.azStopAllAphMetronomes = function() {
             localStorage.setItem(IFAK_KEY, JSON.stringify(ifakInventory));
             localStorage.setItem(IFAK_CUSTOM_KEY, JSON.stringify(customIfakItems));
         } catch (_) {}
+        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
+            window.AzIdb.saveState(IFAK_KEY, ifakInventory, false);
+            window.AzIdb.saveState(IFAK_CUSTOM_KEY, customIfakItems, false);
+        }
         if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncIfakSummary === 'function') {
             window.AzOperatorAccount.syncIfakSummary(getIfakSummary());
         }

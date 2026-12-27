@@ -427,30 +427,15 @@
   }
 
   function hexToRgb(hex) {
-    let h = String(hex || "").trim().replace(/^#/, "");
-    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
-    return [
-      parseInt(h.slice(0, 2), 16),
-      parseInt(h.slice(2, 4), 16),
-      parseInt(h.slice(4, 6), 16)
-    ];
+    return window.AzPinEnrichment ? window.AzPinEnrichment.hexToRgb(hex) : null;
   }
 
   function getRelativeLuminance(hex) {
-    const rgb = hexToRgb(hex);
-    if (!rgb) return 0.5;
-    const ch = rgb.map(function (v) {
-      const s = v / 255;
-      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-    });
-    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return window.AzPinEnrichment ? window.AzPinEnrichment.getRelativeLuminance(hex) : 0.5;
   }
 
   function calcContrastRatio(lumA, lumB) {
-    const hi = Math.max(lumA, lumB);
-    const lo = Math.min(lumA, lumB);
-    return (hi + 0.05) / (lo + 0.05);
+    return window.AzPinEnrichment ? window.AzPinEnrichment.calcContrastRatio(lumA, lumB) : 1;
   }
 
   function isCurrentViewerDarkBg() {
@@ -468,45 +453,13 @@
   }
 
   function isColorNearUsed(candidateHex, usedSet) {
-    const candUp = String(candidateHex || "").toUpperCase();
-    if (usedSet.has(candUp)) return true;
-    const cRgb = hexToRgb(candUp);
-    if (!cRgb) return false;
-    let conflict = false;
-    usedSet.forEach(function (uHex) {
-      const uRgb = hexToRgb(uHex);
-      if (!uRgb) return;
-      const dist = Math.hypot(cRgb[0] - uRgb[0], cRgb[1] - uRgb[1], cRgb[2] - uRgb[2]);
-      if (dist < 42) conflict = true;
-    });
-    return conflict;
+    return window.AzPinEnrichment ? window.AzPinEnrichment.isColorNearUsed(candidateHex, usedSet) : false;
   }
 
-  // Preserva sempre a cor escolhida do operador (Azul, Verde, Dourado, etc.) nos marcadores, ícones e linhas;
-  // ajusta apenas quando a cor ficaria praticamente invisível contra o fundo (ex.: branco no claro / preto no escuro).
   function resolveSmartDisplayColor(origHex, role) {
-    const raw = (origHex || "#C5A869").trim();
-    const rgb = hexToRgb(raw);
-    if (!rgb) return raw;
-    const isDarkBg = isCurrentViewerDarkBg();
-    const bgLum = isDarkBg ? 0.035 : 0.78;
-    const colLum = getRelativeLuminance(raw);
-    const ratio = calcContrastRatio(colLum, bgLum);
-    const minRatio = role === "grg" ? 2.8 : 1.28;
-    if (ratio >= minRatio) return raw;
-
-    const lightBgSafe = ["#1D4ED8", "#991B1B", "#047857", "#B45309", "#9A3412", "#0F766E", "#0369A1", "#374151"];
-    const darkBgSafe = ["#38BDF8", "#F8FAFC", "#FDE047", "#C5A869", "#06B6D4", "#4ADE80", "#FB923C", "#2DD4BF"];
-    const pool = isDarkBg ? darkBgSafe : lightBgSafe;
-    const used = getUsedTeamHexSet();
-
-    for (let i = 0; i < pool.length; i++) {
-      if (!isColorNearUsed(pool[i], used)) return pool[i];
-    }
-    for (let i = 0; i < pool.length; i++) {
-      if (!used.has(pool[i].toUpperCase())) return pool[i];
-    }
-    return pool[0];
+    return window.AzPinEnrichment
+      ? window.AzPinEnrichment.resolveSmartDisplayColor(origHex, role, { isDarkBg: isCurrentViewerDarkBg(), usedSet: getUsedTeamHexSet() })
+      : (origHex || "#C5A869").trim();
   }
 
   function cloneTacData(obj) {
@@ -5882,6 +5835,9 @@
         };
       });
       localStorage.setItem("az_tac_saved_pins_v1", JSON.stringify(compact));
+      if (window.AzIdb && typeof window.AzIdb.saveState === "function") {
+        window.AzIdb.saveState("az_tac_saved_pins_v1", compact, false);
+      }
     } catch (_) {}
     updatePinsCounter();
   }
@@ -7688,63 +7644,19 @@
   }
 
   function renderPinLocationInfo(locEl, addressStr, unitStr, loading) {
-    if (!locEl) return;
-    const addr = String(addressStr || "").trim();
-    const unit = String(unitStr || "").trim();
-    if (!addr && !unit && !loading) {
-      locEl.innerHTML = "";
-      locEl.style.display = "none";
-      return;
-    }
-    const addrHtml = addr
-      ? `<span class="az-pin-loc-addr">${escapeHtml(addr)}</span>`
-      : (loading ? `<span class="az-pin-loc-addr" style="color:#9E9A8F;">Localizando rua e bairro...</span>` : "");
-    const unitHtml = unit ? `<span class="az-pin-loc-unit">${escapeHtml(unit)}</span>` : "";
-    locEl.innerHTML = addrHtml + unitHtml;
-    locEl.style.display = (addrHtml || unitHtml) ? "flex" : "none";
+    if (window.AzPinEnrichment) window.AzPinEnrichment.renderPinLocationInfo(locEl, addressStr, unitStr, loading);
   }
 
   function resolvePinUnitLabel(addressText, cityText, lat, lng) {
-    if (typeof window.azResolveTerritoryBadge === "function") {
-      try {
-        const res = window.azResolveTerritoryBadge(addressText || "", cityText || "", lat, lng);
-        if (res && res.label) return res.label;
-      } catch (_) {}
-    }
-    return "";
+    return window.AzPinEnrichment ? window.AzPinEnrichment.resolvePinUnitLabel(addressText, cityText, lat, lng) : "";
   }
 
   function findClosestPointFromList(list, lat, lng) {
-    if (!Array.isArray(list) || !list.length || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    let best = null;
-    let bestD = Infinity;
-    list.forEach(function (it) {
-      const la = Number(it.lat);
-      const ln = Number(it.lon !== undefined ? it.lon : it.lng);
-      if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
-      const d = calcDistAndBearing(lat, lng, la, ln).dist;
-      if (d < bestD) {
-        bestD = d;
-        best = Object.assign({}, it, { distM: d });
-      }
-    });
-    return best;
+    return window.AzPinEnrichment ? window.AzPinEnrichment.findClosestPointFromList(list, lat, lng) : null;
   }
 
-  function findClosestFuelStation(cityHint, suburbHint, lat, lng) {
-    const arr = Array.isArray(window.AZIMUTE_PRIME_POSTOS) ? window.AZIMUTE_PRIME_POSTOS : [];
-    if (!arr.length) return null;
-    const norm = function (s) {
-      return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-    };
-    const cNorm = norm(cityHint || "belo horizonte");
-    const sNorm = norm(suburbHint || "");
-    const inCity = arr.filter(function (p) { return norm(p.cidade) === cNorm; });
-    const pool = inCity.length ? inCity : arr;
-    const inSuburb = sNorm ? pool.filter(function (p) { return norm(p.bairro).includes(sNorm) || sNorm.includes(norm(p.bairro)); }) : [];
-    const pick = inSuburb[0] || pool[0];
-    if (!pick) return null;
-    return `${pick.nomeFantasia || pick.razaoSocial} (${pick.bandeira || "Posto"}) — ${pick.enderecoCompleto || ""}, ${pick.bairro || ""}`;
+  function findClosestFuelStation(cityHint, suburbHint) {
+    return window.AzPinEnrichment ? window.AzPinEnrichment.findClosestFuelStation(cityHint, suburbHint) : null;
   }
 
   function renderPinDetailsBox(pinObj) {
@@ -8050,30 +7962,14 @@
   }
 
   function formatTelHrefTac(phone) {
+    if (window.AzMateInspectorUi) return window.AzMateInspectorUi.formatTelHref(phone);
     const clean = String(phone || "").replace(/[^\d+]/g, "");
     return clean.length >= 3 ? ("tel:" + clean) : "";
   }
 
   function getSignalVisuals(mate) {
-    const m = mate || {};
-    const ageSec = Math.max(0, Math.round((Date.now() - (m.ts || Date.now())) / 1000));
-    if (isLocalNetworkOffline()) {
-      return { color: "#EF4444", opacity: "0.15", speed: "0s", offline: true, localOffline: true, ageSec: ageSec, label: "SEM SINAL (SEU APARELHO SEM REDE / MODO AVIÃO)" };
-    }
-    if (m.offline || m.enlaceFailed || ageSec >= 90) {
-      return {
-        color: "#EF4444",
-        opacity: "0.15",
-        speed: "0s",
-        offline: true,
-        localOffline: false,
-        ageSec: ageSec,
-        label: m.enlaceFailed ? "SEM SINAL (OFFLINE • SEM RESPOSTA NO ENLACE)" : "SEM SINAL (OFFLINE • SEM REDE / MODO AVIÃO)"
-      };
-    }
-    if (ageSec < 15) return { color: "#4ADE80", opacity: "0.95", speed: "1.1s", offline: false, localOffline: false, ageSec: ageSec, label: "FORTE (3 ONDAS)" };
-    if (ageSec < 45) return { color: "#C5A869", opacity: "0.65", speed: "1.7s", offline: false, localOffline: false, ageSec: ageSec, label: "MÉDIO (2 ONDAS)" };
-    return { color: "#F59E0B", opacity: "0.38", speed: "2.4s", offline: false, localOffline: false, ageSec: ageSec, label: "FRACO (1 ONDA)" };
+    if (window.AzMateInspectorUi) return window.AzMateInspectorUi.getSignalVisuals(mate, isLocalNetworkOffline());
+    return { color: "#C5A869", opacity: "0.65", speed: "1.7s", offline: false, localOffline: false, ageSec: 0, label: "NORMAL" };
   }
 
   const _mateRotateBoundMaps = typeof WeakSet === "function" ? new WeakSet() : null;
@@ -8311,42 +8207,9 @@
     const mateEmblemHtml = mate.emblemaDataUrl
       ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:5px 7px;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;"><img src="${escapeHtmlTac(mate.emblemaDataUrl)}" alt="Emblema" style="width:30px;height:30px;border-radius:6px;object-fit:cover;border:1px solid #C5A869;" /><div><strong style="color:#C5A869;">${escapeHtmlTac(mate.qra || "INTEGRANTE")}</strong><div style="font-size:10px;color:#D1D5DB;">${escapeHtmlTac(mateFuncLabel)}${mateVtrPrefix ? " • " + escapeHtmlTac(mateVtrPrefix) : ""}</div></div></div>`
       : "";
-    const bio = mate.biometrics && typeof mate.biometrics === "object" ? mate.biometrics : null;
-    const bioBorderCol = bio && bio.severity === "critico" ? "#B71C1C" : (bio && bio.severity === "atencao" ? "#C5A869" : "#2E7D32");
-    const bioFcTxt = bio && Number.isFinite(bio.fc) ? `${Math.round(bio.fc)} bpm` : "--";
-    const bioSpTxt = bio && Number.isFinite(bio.spo2) ? `${Math.round(bio.spo2)}%` : "--";
-    const bioTmpTxt = bio && Number.isFinite(bio.temp) ? `${bio.temp.toFixed(1)}°C` : "--";
-    const bioStTxt = bio && bio.status ? escapeHtmlTac(bio.status) : "Sem sensor";
-    const bioHtml = `<div style="margin:6px 0;padding:6px 8px;background:#141414;border:1px solid ${bio ? bioBorderCol : "#262629"};border-radius:7px;font-size:10.5px;">` +
-      `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;"><strong style="color:#C5A869;">SINAIS VITAIS</strong><span style="color:${bio ? bioBorderCol : "#9CA3AF"};font-weight:800;">${bioStTxt}</span></div>` +
-      `<div style="color:#F5F5F5;">FC: <strong>${bioFcTxt}</strong> • SpO2: <strong>${bioSpTxt}</strong> • Temp: <strong>${bioTmpTxt}</strong></div>` +
-      (bio && bio.reason && bio.severity !== "normal" ? `<div style="color:${bioBorderCol};font-size:10px;margin-top:2px;">${escapeHtmlTac(bio.reason)}</div>` : "") +
-      `</div>`;
-    const layersInfo = (window.AzIntegrityCheck && typeof window.AzIntegrityCheck.evaluateMateLayers === "function")
-      ? window.AzIntegrityCheck.evaluateMateLayers(mate)
-      : null;
-    const lvlCol = function (lv) { return lv === "red" ? "#B71C1C" : (lv === "amber" ? "#C5A869" : "#2E7D32"); };
-    const dualLayerHtml = layersInfo
-      ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;">` +
-          `<div style="padding:6px 8px;background:#141414;border:1px solid ${lvlCol(layersInfo.link.level)};border-radius:7px;">` +
-            `<div style="font-size:9px;font-weight:900;color:#C5A869;">ENLACE</div>` +
-            `<div style="font-size:10.5px;font-weight:800;color:${lvlCol(layersInfo.link.level)};">${escapeHtmlTac(layersInfo.link.label)}</div>` +
-            `<div style="font-size:9px;color:#9CA3AF;">${escapeHtmlTac(layersInfo.link.detail)}</div>` +
-          `</div>` +
-          `<div style="padding:6px 8px;background:#141414;border:1px solid ${lvlCol(layersInfo.integrity.level)};border-radius:7px;">` +
-            `<div style="font-size:9px;font-weight:900;color:#C5A869;">INTEGRIDADE</div>` +
-            `<div style="font-size:10.5px;font-weight:800;color:${lvlCol(layersInfo.integrity.level)};">${escapeHtmlTac(layersInfo.integrity.label)}</div>` +
-            `<div style="font-size:9px;color:#9CA3AF;">${escapeHtmlTac(layersInfo.integrity.detail)}</div>` +
-          `</div>` +
-        `</div>`
-      : "";
-    const sosDetailHtml = mate.emergency
-      ? `<div style="margin:6px 0;padding:8px;background:#2A0B0B;border:1.5px solid #D32F2F;border-radius:7px;font-size:10.5px;">` +
-          `<div style="font-weight:900;color:#EF4444;">MODO DE SOCORRO ATIVO${mate.sosOrigin ? " (" + escapeHtmlTac(mate.sosOrigin) + ")" : ""}</div>` +
-          (mate.sosBundle && mate.sosBundle.qth ? `<div style="color:#F5F5F5;margin-top:2px;">QTH: ${escapeHtmlTac(mate.sosBundle.qth)}</div>` : "") +
-          `<button type="button" id="azMateSosRouteBtn" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">ROTA ATE INTEGRANTE</button>` +
-        `</div>`
-      : "";
+    const bioHtml = window.AzMateInspectorUi ? window.AzMateInspectorUi.buildBioHtml(mate, escapeHtmlTac) : "";
+    const dualLayerHtml = window.AzMateInspectorUi ? window.AzMateInspectorUi.buildDualLayerHtml(mate, escapeHtmlTac) : "";
+    const sosDetailHtml = window.AzMateInspectorUi ? window.AzMateInspectorUi.buildSosDetailHtml(mate, escapeHtmlTac) : "";
     const reqCheckBtnHtml = `<div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">` +
       `<button type="button" id="azMateReqIntegrityBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #C5A869;background:#141414;color:#F5F5F5;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Solicitar Checagem</button>` +
       `<button type="button" id="azMateAttendAphBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font:900 10.5px system-ui,sans-serif;cursor:pointer;">APH • ATENDER</button>` +
@@ -8434,33 +8297,21 @@
   function getTopicPrefix() {
     return window.AzTransport.getTopicPrefix();
   }
-  const ROOM_META_KEY = "az_tac_room_meta_v1";
   const ROOM_META_TTL_MS = 12 * 3600 * 1000;
   function computeRoomPassHashSync(room, pass) {
-    if (window.AzCrypto && typeof window.AzCrypto.hashPassSync === "function") {
-      return window.AzCrypto.hashPassSync(room, pass);
-    }
-    return String(room || "").trim().toUpperCase() + "::" + String(pass || "");
+    return window.AzRoomTransport ? window.AzRoomTransport.computeRoomPassHashSync(room, pass) : (String(room || "").trim().toUpperCase() + "::" + String(pass || ""));
   }
   function getRoomSecretKey() {
     return tac.roomPassHash ? (tac.roomCode + "::" + tac.roomPassHash) : tac.roomCode;
   }
   function readRoomMetaRegistry() {
-    try { return JSON.parse(localStorage.getItem(ROOM_META_KEY) || "{}") || {}; } catch (_) { return {}; }
+    return window.AzRoomTransport ? window.AzRoomTransport.readRoomMetaRegistry() : {};
   }
   function writeRoomMetaEntry(room, entry) {
-    try {
-      const reg = readRoomMetaRegistry();
-      reg[String(room || "").trim().toUpperCase()] = entry;
-      localStorage.setItem(ROOM_META_KEY, JSON.stringify(reg));
-    } catch (_) {}
+    if (window.AzRoomTransport) window.AzRoomTransport.writeRoomMetaEntry(room, entry);
   }
   function clearRoomMetaEntry(room) {
-    try {
-      const reg = readRoomMetaRegistry();
-      delete reg[String(room || "").trim().toUpperCase()];
-      localStorage.setItem(ROOM_META_KEY, JSON.stringify(reg));
-    } catch (_) {}
+    if (window.AzRoomTransport) window.AzRoomTransport.clearRoomMetaEntry(room);
   }
   function verifyAndJoinRoom(opts) {
     const cfg = opts || {};
@@ -8529,10 +8380,7 @@
   }
   function roomTopicHash(room) {
     const ns = getTopicPrefix();
-    if (window.AzCrypto && typeof window.AzCrypto.roomTopicHashSync === "function") {
-      return window.AzCrypto.roomTopicHashSync(room, ns);
-    }
-    return String(room || "").trim().toUpperCase();
+    return window.AzRoomTransport ? window.AzRoomTransport.roomTopicHash(room, ns) : String(room || "").trim().toUpperCase();
   }
 
   function formatMateProximity(mate) {
@@ -9083,6 +8931,10 @@
   function broadcastPacket(pkt, opts) {
     if (!pkt || typeof pkt !== "object") return false;
     pkt.uid = tac.myId; pkt.qra = tac.myQra || "OPERADOR"; pkt.ts = pkt.ts || Date.now();
+    if (window.AzCrypto && typeof window.AzCrypto.getCachedDeviceId === "function") {
+      const devId = window.AzCrypto.getCachedDeviceId();
+      if (devId && !pkt._devId) pkt._devId = devId;
+    }
     if (pkt.kind === "pos" && !pkt._viaRadioAprsK1 && pkt.headingSrc !== "compass" && !Number.isFinite(pkt.heading)) {
       if (typeof window !== "undefined" && typeof window.AzimuteHasCompassFix === "function" && window.AzimuteHasCompassFix() && typeof window.AzimuteGetFinalHeading === "function") {
         const hCal = Number(window.AzimuteGetFinalHeading());
@@ -9175,6 +9027,9 @@
 
   async function handleIncomingPacket(pkt) {
     if (!pkt || pkt.uid === tac.myId) return;
+    if (pkt._devId && window.AzCrypto && typeof window.AzCrypto.isDeviceRevoked === "function" && window.AzCrypto.isDeviceRevoked(tac.roomCode, pkt._devId)) {
+      return;
+    }
     if (typeof pkt.kind === "string" && (pkt.kind.startsWith("drone_live_") || pkt.kind.startsWith("drone_rtc_"))) {
       if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.handlePacket === "function") {
         await window.AzDroneLiveRx.handlePacket(pkt);

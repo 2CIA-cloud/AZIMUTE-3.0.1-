@@ -5,8 +5,9 @@
   "use strict";
 
   const DB_NAME = "azimute_nexo_v1";
-  const DB_VERSION = 1;
-  const STORES = ["shards", "packages", "sim_logs", "telemetry"];
+  const DB_VERSION = 2;
+  const SCHEMA_VERSION = 5;
+  const STORES = ["shards", "packages", "sim_logs", "telemetry", "app_state"];
   const FALLBACK_PREFIX = "az_idb_fb_";
 
   let dbPromise = null;
@@ -466,8 +467,58 @@
     return rec && Array.isArray(rec.items) ? rec.items : [];
   }
 
+  async function saveState(key, data, mirrorLegacyLs) {
+    if (!key) return false;
+    var ok = await put("app_state", {
+      id: String(key),
+      schemaVersion: SCHEMA_VERSION,
+      data: data
+    });
+    if (mirrorLegacyLs && global.localStorage) {
+      try {
+        global.localStorage.setItem(String(key), JSON.stringify(data));
+      } catch (_) {}
+    }
+    return ok;
+  }
+
+  async function loadState(key, legacyLsKey) {
+    if (!key) return null;
+    var rec = await get("app_state", String(key));
+    if (rec && rec.data !== undefined) {
+      return rec.data;
+    }
+    var lsKey = String(legacyLsKey || key);
+    try {
+      if (global.localStorage) {
+        var raw = global.localStorage.getItem(lsKey);
+        if (raw !== null && raw !== "") {
+          var parsed = JSON.parse(raw);
+          await saveState(key, parsed, false);
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function migrateLegacyKeys(keys) {
+    var list = Array.isArray(keys) ? keys : [];
+    var migrated = 0;
+    for (var i = 0; i < list.length; i++) {
+      var k = String(list[i] || "");
+      if (!k) continue;
+      var existing = await get("app_state", k);
+      if (existing && existing.data !== undefined) continue;
+      var val = await loadState(k, k);
+      if (val !== null) migrated += 1;
+    }
+    return { ok: true, migrated: migrated, schemaVersion: SCHEMA_VERSION };
+  }
+
   global.AzIdb = {
     DB_NAME: DB_NAME,
+    SCHEMA_VERSION: SCHEMA_VERSION,
     STORES: STORES.slice(),
     put: put,
     get: get,
@@ -475,6 +526,9 @@
     clearStore: clearStore,
     clearAll: clearAll,
     getStats: getStats,
+    saveState: saveState,
+    loadState: loadState,
+    migrateLegacyKeys: migrateLegacyKeys,
     hydrateCoreShards: hydrateCoreShards,
     saveFloorplans: saveFloorplans,
     loadFloorplans: loadFloorplans,
@@ -482,4 +536,14 @@
     recordOverpassAddressElements: recordOverpassAddressElements,
     lookupOfflineQth: lookupOfflineQth
   };
+
+  if (typeof global.setTimeout === "function") {
+    global.setTimeout(function () {
+      migrateLegacyKeys([
+        "az_aph_tourniquets_v2", "az_aph_victims_v1", "az_aph_ifak_v1", "az_aph_pharmacy_v1",
+        "az_operator_account_v1", "az_biometric_cfg_v1", "az_biometric_last_v1",
+        "az_integrity_cfg_v1", "az_tac_saved_pins_v1", "az_tac_geoms_v1"
+      ]).catch(function () {});
+    }, 1500);
+  }
 })(window);

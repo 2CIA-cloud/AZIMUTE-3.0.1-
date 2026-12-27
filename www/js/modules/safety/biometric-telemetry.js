@@ -52,6 +52,9 @@
     try {
       localStorage.setItem(CFG_KEY, JSON.stringify(next));
     } catch (_) {}
+    if (window.AzIdb && typeof window.AzIdb.saveState === "function") {
+      window.AzIdb.saveState(CFG_KEY, next, false);
+    }
     evaluateBiometrics(false);
     notifyListeners();
     return next;
@@ -94,10 +97,15 @@
     }
   }
 
+  function getTacState() {
+    return (window.AzTactical && (window.AzTactical.tac || window.AzTactical.state)) || {};
+  }
+
   function getCurrentSpeedMs() {
     try {
-      if (window.AzTactical && window.AzTactical.state && window.AzTactical.state.myPos) {
-        var sp = Number(window.AzTactical.state.myPos.speed);
+      var ts = getTacState();
+      if (ts && ts.myPos) {
+        var sp = Number(ts.myPos.speed);
         if (Number.isFinite(sp) && sp >= 0) return sp;
       }
     } catch (_) {}
@@ -119,8 +127,9 @@
       var locEl = document.getElementById("hudLocationRoad") || document.getElementById("hudUnitArea");
       var txt = locEl ? String(locEl.textContent || "").trim() : "";
       if (txt && txt !== "--") return txt.slice(0, 42);
-      if (window.AzTactical && window.AzTactical.state && window.AzTactical.state.myPos) {
-        var p = window.AzTactical.state.myPos;
+      var ts = getTacState();
+      if (ts && ts.myPos) {
+        var p = ts.myPos;
         if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
           return p.lat.toFixed(4) + "," + p.lng.toFixed(4);
         }
@@ -217,15 +226,16 @@
 
   function sendViaAprsFallback(reasonLabel) {
     var aprsComment = buildAprsAlertString();
-    var pos = (window.AzTactical && window.AzTactical.state && window.AzTactical.state.myPos) || {};
+    var ts = getTacState();
+    var pos = (ts && ts.myPos) || {};
     var lat = Number(pos.lat);
     var lng = Number(pos.lng);
     try {
       if (window.AzMeshCodec && typeof window.AzMeshCodec.transmitPacket === "function" && Number.isFinite(lat) && Number.isFinite(lng)) {
         window.AzMeshCodec.transmitPacket({
           eventType: "SOS",
-          senderId: (window.AzTactical && window.AzTactical.state && window.AzTactical.state.myId) || "OPR",
-          qra: (window.AzTactical && window.AzTactical.state && window.AzTactical.state.myQra) || "OPR",
+          senderId: (ts && ts.myId) || "OPR",
+          qra: (ts && ts.myQra) || "OPR",
           lat: lat,
           lng: lng,
           aprsComment: aprsComment,
@@ -247,7 +257,7 @@
     var now = Date.now();
     if (!forceNow && now - state.lastBroadcastTs < 18000) return false;
 
-    var tacState = (window.AzTactical && window.AzTactical.state) || {};
+    var tacState = getTacState();
     var hasInternet = navigator.onLine !== false;
     var hasRoom = Boolean(tacState.roomCode) && window.AzTactical && typeof window.AzTactical.broadcastPacket === "function";
     var isCriticalOrAlert = state.severity === "critico" || state.severity === "atencao" || Boolean(isFallAlert);
@@ -407,6 +417,16 @@
   }
 
   async function connectBle() {
+    var nativePlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    if (nativePlug && typeof nativePlug.connectBiometricBle === "function") {
+      state.source = "native_ble";
+      state.status = "Reconectando";
+      notifyListeners();
+      var res = await nativePlug.connectBiometricBle();
+      if (res && res.status) state.status = res.status;
+      notifyListeners();
+      return getSnapshot();
+    }
     if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== "function") {
       throw new Error("Bluetooth Web indisponivel neste navegador");
     }
@@ -496,6 +516,10 @@
 
   function disconnectDevice() {
     clearTimeout(state.reconnectTimer);
+    var nativePlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    if (state.source === "native_ble" && nativePlug && typeof nativePlug.disconnectBiometricBle === "function") {
+      try { nativePlug.disconnectBiometricBle(); } catch (_) {}
+    }
     try {
       if (state.bleDevice && state.bleDevice.gatt && state.bleDevice.gatt.connected) {
         state.bleDevice.gatt.disconnect();
@@ -570,6 +594,21 @@
           pollHealthConnectBridge();
         }
       }, 15000);
+    }
+    var nativePlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+    if (nativePlug && typeof nativePlug.addListener === "function" && !window._azNativeBioListenerBound) {
+      window._azNativeBioListenerBound = true;
+      nativePlug.addListener("azBiometricReading", function (data) {
+        if (!data) return;
+        state.source = "native_ble";
+        if (data.status) state.status = data.status;
+        if (data.deviceName) state.deviceName = data.deviceName;
+        if (Number.isFinite(Number(data.fc)) || Number.isFinite(Number(data.batteryPct))) {
+          updateReadings({ fc: data.fc, batteryPct: data.batteryPct });
+        } else {
+          notifyListeners();
+        }
+      });
     }
     if (window.DeviceMotionEvent && !window._azBioMotionAttached) {
       window._azBioMotionAttached = true;

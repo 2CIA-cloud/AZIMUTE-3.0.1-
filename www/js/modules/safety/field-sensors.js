@@ -201,12 +201,13 @@
           .replace(/[\u0300-\u036f]/g, "");
         const hit = kws.find((k) => transcript.includes(k));
         if (hit) {
+          const isFinalRes = Boolean(ev.results[i] && ev.results[i].isFinal);
           const msg = `${getOperatorLabel()} acionou palavra-chave "${hit}" em ${getCurrentQthText()}.`;
           showPendingAlertBox("voice_keyword", msg);
           broadcastFieldAlert("voice_keyword", msg);
           sendLockscreenAlert("Alerta por Voz", msg, "az-voice-alert");
-          if (hit === "socorro" && global.AzSosPriority && typeof global.AzSosPriority.activate === "function") {
-            global.AzSosPriority.activate("VOZ_SOCORRO");
+          if (hit === "socorro" && isFinalRes && global.AzSosPriority && typeof global.AzSosPriority.schedulePreSos === "function") {
+            global.AzSosPriority.schedulePreSos("VOZ_SOCORRO", 5);
           }
           break;
         }
@@ -276,14 +277,19 @@
         const rms = Math.sqrt(sumSq / buf.length) || 0.0001;
         const crest = peak / rms;
         const now = Date.now();
-        // Assinatura de impulso abrupto de alta energia (pico >= 0.85 e fator de crista >= 5.5)
-        if (peak >= 0.85 && crest >= 5.5 && now - state.lastGunshotAt > GUNSHOT_COOLDOWN_MS) {
-          state.lastGunshotAt = now;
-          const msg = `Possível disparo detectado próximo a ${getOperatorLabel()} em ${getCurrentQthText()}.`;
-          showPendingAlertBox("gunshot", msg);
-          sendLockscreenAlert("Alerta Acústico", msg, "az-gunshot-alert");
-          if (global.AzSosPriority && typeof global.AzSosPriority.activate === "function") {
-            global.AzSosPriority.activate("DISPARO");
+        // Assinatura de impulso abrupto de alta energia (pico >= 0.88 e fator de crista >= 6.2)
+        if (peak >= 0.88 && crest >= 6.2 && now - state.lastGunshotAt > GUNSHOT_COOLDOWN_MS) {
+          const prevSpikeAt = state.lastMotionSpikeAt || 0;
+          state.lastMotionSpikeAt = now;
+          // Exige confirmacao dupla (2 impulsos em <= 2.5s) para reduzir falso positivo de porta/palma
+          if (now - prevSpikeAt <= 2500) {
+            state.lastGunshotAt = now;
+            const msg = `Possível disparo detectado próximo a ${getOperatorLabel()} em ${getCurrentQthText()}.`;
+            showPendingAlertBox("gunshot", msg);
+            sendLockscreenAlert("Alerta Acústico", msg, "az-gunshot-alert");
+            if (global.AzSosPriority && typeof global.AzSosPriority.schedulePreSos === "function") {
+              global.AzSosPriority.schedulePreSos("DISPARO", 5);
+            }
           }
         }
         state.audioRaf = requestAnimationFrame(tick);
