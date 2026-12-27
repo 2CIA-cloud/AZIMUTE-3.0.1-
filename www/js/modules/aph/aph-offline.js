@@ -2807,37 +2807,6 @@ window.azStopAllAphMetronomes = function() {
         updateAphNavBadge();
     }
 
-    function renderLeftIfakSummary() {
-        const chipsEl = document.getElementById('aphLeftIfakChips');
-        const netEl = document.getElementById('aphLeftIfakNetworkNotice');
-        const cat = getAllIfakCatalog();
-        if (chipsEl) {
-            chipsEl.innerHTML = cat.map(it => {
-                const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
-                const cls = qty > 0
-                    ? 'bg-[#0D0D0D] border-[#262629] text-[#F5F5F5]'
-                    : 'bg-[#1A0B0B] border-[#B71C1C]/70 text-red-300';
-                return `<span class="px-2 py-1 rounded-lg border ${cls} font-semibold">${escHtml(it.label)} (${qty})</span>`;
-            }).join('');
-        }
-        if (netEl) {
-            const missing = cat.filter(it => Number(ifakInventory[it.id] || 0) <= 0);
-            if (!missing.length) {
-                netEl.textContent = 'IFAK completo. Todos os itens essenciais disponíveis.';
-                netEl.className = 'text-[10.5px] text-[#4ADE80] font-semibold';
-            } else {
-                const allies = missing.map(it => {
-                    const ally = findTeamMemberWithIfakItem(it.id);
-                    return ally ? `${it.label}: ${ally}` : null;
-                }).filter(Boolean);
-                netEl.textContent = allies.length
-                    ? (`REDE DE APOIO: ${allies.join(' • ')}`)
-                    : (`Em falta no seu IFAK: ${missing.map(m => m.label).join(', ')}`);
-                netEl.className = 'text-[10.5px] text-[#C5A869] font-semibold';
-            }
-        }
-    }
-
     function renderIfakGrid() {
         const grid = document.getElementById('aphIfakItemsGrid');
         const revEl = document.getElementById('aphIfakReviewStatus');
