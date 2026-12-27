@@ -1216,6 +1216,7 @@
                 '<div style="font-size:9.5px;font-weight:900;color:#C5A869;">IDENTIDADE DO APARELHO (ECDSA P-256)</div>',
                 '<div id="azSecDeviceIdTxt" style="font-size:10px;color:#D6D3C9;font-family:monospace;">ID: carregando...</div>',
                 '<div id="azSecRevokedListTxt" style="font-size:10px;color:#9CA3AF;">Nenhum aparelho revogado na sala.</div>',
+                '<button type="button" id="azSecStrictSigToggleBtn" style="margin-top:4px;min-height:34px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#D6D3C9;font-size:10px;font-weight:800;cursor:pointer;text-align:left;">Exigir assinatura obrigatória (az_room_strict_sig_v1): OFF</button>',
               '</div>',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
@@ -1232,6 +1233,16 @@
       doc.body.appendChild(modal);
 
       doc.getElementById("azAcctCloseBtn").addEventListener("click", closeAccountModal);
+      const strictSigBtn = doc.getElementById("azSecStrictSigToggleBtn");
+      if (strictSigBtn) {
+        strictSigBtn.addEventListener("click", function () {
+          const next = !isStrictSignatureEnabled();
+          setStrictSignatureEnabled(next);
+          if (typeof global.showToast === "function") {
+            global.showToast(next ? "Assinatura obrigatória (az_room_strict_sig_v1) ativada na sala." : "Modo compatível de assinatura ativado.");
+          }
+        });
+      }
       doc.getElementById("azAcctRoleSelect").addEventListener("change", function () {
         setDeviceRole(this.value);
       });
@@ -1345,6 +1356,14 @@
       const room = (global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) || "DEFAULT";
       const revs = global.AzCrypto.listRevokedDevices(room);
       revListEl.textContent = revs.length ? ("Revogados (" + room + "): " + revs.join(", ")) : "Nenhum aparelho revogado na sala.";
+    }
+    const strictBtnEl = doc.getElementById("azSecStrictSigToggleBtn");
+    if (strictBtnEl) {
+      const strictOn = isStrictSignatureEnabled();
+      strictBtnEl.textContent = "Exigir assinatura obrigatória (az_room_strict_sig_v1): " + (strictOn ? "ON" : "OFF");
+      strictBtnEl.style.background = strictOn ? "#C5A869" : "#161616";
+      strictBtnEl.style.borderColor = strictOn ? "#C5A869" : "#3A362C";
+      strictBtnEl.style.color = strictOn ? "#0D0D0D" : "#D6D3C9";
     }
   }
 
@@ -2083,7 +2102,20 @@
     else bootInit();
   }
 
+  function isStrictSignatureEnabled() {
+    try { return Boolean(global.localStorage && global.localStorage.getItem("az_room_strict_sig_v1") === "1"); } catch (_) { return false; }
+  }
+  function setStrictSignatureEnabled(enabled) {
+    try {
+      if (global.localStorage) global.localStorage.setItem("az_room_strict_sig_v1", enabled ? "1" : "0");
+    } catch (_) {}
+    syncAccountUiAll();
+    return isStrictSignatureEnabled();
+  }
+
   global.AzOperatorAccount = {
+    isStrictSignatureEnabled: isStrictSignatureEnabled,
+    setStrictSignatureEnabled: setStrictSignatureEnabled,
     ROLE_META: ROLE_META,
     getAccount: getAccount,
     getProfile: getProfile,

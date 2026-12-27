@@ -173,6 +173,7 @@ function createSandbox() {
     'www/js/modules/safety/biometric-telemetry.js',
     'www/js/modules/safety/integrity-check.js',
     'www/js/modules/safety/sos-priority.js',
+    'www/js/modules/safety/operator-account.js',
     'www/js/modules/aph/aph-offline.js'
   ]) {
     const code = fs.readFileSync(path.join(root, rel), 'utf8');
@@ -289,7 +290,7 @@ function createSandbox() {
 
 // 6) Identidade criptografica ECDSA por aparelho + revogacao sem trocar senha da sala
 {
-  const { sandbox } = createSandbox();
+  const { sandbox, localStorage } = createSandbox();
   const id = await sandbox.AzCrypto.ensureDeviceIdentity();
   assert(id && id.deviceKeyId && id.deviceKeyId.startsWith('dev_'), 'Deve gerar deviceKeyId ECDSA');
   const pkt = await sandbox.AzCrypto.signEnvelope({ kind: 'sos_priority', uid: 'uid_self', ts: Date.now() });
@@ -305,6 +306,16 @@ function createSandbox() {
   assert.equal(sandbox.AzCrypto.isDeviceRevoked('SALA01', id.deviceKeyId), true, 'Dispositivo revogado deve constar na lista da sala');
   sandbox.AzCrypto.unrevokeDevice('SALA01', id.deviceKeyId);
   assert.equal(sandbox.AzCrypto.isDeviceRevoked('SALA01', id.deviceKeyId), false, 'unrevokeDevice deve remover revogacao');
+
+  // Toggle administrativo az_room_strict_sig_v1 e validacao de modo compativel vs estrito
+  assert.equal(sandbox.AzOperatorAccount.isStrictSignatureEnabled(), false, 'Modo estrito inicia desativado por padrao');
+  sandbox.AzOperatorAccount.setStrictSignatureEnabled(true);
+  assert.equal(localStorage.getItem('az_room_strict_sig_v1'), '1', 'Toggle deve persistir az_room_strict_sig_v1 = 1');
+  assert.equal(sandbox.AzOperatorAccount.isStrictSignatureEnabled(), true, 'isStrictSignatureEnabled deve refletir modo estrito');
+  sandbox.AzOperatorAccount.setStrictSignatureEnabled(false);
+  assert.equal(localStorage.getItem('az_room_strict_sig_v1'), '0', 'Toggle deve retornar para modo compativel');
+  const mlSrcStrict = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8');
+  assert(mlSrcStrict.includes('localStorage.getItem("az_room_strict_sig_v1") === "1"') && mlSrcStrict.includes('if (strictSig && isCriticalKind) return;'), 'map-layers.js deve descartar pacotes criticos sem _sig quando az_room_strict_sig_v1=1');
 }
 
 // 7) Repositorio versionado AzIdb (schema v5 + migracao automatica)
