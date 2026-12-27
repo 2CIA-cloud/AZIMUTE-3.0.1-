@@ -280,12 +280,13 @@ function createSandbox() {
   assert(els.get('aphAnatomyImg').getAttribute('src').includes('anatomy-body-front.png'), 'Alternar para FRENTE deve atualizar src da imagem');
 }
 
-// 5) Auditoria estatica de contratos de reconciliacao em map-layers.js
+// 5) Auditoria estatica de contratos de reconciliacao em map-layers.js / room-transport.js
 {
-  const mapLayersSrc = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8');
-  assert(mapLayersSrc.includes('pkt.kind === "sos_priority"'), 'map-layers.js deve rotear sos_priority');
-  assert(mapLayersSrc.includes('pkt.kind === "integrity_ping"'), 'map-layers.js deve rotear integrity_ping');
-  assert(mapLayersSrc.includes('pkt.kind === "biometrics"'), 'map-layers.js deve rotear biometrics');
+  const mapLayersSrc = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8') + '\n' +
+    fs.readFileSync(path.join(root, 'www/js/modules/comms/room-transport.js'), 'utf8');
+  assert(mapLayersSrc.includes('pkt.kind === "sos_priority"'), 'map-layers.js/room-transport.js deve rotear sos_priority');
+  assert(mapLayersSrc.includes('pkt.kind === "integrity_ping"'), 'map-layers.js/room-transport.js deve rotear integrity_ping');
+  assert(mapLayersSrc.includes('pkt.kind === "biometrics"'), 'map-layers.js/room-transport.js deve rotear biometrics');
   assert(mapLayersSrc.includes('azMateAttendAphBtn'), 'map-layers.js deve expor botao APH • ATENDER no inspetor');
 }
 
@@ -315,7 +316,8 @@ function createSandbox() {
   assert.equal(sandbox.AzOperatorAccount.isStrictSignatureEnabled(), true, 'isStrictSignatureEnabled deve refletir modo estrito');
   sandbox.AzOperatorAccount.setStrictSignatureEnabled(false);
   assert.equal(localStorage.getItem('az_room_strict_sig_v1'), '0', 'Toggle deve retornar para modo compativel');
-  const mlSrcStrict = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8');
+  const mlSrcStrict = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8') + '\n' +
+    fs.readFileSync(path.join(root, 'www/js/modules/comms/room-transport.js'), 'utf8');
   assert(mlSrcStrict.includes('localStorage.getItem("az_room_strict_sig_v1") === "1"') && mlSrcStrict.includes('if (strictSig && isCriticalKind) return;'), 'map-layers.js deve descartar pacotes criticos sem _sig quando az_room_strict_sig_v1=1');
 
   // Botao visual Revogar Aparelho no inspetor (apenas administrador) + atualizacao da lista de revogados

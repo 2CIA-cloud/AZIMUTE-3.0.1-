@@ -2989,7 +2989,8 @@ const mapLayersSrcAudit = fs.readFileSync(path.join(root, 'www/js/modules/map-la
   fs.readFileSync(path.join(root, 'www/js/modules/map/map-pins-editor.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(root, 'www/js/modules/map/map-telemetry-ui.js'), 'utf8') + '\n' +
   fs.readFileSync(path.join(root, 'www/js/modules/map/convergence-alerts.js'), 'utf8') + '\n' +
-  fs.readFileSync(path.join(root, 'www/js/modules/comms/webrtc-ptt.js'), 'utf8');
+  fs.readFileSync(path.join(root, 'www/js/modules/comms/webrtc-ptt.js'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(root, 'www/js/modules/comms/room-transport.js'), 'utf8');
 assert(
   mapLayersSrcAudit.includes('buildMqttPublishFrame') &&
   !mapLayersSrcAudit.includes('[...mqttEncodeStr(topic)') &&
