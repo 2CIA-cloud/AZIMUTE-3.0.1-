@@ -127,6 +127,13 @@
         medicalConditions: "",
         emergencyContacts: [],
         ifakSummary: [],
+        medicalVisibility: {
+          bloodType: "guarnicao",
+          allergies: "guarnicao",
+          medicalConditions: "guarnicao",
+          emergencyContacts: "guarnicao",
+          ifak: "guarnicao"
+        },
         shareMedicalMode: "guarnicao",
         stealthKeyword: "PEDRÃO"
       },
@@ -155,6 +162,13 @@
         medicalConditions: String(p.medicalConditions || "").trim().slice(0, 180),
         emergencyContacts: normalizeContactsList(p.emergencyContacts),
         ifakSummary: Array.isArray(p.ifakSummary) ? p.ifakSummary.slice(0, 12) : [],
+        medicalVisibility: Object.assign({
+          bloodType: "guarnicao",
+          allergies: "guarnicao",
+          medicalConditions: "guarnicao",
+          emergencyContacts: "guarnicao",
+          ifak: "guarnicao"
+        }, p.medicalVisibility && typeof p.medicalVisibility === "object" ? p.medicalVisibility : {}),
         shareMedicalMode: p.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
         stealthKeyword: kw.length >= 3 ? kw : "PEDRÃO"
       },
@@ -662,8 +676,24 @@
     return { allowed: false, reason: "requires_guarnicao_auth" };
   }
 
+  function canViewField(rec, fieldKey, ctx) {
+    const c = ctx || {};
+    if (c.isSelf || Boolean(c.isEmergency || (rec && rec.emergency))) return true;
+    const visMap = (rec && rec.medicalVisibility && typeof rec.medicalVisibility === "object") ? rec.medicalVisibility : {};
+    const rule = visMap[fieldKey] || ((rec && rec.shareMedicalMode === "emergencia_only") ? "privado" : "guarnicao");
+    if (rule === "publico") return true;
+    if (rule === "privado") return false;
+    return Boolean(c.inAuthorizedRoom || (rec && rec.authorizedGuarnicao === true));
+  }
+
   function buildMedicalCardHtml(opRecord, ctx) {
     const rec = normalizeRosterEntry(opRecord);
+    if (opRecord && opRecord.medicalVisibility && !rec.medicalVisibility) {
+      rec.medicalVisibility = opRecord.medicalVisibility;
+    }
+    if (opRecord && Array.isArray(opRecord.ifakSummary)) {
+      rec.ifakSummary = opRecord.ifakSummary;
+    }
     const liveMate = (global.AzTac && global.AzTac.tac && global.AzTac.tac.teammates)
       ? (global.AzTac.tac.teammates[rec.uid] || Object.values(global.AzTac.tac.teammates).find(function (m) {
           return m && normFold(m.qra) === normFold(rec.indicativo);
@@ -682,12 +712,22 @@
           : '<span style="background:#161616;color:#F59E0B;border:1px solid #C5A869;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:900;">PRIVADO • LIBERA NO SOS</span>');
 
     let medRows = "";
-    if (access.allowed) {
+    const evalCtx = Object.assign({}, ctx || {}, {
+      isEmergency: Boolean(rec.emergency || (ctx && ctx.isEmergency))
+    });
+    const showBlood = canViewField(rec, "bloodType", evalCtx);
+    const showAllergies = canViewField(rec, "allergies", evalCtx);
+    const showCond = canViewField(rec, "medicalConditions", evalCtx);
+    const showContacts = canViewField(rec, "emergencyContacts", evalCtx);
+    const showIfak = canViewField(rec, "ifak", evalCtx);
+    const anyVisible = access.allowed || showBlood || showAllergies || showCond || showContacts || showIfak;
+
+    if (anyVisible) {
       const phoneHref = formatTelHref(rec.phone);
       const phoneHtml = phoneHref
         ? '<a href="' + escapeHtml(phoneHref) + '" style="color:#C5A869;font-weight:900;text-decoration:underline;">' + escapeHtml(rec.phone) + '</a>'
         : '<span style="color:#9CA3AF;">Nao informado (Ajustes)</span>';
-      const contactsHtml = (rec.emergencyContacts && rec.emergencyContacts.length > 0)
+      const contactsHtml = (showContacts && rec.emergencyContacts && rec.emergencyContacts.length > 0)
         ? rec.emergencyContacts.map(function (c) {
             const href = formatTelHref(c);
             return href
@@ -695,11 +735,14 @@
               : escapeHtml(c);
           }).join('<span style="color:#78746A;"> • </span>')
         : '';
+      const ifakAvail = (showIfak && Array.isArray(rec.ifakSummary))
+        ? rec.ifakSummary.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) { return x.label + " (" + x.qty + ")"; })
+        : [];
       medRows = [
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">',
           '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
             '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">TIPO SANGUINEO</div>',
-            '<div style="font-size:14px;color:#FFFFFF;font-weight:900;">' + escapeHtml(rec.bloodType || "NI") + '</div>',
+            '<div style="font-size:14px;color:#FFFFFF;font-weight:900;">' + (showBlood ? escapeHtml(rec.bloodType || "NI") : '<span style="font-size:11px;color:#9CA3AF;">Privado</span>') + '</div>',
           '</div>',
           '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
             '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">UNIDADE</div>',
@@ -707,17 +750,20 @@
           '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
-          '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">TELEFONE DO OPERADOR</div>',
-          '<div style="font-size:11px;color:#FFFFFF;font-weight:800;">' + phoneHtml + '</div>',
+          '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">TELEFONE DO INTEGRANTE</div>',
+          '<div style="font-size:11px;color:#FFFFFF;font-weight:800;">' + (access.allowed ? phoneHtml : '<span style="color:#9CA3AF;">Privado</span>') + '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
           '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">ALERGIAS</div>',
-          '<div style="font-size:11px;color:' + (rec.allergies ? "#FCA5A5" : "#D1D5DB") + ';font-weight:800;">' + escapeHtml(rec.allergies || "Nenhuma conhecida informada") + '</div>',
+          '<div style="font-size:11px;color:' + (showAllergies && rec.allergies ? "#FCA5A5" : "#D1D5DB") + ';font-weight:800;">' + (showAllergies ? escapeHtml(rec.allergies || "Nenhuma conhecida informada") : "Privado") + '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
           '<div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONDICOES / USO CONTINUO</div>',
-          '<div style="font-size:11px;color:#F2F0EA;">' + escapeHtml(rec.medicalConditions || "Sem restricoes cadastradas") + '</div>',
+          '<div style="font-size:11px;color:#F2F0EA;">' + (showCond ? escapeHtml(rec.medicalConditions || "Sem restricoes cadastradas") : "Privado") + '</div>',
         '</div>',
+        (showIfak && ifakAvail.length
+          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:8.5px;color:#C5A869;font-weight:800;">IFAK DISPONIVEL</div><div style="font-size:10.5px;color:#D6D3C9;">' + escapeHtml(ifakAvail.join(", ")) + '</div></div>'
+          : ''),
         (contactsHtml
           ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:8.5px;color:#C5A869;font-weight:800;">CONTATOS DE EMERGENCIA</div><div style="font-size:10.5px;color:#FFFFFF;">' + contactsHtml + '</div></div>'
           : '')
@@ -1131,6 +1177,16 @@
               '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Integrante (ex: +55 31 99999-0000)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '<input id="azMedContactsInput" type="text" placeholder="Contato de emergencia (ex: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '<div id="azMedIfakSummaryBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;font-size:10.5px;color:#D6D3C9;">IFAK: Aguardando inventario...</div>',
+              '<div style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
+                '<div style="font-size:9.5px;font-weight:900;color:#C5A869;">VISIBILIDADE POR DADO (REDE / GUARNICAO)</div>',
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:10.5px;color:#D6D3C9;">',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">Tipo Sanguineo<select id="azVisBloodSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">Alergias<select id="azVisAllergiesSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">Condicoes / Med.<select id="azVisCondSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;">IFAK<select id="azVisIfakSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;grid-column:span 2;">Contatos de Emergencia<select id="azVisContactsSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                '</div>',
+              '</div>',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
                 '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
@@ -1186,6 +1242,13 @@
       allergies: doc.getElementById("azMedAllergiesInput") ? doc.getElementById("azMedAllergiesInput").value : "",
       medicalConditions: doc.getElementById("azMedCondInput") ? doc.getElementById("azMedCondInput").value : "",
       emergencyContacts: normalizeContactsList(doc.getElementById("azMedContactsInput") ? doc.getElementById("azMedContactsInput").value : ""),
+      medicalVisibility: {
+        bloodType: doc.getElementById("azVisBloodSelect") ? doc.getElementById("azVisBloodSelect").value : "guarnicao",
+        allergies: doc.getElementById("azVisAllergiesSelect") ? doc.getElementById("azVisAllergiesSelect").value : "guarnicao",
+        medicalConditions: doc.getElementById("azVisCondSelect") ? doc.getElementById("azVisCondSelect").value : "guarnicao",
+        ifak: doc.getElementById("azVisIfakSelect") ? doc.getElementById("azVisIfakSelect").value : "guarnicao",
+        emergencyContacts: doc.getElementById("azVisContactsSelect") ? doc.getElementById("azVisContactsSelect").value : "guarnicao"
+      },
       shareMedicalMode: doc.getElementById("azMedPrivacySelect") ? doc.getElementById("azMedPrivacySelect").value : "guarnicao"
     };
   }
@@ -1216,7 +1279,12 @@
       ["azCfgMedAllergiesInput", p.allergies],
       ["azCfgMedCondInput", p.medicalConditions],
       ["azCfgMedContactsInput", p.emergencyContacts.join(", ")],
-      ["azCfgMedPrivacySelect", p.shareMedicalMode]
+      ["azCfgMedPrivacySelect", p.shareMedicalMode],
+      ["azVisBloodSelect", (p.medicalVisibility && p.medicalVisibility.bloodType) || "guarnicao"],
+      ["azVisAllergiesSelect", (p.medicalVisibility && p.medicalVisibility.allergies) || "guarnicao"],
+      ["azVisCondSelect", (p.medicalVisibility && p.medicalVisibility.medicalConditions) || "guarnicao"],
+      ["azVisIfakSelect", (p.medicalVisibility && p.medicalVisibility.ifak) || "guarnicao"],
+      ["azVisContactsSelect", (p.medicalVisibility && p.medicalVisibility.emergencyContacts) || "guarnicao"]
     ];
     pairs.forEach(function (kv) {
       const el = doc.getElementById(kv[0]);
@@ -1251,14 +1319,18 @@
       cfgSub.textContent = "Indicativo • " + roleInfo.shortLabel;
     }
     const cfgRing = doc.getElementById("azCfgProfileRing");
-    if (cfgRing) {
-      const avUrl = getAvatarDataUrl();
-      if (avUrl && /^data:image\/|^https?:\/\//i.test(avUrl)) {
-        cfgRing.innerHTML = '<img src="' + avUrl.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;pointer-events:none;" />';
-      } else {
-        cfgRing.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
-      }
-    }
+    const aphRing = doc.getElementById("azAphProfileRing");
+    const aphName = doc.getElementById("azAphProfileName");
+    const aphSub = doc.getElementById("azAphProfileSub");
+    const avUrl = getAvatarDataUrl();
+    const hasValidAv = avUrl && /^data:image\/|^https?:\/\//i.test(avUrl);
+    const ringHtml = hasValidAv
+      ? '<img src="' + avUrl.replace(/"/g, "&quot;") + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;pointer-events:none;" />'
+      : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3"/><path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/></svg>';
+    if (cfgRing) cfgRing.innerHTML = ringHtml;
+    if (aphRing) aphRing.innerHTML = ringHtml;
+    if (aphName) aphName.textContent = (p.indicativo || acc.accountId || "Integrante");
+    if (aphSub) aphSub.textContent = (p.bloodType && p.bloodType !== "NI" ? ("ABO: " + p.bloodType + " • ") : "") + "Prontuário, alergias e IFAK";
   }
 
   function getAvatarDataUrl() {

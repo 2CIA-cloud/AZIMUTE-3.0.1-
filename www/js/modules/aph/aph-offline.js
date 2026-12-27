@@ -19,6 +19,10 @@
             toggleGenericAphBox('aphIfakBody', 'lblAphIfakToggle', 'icoAphIfakChevron', forceOpen);
         };
 
+        window.toggleAphPharmacyBox = function(forceOpen = null) {
+            toggleGenericAphBox('aphPharmacyBody', 'lblAphPharmacyToggle', 'icoAphPharmacyChevron', forceOpen);
+        };
+
         window.toggleAphTacticalAssistBox = function(forceOpen = null) {
             toggleGenericAphBox('aphTacticalAssistBody', 'lblAphTacticalAssistToggle', 'icoAphTacticalAssistChevron', forceOpen);
         };
@@ -1666,25 +1670,35 @@ window.azStopAllAphMetronomes = function() {
             });
         }
         selectMarchStep(activeStepIdx, { speak: false, init: true });
+        selectAtendimentoStage(null);
         ensureTourniquetTick();
         ensureRescueTick();
         loadCaseRecords();
         renderIfakGrid();
+        renderPharmacyGrid();
         evaluateTriage();
+        if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
+            window.AzOperatorAccount.syncAccountUiAll();
+        }
     }
 
     /* ==================== ATENDIMENTO M.A.R.C.H. + CRONÔMETRO DE SOCORRO ==================== */
+    let activeAtendimentoStage = null;
     function selectAtendimentoStage(stage) {
         const map = {
             tq: { panel: 'aphTourniquetCard', tab: 'btnAphStageTab-tq' },
             triage: { panel: 'aphTriagePanel', tab: 'btnAphStageTab-triage' },
             rcp: { panel: 'aphRcpStagePanel', tab: 'btnAphStageTab-rcp' }
         };
-        const activeKey = map[stage] ? stage : 'tq';
+        if (!stage || !map[stage] || activeAtendimentoStage === stage) {
+            activeAtendimentoStage = null;
+        } else {
+            activeAtendimentoStage = stage;
+        }
         Object.keys(map).forEach(k => {
             const pEl = document.getElementById(map[k].panel);
             const tEl = document.getElementById(map[k].tab);
-            const isAct = k === activeKey;
+            const isAct = k === activeAtendimentoStage;
             if (pEl) pEl.classList.toggle('hidden', !isAct);
             if (tEl) {
                 tEl.className = isAct
@@ -1852,6 +1866,94 @@ window.azStopAllAphMetronomes = function() {
         } catch (_) {}
         renderIfakGrid();
         if (typeof showToast === 'function') showToast('Revisão do IFAK registrada.');
+    }
+
+    /* ==================== FARMÁCIA (MEDICAMENTOS COMIGO) ==================== */
+    const PHARMACY_KEY = 'az_aph_pharmacy_v1';
+    let pharmacyItems = [];
+    let newPharmacyDraftQty = 1;
+    try {
+        const rawPh = localStorage.getItem(PHARMACY_KEY);
+        if (rawPh) {
+            const parsedPh = JSON.parse(rawPh);
+            if (Array.isArray(parsedPh)) pharmacyItems = parsedPh;
+        }
+    } catch (_) {}
+
+    function savePharmacyItems() {
+        try { localStorage.setItem(PHARMACY_KEY, JSON.stringify(pharmacyItems)); } catch (_) {}
+    }
+
+    function adjustNewPharmacyQty(delta) {
+        newPharmacyDraftQty = Math.max(1, newPharmacyDraftQty + delta);
+        const el = document.getElementById('aphPharmacyNewQtyVal');
+        if (el) el.textContent = String(newPharmacyDraftQty);
+    }
+
+    function addPharmacyItem() {
+        const inp = document.getElementById('aphPharmacyNewNameInput');
+        const label = inp ? inp.value.trim() : '';
+        if (!label) {
+            if (typeof showToast === 'function') showToast('Informe o nome do medicamento.');
+            return;
+        }
+        pharmacyItems.push({
+            id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            label,
+            qty: newPharmacyDraftQty
+        });
+        newPharmacyDraftQty = 1;
+        if (inp) inp.value = '';
+        const qEl = document.getElementById('aphPharmacyNewQtyVal');
+        if (qEl) qEl.textContent = '1';
+        savePharmacyItems();
+        renderPharmacyGrid();
+        if (typeof showToast === 'function') showToast(`Medicamento "${label}" salvo.`);
+    }
+
+    function adjustPharmacyQty(itemId, delta) {
+        const it = pharmacyItems.find(x => x.id === itemId);
+        if (!it) return;
+        it.qty = Math.max(0, Number(it.qty || 0) + delta);
+        savePharmacyItems();
+        renderPharmacyGrid();
+    }
+
+    function removePharmacyItem(itemId) {
+        pharmacyItems = pharmacyItems.filter(x => x.id !== itemId);
+        savePharmacyItems();
+        renderPharmacyGrid();
+    }
+
+    function renderPharmacyGrid() {
+        const grid = document.getElementById('aphPharmacyItemsGrid');
+        const subEl = document.getElementById('aphPharmacyCountSub');
+        if (subEl) {
+            subEl.textContent = pharmacyItems.length
+                ? `${pharmacyItems.length} medicamento(s) registrado(s)`
+                : 'Toque para anotar medicamentos que carrega';
+        }
+        if (!grid) return;
+        if (!pharmacyItems.length) {
+            grid.innerHTML = '<div class="text-xs text-gray-400 col-span-full">Nenhum medicamento anotado.</div>';
+            return;
+        }
+        grid.innerHTML = pharmacyItems.map(it => {
+            const qty = Math.max(0, Number(it.qty || 0));
+            return `
+            <div class="bg-[#141416] border border-[#262629] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <span class="text-xs font-semibold text-[#F5F5F5] block truncate">${escHtml(it.label)}</span>
+                    <span class="text-[10px] text-[#C5A869]">${qty > 0 ? 'Comigo' : 'Zerado'}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                    <span class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">${qty}</span>
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir">✕</button>
+                </div>
+            </div>`;
+        }).join('');
     }
 
     function renderIfakGrid() {
@@ -2067,6 +2169,11 @@ window.azStopAllAphMetronomes = function() {
         addCustomIfakItem: addCustomIfakItem,
         removeCustomIfakItem: removeCustomIfakItem,
         confirmIfakReview: confirmIfakReview,
+        adjustNewPharmacyQty: adjustNewPharmacyQty,
+        addPharmacyItem: addPharmacyItem,
+        adjustPharmacyQty: adjustPharmacyQty,
+        removePharmacyItem: removePharmacyItem,
+        renderPharmacyGrid: renderPharmacyGrid,
         getIfakSummary: getIfakSummary,
         openCamera: openCamera,
         closeCamera: closeCamera,

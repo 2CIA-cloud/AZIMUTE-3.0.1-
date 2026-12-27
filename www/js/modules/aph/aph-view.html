@@ -2,12 +2,25 @@
             <div class="flex items-center justify-between gap-2 px-1">
                 <div class="min-w-0">
                     <h2 class="text-base font-bold text-[#F5F5F5] leading-tight font-sans">APH &amp; Saúde</h2>
-                    <span class="text-xs text-gray-400 block font-sans">M.A.R.C.H. • Protocolo de Emergência</span>
                 </div>
                 <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[38px] px-3 py-1.5 bg-[#1A1010] hover:bg-[#2A1515] active:scale-95 text-red-300 border border-red-500/60 font-bold rounded-xl text-[11px] uppercase tracking-wide flex items-center gap-1.5 transition-all cursor-pointer shrink-0 font-sans">
                     <svg width="13" height="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-red-400 shrink-0"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                     <span>MODO PRIORIDADE</span>
                 </button>
+            </div>
+
+            <!-- PERFIL DO INTEGRANTE (FOTO + NOME -> ABRE PRONTUÁRIO) -->
+            <div id="aphUserProfileCard" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" role="button" tabindex="0" class="bg-[#141416] border border-[#262629] hover:border-[#C5A869]/60 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition-colors font-sans">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="azAphProfileRing" class="az-profile-ring overflow-hidden bg-[#0D0D0D] shrink-0">
+                        <i data-lucide="circle-user-round" class="w-6 h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div id="azAphProfileName" class="text-sm font-bold text-[#F5F5F5] truncate">Integrante</div>
+                        <div id="azAphProfileSub" class="text-[11px] text-[#C5A869] truncate">Prontuário, ABO/Rh, alergias e IFAK</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </div>
 
             <!-- BOTÕES DIRETOS DE LIGAÇÃO TELEFÔNICA: SAMU (192) E BOMBEIROS (193) -->
@@ -67,13 +80,13 @@
                 <!-- FERRAMENTAS DE ATENDIMENTO INTEGRADO AO M.A.R.C.H. -->
                 <div class="pt-1 border-t border-[#262629] space-y-2.5">
                     <div class="grid grid-cols-3 gap-1.5">
-                        <button type="button" id="btnAphStageTab-tq" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('tq')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[11px] font-bold cursor-pointer">M • Torniquetes</button>
+                        <button type="button" id="btnAphStageTab-tq" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('tq')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer">M • Torniquetes</button>
                         <button type="button" id="btnAphStageTab-triage" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('triage')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer">A/R • Dados Rápidos</button>
                         <button type="button" id="btnAphStageTab-rcp" onclick="window.AzAphAssist && window.AzAphAssist.selectAtendimentoStage('rcp')" class="min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer">C/H • RCP 110 BPM</button>
                     </div>
 
-                    <!-- PAINEL 1 (M): MULTI-TORNIQUETE -->
-                    <div id="aphTourniquetCard" class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 flex flex-col justify-between gap-2.5">
+                    <!-- PAINEL 1 (M): MULTI-TORNIQUETE (INICIA FECHADO) -->
+                    <div id="aphTourniquetCard" class="hidden bg-[#0D0D0D] border border-[#262629] rounded-xl p-3 flex flex-col justify-between gap-2.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold text-[#F5F5F5] flex items-center gap-1.5">
                                 <i data-lucide="timer" class="w-3.5 h-3.5 text-[#C5A869]"></i>
@@ -326,7 +339,36 @@
                     </div>
                 </div>
 
-                <!-- Item 3: Prontuário e Guarnição -->
+                <!-- Item 3: Farmácia • Medicamentos Comigo (INICIA FECHADO) -->
+                <div id="aphPharmacyPanel">
+                    <button type="button" onclick="window.toggleAphPharmacyBox && window.toggleAphPharmacyBox()" id="btnToggleAphPharmacyBox" class="w-full min-h-[60px] py-3 px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <i data-lucide="pill" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Farmácia • Medicamentos Comigo</div>
+                                <div id="aphPharmacyCountSub" class="text-xs text-gray-400 truncate mt-0.5">Toque para anotar medicamentos que carrega</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 text-xs font-semibold text-gray-300 shrink-0">
+                            <i data-lucide="chevron-right" id="icoAphPharmacyChevron" class="w-4 h-4 text-gray-400 transition-transform duration-200"></i>
+                            <span id="lblAphPharmacyToggle">Abrir</span>
+                        </div>
+                    </button>
+                    <div id="aphPharmacyBody" class="hidden p-3.5 pt-2.5 border-t border-[#262629] bg-[#0D0D0D] space-y-3">
+                        <div class="bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex flex-wrap items-center gap-2">
+                            <input type="text" id="aphPharmacyNewNameInput" placeholder="Medicamento (ex.: Dipirona 500mg, Paracetamol)" class="flex-1 min-w-[150px] min-h-[36px] px-2.5 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustNewPharmacyQty(-1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                                <span id="aphPharmacyNewQtyVal" class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">1</span>
+                                <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustNewPharmacyQty(1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                            </div>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.addPharmacyItem()" class="min-h-[36px] px-3 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer shrink-0">Salvar</button>
+                        </div>
+                        <div id="aphPharmacyItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- Item 4: Prontuário e Guarnição -->
                 <div id="aphProntuarioModuleBox">
                     <button type="button" onclick="window.toggleAphProntuarioBox && window.toggleAphProntuarioBox()" id="btnToggleAphProntuarioBox" class="w-full min-h-[60px] py-3 px-3.5 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row">
                         <div class="flex items-center gap-3 min-w-0 flex-1">
