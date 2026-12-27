@@ -271,13 +271,30 @@ function initAzimuteGeo() {
     : (STYLE_URLS[mapTheme] || STYLE_URLS.dark);
   mapEl.style.backgroundColor = "#0D0D0D";
 
+  let savedCam = null;
+  try {
+    const rawCam = safeGetLs("az_geo_map_camera_v1", "");
+    if (rawCam) {
+      const parsedCam = JSON.parse(rawCam);
+      if (parsedCam && Array.isArray(parsedCam.center) && parsedCam.center.length === 2 &&
+          Number.isFinite(Number(parsedCam.center[0])) && Number.isFinite(Number(parsedCam.center[1]))) {
+        savedCam = {
+          center: [Number(parsedCam.center[0]), Number(parsedCam.center[1])],
+          zoom: Number.isFinite(Number(parsedCam.zoom)) ? Number(parsedCam.zoom) : 13,
+          bearing: Number.isFinite(Number(parsedCam.bearing)) ? Number(parsedCam.bearing) : 0,
+          pitch: Number.isFinite(Number(parsedCam.pitch)) ? Number(parsedCam.pitch) : 0
+        };
+      }
+    }
+  } catch (_) {}
+
   const map = new maplibregl.Map({
     container: "azGeoMap",
     style: initialMapStyle,
-    center: [-43.9386, -19.9191],
-    zoom: 13,
-    bearing: 0,
-    pitch: 0,
+    center: savedCam ? savedCam.center : [-43.9386, -19.9191],
+    zoom: savedCam ? savedCam.zoom : 13,
+    bearing: savedCam ? savedCam.bearing : 0,
+    pitch: savedCam ? savedCam.pitch : 0,
     maxPitch: 58,
     antialias: false,
     fadeDuration: 0,
@@ -298,6 +315,26 @@ function initAzimuteGeo() {
   });
   window.azGeoMap = map;
   window.__azimuteGeoInitialized = true;
+
+  let _azSaveCamTimer = null;
+  const persistMapCameraState = () => {
+    clearTimeout(_azSaveCamTimer);
+    _azSaveCamTimer = setTimeout(() => {
+      try {
+        const c = map.getCenter();
+        if (c && Number.isFinite(c.lng) && Number.isFinite(c.lat)) {
+          localStorage.setItem("az_geo_map_camera_v1", JSON.stringify({
+            center: [Number(c.lng.toFixed(6)), Number(c.lat.toFixed(6))],
+            zoom: Number(map.getZoom().toFixed(2)),
+            bearing: Number(map.getBearing().toFixed(1)),
+            pitch: Number(map.getPitch().toFixed(1))
+          }));
+        }
+      } catch (_) {}
+    }, 250);
+  };
+  map.on("moveend", persistMapCameraState);
+  map.on("zoomend", persistMapCameraState);
 
   try {
     if (map.dragRotate) map.dragRotate.enable();
@@ -650,7 +687,7 @@ function initAzimuteGeo() {
   let compassPriorityUntil = 0;
   let centerZoomFloorUntil = 0;
   let centerZoomFloorVal = 16.8;
-  let firstGpsFix = true;
+  let firstGpsFix = !savedCam;
   let localPoints = [];
 
   let datasetPoints = {

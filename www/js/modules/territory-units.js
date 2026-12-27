@@ -2081,7 +2081,8 @@
                         <p class="text-xs text-gray-400">O bairro ou coordenada atual ainda não consta com certeza na base territorial carregada. Consulte a aba Unidades para selecionar manualmente.</p>
                     </div>
                 `;
-                modal.classList.remove('hidden');
+                // modal ready
+        modal.classList.remove('hidden');
                 if (typeof lucide !== 'undefined') lucide.createIcons();
                 return;
             }
@@ -2137,7 +2138,8 @@
                 `;
             }
 
-            modal.classList.remove('hidden');
+            // modal ready
+        modal.classList.remove('hidden');
             if (typeof lucide !== 'undefined') lucide.createIcons();
         };
 
@@ -2335,7 +2337,7 @@
             const ico = document.getElementById('regIco-' + key);
             if (!body) return;
             const willOpen = body.classList.contains('hidden');
-            if (willOpen && azIsAutoCloseBoxesEnabled()) {
+            if (willOpen) {
                 document.querySelectorAll('#view-regioes [data-region-box]').forEach(box => {
                     const b = box.querySelector('[data-region-body]');
                     const i = box.querySelector('[data-region-ico]');
@@ -4099,7 +4101,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         const autoExpand = q.length >= 2;
         listEl.innerHTML = filteredGroups.map(g => {
             const isCurCity = curCityNorm && (g.key === curCityNorm || g.key.includes(curCityNorm) || curCityNorm.includes(g.key));
-            const isOpen = autoExpand || azPrimeDirOpenCities.has(g.key) || (!q && azPrimeDirSortMode === 'proximidade' && isCurCity && azPrimeDirOpenCities.size === 0);
+            const isOpen = autoExpand || azPrimeDirOpenCities.has(g.key);
 
             const sortedItems = g.items.slice().sort((a, b) => {
                 if (isCurCity && curSubNorm) {
@@ -4151,6 +4153,8 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         if (azPrimeDirOpenCities.has(cityKey)) {
             azPrimeDirOpenCities.delete(cityKey);
         } else {
+            // modal ready
+            azPrimeDirOpenCities.clear();
             azPrimeDirOpenCities.add(cityKey);
         }
         azRenderPrimeDirectoryList();
@@ -4210,6 +4214,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                 });
             }
         }
+        azPrimeDirOpenCities.clear();
         modal.classList.remove('hidden');
         azSetPrimeDirSort(azPrimeDirSortMode);
     }
