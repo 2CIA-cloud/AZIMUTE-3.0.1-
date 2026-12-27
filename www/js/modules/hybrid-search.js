@@ -1335,7 +1335,11 @@
         if (!ov || !ov.classList.contains("is-open")) return;
         const tog = document.getElementById("azHudSearchToggleBtn");
         const target = ev.target;
-        if (ov.contains(target) || (tog && tog.contains(target))) return;
+        if (
+          ov.contains(target) ||
+          (tog && tog.contains(target)) ||
+          (target && target.closest && target.closest("#azTacticalKeyboard, #azMapSearchOverlay, #azHudSearchToggleBtn, .az-tkb-wrap, .az-tactical-kb, [data-az-kb]"))
+        ) return;
         closeSearchOverlay();
       });
     }

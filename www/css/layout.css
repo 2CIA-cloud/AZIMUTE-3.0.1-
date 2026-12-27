@@ -986,7 +986,7 @@
     position: fixed !important;
     left: calc(12px + var(--az-safe-left, 0px)) !important;
     right: auto !important;
-    bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 12px) !important;
+    bottom: calc(max(var(--az-bnav-h, 68px), 68px) + var(--az-safe-bottom, 0px) + 14px) !important;
     z-index: var(--az-z-map-controls, 100050) !important;
     width: 44px !important;
     min-width: 44px !important;
@@ -1006,7 +1006,7 @@
   body.az-map-fullscreen.az-gps-scrolled-down:not(.az-map-expanded) #azMapScrollDownBtn {
     left: calc(12px + var(--az-safe-left, 0px)) !important;
     right: auto !important;
-    bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 12px) !important;
+    bottom: calc(max(var(--az-bnav-h, 68px), 68px) + var(--az-safe-bottom, 0px) + 14px) !important;
     width: auto !important;
     padding: 0 12px !important;
     gap: 6px !important;
@@ -1163,7 +1163,7 @@
     visibility: visible !important;
     pointer-events: auto !important;
     position: absolute !important;
-    bottom: calc(18px + var(--az-safe-bottom, 0px)) !important;
+    bottom: calc(24px + var(--az-safe-bottom, 0px)) !important;
     right: calc(12px + var(--az-safe-right, 0px)) !important;
     top: auto !important;
     left: auto !important;
@@ -1412,7 +1412,7 @@
   body.az-map-fullscreen #azFloatingPttGroup:not(.is-global-float),
   body.az-map-expanded #azFloatingPttGroup:not(.is-global-float) {
     position: absolute !important;
-    bottom: calc(18px + var(--az-safe-bottom, 0px)) !important;
+    bottom: calc(24px + var(--az-safe-bottom, 0px)) !important;
     left: 50% !important;
     transform: translate3d(-50%, 0, 0) !important;
     right: auto !important;
@@ -1515,7 +1515,7 @@
     body.az-map-fullscreen #azFloatingPttGroup:not(.is-global-float),
     body.az-map-expanded #azFloatingPttGroup:not(.is-global-float) {
       position: absolute !important;
-      bottom: calc(18px + var(--az-safe-bottom, 0px)) !important;
+      bottom: calc(24px + var(--az-safe-bottom, 0px)) !important;
       left: 50% !important;
       transform: translate3d(-50%, 0, 0) !important;
       top: auto !important;
@@ -1596,7 +1596,7 @@
       height: 48px !important;
       min-width: 48px !important;
       min-height: 48px !important;
-      bottom: calc(18px + var(--az-safe-bottom, 0px)) !important;
+      bottom: calc(24px + var(--az-safe-bottom, 0px)) !important;
       right: calc(12px + var(--az-safe-right, 0px)) !important;
       top: auto !important;
       left: auto !important;

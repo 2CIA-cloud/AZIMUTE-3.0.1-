@@ -1262,17 +1262,20 @@
   .az-search-pill {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
     min-height: 50px;
     background: #0D0D0D;
     border: 1.5px solid #C5A869;
     border-radius: 999px;
-    padding: 5px 10px;
+    padding: 5px 8px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
   }
   .az-search-pill-btn {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
     border: 0;
     background: transparent;
@@ -1283,7 +1286,7 @@
     font-size: 14px;
     font-weight: 800;
     cursor: pointer;
-    flex-shrink: 0;
+    flex: 0 0 34px;
     transition: background-color 0.15s ease, color 0.15s ease;
   }
   .az-search-pill-btn:hover,
@@ -1292,16 +1295,18 @@
     color: #F5F5F5;
   }
   .az-search-pill-input {
-    flex: 1;
+    flex: 1 1 auto;
+    width: 1%;
     min-width: 0;
     height: 40px;
-    border: 0;
-    background: transparent;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
     color: #F5F5F5;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 500;
     outline: none;
-    padding: 0 6px;
+    padding: 0 4px !important;
   }
   .az-search-pill-input::placeholder {
     color: #A8A8A8;

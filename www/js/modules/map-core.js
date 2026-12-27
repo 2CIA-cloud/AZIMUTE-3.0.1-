@@ -261,8 +261,17 @@ function initAzimuteGeo() {
   function buildDarkOfflineFallbackStyle() {
     return {
       version: 8,
-      sources: {},
-      layers: [{ id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }]
+      sources: {
+        "az-fallback-dark-tiles": {
+          type: "raster",
+          tiles: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+          tileSize: 256
+        }
+      },
+      layers: [
+        { id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } },
+        { id: "az-fallback-dark-raster", type: "raster", source: "az-fallback-dark-tiles", paint: { "raster-opacity": 0.96 } }
+      ]
     };
   }
 
@@ -315,6 +324,7 @@ function initAzimuteGeo() {
   });
   window.azGeoMap = map;
   window.__azimuteGeoInitialized = true;
+  try { ensureQuadranteCardMounted(); } catch (_) {}
 
   let _azSaveCamTimer = null;
   const persistMapCameraState = () => {

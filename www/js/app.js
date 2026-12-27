@@ -263,7 +263,8 @@
         };
         window.azOpenAphCamera = function() {
             if (typeof window.showView === 'function' && window.azimuteCurrentViewId !== 'saude') {
-                window.showView('saude');
+                window.window.__azOpenSaudeHospitalOnLoad = true;
+                    showView('saude');
             }
             return window.azimuteLoadAphModule().then(function() {
                 if (window.AzAphAssist && typeof window.AzAphAssist.openCamera === 'function') {
@@ -3948,12 +3949,14 @@
                 if (!window.__azAphOfflineLoaded && typeof window.azimuteLoadAphModule === 'function') {
                     window.azimuteLoadAphModule().then(() => {
                         closeAllAphBoxes();
+                        if (window.__azOpenSaudeHospitalOnLoad) { window.__azOpenSaudeHospitalOnLoad = false; if (typeof window.toggleSaudeHospitalNetworkListBox === 'function') window.toggleSaudeHospitalNetworkListBox(true); }
                         if (window.AzAuth && typeof window.AzAuth.renderAphEfetivoHealthCards === 'function') {
                             window.AzAuth.renderAphEfetivoHealthCards();
                         }
                     });
                 } else {
                     closeAllAphBoxes();
+                    if (window.__azOpenSaudeHospitalOnLoad) { window.__azOpenSaudeHospitalOnLoad = false; if (typeof window.toggleSaudeHospitalNetworkListBox === 'function') window.toggleSaudeHospitalNetworkListBox(true); }
                     if (window.AzAuth && typeof window.AzAuth.renderAphEfetivoHealthCards === 'function') {
                         window.AzAuth.renderAphEfetivoHealthCards();
                     }
@@ -4022,6 +4025,8 @@
                     if (typeof window.azSyncExpandedViewportVars === 'function') window.azSyncExpandedViewportVars();
                     initAzimuteGeo();
                     if (typeof window.azimuteGeoInvalidate === 'function') window.azimuteGeoInvalidate();
+                    if (window.azGeoMap && typeof window.azGeoMap.resize === 'function') { try { window.azGeoMap.resize(); window.azGeoMap.triggerRepaint(); } catch (_) {} }
+                    setTimeout(function () { if (window.azGeoMap && typeof window.azGeoMap.resize === 'function') { try { window.azGeoMap.resize(); window.azGeoMap.triggerRepaint(); } catch (_) {} } }, 220);
                     ['azGeoLayersBox', 'azGeoMunBox', 'azGeoCfgBox', 'azGeoRouteBox'].forEach(function (bid) {
                         const bx = document.getElementById(bid);
                         if (bx) bx.classList.remove('is-open');

@@ -3600,10 +3600,14 @@
             if (['18bpm', '34bpm', '5bpm', '1bpm', '16bpm', '41bpm', '49bpm'].includes(directNorm)) {
                 if (typeof window.showView === 'function') window.showView(directNorm);
                 if (initialSection === 'apoio') {
-                    setTimeout(() => {
+                    const openApoio = () => {
                         const apoioBtn = document.querySelector('#view-' + directNorm + ' button[onclick*="apoio"], #view-' + directNorm + ' [data-subtab="apoio"]');
                         if (apoioBtn && typeof apoioBtn.click === 'function') apoioBtn.click();
-                    }, 160);
+                    };
+                    if (typeof window.azimuteLoadViewModule === 'function') {
+                        try { await window.azimuteLoadViewModule(directNorm); } catch (_) {}
+                    }
+                    setTimeout(openApoio, 120);
                 }
                 return;
             }
