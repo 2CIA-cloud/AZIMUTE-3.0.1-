@@ -457,7 +457,7 @@ public class AzimuteBgMqttService extends Service {
                 }
             }
             if (partialWakeLock != null && !partialWakeLock.isHeld()) {
-                partialWakeLock.acquire();
+                partialWakeLock.acquire(10 * 60 * 1000L);
             }
         } catch (Throwable ignored) {}
     }

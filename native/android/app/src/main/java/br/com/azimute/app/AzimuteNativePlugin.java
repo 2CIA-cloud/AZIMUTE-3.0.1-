@@ -7,6 +7,23 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
+import android.bluetooth.BluetoothGattService;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanFilter;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.os.ParcelUuid;
+import java.util.Collections;
+import java.util.UUID;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -3225,6 +3242,239 @@ public class AzimuteNativePlugin extends Plugin {
             ret.put("lastPacket", pktObj);
         }
         call.resolve(ret);
+    }
+
+    private static final String SOS_PRIORITY_CHANNEL_ID = "azimute_sos_priority_v1";
+    private static final int SOS_PRIORITY_NOTIF_ID = 9050;
+    private static final UUID UUID_HR_SERVICE = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_HR_CHAR = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_BAT_SERVICE = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_BAT_CHAR = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
+
+    private BluetoothGatt bioGatt = null;
+    private ScanCallback bioScanCb = null;
+    private int bioLastFc = -1;
+    private int bioLastBattery = -1;
+    private long bioLastTs = 0L;
+    private String bioStatus = "Desconectado";
+    private String bioDeviceName = "";
+
+    @PluginMethod
+    public void showSosPriorityAlert(PluginCall call) {
+        String title = call.getString("title", "MODO DE SOCORRO ATIVO");
+        String body = call.getString("body", "Alerta prioritario da sala");
+        try {
+            Context ctx = getContext();
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) { call.reject("NotificationManager unavailable"); return; }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel ch = nm.getNotificationChannel(SOS_PRIORITY_CHANNEL_ID);
+                if (ch == null) {
+                    ch = new NotificationChannel(SOS_PRIORITY_CHANNEL_ID, "Modo de Socorro Prioritario", NotificationManager.IMPORTANCE_HIGH);
+                    ch.setDescription("Alertas criticos de socorro acima da tela bloqueada");
+                    ch.enableVibration(true);
+                    ch.setVibrationPattern(new long[]{800, 200, 800, 200, 1200});
+                    ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                    try { ch.setBypassDnd(true); } catch (Throwable ignored) {}
+                    Uri alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                    if (alarmUri != null) {
+                        AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                        ch.setSound(alarmUri, attrs);
+                    }
+                    nm.createNotificationChannel(ch);
+                }
+            }
+
+            Intent openIntent = new Intent(ctx, MainActivity.class);
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent fullPi = PendingIntent.getActivity(ctx, SOS_PRIORITY_NOTIF_ID, openIntent, piFlags);
+
+            NotificationCompat.Builder nb = new NotificationCompat.Builder(ctx, SOS_PRIORITY_CHANNEL_ID)
+                .setSmallIcon(ctx.getApplicationInfo().icon)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setVibrate(new long[]{800, 200, 800, 200, 1200})
+                .setContentIntent(fullPi)
+                .setFullScreenIntent(fullPi, true);
+
+            nm.notify(SOS_PRIORITY_NOTIF_ID, nb.build());
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("showSosPriorityAlert failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void cancelSosPriorityAlert(PluginCall call) {
+        try {
+            NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(SOS_PRIORITY_NOTIF_ID);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("cancelSosPriorityAlert failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void connectBiometricBle(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    call.reject("Permissao Bluetooth pendente");
+                    return;
+                }
+            }
+            BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+            if (adapter == null || !adapter.isEnabled()) {
+                call.reject("Bluetooth desativado");
+                return;
+            }
+            BluetoothLeScanner scanner = adapter.getBluetoothLeScanner();
+            if (scanner == null) { call.reject("Scanner BLE indisponivel"); return; }
+
+            bioStatus = "Reconectando";
+            ScanFilter filter = new ScanFilter.Builder().setServiceUuid(new ParcelUuid(UUID_HR_SERVICE)).build();
+            ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build();
+            bioScanCb = new ScanCallback() {
+                @Override
+                public void onScanResult(int callbackType, ScanResult result) {
+                    if (result == null || result.getDevice() == null) return;
+                    try { scanner.stopScan(this); } catch (Throwable ignored) {}
+                    BluetoothDevice dev = result.getDevice();
+                    bioDeviceName = dev.getName() != null ? dev.getName() : "Relogio BLE";
+                    bioGatt = dev.connectGatt(ctx, true, new BluetoothGattCallback() {
+                        @Override
+                        public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+                            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                                bioStatus = "Conectado";
+                                gatt.discoverServices();
+                            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                                bioStatus = "Reconectando";
+                            }
+                            emitBioSnapshot();
+                        }
+                        @Override
+                        public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+                            BluetoothGattService hrSvc = gatt.getService(UUID_HR_SERVICE);
+                            if (hrSvc != null) {
+                                BluetoothGattCharacteristic hrChar = hrSvc.getCharacteristic(UUID_HR_CHAR);
+                                if (hrChar != null) {
+                                    gatt.setCharacteristicNotification(hrChar, true);
+                                    BluetoothGattDescriptor desc = hrChar.getDescriptor(UUID_CCCD);
+                                    if (desc != null) {
+                                        desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                                        gatt.writeDescriptor(desc);
+                                    }
+                                }
+                            }
+                            BluetoothGattService batSvc = gatt.getService(UUID_BAT_SERVICE);
+                            if (batSvc != null) {
+                                BluetoothGattCharacteristic batChar = batSvc.getCharacteristic(UUID_BAT_CHAR);
+                                if (batChar != null) gatt.readCharacteristic(batChar);
+                            }
+                        }
+                        @Override
+                        public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
+                            if (UUID_HR_CHAR.equals(characteristic.getUuid())) {
+                                byte[] val = characteristic.getValue();
+                                if (val != null && val.length >= 2) {
+                                    int flags = val[0] & 0xFF;
+                                    int hr = ((flags & 0x01) != 0 && val.length >= 3)
+                                        ? ((val[1] & 0xFF) | ((val[2] & 0xFF) << 8))
+                                        : (val[1] & 0xFF);
+                                    if (hr > 0) {
+                                        bioLastFc = hr;
+                                        bioLastTs = System.currentTimeMillis();
+                                        emitBioSnapshot();
+                                    }
+                                }
+                            }
+                        }
+                        @Override
+                        public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+                            if (status == BluetoothGatt.GATT_SUCCESS && UUID_BAT_CHAR.equals(characteristic.getUuid())) {
+                                byte[] val = characteristic.getValue();
+                                if (val != null && val.length >= 1) {
+                                    bioLastBattery = val[0] & 0xFF;
+                                    emitBioSnapshot();
+                                }
+                            }
+                        }
+                    });
+                }
+            };
+            scanner.startScan(Collections.singletonList(filter), settings, bioScanCb);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                try { if (bioScanCb != null) scanner.stopScan(bioScanCb); } catch (Throwable ignored) {}
+            }, 12000L);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("status", bioStatus);
+            call.resolve(ret);
+        } catch (SecurityException se) {
+            call.reject("Permissao BLE negada: " + se.getMessage());
+        } catch (Exception err) {
+            call.reject("connectBiometricBle failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void disconnectBiometricBle(PluginCall call) {
+        try {
+            if (bioGatt != null) {
+                bioGatt.disconnect();
+                bioGatt.close();
+                bioGatt = null;
+            }
+            bioStatus = "Desconectado";
+            emitBioSnapshot();
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("disconnectBiometricBle failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getBiometricSnapshot(PluginCall call) {
+        call.resolve(buildBioSnapshotObj());
+    }
+
+    private JSObject buildBioSnapshotObj() {
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        ret.put("status", bioStatus);
+        ret.put("deviceName", bioDeviceName);
+        if (bioLastFc > 0) ret.put("fc", bioLastFc);
+        if (bioLastBattery >= 0) ret.put("batteryPct", bioLastBattery);
+        ret.put("ts", bioLastTs);
+        return ret;
+    }
+
+    private void emitBioSnapshot() {
+        try {
+            notifyListeners("azBiometricReading", buildBioSnapshotObj());
+        } catch (Throwable ignored) {}
     }
 
     private void dispatchService(PluginCall call, String action) {

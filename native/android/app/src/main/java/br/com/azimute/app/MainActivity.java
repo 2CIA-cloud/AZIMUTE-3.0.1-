@@ -12,7 +12,6 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.location.LocationManager;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
@@ -324,20 +323,20 @@ public class MainActivity extends BridgeActivity {
                 AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
                 exactAlarm = am != null && am.canScheduleExactAlarms();
             }
-            boolean hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
-            boolean hasMicrophone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
             boolean gpsSystemEnabled = false;
             try {
-                LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                android.location.LocationManager lm = (android.location.LocationManager) getSystemService(Context.LOCATION_SERVICE);
                 if (lm != null) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         gpsSystemEnabled = lm.isLocationEnabled();
                     } else {
-                        gpsSystemEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                            || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+                        gpsSystemEnabled = lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+                            || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
                     }
                 }
-            } catch (Exception ignored) {}
+            } catch (Throwable ignored) {}
+            boolean hasCamera = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            boolean hasMicrophone = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
             org.json.JSONObject obj = new org.json.JSONObject();
             obj.put("hasFineLocation", fine);
             obj.put("hasCoarseLocation", coarse);
@@ -345,9 +344,9 @@ public class MainActivity extends BridgeActivity {
             obj.put("hasPostNotifications", postNotif);
             obj.put("ignoringBattery", ignoringBattery);
             obj.put("canScheduleExactAlarms", exactAlarm);
+            obj.put("gpsSystemEnabled", gpsSystemEnabled);
             obj.put("hasCamera", hasCamera);
             obj.put("hasMicrophone", hasMicrophone);
-            obj.put("gpsSystemEnabled", gpsSystemEnabled);
             obj.put("serviceRunning", AzimuteBgMqttService.isRunning());
             obj.put("webSocketReady", AzimuteBgMqttService.isWebSocketReady());
             return obj.toString();
@@ -388,6 +387,72 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    public boolean openNotificationSettings() {
+        try {
+            Intent intent = new Intent();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            } else {
+                intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return requestBackgroundLocationSettings();
+        }
+    }
+
+    public boolean openLocationSourceSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    public boolean openExactAlarmSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return true;
+            }
+            return true;
+        } catch (Exception ignored) {
+            return requestBackgroundLocationSettings();
+        }
+    }
+
+    public boolean requestRuntimePermForDiag(String permKey) {
+        try {
+            if ("fine_location".equals(permKey)) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, 4101);
+                return true;
+            }
+            if ("camera".equals(permKey)) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.CAMERA }, 4102);
+                return true;
+            }
+            if ("microphone".equals(permKey)) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.RECORD_AUDIO }, 4103);
+                return true;
+            }
+            if ("notifications".equals(permKey) && Build.VERSION.SDK_INT >= 33) {
+                androidx.core.app.ActivityCompat.requestPermissions(this, new String[]{ Manifest.permission.POST_NOTIFICATIONS }, 4104);
+                return true;
+            }
+        } catch (Exception ignored) {}
+        return requestBackgroundLocationSettings();
     }
 
     public void notifyWebSocketReady(boolean ready) {

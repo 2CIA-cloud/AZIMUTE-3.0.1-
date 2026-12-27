@@ -74,6 +74,8 @@ public class AzimuteQthService extends Service implements SensorEventListener {
     private BroadcastReceiver screenOnReceiver;
     private ExecutorService geoExecutor;
     private PowerManager.WakeLock qthWakeLock;
+    private long stationarySinceMs = 0L;
+    private boolean lowPowerGpsActive = false;
 
     private SensorManager sensorManager;
     private Sensor shakeSensor;
@@ -163,7 +165,7 @@ public class AzimuteQthService extends Service implements SensorEventListener {
                     qthWakeLock.setReferenceCounted(false);
                 }
             }
-            if (qthWakeLock != null && !qthWakeLock.isHeld()) qthWakeLock.acquire();
+            if (qthWakeLock != null && !qthWakeLock.isHeld()) qthWakeLock.acquire(10 * 60 * 1000L);
         } catch (Throwable ignored) {}
         ensureNativeLocationAndScreenListener();
         reloadBackgroundShakeConfig();
@@ -542,9 +544,32 @@ public class AzimuteQthService extends Service implements SensorEventListener {
         } catch (SecurityException ignored) {}
     }
 
+    private void applyLocationDutyCycle(boolean lowPower) {
+        if (locationManager == null || nativeLocListener == null || lowPower == lowPowerGpsActive) return;
+        lowPowerGpsActive = lowPower;
+        long interval = lowPower ? 15000L : 2500L;
+        float dist = lowPower ? 12f : 2f;
+        try {
+            locationManager.removeUpdates(nativeLocListener);
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, interval, dist, nativeLocListener);
+            } else if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, Math.max(interval, 4000L), Math.max(dist, 5f), nativeLocListener);
+            }
+        } catch (SecurityException | IllegalArgumentException ignored) {}
+    }
+
     private void handleNativeBackgroundLocation(final Location loc, final boolean forceResolve) {
         if (loc == null || !running) return;
         long now = System.currentTimeMillis();
+        float spd = loc.hasSpeed() ? loc.getSpeed() : 0f;
+        if (spd < 0.6f) {
+            if (stationarySinceMs == 0L) stationarySinceMs = now;
+            if ((now - stationarySinceMs) > 120000L) applyLocationDutyCycle(true);
+        } else {
+            stationarySinceMs = 0L;
+            if (lowPowerGpsActive) applyLocationDutyCycle(false);
+        }
         // If WebView JS updated QTH very recently (< 4s), only keep native accuracy updated.
         if (!forceResolve && (now - lastJsUpdateMs) < 4000L) {
             return;
