@@ -1024,10 +1024,13 @@ window.azStopAllAphMetronomes = function() {
 
     function persistTourniquet() {
         syncPrimaryFromList();
+        const payload = Object.assign({}, tourniquetState, { items: tourniquetsList });
         try {
-            const payload = Object.assign({}, tourniquetState, { items: tourniquetsList });
             localStorage.setItem(TOURNIQUET_KEY, JSON.stringify(payload));
         } catch (_) {}
+        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
+            window.AzIdb.saveState(TOURNIQUET_KEY, payload, false);
+        }
     }
 
     function formatElapsedTourniquet(sec) {
@@ -2656,6 +2659,9 @@ window.azStopAllAphMetronomes = function() {
 
     function savePharmacyItems() {
         try { localStorage.setItem(PHARMACY_KEY, JSON.stringify(pharmacyItems)); } catch (_) {}
+        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
+            window.AzIdb.saveState(PHARMACY_KEY, pharmacyItems, false);
+        }
     }
 
     function adjustNewPharmacyQty(delta) {
@@ -3048,6 +3054,24 @@ window.azStopAllAphMetronomes = function() {
                 renderVictimsTabs();
                 renderMannequin();
                 updateAphNavBadge();
+            }
+        }).catch(function () {});
+        window.AzIdb.loadState(TOURNIQUET_KEY, TOURNIQUET_KEY).then(function (tSaved) {
+            if (tSaved && Array.isArray(tSaved.items) && tSaved.items.length > 0 && tourniquetsList.length === 0) {
+                tourniquetsList = tSaved.items;
+                renderTourniquetUi();
+            }
+        }).catch(function () {});
+        window.AzIdb.loadState(IFAK_KEY, IFAK_KEY).then(function (iSaved) {
+            if (iSaved && typeof iSaved === 'object') {
+                Object.assign(ifakInventory, iSaved);
+                renderIfakGrid();
+            }
+        }).catch(function () {});
+        window.AzIdb.loadState(PHARMACY_KEY, PHARMACY_KEY).then(function (pSaved) {
+            if (Array.isArray(pSaved) && pSaved.length > 0 && pharmacyItems.length === 0) {
+                pharmacyItems = pSaved;
+                renderPharmacyGrid();
             }
         }).catch(function () {});
     }

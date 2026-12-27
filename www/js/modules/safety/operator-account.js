@@ -279,6 +279,9 @@
       if (global.AzIdb && typeof global.AzIdb.put === "function") {
         await global.AzIdb.put("sim_logs", { id: ACCOUNT_STORE_KEY, data: clean });
       }
+      if (global.AzIdb && typeof global.AzIdb.saveState === "function") {
+        await global.AzIdb.saveState(ACCOUNT_STORE_KEY, clean, false);
+      }
     } catch (_) {}
     if (!o.skipBroadcast && !applyingRemoteSync && clean.loggedIn) {
       scheduleMultiDeviceSyncPush();
@@ -288,15 +291,22 @@
 
   async function hydrateFromIdbIfNewer() {
     try {
-      if (global.AzIdb && typeof global.AzIdb.get === "function") {
+      let idbCandidate = null;
+      if (global.AzIdb && typeof global.AzIdb.loadState === "function") {
+        idbCandidate = await global.AzIdb.loadState(ACCOUNT_STORE_KEY, ACCOUNT_STORE_KEY);
+      }
+      if (!idbCandidate && global.AzIdb && typeof global.AzIdb.get === "function") {
         const rec = await global.AzIdb.get("sim_logs", ACCOUNT_STORE_KEY);
-        if (rec && rec.data) {
-          const idbAcc = sanitizeAccount(rec.data);
-          const lsAcc = getAccount();
-          if (idbAcc.updatedAt > lsAcc.updatedAt) {
-            await persistAccountBundle(idbAcc, { skipBroadcast: true });
-          }
+        if (rec && rec.data) idbCandidate = rec.data;
+      }
+      if (idbCandidate) {
+        const idbAcc = sanitizeAccount(idbCandidate);
+        const lsAcc = getAccount();
+        if (idbAcc.updatedAt > lsAcc.updatedAt) {
+          await persistAccountBundle(idbAcc, { skipBroadcast: true });
         }
+      }
+      if (global.AzIdb && typeof global.AzIdb.get === "function") {
         const rRec = await global.AzIdb.get("sim_logs", ROSTER_STORE_KEY);
         if (rRec && Array.isArray(rRec.items) && rRec.items.length > 0) {
           mergeRecurrentRosterItems(rRec.items, { skipSync: true });

@@ -6207,6 +6207,22 @@
       restoreTacticalGeomsFromStorage();
       restoreFloorplansFromStorage();
       restoreWaspsFromStorage();
+      if (!tac._idbHydratedOnce && window.AzIdb && typeof window.AzIdb.loadState === "function") {
+        tac._idbHydratedOnce = true;
+        window.AzIdb.loadState("az_tac_pins_v1", "az_tac_pins_v1").then(function (pIdb) {
+          if (Array.isArray(pIdb) && pIdb.length > 0 && (!tac.pins || tac.pins.length === 0)) {
+            tac.pins = pIdb;
+            tac.pins.forEach(function (p) { tac.maps.forEach(function (mp) { attachPinToMap(p, mp); }); });
+            updatePinsCounter();
+          }
+        }).catch(function () {});
+        window.AzIdb.loadState("az_tac_geoms_v1", "az_tac_geoms_v1").then(function (gIdb) {
+          if (Array.isArray(gIdb) && gIdb.length > 0 && (!tac.tacticalGeoms || tac.tacticalGeoms.length === 0)) {
+            tac.tacticalGeoms = gIdb;
+            renderTacticalGeomsOnMaps();
+          }
+        }).catch(function () {});
+      }
       _azApplySavedBaseMode(mapInst);
       if (typeof window.azimuteRefreshK9Routes === "function") {
         window.azimuteRefreshK9Routes();
