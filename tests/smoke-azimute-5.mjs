@@ -295,6 +295,11 @@ function createSandbox() {
   const ver = await sandbox.AzCrypto.verifyEnvelope(pkt);
   assert.equal(ver.valid, true, 'Assinatura ECDSA do envelope deve ser valida');
 
+  // Pacote adulterado deve falhar verificacao
+  const tampered = Object.assign({}, pkt, { uid: 'uid_atacante' });
+  const verTampered = await sandbox.AzCrypto.verifyEnvelope(tampered);
+  assert.equal(verTampered.valid, false, 'Pacote adulterado deve falhar verifyEnvelope');
+
   sandbox.AzCrypto.revokeDevice('SALA01', id.deviceKeyId);
   assert.equal(sandbox.AzCrypto.isDeviceRevoked('SALA01', id.deviceKeyId), true, 'Dispositivo revogado deve constar na lista da sala');
   sandbox.AzCrypto.unrevokeDevice('SALA01', id.deviceKeyId);

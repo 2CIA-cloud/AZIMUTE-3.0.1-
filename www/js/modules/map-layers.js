@@ -8215,6 +8215,10 @@
       `<button type="button" id="azMateAttendAphBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font:900 10.5px system-ui,sans-serif;cursor:pointer;">APH • ATENDER</button>` +
       `</div>`;
     const dmQuickBtnHtml = `<div style="margin-top:7px;"><button type="button" id="azMateDirectMsgBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;">MENSAGEM DIRETA (REDE / MENSAGENS)</button></div>`;
+    const isDevRevoked = Boolean(mate.lastDeviceId && window.AzCrypto && typeof window.AzCrypto.isDeviceRevoked === "function" && window.AzCrypto.isDeviceRevoked(tac.roomCode, mate.lastDeviceId));
+    const revokeBtnHtml = mate.lastDeviceId
+      ? `<div style="margin-top:6px;"><button type="button" id="azMateRevokeDeviceBtn" style="width:100%;padding:6px 10px;border-radius:7px;border:1px solid ${isDevRevoked ? "#C5A869" : "#B71C1C"};background:#141414;color:${isDevRevoked ? "#C5A869" : "#FCA5A5"};font:800 10px system-ui,sans-serif;cursor:pointer;">${isDevRevoked ? "Liberar Aparelho (" + escapeHtmlTac(mate.lastDeviceId) + ")" : "Revogar Aparelho (" + escapeHtmlTac(mate.lastDeviceId) + ")"}</button></div>`
+      : "";
     body.innerHTML =
       mateEmblemHtml +
       sosDetailHtml +
@@ -8235,6 +8239,7 @@
       bioHtml +
       medHtml +
       reqCheckBtnHtml +
+      revokeBtnHtml +
       dmQuickBtnHtml;
     const reqChkBtn = document.getElementById("azMateReqIntegrityBtn");
     if (reqChkBtn) { reqChkBtn.onclick = function () { if (window.AzIntegrityCheck && typeof window.AzIntegrityCheck.requestCheck === "function") window.AzIntegrityCheck.requestCheck(mate.uid); }; }
@@ -8258,6 +8263,19 @@
     if (sosRouteBtn) { sosRouteBtn.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (typeof window.startAzimuteRouteTo === "function") window.startAzimuteRouteTo(mate.lat, mate.lng, mate.qra || "SOS"); }; }
     const dmBtnEl = document.getElementById("azMateDirectMsgBtn");
     if (dmBtnEl) { dmBtnEl.onclick = function () { document.getElementById("azMateInspectModal").classList.remove("is-open"); if (window.AzRedeMensagens && typeof window.AzRedeMensagens.openDirectChat === "function") window.AzRedeMensagens.openDirectChat(mate.uid, mate.qra); }; }
+    const revBtnEl = document.getElementById("azMateRevokeDeviceBtn");
+    if (revBtnEl && mate.lastDeviceId && window.AzCrypto) {
+      revBtnEl.onclick = function () {
+        if (window.AzCrypto.isDeviceRevoked(tac.roomCode, mate.lastDeviceId)) {
+          window.AzCrypto.unrevokeDevice(tac.roomCode, mate.lastDeviceId);
+          showToast("Aparelho liberado na sala.");
+        } else {
+          window.AzCrypto.revokeDevice(tac.roomCode, mate.lastDeviceId);
+          showToast("Aparelho revogado na sala.");
+        }
+        renderMateInspectorContent();
+      };
+    }
     const k9InspBtn = document.getElementById("azMateInspectBloodhoundBtn");
     if (k9InspBtn) {
       const k9Active = isUidTrackedByBloodhound(mate.uid);
@@ -8998,8 +9016,13 @@
       if (cb) cb({ ok: Boolean(viaWs || viaBc), queued: Boolean(canQueue && !viaWs), viaWs: viaWs, viaBc: viaBc });
     };
     const secretKey = getRoomSecretKey();
+    const isCriticalSigKind = pkt.kind === "sos_priority" || pkt.kind === "integrity_ping" || pkt.kind === "integrity_ack" || pkt.kind === "biometrics" || pkt.kind === "emergency_sos";
     if (window.AzCrypto && typeof window.AzCrypto.encryptJson === "function") {
-      window.AzCrypto.encryptJson(pkt, secretKey)
+      const signPromise = (isCriticalSigKind && typeof window.AzCrypto.signEnvelope === "function")
+        ? window.AzCrypto.signEnvelope(pkt).catch(function () { return pkt; })
+        : Promise.resolve(pkt);
+      signPromise
+        .then(function (signedPkt) { return window.AzCrypto.encryptJson(signedPkt, secretKey); })
         .then(dispatchEncoded)
         .catch(function (errEnc) {
           if (typeof console !== "undefined" && console.warn) console.warn("[AZIMUTE] encryptJson falhou:", errEnc);
@@ -9029,6 +9052,20 @@
     if (!pkt || pkt.uid === tac.myId) return;
     if (pkt._devId && window.AzCrypto && typeof window.AzCrypto.isDeviceRevoked === "function" && window.AzCrypto.isDeviceRevoked(tac.roomCode, pkt._devId)) {
       return;
+    }
+    if (window.AzCrypto && typeof window.AzCrypto.verifyEnvelope === "function") {
+      if (pkt._sig) {
+        const ver = await window.AzCrypto.verifyEnvelope(pkt);
+        if (!ver || !ver.valid) return;
+      } else {
+        const isCriticalKind = pkt.kind === "sos_priority" || pkt.kind === "integrity_ping" || pkt.kind === "integrity_ack" || pkt.kind === "biometrics" || pkt.kind === "emergency_sos";
+        let strictSig = false;
+        try { strictSig = localStorage.getItem("az_room_strict_sig_v1") === "1"; } catch (_) {}
+        if (strictSig && isCriticalKind) return;
+      }
+    }
+    if (pkt._devId && tac.teammates && tac.teammates[pkt.uid]) {
+      tac.teammates[pkt.uid].lastDeviceId = pkt._devId;
     }
     if (typeof pkt.kind === "string" && (pkt.kind.startsWith("drone_live_") || pkt.kind.startsWith("drone_rtc_"))) {
       if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.handlePacket === "function") {

@@ -1202,6 +1202,11 @@
                   '<button type="button" id="azBioDisconnectBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#D6D3C9;font-size:10.5px;font-weight:700;cursor:pointer;">Desconectar</button>',
                 '</div>',
               '</div>',
+              '<div id="azSecDeviceBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;">',
+                '<div style="font-size:9.5px;font-weight:900;color:#C5A869;">IDENTIDADE DO APARELHO (ECDSA P-256)</div>',
+                '<div id="azSecDeviceIdTxt" style="font-size:10px;color:#D6D3C9;font-family:monospace;">ID: carregando...</div>',
+                '<div id="azSecRevokedListTxt" style="font-size:10px;color:#9CA3AF;">Nenhum aparelho revogado na sala.</div>',
+              '</div>',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
                 '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
@@ -1320,6 +1325,17 @@
     }
     if (restEl && doc.activeElement !== restEl) restEl.value = String(snap.restingHr || 70);
     if (limEl && doc.activeElement !== limEl) limEl.value = String(snap.hrAlertLimit || 160);
+    const devIdEl = doc.getElementById("azSecDeviceIdTxt");
+    const revListEl = doc.getElementById("azSecRevokedListTxt");
+    if (devIdEl && global.AzCrypto && typeof global.AzCrypto.getCachedDeviceId === "function") {
+      const cid = global.AzCrypto.getCachedDeviceId();
+      devIdEl.textContent = "ID: " + (cid || "aguardando WebCrypto");
+    }
+    if (revListEl && global.AzCrypto && typeof global.AzCrypto.listRevokedDevices === "function") {
+      const room = (global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) || "DEFAULT";
+      const revs = global.AzCrypto.listRevokedDevices(room);
+      revListEl.textContent = revs.length ? ("Revogados (" + room + "): " + revs.join(", ")) : "Nenhum aparelho revogado na sala.";
+    }
   }
 
   function syncAccountUiAll() {
