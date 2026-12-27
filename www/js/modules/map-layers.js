@@ -463,7 +463,7 @@
   }
 
   function cloneTacData(obj) {
-    try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+    return window.AzMapHistoryStore ? window.AzMapHistoryStore.cloneData(obj) : obj;
   }
 
   function showToast(msg, ms, isAlert) {
@@ -9066,6 +9066,9 @@
     }
     if (pkt._devId && tac.teammates && tac.teammates[pkt.uid]) {
       tac.teammates[pkt.uid].lastDeviceId = pkt._devId;
+    }
+    if (window.AzRoomTransport && typeof window.AzRoomTransport.dispatchRegistered === "function" && window.AzRoomTransport.dispatchRegistered(pkt)) {
+      return;
     }
     if (typeof pkt.kind === "string" && (pkt.kind.startsWith("drone_live_") || pkt.kind.startsWith("drone_rtc_"))) {
       if (window.AzDroneLiveRx && typeof window.AzDroneLiveRx.handlePacket === "function") {
