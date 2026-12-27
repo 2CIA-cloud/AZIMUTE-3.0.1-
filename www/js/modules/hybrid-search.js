@@ -495,6 +495,18 @@
     if (ov) ov.classList.remove("is-open");
     const tog = document.getElementById("azHudSearchToggleBtn");
     if (tog) tog.classList.remove("is-active");
+
+    if (map && typeof map.on === "function" && !map._azDestCardClickBound) {
+      map._azDestCardClickBound = true;
+      map.on("click", (ev) => {
+        if (!activeDest) return;
+        const origTarget = ev && ev.originalEvent && ev.originalEvent.target;
+        if (origTarget && origTarget.closest && origTarget.closest(".maplibregl-marker, .maplibregl-popup, #azDestCard2d")) {
+          return;
+        }
+        clearActiveDestination();
+      });
+    }
   }
 
   function clearActiveDestination() {
@@ -510,7 +522,10 @@
     }
     syncOfflineVectorLine();
     const card = document.getElementById("azDestCard2d");
-    if (card) card.classList.add("hidden");
+    if (card) {
+      card.classList.add("hidden");
+      card.remove();
+    }
   }
 
   function wireHybridInput(inputEl, listEl) {
@@ -590,6 +605,18 @@
       document.getElementById("azGeoSearchInput"),
       document.getElementById("azGeoSearchResults")
     );
+    const closeSearchBtn = document.getElementById("azCloseAddressSearchBtn");
+    if (closeSearchBtn && !closeSearchBtn.dataset.azHybClear) {
+      closeSearchBtn.dataset.azHybClear = "1";
+      closeSearchBtn.addEventListener("click", () => {
+        const inp = document.getElementById("azMapAddressInput");
+        const lst = document.getElementById("azAddressResultsList");
+        if (inp) inp.value = "";
+        if (lst) lst.innerHTML = "";
+        clearActiveDestination();
+      });
+    }
+    global.addEventListener("hashchange", clearActiveDestination);
   }
 
   if (typeof document !== "undefined") {

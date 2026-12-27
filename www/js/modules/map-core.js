@@ -4212,11 +4212,64 @@ function initAzimuteGeo() {
     if (hdgTxt) hdgTxt.textContent = String(h).padStart(3, "0") + "\u00B0 " + headingToCardinal(h);
   }
 
+  function ensureSv360Preconnect() {
+    if (typeof document === "undefined" || document.getElementById("azSv360Preconnect")) return;
+    ["https://maps.googleapis.com", "https://www.google.com"].forEach(function (href, idx) {
+      const l = document.createElement("link");
+      if (idx === 0) l.id = "azSv360Preconnect";
+      l.rel = "preconnect";
+      l.href = href;
+      l.crossOrigin = "anonymous";
+      document.head.appendChild(l);
+    });
+  }
+
   function renderSv360IframeFallback(bodyEl, lt, ln, headingDeg) {
     if (!bodyEl) return;
     _azSv360Panorama = null;
     const iframeUrl = buildSv360Url(lt, ln, headingDeg);
-    bodyEl.innerHTML = '<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen loading="lazy" style="width:100%;height:calc(100% - 38px);min-height:220px;flex:1;border:0;border-radius:8px;background:#161616;display:block;"></iframe>';
+    let ifr = document.getElementById("azSv360Iframe");
+    let loader = document.getElementById("azSv360LoadingBar");
+    if (!ifr) {
+      bodyEl.innerHTML =
+        '<div id="azSv360LoadingBar" style="position:absolute;inset:0;z-index:3;background:#0D0D0D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;">' +
+          '<div style="font:700 12px system-ui,sans-serif;color:#C5A869;">Carregando vista 360...</div>' +
+          '<button type="button" id="azSv360ExtBtn" style="padding:6px 12px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:700 11px system-ui,sans-serif;cursor:pointer;">Abrir Externo</button>' +
+        '</div>' +
+        '<iframe id="azSv360Iframe" src="' + iframeUrl + '" allowfullscreen style="width:100%;height:calc(100% - 38px);min-height:220px;flex:1;border:0;border-radius:8px;background:#0D0D0D;display:block;"></iframe>';
+      ifr = document.getElementById("azSv360Iframe");
+      loader = document.getElementById("azSv360LoadingBar");
+    } else {
+      if (loader) loader.style.display = "flex";
+      ifr.src = iframeUrl;
+    }
+    const extBtn = document.getElementById("azSv360ExtBtn");
+    if (extBtn) {
+      extBtn.onclick = function () {
+        if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.openStreetView === "function") {
+          window.AzNexos.native.openStreetView(lt, ln);
+        } else {
+          window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + lt + "," + ln, "_blank", "noopener,noreferrer");
+        }
+      };
+    }
+    if (ifr) {
+      let done = false;
+      const timer = setTimeout(function () {
+        if (done) return;
+        const ld = document.getElementById("azSv360LoadingBar");
+        if (ld) {
+          const msg = ld.querySelector("div");
+          if (msg) msg.textContent = "Carregamento lento. Use Abrir Externo para ver no Street View.";
+        }
+      }, 7000);
+      ifr.onload = function () {
+        done = true;
+        clearTimeout(timer);
+        const ld = document.getElementById("azSv360LoadingBar");
+        if (ld) ld.style.display = "none";
+      };
+    }
   }
 
   function loadGoogleMapsJsApi(keyVal) {
@@ -4371,8 +4424,35 @@ function initAzimuteGeo() {
     if (!isOnline) {
       if (bodyEl) bodyEl.innerHTML = '<div style="padding:18px 12px;height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1px solid #2A2A2A;border-radius:8px;text-align:center;color:#C5A869;font:700 11.5px system-ui,sans-serif;">Sem conex\u00E3o com a internet. Mapa offline mantido ativo.</div>';
     } else if (bodyEl) {
+      ensureSv360Preconnect();
+      bodyEl.innerHTML =
+        '<div id="azSv360InitLoader" style="position:absolute;inset:0;z-index:2;background:#0D0D0D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center;">' +
+          '<div style="font:700 12px system-ui,sans-serif;color:#C5A869;">Carregando vista 360...</div>' +
+          '<button type="button" id="azSv360QuickExtBtn" style="padding:6px 12px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:700 11px system-ui,sans-serif;cursor:pointer;">Abrir Externo</button>' +
+        '</div>';
+      const quickExt = document.getElementById("azSv360QuickExtBtn");
+      if (quickExt) {
+        quickExt.onclick = function () {
+          if (window.AzNexos && window.AzNexos.native && typeof window.AzNexos.native.openStreetView === "function") {
+            window.AzNexos.native.openStreetView(_azSv360Lat, _azSv360Lng);
+          } else {
+            window.open("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=" + _azSv360Lat + "," + _azSv360Lng, "_blank", "noopener,noreferrer");
+          }
+        };
+      }
+      let svResolved = false;
+      const svTimeout = setTimeout(function () {
+        if (svResolved) return;
+        svResolved = true;
+        if (document.getElementById("azSv360Body") && panel.style.display === "flex") {
+          renderSv360IframeFallback(bodyEl, _azSv360Lat, _azSv360Lng, _azSv360Heading);
+        }
+      }, 7000);
       const keyVal = getSv360ApiKey();
       loadGoogleMapsJsApi(keyVal).then(function (gm) {
+        if (svResolved) return;
+        svResolved = true;
+        clearTimeout(svTimeout);
         if (!document.getElementById("azSv360Body") || panel.style.display !== "flex" || _azGmapsAuthFailed) return;
         _azSv360Panorama = new gm.StreetViewPanorama(bodyEl, {
           position: { lat: _azSv360Lat, lng: _azSv360Lng },
@@ -4406,6 +4486,8 @@ function initAzimuteGeo() {
           }
         });
       }).catch(function () {
+        svResolved = true;
+        clearTimeout(svTimeout);
         if (document.getElementById("azSv360Body") && panel.style.display === "flex") {
           renderSv360IframeFallback(bodyEl, _azSv360Lat, _azSv360Lng, _azSv360Heading);
         }

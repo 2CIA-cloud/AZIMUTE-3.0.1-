@@ -416,8 +416,14 @@ public class AzimuteQthService extends Service implements SensorEventListener {
             metaTail.append(lastUnit.trim());
         }
         if (lastAcc != null && !lastAcc.trim().isEmpty()) {
+            String accFormatted = lastAcc.trim();
+            if (accFormatted.matches("^\\d+(?:\\.\\d+)?$")) {
+                try {
+                    accFormatted = "GPS ±" + Math.round(Double.parseDouble(accFormatted)) + "m";
+                } catch (NumberFormatException ignored) {}
+            }
             if (metaTail.length() > 0) metaTail.append(" • ");
-            metaTail.append(lastAcc.trim());
+            metaTail.append(accFormatted);
         }
         String metaLine = metaTail.toString();
         String collapsedLine = metaLine.isEmpty() ? suburbDisplay : (suburbDisplay + " • " + metaLine);

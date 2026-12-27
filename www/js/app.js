@@ -3362,7 +3362,7 @@
         function getQuickAccessConfig() {
             const defaultList = AZIMUTE_QUICK_ACCESS_CATALOG.map(item => ({
                 id: item.id,
-                enabled: item.id !== 'foto_numeros' && item.defaultEnabled
+                enabled: Boolean(item.defaultEnabled)
             }));
             try {
                 if (localStorage.getItem('az_qa_home_v12') !== '1') {
@@ -3410,7 +3410,15 @@
                             localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(merged));
                         }
                     }
-                    if (localStorage.getItem('az_qa_scanner_pref_v1') !== '1') {
+                    if (localStorage.getItem('az_qa_scanner_6th_v2') !== '1') {
+                        localStorage.setItem('az_qa_scanner_6th_v2', '1');
+                        const enabledNow = merged.filter(x => x.enabled).length;
+                        const scanEntry = merged.find(x => x.id === 'foto_numeros');
+                        if (scanEntry && !scanEntry.enabled && enabledNow < 6) {
+                            scanEntry.enabled = true;
+                            localStorage.setItem(AZIMUTE_QUICK_ACCESS_STORAGE_KEY, JSON.stringify(merged));
+                        }
+                    } else if (false) {
                         localStorage.setItem('az_qa_scanner_pref_v1', '1');
                         const scanEntry = merged.find(x => x.id === 'foto_numeros');
                         if (scanEntry && !scanEntry.enabled) {
@@ -3827,6 +3835,28 @@
             });
             const waMod = document.getElementById('azWhatsappGroupModal');
             if (waMod && waMod.style.display === 'flex') waMod.style.display = 'none';
+            if (typeof window.closePrimePostosDirectory === 'function') {
+                try { window.closePrimePostosDirectory(); } catch (_) {}
+            }
+            const aprsMod = document.getElementById('azRedeAprsModal');
+            if (aprsMod) aprsMod.style.display = 'none';
+            const svMod = document.getElementById('azStreetView360Modal');
+            if (svMod) {
+                svMod.classList.remove('is-open');
+                svMod.style.display = 'none';
+                if (document.body) document.body.classList.remove('az-sv360-open');
+            }
+            if (window.AzHybridSearch && typeof window.AzHybridSearch.clearActiveDestination === 'function') {
+                try { window.AzHybridSearch.clearActiveDestination(); } catch (_) {}
+            }
+            if (viewId === 'regioes') {
+                document.querySelectorAll('#view-regioes [data-region-box]').forEach(box => {
+                    const b = box.querySelector('[data-region-body]');
+                    const i = box.querySelector('[data-region-ico]');
+                    if (b) b.classList.add('hidden');
+                    if (i) i.style.transform = 'rotate(0deg)';
+                });
+            }
             if (window.AzExternalViewer) {
                 try { window.AzExternalViewer.closeAnyModalOnBack(); } catch (_) {}
             }

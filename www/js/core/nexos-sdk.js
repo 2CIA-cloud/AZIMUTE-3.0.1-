@@ -408,7 +408,12 @@
     const domSubClean = domSubEl && domSubEl.textContent ? domSubEl.textContent.replace(/^Bairro:\s*/i, "").split("•")[0].trim() : "";
     const rawStreet = String(v.fullAddress || v.street || lastLockQth.street || "Sincronizando QTH...").replace(/^QTH:\s*/i, "").trim();
     const rawSuburb = String(v.suburb || domSubClean || v.city || lastLockQth.suburb || "").replace(/^Bairro:\s*/i, "").split("•")[0].trim();
-    const accText = v.acc || (accEl && accEl.textContent ? accEl.textContent.replace(/^Precisão:\s*/i, "").trim() : "");
+    const rawAccVal = v.acc !== undefined && v.acc !== null && String(v.acc).trim() !== ""
+      ? String(v.acc).trim()
+      : (accEl && accEl.textContent ? accEl.textContent.replace(/^Precisão:\s*/i, "").trim() : "");
+    const accText = /^\d+(?:\.\d+)?$/.test(rawAccVal)
+      ? ("GPS ±" + Math.round(Number(rawAccVal)) + "m")
+      : rawAccVal;
     return {
       street: rawStreet || "Sincronizando QTH...",
       suburb: rawSuburb,

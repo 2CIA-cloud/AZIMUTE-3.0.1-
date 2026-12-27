@@ -810,6 +810,65 @@
             }
 
             // Atualiza também os 2 Quadros de Resumo no Topo da Tela Inicial
+            // Atualiza bloco QTH ao vivo (#azMapBottomQthCard) sem trava rígida de precisão
+            const mapLiveQthEl = document.getElementById('azMapLiveQthText');
+            const mapLiveSectorEl = document.getElementById('azMapLiveSectorText');
+            const mapLiveMetaEl = document.getElementById('azMapLiveMetaBadge');
+            const mapLiveCardEl = document.getElementById('azMapBottomQthCard');
+            if (mapLiveQthEl) {
+                const hasStreet = typeof azimuteLastStreet === 'string' && azimuteLastStreet.trim() && !/Sincronizando|Aguardando/i.test(azimuteLastStreet);
+                const subCity = [azimuteCurrentSuburb, azimuteCurrentCity].filter(Boolean).join(' • ');
+                if (hasStreet) {
+                    mapLiveQthEl.textContent = formatFullStatusBarQth(azimuteLastStreet, subCity);
+                } else if (subCity) {
+                    mapLiveQthEl.textContent = subCity;
+                } else if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
+                    mapLiveQthEl.textContent = Number(lat).toFixed(5) + ', ' + Number(lon).toFixed(5);
+                }
+            }
+            if (mapLiveSectorEl) {
+                mapLiveSectorEl.textContent = closestArea.unidade || closestArea.rede || 'Setor sincronizado';
+            }
+            if (mapLiveMetaEl) {
+                const accNum = Number(acc);
+                mapLiveMetaEl.textContent = (Number.isFinite(accNum) && accNum > 0) ? ('±' + Math.round(accNum) + ' m') : '-- m';
+            }
+            if (mapLiveCardEl && mapLiveCardEl.dataset.azQthClickWired !== '1') {
+                mapLiveCardEl.dataset.azQthClickWired = '1';
+                mapLiveCardEl.style.cursor = 'pointer';
+                mapLiveCardEl.title = 'Toque para atualizar GPS/QTH e centralizar o mapa';
+                mapLiveCardEl.addEventListener('click', function (ev) {
+                    if (ev && ev.target && ev.target.closest && ev.target.closest('#azMapBottomRouteBtn')) return;
+                    const tacObj = (window.AzTac && window.AzTac.tac) || window.azTacState || {};
+                    const curLat = Number((tacObj.myPos && tacObj.myPos.lat) || azimuteLastGeoLat || lat);
+                    const curLon = Number((tacObj.myPos && tacObj.myPos.lng) || azimuteLastGeoLon || lon);
+                    if (Array.isArray(tacObj.maps) && tacObj.maps.length && Number.isFinite(curLat) && Number.isFinite(curLon)) {
+                        const m = tacObj.maps.find(x => x && typeof x.flyTo === 'function') || tacObj.maps[0];
+                        if (m) m.flyTo({ center: [curLon, curLat], zoom: 17, essential: true });
+                    }
+                    if (typeof showToast === 'function') showToast('Atualizando GPS e QTH...', 1600);
+                    if (typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+                        navigator.geolocation.getCurrentPosition(function (pos) {
+                            if (!pos || !pos.coords) return;
+                            const nLat = pos.coords.latitude;
+                            const nLon = pos.coords.longitude;
+                            const nAcc = pos.coords.accuracy || 0;
+                            azimuteLastGeoLat = nLat;
+                            azimuteLastGeoLon = nLon;
+                            azimuteLastGeoAcc = nAcc;
+                            updateOfflineProximityData(nLat, nLon, nAcc);
+                            if (typeof resolveLocationName === 'function') {
+                                try { resolveLocationName(nLat, nLon, true); } catch (_) {}
+                            }
+                            if (Array.isArray(tacObj.maps) && tacObj.maps.length) {
+                                const m = tacObj.maps.find(x => x && typeof x.flyTo === 'function') || tacObj.maps[0];
+                                if (m) m.flyTo({ center: [nLon, nLat], zoom: 17, essential: true });
+                            }
+                        }, function () {}, { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 });
+                    }
+                });
+            }
+
             const homeRadio = document.getElementById('homeQuickRadio');
             const homeArea = document.getElementById('homeQuickArea');
             const homeHospName = document.getElementById('homeQuickHospName');
@@ -4119,13 +4178,13 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'azPrimeDirectoryModal';
-            modal.className = 'fixed inset-0 z-[9990] bg-[#09090B]/95 backdrop-blur-sm flex flex-col font-sans';
+            modal.className = 'fixed inset-0 z-[100050] bg-[#0D0D0D] flex flex-col font-sans max-h-[100dvh] overflow-hidden';
+            modal.style.backgroundColor = '#0D0D0D';
             modal.innerHTML = `
-                <div class="max-w-3xl w-full mx-auto flex flex-col h-full p-3 sm:p-4 gap-3">
+                <div class="max-w-3xl w-full mx-auto flex flex-col h-full max-h-[100dvh] p-3 sm:p-4 gap-3 bg-[#0D0D0D] overflow-hidden">
                     <div class="flex items-center justify-between gap-2 pt-1">
                         <div>
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#C5A869] block">Rede Credenciada SEPLAG-MG</span>
-                            <h2 class="text-lg sm:text-xl font-bold text-[#F5F5F5]">Postos PRIME por Cidade</h2>
+                            <h2 class="text-lg sm:text-xl font-bold text-[#C5A869]">Postos PRIME</h2>
                         </div>
                         <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[#141416] border border-[#262629] text-gray-300 hover:text-[#C5A869] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
                     </div>
