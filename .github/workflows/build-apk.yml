@@ -172,7 +172,7 @@ jobs:
             let st = fs.readFileSync(stPath, "utf8");
             st = st.replace(/#0D0D0D|#010101/gi, "#000000");
             if (!st.includes("android:windowBackground")) {
-              st = st.replace(/<\/style>/g, "    <item name=\"android:windowBackground\">#000000</item>\n        <item name=\"android:colorBackground\">#000000</item>\n        <item name=\"android:statusBarColor\">#000000</item>\n        <item name=\"android:navigationBarColor\">#000000</item>\n        <item name=\"android:windowLightStatusBar\">false</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n        <item name=\"android:windowLayoutInDisplayCutoutMode\">shortEdges</item>\n    </style>");
+              st = st.replace(/(<style[^>]*name="AppTheme\.NoActionBar"[^>]*>[\s\S]*?)(<\/style>)/, "$1    <item name=\"android:windowBackground\">#000000</item>\n        <item name=\"android:colorBackground\">#000000</item>\n        <item name=\"android:statusBarColor\">#000000</item>\n        <item name=\"android:navigationBarColor\">#000000</item>\n        <item name=\"android:windowDrawsSystemBarBackgrounds\">true</item>\n    $2");
             }
             fs.writeFileSync(stPath, st);
           }
@@ -202,7 +202,7 @@ jobs:
             fi
             echo "Building signed Release APK..."
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-key.jks
-            ./gradlew assembleRelease --no-daemon --stacktrace \
+            ./gradlew assembleRelease --no-daemon --stacktrace --info \
               -Paz.signing.store.file="$(pwd)/app/release-key.jks" \
               -Paz.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Paz.signing.key.alias="$ANDROID_KEY_ALIAS" \
@@ -210,7 +210,7 @@ jobs:
             test -f app/build/outputs/apk/release/app-release.apk
           else
             echo "Building Debug Sideload APK (no keystore secret set)..."
-            ./gradlew assembleDebug --no-daemon --stacktrace
+            ./gradlew assembleDebug --no-daemon --stacktrace --info
           fi
 
       - name: Upload APK Artifact
