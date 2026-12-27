@@ -1356,6 +1356,10 @@
   }
 
   function updatePinsBadgeCount() {
+    if (typeof global.azUpdatePinsCounter === "function") {
+      global.azUpdatePinsCounter();
+      return;
+    }
     const badge = typeof document !== "undefined" ? document.getElementById("azTopPinsCount") : null;
     if (badge) badge.textContent = String(getAllUnifiedPinsList().length);
   }

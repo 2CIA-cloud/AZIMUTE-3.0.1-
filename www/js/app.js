@@ -5931,3 +5931,16 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
     }
   };
 })();
+
+;(function () {
+  function updateHomeLiveClock() {
+    const el = document.getElementById("hudHomeLiveDateTime");
+    if (!el) return;
+    const now = new Date();
+    const d = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const t = now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    el.textContent = d + " • " + t;
+  }
+  updateHomeLiveClock();
+  setInterval(updateHomeLiveClock, 1000);
+})();

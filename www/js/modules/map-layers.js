@@ -5823,6 +5823,23 @@
     });
   }
 
+  function updatePinsCounter() {
+    const badge = document.getElementById("azTopPinsCount");
+    if (!badge) return;
+    let count = 0;
+    if (window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function") {
+      try {
+        count = window.AzPinsManager.getAllPins().length;
+      } catch (_) {
+        count = (tac.pins || []).filter(function (p) { return p && !p.isGhost; }).length;
+      }
+    } else {
+      count = (tac.pins || []).filter(function (p) { return p && !p.isGhost; }).length;
+    }
+    badge.textContent = String(count);
+  }
+  window.azUpdatePinsCounter = updatePinsCounter;
+
   function savePinsToStorage() {
     try {
       const compact = (tac.pins || []).filter(function (p) { return p && !p.isGhost; }).map(function (p) {
@@ -5834,6 +5851,7 @@
       });
       localStorage.setItem("az_tac_saved_pins_v1", JSON.stringify(compact));
     } catch (_) {}
+    updatePinsCounter();
   }
 
   function restoreSavedPinsFromStorage() {
@@ -5849,6 +5867,7 @@
         });
       }
     } catch (_) {}
+    updatePinsCounter();
   }
 
   function renderPinIconPickerGrid() {
@@ -7636,12 +7655,40 @@
     }, { passive: true, capture: true });
   }
 
+  function renderPinLocationInfo(locEl, addressStr, unitStr, loading) {
+    if (!locEl) return;
+    const addr = String(addressStr || "").trim();
+    const unit = String(unitStr || "").trim();
+    if (!addr && !unit && !loading) {
+      locEl.innerHTML = "";
+      locEl.style.display = "none";
+      return;
+    }
+    const addrHtml = addr
+      ? `<span class="az-pin-loc-addr">${escapeHtml(addr)}</span>`
+      : (loading ? `<span class="az-pin-loc-addr" style="color:#9E9A8F;">Localizando rua e bairro...</span>` : "");
+    const unitHtml = unit ? `<span class="az-pin-loc-unit">${escapeHtml(unit)}</span>` : "";
+    locEl.innerHTML = addrHtml + unitHtml;
+    locEl.style.display = (addrHtml || unitHtml) ? "flex" : "none";
+  }
+
+  function resolvePinUnitLabel(addressText, cityText, lat, lng) {
+    if (typeof window.azResolveTerritoryBadge === "function") {
+      try {
+        const res = window.azResolveTerritoryBadge(addressText || "", cityText || "", lat, lng);
+        if (res && res.label) return res.label;
+      } catch (_) {}
+    }
+    return "";
+  }
+
   function openPinDetailCard(pinObj) {
     if (!pinObj) return;
     tac.activePin = pinObj;
     const iconEl = document.getElementById("azPhotoViewerIcon");
     const titleEl = document.getElementById("azPhotoViewerTitle");
     const coordsEl = document.getElementById("azPhotoViewerCoords");
+    const locEl = document.getElementById("azPhotoViewerLocationInfo");
     const imgEl = document.getElementById("azPhotoViewerImg");
     const galEl = document.getElementById("azPhotoViewerGallery");
     const obsWrap = document.getElementById("azPhotoViewerObsWrap");
@@ -7650,9 +7697,50 @@
     const smartCol = resolveSmartDisplayColor(pinObj.colorHex || "#C5A869", "pin");
     if (iconEl) iconEl.innerHTML = buildPinCircleIconHtml(pinObj.iconId || "padrao", smartCol, 30);
     if (titleEl) titleEl.textContent = String(pinObj.rawTitle || pinObj.label || "MARCADOR").replace(/^\[FOTO\]\s*/i, "");
+    const latNum = Number(pinObj.lat);
+    const lngNum = Number(pinObj.lng);
     if (coordsEl) {
-      const addr = String(pinObj.endereco || "").trim();
-      coordsEl.textContent = addr || `${Number(pinObj.lat).toFixed(6)}, ${Number(pinObj.lng).toFixed(6)}`;
+      coordsEl.textContent = (Number.isFinite(latNum) && Number.isFinite(lngNum))
+        ? `${latNum.toFixed(6)}, ${lngNum.toFixed(6)}`
+        : "--";
+    }
+    if (locEl && Number.isFinite(latNum) && Number.isFinite(lngNum)) {
+      const cachedAddr = String(pinObj._resolvedAddress || pinObj.endereco || "").trim();
+      const cachedUnit = String(pinObj._resolvedUnit || resolvePinUnitLabel(cachedAddr, "", latNum, lngNum) || "").trim();
+      const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+      renderPinLocationInfo(locEl, cachedAddr, cachedUnit, !cachedAddr && isOnline);
+      if (!cachedAddr && isOnline) {
+        const targetId = pinObj.id;
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latNum.toFixed(6)}&lon=${lngNum.toFixed(6)}&zoom=18&addressdetails=1&accept-language=pt-BR`)
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data || !data.address) {
+              if (tac.activePin && tac.activePin.id === targetId) {
+                renderPinLocationInfo(locEl, "", cachedUnit, false);
+              }
+              return;
+            }
+            const a = data.address;
+            const road = a.road || a.pedestrian || a.footway || a.path || "";
+            const suburb = a.suburb || a.neighbourhood || a.quarter || "";
+            const city = a.city || a.town || a.municipality || "";
+            const fullAddr = [road, suburb].filter(Boolean).join(" - ") || [suburb, city].filter(Boolean).join(" - ") || "";
+            const unitLabel = resolvePinUnitLabel(`${suburb} ${fullAddr} ${data.display_name || ""}`, city, latNum, lngNum) || cachedUnit;
+            pinObj._resolvedAddress = fullAddr;
+            pinObj._resolvedUnit = unitLabel;
+            if (fullAddr && !pinObj.endereco) pinObj.endereco = fullAddr;
+            if (tac.activePin && tac.activePin.id === targetId) {
+              renderPinLocationInfo(locEl, fullAddr, unitLabel, false);
+            }
+          })
+          .catch(function () {
+            if (tac.activePin && tac.activePin.id === targetId) {
+              renderPinLocationInfo(locEl, cachedAddr, cachedUnit, false);
+            }
+          });
+      }
+    } else if (locEl) {
+      renderPinLocationInfo(locEl, "", "", false);
     }
     const photos = getPinPhotos(pinObj);
     if (imgEl) {
@@ -10996,12 +11084,21 @@
   onClick("azPinEditorPhotoCamBtn", function () {
     tac._pinPhotoSwapMode = false;
     const inp = document.getElementById("azPinEditorPhotoCamInp");
-    if (inp) inp.click();
+    if (inp) {
+      inp.setAttribute("accept", "image/*");
+      inp.setAttribute("capture", "environment");
+      inp.removeAttribute("multiple");
+      inp.click();
+    }
   });
   onClick("azPinEditorPhotoPickBtn", function () {
     tac._pinPhotoSwapMode = false;
     const inp = document.getElementById("azPinEditorPhotoFileInp");
-    if (inp) inp.click();
+    if (inp) {
+      inp.setAttribute("accept", "image/*");
+      inp.removeAttribute("capture");
+      inp.click();
+    }
   });
   onClick("azPinEditorPhotoSwapBtn", function () {
     tac._pinPhotoSwapMode = true;
@@ -13849,4 +13946,5 @@ function checkReagruparProximity() {
     readLocalBattery();
     runAutoStaticEnlaceSweep();
   }, 10000);
+  updatePinsCounter();
 })();

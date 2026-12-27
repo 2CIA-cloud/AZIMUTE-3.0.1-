@@ -613,7 +613,7 @@
     const history = getSearchHistory().slice(0, limit);
 
     if (!history.length) {
-      listEl.innerHTML = `<div class="az-hybrid-empty" style="font-size:11px;color:#8E8A7E;padding:6px 8px;">Nenhuma busca recente.</div>`;
+      listEl.innerHTML = `<div class="az-hybrid-empty">Nenhuma busca recente.</div>`;
       return;
     }
 
@@ -623,7 +623,9 @@
         return `
           <div class="az-search-hist-item">
             <button type="button" class="az-search-hist-main" data-hist-idx="${idx}">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              <span class="az-search-icon-circle">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              </span>
               <div class="az-search-hist-texts">
                 <div class="az-search-hist-title">${escapeHtml(item.title)}</div>
                 <div class="az-search-hist-sub">${sub}</div>
@@ -662,8 +664,8 @@
 
     if (!results.length) {
       listEl.innerHTML = isLoading
-        ? `<div class="az-hybrid-loading" style="font-size:11px;color:#C5A869;padding:6px 8px;">Buscando ruas...</div>`
-        : `<div class="az-hybrid-empty" style="font-size:11px;color:#9E9A8F;padding:6px 8px;">${escapeHtml(emptyMsg)}</div>`;
+        ? `<div class="az-hybrid-loading">Buscando ruas...</div>`
+        : `<div class="az-hybrid-empty">${escapeHtml(emptyMsg)}</div>`;
       return;
     }
 
@@ -686,13 +688,18 @@
           return `
             <div class="az-search-res-row">
               <button type="button" class="az-search-res-item az-hybrid-res-item" data-hyb-idx="${idx}" data-sr="${idx}">
-                <div class="az-hybrid-row-top">
-                  <span class="az-hybrid-title">${escapeHtml(it.title)}</span>
-                  ${badgeHtml}
-                </div>
-                <div class="az-hybrid-row-sub">
-                  <span>${escapeHtml(it.subtitle || it.category || "Local")}</span>
-                  ${distHtml}
+                <span class="az-search-icon-circle">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </span>
+                <div class="az-hybrid-res-texts">
+                  <div class="az-hybrid-row-top">
+                    <span class="az-hybrid-title">${escapeHtml(it.title)}</span>
+                    ${badgeHtml}
+                  </div>
+                  <div class="az-hybrid-row-sub">
+                    <span>${escapeHtml(it.subtitle || it.category || "Local")}</span>
+                    ${distHtml}
+                  </div>
                 </div>
               </button>
               <button type="button" class="az-search-res-save-btn ${saved ? "is-saved" : ""}" data-res-save="${idx}">${saved ? "Salvo" : "Salvar"}</button>
@@ -700,7 +707,7 @@
           `;
         })
         .join("") +
-      (isLoading ? `<div class="az-hybrid-loading" style="font-size:11px;color:#C5A869;padding:4px 8px;">Buscando mais ruas...</div>` : "");
+      (isLoading ? `<div class="az-hybrid-loading">Buscando mais ruas...</div>` : "");
 
     const dymBtn = listEl.querySelector("[data-didyoumean]");
     if (dymBtn) {
@@ -1293,6 +1300,16 @@
       });
     }
 
+    const closeSearchOverlay = () => {
+      const ov = document.getElementById("azMapSearchOverlay");
+      const tog = document.getElementById("azHudSearchToggleBtn");
+      const inp = document.getElementById("azMapAddressInput");
+      if (ov) ov.classList.remove("is-open");
+      if (tog) tog.classList.remove("is-active");
+      closeHamburgerMenu();
+      if (inp && typeof inp.blur === "function") inp.blur();
+    };
+
     const closeSearchBtn = document.getElementById("azCloseAddressSearchBtn");
     if (closeSearchBtn && !closeSearchBtn.dataset.azHybClear) {
       closeSearchBtn.dataset.azHybClear = "1";
@@ -1307,11 +1324,19 @@
           if (inp) inp.focus();
           return;
         }
+        closeSearchOverlay();
+      });
+    }
+
+    if (typeof document !== "undefined" && !document._azSearchOutsideBound) {
+      document._azSearchOutsideBound = true;
+      document.addEventListener("pointerdown", (ev) => {
         const ov = document.getElementById("azMapSearchOverlay");
+        if (!ov || !ov.classList.contains("is-open")) return;
         const tog = document.getElementById("azHudSearchToggleBtn");
-        if (ov) ov.classList.remove("is-open");
-        if (tog) tog.classList.remove("is-active");
-        closeHamburgerMenu();
+        const target = ev.target;
+        if (ov.contains(target) || (tog && tog.contains(target))) return;
+        closeSearchOverlay();
       });
     }
 

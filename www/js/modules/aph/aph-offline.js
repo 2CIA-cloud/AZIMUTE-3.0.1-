@@ -788,9 +788,9 @@ window.azStopAllAphMetronomes = function() {
     let activeStepIdx = 0;
     let isMarchBoxOpen = false;
     let tourniquetIntervalId = null;
-    let tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: 'MSD' };
+    let tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: 'MSD', alertIntervalMin: 15 };
     let tourniquetsList = [];
-    const TQ_MILESTONES_SEC = [1800, 3600, 5400, 7200]; // 30m, 60m, 90m, 120m
+    const TQ_REGIONS = ['MSD', 'MSE', 'MID', 'MIE', 'Juncional'];
     try {
         const rawT = localStorage.getItem(TOURNIQUET_KEY);
         if (rawT) {
@@ -798,26 +798,32 @@ window.azStopAllAphMetronomes = function() {
             if (p && typeof p === 'object') {
                 tourniquetState = Object.assign(tourniquetState, p);
                 if (Array.isArray(p.items)) {
-                    tourniquetsList = p.items.map(it => Object.assign({
+                    tourniquetsList = p.items.map((it, idx) => Object.assign({
                         id: 'tq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                        name: 'TQ #1',
+                        name: 'TQ #' + (idx + 1),
+                        patientName: it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')),
+                        region: it.region || 'MSD',
                         running: false,
                         startedAtMs: 0,
                         appliedAtMs: 0,
                         elapsedBeforeSec: 0,
+                        lastAlertMin: 0,
                         lastAlertMilestoneSec: 0
                     }, it));
                 }
             }
         }
-        if (tourniquetsList.length === 0 && (tourniquetState.running || tourniquetState.elapsedBeforeSec > 0)) {
+        if (tourniquetsList.length === 0) {
             tourniquetsList.push({
                 id: 'tq_primary',
-                name: 'TQ Principal (' + (tourniquetState.region || 'MSD') + ')',
+                name: 'Vítima 01',
+                patientName: 'Vítima 01',
+                region: tourniquetState.region || 'MSD',
                 running: !!tourniquetState.running,
                 startedAtMs: tourniquetState.startedAtMs || 0,
                 appliedAtMs: tourniquetState.startedAtMs || 0,
                 elapsedBeforeSec: tourniquetState.elapsedBeforeSec || 0,
+                lastAlertMin: 0,
                 lastAlertMilestoneSec: 0
             });
         }
@@ -1024,84 +1030,122 @@ window.azStopAllAphMetronomes = function() {
         } catch (_) {}
     }
 
+    function formatElapsedTourniquet(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const secs = s % 60;
+        if (hrs > 0) {
+            return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        }
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function sendAphLockscreenNotification(title, body) {
+        try {
+            if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+                navigator.serviceWorker.ready.then(function (reg) {
+                    if (reg && typeof reg.showNotification === 'function' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                        reg.showNotification(title, {
+                            body: body,
+                            tag: 'az-aph-tq-alert',
+                            renotify: true,
+                            requireInteraction: true,
+                            vibrate: [200, 100, 200, 100, 250]
+                        });
+                    }
+                }).catch(function () {});
+            } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                new Notification(title, { body: body, tag: 'az-aph-tq-alert', requireInteraction: true });
+            }
+        } catch (_) {}
+    }
+
     function checkTourniquetMilestones() {
         let changed = false;
+        const intervalMin = Math.max(15, Number(tourniquetState.alertIntervalMin) || 15);
         tourniquetsList.forEach(it => {
             if (!it.running) return;
             const sec = getItemElapsedSec(it);
-            TQ_MILESTONES_SEC.forEach(msSec => {
-                if (sec >= msSec && (it.lastAlertMilestoneSec || 0) < msSec) {
-                    it.lastAlertMilestoneSec = msSec;
-                    changed = true;
-                    triggerAphHaptic([0, 180, 90, 180, 90, 220]);
-                    if (typeof showToast === 'function') {
-                        const mins = Math.round(msSec / 60);
-                        showToast(`Alerta Torniquete (${it.name}): ${mins} min decorridos!`);
-                    }
+            const mins = Math.floor(sec / 60);
+            if (mins <= 0) return;
+            const prevMin = Number(it.lastAlertMin || 0);
+            const hitPeriodic = mins >= intervalMin && Math.floor(mins / intervalMin) > Math.floor(prevMin / intervalMin);
+            const hit120 = mins >= 120 && prevMin < 120;
+            const hit180 = mins >= 180 && prevMin < 180;
+            if (hitPeriodic || hit120 || hit180) {
+                it.lastAlertMin = mins;
+                changed = true;
+                triggerAphHaptic([0, 180, 90, 180, 90, 220]);
+                const pName = it.patientName || it.name || 'Paciente';
+                const pReg = it.region || 'MSD';
+                const msg = `Conferir torniquete ${pName} — ${pReg} — ${mins} min decorridos.`;
+                sendAphLockscreenNotification('Reavaliação de Torniquete', msg);
+                if (typeof showToast === 'function') {
+                    showToast(msg, 5000, mins >= 180);
                 }
-            });
+            }
         });
         if (changed) persistTourniquet();
     }
 
     function renderTourniquetUi() {
         checkTourniquetMilestones();
-        const txtEl = document.getElementById('aphTourniquetTimerText');
-        const appliedEl = document.getElementById('aphTourniquetAppliedAtText');
-        const btnEl = document.getElementById('btnAphTourniquetToggle');
         const alertEl = document.getElementById('aphTourniquetAlertLine');
-        const regEl = document.getElementById('aphTourniquetRegionSelect');
         const listEl = document.getElementById('aphTourniquetsList');
-        if (regEl && tourniquetState.region) regEl.value = tourniquetState.region;
+        const intSel = document.getElementById('aphTqAlertIntervalSelect');
+        if (intSel) intSel.value = String(tourniquetState.alertIntervalMin || 15);
 
-        const primary = tourniquetsList[0] || tourniquetState;
-        const sec = getTourniquetElapsedSec();
-        if (txtEl) txtEl.textContent = formatMmSs(sec);
-        if (appliedEl) {
-            if (primary.running && primary.startedAtMs > 0) {
-                const hhmm = new Date(primary.appliedAtMs || primary.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-                appliedEl.textContent = `Ativo • ${hhmm}`;
-            } else if (sec > 0) {
-                appliedEl.textContent = 'Pausado';
-            } else {
-                appliedEl.textContent = 'Parado • --:--';
-            }
-        }
-        if (btnEl) {
-            btnEl.textContent = primary.running ? 'Pausar' : 'Iniciar';
-            btnEl.className = primary.running
-                ? 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#7F1D1D] border border-red-500 text-white text-xs font-bold cursor-pointer'
-                : 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer';
-        }
-        const anyOver90 = tourniquetsList.some(it => getItemElapsedSec(it) >= 5400) || sec >= 5400;
-        if (alertEl) alertEl.classList.toggle('hidden', !anyOver90);
+        const anyCritical = tourniquetsList.some(it => getItemElapsedSec(it) >= 10800);
+        if (alertEl) alertEl.classList.toggle('hidden', !anyCritical);
 
         if (listEl) {
-            if (tourniquetsList.length === 0) {
-                listEl.innerHTML = '';
-            } else {
-                listEl.innerHTML = tourniquetsList.map((it, idx) => {
-                    const itSec = getItemElapsedSec(it);
-                    const hhmm = (it.appliedAtMs || it.startedAtMs)
-                        ? new Date(it.appliedAtMs || it.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                        : '--:--';
-                    const over90 = itSec >= 5400;
-                    return `
-                    <div class="bg-[#0D0D0D] border ${over90 ? 'border-red-500/70' : (it.running ? 'border-[#C5A869]/50' : 'border-[#262629]')} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-xs font-bold text-[#C5A869] truncate">${escHtml(it.name || ('TQ #' + (idx + 1)))}</span>
-                                <span class="text-[10px] text-gray-400 shrink-0">${hhmm}</span>
-                            </div>
-                            <span class="text-sm font-mono font-extrabold ${over90 ? 'text-red-400' : 'text-white'}">${formatMmSs(itSec)}</span>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg ${it.running ? 'bg-[#7F1D1D] text-white' : 'bg-[#1C1C1F] text-gray-200'} border border-[#262629] text-[11px] font-semibold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] w-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-xs font-bold cursor-pointer" title="Encerrar / Remover">✕</button>
-                        </div>
-                    </div>`;
+            listEl.innerHTML = tourniquetsList.map((it, idx) => {
+                const itSec = getItemElapsedSec(it);
+                const mins = Math.floor(itSec / 60);
+                const hhmm = (it.appliedAtMs || it.startedAtMs)
+                    ? new Date(it.appliedAtMs || it.startedAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    : '--:--';
+
+                let cardStyle = 'border-[#2E7D32] bg-[#2E7D32]/12';
+                let statusLbl = 'Janela segura (0-119m)';
+                let timerCls = 'text-[#4ADE80]';
+                if (mins >= 180) {
+                    cardStyle = 'border-[#B71C1C] bg-[#B71C1C]/20';
+                    statusLbl = 'Crítico (>= 180m)';
+                    timerCls = 'text-red-300';
+                } else if (mins >= 120) {
+                    cardStyle = 'border-[#D4A017] bg-[#D4A017]/15';
+                    statusLbl = 'Atenção (120-179m)';
+                    timerCls = 'text-[#FDE047]';
+                } else if (!it.running && itSec === 0) {
+                    cardStyle = 'border-[#262629] bg-[#0D0D0D]';
+                    statusLbl = 'Pronto';
+                    timerCls = 'text-[#F5F5F5]';
+                }
+
+                const regionPills = TQ_REGIONS.map(reg => {
+                    const active = (it.region || 'MSD') === reg;
+                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#141416] text-gray-300 border-[#262629]'}">${reg}</button>`;
                 }).join('');
-            }
+
+                return `
+                <div class="rounded-xl border p-2.5 space-y-2 transition-colors ${cardStyle}">
+                    <div class="flex items-center justify-between gap-2">
+                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-8 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                        <span class="text-[10px] font-mono text-gray-300 shrink-0">${hhmm}</span>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="w-7 h-7 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-gray-300 hover:text-red-400 text-xs font-bold cursor-pointer shrink-0" title="Remover">✕</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1">${regionPills}</div>
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <div>
+                            <span class="text-lg font-mono font-extrabold tabular-nums ${timerCls}">${formatElapsedTourniquet(itSec)}</span>
+                            <span class="text-[10px] text-gray-300 block">${statusLbl}</span>
+                        </div>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[34px] px-3 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-xs font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
+                    </div>
+                </div>`;
+            }).join('');
         }
     }
 
@@ -1183,8 +1227,61 @@ window.azStopAllAphMetronomes = function() {
         syncNativeAphTourniquetNotification(true);
     }
 
+    function addNewTourniquetCard() {
+        const idx = tourniquetsList.length + 1;
+        const pName = 'Vítima ' + String(idx).padStart(2, '0');
+        const now = Date.now();
+        tourniquetsList.push({
+            id: 'tq_' + now + '_' + Math.random().toString(36).slice(2, 6),
+            name: pName,
+            patientName: pName,
+            region: 'MSD',
+            running: false,
+            startedAtMs: 0,
+            appliedAtMs: 0,
+            elapsedBeforeSec: 0,
+            lastAlertMin: 0,
+            lastAlertMilestoneSec: 0
+        });
+        persistTourniquet();
+        ensureTourniquetTick();
+    }
+
+    function setTourniquetPatient(id, val) {
+        const it = tourniquetsList.find(x => x.id === id);
+        if (!it) return;
+        const clean = String(val || '').trim() || it.name || 'Paciente';
+        it.patientName = clean;
+        it.name = clean;
+        persistTourniquet();
+    }
+
+    function setTourniquetRegion(id, reg) {
+        const it = tourniquetsList.find(x => x.id === id);
+        if (!it) return;
+        it.region = TQ_REGIONS.includes(reg) ? reg : 'MSD';
+        persistTourniquet();
+        renderTourniquetUi();
+    }
+
+    function setTourniquetAlertInterval(mins) {
+        tourniquetState.alertIntervalMin = Number(mins) === 30 ? 30 : 15;
+        persistTourniquet();
+    }
+
     function removeTourniquetById(id) {
-        tourniquetsList = tourniquetsList.filter(x => x.id !== id);
+        if (tourniquetsList.length <= 1) {
+            const only = tourniquetsList[0];
+            if (only) {
+                only.running = false;
+                only.startedAtMs = 0;
+                only.appliedAtMs = 0;
+                only.elapsedBeforeSec = 0;
+                only.lastAlertMin = 0;
+            }
+        } else {
+            tourniquetsList = tourniquetsList.filter(x => x.id !== id);
+        }
         triggerAphHaptic([0, 50]);
         persistTourniquet();
         ensureTourniquetTick();
@@ -1563,6 +1660,221 @@ window.azStopAllAphMetronomes = function() {
         selectMarchStep(activeStepIdx, { speak: false, init: true });
         ensureTourniquetTick();
         loadCaseRecords();
+        renderIfakGrid();
+        evaluateTriage();
+    }
+
+    /* ==================== IFAK & TRIAGEM INTELIGENTE (M.A.R.C.H.) ==================== */
+    const IFAK_KEY = 'az_aph_ifak_v1';
+    const IFAK_REVIEW_KEY = 'az_aph_ifak_reviewed_at';
+    const IFAK_CATALOG = [
+        { id: 'torniquete', label: 'Torniquete' },
+        { id: 'gaze_hemostatica', label: 'Gaze Hemostática' },
+        { id: 'bandagem_israelense', label: 'Bandagem Israelense' },
+        { id: 'selo_torax', label: 'Selo de Tórax' },
+        { id: 'manta_aluminizada', label: 'Manta Aluminizada' },
+        { id: 'canula_nasofaringea', label: 'Cânula Nasofaríngea' },
+        { id: 'luvas', label: 'Luvas' },
+        { id: 'tesoura', label: 'Tesoura' }
+    ];
+    let ifakInventory = {};
+    try {
+        const rawIfak = localStorage.getItem(IFAK_KEY);
+        if (rawIfak) ifakInventory = JSON.parse(rawIfak) || {};
+    } catch (_) {}
+    IFAK_CATALOG.forEach(it => {
+        if (typeof ifakInventory[it.id] !== 'number') {
+            ifakInventory[it.id] = 1;
+        }
+    });
+
+    const triageSigns = { hemorragia: false, torax: false, pulso_ausente: false, hipotermia: false, inconsciente: false };
+
+    function saveIfakInventory() {
+        try {
+            localStorage.setItem(IFAK_KEY, JSON.stringify(ifakInventory));
+        } catch (_) {}
+        if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncIfakSummary === 'function') {
+            window.AzOperatorAccount.syncIfakSummary(getIfakSummary());
+        }
+    }
+
+    function getIfakSummary() {
+        return IFAK_CATALOG.map(it => ({ id: it.id, label: it.label, qty: Math.max(0, Number(ifakInventory[it.id] || 0)) }));
+    }
+
+    function adjustIfakQty(itemId, delta) {
+        ifakInventory[itemId] = Math.max(0, Number(ifakInventory[itemId] || 0) + delta);
+        saveIfakInventory();
+        renderIfakGrid();
+        evaluateTriage();
+    }
+
+    function confirmIfakReview() {
+        try {
+            localStorage.setItem(IFAK_REVIEW_KEY, String(Date.now()));
+        } catch (_) {}
+        renderIfakGrid();
+        if (typeof showToast === 'function') showToast('Revisão do IFAK registrada.');
+    }
+
+    function renderIfakGrid() {
+        const grid = document.getElementById('aphIfakItemsGrid');
+        const revEl = document.getElementById('aphIfakReviewStatus');
+        if (revEl) {
+            let lastTs = 0;
+            try { lastTs = Number(localStorage.getItem(IFAK_REVIEW_KEY) || 0); } catch (_) {}
+            if (!lastTs) {
+                revEl.textContent = 'Revisão pendente — conferir validades e quantidades.';
+                revEl.className = 'text-[11px] text-[#D4A017] font-semibold';
+            } else {
+                const days = Math.floor((Date.now() - lastTs) / 86400000);
+                if (days >= 30) {
+                    revEl.textContent = `Revisar IFAK (${days} dias desde a última conferência).`;
+                    revEl.className = 'text-[11px] text-red-300 font-semibold';
+                } else {
+                    revEl.textContent = `Revisado há ${days} dia(s) • Próxima em ${30 - days} dia(s).`;
+                    revEl.className = 'text-[11px] text-gray-400';
+                }
+            }
+        }
+        if (!grid) return;
+        grid.innerHTML = IFAK_CATALOG.map(it => {
+            const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
+            const has = qty > 0;
+            return `
+            <div class="bg-[#0D0D0D] border ${has ? 'border-[#262629]' : 'border-red-500/40'} rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
+                    <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${it.id}', -1)" class="w-7 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                    <span class="w-6 text-center text-xs font-mono font-bold text-[#F5F5F5] tabular-nums">${qty}</span>
+                    <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${it.id}', 1)" class="w-7 h-7 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function toggleTriageSign(signKey) {
+        triageSigns[signKey] = !triageSigns[signKey];
+        const btn = document.querySelector(`[data-aph-sign="${signKey}"]`);
+        if (btn) {
+            btn.className = triageSigns[signKey]
+                ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[11px] font-bold text-[#0D0D0D] cursor-pointer'
+                : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer';
+        }
+        evaluateTriage();
+    }
+
+    function findTeamMemberWithIfakItem(itemId) {
+        const teamMap = window.AzIfakTeamMap || {};
+        for (const uid of Object.keys(teamMap)) {
+            const entry = teamMap[uid];
+            if (!entry || !Array.isArray(entry.items)) continue;
+            const found = entry.items.find(x => x.id === itemId && Number(x.qty) > 0);
+            if (found) return entry.qra || uid;
+        }
+        return '';
+    }
+
+    function evaluateTriage() {
+        const badge = document.getElementById('aphTriageStatusBadge');
+        const conductEl = document.getElementById('aphTriageConductText');
+        const ifakBox = document.getElementById('aphTriageIfakMatchBox');
+        if (!badge || !conductEl) return;
+
+        const spo2 = Number((document.getElementById('aphTriageSpo2') || {}).value || 0);
+        const hr = Number((document.getElementById('aphTriageHr') || {}).value || 0);
+        const pas = Number((document.getElementById('aphTriagePas') || {}).value || 0);
+        const hasAnyVital = spo2 > 0 || hr > 0 || pas > 0 || Object.values(triageSigns).some(Boolean);
+
+        if (!hasAnyVital) {
+            badge.textContent = 'Aguardando dados';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1C1C1F] border border-[#262629] text-gray-300';
+            conductEl.textContent = 'Informe SpO2, FC, PA ou sinais clínicos para gerar conduta M.A.R.C.H. imediata.';
+            if (ifakBox) ifakBox.classList.add('hidden');
+            return;
+        }
+
+        let level = 'Estável / Normal';
+        let badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]';
+        const actions = [];
+        const neededIds = new Set();
+
+        if (triageSigns.hemorragia) {
+            level = 'Crítico';
+            actions.push('M: Controle imediato de hemorragia (torniquete em extremidade ou empacotamento com gaze hemostática em juncional).');
+            neededIds.add('torniquete');
+            neededIds.add('gaze_hemostatica');
+            neededIds.add('bandagem_israelense');
+        }
+        if (spo2 > 0 && spo2 < 90) {
+            level = 'Crítico';
+            actions.push(`A/R: SpO2 ${spo2}% crítico — intervir imediatamente na via aérea e ventilação.`);
+            neededIds.add('canula_nasofaringea');
+            if (triageSigns.torax) neededIds.add('selo_torax');
+        } else if (spo2 >= 90 && spo2 <= 94) {
+            if (level !== 'Crítico') level = 'Atenção';
+            actions.push(`A/R: SpO2 ${spo2}% em atenção — checar via aérea, posicionamento e vedação de tórax se houver lesão.`);
+            if (triageSigns.torax) neededIds.add('selo_torax');
+        } else if (spo2 >= 95) {
+            actions.push(`R: SpO2 ${spo2}% adequado.`);
+        }
+
+        if (triageSigns.torax) {
+            if (level !== 'Crítico') level = 'Atenção';
+            actions.push('R: Lesão torácica — aplicar selo de tórax valvulado na expiração.');
+            neededIds.add('selo_torax');
+        }
+        if (triageSigns.inconsciente) {
+            level = 'Crítico';
+            actions.push('A: Inconsciente — desobstruir via aérea e considerar cânula nasofaríngea (se sem suspeita de base de crânio).');
+            neededIds.add('canula_nasofaringea');
+        }
+        if ((pas > 0 && pas < 90) || triageSigns.pulso_ausente || hr >= 120) {
+            level = 'Crítico';
+            actions.push('C/H: Sinais de choque (PAS < 90 mmHg ou pulso radial ausente) — controlar hemorragia, prevenir hipotermia com manta aluminizada, estabilizar e priorizar transporte.');
+            neededIds.add('manta_aluminizada');
+        }
+        if (triageSigns.hipotermia) {
+            if (level !== 'Crítico') level = 'Atenção';
+            actions.push('H: Prevenir hipotermia — isolar do solo e cobrir com manta aluminizada.');
+            neededIds.add('manta_aluminizada');
+        }
+
+        if (level === 'Crítico') {
+            badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#B71C1C]/30 border border-[#B71C1C] text-red-200';
+        } else if (level === 'Atenção') {
+            badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D4A017]/25 border border-[#D4A017] text-[#FDE047]';
+        }
+        badge.textContent = level;
+        badge.className = badgeCls;
+        conductEl.innerHTML = actions.length ? actions.map(a => `<div>• ${escHtml(a)}</div>`).join('') : 'Parâmetros dentro da faixa esperada. Manter monitorização.';
+
+        if (ifakBox) {
+            const needed = Array.from(neededIds);
+            if (!needed.length) {
+                ifakBox.classList.add('hidden');
+            } else {
+                const lines = needed.map(id => {
+                    const cat = IFAK_CATALOG.find(c => c.id === id);
+                    const label = cat ? cat.label : id;
+                    const myQty = Number(ifakInventory[id] || 0);
+                    if (myQty > 0) {
+                        return `<div class="text-[11px] text-[#4ADE80]">• Seu IFAK: ${escHtml(label)} disponível (${myQty})</div>`;
+                    }
+                    const ally = findTeamMemberWithIfakItem(id);
+                    if (ally) {
+                        return `<div class="text-[11px] text-[#C5A869]">• Seu IFAK sem ${escHtml(label)} — disponível com ${escHtml(ally)}</div>`;
+                    }
+                    return `<div class="text-[11px] text-red-300">• Seu IFAK sem ${escHtml(label)} (nenhum integrante próximo informou estoque)</div>`;
+                });
+                ifakBox.innerHTML = `<div class="text-[10px] font-bold uppercase text-[#C5A869]">Materiais M.A.R.C.H. / IFAK</div>` + lines.join('');
+                ifakBox.classList.remove('hidden');
+            }
+        }
     }
 
     bindAphCameraEvents();
@@ -1584,6 +1896,16 @@ window.azStopAllAphMetronomes = function() {
         confirmAddTourniquet: confirmAddTourniquet,
         toggleTourniquetById: toggleTourniquetById,
         removeTourniquetById: removeTourniquetById,
+        addNewTourniquetCard: addNewTourniquetCard,
+        setTourniquetPatient: setTourniquetPatient,
+        setTourniquetRegion: setTourniquetRegion,
+        setTourniquetAlertInterval: setTourniquetAlertInterval,
+        evaluateTriage: evaluateTriage,
+        toggleTriageSign: toggleTriageSign,
+        renderIfakGrid: renderIfakGrid,
+        adjustIfakQty: adjustIfakQty,
+        confirmIfakReview: confirmIfakReview,
+        getIfakSummary: getIfakSummary,
         openCamera: openCamera,
         closeCamera: closeCamera,
         switchCameraFacing: switchCameraFacing,

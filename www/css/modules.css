@@ -1241,15 +1241,18 @@
   #azMapSearchOverlay {
     position: fixed !important;
     top: max(var(--az-top-hud-safe, 58px), calc(96px + var(--az-safe-top, 0px))) !important;
-    left: calc(8px + var(--az-safe-left, 0px)) !important;
-    right: calc(8px + var(--az-safe-right, 0px)) !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    width: calc(100% - 24px) !important;
+    max-width: 500px !important;
     z-index: var(--az-z-map-popover, 100058) !important;
     background: transparent !important;
     border: 0 !important;
     padding: 0;
     display: none;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     box-shadow: none;
   }
   body.az-map-expanded #azMapSearchOverlay {
@@ -1259,16 +1262,17 @@
   .az-search-pill {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
+    min-height: 50px;
     background: #0D0D0D;
     border: 1.5px solid #C5A869;
     border-radius: 999px;
-    padding: 4px 6px;
+    padding: 5px 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
   }
   .az-search-pill-btn {
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: 999px;
     border: 0;
     background: transparent;
@@ -1276,7 +1280,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     cursor: pointer;
     flex-shrink: 0;
@@ -1285,22 +1289,23 @@
   .az-search-pill-btn:hover,
   .az-search-pill-btn.is-active {
     background: rgba(197, 168, 105, 0.18);
-    color: #F2F0EA;
+    color: #F5F5F5;
   }
   .az-search-pill-input {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: 40px;
     border: 0;
     background: transparent;
-    color: #F2F0EA;
-    font-size: 13px;
+    color: #F5F5F5;
+    font-size: 15px;
     font-weight: 500;
     outline: none;
-    padding: 0 4px;
+    padding: 0 6px;
   }
   .az-search-pill-input::placeholder {
-    color: #8E8A7E;
+    color: #A8A8A8;
+    opacity: 1;
   }
   .az-search-menu-dropdown {
     background: #0D0D0D;
@@ -1369,47 +1374,109 @@
   .az-search-results-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: 230px;
+    gap: 0;
+    max-height: 290px;
     overflow-y: auto;
     background: #0D0D0D;
     border: 1px solid rgba(197, 168, 105, 0.55);
-    border-radius: 14px;
-    padding: 6px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+    border-radius: 16px;
+    padding: 4px 0;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.85);
   }
   .az-search-results-list:empty {
     display: none;
   }
+  .az-search-icon-circle {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: rgba(197, 168, 105, 0.12);
+    color: #C5A869;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
   .az-search-res-row {
     display: flex;
-    align-items: stretch;
-    gap: 4px;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background-color 0.15s ease;
+  }
+  .az-search-res-row:last-child {
+    border-bottom: 0;
+  }
+  .az-search-res-row:hover {
+    background: rgba(197, 168, 105, 0.08);
   }
   .az-search-res-item {
     flex: 1;
     min-width: 0;
-    background: #161616;
-    border: 1px solid #28271F;
-    border-radius: 8px;
-    padding: 7px 9px;
-    color: #F2F0EA;
-    font-size: 11px;
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: #F5F5F5;
+    font-size: 15px;
+    font-weight: 500;
     text-align: left;
     cursor: pointer;
   }
-  .az-search-res-item:hover {
-    border-color: rgba(197, 168, 105, 0.6);
+  .az-hybrid-res-texts {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .az-hybrid-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .az-hybrid-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: #F5F5F5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-hybrid-row-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #A8A8A8;
+  }
+  .az-hybrid-row-sub > span:first-child {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-hybrid-empty,
+  .az-hybrid-loading {
+    font-size: 13px;
+    font-weight: 500;
+    color: #A8A8A8;
+    padding: 14px 16px;
+    text-align: center;
   }
   .az-search-res-save-btn {
     flex-shrink: 0;
-    padding: 0 9px;
+    padding: 6px 10px;
     border-radius: 8px;
     border: 1px solid #C5A869;
     background: transparent;
     color: #C5A869;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -1420,21 +1487,29 @@
   .az-search-hist-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: #141416;
-    border: 1px solid #28271F;
-    border-radius: 8px;
-    padding: 6px 8px;
+    gap: 10px;
+    min-height: 52px;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 12px 16px;
+    transition: background-color 0.15s ease;
+  }
+  .az-search-hist-item:last-child {
+    border-bottom: 0;
+  }
+  .az-search-hist-item:hover {
+    background: rgba(197, 168, 105, 0.08);
   }
   .az-search-hist-main {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     background: transparent;
     border: 0;
-    color: #F2F0EA;
+    color: #F5F5F5;
     text-align: left;
     cursor: pointer;
     padding: 0;
@@ -1442,47 +1517,50 @@
   .az-search-hist-texts {
     min-width: 0;
     flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .az-search-hist-title {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: #F2F0EA;
+    font-size: 15px;
+    font-weight: 500;
+    color: #F5F5F5;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .az-search-hist-sub {
-    font-size: 10px;
-    color: #9E9A8F;
+    font-size: 12.5px;
+    color: #A8A8A8;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .az-search-hist-del {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     background: transparent;
-    color: #9E9A8F;
-    font-size: 11px;
+    color: #A8A8A8;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
   }
   .az-search-hist-del:hover {
-    color: #F2F0EA;
+    color: #F5F5F5;
     border-color: #C5A869;
   }
   .az-search-didyoumean {
     width: 100%;
     text-align: left;
     background: rgba(197, 168, 105, 0.12);
-    border: 1px solid rgba(197, 168, 105, 0.5);
-    border-radius: 8px;
-    padding: 7px 10px;
-    color: #F2F0EA;
-    font-size: 11px;
+    border: 0;
+    border-bottom: 1px solid rgba(197, 168, 105, 0.35);
+    padding: 12px 16px;
+    color: #F5F5F5;
+    font-size: 13.5px;
     cursor: pointer;
   }
   .az-search-didyoumean strong {
@@ -2637,6 +2715,74 @@
     box-shadow: none;
   }
   #azEnlaceModal.is-open { display: flex !important; }
+
+  /* Botões minimalistas em linha fina (padrão FERRAMENTAS) para Modais/Cards de Marcadores */
+  .az-pin-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0D0D0D;
+    color: #E5E7EB;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.15;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  }
+  .az-pin-action-btn svg {
+    flex-shrink: 0;
+    stroke: currentColor;
+  }
+  .az-pin-action-btn:hover {
+    border-color: rgba(197, 168, 105, 0.55);
+  }
+  .az-pin-action-btn.is-primary {
+    border-color: #C5A869;
+    background: rgba(197, 168, 105, 0.14);
+    color: #C5A869;
+  }
+  .az-pin-action-btn.is-danger {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.12);
+    color: #FCA5A5;
+  }
+  .az-pin-action-btn.is-stacked {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 50px;
+    padding: 7px 4px;
+    font-size: 10.5px;
+  }
+  .az-pin-loc-info {
+    margin-top: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .az-pin-loc-addr {
+    font-size: 11px;
+    color: #D6D3C9;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .az-pin-loc-unit {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: 10px;
+    font-weight: 700;
+    color: #C5A869;
+    background: rgba(197, 168, 105, 0.12);
+    border: 1px solid rgba(197, 168, 105, 0.35);
+    border-radius: 5px;
+    padding: 1px 6px;
+  }
   #azPinnedComposerModal {
     position: fixed !important;
     top: 50% !important;

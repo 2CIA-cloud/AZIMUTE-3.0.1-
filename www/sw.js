@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-15';
+const CACHE_NAME = 'azimute-app-shell-v7.99-18';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -100,6 +100,7 @@ const ASSETS = [
   './js/modules/safety/auth-access.js',
   './js/modules/safety/remote-device.js',
   './js/modules/safety/operator-account.js',
+  './js/modules/safety/field-sensors.js',
   './js/modules/safety/emergency-stealth.js',
   './js/modules/drones-reports.js',
   './AUDIO JARVIS/AUDIO JARVIS 21 FALAS.mp3'

@@ -795,7 +795,11 @@
             const hudUnitLineEl = document.getElementById('azHudUnitNetLine');
             const hudStreetLineEl = document.getElementById('azHudStreetLine');
             if (rChanEl) rChanEl.textContent = closestArea.rede;
-            if (rAreaEl) rAreaEl.textContent = closestArea.unidade;
+            if (rAreaEl) {
+                rAreaEl.textContent = (closestArea.battalion && closestArea.cia)
+                    ? (closestArea.battalion + ' — ' + closestArea.cia)
+                    : closestArea.unidade;
+            }
             if (hudUnitLineEl) {
                 const bpmCiaTxt = (closestArea.confirmed && closestArea.battalion)
                     ? (closestArea.cia ? (closestArea.battalion + ' • ' + closestArea.cia) : closestArea.battalion)
@@ -806,7 +810,9 @@
                 hudStreetLineEl.textContent = formatFullStatusBarQth(azimuteLastStreet, [azimuteCurrentSuburb, azimuteCurrentCity].filter(Boolean).join(' • '));
             }
             if (rCiaBpmBadge) {
-                rCiaBpmBadge.textContent = closestArea.headerLabel;
+                rCiaBpmBadge.textContent = (closestArea.confirmed && closestArea.battalion && closestArea.cia)
+                    ? (closestArea.battalion + ' — ' + closestArea.cia)
+                    : closestArea.headerLabel;
             }
 
             // Atualiza também os 2 Quadros de Resumo no Topo da Tela Inicial

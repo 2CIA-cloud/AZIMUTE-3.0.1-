@@ -126,6 +126,7 @@
         allergies: "",
         medicalConditions: "",
         emergencyContacts: [],
+        ifakSummary: [],
         shareMedicalMode: "guarnicao",
         stealthKeyword: "PEDRÃO"
       },
@@ -153,6 +154,7 @@
         allergies: String(p.allergies || "").trim().slice(0, 140),
         medicalConditions: String(p.medicalConditions || "").trim().slice(0, 180),
         emergencyContacts: normalizeContactsList(p.emergencyContacts),
+        ifakSummary: Array.isArray(p.ifakSummary) ? p.ifakSummary.slice(0, 12) : [],
         shareMedicalMode: p.shareMedicalMode === "emergencia_only" ? "emergencia_only" : "guarnicao",
         stealthKeyword: kw.length >= 3 ? kw : "PEDRÃO"
       },
@@ -1125,9 +1127,10 @@
                 '</select>',
                 '<input id="azMedAllergiesInput" type="text" placeholder="Alergias (ex: Dipirona, Penicilina)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
               '</div>',
-              '<input id="azMedCondInput" type="text" placeholder="Condicoes medicas / Uso continuo" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
-              '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Operador (ex: +55 31 99999-0000)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
-              '<input id="azMedContactsInput" type="text" placeholder="Contatos de emergencia (SMS: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<input id="azMedCondInput" type="text" placeholder="Medicamentos de uso contínuo / Condições médicas" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Integrante (ex: +55 31 99999-0000)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<input id="azMedContactsInput" type="text" placeholder="Contato de emergencia (ex: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11.5px;">',
+              '<div id="azMedIfakSummaryBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;font-size:10.5px;color:#D6D3C9;">IFAK: Aguardando inventario...</div>',
               '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:11px;">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
                 '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
@@ -1219,6 +1222,16 @@
       const el = doc.getElementById(kv[0]);
       if (el && doc.activeElement !== el) el.value = kv[1] || "";
     });
+
+    const sumEl = doc.getElementById("azMedIfakSummaryBox");
+    if (sumEl) {
+      let items = Array.isArray(p.ifakSummary) ? p.ifakSummary : [];
+      if (!items.length && global.AzAphAssist && typeof global.AzAphAssist.getIfakSummary === "function") {
+        items = global.AzAphAssist.getIfakSummary();
+      }
+      const avail = items.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) { return x.label + " (" + x.qty + ")"; });
+      sumEl.textContent = avail.length ? ("IFAK disponível: " + avail.join(", ")) : "IFAK disponível: nenhum item registrado.";
+    }
 
     const devCount = acc.devices && typeof acc.devices === "object" ? Object.keys(acc.devices).length : 0;
     const dockBadge = doc.getElementById("azDockDeviceRoleBadge");
@@ -1940,6 +1953,19 @@
     setAvatarDataUrl: setAvatarDataUrl,
     openAvatarMenu: openAvatarMenu,
     runDeviceDiagnostics: runDeviceDiagnostics,
-    renderRecurrentRosterLists: renderRecurrentRosterLists
+    renderRecurrentRosterLists: renderRecurrentRosterLists,
+    syncIfakSummary: function (items) {
+      const acc = getAccount();
+      acc.profile.ifakSummary = Array.isArray(items) ? items.slice(0, 12) : [];
+      try {
+        localStorage.setItem(ACCT_KEY, JSON.stringify(acc));
+      } catch (_) {}
+      if (global.AzTac && typeof global.AzTac.broadcastPacket === "function") {
+        try {
+          global.AzTac.broadcastPacket({ kind: "ifak_sync", qra: acc.profile.indicativo || "", items: acc.profile.ifakSummary });
+        } catch (_) {}
+      }
+      syncAccountUiAll();
+    }
   };
 })(typeof window !== "undefined" ? window : globalThis);
