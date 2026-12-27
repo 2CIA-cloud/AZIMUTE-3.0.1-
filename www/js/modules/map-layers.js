@@ -7424,9 +7424,11 @@
       `<button type="button" id="azMateAttendAphBtn" style="width:100%;padding:7px 8px;border-radius:7px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font:900 10.5px system-ui,sans-serif;cursor:pointer;">APH • ATENDER</button>` +
       `</div>`;
     const dmQuickBtnHtml = `<div style="margin-top:7px;"><button type="button" id="azMateDirectMsgBtn" style="width:100%;padding:7px 10px;border-radius:7px;border:1.5px solid #C5A869;background:#161616;color:#C5A869;font:900 10.5px system-ui,sans-serif;letter-spacing:.5px;cursor:pointer;">MENSAGEM DIRETA (REDE / MENSAGENS)</button></div>`;
-    const isDevRevoked = Boolean(mate.lastDeviceId && window.AzCrypto && typeof window.AzCrypto.isDeviceRevoked === "function" && window.AzCrypto.isDeviceRevoked(tac.roomCode, mate.lastDeviceId));
-    const revokeBtnHtml = mate.lastDeviceId
-      ? `<div style="margin-top:6px;"><button type="button" id="azMateRevokeDeviceBtn" style="width:100%;padding:6px 10px;border-radius:7px;border:1px solid ${isDevRevoked ? "#C5A869" : "#B71C1C"};background:#141414;color:${isDevRevoked ? "#C5A869" : "#FCA5A5"};font:800 10px system-ui,sans-serif;cursor:pointer;">${isDevRevoked ? "Liberar Aparelho (" + escapeHtmlTac(mate.lastDeviceId) + ")" : "Revogar Aparelho (" + escapeHtmlTac(mate.lastDeviceId) + ")"}</button></div>`
+    const isAdminUser = window.AzMateInspectorUi && typeof window.AzMateInspectorUi.isRoomAdmin === "function"
+      ? window.AzMateInspectorUi.isRoomAdmin(tac)
+      : false;
+    const revokeBtnHtml = window.AzMateInspectorUi && typeof window.AzMateInspectorUi.buildRevokeDeviceBtnHtml === "function"
+      ? window.AzMateInspectorUi.buildRevokeDeviceBtnHtml(mate, tac.roomCode, isAdminUser, escapeHtmlTac)
       : "";
     body.innerHTML =
       mateEmblemHtml +
@@ -7481,6 +7483,9 @@
         } else {
           window.AzCrypto.revokeDevice(tac.roomCode, mate.lastDeviceId);
           showToast("Aparelho revogado na sala.");
+        }
+        if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === "function") {
+          window.AzOperatorAccount.syncAccountUiAll();
         }
         renderMateInspectorContent();
       };

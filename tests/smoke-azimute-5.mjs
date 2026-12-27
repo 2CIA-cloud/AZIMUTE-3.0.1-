@@ -174,6 +174,7 @@ function createSandbox() {
     'www/js/modules/safety/integrity-check.js',
     'www/js/modules/safety/sos-priority.js',
     'www/js/modules/safety/operator-account.js',
+    'www/js/modules/map/mate-inspector-ui.js',
     'www/js/modules/aph/aph-offline.js'
   ]) {
     const code = fs.readFileSync(path.join(root, rel), 'utf8');
@@ -316,6 +317,16 @@ function createSandbox() {
   assert.equal(localStorage.getItem('az_room_strict_sig_v1'), '0', 'Toggle deve retornar para modo compativel');
   const mlSrcStrict = fs.readFileSync(path.join(root, 'www/js/modules/map-layers.js'), 'utf8');
   assert(mlSrcStrict.includes('localStorage.getItem("az_room_strict_sig_v1") === "1"') && mlSrcStrict.includes('if (strictSig && isCriticalKind) return;'), 'map-layers.js deve descartar pacotes criticos sem _sig quando az_room_strict_sig_v1=1');
+
+  // Botao visual Revogar Aparelho no inspetor (apenas administrador) + atualizacao da lista de revogados
+  const esc = (s) => String(s || '');
+  const nonAdminBtn = sandbox.AzMateInspectorUi.buildRevokeDeviceBtnHtml({ lastDeviceId: 'dev_mate_99' }, 'SALA01', false, esc);
+  assert.equal(nonAdminBtn, '', 'Botao Revogar Aparelho nao deve aparecer para nao-administrador');
+  const adminBtn = sandbox.AzMateInspectorUi.buildRevokeDeviceBtnHtml({ lastDeviceId: 'dev_mate_99' }, 'SALA01', true, esc);
+  assert(adminBtn.includes('azMateRevokeDeviceBtn') && adminBtn.includes('Revogar Aparelho'), 'Botao Revogar Aparelho deve aparecer para administrador');
+  sandbox.AzCrypto.revokeDevice('SALA01', 'dev_mate_99');
+  sandbox.AzOperatorAccount.syncAccountUiAll();
+  assert(mlSrcStrict.includes('isDeviceRevoked(tac.roomCode, pkt._devId)'), 'map-layers.js deve descartar pacotes de aparelho revogado');
 }
 
 // 7) Repositorio versionado AzIdb (schema v5 + migracao automatica)

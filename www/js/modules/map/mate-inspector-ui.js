@@ -73,11 +73,37 @@
       '</div>';
   }
 
+  function isRoomAdmin(tac) {
+    if (tac && (tac.isRoomAdmin || (tac.roomCreatorUid && tac.roomCreatorUid === tac.myId))) return true;
+    var crew = tac ? String(tac.myCrewRole || "").toUpperCase() : "";
+    if (crew.indexOf("ADMIN") >= 0 || crew.indexOf("COMANDANTE") >= 0) return true;
+    try {
+      if (global.AzAuth && typeof global.AzAuth.getSession === "function") {
+        var sess = global.AzAuth.getSession();
+        if (sess && sess.role === "ADMIN") return true;
+      }
+      var rawSess = global.localStorage ? global.localStorage.getItem("az_auth_session_v1") : null;
+      if (rawSess) {
+        var parsed = JSON.parse(rawSess);
+        if (parsed && parsed.role === "ADMIN") return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function buildRevokeDeviceBtnHtml(mate, roomCode, isAdmin, escFn) {
+    if (!isAdmin || !mate || !mate.lastDeviceId) return "";
+    var isDevRevoked = Boolean(global.AzCrypto && typeof global.AzCrypto.isDeviceRevoked === "function" && global.AzCrypto.isDeviceRevoked(roomCode, mate.lastDeviceId));
+    return '<div style="margin-top:6px;"><button type="button" id="azMateRevokeDeviceBtn" style="width:100%;padding:6px 10px;border-radius:7px;border:1px solid ' + (isDevRevoked ? "#C5A869" : "#B71C1C") + ';background:#141414;color:' + (isDevRevoked ? "#C5A869" : "#FCA5A5") + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' + (isDevRevoked ? "Liberar Aparelho (" + escFn(mate.lastDeviceId) + ")" : "Revogar Aparelho (" + escFn(mate.lastDeviceId) + ")") + '</button></div>';
+  }
+
   global.AzMateInspectorUi = {
     formatTelHref: formatTelHref,
     getSignalVisuals: getSignalVisuals,
     buildDualLayerHtml: buildDualLayerHtml,
     buildBioHtml: buildBioHtml,
-    buildSosDetailHtml: buildSosDetailHtml
+    buildSosDetailHtml: buildSosDetailHtml,
+    isRoomAdmin: isRoomAdmin,
+    buildRevokeDeviceBtnHtml: buildRevokeDeviceBtnHtml
   };
 })(window);
