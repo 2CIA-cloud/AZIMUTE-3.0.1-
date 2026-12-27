@@ -6,7 +6,10 @@ tools/**/models/
 tools/**/engine/
 tools/**/*.wav
 *.onnx
-/android/
+/android/*
+!/android/app/
+/android/app/*
+!/android/app/src/
 /android/.gradle/
 /android/build/
 /android/app/build/

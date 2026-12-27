@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Azimute</string>
+    <string name="title_activity_main">Azimute</string>
+    <string name="package_name">br.com.azimute.app</string>
+    <string name="custom_url_scheme">br.com.azimute.app</string>
+</resources>

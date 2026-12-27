@@ -148,6 +148,69 @@
     if (box) box.classList.add("hidden");
   }
 
+  function getMonitoringModeLabel() {
+    const isNative = Boolean(global.Capacitor && typeof global.Capacitor.isNativePlatform === "function" && global.Capacitor.isNativePlatform());
+    if (isNative) return "Nativo em Segundo Plano (APK)";
+    return "Ativo em Primeiro Plano • Limitado em Tela Bloqueada (PWA)";
+  }
+
+  function runDiagnosticCheck(kind) {
+    if (kind === "sos_pre") {
+      if (global.AzSosPriority && typeof global.AzSosPriority.schedulePreSos === "function") {
+        global.AzSosPriority.schedulePreSos("DIAGNOSTICO", 5);
+        return { ok: true, kind };
+      }
+      return { ok: false, reason: "AzSosPriority indisponivel" };
+    }
+    if (kind === "k1_aprs") {
+      if (global.AzBiometrics && typeof global.AzBiometrics.sendViaAprsFallback === "function") {
+        const str = global.AzBiometrics.sendViaAprsFallback("TESTE_K1");
+        if (typeof global.showToast === "function") global.showToast("Pacote K1 enviado: " + str);
+        return { ok: true, kind, payload: str };
+      }
+      return { ok: false, reason: "AzBiometrics indisponivel" };
+    }
+    if (kind === "ble_pulse") {
+      if (global.AzBiometrics && typeof global.AzBiometrics.updateReadings === "function") {
+        global.AzBiometrics.updateReadings({ fc: 96, spo2: 97, temp: 36.6, batteryPct: 92 });
+        if (typeof global.showToast === "function") global.showToast("Pulso simulado BLE 0x180D aplicado (96 bpm / 97%).");
+        return { ok: true, kind };
+      }
+      return { ok: false, reason: "AzBiometrics indisponivel" };
+    }
+    return { ok: false, reason: "unknown_kind" };
+  }
+
+  function openDiagnosticsModal() {
+    let modal = document.getElementById("azFieldDiagnosticsModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "azFieldDiagnosticsModal";
+      modal.style.cssText = "position:fixed;inset:0;z-index:99996;background:rgba(0,0,0,0.85);display:none;align-items:center;justify-content:center;padding:16px;";
+      modal.innerHTML =
+        '<div style="width:100%;max-width:380px;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:14px;padding:16px;color:#F5F5F5;font-family:system-ui,sans-serif;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<span style="font-size:12px;font-weight:900;color:#C5A869;">DIAGNOSTICO DE CAMPO</span>' +
+            '<button type="button" id="azDiagCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
+          '</div>' +
+          '<div id="azDiagModeTxt" style="font-size:10.5px;color:#D1D5DB;margin-top:6px;"></div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' +
+            '<button type="button" id="azDiagSosBtn" style="min-height:40px;border-radius:8px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font-size:11px;font-weight:800;cursor:pointer;">Testar Pre-confirmacao SOS (5s)</button>' +
+            '<button type="button" id="azDiagK1Btn" style="min-height:40px;border-radius:8px;border:1px solid #C5A869;background:#141416;color:#C5A869;font-size:11px;font-weight:800;cursor:pointer;">Testar Pacote ALR:/SOS: no Radio K1</button>' +
+            '<button type="button" id="azDiagBleBtn" style="min-height:40px;border-radius:8px;border:1px solid #2E7D32;background:#142817;color:#4ADE80;font-size:11px;font-weight:800;cursor:pointer;">Simular Pulso BLE (0x180D)</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(modal);
+      document.getElementById("azDiagCloseBtn").onclick = function () { modal.style.display = "none"; };
+      document.getElementById("azDiagSosBtn").onclick = function () { modal.style.display = "none"; runDiagnosticCheck("sos_pre"); };
+      document.getElementById("azDiagK1Btn").onclick = function () { runDiagnosticCheck("k1_aprs"); };
+      document.getElementById("azDiagBleBtn").onclick = function () { runDiagnosticCheck("ble_pulse"); };
+    }
+    const modeEl = document.getElementById("azDiagModeTxt");
+    if (modeEl) modeEl.textContent = "Modo atual: " + getMonitoringModeLabel();
+    modal.style.display = "flex";
+  }
+
   function updateSensorUi() {
     const vLbl = document.getElementById("lblFieldVoiceState");
     const gLbl = document.getElementById("lblFieldGunshotState");
@@ -167,7 +230,8 @@
     }
     const activeCount = (state.voiceActive ? 1 : 0) + (state.gunshotActive ? 1 : 0) + (state.runActive ? 1 : 0);
     if (pill) {
-      pill.textContent = activeCount > 0 ? `${activeCount} sensor(es) ativo(s)` : "Inativo";
+      const modeLbl = getMonitoringModeLabel();
+      pill.textContent = activeCount > 0 ? `${activeCount} sensor(es) • ${modeLbl}` : `Inativo • ${modeLbl}`;
       pill.className = "text-[10.5px] font-mono " + (activeCount > 0 ? "text-[#C5A869] font-bold" : "text-gray-400");
     }
   }
@@ -380,6 +444,9 @@
     toggleRun,
     saveKeywords,
     confirmPendingAlert,
+    getMonitoringModeLabel,
+    runDiagnosticCheck,
+    openDiagnosticsModal,
     getState: () => ({
       voiceActive: state.voiceActive,
       gunshotActive: state.gunshotActive,

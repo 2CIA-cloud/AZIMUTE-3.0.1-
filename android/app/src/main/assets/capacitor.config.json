@@ -1,0 +1,37 @@
+{
+	"appId": "br.com.azimute.app",
+	"appName": "Azimute",
+	"webDir": "www",
+	"bundledWebRuntime": false,
+	"productionUrl": "https://2cia-cloud.github.io/AZIMUTE-3.0.1-/#v-gps",
+	"server": {
+		"androidScheme": "https",
+		"cleartext": true,
+		"allowNavigation": [
+			"2cia-cloud.github.io",
+			"tiles.openfreemap.org",
+			"server.arcgisonline.com",
+			"router.project-osrm.org",
+			"photon.komoot.io",
+			"nominatim.openstreetmap.org",
+			"overpass-api.de",
+			"api.open-meteo.com"
+		]
+	},
+	"android": {
+		"useLegacyBridge": true,
+		"backgroundColor": "#010101",
+		"allowMixedContent": true,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	},
+	"plugins": {
+		"Geolocation": {
+			"enableHighAccuracy": true
+		},
+		"SplashScreen": {
+			"launchShowDuration": 350,
+			"backgroundColor": "#000000"
+		}
+	}
+}
