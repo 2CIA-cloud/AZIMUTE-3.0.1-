@@ -2948,6 +2948,15 @@ window.azStopAllAphMetronomes = function() {
     renderTourniquetUi();
     renderIfakGrid();
     renderMannequin();
+    if (window.AzIdb && typeof window.AzIdb.loadState === 'function') {
+        window.AzIdb.loadState(VICTIMS_KEY, VICTIMS_KEY).then(function (vSaved) {
+            if (Array.isArray(vSaved) && vSaved.length > 0 && victimsList.length <= 1 && (!victimsList[0] || !victimsList[0].wounds || !victimsList[0].wounds.length)) {
+                victimsList = vSaved;
+                renderVictimsTabs();
+                renderMannequin();
+            }
+        }).catch(function () {});
+    }
 
     window.AzAphAssist = {
         MARCH_STEPS: MARCH_STEPS,

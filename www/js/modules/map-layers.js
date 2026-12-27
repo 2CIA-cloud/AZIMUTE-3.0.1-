@@ -1388,12 +1388,17 @@
   }
 
   function saveLocalTacJson(key, data) {
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (_) {}
+    if (window.AzMapHistoryStore && typeof window.AzMapHistoryStore.saveLocalJson === "function") {
+      window.AzMapHistoryStore.saveLocalJson(key, data);
+      return;
+    }
+    try { localStorage.setItem(key, JSON.stringify(data)); } catch (_) {}
   }
 
   function readLocalTacJson(key, fallback) {
+    if (window.AzMapHistoryStore && typeof window.AzMapHistoryStore.readLocalJson === "function") {
+      return window.AzMapHistoryStore.readLocalJson(key, fallback);
+    }
     try {
       const raw = localStorage.getItem(key);
       if (!raw) return fallback;

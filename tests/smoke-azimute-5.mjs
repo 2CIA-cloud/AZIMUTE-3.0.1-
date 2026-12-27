@@ -168,6 +168,7 @@ function createSandbox() {
   const ctx = vm.createContext(sandbox);
   for (const rel of [
     'www/js/core/az-contracts.js',
+    'www/js/core/az-idb.js',
     'www/js/core/az-crypto.js',
     'www/js/modules/safety/biometric-telemetry.js',
     'www/js/modules/safety/integrity-check.js',
@@ -306,7 +307,18 @@ function createSandbox() {
   assert.equal(sandbox.AzCrypto.isDeviceRevoked('SALA01', id.deviceKeyId), false, 'unrevokeDevice deve remover revogacao');
 }
 
+// 7) Repositorio versionado AzIdb (schema v5 + migracao automatica)
+{
+  const { sandbox, localStorage } = createSandbox();
+  assert.equal(sandbox.AzIdb.SCHEMA_VERSION, 5, 'AzIdb deve estar em schemaVersion 5');
+  localStorage.setItem('az_aph_ifak_v1', JSON.stringify({ tourniquet: 2 }));
+  const mig = await sandbox.AzIdb.migrateLegacyKeys(['az_aph_ifak_v1']);
+  assert.equal(mig.ok, true);
+  const loaded = await sandbox.AzIdb.loadState('az_aph_ifak_v1', 'az_aph_ifak_v1');
+  assert.equal(loaded.tourniquet, 2, 'AzIdb.loadState deve migrar e retornar dados legados');
+}
+
 console.log(JSON.stringify({
   smokeAzimute5: 'PASS',
-  suites: ['biometrics_patient_mode', 'integrity_2_layers', 'sos_priority_and_aprs', 'aph_multi_tq_and_anatomy', 'map_layers_contracts', 'device_identity_ecdsa_revocation']
+  suites: ['biometrics_patient_mode', 'integrity_2_layers', 'sos_priority_and_aprs', 'aph_multi_tq_and_anatomy', 'map_layers_contracts', 'device_identity_ecdsa_revocation', 'az_idb_schema_v5_migration']
 }, null, 2));
