@@ -815,6 +815,7 @@ window.azStopAllAphMetronomes = function() {
     let tourniquetIntervalId = null;
     let tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: 'MSD', alertIntervalMin: 15 };
     let tourniquetsList = [];
+    let _tourniquetsMutated = false;
     const TQ_REGIONS = ['MSD', 'MSE', 'MID', 'MIE', 'Juncional'];
     try {
         const rawT = localStorage.getItem(TOURNIQUET_KEY);
@@ -1213,6 +1214,7 @@ window.azStopAllAphMetronomes = function() {
             elapsedBeforeSec: 0,
             lastAlertMilestoneSec: 0
         };
+        _tourniquetsMutated = true;
         tourniquetsList.push(item);
         persistTourniquet();
         ensureTourniquetTick();
@@ -1274,6 +1276,7 @@ window.azStopAllAphMetronomes = function() {
         const idx = tourniquetsList.length + 1;
         const pName = (activeV && activeV.name) ? activeV.name : ('Vítima ' + String(idx).padStart(2, '0'));
         const now = Date.now();
+        _tourniquetsMutated = true;
         tourniquetsList.push({
             id: 'tq_' + now + '_' + Math.random().toString(36).slice(2, 6),
             name: pName,
@@ -1315,22 +1318,16 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function removeTourniquetById(id) {
-        if (tourniquetsList.length <= 1) {
-            const only = tourniquetsList[0];
-            if (only) {
-                only.running = false;
-                only.startedAtMs = 0;
-                only.appliedAtMs = 0;
-                only.elapsedBeforeSec = 0;
-                only.lastAlertMin = 0;
-            }
-        } else {
-            tourniquetsList = tourniquetsList.filter(x => x.id !== id);
-        }
+        _tourniquetsMutated = true;
+        tourniquetsList = tourniquetsList.filter(x => x.id !== id);
+        if (selectedTqId === id) selectedTqId = null;
         triggerAphHaptic([0, 50]);
         persistTourniquet();
         ensureTourniquetTick();
         syncNativeAphTourniquetNotification(true);
+        renderTourniquetUi();
+        renderMannequin();
+        updateAphNavBadge();
     }
 
     function startTourniquetTimer(opts) {
@@ -1372,12 +1369,17 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function resetTourniquetTimer() {
+        _tourniquetsMutated = true;
         tourniquetsList = [];
         tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: tourniquetState.region || 'MSD' };
+        selectedTqId = null;
         triggerAphHaptic([0, 50]);
         persistTourniquet();
         ensureTourniquetTick();
         syncNativeAphTourniquetNotification(true);
+        renderTourniquetUi();
+        renderMannequin();
+        updateAphNavBadge();
         return getTourniquetState();
     }
 
@@ -2050,18 +2052,35 @@ window.azStopAllAphMetronomes = function() {
 
     function setAnatomyTapMode(mode) {
         anatomyView.tapMode = mode === 'tq' ? 'tq' : 'wound';
+        const isWound = anatomyView.tapMode === 'wound';
         const wBtn = document.getElementById('btnAphModeWound');
         const tBtn = document.getElementById('btnAphModeTq');
-        if (wBtn) wBtn.className = anatomyView.tapMode === 'wound' ? 'px-2 py-1 rounded-md bg-[#B71C1C] text-white font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
-        if (tBtn) tBtn.className = anatomyView.tapMode === 'tq' ? 'px-2 py-1 rounded-md bg-[#C5A869] text-[#0D0D0D] font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
+        if (wBtn) {
+            wBtn.className = isWound ? 'px-2 py-1 rounded-md bg-[#B71C1C] text-white font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
+            wBtn.style.backgroundColor = isWound ? '#B71C1C' : 'transparent';
+            wBtn.style.border = isWound ? '1px solid #EF4444' : '1px solid transparent';
+            wBtn.style.color = isWound ? '#FFFFFF' : '#D1D5DB';
+            wBtn.style.fontWeight = isWound ? '700' : '600';
+            wBtn.setAttribute('aria-pressed', isWound ? 'true' : 'false');
+        }
+        if (tBtn) {
+            tBtn.className = !isWound ? 'px-2 py-1 rounded-md bg-[#C5A869] text-[#0D0D0D] font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
+            tBtn.style.backgroundColor = !isWound ? '#C5A869' : 'transparent';
+            tBtn.style.border = !isWound ? '1px solid #C5A869' : '1px solid transparent';
+            tBtn.style.color = !isWound ? '#0D0D0D' : '#D1D5DB';
+            tBtn.style.fontWeight = !isWound ? '700' : '600';
+            tBtn.setAttribute('aria-pressed', !isWound ? 'true' : 'false');
+        }
     }
 
     function removeWoundMarker(woundId) {
         const v = getActiveVictim();
         if (!v || !Array.isArray(v.wounds)) return;
         v.wounds = v.wounds.filter(w => w.id !== woundId);
+        if (selectedWoundId === woundId) selectedWoundId = null;
         saveVictimsList();
         renderMannequin();
+        updateAphNavBadge();
     }
 
     function clearAllAnatomyMarkers() {
@@ -2072,7 +2091,18 @@ window.azStopAllAphMetronomes = function() {
             v.backZones = {};
             saveVictimsList();
         }
+        _tourniquetsMutated = true;
+        tourniquetsList = [];
+        tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: tourniquetState.region || 'MSD', alertIntervalMin: tourniquetState.alertIntervalMin || 15 };
+        selectedWoundId = null;
+        selectedTqId = null;
+        selectedMannequinZone = '';
+        persistTourniquet();
+        ensureTourniquetTick();
+        syncNativeAphTourniquetNotification(true);
+        renderTourniquetUi();
         renderMannequin();
+        updateAphNavBadge();
     }
 
     function setTourniquetWoundArea(id, val) {
@@ -2321,6 +2351,7 @@ window.azStopAllAphMetronomes = function() {
                 const tqReg = TQ_REGIONS.includes(region) ? region : 'Juncional';
                 const now = Date.now();
                 const newTqId = 'tq_' + now + '_' + Math.random().toString(36).slice(2, 5);
+                _tourniquetsMutated = true;
                 tourniquetsList.push({
                     id: newTqId,
                     name: v.name || ('Vítima ' + String(tourniquetsList.length + 1).padStart(2, '0')),
@@ -2349,6 +2380,7 @@ window.azStopAllAphMetronomes = function() {
 
     function renderMannequin() {
         bindAnatomyViewportEvents();
+        setAnatomyTapMode(anatomyView.tapMode);
         const v = getActiveVictim();
         if (!v) return;
 
@@ -3063,9 +3095,11 @@ window.azStopAllAphMetronomes = function() {
             }
         }).catch(function () {});
         window.AzIdb.loadState(TOURNIQUET_KEY, TOURNIQUET_KEY).then(function (tSaved) {
-            if (tSaved && Array.isArray(tSaved.items) && tSaved.items.length > 0 && tourniquetsList.length === 0) {
+            if (!_tourniquetsMutated && tSaved && Array.isArray(tSaved.items) && tSaved.items.length > 0 && tourniquetsList.length === 0) {
                 tourniquetsList = tSaved.items;
                 renderTourniquetUi();
+                renderMannequin();
+                updateAphNavBadge();
             }
         }).catch(function () {});
         window.AzIdb.loadState(IFAK_KEY, IFAK_KEY).then(function (iSaved) {

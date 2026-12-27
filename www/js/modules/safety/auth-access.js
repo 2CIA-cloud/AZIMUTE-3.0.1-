@@ -562,7 +562,8 @@
         medicalConditions: rec.medicalConditions || "",
         emergencyContacts: rec.iceContact ? [rec.iceContact] : []
       });
-      if (rec.deviceRole && typeof global.AzOperatorAccount.setDeviceRole === "function") {
+      const hasExplicitRole = Boolean(global.localStorage && global.localStorage.getItem("az_operator_device_role_v1"));
+      if (!hasExplicitRole && rec.deviceRole && typeof global.AzOperatorAccount.setDeviceRole === "function") {
         global.AzOperatorAccount.setDeviceRole(rec.deviceRole);
       }
     }
@@ -1221,11 +1222,38 @@
     const listEl = doc.getElementById("aphEfetivoHealthCardList");
     if (!listEl) return;
     const users = getRegisteredUsers("AUTORIZADO");
-    if (!users.length) {
-      listEl.innerHTML = '<p style="font-size:11px;color:#9CA3AF;font-style:italic;">Nenhum operador autorizado cadastrado ainda.</p>';
+    const roster = (global.AzOperatorAccount && typeof global.AzOperatorAccount.readRecurrentRoster === "function")
+      ? global.AzOperatorAccount.readRecurrentRoster()
+      : [];
+    const fixedRoster = roster.filter(function (r) { return r && r.workFrequency === "sempre"; });
+    const inRoom = Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode);
+    const roomMates = (inRoom && global.AzTac.tac.teammates) ? Object.values(global.AzTac.tac.teammates) : [];
+    const normMatch = function (v) { return String(v || "").trim().toLowerCase(); };
+    const visibleUsers = users.filter(function (u) {
+      if (!u) return false;
+      const uPol = normMatch(u.policeNumber);
+      const uQra = normMatch(u.qra || u.name);
+      const inFixed = fixedRoster.some(function (r) {
+        const rPol = normMatch(r.policeNumber);
+        const rQra = normMatch(r.indicativo);
+        return (uPol && rPol && uPol === rPol) || (uQra && rQra && uQra === rQra);
+      });
+      if (inFixed) return true;
+      if (inRoom && roomMates.length) {
+        return roomMates.some(function (m) {
+          if (!m) return false;
+          const mPol = normMatch(m.policeNumber);
+          const mQra = normMatch(m.qra || m.name);
+          return (uPol && mPol && uPol === mPol) || (uQra && mQra && uQra === mQra);
+        });
+      }
+      return false;
+    });
+    if (!visibleUsers.length) {
+      listEl.innerHTML = '<p style="font-size:11px;color:#9CA3AF;font-style:italic;">Nenhum integrante de guarnição fixa ou sala ativa no momento.</p>';
       return;
     }
-    listEl.innerHTML = users.map(buildOperatorHealthCardHtml).join("");
+    listEl.innerHTML = visibleUsers.map(buildOperatorHealthCardHtml).join("");
   }
 
   function renderAuthHeaderBadge() {

@@ -131,6 +131,7 @@
                     if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
                     if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
                     if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
                     if (typeof window.renderHomeBlocksOrderCustomizerList === 'function') window.renderHomeBlocksOrderCustomizerList();
                     if (window.AzVoiceTactical && typeof window.AzVoiceTactical.bindUi === 'function') window.AzVoiceTactical.bindUi();
                     if (window.AzNexoOrchestrator && typeof window.AzNexoOrchestrator.bindAiConfigUi === 'function') window.AzNexoOrchestrator.bindAiConfigUi();
@@ -2099,6 +2100,7 @@
                     }
                 } else if (resolvedKey === 'inicio_exibicao') {
                     if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
                     if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
                     if (typeof window.renderHomeBlocksOrderCustomizerList === 'function') window.renderHomeBlocksOrderCustomizerList();
                     if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
@@ -2339,6 +2341,7 @@
                 window.syncAjustesInputsFromStorage();
                 window.renderFooterButtonsCustomizerList();
                 if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
             } else {
                 bodyEl.classList.add('hidden');
                 if (lblEl) lblEl.textContent = 'Abrir';
@@ -3959,6 +3962,7 @@
                 if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
                 if (typeof window.renderFooterButtonsCustomizerList === 'function') window.renderFooterButtonsCustomizerList();
                 if (typeof renderQuickAccessCustomizerList === 'function') renderQuickAccessCustomizerList();
+                if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
             }
 
             const target = document.getElementById(`view-${viewId}`);
@@ -3968,6 +3972,7 @@
                         if (typeof window.azSyncPerfUi === 'function') window.azSyncPerfUi();
                         if (typeof window.azSyncSystemUiPreferences === 'function') window.azSyncSystemUiPreferences();
                         if (typeof window.syncAjustesInputsFromStorage === 'function') window.syncAjustesInputsFromStorage();
+                        if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') window.AzOperatorAccount.syncAccountUiAll();
                         if (window.AzShakeAction && typeof window.AzShakeAction.syncUi === 'function') window.AzShakeAction.syncUi();
                         if (window.AzVoiceTactical && typeof window.AzVoiceTactical.syncVoiceCloneUi === 'function') window.AzVoiceTactical.syncVoiceCloneUi();
                         if (window.AzAuth && typeof window.AzAuth.syncUi === 'function') window.AzAuth.syncUi();

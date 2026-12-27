@@ -73,6 +73,11 @@
     try {
       const raw = global.localStorage && global.localStorage.getItem(ROLE_LOCAL_KEY);
       if (raw) return normalizeRole(raw);
+      const acc = getAccount();
+      const devId = getOrCreateDeviceId();
+      if (acc && acc.devices && acc.devices[devId] && acc.devices[devId].role) {
+        return normalizeRole(acc.devices[devId].role);
+      }
     } catch (_) {}
     return "colete";
   }
@@ -306,6 +311,12 @@
           await persistAccountBundle(idbAcc, { skipBroadcast: true });
         }
       }
+      if (global.AzIdb && typeof global.AzIdb.loadState === "function") {
+        const savedRole = await global.AzIdb.loadState(ROLE_LOCAL_KEY, ROLE_LOCAL_KEY);
+        if (savedRole && global.localStorage && !global.localStorage.getItem(ROLE_LOCAL_KEY)) {
+          global.localStorage.setItem(ROLE_LOCAL_KEY, normalizeRole(savedRole));
+        }
+      }
       if (global.AzIdb && typeof global.AzIdb.get === "function") {
         const rRec = await global.AzIdb.get("sim_logs", ROSTER_STORE_KEY);
         if (rRec && Array.isArray(rRec.items) && rRec.items.length > 0) {
@@ -320,6 +331,9 @@
     const role = normalizeRole(roleId);
     try {
       if (global.localStorage) global.localStorage.setItem(ROLE_LOCAL_KEY, role);
+      if (global.AzIdb && typeof global.AzIdb.saveState === "function") {
+        global.AzIdb.saveState(ROLE_LOCAL_KEY, role, false);
+      }
     } catch (_) {}
     const acc = getAccount();
     const devId = getOrCreateDeviceId();
@@ -1999,12 +2013,26 @@
       box.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;font-size:11px;color:#9CA3AF;text-align:center;">Nenhum operador conectado ainda. Busque pelo N. de Policia acima ou entre em uma sala.</div>';
       return;
     }
+    const activeRoom = Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode);
+    const activeMates = (activeRoom && global.AzTac.tac.teammates) ? Object.values(global.AzTac.tac.teammates) : [];
+    const isOpInActiveRoom = function (entry) {
+      if (!activeRoom || !activeMates.length) return false;
+      const opPol = String(entry.policeNumber || "").trim().toLowerCase();
+      const opQra = normFold(entry.indicativo || "");
+      return activeMates.some(function (m) {
+        if (!m) return false;
+        const mPol = String(m.policeNumber || "").trim().toLowerCase();
+        const mQra = normFold(m.qra || m.name || "");
+        return (opPol && mPol && opPol === mPol) || (opQra && mQra && opQra === mQra);
+      });
+    };
     box.innerHTML = "";
     list.forEach(function (op) {
       const card = doc.createElement("div");
       card.style.cssText = "background:#161616;border:1px solid " + (op.emergency ? "#EF4444" : "#3A362C") + ";border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;";
       const freqLabel = WORK_FREQ_LABELS[op.workFrequency] || "Frequente";
       const srvCount = Number(op.servicesTogether || 0);
+      const canShowMedical = op.workFrequency === "sempre" || isOpInActiveRoom(op);
       card.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
           '<div>' +
@@ -2012,7 +2040,7 @@
             '<div style="font-size:10px;color:#C5A869;">' + escapeHtml(op.platoonUnit || op.unitBpmCia || "Pelotao nao definido") + ' • Servicos juntos: <strong>' + srvCount + '</strong></div>' +
           '</div>' +
           '<div style="display:flex;gap:5px;">' +
-            '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;">Ficha Medica</button>' +
+            (canShowMedical ? '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;">Ficha Medica</button>' : '') +
             '<button type="button" class="az-gr-del-btn" style="min-height:44px;padding:0 9px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;cursor:pointer;">Remover</button>' +
           '</div>' +
         '</div>' +
@@ -2025,10 +2053,15 @@
           '</select>' +
           '<input type="text" class="az-gr-platoon-inp" value="' + escapeHtml(op.platoonUnit || "") + '" placeholder="Pelotao / Guarnicao" style="min-height:38px;padding:0 8px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;">' +
         '</div>' +
-        buildMedicalCardHtml(op, { inAuthorizedRoom: Boolean(global.AzTac && global.AzTac.tac && global.AzTac.tac.roomCode) });
-      card.querySelector(".az-gr-inspect-btn").addEventListener("click", function () {
-        openOperatorMedicalModal(op);
-      });
+        (canShowMedical
+          ? buildMedicalCardHtml(op, { inAuthorizedRoom: activeRoom })
+          : '<div style="padding:8px;border-radius:8px;background:#0D0D0D;border:1px dashed #3A362C;font-size:10px;color:#9CA3AF;">Prontuário visível apenas para guarnição fixa ou integrante na sala ativa.</div>');
+      const inspectBtn = card.querySelector(".az-gr-inspect-btn");
+      if (inspectBtn) {
+        inspectBtn.addEventListener("click", function () {
+          openOperatorMedicalModal(op);
+        });
+      }
       card.querySelector(".az-gr-del-btn").addEventListener("click", function () {
         removeRecurrentOperator(op.uid || op.indicativo);
         renderGuarnicaoModalList();
