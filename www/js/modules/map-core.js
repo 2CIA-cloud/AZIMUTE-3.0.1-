@@ -3485,7 +3485,7 @@ function initAzimuteGeo() {
     const remDistStr = distToDestKm < 1 ? `${Math.round(distToDestKm * 1000)} m` : `${distToDestKm.toFixed(1).replace(".", ",")} km`;
     if (tbtNextEl) tbtNextEl.textContent = nextLabel;
     if (tbtCurrentEl) tbtCurrentEl.textContent = `Via atual: ${syncedVia}`;
-    if (tbtMetaEl) tbtMetaEl.textContent = `${routePct}% • ${remMin} min • ${remDistStr}`;
+    if (tbtMetaEl) tbtMetaEl.textContent = `${routePct}% • ${formatDurationMin(remMin)} • ${remDistStr}`;
     if (radarNextStepEl) radarNextStepEl.textContent = nextLabel;
     if (radarCurrentViaEl) radarCurrentViaEl.textContent = syncedVia;
   }
@@ -3558,6 +3558,14 @@ function initAzimuteGeo() {
     if (el) el.remove();
   }
 
+  function formatDurationMin(totalMin) {
+    const m = Math.max(1, Math.round(Number(totalMin) || 0));
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem > 0 ? `${h}h ${rem}min` : `${h}h`;
+  }
+
   function renderMapsRouteSheet(stage, info) {
     let el = document.getElementById("azRouteModeChooser");
     if (!el) {
@@ -3582,7 +3590,7 @@ function initAzimuteGeo() {
         '</div>';
     } else {
       const kmTxt = (info && info.km) ? (String(info.km) + " km") : "--";
-      const minTxt = (info && info.min) ? ("~" + String(info.min) + " min") : "--";
+      const minTxt = (info && info.min) ? ("~" + formatDurationMin(info.min)) : "--";
       const azDeg = (lastPos && Number.isFinite(lt) && Number.isFinite(ln)) ? Math.round(calcBearingDeg(lastPos[0], lastPos[1], lt, ln)) : 0;
       const statusBadge = stage === "calculating"
         ? "CALCULANDO ROTA..."
@@ -3787,11 +3795,11 @@ function initAzimuteGeo() {
       finalKm = km;
       finalMin = min;
       const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
-      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${min} min]</strong>`;
+      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${formatDurationMin(min)}]</strong>`;
       window.azimuteBuildRouteBriefing(destLat, destLng, destName, km, min);
     } else {
       const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
-      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${directKm} km / ~${directMin} min]</strong>`;
+      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${directKm} km / ~${formatDurationMin(directMin)}]</strong>`;
     }
     window._azLastRouteKm = finalKm;
     window._azLastRouteMin = finalMin;
@@ -3834,7 +3842,7 @@ function initAzimuteGeo() {
       if (tbtBar) tbtBar.classList.add("is-active");
       updateTurnByTurnProgress();
       window.azimuteUpdateRadarHudVisibility();
-      if (statusEl) statusEl.textContent = `Rota pronta (${finalKm} km • ~${finalMin} min). Toque em INICIAR ROTA.`;
+      if (statusEl) statusEl.textContent = `Rota pronta (${finalKm} km • ~${formatDurationMin(finalMin)}). Toque em INICIAR ROTA.`;
       renderMapsRouteSheet("ready", {
         lat: destLat,
         lng: destLng,

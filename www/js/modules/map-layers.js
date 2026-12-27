@@ -4798,9 +4798,10 @@
       const etaDistM = (Number.isFinite(t._groundDistM) && t._groundDistM > 0) ? t._groundDistM : db.dist;
       const etaMin = Math.max(1, Math.round((etaDistM / spdMps) / 60));
       const hasGround = !tac.k9VectorMode && Number.isFinite(t._groundDistM) && t._groundDistM > 0 && !t._groundFallback;
+      const etaTxt = formatEtaMinText(etaMin);
       const statsText = hasGround
-        ? `${formatDistance(t._groundDistM)} (${modeTag || "TERRA"}) • AZ ${azStr} • ETA ~${etaMin} min`
-        : `${distStr} • AZ ${azStr} • ETA ~${etaMin} min`;
+        ? `${formatDistance(t._groundDistM)} (${modeTag || "TERRA"}) • AZ ${azStr} • ETA ~${etaTxt}`
+        : `${distStr} • AZ ${azStr} • ETA ~${etaTxt}`;
       const col = t.color || "#C5A869";
       const safeName = String(t.label || "ALVO").replace(/</g, "&lt;");
       return `<div class="az-k9-item">
@@ -5823,20 +5824,51 @@
     });
   }
 
+  function formatEtaMinText(totalMin) {
+    const m = Math.max(1, Math.round(Number(totalMin) || 0));
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem > 0 ? `${h}h ${rem}min` : `${h}h`;
+  }
+
   function updatePinsCounter() {
     const badge = document.getElementById("azTopPinsCount");
     if (!badge) return;
-    let count = 0;
+    const seen = new Set();
+    const addId = function (id, lat, lng) {
+      if (id) {
+        seen.add(String(id));
+      } else if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+        seen.add(`${Number(lat).toFixed(5)}_${Number(lng).toFixed(5)}`);
+      }
+    };
+    (tac.pins || []).forEach(function (p) {
+      if (p && !p.isGhost) addId(p.id, p.lat, p.lng);
+    });
+    (tac.pontosFuturos || []).forEach(function (pf) {
+      if (pf) addId(pf.id, pf.lat, pf.lng);
+    });
     if (window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function") {
       try {
-        count = window.AzPinsManager.getAllPins().length;
-      } catch (_) {
-        count = (tac.pins || []).filter(function (p) { return p && !p.isGhost; }).length;
-      }
-    } else {
-      count = (tac.pins || []).filter(function (p) { return p && !p.isGhost; }).length;
+        window.AzPinsManager.getAllPins().forEach(function (ap) {
+          if (ap) addId(ap.id, ap.lat, ap.lng);
+        });
+      } catch (_) {}
     }
-    badge.textContent = String(count);
+    try {
+      const savedTac = JSON.parse(localStorage.getItem("az_tac_saved_pins_v1") || "[]");
+      if (Array.isArray(savedTac)) {
+        savedTac.forEach(function (sp) { if (sp) addId(sp.id, sp.lat, sp.lng); });
+      }
+    } catch (_) {}
+    try {
+      const savedGeo = JSON.parse(localStorage.getItem("az_geo_pins_v1") || "[]");
+      if (Array.isArray(savedGeo)) {
+        savedGeo.forEach(function (gp) { if (gp) addId(gp.id, gp.lat, gp.lng); });
+      }
+    } catch (_) {}
+    badge.textContent = String(seen.size);
   }
   window.azUpdatePinsCounter = updatePinsCounter;
 
@@ -7682,6 +7714,78 @@
     return "";
   }
 
+  function findClosestPointFromList(list, lat, lng) {
+    if (!Array.isArray(list) || !list.length || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    let best = null;
+    let bestD = Infinity;
+    list.forEach(function (it) {
+      const la = Number(it.lat);
+      const ln = Number(it.lon !== undefined ? it.lon : it.lng);
+      if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
+      const d = calcDistAndBearing(lat, lng, la, ln).dist;
+      if (d < bestD) {
+        bestD = d;
+        best = Object.assign({}, it, { distM: d });
+      }
+    });
+    return best;
+  }
+
+  function findClosestFuelStation(cityHint, suburbHint, lat, lng) {
+    const arr = Array.isArray(window.AZIMUTE_PRIME_POSTOS) ? window.AZIMUTE_PRIME_POSTOS : [];
+    if (!arr.length) return null;
+    const norm = function (s) {
+      return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    };
+    const cNorm = norm(cityHint || "belo horizonte");
+    const sNorm = norm(suburbHint || "");
+    const inCity = arr.filter(function (p) { return norm(p.cidade) === cNorm; });
+    const pool = inCity.length ? inCity : arr;
+    const inSuburb = sNorm ? pool.filter(function (p) { return norm(p.bairro).includes(sNorm) || sNorm.includes(norm(p.bairro)); }) : [];
+    const pick = inSuburb[0] || pool[0];
+    if (!pick) return null;
+    return `${pick.nomeFantasia || pick.razaoSocial} (${pick.bandeira || "Posto"}) — ${pick.enderecoCompleto || ""}, ${pick.bairro || ""}`;
+  }
+
+  function renderPinDetailsBox(pinObj) {
+    const box = document.getElementById("azPhotoViewerDetailsBox");
+    if (!box || !pinObj) return;
+    const latNum = Number(pinObj.lat);
+    const lngNum = Number(pinObj.lng);
+    const addr = String(pinObj._resolvedAddress || pinObj.endereco || "").trim() || "Aguardando endereço";
+    const popName = String(pinObj._resolvedPopular || pinObj.nomePopular || "").trim();
+    const cityName = String(pinObj._resolvedCity || "").trim();
+    const unitLabel = String(pinObj._resolvedUnit || resolvePinUnitLabel(addr, cityName, latNum, lngNum) || "Batalhão / Cia não identificado").trim();
+
+    const ds = typeof window.azimuteGetGeoDatasets === "function" ? (window.azimuteGetGeoDatasets() || {}) : {};
+    const unidadesList = (ds.unidades && ds.unidades.length)
+      ? ds.unidades
+      : (typeof AZIMUTE_UNIDADES_POLICIAIS !== "undefined" ? AZIMUTE_UNIDADES_POLICIAIS : []);
+    const deplansList = (ds.deplans && ds.deplans.length)
+      ? ds.deplans
+      : (Array.isArray(unidadesList) ? unidadesList.filter(function (u) { return /deplan|delegacia|dp\b/i.test(String(u.nome || u.name || "")); }) : []);
+
+    const nearUnit = findClosestPointFromList(unidadesList, latNum, lngNum);
+    const nearDeplan = findClosestPointFromList(deplansList, latNum, lngNum);
+    const nearFuel = findClosestFuelStation(cityName, pinObj._resolvedSuburb || "", latNum, lngNum);
+
+    const rows = [
+      `<div><strong style="color:#C5A869;">Batalhão / Cia:</strong> ${escapeHtml(unitLabel)}</div>`,
+      `<div><strong style="color:#C5A869;">Local / Bairro:</strong> ${escapeHtml(addr)}${popName ? ` (${escapeHtml(popName)})` : ""}</div>`,
+      `<div><strong style="color:#C5A869;">Limite de área:</strong> ${escapeHtml(cityName || "RMBH / MG")} • ${escapeHtml(unitLabel)}</div>`,
+      nearUnit
+        ? `<div><strong style="color:#C5A869;">Unidade mais próxima:</strong> ${escapeHtml(nearUnit.nome || nearUnit.name)} (${formatDistance(nearUnit.distM)})</div>`
+        : `<div><strong style="color:#C5A869;">Unidade mais próxima:</strong> Não disponível offline</div>`,
+      nearDeplan
+        ? `<div><strong style="color:#C5A869;">Delegacia mais próxima:</strong> ${escapeHtml(nearDeplan.nome || nearDeplan.name)} (${formatDistance(nearDeplan.distM)})</div>`
+        : `<div><strong style="color:#C5A869;">Delegacia mais próxima:</strong> Consultar base Deplan</div>`,
+      nearFuel
+        ? `<div><strong style="color:#C5A869;">Combustível:</strong> ${escapeHtml(nearFuel)}</div>`
+        : `<div><strong style="color:#C5A869;">Combustível:</strong> Base Prime não carregada</div>`
+    ];
+    box.innerHTML = rows.join("");
+  }
+
   function openPinDetailCard(pinObj) {
     if (!pinObj) return;
     tac.activePin = pinObj;
@@ -7689,10 +7793,32 @@
     const titleEl = document.getElementById("azPhotoViewerTitle");
     const coordsEl = document.getElementById("azPhotoViewerCoords");
     const locEl = document.getElementById("azPhotoViewerLocationInfo");
+    const detailsBtn = document.getElementById("azPhotoViewerDetailsBtn");
+    const detailsBox = document.getElementById("azPhotoViewerDetailsBox");
     const imgEl = document.getElementById("azPhotoViewerImg");
     const galEl = document.getElementById("azPhotoViewerGallery");
     const obsWrap = document.getElementById("azPhotoViewerObsWrap");
     const capEl = document.getElementById("azPhotoViewerCaption");
+
+    if (detailsBox) {
+      detailsBox.style.display = "none";
+      detailsBox.innerHTML = "";
+    }
+    if (detailsBtn) {
+      detailsBtn.classList.remove("is-primary");
+      detailsBtn.onclick = function () {
+        if (!detailsBox) return;
+        const open = detailsBox.style.display === "none";
+        if (open) {
+          renderPinDetailsBox(pinObj);
+          detailsBox.style.display = "block";
+          detailsBtn.classList.add("is-primary");
+        } else {
+          detailsBox.style.display = "none";
+          detailsBtn.classList.remove("is-primary");
+        }
+      };
+    }
 
     const smartCol = resolveSmartDisplayColor(pinObj.colorHex || "#C5A869", "pin");
     if (iconEl) iconEl.innerHTML = buildPinCircleIconHtml(pinObj.iconId || "padrao", smartCol, 30);
@@ -7724,13 +7850,20 @@
             const road = a.road || a.pedestrian || a.footway || a.path || "";
             const suburb = a.suburb || a.neighbourhood || a.quarter || "";
             const city = a.city || a.town || a.municipality || "";
+            const pop = a.hamlet || a.village || a.residential || "";
             const fullAddr = [road, suburb].filter(Boolean).join(" - ") || [suburb, city].filter(Boolean).join(" - ") || "";
             const unitLabel = resolvePinUnitLabel(`${suburb} ${fullAddr} ${data.display_name || ""}`, city, latNum, lngNum) || cachedUnit;
             pinObj._resolvedAddress = fullAddr;
+            pinObj._resolvedSuburb = suburb;
+            pinObj._resolvedCity = city;
+            pinObj._resolvedPopular = pop;
             pinObj._resolvedUnit = unitLabel;
             if (fullAddr && !pinObj.endereco) pinObj.endereco = fullAddr;
             if (tac.activePin && tac.activePin.id === targetId) {
-              renderPinLocationInfo(locEl, fullAddr, unitLabel, false);
+              renderPinLocationInfo(locEl, fullAddr + (pop ? ` (${pop})` : ""), unitLabel, false);
+              if (detailsBox && detailsBox.style.display !== "none") {
+                renderPinDetailsBox(pinObj);
+              }
             }
           })
           .catch(function () {
@@ -7796,6 +7929,7 @@
     el.innerHTML = buildPinVisualHtml(pinObj, initSmartPin);
     const marker = new window.maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([pinObj.lng, pinObj.lat]).addTo(mapInst);
     pinObj.markers.push({ marker: marker, el: el });
+    updatePinsCounter();
 
     function syncDraggedPin(isEnd) {
       const ll = marker.getLngLat();
@@ -13947,4 +14081,6 @@ function checkReagruparProximity() {
     runAutoStaticEnlaceSweep();
   }, 10000);
   updatePinsCounter();
+  setTimeout(updatePinsCounter, 1200);
+  setTimeout(updatePinsCounter, 3200);
 })();

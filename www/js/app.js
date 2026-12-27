@@ -218,7 +218,7 @@
                 try {
                     const sec = document.getElementById('view-saude');
                     if (sec && sec.getAttribute('data-lazy-aph') === '1' && !sec.querySelector('#offlineAphProtocolModal')) {
-                        const res = await fetch('./js/modules/aph/aph-view.html');
+                        const res = await fetch('./js/modules/aph/aph-view.html', { cache: 'no-cache' });
                         if (!res.ok) throw new Error('Falha ao carregar modulo APH (' + res.status + ')');
                         sec.innerHTML = await res.text();
                         sec.setAttribute('data-lazy-aph', 'loaded');
