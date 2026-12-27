@@ -25,6 +25,8 @@
 
         window.toggleAphTacticalAssistBox = function(forceOpen = null) {
             toggleGenericAphBox('aphTacticalAssistBody', 'lblAphTacticalAssistToggle', 'icoAphTacticalAssistChevron', forceOpen);
+            if (typeof renderVictimsTabs === 'function') renderVictimsTabs();
+            if (typeof renderMannequin === 'function') renderMannequin();
         };
 
         window.toggleSaudeSmartHospitalBox = function(forceOpen = null) {
@@ -1159,6 +1161,7 @@ window.azStopAllAphMetronomes = function() {
                 </div>`;
             }).join('');
         }
+        if (typeof renderMannequin === 'function') renderMannequin();
     }
 
     function ensureTourniquetTick() {
@@ -1240,14 +1243,15 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function addNewTourniquetCard() {
+        const activeV = getActiveVictim();
         const idx = tourniquetsList.length + 1;
-        const pName = 'Vítima ' + String(idx).padStart(2, '0');
+        const pName = (activeV && activeV.name) ? activeV.name : ('Vítima ' + String(idx).padStart(2, '0'));
         const now = Date.now();
         tourniquetsList.push({
             id: 'tq_' + now + '_' + Math.random().toString(36).slice(2, 6),
             name: pName,
             patientName: pName,
-            region: 'MSD',
+            region: (selectedMannequinZone && ['MSD', 'MSE', 'MID', 'MIE', 'Juncional'].includes(selectedMannequinZone)) ? selectedMannequinZone : 'MSD',
             running: false,
             startedAtMs: 0,
             appliedAtMs: 0,
@@ -1257,6 +1261,8 @@ window.azStopAllAphMetronomes = function() {
         });
         persistTourniquet();
         ensureTourniquetTick();
+        renderMannequin();
+        renderVictimsTabs();
     }
 
     function setTourniquetPatient(id, val) {
@@ -1669,8 +1675,10 @@ window.azStopAllAphMetronomes = function() {
                 fInp.value = '';
             });
         }
-        selectMarchStep(activeStepIdx, { speak: false, init: true });
-        selectAtendimentoStage(null);
+        selectMarchStep('M', { speak: false, forceOpen: true });
+        selectAtendimentoStage('tq');
+        renderVictimsTabs();
+        renderMannequin();
         ensureTourniquetTick();
         ensureRescueTick();
         loadCaseRecords();
@@ -1680,6 +1688,182 @@ window.azStopAllAphMetronomes = function() {
         if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncAccountUiAll === 'function') {
             window.AzOperatorAccount.syncAccountUiAll();
         }
+    }
+
+    /* ==================== VÍTIMAS & MANEQUIM ANATÔMICO INTERATIVO ==================== */
+    const VICTIMS_KEY = 'az_aph_victims_v1';
+    const MAN_ZONES = ['Cabeca', 'Juncional', 'Torax', 'Abdome', 'MSD', 'MSE', 'MID', 'MIE'];
+    let victimsList = [];
+    let activeVictimId = 'v_1';
+    let selectedMannequinZone = '';
+    try {
+        const rawV = localStorage.getItem(VICTIMS_KEY);
+        if (rawV) {
+            const parsedV = JSON.parse(rawV);
+            if (Array.isArray(parsedV) && parsedV.length) victimsList = parsedV;
+        }
+    } catch (_) {}
+    if (!victimsList.length) {
+        victimsList.push({ id: 'v_1', name: 'Vítima 01', side: 'front', frontZones: {}, backZones: {} });
+    }
+    activeVictimId = victimsList[0].id;
+
+    function getActiveVictim() {
+        return victimsList.find(v => v.id === activeVictimId) || victimsList[0];
+    }
+
+    function saveVictimsList() {
+        try { localStorage.setItem(VICTIMS_KEY, JSON.stringify(victimsList)); } catch (_) {}
+    }
+
+    function addVictimProfile() {
+        const idx = victimsList.length + 1;
+        const v = {
+            id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: 'Vítima ' + String(idx).padStart(2, '0'),
+            side: 'front',
+            frontZones: {},
+            backZones: {}
+        };
+        victimsList.push(v);
+        activeVictimId = v.id;
+        selectedMannequinZone = '';
+        saveVictimsList();
+        renderVictimsTabs();
+        renderMannequin();
+    }
+
+    function selectVictimProfile(id) {
+        if (!victimsList.some(v => v.id === id)) return;
+        activeVictimId = id;
+        selectedMannequinZone = '';
+        renderVictimsTabs();
+        renderMannequin();
+    }
+
+    function renderVictimsTabs() {
+        const row = document.getElementById('aphVictimsTabsRow');
+        const lbl = document.getElementById('aphMannequinVictimLabel');
+        const sub = document.getElementById('aphAtendimentoSummarySub');
+        const activeV = getActiveVictim();
+        if (lbl && activeV) lbl.textContent = activeV.name;
+        if (sub) {
+            const runCount = tourniquetsList.filter(t => t.running).length;
+            sub.textContent = `${victimsList.length} vítima(s) • ${runCount} torniquete(s) ativo(s)`;
+        }
+        if (!row) return;
+        row.innerHTML = victimsList.map(v => {
+            const act = v.id === activeVictimId;
+            return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#141416] border-[#262629] text-gray-300'}">${escHtml(v.name)}</button>`;
+        }).join('');
+    }
+
+    function setMannequinSide(side) {
+        const v = getActiveVictim();
+        if (!v) return;
+        v.side = side === 'back' ? 'back' : 'front';
+        saveVictimsList();
+        const fBtn = document.getElementById('btnAphManViewFront');
+        const bBtn = document.getElementById('btnAphManViewBack');
+        if (fBtn) fBtn.className = v.side === 'front' ? 'px-2 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer' : 'px-2 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer';
+        if (bBtn) bBtn.className = v.side === 'back' ? 'px-2 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer' : 'px-2 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer';
+        renderMannequin();
+    }
+
+    function selectMannequinZone(zone) {
+        if (!MAN_ZONES.includes(zone)) return;
+        selectedMannequinZone = zone;
+        renderMannequin();
+    }
+
+    function markMannequinZone(kind) {
+        const v = getActiveVictim();
+        if (!v || !selectedMannequinZone) {
+            if (typeof showToast === 'function') showToast('Toque primeiro em uma região do manequim.');
+            return;
+        }
+        const zMap = v.side === 'back' ? (v.backZones = v.backZones || {}) : (v.frontZones = v.frontZones || {});
+        if (kind === 'clear') {
+            delete zMap[selectedMannequinZone];
+        } else {
+            zMap[selectedMannequinZone] = kind;
+        }
+        saveVictimsList();
+        renderMannequin();
+    }
+
+    function renderMannequin() {
+        const v = getActiveVictim();
+        if (!v) return;
+        const zMap = v.side === 'back' ? (v.backZones || {}) : (v.frontZones || {});
+        const titleEl = document.getElementById('aphMannequinZoneTitle');
+        const badgeEl = document.getElementById('aphMannequinZoneBadge');
+        if (titleEl) titleEl.textContent = selectedMannequinZone || 'Toque em uma região';
+        if (badgeEl) {
+            const mark = selectedMannequinZone ? zMap[selectedMannequinZone] : '';
+            badgeEl.textContent = mark === 'ferida' ? 'Ferida' : (mark === 'gaze' ? 'Gaze' : (mark === 'selo' ? 'Selo Tórax' : '--'));
+        }
+
+        // Mapear torniquetes da vítima ativa (ou todos se não filtrado)
+        const vNameNorm = String(v.name || '').trim().toLowerCase();
+        const tqByZone = {};
+        tourniquetsList.forEach(it => {
+            const pNorm = String(it.patientName || it.name || '').trim().toLowerCase();
+            if (victimsList.length > 1 && pNorm && pNorm !== vNameNorm) return;
+            const reg = it.region || 'MSD';
+            const sec = getItemElapsedSec(it);
+            const mins = Math.floor(sec / 60);
+            let col = '#2E7D32';
+            if (mins >= 180) col = '#B71C1C';
+            else if (mins >= 120) col = '#D4A017';
+            else if (!it.running && sec === 0) col = '#C5A869';
+            tqByZone[reg] = { col, running: it.running, sec };
+        });
+
+        MAN_ZONES.forEach(z => {
+            const el = document.getElementById('mz-' + z);
+            const pelEl = z === 'Juncional' ? document.getElementById('mz-Juncional-pelvis') : null;
+            const band = document.getElementById('tq-band-' + z);
+            const isSel = selectedMannequinZone === z;
+            const mark = zMap[z] || '';
+            const tq = tqByZone[z];
+
+            let fill = '#1C1C1F';
+            let stroke = isSel ? '#C5A869' : '#4B5563';
+            if (mark === 'ferida') {
+                fill = 'rgba(239, 68, 68, 0.45)';
+                stroke = '#EF4444';
+            } else if (mark === 'gaze') {
+                fill = 'rgba(197, 168, 105, 0.45)';
+                stroke = '#C5A869';
+            } else if (mark === 'selo') {
+                fill = 'rgba(56, 189, 248, 0.35)';
+                stroke = '#38BDF8';
+            } else if (tq && (tq.running || tq.sec > 0)) {
+                fill = tq.col + '44';
+                stroke = tq.col;
+            }
+
+            if (el) {
+                el.setAttribute('fill', fill);
+                el.setAttribute('stroke', stroke);
+                el.setAttribute('stroke-width', isSel ? '2.4' : '1.5');
+            }
+            if (pelEl) {
+                pelEl.setAttribute('fill', fill);
+                pelEl.setAttribute('stroke', stroke);
+            }
+            if (band) {
+                if (tq) {
+                    band.classList.remove('hidden');
+                    band.setAttribute('fill', tq.col);
+                    band.setAttribute('stroke', '#FFFFFF');
+                    band.setAttribute('stroke-width', '0.8');
+                } else {
+                    band.classList.add('hidden');
+                }
+            }
+        });
     }
 
     /* ==================== ATENDIMENTO M.A.R.C.H. + CRONÔMETRO DE SOCORRO ==================== */
@@ -2158,6 +2342,12 @@ window.azStopAllAphMetronomes = function() {
         setTourniquetPatient: setTourniquetPatient,
         setTourniquetRegion: setTourniquetRegion,
         setTourniquetAlertInterval: setTourniquetAlertInterval,
+        addVictimProfile: addVictimProfile,
+        selectVictimProfile: selectVictimProfile,
+        setMannequinSide: setMannequinSide,
+        selectMannequinZone: selectMannequinZone,
+        markMannequinZone: markMannequinZone,
+        renderMannequin: renderMannequin,
         selectAtendimentoStage: selectAtendimentoStage,
         toggleRescueTimer: toggleRescueTimer,
         resetRescueTimer: resetRescueTimer,
