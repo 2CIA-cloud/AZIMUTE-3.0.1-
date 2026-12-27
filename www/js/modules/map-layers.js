@@ -667,6 +667,16 @@
     scheduleRoomPersist();
   }
 
+  function getMyCallsign() {
+    try {
+      const qra = String(tac.myQra || (typeof localStorage !== "undefined" && localStorage.getItem("az_tac_my_qra")) || "").trim();
+      const name = String(tac.myName || "").trim();
+      return qra || name || "OPERADOR";
+    } catch (_) {
+      return tac.myQra || tac.myName || "OPERADOR";
+    }
+  }
+
   function _pttCtx() {
     return {
       tac: tac,
@@ -6099,6 +6109,23 @@
     }, idPayload);
   }
 
+  function resolveMateDisplayName(m) {
+    if (!m || typeof m !== "object") return "OPERADOR";
+    return String(m.qra || m.name || m.uid || "OPERADOR").trim() || "OPERADOR";
+  }
+
+  const incomingListeners = new Set();
+  const SHIFT_HISTORY_KEY = "az_shift_reports_history_v1";
+  const shiftStats = {
+    startedAt: Date.now(),
+    distanceKm: 0,
+    lastLat: null,
+    lastLng: null,
+    lastTs: 0,
+    pointsCount: 0,
+    qths: []
+  };
+
   function _roomTransportCtx() {
     return {
       tac: tac,
@@ -6161,7 +6188,10 @@
       getActiveMap: getActiveMap,
       scheduleRoomPersist: scheduleRoomPersist,
       isIncomingCommsAllowed: isIncomingCommsAllowed,
-      getMyCallsign: getMyCallsign
+      getMyCallsign: getMyCallsign,
+      getRoomOnlineCount: getRoomOnlineCount,
+      buildOperatorShapeSvg: buildOperatorShapeSvg,
+      isLocalOnlineInRoom: isLocalOnlineInRoom
     };
   }
   function renderOnlineMembersList() { return window.AzRoomTransport && window.AzRoomTransport.renderOnlineMembersList(_roomTransportCtx()); }
@@ -6594,7 +6624,7 @@
       updateBloodhoundVector: updateBloodhoundVector,
       broadcastPacket: broadcastPacket,
       showToast: showToast,
-      clearBloodhoundTargets: clearBloodhoundTargets
+      clearBloodhoundTargets: typeof window.clearBloodhoundTargets === "function" ? window.clearBloodhoundTargets : function () {}
     };
   }
   function readLocalBattery() { return window.AzMapTelemetryUi && window.AzMapTelemetryUi.readLocalBattery(_telemetryUiCtx()); }
@@ -8847,17 +8877,6 @@
   });
 
   // ==================== RASTREIO QUANTITATIVO DE DESLOCAMENTO NA SESSAO ====================
-  const SHIFT_HISTORY_KEY = "az_shift_reports_history_v1";
-  const shiftStats = {
-    startedAt: Date.now(),
-    distanceKm: 0,
-    lastLat: null,
-    lastLng: null,
-    lastTs: 0,
-    pointsCount: 0,
-    qths: []
-  };
-
   function captureCurrentQthSnapshot() { return window.AzRoomTransport && window.AzRoomTransport.captureCurrentQthSnapshot(_roomTransportCtx()); }
 
   function trackShiftGpsFix(lat, lng, ts) { return window.AzRoomTransport && window.AzRoomTransport.trackShiftGpsFix(_roomTransportCtx(), lat, lng, ts); }

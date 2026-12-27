@@ -825,7 +825,7 @@
     opacity: 1 !important;
   }
   html body.az-map-fullscreen:not(.az-map-expanded) #az-geo-module {
-    padding-bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 20px) !important;
+    padding-bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 84px) !important;
   }
   html body.az-map-expanded #view-gps,
   html body.az-map-expanded #view-gps.app-screen-animate,
@@ -877,13 +877,14 @@
     left: var(--az-safe-left, 0px) !important;
     right: var(--az-safe-right, 0px) !important;
     bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 60px) !important;
-    max-height: 52dvh !important;
+    max-height: 68dvh !important;
     overflow-y: auto !important;
+    overscroll-behavior: contain;
     z-index: var(--az-z-map-controls, 100050) !important;
     background: #0D0D0D !important;
     border-top: 2px solid #C5A869 !important;
     border-radius: 14px 14px 0 0 !important;
-    padding: 12px 12px 16px 12px !important;
+    padding: 12px 12px 28px 12px !important;
   }
 
   html body.az-map-expanded #mobileBottomNav,

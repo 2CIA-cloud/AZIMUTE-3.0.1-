@@ -162,7 +162,7 @@
     (tac.pins || []).forEach(function (p) {
       if (p && !p.isGhost) addId(p.id, p.lat, p.lng);
     });
-    (tac.pontosFuturos || []).forEach(function (pf) {
+    (Array.isArray(tac.pontosFuturos) ? tac.pontosFuturos : Object.values(tac.pontosFuturos || {})).forEach(function (pf) {
       if (pf) addId(pf.id, pf.lat, pf.lng);
     });
     if (window.AzPinsManager && typeof window.AzPinsManager.getAllPins === "function") {

@@ -375,20 +375,31 @@
             bindCard('homeSupportPoliceCard', () => {
                 const name = (document.getElementById('homeClosestPoliceName')?.textContent || '').trim();
                 const addr = (document.getElementById('homeClosestPoliceAddr')?.textContent || '').trim();
-                if (name && typeof window.openBattalionPlaceholder === 'function') {
-                    window.openBattalionPlaceholder(name, 'RMBH', addr);
+                const bpmMatch = name.match(/(\d+)[º°]?\s*BPM/i);
+                const targetUnit = bpmMatch ? (bpmMatch[1] + 'º BPM') : name;
+                if (targetUnit && typeof window.openBattalionPlaceholder === 'function') {
+                    window.openBattalionPlaceholder(targetUnit, 'RMBH', addr);
                 } else if (typeof showView === 'function') {
                     showView('regioes');
                 }
             });
             bindCard('homeSupportHospitalCard', () => {
-                if (typeof showView === 'function') showView('saude');
+                if (typeof showView === 'function') {
+                    showView('saude');
+                    setTimeout(() => {
+                        if (typeof window.toggleSaudeHospitalNetworkListBox === 'function') window.toggleSaudeHospitalNetworkListBox(true);
+                    }, 120);
+                }
             });
             bindCard('homeSupportPrimeFuelCard', () => {
+                if (typeof window.openPrimePostosDirectory === 'function') {
+                    window.openPrimePostosDirectory();
+                    return;
+                }
                 const unitText = (document.getElementById('homeBpmDisplay')?.textContent || '').trim();
                 const bpmMatch = unitText.match(/\d+º\s*BPM/i);
                 if (bpmMatch && typeof window.openBattalionPlaceholder === 'function') {
-                    window.openBattalionPlaceholder(bpmMatch[0], 'RMBH', '');
+                    window.openBattalionPlaceholder(bpmMatch[0], 'RMBH', '', 'apoio');
                 } else if (typeof showView === 'function') {
                     showView('regioes');
                 }
@@ -396,8 +407,9 @@
             bindCard('homeSupportFuelCard', () => {
                 const name = (document.getElementById('homeClosestFuelName')?.textContent || '').trim();
                 const addr = (document.getElementById('homeClosestFuelAddr')?.textContent || '').trim();
-                if (name && /d+ºs*BPM/i.test(name) && typeof window.openBattalionPlaceholder === 'function') {
-                    window.openBattalionPlaceholder(name.match(/d+ºs*BPM/i)[0], 'RMBH', addr);
+                const bpmMatch = name.match(/(\d+)[º°]?\s*BPM/i) || (document.getElementById('homeBpmDisplay')?.textContent || '').match(/(\d+)[º°]?\s*BPM/i);
+                if (bpmMatch && typeof window.openBattalionPlaceholder === 'function') {
+                    window.openBattalionPlaceholder(bpmMatch[1] + 'º BPM', 'RMBH', addr, 'apoio');
                 } else if (typeof showView === 'function') {
                     showView('regioes');
                 }
@@ -3190,6 +3202,7 @@
                 box.classList.remove('hidden');
                 if (lbl) lbl.textContent = 'Fechar';
                 if (icon) icon.style.transform = 'rotate(180deg)';
+                setTimeout(() => { try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 60);
             } else {
                 box.classList.add('hidden');
                 if (lbl) lbl.textContent = 'Abrir';
@@ -3738,7 +3751,7 @@
             document.body.classList.toggle('az-subview-has-back', show);
         }
 
-        function showView(viewId) {
+        function showView(viewId, opts) {
             if (viewId === 'unidades') viewId = 'regioes';
             const prevViewId = window.azimuteCurrentViewId || azimuteCurrentViewId || 'home';
             if (viewId && viewId !== prevViewId) {
@@ -3751,7 +3764,7 @@
             azimuteCurrentViewId = viewId;
             window.azimuteCurrentViewId = viewId;
             if (window.AzNav && typeof window.AzNav.navigateTo === 'function') {
-                window.AzNav.navigateTo(viewId, { skipShowView: true });
+                window.AzNav.navigateTo(viewId, Object.assign({}, opts || {}, { skipShowView: true }));
             }
             syncUnifiedBackButton(viewId);
             if (viewId !== 'gps') {

@@ -46,6 +46,7 @@
   const modalRegistry = new Map();
   const modalStack = [];
   const subpageStack = [];
+  const viewHistoryStack = [];
   let activeView = "home";
   let backBound = false;
   let customShowView = null;
@@ -198,6 +199,16 @@
     closeMapDrawers();
     if (!options.keepModals) closeAllModals();
     subpageStack.length = 0;
+    if (!options.isBack) {
+      if (options.resetStack || (next === "home") || (CORRIDORS.includes(next) && !SUBFOLDER_VIEWS.has(prev) && next !== "regioes")) {
+        viewHistoryStack.length = 0;
+      } else if (prev && prev !== next) {
+        if (viewHistoryStack[viewHistoryStack.length - 1] !== prev) {
+          viewHistoryStack.push(prev);
+          if (viewHistoryStack.length > 24) viewHistoryStack.shift();
+        }
+      }
+    }
     activeView = next;
     syncCorridorNavUi(next);
     syncBackButtonUi();
@@ -257,13 +268,26 @@
       return true;
     }
 
-    // 5. Subfolder view -> parent corridor
+    // 5. Pilha hierárquica real de navegação (nível a nível)
+    if (viewHistoryStack.length > 0) {
+      const prevView = viewHistoryStack.pop();
+      if (prevView && prevView !== activeView) {
+        if (typeof global.showView === "function") {
+          global.showView(prevView, { isBack: true });
+        } else {
+          navigateTo(prevView, { isBack: true });
+        }
+        return true;
+      }
+    }
+
+    // 6. Subfolder view -> parent corridor (fallback caso a pilha esteja vazia)
     if (SUBFOLDER_VIEWS.has(activeView)) {
       const targetCorridor = getCorridorForView(activeView);
       if (typeof global.showView === "function") {
-        global.showView(targetCorridor);
+        global.showView(targetCorridor, { isBack: true });
       } else {
-        navigateTo(targetCorridor);
+        navigateTo(targetCorridor, { isBack: true });
       }
       return true;
     }
