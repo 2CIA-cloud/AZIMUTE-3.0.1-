@@ -16,12 +16,13 @@
   }
 
   function saveLocalJson(key, value) {
+    if (global.AzIdb && typeof global.AzIdb.saveState === "function") {
+      global.AzIdb.saveState(key, value, false);
+      return;
+    }
     try {
       if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(value));
     } catch (_) {}
-    if (global.AzIdb && typeof global.AzIdb.saveState === "function") {
-      global.AzIdb.saveState(key, value, false);
-    }
   }
 
   function pushUndo(undoStack, redoStack, entry, maxLen) {

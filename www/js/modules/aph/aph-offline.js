@@ -791,6 +791,21 @@ window.azStopAllAphMetronomes = function() {
     const CASE_STORE_ID = 'az_aph_case_records_v1';
     const MAX_CASE_RECORDS = 24;
 
+    function readAphStore(key, fallback) {
+        try {
+            const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem(key) : null;
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (_) { return fallback; }
+    }
+    function writeAphStore(key, value) {
+        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
+            window.AzIdb.saveState(key, value, false);
+        }
+        try {
+            if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(value));
+        } catch (_) {}
+    }
+
     const MARCH_STEPS = (window.AzContracts && Array.isArray(window.AzContracts.MARCH_PROTOCOL_STEPS))
         ? window.AzContracts.MARCH_PROTOCOL_STEPS
         : [];
@@ -1025,12 +1040,7 @@ window.azStopAllAphMetronomes = function() {
     function persistTourniquet() {
         syncPrimaryFromList();
         const payload = Object.assign({}, tourniquetState, { items: tourniquetsList });
-        try {
-            localStorage.setItem(TOURNIQUET_KEY, JSON.stringify(payload));
-        } catch (_) {}
-        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
-            window.AzIdb.saveState(TOURNIQUET_KEY, payload, false);
-        }
+        writeAphStore(TOURNIQUET_KEY, payload);
     }
 
     function formatElapsedTourniquet(sec) {
@@ -1778,10 +1788,7 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function saveVictimsList() {
-        try { localStorage.setItem(VICTIMS_KEY, JSON.stringify(victimsList)); } catch (_) {}
-        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
-            window.AzIdb.saveState(VICTIMS_KEY, victimsList, false);
-        }
+        writeAphStore(VICTIMS_KEY, victimsList);
     }
 
     function addVictimProfile() {
@@ -2581,14 +2588,8 @@ window.azStopAllAphMetronomes = function() {
     const triageSigns = { hemorragia: false, torax: false, pulso_ausente: false, hipotermia: false, inconsciente: false };
 
     function saveIfakInventory() {
-        try {
-            localStorage.setItem(IFAK_KEY, JSON.stringify(ifakInventory));
-            localStorage.setItem(IFAK_CUSTOM_KEY, JSON.stringify(customIfakItems));
-        } catch (_) {}
-        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
-            window.AzIdb.saveState(IFAK_KEY, ifakInventory, false);
-            window.AzIdb.saveState(IFAK_CUSTOM_KEY, customIfakItems, false);
-        }
+        writeAphStore(IFAK_KEY, ifakInventory);
+        writeAphStore(IFAK_CUSTOM_KEY, customIfakItems);
         if (window.AzOperatorAccount && typeof window.AzOperatorAccount.syncIfakSummary === 'function') {
             window.AzOperatorAccount.syncIfakSummary(getIfakSummary());
         }
@@ -2658,10 +2659,7 @@ window.azStopAllAphMetronomes = function() {
     } catch (_) {}
 
     function savePharmacyItems() {
-        try { localStorage.setItem(PHARMACY_KEY, JSON.stringify(pharmacyItems)); } catch (_) {}
-        if (window.AzIdb && typeof window.AzIdb.saveState === 'function') {
-            window.AzIdb.saveState(PHARMACY_KEY, pharmacyItems, false);
-        }
+        writeAphStore(PHARMACY_KEY, pharmacyItems);
     }
 
     function adjustNewPharmacyQty(delta) {
