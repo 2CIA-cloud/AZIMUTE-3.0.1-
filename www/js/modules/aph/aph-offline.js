@@ -179,7 +179,7 @@
                 </div>`
             },
             vias_aereas: {
-                badge: 'APH TÁTICO • A & R (M.A.R.C.H.)',
+                badge: 'APH • A & R (M.A.R.C.H.)',
                 title: '2. Vias Aéreas & Trauma Torácico',
                 source: 'Referência: TCCC / PHTLS / Diretrizes APH Offline',
                 html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
@@ -203,7 +203,7 @@
                 </div>`
             },
             queimaduras: {
-                badge: 'APH TÁTICO • LESÃO TÉRMICA & HIPOTERMIA',
+                badge: 'APH • LESÃO TÉRMICA & HIPOTERMIA',
                 title: '3. Queimaduras & Controle de Hipotermia',
                 source: 'Referência: PHTLS / ABLS / Diretrizes APH Offline',
                 html: `<div class="space-y-3 text-xs text-gray-200 leading-relaxed">
@@ -1108,7 +1108,9 @@ window.azStopAllAphMetronomes = function() {
         const alertEl = document.getElementById('aphTourniquetAlertLine');
         const listEl = document.getElementById('aphTourniquetsList');
         const intSel = document.getElementById('aphTqAlertIntervalSelect');
+        const hdrLbl = document.getElementById('aphMultiTqHeaderLabel');
         if (intSel) intSel.value = String(tourniquetState.alertIntervalMin || 15);
+        if (hdrLbl) hdrLbl.textContent = `Gestão Multi-Torniquete (${tourniquetsList.length} ativos)`;
 
         const anyCritical = tourniquetsList.some(it => getItemElapsedSec(it) >= 10800);
         if (alertEl) alertEl.classList.toggle('hidden', !anyCritical);
@@ -1123,27 +1125,23 @@ window.azStopAllAphMetronomes = function() {
 
                 const intervalMin = Math.max(15, Number(tourniquetState.alertIntervalMin) || 15);
                 const secIntoInterval = itSec % (intervalMin * 60);
-                const isRecheckWindow = it.running && mins >= intervalMin && secIntoInterval <= 60;
+                const isRecheckWindow = it.running && mins >= intervalMin && secIntoInterval <= 60 && (!it.lastRecheckAt || (Date.now() - it.lastRecheckAt) > 90000);
 
                 let cardStyle = 'border-[#2E7D32] bg-[#2E7D32]/12';
-                let statusLbl = 'Janela segura (0-89m)';
+                let statusLbl = 'Janela segura (0-119m)';
                 let timerCls = 'text-[#4ADE80]';
                 if (mins >= 180) {
-                    cardStyle = 'border-[#EF4444] bg-[#B71C1C]/25 az-aph-blink-red';
+                    cardStyle = 'border-[#B71C1C] bg-[#B71C1C]/25 az-aph-blink-red';
                     statusLbl = 'Crítico (>= 180m) — decisão médica';
                     timerCls = 'text-red-300';
                 } else if (mins >= 120) {
-                    cardStyle = 'border-[#F97316] bg-[#F97316]/15';
-                    statusLbl = 'Aproximando limite (120-179m)';
-                    timerCls = 'text-[#FB923C]';
+                    cardStyle = 'border-[#C5A869] bg-[#C5A869]/15';
+                    statusLbl = 'Atenção / risco isquemia (120-179m)';
+                    timerCls = 'text-[#C5A869]';
                 } else if (isRecheckWindow) {
-                    cardStyle = 'border-[#EAB308] bg-[#EAB308]/15 az-aph-blink-yellow';
+                    cardStyle = 'border-[#C5A869] bg-[#C5A869]/15 az-aph-blink-yellow';
                     statusLbl = 'Hora de conferir e reapertar';
-                    timerCls = 'text-[#FACC15]';
-                } else if (mins >= 90) {
-                    cardStyle = 'border-[#EAB308] bg-[#EAB308]/12';
-                    statusLbl = 'Atenção (90-119m)';
-                    timerCls = 'text-[#FACC15]';
+                    timerCls = 'text-[#C5A869]';
                 } else if (!it.running && itSec === 0) {
                     cardStyle = 'border-[#262629] bg-[#0D0D0D]';
                     statusLbl = 'Pronto';
@@ -1152,23 +1150,34 @@ window.azStopAllAphMetronomes = function() {
 
                 const regionPills = TQ_REGIONS.map(reg => {
                     const active = (it.region || 'MSD') === reg;
-                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#141416] text-gray-300 border-[#262629]'}">${reg}</button>`;
+                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#141416] text-gray-300 border-[#262629]'}">${reg}</button>`;
                 }).join('');
 
+                const tqCode = 'TQ-' + String(idx + 1).padStart(2, '0');
+                const woundAreaVal = it.woundArea || ('Ferimento ' + (it.region || 'MSD'));
+
                 return `
-                <div class="rounded-xl border p-2.5 space-y-2 transition-colors ${cardStyle}">
+                <div class="rounded-xl border p-2.5 space-y-1.5 transition-colors ${cardStyle}">
                     <div class="flex items-center justify-between gap-2">
-                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-8 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
-                        <span class="text-[10px] font-mono text-gray-300 shrink-0">${hhmm}</span>
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="w-7 h-7 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-gray-300 hover:text-red-400 text-xs font-bold cursor-pointer shrink-0" title="Remover">✕</button>
+                        <span class="text-[10px] font-black text-[#C5A869] shrink-0">${tqCode}</span>
+                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                        <span class="text-[10px] font-mono text-gray-300 tabular-nums shrink-0">${hhmm}</span>
                     </div>
-                    <div class="flex flex-wrap gap-1">${regionPills}</div>
+                    <div class="flex flex-wrap items-center gap-1">${regionPills}</div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] text-gray-400 shrink-0">Ferimento:</span>
+                        <input type="text" value="${escHtml(woundAreaVal)}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetWoundArea('${escHtml(it.id)}', this.value)" placeholder="Área do ferimento" class="flex-1 min-w-0 h-7 px-2 rounded bg-[#0D0D0D]/70 border border-[#262629] text-[11px] text-gray-200 focus:outline-none focus:border-[#C5A869]" />
+                    </div>
                     <div class="flex items-center justify-between gap-2 pt-0.5">
                         <div>
-                            <span class="text-lg font-mono font-extrabold tabular-nums ${timerCls}">${formatElapsedTourniquet(itSec)}</span>
+                            <span class="text-base font-mono font-extrabold tabular-nums ${timerCls}">${formatElapsedTourniquet(itSec)}</span>
                             <span class="text-[10px] text-gray-300 block">${statusLbl}</span>
                         </div>
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[34px] px-3 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-xs font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recheckTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold cursor-pointer">Conferir/Reapertar</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2.5 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-[10.5px] font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 hover:text-red-400 text-[10px] font-bold cursor-pointer">Remover</button>
+                        </div>
                     </div>
                 </div>`;
             }).join('');
@@ -1755,29 +1764,7 @@ window.azStopAllAphMetronomes = function() {
     let manHoldTriggered = false;
 
     function bindMannequinLongPress() {
-        const svg = document.getElementById('aphMannequinSvg');
-        if (!svg || svg.dataset.azLongPressBound === '1') return;
-        svg.dataset.azLongPressBound = '1';
-        svg.querySelectorAll('[data-zone]').forEach(g => {
-            const z = g.getAttribute('data-zone');
-            const cancelHold = () => {
-                if (manHoldTimer) { clearTimeout(manHoldTimer); manHoldTimer = 0; }
-            };
-            g.addEventListener('pointerdown', () => {
-                cancelHold();
-                manHoldTriggered = false;
-                manHoldTimer = setTimeout(() => {
-                    manHoldTriggered = true;
-                    selectedMannequinZone = z;
-                    markMannequinZone('ferida');
-                    triggerAphHaptic([0, 65]);
-                    if (typeof showToast === 'function') showToast(`Ferimento marcado em ${z}.`);
-                }, 450);
-            });
-            g.addEventListener('pointerup', cancelHold);
-            g.addEventListener('pointercancel', cancelHold);
-            g.addEventListener('pointerleave', cancelHold);
-        });
+        // Substituido pelo mapa anatomico interativo com marcadores x%/y%
     }
     try {
         const rawV = localStorage.getItem(VICTIMS_KEY);
@@ -1879,95 +1866,363 @@ window.azStopAllAphMetronomes = function() {
         renderMannequin();
     }
 
+    const anatomyView = { zoom: 1, panX: 0, panY: 0, tapMode: 'wound', bound: false };
+
+    function defaultCoordsForRegion(reg) {
+        if (reg === 'MSD') return { xPct: 24, yPct: 33 };
+        if (reg === 'MSE') return { xPct: 76, yPct: 33 };
+        if (reg === 'MID') return { xPct: 38, yPct: 62 };
+        if (reg === 'MIE') return { xPct: 62, yPct: 62 };
+        return { xPct: 50, yPct: 50 };
+    }
+
+    function inferRegionFromPct(xPct, yPct, side) {
+        if (yPct < 15) return 'Cabeca';
+        if (yPct < 24) return 'Juncional';
+        if (yPct < 54 && xPct < 33) return side === 'back' ? 'MSE' : 'MSD';
+        if (yPct < 54 && xPct > 67) return side === 'back' ? 'MSD' : 'MSE';
+        if (yPct < 38) return 'Torax';
+        if (yPct < 52) return 'Abdome';
+        if (yPct < 58) return 'Juncional';
+        return xPct < 50 ? (side === 'back' ? 'MIE' : 'MID') : (side === 'back' ? 'MID' : 'MIE');
+    }
+
+    function applyAnatomyTransform() {
+        const layer = document.getElementById('aphAnatomyTransformLayer');
+        if (layer) {
+            layer.style.transform = `translate(${anatomyView.panX}px, ${anatomyView.panY}px) scale(${anatomyView.zoom})`;
+        }
+    }
+
+    function zoomAnatomy(delta) {
+        anatomyView.zoom = Math.max(1, Math.min(3, Number((anatomyView.zoom + delta).toFixed(2))));
+        if (anatomyView.zoom === 1) {
+            anatomyView.panX = 0;
+            anatomyView.panY = 0;
+        }
+        applyAnatomyTransform();
+    }
+
+    function resetAnatomyView() {
+        anatomyView.zoom = 1;
+        anatomyView.panX = 0;
+        anatomyView.panY = 0;
+        applyAnatomyTransform();
+    }
+
+    function setAnatomyTapMode(mode) {
+        anatomyView.tapMode = mode === 'tq' ? 'tq' : 'wound';
+        const wBtn = document.getElementById('btnAphModeWound');
+        const tBtn = document.getElementById('btnAphModeTq');
+        if (wBtn) wBtn.className = anatomyView.tapMode === 'wound' ? 'px-2 py-1 rounded-md bg-[#B71C1C] text-white font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
+        if (tBtn) tBtn.className = anatomyView.tapMode === 'tq' ? 'px-2 py-1 rounded-md bg-[#C5A869] text-[#0D0D0D] font-bold cursor-pointer' : 'px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer';
+    }
+
+    function removeWoundMarker(woundId) {
+        const v = getActiveVictim();
+        if (!v || !Array.isArray(v.wounds)) return;
+        v.wounds = v.wounds.filter(w => w.id !== woundId);
+        saveVictimsList();
+        renderMannequin();
+    }
+
+    function clearAllAnatomyMarkers() {
+        const v = getActiveVictim();
+        if (v) {
+            v.wounds = [];
+            v.frontZones = {};
+            v.backZones = {};
+            saveVictimsList();
+        }
+        renderMannequin();
+    }
+
+    function setTourniquetWoundArea(id, val) {
+        const it = tourniquetsList.find(x => x.id === id);
+        if (!it) return;
+        it.woundArea = String(val || '').trim();
+        saveTourniquetsList();
+        renderMannequin();
+    }
+
+    function recheckTourniquetById(id) {
+        const it = tourniquetsList.find(x => x.id === id);
+        if (!it) return;
+        it.lastRecheckAt = Date.now();
+        saveTourniquetsList();
+        renderTourniquetUi();
+        if (typeof showToast === 'function') showToast('Torniquete conferido e reapertado.');
+    }
+
+    function bindAnatomyViewportEvents() {
+        const vp = document.getElementById('aphAnatomyViewport');
+        if (!vp || vp._azAnatomyBound) return;
+        vp._azAnatomyBound = true;
+
+        let dragTarget = null; // { kind: 'pan'|'wound'|'tq', id, startX, startY, origPanX, origPanY, moved }
+        let pinchDist0 = 0;
+        let pinchZoom0 = 1;
+
+        vp.addEventListener('wheel', function (ev) {
+            ev.preventDefault();
+            zoomAnatomy(ev.deltaY < 0 ? 0.2 : -0.2);
+        }, { passive: false });
+
+        vp.addEventListener('touchstart', function (ev) {
+            if (ev.touches && ev.touches.length === 2) {
+                const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+                const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+                pinchDist0 = Math.hypot(dx, dy);
+                pinchZoom0 = anatomyView.zoom;
+                dragTarget = null;
+            }
+        }, { passive: true });
+
+        vp.addEventListener('touchmove', function (ev) {
+            if (ev.touches && ev.touches.length === 2 && pinchDist0 > 0) {
+                const dx = ev.touches[0].clientX - ev.touches[1].clientX;
+                const dy = ev.touches[0].clientY - ev.touches[1].clientY;
+                const ratio = Math.hypot(dx, dy) / pinchDist0;
+                anatomyView.zoom = Math.max(1, Math.min(3, Number((pinchZoom0 * ratio).toFixed(2))));
+                applyAnatomyTransform();
+            }
+        }, { passive: true });
+
+        vp.addEventListener('pointerdown', function (ev) {
+            if (ev.target && ev.target.closest && ev.target.closest('[data-marker-remove]')) return;
+            const markerEl = ev.target && ev.target.closest ? ev.target.closest('[data-marker-kind]') : null;
+            if (markerEl) {
+                dragTarget = {
+                    kind: markerEl.getAttribute('data-marker-kind'),
+                    id: markerEl.getAttribute('data-marker-id'),
+                    startX: ev.clientX,
+                    startY: ev.clientY,
+                    moved: false
+                };
+                return;
+            }
+            dragTarget = {
+                kind: 'pan',
+                startX: ev.clientX,
+                startY: ev.clientY,
+                origPanX: anatomyView.panX,
+                origPanY: anatomyView.panY,
+                moved: false
+            };
+        });
+
+        window.addEventListener('pointermove', function (ev) {
+            if (!dragTarget) return;
+            const dx = ev.clientX - dragTarget.startX;
+            const dy = ev.clientY - dragTarget.startY;
+            if (Math.hypot(dx, dy) > 5) dragTarget.moved = true;
+            if (!dragTarget.moved) return;
+
+            if (dragTarget.kind === 'pan' && anatomyView.zoom > 1) {
+                anatomyView.panX = dragTarget.origPanX + dx;
+                anatomyView.panY = dragTarget.origPanY + dy;
+                applyAnatomyTransform();
+            } else if (dragTarget.kind === 'wound' || dragTarget.kind === 'tq') {
+                const layer = document.getElementById('aphAnatomyTransformLayer');
+                if (!layer) return;
+                const rect = layer.getBoundingClientRect();
+                const xPct = Math.max(4, Math.min(96, ((ev.clientX - rect.left) / rect.width) * 100));
+                const yPct = Math.max(4, Math.min(96, ((ev.clientY - rect.top) / rect.height) * 100));
+                if (dragTarget.kind === 'wound') {
+                    const v = getActiveVictim();
+                    const w = v && Array.isArray(v.wounds) ? v.wounds.find(item => item.id === dragTarget.id) : null;
+                    if (w) {
+                        w.xPct = xPct;
+                        w.yPct = yPct;
+                        w.region = inferRegionFromPct(xPct, yPct, v.side);
+                    }
+                } else {
+                    const tq = tourniquetsList.find(item => item.id === dragTarget.id);
+                    if (tq) {
+                        tq.xPct = xPct;
+                        tq.yPct = yPct;
+                        const v = getActiveVictim();
+                        tq.region = inferRegionFromPct(xPct, yPct, v ? v.side : 'front');
+                        if (!TQ_REGIONS.includes(tq.region)) tq.region = 'Juncional';
+                    }
+                }
+                renderMannequin();
+            }
+        });
+
+        window.addEventListener('pointerup', function (ev) {
+            if (!dragTarget) return;
+            const wasTap = !dragTarget.moved && dragTarget.kind === 'pan';
+            if (dragTarget.moved && (dragTarget.kind === 'wound' || dragTarget.kind === 'tq')) {
+                saveVictimsList();
+                saveTourniquetsList();
+                renderTourniquetUi();
+            }
+            dragTarget = null;
+            if (!wasTap) return;
+
+            const layer = document.getElementById('aphAnatomyTransformLayer');
+            if (!layer) return;
+            const rect = layer.getBoundingClientRect();
+            if (ev.clientX < rect.left || ev.clientX > rect.right || ev.clientY < rect.top || ev.clientY > rect.bottom) return;
+
+            const xPct = Math.max(5, Math.min(95, ((ev.clientX - rect.left) / rect.width) * 100));
+            const yPct = Math.max(5, Math.min(95, ((ev.clientY - rect.top) / rect.height) * 100));
+            const v = getActiveVictim();
+            if (!v) return;
+            const region = inferRegionFromPct(xPct, yPct, v.side);
+            selectedMannequinZone = region;
+
+            if (anatomyView.tapMode === 'wound') {
+                v.wounds = Array.isArray(v.wounds) ? v.wounds : [];
+                v.wounds.push({
+                    id: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                    side: v.side || 'front',
+                    xPct: xPct,
+                    yPct: yPct,
+                    region: region,
+                    label: 'Área do Ferimento — ' + region
+                });
+                saveVictimsList();
+                renderMannequin();
+            } else {
+                const tqReg = TQ_REGIONS.includes(region) ? region : 'Juncional';
+                const now = Date.now();
+                tourniquetsList.push({
+                    id: 'tq_' + now + '_' + Math.random().toString(36).slice(2, 5),
+                    name: v.name || ('Vítima ' + String(tourniquetsList.length + 1).padStart(2, '0')),
+                    patientName: v.name || ('Vítima ' + String(tourniquetsList.length + 1).padStart(2, '0')),
+                    region: tqReg,
+                    woundArea: 'Ferimento ' + region,
+                    side: v.side || 'front',
+                    xPct: xPct,
+                    yPct: yPct,
+                    running: true,
+                    startedAtMs: now,
+                    appliedAtMs: now,
+                    elapsedBeforePauseSec: 0
+                });
+                saveTourniquetsList();
+                ensureTourniquetTick();
+            }
+        });
+    }
+
     function renderMannequin() {
+        bindAnatomyViewportEvents();
         const v = getActiveVictim();
         if (!v) return;
-        const zMap = v.side === 'back' ? (v.backZones || {}) : (v.frontZones || {});
+
+        const imgEl = document.getElementById('aphAnatomyImg');
+        if (imgEl) {
+            const targetSrc = v.side === 'back' ? './assets/aph/anatomy-body-back.png' : './assets/aph/anatomy-body-front.png';
+            if (!imgEl.getAttribute('src') || !imgEl.getAttribute('src').includes(v.side === 'back' ? 'back' : 'front')) {
+                imgEl.setAttribute('src', targetSrc);
+            }
+        }
+        applyAnatomyTransform();
+
         const titleEl = document.getElementById('aphMannequinZoneTitle');
         const badgeEl = document.getElementById('aphMannequinZoneBadge');
-        if (titleEl) titleEl.textContent = selectedMannequinZone || 'Toque em uma região';
-        if (badgeEl) {
-            const mark = selectedMannequinZone ? zMap[selectedMannequinZone] : '';
-            badgeEl.textContent = mark === 'ferida' ? 'Ferida' : (mark === 'gaze' ? 'Gaze' : (mark === 'selo' ? 'Selo Tórax' : '--'));
-        }
+        if (titleEl) titleEl.textContent = selectedMannequinZone ? ('Região: ' + selectedMannequinZone) : 'Toque no corpo para marcar ferimento ou TQ';
+        if (badgeEl) badgeEl.textContent = anatomyView.tapMode === 'tq' ? 'Modo: + Torniquete' : 'Modo: + Ferimento';
 
-        // Mapear torniquetes da vítima ativa (ou todos se não filtrado)
-        const vNameNorm = String(v.name || '').trim().toLowerCase();
-        const tqByZone = {};
         const intervalMin = Math.max(15, Number(tourniquetState.alertIntervalMin) || 15);
-        let worstRank = 0; // 0: Bom, 1: Amarelo, 2: Laranja, 3: Vermelho
+        let worstRank = 0; // 0: Bom, 1: Atenção, 2: Limite, 3: Crítico
         let frameBlink = '';
 
-        tourniquetsList.forEach(it => {
-            const pNorm = String(it.patientName || it.name || '').trim().toLowerCase();
-            if (victimsList.length > 1 && pNorm && pNorm !== vNameNorm) return;
-            const reg = it.region || 'MSD';
+        const overlayEl = document.getElementById('aphAnatomyOverlay');
+        const overlayItems = [];
+
+        const wounds = (Array.isArray(v.wounds) ? v.wounds : []).filter(w => (w.side || 'front') === (v.side || 'front'));
+        wounds.forEach(w => {
+            worstRank = Math.max(worstRank, 1);
+            overlayItems.push(
+                `<div data-marker-kind="wound" data-marker-id="${escHtml(w.id)}" style="position:absolute;left:${w.xPct.toFixed(1)}%;top:${w.yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:10;" class="flex flex-col items-center">` +
+                    `<div style="width:22px;height:22px;border-radius:9999px;background:rgba(183,28,28,0.45);border:2px solid #EF4444;box-shadow:0 0 10px rgba(239,68,68,0.75);" class="flex items-center justify-center"><span style="width:7px;height:7px;border-radius:9999px;background:#EF4444;"></span></div>` +
+                    `<div style="margin-top:2px;background:#1A0B0B;border:1px solid #B71C1C;color:#FCA5A5;font-size:9px;font-weight:800;padding:1px 5px;border-radius:4px;white-space:nowrap;" class="flex items-center gap-1">` +
+                        `<span>${escHtml(w.label || ('Ferimento ' + w.region))}</span>` +
+                        `<button type="button" data-marker-remove="1" onclick="event.stopPropagation();window.AzAphAssist && window.AzAphAssist.removeWoundMarker('${escHtml(w.id)}')" style="color:#FFF;font-weight:900;cursor:pointer;">×</button>` +
+                    `</div>` +
+                `</div>`
+            );
+        });
+
+        tourniquetsList.forEach((it, idx) => {
             const sec = getItemElapsedSec(it);
             const mins = Math.floor(sec / 60);
-            const isRecheck = it.running && mins >= intervalMin && (sec % (intervalMin * 60)) <= 60;
+            const isRecheck = it.running && mins >= intervalMin && (sec % (intervalMin * 60)) <= 60 && (!it.lastRecheckAt || (Date.now() - it.lastRecheckAt) > 90000);
             let col = '#2E7D32';
             if (mins >= 180) {
-                col = '#EF4444';
+                col = '#B71C1C';
                 worstRank = Math.max(worstRank, 3);
                 frameBlink = 'az-aph-blink-red';
             } else if (mins >= 120) {
-                col = '#F97316';
+                col = '#C5A869';
                 worstRank = Math.max(worstRank, 2);
             } else if (isRecheck) {
-                col = '#EAB308';
+                col = '#C5A869';
                 worstRank = Math.max(worstRank, 1);
                 if (!frameBlink) frameBlink = 'az-aph-blink-yellow';
-            } else if (mins >= 90) {
-                col = '#EAB308';
-                worstRank = Math.max(worstRank, 1);
-            } else if (!it.running && sec === 0) {
-                col = '#C5A869';
             }
-            tqByZone[reg] = { col, running: it.running, sec };
+
+            if ((it.side || 'front') === (v.side || 'front')) {
+                const def = defaultCoordsForRegion(it.region || 'MSD');
+                const xPct = Number.isFinite(Number(it.xPct)) ? Number(it.xPct) : def.xPct;
+                const yPct = Number.isFinite(Number(it.yPct)) ? Number(it.yPct) : def.yPct;
+                const tqCode = 'TQ-' + String(idx + 1).padStart(2, '0');
+                const pat = it.patientName || it.name || 'Vítima';
+                overlayItems.push(
+                    `<div data-marker-kind="tq" data-marker-id="${escHtml(it.id)}" style="position:absolute;left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:12;">` +
+                        `<div style="background:#0D0D0D;border:1.5px solid ${col};color:#F5F5F5;font-size:9px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.45);" class="flex items-center gap-1.5 font-mono tabular-nums">` +
+                            `<span style="width:7px;height:7px;border-radius:9999px;background:${col};display:inline-block;"></span>` +
+                            `<span>${tqCode} • ${escHtml(it.region || 'MSD')} • ${escHtml(pat)} • ${formatElapsedTourniquet(sec)}</span>` +
+                            `<button type="button" data-marker-remove="1" onclick="event.stopPropagation();window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" style="color:#FCA5A5;font-weight:900;cursor:pointer;">×</button>` +
+                        `</div>` +
+                    `</div>`
+                );
+            }
         });
 
-        // Considerar SpO2 e sinais críticos para o contorno do manequim
+        if (overlayEl) overlayEl.innerHTML = overlayItems.join('');
+
         const spo2Val = Number((document.getElementById('aphTriageSpo2') || {}).value || 0);
         const pasVal = Number((document.getElementById('aphTriagePas') || {}).value || 0);
         if ((spo2Val > 0 && spo2Val < 90) || (pasVal > 0 && pasVal < 90) || triageSigns.inconsciente || triageSigns.pulso_ausente) {
             worstRank = 3;
             frameBlink = 'az-aph-blink-red';
-        } else if (spo2Val >= 90 && spo2Val <= 92) {
+        } else if (spo2Val >= 90 && spo2Val <= 94) {
             worstRank = Math.max(worstRank, 2);
-        } else if ((spo2Val >= 93 && spo2Val <= 94) || triageSigns.hemorragia || triageSigns.torax) {
+        } else if (triageSigns.hemorragia || triageSigns.torax) {
             worstRank = Math.max(worstRank, 1);
         }
-
-        const hasWound = Object.values(zMap).some(x => x === 'ferida');
-        if (hasWound && worstRank === 0) worstRank = 1;
 
         const frameEl = document.getElementById('aphMannequinFrame');
         const frameStatusEl = document.getElementById('aphMannequinFrameStatus');
         if (frameEl) {
             let borderCls = 'border-[#2E7D32]';
             let statusTxt = 'Estável';
-            let statusTxtCls = 'font-bold text-[#4ADE80]';
+            let statusTxtCls = 'text-[10px] font-bold text-[#4ADE80]';
             if (worstRank === 3) {
-                borderCls = 'border-[#EF4444]';
+                borderCls = 'border-[#B71C1C]';
                 statusTxt = 'Crítico';
-                statusTxtCls = 'font-bold text-red-400';
+                statusTxtCls = 'text-[10px] font-bold text-red-400';
             } else if (worstRank === 2) {
-                borderCls = 'border-[#F97316]';
-                statusTxt = 'Limite próximo';
-                statusTxtCls = 'font-bold text-[#FB923C]';
+                borderCls = 'border-[#C5A869]';
+                statusTxt = 'Atenção / Limite';
+                statusTxtCls = 'text-[10px] font-bold text-[#C5A869]';
             } else if (worstRank === 1) {
-                borderCls = 'border-[#EAB308]';
+                borderCls = 'border-[#C5A869]';
                 statusTxt = frameBlink === 'az-aph-blink-yellow' ? 'Conferir TQ' : 'Atenção';
-                statusTxtCls = 'font-bold text-[#FACC15]';
+                statusTxtCls = 'text-[10px] font-bold text-[#C5A869]';
             }
-            frameEl.className = `bg-[#141416] border-2 ${borderCls} ${frameBlink} rounded-xl p-2.5 flex flex-col items-center gap-2 transition-colors`;
+            frameEl.className = `bg-[#141416] border-2 ${borderCls} ${frameBlink} rounded-xl p-2.5 flex flex-col gap-2 transition-colors`;
             if (frameStatusEl) {
                 frameStatusEl.textContent = statusTxt;
                 frameStatusEl.className = statusTxtCls;
             }
         }
 
-        // Orientação clínica automática para a região selecionada
         const adviceEl = document.getElementById('aphMannequinAdviceBox');
         if (adviceEl) {
             const k = selectedMannequinZone ? APH_ZONE_KNOWLEDGE[selectedMannequinZone] : null;
@@ -1989,51 +2244,6 @@ window.azStopAllAphMetronomes = function() {
                 adviceEl.classList.remove('hidden');
             }
         }
-
-        MAN_ZONES.forEach(z => {
-            const el = document.getElementById('mz-' + z);
-            const pelEl = z === 'Juncional' ? document.getElementById('mz-Juncional-pelvis') : null;
-            const band = document.getElementById('tq-band-' + z);
-            const isSel = selectedMannequinZone === z;
-            const mark = zMap[z] || '';
-            const tq = tqByZone[z];
-
-            let fill = '#1C1C1F';
-            let stroke = isSel ? '#C5A869' : '#4B5563';
-            if (mark === 'ferida') {
-                fill = 'rgba(239, 68, 68, 0.45)';
-                stroke = '#EF4444';
-            } else if (mark === 'gaze') {
-                fill = 'rgba(197, 168, 105, 0.45)';
-                stroke = '#C5A869';
-            } else if (mark === 'selo') {
-                fill = 'rgba(56, 189, 248, 0.35)';
-                stroke = '#38BDF8';
-            } else if (tq && (tq.running || tq.sec > 0)) {
-                fill = tq.col + '44';
-                stroke = tq.col;
-            }
-
-            if (el) {
-                el.setAttribute('fill', fill);
-                el.setAttribute('stroke', stroke);
-                el.setAttribute('stroke-width', isSel ? '2.4' : '1.5');
-            }
-            if (pelEl) {
-                pelEl.setAttribute('fill', fill);
-                pelEl.setAttribute('stroke', stroke);
-            }
-            if (band) {
-                if (tq) {
-                    band.classList.remove('hidden');
-                    band.setAttribute('fill', tq.col);
-                    band.setAttribute('stroke', '#FFFFFF');
-                    band.setAttribute('stroke-width', '0.8');
-                } else {
-                    band.classList.add('hidden');
-                }
-            }
-        });
     }
 
     /* ==================== ATENDIMENTO M.A.R.C.H. + CRONÔMETRO DE SOCORRO ==================== */
@@ -2308,6 +2518,38 @@ window.azStopAllAphMetronomes = function() {
                 </div>
             </div>`;
         }).join('');
+        renderLeftIfakSummary();
+    }
+
+    function renderLeftIfakSummary() {
+        const chipsEl = document.getElementById('aphLeftIfakChips');
+        const netEl = document.getElementById('aphLeftIfakNetworkNotice');
+        const cat = getAllIfakCatalog();
+        if (chipsEl) {
+            chipsEl.innerHTML = cat.map(it => {
+                const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
+                const cls = qty > 0
+                    ? 'bg-[#0D0D0D] border-[#262629] text-[#F5F5F5]'
+                    : 'bg-[#1A0B0B] border-[#B71C1C]/70 text-red-300';
+                return `<span class="px-2 py-1 rounded-lg border ${cls} font-semibold">${escHtml(it.label)} (${qty})</span>`;
+            }).join('');
+        }
+        if (netEl) {
+            const missing = cat.filter(it => Number(ifakInventory[it.id] || 0) <= 0);
+            if (!missing.length) {
+                netEl.textContent = 'IFAK completo. Todos os itens essenciais disponíveis.';
+                netEl.className = 'text-[10.5px] text-[#4ADE80] font-semibold';
+            } else {
+                const allies = missing.map(it => {
+                    const ally = findTeamMemberWithIfakItem(it.id);
+                    return ally ? `${it.label}: ${ally}` : null;
+                }).filter(Boolean);
+                netEl.textContent = allies.length
+                    ? (`REDE DE APOIO: ${allies.join(' • ')}`)
+                    : (`Em falta no seu IFAK: ${missing.map(m => m.label).join(', ')}`);
+                netEl.className = 'text-[10.5px] text-[#C5A869] font-semibold';
+            }
+        }
     }
 
     function renderIfakGrid() {
@@ -2351,6 +2593,38 @@ window.azStopAllAphMetronomes = function() {
                 </div>
             </div>`;
         }).join('');
+        renderLeftIfakSummary();
+    }
+
+    function renderLeftIfakSummary() {
+        const chipsEl = document.getElementById('aphLeftIfakChips');
+        const netEl = document.getElementById('aphLeftIfakNetworkNotice');
+        const cat = getAllIfakCatalog();
+        if (chipsEl) {
+            chipsEl.innerHTML = cat.map(it => {
+                const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
+                const cls = qty > 0
+                    ? 'bg-[#0D0D0D] border-[#262629] text-[#F5F5F5]'
+                    : 'bg-[#1A0B0B] border-[#B71C1C]/70 text-red-300';
+                return `<span class="px-2 py-1 rounded-lg border ${cls} font-semibold">${escHtml(it.label)} (${qty})</span>`;
+            }).join('');
+        }
+        if (netEl) {
+            const missing = cat.filter(it => Number(ifakInventory[it.id] || 0) <= 0);
+            if (!missing.length) {
+                netEl.textContent = 'IFAK completo. Todos os itens essenciais disponíveis.';
+                netEl.className = 'text-[10.5px] text-[#4ADE80] font-semibold';
+            } else {
+                const allies = missing.map(it => {
+                    const ally = findTeamMemberWithIfakItem(it.id);
+                    return ally ? `${it.label}: ${ally}` : null;
+                }).filter(Boolean);
+                netEl.textContent = allies.length
+                    ? (`REDE DE APOIO: ${allies.join(' • ')}`)
+                    : (`Em falta no seu IFAK: ${missing.map(m => m.label).join(', ')}`);
+                netEl.className = 'text-[10.5px] text-[#C5A869] font-semibold';
+            }
+        }
     }
 
     function toggleTriageSign(signKey) {
@@ -2538,12 +2812,19 @@ window.azStopAllAphMetronomes = function() {
         addNewTourniquetCard: addNewTourniquetCard,
         setTourniquetPatient: setTourniquetPatient,
         setTourniquetRegion: setTourniquetRegion,
+        setTourniquetWoundArea: setTourniquetWoundArea,
+        recheckTourniquetById: recheckTourniquetById,
         setTourniquetAlertInterval: setTourniquetAlertInterval,
         addVictimProfile: addVictimProfile,
         selectVictimProfile: selectVictimProfile,
         setMannequinSide: setMannequinSide,
         selectMannequinZone: selectMannequinZone,
         markMannequinZone: markMannequinZone,
+        zoomAnatomy: zoomAnatomy,
+        resetAnatomyView: resetAnatomyView,
+        setAnatomyTapMode: setAnatomyTapMode,
+        clearAllAnatomyMarkers: clearAllAnatomyMarkers,
+        removeWoundMarker: removeWoundMarker,
         renderMannequin: renderMannequin,
         selectAtendimentoStage: selectAtendimentoStage,
         toggleRescueTimer: toggleRescueTimer,

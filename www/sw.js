@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-28';
+const CACHE_NAME = 'azimute-app-shell-v7.99-29';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -83,6 +83,8 @@ const ASSETS = [
   './js/modules/app-updater.js',
   './js/modules/aph/aph-view.html',
   './js/modules/aph/aph-offline.js',
+  './assets/aph/anatomy-body-front.png',
+  './assets/aph/anatomy-body-back.png',
   './js/modules/comms/ptt-worklet.js',
   './js/modules/dji-m3e-ingest.js',
   './js/modules/drone-live-rx.js',
