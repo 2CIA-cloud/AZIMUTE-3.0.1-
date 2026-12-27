@@ -28,6 +28,7 @@
 function initAzimuteGeo() {
   const mapEl = document.getElementById("azGeoMap");
   if (!mapEl) return;
+  try { ensureQuadranteCardMounted(); } catch (_) {}
   if (window.__azimuteGeoInitialized) {
     if (window.azGeoMap && typeof window.azGeoMap.resize === "function" && mapEl.clientWidth > 0 && mapEl.clientHeight > 0) {
       window.azGeoMap.resize();
@@ -47,11 +48,13 @@ function initAzimuteGeo() {
         if (statusEl) statusEl.textContent = "Motor do mapa indisponivel (verifique cache offline).";
       };
       document.head.appendChild(maplibreScript);
+    } else if (!maplibreScript.dataset.azRebound) {
+      maplibreScript.dataset.azRebound = "1";
+      maplibreScript.addEventListener("load", () => initAzimuteGeo());
     }
     return;
   }
   if (mapEl.dataset.azReady === "1") return;
-  mapEl.dataset.azReady = "1";
 
   const STYLE_URLS = {
     dark: "https://tiles.openfreemap.org/styles/dark",
@@ -350,6 +353,7 @@ function initAzimuteGeo() {
   }
   window.azGeoMap = map;
   window.__azimuteGeoInitialized = true;
+  mapEl.dataset.azReady = "1";
   try { ensureQuadranteCardMounted(); } catch (_) {}
 
   let _azSaveCamTimer = null;
