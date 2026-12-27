@@ -1,5 +1,6 @@
 (function (global) {
   "use strict";
+  let _lastEdgeSig = "";
 
   var REAGRUPAR_VIBRATE_MS = 30000;
   var REAGRUPAR_TTL_MS = 45 * 60 * 1000;

@@ -2647,6 +2647,8 @@
     });
   }
 
+  function savePegadasToStorage() { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.savePegadasToStorage(_fpTerrainCtx()); }
+
   function _fpTerrainCtx() {
     return {
       tac: tac,
@@ -2677,7 +2679,9 @@
       clearPegadasTimeMarkers: clearPegadasTimeMarkers,
       resolveSmartDisplayColor: resolveSmartDisplayColor,
       formatPegadaAgeLabel: formatPegadaAgeLabel,
-      getActiveMap: getActiveMap
+      getActiveMap: getActiveMap,
+      updateTerrainTracesGeoJsonOnly: updateTerrainTracesGeoJsonOnly,
+      clearTraceVertexHandles: clearTraceVertexHandles
     };
   }
   function renderTerrainTracesOnMaps(skipPersist, fromSync) { return window.AzMapFloorplansTerrain && window.AzMapFloorplansTerrain.renderTerrainTracesOnMaps(_fpTerrainCtx(), skipPersist, fromSync); }
