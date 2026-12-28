@@ -1766,10 +1766,20 @@ window.azStopAllAphMetronomes = function() {
         }
     };
     let victimsList = [];
-    let activeVictimId = 'v_1';
+    let activeVictimId = '';
+    let _mannequinPreviewSide = 'front';
+    let _victimsMutated = false;
     let selectedMannequinZone = '';
     let manHoldTimer = 0;
     let manHoldTriggered = false;
+
+    function isGhostDefaultVictim(v) {
+        if (!v || typeof v !== 'object') return false;
+        const hasWounds = Array.isArray(v.wounds) && v.wounds.length > 0;
+        const hasZones = (v.frontZones && Object.keys(v.frontZones).length > 0) || (v.backZones && Object.keys(v.backZones).length > 0);
+        const hasVitals = Boolean(v.bloodType || v.weightKg || v.age || v.spo2 || v.bpm || v.pa || v.policeNumber || v.allergies);
+        return v.id === 'v_1' && v.name === 'Vítima 01' && !hasWounds && !hasZones && !hasVitals;
+    }
 
     function bindMannequinLongPress() {
         // Substituido pelo mapa anatomico interativo com marcadores x%/y%
@@ -1778,19 +1788,41 @@ window.azStopAllAphMetronomes = function() {
         const rawV = localStorage.getItem(VICTIMS_KEY);
         if (rawV) {
             const parsedV = JSON.parse(rawV);
-            if (Array.isArray(parsedV) && parsedV.length) victimsList = parsedV;
+            if (Array.isArray(parsedV)) {
+                victimsList = parsedV.filter(v => !(parsedV.length === 1 && isGhostDefaultVictim(v)));
+            }
         }
     } catch (_) {}
-    if (!victimsList.length) {
-        victimsList.push({ id: 'v_1', name: 'Vítima 01', side: 'front', frontZones: {}, backZones: {} });
-    }
-    activeVictimId = victimsList[0].id;
+    activeVictimId = victimsList.length ? victimsList[0].id : '';
 
     function getActiveVictim() {
+        if (!victimsList.length) return null;
         return victimsList.find(v => v.id === activeVictimId) || victimsList[0];
     }
 
+    function ensureActiveVictimForEdit() {
+        let v = getActiveVictim();
+        if (!v) {
+            const idx = victimsList.length + 1;
+            v = {
+                id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                name: 'Vítima ' + String(idx).padStart(2, '0'),
+                side: _mannequinPreviewSide || 'front',
+                frontZones: {},
+                backZones: {},
+                wounds: []
+            };
+            _victimsMutated = true;
+            victimsList.push(v);
+            activeVictimId = v.id;
+            saveVictimsList();
+            renderVictimsTabs();
+        }
+        return v;
+    }
+
     function saveVictimsList() {
+        _victimsMutated = true;
         writeAphStore(VICTIMS_KEY, victimsList);
     }
 
@@ -1824,12 +1856,16 @@ window.azStopAllAphMetronomes = function() {
         const lbl = document.getElementById('aphMannequinVictimLabel');
         const sub = document.getElementById('aphAtendimentoSummarySub');
         const activeV = getActiveVictim();
-        if (lbl && activeV) lbl.textContent = activeV.name;
+        if (lbl) lbl.textContent = activeV ? activeV.name : 'Sem vítima';
         if (sub) {
             const runCount = tourniquetsList.filter(t => t.running).length;
             sub.textContent = `${victimsList.length} vítima(s) • ${runCount} torniquete(s) ativo(s)`;
         }
         if (!row) return;
+        if (!victimsList.length) {
+            row.innerHTML = '<span class="text-[11px] text-gray-400">Nenhuma vítima cadastrada. Toque no corpo ou em + Vítima.</span>';
+            return;
+        }
         row.innerHTML = victimsList.map(v => {
             const act = v.id === activeVictimId;
             return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#141416] border-[#262629] text-gray-300'}">${escHtml(v.name)}</button>`;
@@ -1837,13 +1873,16 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function setMannequinSide(side) {
+        const nextSide = side === 'back' ? 'back' : 'front';
+        _mannequinPreviewSide = nextSide;
         const v = getActiveVictim();
-        if (!v) return;
-        v.side = side === 'back' ? 'back' : 'front';
-        saveVictimsList();
+        if (v) {
+            v.side = nextSide;
+            saveVictimsList();
+        }
         const imgEl = document.getElementById('aphAnatomyImg');
         if (imgEl) {
-            imgEl.setAttribute('src', v.side === 'back' ? './assets/aph/anatomy-body-back.png' : './assets/aph/anatomy-body-front.png');
+            imgEl.setAttribute('src', nextSide === 'back' ? './assets/aph/anatomy-body-back.png' : './assets/aph/anatomy-body-front.png');
         }
         const fBtn = document.getElementById('btnAphManViewFront');
         const bBtn = document.getElementById('btnAphManViewBack');
@@ -2084,13 +2123,10 @@ window.azStopAllAphMetronomes = function() {
     }
 
     function clearAllAnatomyMarkers() {
-        const v = getActiveVictim();
-        if (v) {
-            v.wounds = [];
-            v.frontZones = {};
-            v.backZones = {};
-            saveVictimsList();
-        }
+        _victimsMutated = true;
+        victimsList = [];
+        activeVictimId = '';
+        saveVictimsList();
         _tourniquetsMutated = true;
         tourniquetsList = [];
         tourniquetState = { running: false, startedAtMs: 0, elapsedBeforeSec: 0, region: tourniquetState.region || 'MSD', alertIntervalMin: tourniquetState.alertIntervalMin || 15 };
@@ -2100,6 +2136,7 @@ window.azStopAllAphMetronomes = function() {
         persistTourniquet();
         ensureTourniquetTick();
         syncNativeAphTourniquetNotification(true);
+        renderVictimsTabs();
         renderTourniquetUi();
         renderMannequin();
         updateAphNavBadge();
@@ -2327,7 +2364,7 @@ window.azStopAllAphMetronomes = function() {
             }
             const xPct = hit.xPct;
             const yPct = hit.yPct;
-            const v = getActiveVictim();
+            const v = ensureActiveVictimForEdit();
             if (!v) return;
             const region = inferRegionFromPct(xPct, yPct, v.side);
             selectedMannequinZone = region;
@@ -2382,12 +2419,12 @@ window.azStopAllAphMetronomes = function() {
         bindAnatomyViewportEvents();
         setAnatomyTapMode(anatomyView.tapMode);
         const v = getActiveVictim();
-        if (!v) return;
+        const curSide = v ? (v.side || 'front') : (_mannequinPreviewSide || 'front');
 
         const imgEl = document.getElementById('aphAnatomyImg');
         if (imgEl) {
-            const targetSrc = v.side === 'back' ? './assets/aph/anatomy-body-back.png' : './assets/aph/anatomy-body-front.png';
-            if (!imgEl.getAttribute('src') || !imgEl.getAttribute('src').includes(v.side === 'back' ? 'back' : 'front')) {
+            const targetSrc = curSide === 'back' ? './assets/aph/anatomy-body-back.png' : './assets/aph/anatomy-body-front.png';
+            if (!imgEl.getAttribute('src') || !imgEl.getAttribute('src').includes(curSide === 'back' ? 'back' : 'front')) {
                 imgEl.setAttribute('src', targetSrc);
             }
         }
@@ -2405,7 +2442,7 @@ window.azStopAllAphMetronomes = function() {
         const overlayEl = document.getElementById('aphAnatomyOverlay');
         const overlayItems = [];
 
-        const wounds = (Array.isArray(v.wounds) ? v.wounds : []).filter(w => (w.side || 'front') === (v.side || 'front'));
+        const wounds = (v && Array.isArray(v.wounds) ? v.wounds : []).filter(w => (w.side || 'front') === curSide);
         wounds.forEach(w => {
             worstRank = Math.max(worstRank, 1);
             const isSelW = selectedWoundId === w.id;
@@ -2434,7 +2471,7 @@ window.azStopAllAphMetronomes = function() {
                 if (!frameBlink) frameBlink = 'az-aph-blink-yellow';
             }
 
-            if ((it.side || 'front') === (v.side || 'front')) {
+            if ((it.side || 'front') === curSide) {
                 const def = defaultCoordsForRegion(it.region || 'MSD');
                 const xPct = Number.isFinite(Number(it.xPct)) ? Number(it.xPct) : def.xPct;
                 const yPct = Number.isFinite(Number(it.yPct)) ? Number(it.yPct) : def.yPct;
@@ -2515,7 +2552,7 @@ window.azStopAllAphMetronomes = function() {
                         pharmaZero.slice(0, 2).map(p => `<span class="text-red-400 font-bold">${escHtml(p.label)} (0)</span>`).join(' ') +
                       `</div>`
                     : '';
-                const selWound = selectedWoundId && Array.isArray(v.wounds) ? v.wounds.find(w => w.id === selectedWoundId) : null;
+                const selWound = selectedWoundId && v && Array.isArray(v.wounds) ? v.wounds.find(w => w.id === selectedWoundId) : null;
                 const selTq = selectedTqId ? tourniquetsList.find(t => t.id === selectedTqId) : null;
                 const removeBtnHtml = selWound
                     ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeWoundMarker('${escHtml(selWound.id)}')" class="px-2 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 text-[10px] font-bold cursor-pointer">Remover Ferimento (×)</button>`
@@ -3087,11 +3124,15 @@ window.azStopAllAphMetronomes = function() {
     updateAphNavBadge();
     if (window.AzIdb && typeof window.AzIdb.loadState === 'function') {
         window.AzIdb.loadState(VICTIMS_KEY, VICTIMS_KEY).then(function (vSaved) {
-            if (Array.isArray(vSaved) && vSaved.length > 0 && victimsList.length <= 1 && (!victimsList[0] || !victimsList[0].wounds || !victimsList[0].wounds.length)) {
-                victimsList = vSaved;
-                renderVictimsTabs();
-                renderMannequin();
-                updateAphNavBadge();
+            if (!_victimsMutated && Array.isArray(vSaved) && vSaved.length > 0 && victimsList.length === 0) {
+                const filtered = vSaved.filter(v => !(vSaved.length === 1 && isGhostDefaultVictim(v)));
+                if (filtered.length > 0) {
+                    victimsList = filtered;
+                    activeVictimId = victimsList[0].id;
+                    renderVictimsTabs();
+                    renderMannequin();
+                    updateAphNavBadge();
+                }
             }
         }).catch(function () {});
         window.AzIdb.loadState(TOURNIQUET_KEY, TOURNIQUET_KEY).then(function (tSaved) {
