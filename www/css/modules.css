@@ -782,6 +782,17 @@
       width: 100%;
       margin: 0;
     }
+    #homeNearestSupportCardsGrid > [id^="homeSupport"] {
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.1s ease;
+    }
+    #homeNearestSupportCardsGrid > [id^="homeSupport"]:hover,
+    #homeNearestSupportCardsGrid > [id^="homeSupport"]:active {
+      border-color: #C5A869 !important;
+    }
+    #homeNearestSupportCardsGrid > [id^="homeSupport"]:active {
+      transform: scale(0.99);
+    }
     .az-quad-inline-card {
       margin: 0;
       width: 100%;

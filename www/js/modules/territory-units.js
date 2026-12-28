@@ -3619,12 +3619,20 @@
             }
             let foundUnit = null;
             if (AZIMUTE_DB && Array.isArray(AZIMUTE_DB.all)) {
-                const targetNorm = String(unitName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const cleanBase = rawStr.replace(/\([^)]*\)/g, '').trim();
+                const targetNorm = cleanBase.toLowerCase().replace(/[^a-z0-9]/g, '');
+                const tokens = cleanBase.toLowerCase().split(/\s+/).filter(t => t.length >= 3);
                 const aliasNorm = targetNorm === 'bptran' ? 'bprtran' : (targetNorm === 'bprtran' ? 'bptran' : targetNorm);
                 foundUnit = AZIMUTE_DB.all.find(u => {
                     const n = String(u.nome || '').toLowerCase().replace(/[^a-z0-9]/g, '');
                     return n === targetNorm || n === aliasNorm;
-                }) || AZIMUTE_DB.all.find(u => String(u.nome || '').toLowerCase().includes(String(unitName || '').toLowerCase()));
+                }) || AZIMUTE_DB.all.find(u => {
+                    const un = String(u.nome || '').toLowerCase();
+                    return un.includes(cleanBase.toLowerCase()) || (tokens.length > 0 && tokens.every(t => un.includes(t)));
+                }) || AZIMUTE_DB.all.find(u => {
+                    const un = String(u.nome || '').toLowerCase();
+                    return tokens.length > 0 && tokens.some(t => un.includes(t));
+                });
             }
 
             currentDrawerUnit = foundUnit || {

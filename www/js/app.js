@@ -385,6 +385,9 @@
                 }
             });
             bindCard('homeSupportHospitalCard', () => {
+                const hName = (document.getElementById('homeClosestHospitalCardName')?.textContent || '').trim();
+                window.__azOpenSaudeHospitalOnLoad = true;
+                window.__azTargetHospitalName = hName;
                 if (typeof showView === 'function') {
                     showView('saude');
                     setTimeout(() => {
