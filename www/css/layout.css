@@ -825,7 +825,11 @@
     opacity: 1 !important;
   }
   html body.az-map-fullscreen:not(.az-map-expanded) #az-geo-module {
-    padding-bottom: calc(max(var(--az-bnav-h, 58px), var(--az-safe-bottom, 0px)) + 84px) !important;
+    padding-bottom: 8px !important;
+  }
+  html body.az-map-fullscreen:not(.az-map-expanded) #view-gps,
+  html body.az-map-fullscreen:not(.az-map-expanded) #view-gps.app-screen-animate {
+    padding-bottom: calc(max(var(--az-bnav-h, 68px), 68px) + var(--az-safe-bottom, 0px) + 84px) !important;
   }
   html body.az-map-expanded #view-gps,
   html body.az-map-expanded #view-gps.app-screen-animate,

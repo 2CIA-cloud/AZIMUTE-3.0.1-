@@ -8903,11 +8903,11 @@
     const lbl = document.getElementById("azGeoQuickScrollLbl");
     const curY = window.scrollY || window.pageYOffset || 0;
     if (curY <= 60) {
-      const target = document.getElementById("azOpenLockQthDialogBtn") || document.getElementById("azimuteLiveGpsHud") || document.getElementById("localWeatherSummaryCard");
+      const target = document.getElementById("azimuteLiveGpsHud") || document.getElementById("azOpenLockQthDialogBtn") || document.getElementById("localWeatherSummaryCard");
       const rect = target ? target.getBoundingClientRect() : null;
-      const destY = Math.max(240, rect ? Math.round(curY + rect.top - (window.innerHeight * 0.4)) : 320);
+      const destY = Math.max(240, rect ? Math.round(curY + rect.top - 12) : 320);
       if (target && typeof target.scrollIntoView === "function") {
-        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
         window.scrollTo({ top: destY, behavior: "smooth" });
       }

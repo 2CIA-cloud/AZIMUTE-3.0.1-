@@ -6818,7 +6818,14 @@ function initAzimuteGeo() {
   };
 
   let locObsTimer = null;
-  const locObserver = new MutationObserver(() => {
+  const locObserver = new MutationObserver((mutations) => {
+    const hasRelevantMutation = mutations.some((m) => {
+      const el = m.target && m.target.nodeType === 1 ? m.target : m.target && m.target.parentElement;
+      if (!el) return true;
+      if (el.closest && (el.closest("#hudHomeLiveDateTime") || el.closest("#hudLastSavedTimestamp"))) return false;
+      return true;
+    });
+    if (!hasRelevantMutation) return;
     if (locObsTimer) return;
     locObsTimer = setTimeout(() => {
       locObsTimer = null;
@@ -6831,7 +6838,7 @@ function initAzimuteGeo() {
       }
     }, 650);
   });
-  const hudLocTarget = document.getElementById("azimuteLiveGpsHud") || document.body;
+  const hudLocTarget = document.getElementById("hudCurrentStreet") || document.getElementById("azimuteLiveGpsHud") || document.body;
   locObserver.observe(hudLocTarget, { childList: true, subtree: true, characterData: true });
 
   if (document.getElementById("azGeoDrawerBody")?.classList.contains("is-open")) {

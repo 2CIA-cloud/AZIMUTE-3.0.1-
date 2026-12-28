@@ -203,7 +203,7 @@
                                     cia: ciaShort,
                                     rede: redeVal,
                                     unidade: (ciaShort ? (u.nome + ' • ' + ciaShort) : u.nome) + ' (' + rawSub + (rawCity ? ' - ' + rawCity : '') + ')',
-                                    headerLabel: ciaShort ? (ciaShort + ' / ' + u.nome) : u.nome
+                                    headerLabel: ciaShort ? (u.nome + ' — ' + ciaShort) : u.nome
                                 };
                             }
                         }
@@ -229,7 +229,7 @@
                             cia: entry.cia,
                             rede: entry.rede,
                             unidade: (entry.cia ? (entry.bpm + ' • ' + entry.cia) : entry.bpm) + ' (' + rawSub + (rawCity ? ' - ' + rawCity : '') + ')',
-                            headerLabel: entry.cia ? (entry.cia + ' / ' + entry.bpm) : entry.bpm
+                            headerLabel: entry.cia ? (entry.bpm + ' — ' + entry.cia) : entry.bpm
                         };
                     }
                 }
@@ -795,7 +795,7 @@
             const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
             const hudUnitLineEl = document.getElementById('azHudUnitNetLine');
             const hudStreetLineEl = document.getElementById('azHudStreetLine');
-            if (rChanEl) rChanEl.textContent = closestArea.rede;
+            if (rChanEl && rChanEl.textContent !== closestArea.rede) rChanEl.textContent = closestArea.rede;
             if (rAreaEl) {
                 rAreaEl.textContent = (closestArea.battalion && closestArea.cia)
                     ? (closestArea.battalion + ' — ' + closestArea.cia)
@@ -811,9 +811,8 @@
                 hudStreetLineEl.textContent = formatFullStatusBarQth(azimuteLastStreet, [azimuteCurrentSuburb, azimuteCurrentCity].filter(Boolean).join(' • '));
             }
             if (rCiaBpmBadge) {
-                rCiaBpmBadge.textContent = (closestArea.confirmed && closestArea.battalion && closestArea.cia)
-                    ? (closestArea.battalion + ' — ' + closestArea.cia)
-                    : closestArea.headerLabel;
+                const _nextBadge795 = (closestArea.confirmed && closestArea.battalion && closestArea.cia) ? (closestArea.battalion + ' — ' + closestArea.cia) : closestArea.headerLabel; if (rCiaBpmBadge.textContent !== _nextBadge795) rCiaBpmBadge.textContent = _nextBadge795;
+
             }
 
             // Atualiza também os 2 Quadros de Resumo no Topo da Tela Inicial
@@ -1769,7 +1768,7 @@
 
             const rCiaBpmBadge = document.getElementById('hudLocationCiaBpmBadge');
             if (rCiaBpmBadge && typeof formatCiaBatalhaoHeaderLabel === 'function') {
-                rCiaBpmBadge.textContent = formatCiaBatalhaoHeaderLabel(azimuteCurrentClosestArea, subText, azimuteLastStreet);
+                const _nextB = formatCiaBatalhaoHeaderLabel(azimuteCurrentClosestArea, subText, azimuteLastStreet); if (rCiaBpmBadge.textContent !== _nextB) rCiaBpmBadge.textContent = _nextB;
             }
 
             saveLastValidQthToCache({
@@ -1856,7 +1855,7 @@
             if (detCourseEl) {
                 const detTxt = showMoving
                     ? ref.courseSummary
-                    : (stationaryFallback || (ref && ref.proxBairro ? ('Proximo ao bairro ' + ref.proxBairro) : ''));
+                    : (stationaryFallback || (ref && ref.proxBairro ? (((/\b(BPM|Cia|RCAT|Batalh|Pelot|Rotam|Gepar|Gate|BPE|BPChq|Cavalaria|Delegacia|DPM|Companhia|Comando|Base)\b/i.test(ref.proxBairro) ? 'Próximo à unidade: ' : 'Ref.: ')) + ref.proxBairro) : ''));
                 detCourseEl.textContent = detTxt;
                 detCourseEl.classList.toggle('hidden', !detTxt);
             }
