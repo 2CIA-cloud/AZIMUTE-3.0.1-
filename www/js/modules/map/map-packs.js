@@ -1303,7 +1303,7 @@
       '<div class="az-map-packs-actions">' +
         '<button type="button" id="azMapPacksImportBtn">+ Importar (.azmap / .kml / .kmz)</button>' +
         '<button type="button" id="azMapPacksExportBtn">Exportar desenhos do AZ</button>' +
-        '<button type="button" id="azMapPacksOfflineGuideBtn">Mapas Offline (AZ)</button>' +
+        '<button type="button" id="azMapPacksOfflineGuideBtn">Configurar Mapas Offline</button>' +
       '</div>';
 
     var closeBtn = document.getElementById('azMapPacksCloseBtn');

@@ -263,6 +263,16 @@
     if (guideDetails) {
       guideDetails.textContent = "Tamanho: " + info.sizeLabel + " • Data: " + info.versionLabel;
     }
+    const focusBtn = document.getElementById("azGuidePmtilesFocusBtn");
+    const delBtn = document.getElementById("azGuidePmtilesDeleteBtn");
+    if (focusBtn) {
+      focusBtn.disabled = !info.available;
+      focusBtn.classList.toggle("hidden", !info.available);
+    }
+    if (delBtn) {
+      delBtn.disabled = !info.available;
+      delBtn.classList.toggle("hidden", !info.available);
+    }
     refreshNetStatusUi();
   }
 
@@ -600,22 +610,27 @@
       keys.forEach(function (req) {
         const u = req.url || "";
         let z = null, x = null, y = null;
-        let m = u.match(/\/(\d{1,2})\/(\d+)\/(\d+)(?:\.[a-z]+)?(?:\?|$)/i);
+        let m = u.match(/\/(\d{1,2})\/(\d+)\/(\d+)(?:@\dx)?(?:\.[a-z]+)?(?:\?|$)/i);
         if (m) {
-          z = Number(m[1]); x = Number(m[2]); y = Number(m[3]);
+          if (/arcgisonline\.com|MapServer\/tile/i.test(u)) {
+            z = Number(m[1]); y = Number(m[2]); x = Number(m[3]);
+          } else {
+            z = Number(m[1]); x = Number(m[2]); y = Number(m[3]);
+          }
         } else {
           const mx = u.match(/[?&]x=(\d+)/i);
           const my = u.match(/[?&]y=(\d+)/i);
           const mz = u.match(/[?&]z=(\d+)/i);
           if (mx && my && mz) { z = Number(mz[1]); x = Number(mx[1]); y = Number(my[1]); }
         }
-        if (z == null || x == null || y == null || z < 1 || z > 20) return;
+        if (z == null || x == null || y == null || z < 8 || z > 20) return;
         const zxyKey = z + "/" + x + "/" + y;
         if (seenZxy.has(zxyKey)) return;
         seenZxy.add(zxyKey);
         const w = tileToLon(x, z), e = tileToLon(x + 1, z);
         const n = tileToLat(y, z), s = tileToLat(y + 1, z);
         const cLat = (n + s) / 2, cLng = (w + e) / 2;
+        if (!Number.isFinite(cLat) || !Number.isFinite(cLng) || cLat < -24 || cLat > -13 || cLng < -52 || cLng > -38) return;
         const gk = cLat.toFixed(1) + "," + cLng.toFixed(1);
         const cur = buckets.get(gk) || { count: 0, bbox: [w, s, e, n], cLat: cLat, cLng: cLng };
         cur.count++;
@@ -630,7 +645,8 @@
       _lastOnlineCacheBytes = totalTiles * 22 * 1024;
       if (sumEl) sumEl.textContent = totalTiles + " tiles unicos • ~" + approxMb + " MB";
       const units = await loadUnitsForCacheLabel();
-      _cachedAreasList = Array.from(buckets.values()).map(function (b) {
+      const mergedByLabel = new Map();
+      Array.from(buckets.values()).forEach(function (b) {
         let label = "Região " + b.cLat.toFixed(2) + ", " + b.cLng.toFixed(2);
         let bestD = Infinity;
         units.forEach(function (u) {
@@ -638,12 +654,29 @@
           const d = calcHaversineKm(b.cLat, b.cLng, Number(u.lat), Number(u.lon));
           if (d < bestD && d < 12) {
             bestD = d;
-            label = (u.bairro || u.cidade || u.nome || label) + " (" + (u.nome || "Setor") + ")";
+            const mainName = String(u.nome || u.bairro || u.cidade || label).trim();
+            const extra = (u.bairro && u.nome && u.bairro !== u.nome) ? (" — " + u.bairro) : "";
+            label = mainName + extra;
           }
         });
-        b.label = label;
-        return b;
-      }).sort(function (a, b) { return b.count - a.count; });
+        const existing = mergedByLabel.get(label);
+        if (existing) {
+          existing.count += b.count;
+          existing.bbox[0] = Math.min(existing.bbox[0], b.bbox[0]);
+          existing.bbox[1] = Math.min(existing.bbox[1], b.bbox[1]);
+          existing.bbox[2] = Math.max(existing.bbox[2], b.bbox[2]);
+          existing.bbox[3] = Math.max(existing.bbox[3], b.bbox[3]);
+        } else {
+          mergedByLabel.set(label, {
+            count: b.count,
+            bbox: b.bbox.slice(),
+            cLat: b.cLat,
+            cLng: b.cLng,
+            label: label
+          });
+        }
+      });
+      _cachedAreasList = Array.from(mergedByLabel.values()).sort(function (a, b) { return b.count - a.count; });
 
       if (listEl) {
         if (!_cachedAreasList.length) {
@@ -825,35 +858,133 @@
     const availMemMb = Math.round(Number(stats.availMem || 0) / (1024 * 1024));
     const totalMemMb = Math.round(Number(stats.totalMem || 0) / (1024 * 1024));
     let profile = "Completo";
-    let tip = "Aparelho com folga para base regional, satelite em cache e varios pacotes .azmap.";
+    let tip = "Aparelho com folga para base regional, satélite em cache e vários pacotes .azmap.";
     if (stats.lowMemory || totalGb <= 3.1) {
       profile = "Leve";
-      tip = "RAM reduzida: mantenha apenas 1 ou 2 pacotes .azmap ativos por vez e evite cache de satelite excessivo.";
+      tip = "RAM reduzida: mantenha 1 ou 2 pacotes .azmap ativos por vez.";
     } else if (totalGb <= 5.5) {
-      profile = "Intermediario";
-      tip = "Perfil equilibrado: base regional .pmtiles + pacotes .azmap ativos sem sobrecarga.";
+      profile = "Intermediário";
+      tip = "Perfil equilibrado para base regional e pacotes .azmap ativos.";
     }
     const avgMs = getAvgRenderMs();
-    const renderTxt = avgMs != null ? (avgMs + " ms (media 5 cargas)") : "Aguardando carga do mapa";
+    const renderTxt = avgMs != null ? (avgMs + " ms (média 5 cargas)") : "Aguardando carga do mapa";
     const diskTxt = stats.totalBytes > 0
       ? (fmtBytes(stats.availableBytes) + " livres de " + fmtBytes(stats.totalBytes))
-      : "Estimativa indisponivel";
+      : "Estimativa indisponível";
 
     box.innerHTML =
       '<div class="flex items-center justify-between gap-2 mb-1.5">' +
-        '<span class="text-[11px] font-bold text-[#C5A869]">Saude e Desempenho</span>' +
-        '<span class="text-[10px] px-2 py-0.5 rounded border border-[#C5A869]/40 text-[#C5A869]">Perfil ' + profile + '</span>' +
+        '<span class="text-[11px] font-bold text-[#C5A869]">Saúde e Desempenho</span>' +
+        '<span class="text-[10px] font-semibold text-gray-300">Perfil ' + profile + '</span>' +
       '</div>' +
       '<div class="grid grid-cols-2 gap-1.5 text-[11px] text-gray-300">' +
         '<div>RAM livre: <strong class="text-white">' + availMemMb + '</strong> / ' + totalMemMb + ' MB</div>' +
         '<div>Disco livre: <strong class="text-white">' + diskTxt + '</strong></div>' +
-        '<div>Renderizacao: <strong class="text-white">' + renderTxt + '</strong></div>' +
+        '<div>Renderização: <strong class="text-white">' + renderTxt + '</strong></div>' +
         '<div>Peso offline: <strong class="text-[#C5A869]">' + fmtBytes(weights.totalBytes) + '</strong></div>' +
       '</div>' +
       '<div class="text-[10px] text-gray-400 mt-1">' +
-        'Base .pmtiles: ' + fmtBytes(weights.pmtilesBytes) + ' • Pacotes .azmap: ' + fmtBytes(weights.azmapBytes) + ' • Cache online: ' + fmtBytes(weights.onlineBytes) +
+        'Base .pmtiles: ' + fmtBytes(weights.pmtilesBytes) + ' • Pacotes .azmap: ' + (weights.azmapBytes > 0 ? fmtBytes(weights.azmapBytes) : '0 KB (nenhum)') + ' • Cache online: ' + fmtBytes(weights.onlineBytes) +
       '</div>' +
-      '<div class="text-[10px] text-[#C5A869]/90 mt-1">' + tip + '</div>';
+      '<div class="text-[10px] text-[#C5A869]/90 mt-1 mb-2">' + tip + '</div>' +
+      '<div class="flex flex-wrap gap-1.5">' +
+        '<button type="button" id="azHealthRefreshBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[10.5px] font-bold cursor-pointer">Atualizar</button>' +
+        '<button type="button" id="azHealthTestGpsBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Testar GPS</button>' +
+        '<button type="button" id="azHealthTestNetBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Testar Rede</button>' +
+        '<button type="button" id="azHealthCheckOffBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Validar Offline</button>' +
+        '<button type="button" id="azHealthClearCacheBtn" class="px-2.5 py-1 rounded bg-[#1C0C0C] border border-red-500/45 text-red-300 text-[10.5px] font-bold cursor-pointer">Limpar Cache</button>' +
+      '</div>' +
+      '<div id="azHealthDiagResult" class="text-[10.5px] font-mono text-gray-300 mt-1.5"></div>';
+
+    const setDiag = function (msg, color) {
+      const el = document.getElementById("azHealthDiagResult");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.color = color || "#D1D5DB";
+    };
+
+    const refBtn = document.getElementById("azHealthRefreshBtn");
+    if (refBtn) {
+      refBtn.addEventListener("click", async function () {
+        const t0 = performance.now();
+        await renderHealthPanel();
+        await renderSmartCleanup();
+        setDiag("OK • Leitura atualizada em " + Math.round(performance.now() - t0) + " ms.", "#3FB950");
+      });
+    }
+
+    const gpsBtn = document.getElementById("azHealthTestGpsBtn");
+    if (gpsBtn) {
+      gpsBtn.addEventListener("click", async function () {
+        const t0 = performance.now();
+        setDiag("Testando GPS...", "#C5A869");
+        if (global.navigator && global.navigator.geolocation && typeof global.navigator.geolocation.getCurrentPosition === "function") {
+          global.navigator.geolocation.getCurrentPosition(
+            function (pos) {
+              const dt = Math.round(performance.now() - t0);
+              setDiag("OK (" + dt + " ms) • " + pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) + " (±" + Math.round(pos.coords.accuracy) + "m)", "#3FB950");
+            },
+            async function () {
+              const bg = (global.AzTransport && typeof global.AzTransport.readLastBgFix === "function")
+                ? await global.AzTransport.readLastBgFix() : null;
+              if (bg && bg.hasFix) {
+                setDiag("Cache nativo • " + Number(bg.lat).toFixed(5) + ", " + Number(bg.lng).toFixed(5), "#C5A869");
+              } else {
+                setDiag("Sem sinal GPS ou permissão negada.", "#FCA5A5");
+              }
+            },
+            { enableHighAccuracy: true, timeout: 4500, maximumAge: 10000 }
+          );
+        } else {
+          setDiag("Geolocalização indisponível neste ambiente.", "#FCA5A5");
+        }
+      });
+    }
+
+    const netBtn = document.getElementById("azHealthTestNetBtn");
+    if (netBtn) {
+      netBtn.addEventListener("click", async function () {
+        const t0 = performance.now();
+        const health = await refreshNetStatusUi();
+        const via = (global.AzTransport && typeof global.AzTransport.selectActiveTransport === "function")
+          ? global.AzTransport.selectActiveTransport() : "MQTT";
+        const dt = Math.round(performance.now() - t0);
+        setDiag(health.state + " (" + dt + " ms) • Via: " + via + " • Fila: " + health.pendingPts + " pts", health.color);
+      });
+    }
+
+    const offBtn = document.getElementById("azHealthCheckOffBtn");
+    if (offBtn) {
+      offBtn.addEventListener("click", async function () {
+        const t0 = performance.now();
+        let cacheOk = false;
+        try {
+          if (typeof caches !== "undefined") {
+            const keys = await caches.keys();
+            cacheOk = keys.some(function (k) { return k.indexOf("azimute-app-shell") === 0; });
+          }
+        } catch (_) {}
+        let idbOk = false;
+        try {
+          if (global.AzIdb && typeof global.AzIdb.open === "function") {
+            await global.AzIdb.open();
+            idbOk = true;
+          }
+        } catch (_) {}
+        const pack = await getPackSummary();
+        const dt = Math.round(performance.now() - t0);
+        setDiag("SW: " + (cacheOk ? "OK" : "Ausente") + " • IDB: " + (idbOk ? "OK" : "Erro") + " • Base: " + (pack.available ? pack.sizeLabel : "Ausente") + " (" + dt + " ms)", (cacheOk && idbOk) ? "#3FB950" : "#C5A869");
+      });
+    }
+
+    const clrBtn = document.getElementById("azHealthClearCacheBtn");
+    if (clrBtn) {
+      clrBtn.addEventListener("click", async function () {
+        await clearOnlineTileCache();
+        await renderHealthPanel();
+        setDiag("OK • Cache de tiles online limpo.", "#3FB950");
+      });
+    }
   }
 
   async function renderSmartCleanup() {
@@ -903,83 +1034,82 @@
   }
 
   async function initTerritorialFocusControls() {
-    const munSel = document.getElementById("azFocusMunicipioSel");
-    const bpmSel = document.getElementById("azFocusBpmSel");
-    const ciaSel = document.getElementById("azFocusCiaSel");
-    const goBtn = document.getElementById("azFocusApplyBtn");
-    if (!munSel || !bpmSel || !ciaSel || !goBtn) return;
+    const tabsWrap = document.getElementById("azFocusCatTabs");
+    const searchInp = document.getElementById("azFocusSearchInp");
+    const listWrap = document.getElementById("azFocusQuickList");
+    if (!tabsWrap || !listWrap) return;
 
     const units = await loadUnitsForCacheLabel();
-    const bairrosIdx = (global.AzTerritoryLookup && global.AzTerritoryLookup.VERIFIED_BAIRROS_INDEX) || {};
+    const extraUnits = (typeof global.AZIMUTE_UNIDADES_POLICIAIS !== "undefined" && Array.isArray(global.AZIMUTE_UNIDADES_POLICIAIS))
+      ? global.AZIMUTE_UNIDADES_POLICIAIS : [];
+    const allRaw = units.concat(extraUnits);
 
-    const municipios = Array.from(new Set(units.map(function (u) {
-      return String(u.cidade || "").trim();
-    }).filter(Boolean))).sort();
+    const byCat = { bpm: [], cia: [], locais: [] };
+    const seen = new Set();
 
-    munSel.innerHTML = '<option value="">Municipio...</option>' +
-      municipios.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join("");
+    allRaw.forEach(function (u) {
+      if (!u || !u.nome) return;
+      const lat = Number(u.lat), lon = Number(u.lon !== undefined ? u.lon : u.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      const name = String(u.nome).trim();
+      const key = name.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
 
-    function populateBpms() {
-      const mun = munSel.value;
-      const filtered = units.filter(function (u) { return !mun || String(u.cidade || "").trim() === mun; });
-      const bpms = Array.from(new Set(filtered.map(function (u) {
-        return String(u.bpm || u.nome || "").trim();
-      }).filter(Boolean))).sort();
-      bpmSel.innerHTML = '<option value="">BPM / Unidade...</option>' +
-        bpms.map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join("");
-      populateCias();
-    }
+      const isLocal = u.tipo === "estadio" || /mineir[aã]o|mineirinho|hall principal|port[aã]o 0?3|esplanada|arena mrv|independ[eê]ncia/i.test(name);
+      const isCia = !isLocal && /\bcia\b/i.test(name) && !/\bbpm\b.*sede/i.test(name);
+      const item = { name: name, lat: lat, lon: lon };
+      if (isLocal) byCat.locais.push(item);
+      else if (isCia) byCat.cia.push(item);
+      else byCat.bpm.push(item);
+    });
 
-    function populateCias() {
-      const mun = munSel.value;
-      const bpm = bpmSel.value;
-      const ciasSet = new Set();
-      units.forEach(function (u) {
-        if (mun && String(u.cidade || "").trim() !== mun) return;
-        if (bpm && String(u.bpm || u.nome || "").trim() !== bpm) return;
-        if (u.cia) ciasSet.add(String(u.cia).trim());
-      });
-      Object.keys(bairrosIdx).forEach(function (bKey) {
-        const entry = bairrosIdx[bKey];
-        if (!entry) return;
-        if (bpm && String(entry.bpm || "").trim() !== bpm) return;
-        if (entry.cia) ciasSet.add(String(entry.cia).trim());
-      });
-      const cias = Array.from(ciasSet).sort();
-      ciaSel.innerHTML = '<option value="">Cia (todas)</option>' +
-        cias.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join("");
-    }
+    byCat.bpm.sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR", { numeric: true }); });
+    byCat.cia.sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR", { numeric: true }); });
+    byCat.locais.sort(function (a, b) { return a.name.localeCompare(b.name, "pt-BR", { numeric: true }); });
 
-    munSel.addEventListener("change", populateBpms);
-    bpmSel.addEventListener("change", populateCias);
-    populateBpms();
+    let activeCat = "bpm";
 
-    goBtn.addEventListener("click", function () {
-      const mun = munSel.value;
-      const bpm = bpmSel.value;
-      const cia = ciaSel.value;
-      const pts = [];
-      units.forEach(function (u) {
-        if (mun && String(u.cidade || "").trim() !== mun) return;
-        if (bpm && String(u.bpm || u.nome || "").trim() !== bpm) return;
-        if (cia && u.cia && String(u.cia).trim() !== cia) return;
-        const lat = Number(u.lat), lon = Number(u.lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) pts.push([lon, lat]);
-      });
-      if (!pts.length) {
-        showRegionalBboxOnMap();
+    function renderQuickList() {
+      const q = String((searchInp && searchInp.value) || "").trim().toLowerCase();
+      const pool = q
+        ? byCat.bpm.concat(byCat.cia, byCat.locais).filter(function (it) { return it.name.toLowerCase().indexOf(q) >= 0; })
+        : (byCat[activeCat] || []);
+
+      if (!pool.length) {
+        listWrap.innerHTML = '<div class="text-[11px] text-gray-400">Nenhum local encontrado.</div>';
         return;
       }
-      let w = 180, s = 90, e = -180, n = -90;
-      pts.forEach(function (p) {
-        w = Math.min(w, p[0]); e = Math.max(e, p[0]);
-        s = Math.min(s, p[1]); n = Math.max(n, p[1]);
+
+      listWrap.innerHTML = "";
+      pool.slice(0, 30).forEach(function (it) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] hover:border-[#C5A869] text-[11px] text-gray-200 cursor-pointer text-left";
+        btn.textContent = it.name;
+        btn.addEventListener("click", function () {
+          const pad = 0.014;
+          _currentFocusAreaKey = it.name;
+          showGeoBoxesOnMap([{ bbox: [it.lon - pad, it.lat - pad, it.lon + pad, it.lat + pad], label: it.name }]);
+        });
+        listWrap.appendChild(btn);
       });
-      const pad = pts.length === 1 ? 0.025 : 0.015;
-      const label = [mun, bpm, cia].filter(Boolean).join(" • ") || "Area de foco";
-      _currentFocusAreaKey = label;
-      showGeoBoxesOnMap([{ bbox: [w - pad, s - pad, e + pad, n + pad], label: label }]);
+    }
+
+    tabsWrap.querySelectorAll("button[data-fcat]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        activeCat = btn.getAttribute("data-fcat") || "bpm";
+        tabsWrap.querySelectorAll("button[data-fcat]").forEach(function (b) {
+          const on = b.getAttribute("data-fcat") === activeCat;
+          b.style.borderColor = on ? "#C5A869" : "#262629";
+          b.style.color = on ? "#C5A869" : "#D1D5DB";
+        });
+        renderQuickList();
+      });
     });
+
+    if (searchInp) searchInp.addEventListener("input", renderQuickList);
+    renderQuickList();
   }
 
   const CATALOG_URL_KEY = "az_regional_catalog_url_v1";
@@ -1090,17 +1220,34 @@
     return false;
   }
 
+  let _catalogUrlExpanded = false;
+
   function renderCatalogUpdateBox() {
     const box = document.getElementById("azGuideCatalogUpdateBox");
     if (!box) return;
     const savedUrl = getCatalogUrl();
+    if (!savedUrl && !_catalogUrlExpanded) {
+      box.innerHTML =
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="text-[10.5px] font-bold text-gray-300">Atualização automática (Wi-Fi)</span>' +
+          '<button type="button" id="azCatalogExpandBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-[#C5A869] text-[10.5px] font-bold cursor-pointer">Configurar catálogo</button>' +
+        '</div>';
+      const expBtn = document.getElementById("azCatalogExpandBtn");
+      if (expBtn) {
+        expBtn.addEventListener("click", function () {
+          _catalogUrlExpanded = true;
+          renderCatalogUpdateBox();
+        });
+      }
+      return;
+    }
     const badgeHtml = _catalogCandidate
-      ? '<span class="text-[10px] px-2 py-0.5 rounded bg-[#C5A869] text-[#0D0D0D] font-bold">Atualizacao disponivel</span>'
+      ? '<span class="text-[10px] px-2 py-0.5 rounded bg-[#C5A869] text-[#0D0D0D] font-bold">Atualização disponível</span>'
       : '<span class="text-[10px] px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-gray-300">Somente Wi-Fi</span>';
 
     box.innerHTML =
       '<div class="flex items-center justify-between gap-2 mb-1.5">' +
-        '<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#C5A869]">Atualizacao do Mapa Base</span>' +
+        '<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#C5A869]">Atualização do Mapa Base</span>' +
         badgeHtml +
       '</div>' +
       '<div class="flex gap-1.5 mb-1.5">' +
@@ -1108,7 +1255,7 @@
         '<button type="button" id="azCatalogCheckBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[11px] font-bold">Checar</button>' +
       '</div>' +
       (_catalogStatusMsg ? '<div class="text-[10.5px] text-gray-300 mb-1.5">' + _catalogStatusMsg + '</div>' : '') +
-      (_catalogCandidate ? '<button type="button" id="azCatalogDownloadBtn" class="px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold">Baixar atualizacao (' + fmtBytes(_catalogCandidate.sizeBytes) + ')</button>' : '');
+      (_catalogCandidate ? '<button type="button" id="azCatalogDownloadBtn" class="px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold">Baixar atualização (' + fmtBytes(_catalogCandidate.sizeBytes) + ')</button>' : '');
 
     const checkBtn = document.getElementById("azCatalogCheckBtn");
     if (checkBtn) {
@@ -1164,7 +1311,10 @@
   };
 
   if (typeof global.setInterval === "function") {
-    global.setInterval(function () { refreshNetStatusUi(); }, 8000);
+    global.setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      refreshNetStatusUi();
+    }, 8000);
   }
 
   if (typeof global.addEventListener === "function") {
