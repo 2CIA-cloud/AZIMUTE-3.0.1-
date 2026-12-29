@@ -355,6 +355,28 @@ function initAzimuteGeo() {
   mapEl.dataset.azReady = "1";
   try { ensureQuadranteCardMounted(); } catch (_) {}
 
+  try {
+    let _azStyleLoadStartMs = performance.now();
+    map.on("styledata", () => {
+      _azStyleLoadStartMs = performance.now();
+    });
+    map.on("style.load", () => {
+      if (window.AzMapPacks && typeof window.AzMapPacks.syncEnabledPacksToMap === "function") {
+        window.AzMapPacks.syncEnabledPacksToMap(map);
+      }
+    });
+    map.on("idle", () => {
+      if (_azStyleLoadStartMs > 0) {
+        const elapsed = performance.now() - _azStyleLoadStartMs;
+        _azStyleLoadStartMs = 0;
+        if (window.AzMapOffline && typeof window.AzMapOffline.recordIdleLoadMs === "function") {
+          window.AzMapOffline.recordIdleLoadMs(elapsed);
+        }
+      }
+    });
+    window.dispatchEvent(new CustomEvent("az:map_core_ready", { detail: { map: map } }));
+  } catch (_) {}
+
   window.azApplyOfflineMapMode = function (mode) {
     try {
       if (!map) return;

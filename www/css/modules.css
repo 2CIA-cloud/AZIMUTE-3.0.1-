@@ -4294,3 +4294,227 @@
   background: rgba(197, 168, 105, 0.16);
   color: #C5A869;
 }
+
+/* Pacotes Vetoriais (.azmap.json / KML / KMZ) */
+.az-map-packs-popover {
+  position: fixed;
+  z-index: 100060;
+  width: min(304px, calc(100vw - 24px));
+  max-height: 360px;
+  background: #0D0D0D;
+  border: 1px solid #C5A869;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #F2EFE6;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.78);
+}
+.az-map-packs-popover[hidden] { display: none !important; }
+.az-map-packs-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #C5A869;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.az-map-packs-hdr button {
+  background: #161616;
+  border: 1px solid #2A2920;
+  color: #F2EFE6;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.az-map-packs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 170px;
+}
+.az-map-pack-empty {
+  font-size: 11px;
+  color: #9E9A8F;
+  padding: 6px 2px;
+}
+.az-map-pack-row {
+  background: #141416;
+  border: 1px solid #262629;
+  border-radius: 8px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.az-map-pack-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.az-map-pack-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.az-map-pack-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #F5F5F5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.az-map-pack-badge {
+  font-size: 9px;
+  font-weight: 800;
+  color: #C5A869;
+  border: 1px solid rgba(197, 168, 105, 0.45);
+  border-radius: 4px;
+  padding: 1px 5px;
+  flex-shrink: 0;
+}
+.az-map-pack-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: #9E9A8F;
+}
+.az-map-pack-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.az-map-pack-ctrls select,
+.az-map-pack-ctrls button {
+  background: #0D0D0D;
+  border: 1px solid #2A2920;
+  color: #C5A869;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.az-map-pack-ctrls button.az-danger {
+  color: #FCA5A5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.az-map-packs-status {
+  font-size: 10.5px;
+  min-height: 14px;
+}
+.az-map-packs-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.az-map-packs-actions button {
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(197, 168, 105, 0.5);
+  background: #141416;
+  color: #C5A869;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.az-map-pack-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100080;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.az-map-pack-modal-backdrop[hidden] { display: none !important; }
+.az-map-pack-modal {
+  width: min(340px, 100%);
+  background: #0D0D0D;
+  border: 1px solid #C5A869;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #F2EFE6;
+}
+.az-map-pack-modal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  color: #C5A869;
+}
+.az-map-pack-modal-hdr button {
+  background: #161616;
+  border: 1px solid #2A2920;
+  color: #F2EFE6;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+}
+.az-map-pack-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: #C5A869;
+}
+.az-map-pack-field input,
+.az-map-pack-field textarea {
+  background: #141416;
+  border: 1px solid #2A2920;
+  border-radius: 6px;
+  color: #F5F5F5;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.az-map-pack-msg {
+  font-size: 11px;
+  color: #C5A869;
+  min-height: 15px;
+}
+.az-map-pack-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.az-map-pack-modal-actions .az-btn-sec {
+  background: #141416;
+  border: 1px solid #2A2920;
+  color: #D4D0C7;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.az-map-pack-modal-actions .az-btn-pri {
+  background: #C5A869;
+  border: 1px solid #C5A869;
+  color: #0D0D0D;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}

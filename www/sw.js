@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-51';
+const CACHE_NAME = 'azimute-app-shell-v7.99-53';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -62,6 +62,8 @@ const ASSETS = [
   './js/modules/orientation-orbe.js',
   './js/map/pmtiles-adapter.js',
   './js/modules/map/map-offline.js',
+  './js/modules/map/map-packs.js',
+  './js/modules/map/map-mural.js',
   './data/map/style-offline.json',
   './data/map/glyphs/Noto Sans Regular/0-255.pbf',
   './data/map/glyphs/Noto Sans Regular/256-511.pbf',
@@ -259,7 +261,14 @@ self.addEventListener('fetch', (event) => {
         return caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || networkResp);
       })
       .catch(() =>
-        caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || new Response('', { status: 504 }))
+        caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+          if (cached) return cached;
+          try {
+            const dec = decodeURI(event.request.url);
+            if (dec !== event.request.url) return caches.match(dec, { ignoreSearch: true });
+          } catch (_) {}
+          return null;
+        }).then((hit) => hit || new Response('', { status: 504 }))
       )
   );
 });

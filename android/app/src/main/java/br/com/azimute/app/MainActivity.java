@@ -56,6 +56,13 @@ public class MainActivity extends BridgeActivity {
     public static final String KEY_OVERLAY_SESSION_ACTIVE = "overlay_session_active";
 
     private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
+    private static volatile String pendingIncomingPackUri = "";
+
+    public static String consumePendingIncomingPackUri() {
+        String uri = pendingIncomingPackUri;
+        pendingIncomingPackUri = "";
+        return uri != null ? uri : "";
+    }
     private MediaSession pttMediaSession;
     private AudioManager pttAudioManager;
     private AudioFocusRequest pttAudioFocusRequest;
@@ -1307,6 +1314,21 @@ public class MainActivity extends BridgeActivity {
 
     private void handleWatchIntentExtras(Intent intent) {
         if (intent == null) return;
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+            final String uriStr = intent.getData().toString();
+            pendingIncomingPackUri = uriStr;
+            try { intent.setData(null); } catch (Exception ignored) {}
+            runOnUiThread(() -> {
+                try {
+                    if (getBridge() == null) return;
+                    WebView webView = getBridge().getWebView();
+                    if (webView == null) return;
+                    String quoted = org.json.JSONObject.quote(uriStr);
+                    String js = "window.dispatchEvent(new CustomEvent('az:incoming-pack-uri',{detail:{uri:" + quoted + "}}));";
+                    webView.evaluateJavascript(js, null);
+                } catch (Exception ignored) {}
+            });
+        }
         if ("br.com.azimute.app.P2_MEDIA_KEY".equals(intent.getAction()) || intent.hasExtra("az_p2_keycode")) {
             int p2Action = intent.getIntExtra("az_p2_action", -1);
             int p2Code = intent.getIntExtra("az_p2_keycode", KeyEvent.KEYCODE_HEADSETHOOK);

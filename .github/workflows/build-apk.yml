@@ -165,6 +165,10 @@ jobs:
           if (!xml.includes("usesCleartextTraffic")) {
             xml = xml.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
           }
+          if (!xml.includes("application/vnd.google-earth.kmz")) {
+            const viewFilters = "\n            <intent-filter>\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"content\" />\n                <data android:scheme=\"file\" />\n                <data android:mimeType=\"*/*\" />\n                <data android:host=\"*\" />\n                <data android:pathPattern=\".*\\\\.azmap\" />\n                <data android:pathPattern=\".*\\\\.azmap\\\\.json\" />\n                <data android:pathPattern=\".*\\\\.kml\" />\n                <data android:pathPattern=\".*\\\\.kmz\" />\n            </intent-filter>\n            <intent-filter>\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n                <category android:name=\"android.intent.category.BROWSABLE\" />\n                <data android:scheme=\"content\" />\n                <data android:scheme=\"file\" />\n                <data android:mimeType=\"application/vnd.google-earth.kml+xml\" />\n                <data android:mimeType=\"application/vnd.google-earth.kmz\" />\n                <data android:mimeType=\"application/json\" />\n                <data android:mimeType=\"application/octet-stream\" />\n            </intent-filter>\n";
+            xml = xml.replace("</activity>", viewFilters + "        </activity>");
+          }
           fs.writeFileSync(p, xml);
 
           const stPath = "android/app/src/main/res/values/styles.xml";

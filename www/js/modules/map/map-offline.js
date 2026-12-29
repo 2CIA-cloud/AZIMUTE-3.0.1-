@@ -17,6 +17,9 @@
   let _styleProbedOk = false;
   let _cachedAreasList = [];
   let _unitsShardsCache = null;
+  let _idleLoadTimes = [];
+  let _lastOnlineCacheBytes = 0;
+  let _currentFocusAreaKey = "";
 
   function getOfflineMode() {
     try {
@@ -541,9 +544,7 @@
     try {
       const cache = await caches.open("azimute-map-tiles-v1");
       const keys = await cache.keys();
-      const totalTiles = keys.length;
-      const approxMb = ((totalTiles * 22) / 1024).toFixed(1);
-      if (sumEl) sumEl.textContent = totalTiles + " tiles • ~" + approxMb + " MB";
+      const seenZxy = new Set();
       const buckets = new Map();
       keys.forEach(function (req) {
         const u = req.url || "";
@@ -558,6 +559,9 @@
           if (mx && my && mz) { z = Number(mz[1]); x = Number(mx[1]); y = Number(my[1]); }
         }
         if (z == null || x == null || y == null || z < 1 || z > 20) return;
+        const zxyKey = z + "/" + x + "/" + y;
+        if (seenZxy.has(zxyKey)) return;
+        seenZxy.add(zxyKey);
         const w = tileToLon(x, z), e = tileToLon(x + 1, z);
         const n = tileToLat(y, z), s = tileToLat(y + 1, z);
         const cLat = (n + s) / 2, cLng = (w + e) / 2;
@@ -570,6 +574,10 @@
         cur.bbox[3] = Math.max(cur.bbox[3], n);
         buckets.set(gk, cur);
       });
+      const totalTiles = seenZxy.size;
+      const approxMb = ((totalTiles * 22) / 1024).toFixed(1);
+      _lastOnlineCacheBytes = totalTiles * 22 * 1024;
+      if (sumEl) sumEl.textContent = totalTiles + " tiles unicos • ~" + approxMb + " MB";
       const units = await loadUnitsForCacheLabel();
       _cachedAreasList = Array.from(buckets.values()).map(function (b) {
         let label = "Região " + b.cLat.toFixed(2) + ", " + b.cLng.toFixed(2);
@@ -676,6 +684,397 @@
     });
   }
 
+  function recordIdleLoadMs(ms) {
+    const val = Number(ms);
+    if (!Number.isFinite(val) || val < 0 || val > 60000) return;
+    _idleLoadTimes.push(Math.round(val));
+    if (_idleLoadTimes.length > 5) _idleLoadTimes.shift();
+    renderHealthPanel();
+  }
+
+  function getAvgRenderMs() {
+    if (!_idleLoadTimes.length) return null;
+    const sum = _idleLoadTimes.reduce(function (acc, n) { return acc + n; }, 0);
+    return Math.round(sum / _idleLoadTimes.length);
+  }
+
+  function fmtBytes(bytes) {
+    const b = Number(bytes || 0);
+    if (!Number.isFinite(b) || b <= 0) return "0 MB";
+    if (b < 1024 * 1024) return (b / 1024).toFixed(0) + " KB";
+    if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " MB";
+    return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  }
+
+  async function readDeviceStatsSafe() {
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (plug && typeof plug.getDevicePerformanceStats === "function") {
+      try {
+        const res = await plug.getDevicePerformanceStats();
+        if (res && Number(res.totalMem) > 0) return res;
+      } catch (_) {}
+    }
+    let storageEst = { quota: 0, usage: 0 };
+    try {
+      if (global.navigator && global.navigator.storage && typeof global.navigator.storage.estimate === "function") {
+        storageEst = await global.navigator.storage.estimate();
+      }
+    } catch (_) {}
+    const approxRamGb = Number(global.navigator && global.navigator.deviceMemory) || 4;
+    const totalMem = approxRamGb * 1024 * 1024 * 1024;
+    const availBytes = Math.max(0, Number(storageEst.quota || 0) - Number(storageEst.usage || 0));
+    return {
+      totalMem: totalMem,
+      availMem: Math.round(totalMem * 0.45),
+      lowMemory: approxRamGb <= 2,
+      totalBytes: Number(storageEst.quota || 0),
+      availableBytes: availBytes,
+      cores: Number(global.navigator && global.navigator.hardwareConcurrency) || 4,
+      isWifiConnected: Boolean(global.navigator && global.navigator.onLine),
+      fallbackWeb: true
+    };
+  }
+
+  async function getOfflineTotalBreakdown() {
+    let pmtilesBytes = 0;
+    let pmtilesFiles = [];
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (plug && typeof plug.listOfflineMapPacks === "function") {
+      try {
+        const res = await plug.listOfflineMapPacks();
+        const arr = JSON.parse((res && res.packsJson) || "[]");
+        if (Array.isArray(arr)) {
+          pmtilesFiles = arr;
+          arr.forEach(function (it) { pmtilesBytes += Number(it.sizeBytes || 0); });
+        }
+      } catch (_) {}
+    }
+    if (!pmtilesBytes) {
+      const pack = await getPackSummary();
+      if (pack && pack.exists) pmtilesBytes = Number(pack.sizeBytes || 0);
+    }
+    const azmapBytes = (global.AzMapPacks && typeof global.AzMapPacks.getTotalSizeBytes === "function")
+      ? global.AzMapPacks.getTotalSizeBytes() : 0;
+    const onlineBytes = _lastOnlineCacheBytes || 0;
+    return {
+      pmtilesBytes: pmtilesBytes,
+      pmtilesFiles: pmtilesFiles,
+      azmapBytes: azmapBytes,
+      onlineBytes: onlineBytes,
+      totalBytes: pmtilesBytes + azmapBytes + onlineBytes
+    };
+  }
+
+  async function renderHealthPanel() {
+    const box = document.getElementById("azGuideHealthPanel");
+    if (!box) return;
+    const stats = await readDeviceStatsSafe();
+    const weights = await getOfflineTotalBreakdown();
+    const totalGb = Number(stats.totalMem || 0) / (1024 * 1024 * 1024);
+    const availMemMb = Math.round(Number(stats.availMem || 0) / (1024 * 1024));
+    const totalMemMb = Math.round(Number(stats.totalMem || 0) / (1024 * 1024));
+    let profile = "Completo";
+    let tip = "Aparelho com folga para base regional, satelite em cache e varios pacotes .azmap.";
+    if (stats.lowMemory || totalGb <= 3.1) {
+      profile = "Leve";
+      tip = "RAM reduzida: mantenha apenas 1 ou 2 pacotes .azmap ativos por vez e evite cache de satelite excessivo.";
+    } else if (totalGb <= 5.5) {
+      profile = "Intermediario";
+      tip = "Perfil equilibrado: base regional .pmtiles + pacotes .azmap ativos sem sobrecarga.";
+    }
+    const avgMs = getAvgRenderMs();
+    const renderTxt = avgMs != null ? (avgMs + " ms (media 5 cargas)") : "Aguardando carga do mapa";
+    const diskTxt = stats.totalBytes > 0
+      ? (fmtBytes(stats.availableBytes) + " livres de " + fmtBytes(stats.totalBytes))
+      : "Estimativa indisponivel";
+
+    box.innerHTML =
+      '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+        '<span class="text-[11px] font-bold text-[#C5A869]">Saude e Desempenho</span>' +
+        '<span class="text-[10px] px-2 py-0.5 rounded border border-[#C5A869]/40 text-[#C5A869]">Perfil ' + profile + '</span>' +
+      '</div>' +
+      '<div class="grid grid-cols-2 gap-1.5 text-[11px] text-gray-300">' +
+        '<div>RAM livre: <strong class="text-white">' + availMemMb + '</strong> / ' + totalMemMb + ' MB</div>' +
+        '<div>Disco livre: <strong class="text-white">' + diskTxt + '</strong></div>' +
+        '<div>Renderizacao: <strong class="text-white">' + renderTxt + '</strong></div>' +
+        '<div>Peso offline: <strong class="text-[#C5A869]">' + fmtBytes(weights.totalBytes) + '</strong></div>' +
+      '</div>' +
+      '<div class="text-[10px] text-gray-400 mt-1">' +
+        'Base .pmtiles: ' + fmtBytes(weights.pmtilesBytes) + ' • Pacotes .azmap: ' + fmtBytes(weights.azmapBytes) + ' • Cache online: ' + fmtBytes(weights.onlineBytes) +
+      '</div>' +
+      '<div class="text-[10px] text-[#C5A869]/90 mt-1">' + tip + '</div>';
+  }
+
+  async function renderSmartCleanup() {
+    const box = document.getElementById("azGuideCleanupBox");
+    if (!box) return;
+    const stats = await readDeviceStatsSafe();
+    const weights = await getOfflineTotalBreakdown();
+    const freePct = stats.totalBytes > 0 ? (stats.availableBytes / stats.totalBytes) : 1;
+    const lowDisk = (stats.totalBytes > 0 && (freePct < 0.15 || stats.availableBytes < 1.5 * 1024 * 1024 * 1024));
+    const heavyOffline = weights.totalBytes > 500 * 1024 * 1024;
+    const stalePacks = (global.AzMapPacks && typeof global.AzMapPacks.getPacksForCleanup === "function")
+      ? global.AzMapPacks.getPacksForCleanup(30) : [];
+
+    if (!lowDisk && !heavyOffline && !stalePacks.length) {
+      box.innerHTML = '<div class="text-[11px] text-gray-400">Armazenamento offline saudavel. Nenhuma limpeza sugerida no momento.</div>';
+      return;
+    }
+
+    const reason = lowDisk
+      ? "Espaco interno baixo (" + fmtBytes(stats.availableBytes) + " livres)."
+      : (heavyOffline ? "Peso offline acima de 500 MB (" + fmtBytes(weights.totalBytes) + ")." : "Pacotes .azmap sem uso ha mais de 30 dias.");
+
+    let listHtml = "";
+    stalePacks.slice(0, 6).forEach(function (p) {
+      listHtml +=
+        '<div class="flex items-center justify-between gap-2 py-1 border-b border-[#262629] text-[11px]">' +
+          '<span class="truncate text-gray-200">' + (p.title || p.id) + ' (' + fmtBytes(p.sizeBytes) + ')</span>' +
+          '<button type="button" data-clean-pack="' + p.id + '" class="px-2 py-0.5 rounded border border-red-500/40 text-red-300 text-[10px]">Remover</button>' +
+        '</div>';
+    });
+
+    box.innerHTML =
+      '<div class="text-[11px] font-bold text-[#C5A869] mb-1">Limpeza sugerida</div>' +
+      '<div class="text-[10px] text-gray-300 mb-1.5">' + reason + '</div>' +
+      (listHtml || '<div class="text-[10px] text-gray-400">Pacotes ativos estao protegidos. Voce pode limpar o cache de tiles online acima se desejar liberar espaco.</div>');
+
+    box.querySelectorAll("button[data-clean-pack]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const pid = btn.getAttribute("data-clean-pack");
+        if (!pid || !global.AzMapPacks) return;
+        if (typeof global.confirm === "function" && !global.confirm("Remover o pacote vetorial antigo?")) return;
+        await global.AzMapPacks.deletePack(pid);
+        renderHealthPanel();
+        renderSmartCleanup();
+      });
+    });
+  }
+
+  async function initTerritorialFocusControls() {
+    const munSel = document.getElementById("azFocusMunicipioSel");
+    const bpmSel = document.getElementById("azFocusBpmSel");
+    const ciaSel = document.getElementById("azFocusCiaSel");
+    const goBtn = document.getElementById("azFocusApplyBtn");
+    if (!munSel || !bpmSel || !ciaSel || !goBtn) return;
+
+    const units = await loadUnitsForCacheLabel();
+    const bairrosIdx = (global.AzTerritoryLookup && global.AzTerritoryLookup.VERIFIED_BAIRROS_INDEX) || {};
+
+    const municipios = Array.from(new Set(units.map(function (u) {
+      return String(u.cidade || "").trim();
+    }).filter(Boolean))).sort();
+
+    munSel.innerHTML = '<option value="">Municipio...</option>' +
+      municipios.map(function (m) { return '<option value="' + m + '">' + m + '</option>'; }).join("");
+
+    function populateBpms() {
+      const mun = munSel.value;
+      const filtered = units.filter(function (u) { return !mun || String(u.cidade || "").trim() === mun; });
+      const bpms = Array.from(new Set(filtered.map(function (u) {
+        return String(u.bpm || u.nome || "").trim();
+      }).filter(Boolean))).sort();
+      bpmSel.innerHTML = '<option value="">BPM / Unidade...</option>' +
+        bpms.map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join("");
+      populateCias();
+    }
+
+    function populateCias() {
+      const mun = munSel.value;
+      const bpm = bpmSel.value;
+      const ciasSet = new Set();
+      units.forEach(function (u) {
+        if (mun && String(u.cidade || "").trim() !== mun) return;
+        if (bpm && String(u.bpm || u.nome || "").trim() !== bpm) return;
+        if (u.cia) ciasSet.add(String(u.cia).trim());
+      });
+      Object.keys(bairrosIdx).forEach(function (bKey) {
+        const entry = bairrosIdx[bKey];
+        if (!entry) return;
+        if (bpm && String(entry.bpm || "").trim() !== bpm) return;
+        if (entry.cia) ciasSet.add(String(entry.cia).trim());
+      });
+      const cias = Array.from(ciasSet).sort();
+      ciaSel.innerHTML = '<option value="">Cia (todas)</option>' +
+        cias.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join("");
+    }
+
+    munSel.addEventListener("change", populateBpms);
+    bpmSel.addEventListener("change", populateCias);
+    populateBpms();
+
+    goBtn.addEventListener("click", function () {
+      const mun = munSel.value;
+      const bpm = bpmSel.value;
+      const cia = ciaSel.value;
+      const pts = [];
+      units.forEach(function (u) {
+        if (mun && String(u.cidade || "").trim() !== mun) return;
+        if (bpm && String(u.bpm || u.nome || "").trim() !== bpm) return;
+        if (cia && u.cia && String(u.cia).trim() !== cia) return;
+        const lat = Number(u.lat), lon = Number(u.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) pts.push([lon, lat]);
+      });
+      if (!pts.length) {
+        showRegionalBboxOnMap();
+        return;
+      }
+      let w = 180, s = 90, e = -180, n = -90;
+      pts.forEach(function (p) {
+        w = Math.min(w, p[0]); e = Math.max(e, p[0]);
+        s = Math.min(s, p[1]); n = Math.max(n, p[1]);
+      });
+      const pad = pts.length === 1 ? 0.025 : 0.015;
+      const label = [mun, bpm, cia].filter(Boolean).join(" • ") || "Area de foco";
+      _currentFocusAreaKey = label;
+      showGeoBoxesOnMap([{ bbox: [w - pad, s - pad, e + pad, n + pad], label: label }]);
+    });
+  }
+
+  const CATALOG_URL_KEY = "az_regional_catalog_url_v1";
+  let _catalogCandidate = null;
+  let _catalogStatusMsg = "";
+
+  function getCatalogUrl() {
+    try { return String(localStorage.getItem(CATALOG_URL_KEY) || "").trim(); } catch (_) { return ""; }
+  }
+
+  function setCatalogUrl(url) {
+    try { localStorage.setItem(CATALOG_URL_KEY, String(url || "").trim()); } catch (_) {}
+  }
+
+  async function checkRegionalCatalogUpdate(manualTrigger) {
+    const url = getCatalogUrl();
+    if (!url) {
+      _catalogCandidate = null;
+      _catalogStatusMsg = manualTrigger ? "Informe a URL do catalog.json para checar atualizacoes." : "";
+      renderCatalogUpdateBox();
+      return null;
+    }
+    const stats = await readDeviceStatsSafe();
+    if (!stats.isWifiConnected && !manualTrigger) {
+      return null;
+    }
+    try {
+      const resp = await fetch(url, { cache: "no-store" });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      const entries = Array.isArray(data && data.packs) ? data.packs : (Array.isArray(data) ? data : [data]);
+      const entry = entries.find(function (e) {
+        return e && e.url && (e.id === "az-bh-rmbh" || e.layerType === "base-vector" || entries.length === 1);
+      });
+      if (!entry) {
+        _catalogCandidate = null;
+        _catalogStatusMsg = "Nenhum pacote regional encontrado no catalogo.";
+        renderCatalogUpdateBox();
+        return null;
+      }
+      const weights = await getOfflineTotalBreakdown();
+      const localPack = (weights.pmtilesFiles || []).find(function (f) {
+        return f.id === entry.id || f.fileName === "bh-rmbh.pmtiles";
+      });
+      const sameVer = localPack && String(localPack.version || "") === String(entry.version || "");
+      const sameSha = localPack && entry.sha256 && String(localPack.sha256 || "").toLowerCase() === String(entry.sha256 || "").toLowerCase();
+      if (localPack && sameVer && (!entry.sha256 || sameSha)) {
+        _catalogCandidate = null;
+        _catalogStatusMsg = "Base regional atualizada (v" + (entry.version || "1.0") + ").";
+      } else {
+        _catalogCandidate = entry;
+        _catalogStatusMsg = "Atualizacao disponivel: v" + (entry.version || "1.0") + " (" + fmtBytes(entry.sizeBytes) + ").";
+      }
+      renderCatalogUpdateBox();
+      return _catalogCandidate;
+    } catch (err) {
+      _catalogCandidate = null;
+      _catalogStatusMsg = "Falha ao consultar catalogo: " + (err && err.message ? err.message : "offline");
+      renderCatalogUpdateBox();
+      return null;
+    }
+  }
+
+  async function downloadRegionalCatalogEntry(entry) {
+    if (!entry || !entry.url) return false;
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (!plug || typeof plug.downloadRegionalPackWifiOnly !== "function") {
+      _catalogStatusMsg = "Download em stream nativo disponivel apenas no app Android.";
+      renderCatalogUpdateBox();
+      return false;
+    }
+    const stats = await readDeviceStatsSafe();
+    let allowMobile = false;
+    if (!stats.isWifiConnected) {
+      const sizeMb = (Number(entry.sizeBytes || 0) / (1024 * 1024)).toFixed(1);
+      if (typeof global.confirm !== "function" ||
+          !global.confirm("Sem Wi-Fi. Baixar pacote regional de " + sizeMb + " MB usando dados moveis?")) {
+        _catalogStatusMsg = "Download adiado ate conectar ao Wi-Fi.";
+        renderCatalogUpdateBox();
+        return false;
+      }
+      allowMobile = true;
+    }
+    _catalogStatusMsg = "Baixando em stream (.part) com validacao SHA-256...";
+    renderCatalogUpdateBox();
+    try {
+      const res = await plug.downloadRegionalPackWifiOnly({
+        url: entry.url,
+        fileName: "bh-rmbh.pmtiles",
+        expectedSha256: entry.sha256 || "",
+        sizeBytes: Number(entry.sizeBytes || 0),
+        version: String(entry.version || "1.0"),
+        packId: String(entry.id || "az-bh-rmbh"),
+        allowMobile: allowMobile
+      });
+      if (res && res.updated) {
+        _catalogCandidate = null;
+        _catalogStatusMsg = "Base regional atualizada para v" + (res.version || entry.version || "1.0") + ".";
+        await syncSettingsUi();
+        await renderHealthPanel();
+        renderCatalogUpdateBox();
+        return true;
+      }
+    } catch (err) {
+      _catalogStatusMsg = "Erro no download: " + (err && err.message ? err.message : "falha");
+      renderCatalogUpdateBox();
+    }
+    return false;
+  }
+
+  function renderCatalogUpdateBox() {
+    const box = document.getElementById("azGuideCatalogUpdateBox");
+    if (!box) return;
+    const savedUrl = getCatalogUrl();
+    const badgeHtml = _catalogCandidate
+      ? '<span class="text-[10px] px-2 py-0.5 rounded bg-[#C5A869] text-[#0D0D0D] font-bold">Atualizacao disponivel</span>'
+      : '<span class="text-[10px] px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-gray-300">Somente Wi-Fi</span>';
+
+    box.innerHTML =
+      '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+        '<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#C5A869]">Atualizacao do Mapa Base</span>' +
+        badgeHtml +
+      '</div>' +
+      '<div class="flex gap-1.5 mb-1.5">' +
+        '<input id="azCatalogUrlInput" type="url" value="' + savedUrl.replace(/"/g, "&quot;") + '" placeholder="URL do catalog.json privado..." class="flex-1 min-w-0 px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[11px] text-white">' +
+        '<button type="button" id="azCatalogCheckBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[11px] font-bold">Checar</button>' +
+      '</div>' +
+      (_catalogStatusMsg ? '<div class="text-[10.5px] text-gray-300 mb-1.5">' + _catalogStatusMsg + '</div>' : '') +
+      (_catalogCandidate ? '<button type="button" id="azCatalogDownloadBtn" class="px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold">Baixar atualizacao (' + fmtBytes(_catalogCandidate.sizeBytes) + ')</button>' : '');
+
+    const checkBtn = document.getElementById("azCatalogCheckBtn");
+    if (checkBtn) {
+      checkBtn.addEventListener("click", function () {
+        const inp = document.getElementById("azCatalogUrlInput");
+        if (inp) setCatalogUrl(inp.value);
+        checkRegionalCatalogUpdate(true);
+      });
+    }
+    const dlBtn = document.getElementById("azCatalogDownloadBtn");
+    if (dlBtn && _catalogCandidate) {
+      dlBtn.addEventListener("click", function () {
+        downloadRegionalCatalogEntry(_catalogCandidate);
+      });
+    }
+  }
+
   global.AzMapOffline = {
     MODE_KEY: MODE_KEY,
     OFFLINE_STYLE_URL: OFFLINE_STYLE_URL,
@@ -702,26 +1101,44 @@
     showCachedAreasOnMap: showCachedAreasOnMap,
     clearOnlineTileCache: clearOnlineTileCache,
     initFuncoesWebAccessBox: initFuncoesWebAccessBox,
-    copyPublicAccessUrl: copyPublicAccessUrl
+    copyPublicAccessUrl: copyPublicAccessUrl,
+    recordIdleLoadMs: recordIdleLoadMs,
+    getAvgRenderMs: getAvgRenderMs,
+    renderHealthPanel: renderHealthPanel,
+    renderSmartCleanup: renderSmartCleanup,
+    initTerritorialFocusControls: initTerritorialFocusControls,
+    checkRegionalCatalogUpdate: checkRegionalCatalogUpdate,
+    downloadRegionalCatalogEntry: downloadRegionalCatalogEntry,
+    renderCatalogUpdateBox: renderCatalogUpdateBox
   };
 
   if (typeof global.setInterval === "function") {
     global.setInterval(function () { refreshNetStatusUi(); }, 8000);
   }
 
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("az:packs_updated", function () {
+      renderHealthPanel();
+      renderSmartCleanup();
+    });
+  }
+
   if (typeof document !== "undefined") {
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", function () {
-        bindOfflineRouteInterception();
-        syncOfflineBadge();
-        syncSettingsUi();
-        refreshOnlineTileCacheAreas();
-      });
-    } else {
+    const bootOfflineUi = function () {
       bindOfflineRouteInterception();
       syncOfflineBadge();
       syncSettingsUi();
       refreshOnlineTileCacheAreas();
+      renderHealthPanel();
+      renderSmartCleanup();
+      initTerritorialFocusControls();
+      renderCatalogUpdateBox();
+      if (getCatalogUrl()) checkRegionalCatalogUpdate(false);
+    };
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootOfflineUi);
+    } else {
+      bootOfflineUi();
     }
   }
 })(window);

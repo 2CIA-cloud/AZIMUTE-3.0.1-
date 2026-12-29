@@ -3480,14 +3480,231 @@ public class AzimuteNativePlugin extends Plugin {
     private final Object pmtilesIoLock = new Object();
 
     @PluginMethod
-    public void getOfflineMapPackStatus(PluginCall call) {
+    public void getDevicePerformanceStats(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            if (am != null) am.getMemoryInfo(mi);
+            android.os.StatFs sf = new android.os.StatFs(ctx.getFilesDir().getAbsolutePath());
+            long availBytes = sf.getAvailableBytes();
+            long totalBytes = sf.getTotalBytes();
+            int cores = Runtime.getRuntime().availableProcessors();
+            boolean isWifi = false;
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    android.net.Network nw = cm.getActiveNetwork();
+                    android.net.NetworkCapabilities caps = nw != null ? cm.getNetworkCapabilities(nw) : null;
+                    isWifi = caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+                }
+            } catch (Throwable ignored) {}
+            JSObject ret = new JSObject();
+            ret.put("totalMem", mi.totalMem);
+            ret.put("availMem", mi.availMem);
+            ret.put("lowMemory", mi.lowMemory);
+            ret.put("availableBytes", availBytes);
+            ret.put("totalBytes", totalBytes);
+            ret.put("cores", cores);
+            ret.put("isWifiConnected", isWifi);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("getDevicePerformanceStats failed: " + err.getMessage());
+        }
+    }
+
+    private JSONArray readManifestArrayLocked(java.io.File mapsDir) {
+        java.io.File mf = new java.io.File(mapsDir, "manifest.json");
+        if (!mf.exists() || !mf.isFile()) return new JSONArray();
+        try (java.io.FileInputStream fis = new java.io.FileInputStream(mf)) {
+            byte[] data = new byte[(int) Math.min(mf.length(), 1024 * 1024)];
+            int off = 0;
+            while (off < data.length) {
+                int r = fis.read(data, off, data.length - off);
+                if (r < 0) break;
+                off += r;
+            }
+            JSONObject obj = new JSONObject(new String(data, 0, off, java.nio.charset.StandardCharsets.UTF_8));
+            JSONArray arr = obj.optJSONArray("packs");
+            return arr != null ? arr : new JSONArray();
+        } catch (Throwable ignored) {
+            return new JSONArray();
+        }
+    }
+
+    private void writeManifestArrayLocked(java.io.File mapsDir, JSONArray packs) {
+        if (!mapsDir.exists()) mapsDir.mkdirs();
+        java.io.File tmp = new java.io.File(mapsDir, "manifest.json.tmp");
+        java.io.File dest = new java.io.File(mapsDir, "manifest.json");
+        try {
+            JSONObject root = new JSONObject();
+            root.put("schema", 1);
+            root.put("updatedAt", System.currentTimeMillis());
+            root.put("packs", packs != null ? packs : new JSONArray());
+            byte[] bytes = root.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp, false)) {
+                fos.write(bytes);
+                fos.flush();
+            }
+            if (dest.exists()) dest.delete();
+            tmp.renameTo(dest);
+        } catch (Throwable ignored) {
+            try { tmp.delete(); } catch (Throwable ignored2) {}
+        }
+    }
+
+    private void upsertManifestPackLocked(java.io.File mapsDir, java.io.File packFile, String id, String version, String sha256) {
+        JSONArray arr = readManifestArrayLocked(mapsDir);
+        JSONArray next = new JSONArray();
+        long now = System.currentTimeMillis();
+        boolean replaced = false;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject it = arr.optJSONObject(i);
+            if (it == null) continue;
+            if (packFile.getName().equals(it.optString("fileName"))) {
+                try {
+                    it.put("id", id);
+                    it.put("version", version != null ? version : "1.0");
+                    it.put("sizeBytes", packFile.length());
+                    if (sha256 != null) it.put("sha256", sha256);
+                    it.put("downloadedAt", it.optLong("downloadedAt", now));
+                    it.put("lastUsedAt", now);
+                    next.put(it);
+                    replaced = true;
+                } catch (Throwable ignored) {}
+            } else {
+                next.put(it);
+            }
+        }
+        if (!replaced) {
+            try {
+                JSONObject item = new JSONObject();
+                item.put("id", id);
+                item.put("fileName", packFile.getName());
+                item.put("version", version != null ? version : "1.0");
+                item.put("sizeBytes", packFile.length());
+                item.put("sha256", sha256 != null ? sha256 : "");
+                item.put("downloadedAt", now);
+                item.put("lastUsedAt", now);
+                next.put(item);
+            } catch (Throwable ignored) {}
+        }
+        writeManifestArrayLocked(mapsDir, next);
+    }
+
+    @PluginMethod
+    public void listOfflineMapPacks(PluginCall call) {
         synchronized (pmtilesIoLock) {
             try {
                 java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
-                java.io.File pack = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+                JSONArray packs = readManifestArrayLocked(mapsDir);
+                java.io.File defPack = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+                if (packs.length() == 0 && defPack.exists() && defPack.isFile()) {
+                    upsertManifestPackLocked(mapsDir, defPack, "az-bh-rmbh", "1.0", "");
+                    packs = readManifestArrayLocked(mapsDir);
+                }
+                JSObject ret = new JSObject();
+                ret.put("packsJson", packs.toString());
+                call.resolve(ret);
+            } catch (Exception err) {
+                call.reject("listOfflineMapPacks failed: " + err.getMessage());
+            }
+        }
+    }
+
+    @PluginMethod
+    public void touchOfflineMapPackUsage(PluginCall call) {
+        String fileName = call.getString("fileName", "bh-rmbh.pmtiles").replaceAll("[^a-zA-Z0-9._-]", "");
+        synchronized (pmtilesIoLock) {
+            try {
+                java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+                JSONArray packs = readManifestArrayLocked(mapsDir);
+                long now = System.currentTimeMillis();
+                for (int i = 0; i < packs.length(); i++) {
+                    JSONObject it = packs.optJSONObject(i);
+                    if (it != null && fileName.equals(it.optString("fileName"))) {
+                        it.put("lastUsedAt", now);
+                    }
+                }
+                writeManifestArrayLocked(mapsDir, packs);
+                call.resolve(new JSObject().put("ok", true));
+            } catch (Exception err) {
+                call.reject("touchOfflineMapPackUsage failed: " + err.getMessage());
+            }
+        }
+    }
+
+    @PluginMethod
+    public void extractKmzDocKml(PluginCall call) {
+        String b64 = call.getString("base64", "");
+        if (b64 == null || b64.isEmpty()) {
+            call.reject("Empty KMZ payload");
+            return;
+        }
+        try {
+            byte[] zipBytes = Base64.decode(b64, Base64.DEFAULT);
+            final int MAX_KML_BYTES = 4 * 1024 * 1024;
+            try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zipBytes))) {
+                java.util.zip.ZipEntry entry;
+                String fallbackKml = null;
+                while ((entry = zis.getNextEntry()) != null) {
+                    String name = entry.getName() != null ? entry.getName() : "";
+                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                        zis.closeEntry();
+                        continue;
+                    }
+                    String lower = name.toLowerCase(Locale.ROOT);
+                    if (!entry.isDirectory() && lower.endsWith(".kml")) {
+                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[16 * 1024];
+                        int total = 0;
+                        int n;
+                        while ((n = zis.read(buf)) >= 0) {
+                            total += n;
+                            if (total > MAX_KML_BYTES) {
+                                call.reject("KMZ doc.kml excede limite de 4 MB");
+                                return;
+                            }
+                            baos.write(buf, 0, n);
+                        }
+                        String xml = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                        if ("doc.kml".equals(lower) || lower.endsWith("/doc.kml")) {
+                            JSObject ret = new JSObject();
+                            ret.put("kml", xml);
+                            ret.put("entryName", name);
+                            call.resolve(ret);
+                            return;
+                        }
+                        if (fallbackKml == null) fallbackKml = xml;
+                    }
+                    zis.closeEntry();
+                }
+                if (fallbackKml != null) {
+                    JSObject ret = new JSObject();
+                    ret.put("kml", fallbackKml);
+                    call.resolve(ret);
+                    return;
+                }
+            }
+            call.reject("Nenhum doc.kml encontrado no KMZ");
+        } catch (Exception err) {
+            call.reject("extractKmzDocKml failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getOfflineMapPackStatus(PluginCall call) {
+        String rawName = call.getString("fileName", "bh-rmbh.pmtiles");
+        String safeName = (rawName != null ? rawName.replaceAll("[^a-zA-Z0-9._-]", "") : "bh-rmbh.pmtiles");
+        if (safeName.isEmpty()) safeName = "bh-rmbh.pmtiles";
+        synchronized (pmtilesIoLock) {
+            try {
+                java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+                java.io.File pack = new java.io.File(mapsDir, safeName);
                 JSObject ret = new JSObject();
                 boolean exists = pack.exists() && pack.isFile();
                 ret.put("exists", exists);
+                ret.put("fileName", safeName);
                 ret.put("sizeBytes", exists ? pack.length() : 0L);
                 ret.put("modifiedAt", exists ? pack.lastModified() : 0L);
                 ret.put("path", pack.getAbsolutePath());
@@ -3550,6 +3767,7 @@ public class AzimuteNativePlugin extends Plugin {
                     call.reject("Falha ao finalizar gravacao de bh-rmbh.pmtiles");
                     return;
                 }
+                upsertManifestPackLocked(mapsDir, destFile, "az-bh-rmbh", "1.0", "");
                 JSObject ret = new JSObject();
                 ret.put("imported", true);
                 ret.put("sizeBytes", destFile.length());
@@ -3562,12 +3780,24 @@ public class AzimuteNativePlugin extends Plugin {
 
     @PluginMethod
     public void deleteOfflineMapPack(PluginCall call) {
+        String rawName = call.getString("fileName", "bh-rmbh.pmtiles");
+        String safeName = (rawName != null ? rawName.replaceAll("[^a-zA-Z0-9._-]", "") : "bh-rmbh.pmtiles");
+        if (safeName.isEmpty()) safeName = "bh-rmbh.pmtiles";
         synchronized (pmtilesIoLock) {
             try {
                 java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
-                java.io.File pack = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+                java.io.File pack = new java.io.File(mapsDir, safeName);
                 boolean existed = pack.exists();
                 boolean deleted = !existed || pack.delete();
+                if (deleted) {
+                    JSONArray arr = readManifestArrayLocked(mapsDir);
+                    JSONArray next = new JSONArray();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject it = arr.optJSONObject(i);
+                        if (it != null && !safeName.equals(it.optString("fileName"))) next.put(it);
+                    }
+                    writeManifestArrayLocked(mapsDir, next);
+                }
                 JSObject ret = new JSObject();
                 ret.put("deleted", deleted);
                 ret.put("existed", existed);
@@ -3624,6 +3854,286 @@ public class AzimuteNativePlugin extends Plugin {
                 call.reject("readPmtilesRange failed: " + err.getMessage());
             }
         }
+    }
+
+    @PluginMethod
+    public void shareAzmapPack(PluginCall call) {
+        String rawName = call.getString("fileName", "pacote.azmap.json");
+        String jsonContent = call.getString("jsonContent", "");
+        String summaryText = call.getString("summaryText", "");
+        if (jsonContent == null || jsonContent.isEmpty()) {
+            call.reject("jsonContent vazio");
+            return;
+        }
+        String safeName = (rawName != null ? rawName.replaceAll("[^a-zA-Z0-9._-]", "_") : "pacote.azmap.json");
+        if (safeName.isEmpty()) safeName = "pacote.azmap.json";
+        try {
+            java.io.File shareDir = new java.io.File(getContext().getCacheDir(), "shared_packs");
+            if (!shareDir.exists()) shareDir.mkdirs();
+            java.io.File outFile = new java.io.File(shareDir, safeName);
+            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile, false)) {
+                fos.write(jsonContent.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                fos.flush();
+            }
+            Uri contentUri = androidx.core.content.FileProvider.getUriForFile(
+                getContext(),
+                getContext().getPackageName() + ".fileprovider",
+                outFile
+            );
+            Intent sendIntent = new Intent(Intent.ACTION_SEND);
+            sendIntent.setType("application/json");
+            sendIntent.putExtra(Intent.EXTRA_STREAM, contentUri);
+            if (summaryText != null && !summaryText.isEmpty()) {
+                sendIntent.putExtra(Intent.EXTRA_TEXT, summaryText);
+            }
+            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(sendIntent, "Compartilhar pacote .azmap");
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(chooser);
+            JSObject ret = new JSObject();
+            ret.put("shared", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("shareAzmapPack failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void consumePendingIncomingPackUri(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("uri", MainActivity.consumePendingIncomingPackUri());
+        call.resolve(ret);
+    }
+
+    private String resolveDisplayName(Uri uri) {
+        String fallback = "anexo.azmap.json";
+        if (uri == null) return fallback;
+        try (android.database.Cursor c = getContext().getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = c.getString(idx);
+                    if (name != null && !name.trim().isEmpty()) return name.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        String seg = uri.getLastPathSegment();
+        return (seg != null && !seg.trim().isEmpty()) ? seg.trim() : fallback;
+    }
+
+    @PluginMethod
+    public void readIncomingPackUri(PluginCall call) {
+        final String uriStr = call.getString("uri", "");
+        if (uriStr == null || uriStr.trim().isEmpty()) {
+            call.reject("URI vazio");
+            return;
+        }
+        mlOcrExec.execute(() -> {
+            final long MAX_BYTES = 16L * 1024L * 1024L;
+            try {
+                Uri uri = Uri.parse(uriStr);
+                String fileName = resolveDisplayName(uri);
+                try (java.io.InputStream rawIn = getContext().getContentResolver().openInputStream(uri)) {
+                    if (rawIn == null) {
+                        call.reject("Nao foi possivel abrir o anexo");
+                        return;
+                    }
+                    java.io.BufferedInputStream bis = new java.io.BufferedInputStream(rawIn);
+                    bis.mark(8);
+                    byte[] hdr = new byte[4];
+                    int hdrRead = bis.read(hdr);
+                    bis.reset();
+                    boolean isZip = (hdrRead >= 4 && hdr[0] == 0x50 && hdr[1] == 0x4B && hdr[2] == 0x03 && hdr[3] == 0x04)
+                        || fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".kmz");
+
+                    if (isZip) {
+                        String firstKml = null;
+                        String docKml = null;
+                        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(bis)) {
+                            java.util.zip.ZipEntry entry;
+                            byte[] buf = new byte[16 * 1024];
+                            while ((entry = zis.getNextEntry()) != null) {
+                                String eName = entry.getName();
+                                if (entry.isDirectory() || eName == null || eName.contains("..")) continue;
+                                if (!eName.toLowerCase(java.util.Locale.ROOT).endsWith(".kml")) continue;
+                                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                                long total = 0;
+                                int r;
+                                while ((r = zis.read(buf)) >= 0) {
+                                    total += r;
+                                    if (total > 4L * 1024L * 1024L) {
+                                        call.reject("KML dentro do KMZ excede limite de 4 MB");
+                                        return;
+                                    }
+                                    baos.write(buf, 0, r);
+                                }
+                                String kmlText = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                                if ("doc.kml".equalsIgnoreCase(eName) || eName.toLowerCase(java.util.Locale.ROOT).endsWith("/doc.kml")) {
+                                    docKml = kmlText;
+                                    break;
+                                }
+                                if (firstKml == null) firstKml = kmlText;
+                            }
+                        }
+                        String chosen = docKml != null ? docKml : firstKml;
+                        if (chosen == null) {
+                            call.reject("KMZ sem arquivo .kml valido");
+                            return;
+                        }
+                        JSObject ret = new JSObject();
+                        ret.put("kind", "kml");
+                        ret.put("fileName", fileName);
+                        ret.put("text", chosen);
+                        call.resolve(ret);
+                        return;
+                    }
+
+                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[32 * 1024];
+                    long total = 0;
+                    int r;
+                    while ((r = bis.read(buf)) >= 0) {
+                        total += r;
+                        if (total > MAX_BYTES) {
+                            call.reject("Arquivo excede limite defensivo de 16 MB");
+                            return;
+                        }
+                        if (r > 0) baos.write(buf, 0, r);
+                    }
+                    String text = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                    String kind = fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".kml") ? "kml" : "azmap";
+                    JSObject ret = new JSObject();
+                    ret.put("kind", kind);
+                    ret.put("fileName", fileName);
+                    ret.put("text", text);
+                    call.resolve(ret);
+                }
+            } catch (Exception err) {
+                call.reject("readIncomingPackUri failed: " + err.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void downloadRegionalPackWifiOnly(PluginCall call) {
+        final String urlStr = call.getString("url", "");
+        final String rawName = call.getString("fileName", "bh-rmbh.pmtiles");
+        final String expectedSha = call.getString("expectedSha256", "");
+        final long expectedSize = call.getLong("sizeBytes", 0L);
+        final String version = call.getString("version", "1.0");
+        final String packId = call.getString("packId", "az-bh-rmbh");
+        final boolean allowMobile = Boolean.TRUE.equals(call.getBoolean("allowMobile", false));
+
+        if (urlStr == null || (!urlStr.startsWith("https://") && !urlStr.startsWith("http://"))) {
+            call.reject("URL de catalogo invalida");
+            return;
+        }
+        String cleanName = (rawName != null ? rawName.replaceAll("[^a-zA-Z0-9._-]", "") : "bh-rmbh.pmtiles");
+        if (cleanName.isEmpty()) cleanName = "bh-rmbh.pmtiles";
+        final String safeName = cleanName;
+
+        boolean wifiNow = false;
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                android.net.Network active = cm.getActiveNetwork();
+                android.net.NetworkCapabilities nc = active != null ? cm.getNetworkCapabilities(active) : null;
+                wifiNow = nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
+            }
+        } catch (Exception ignored) {}
+        if (!wifiNow && !allowMobile) {
+            call.reject("NO_WIFI");
+            return;
+        }
+
+        mlOcrExec.execute(() -> {
+            java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+            if (!mapsDir.exists()) mapsDir.mkdirs();
+            if (expectedSize > 0L) {
+                try {
+                    android.os.StatFs stat = new android.os.StatFs(mapsDir.getAbsolutePath());
+                    long freeBytes = stat.getAvailableBytes();
+                    if (freeBytes < (long) (expectedSize * 1.5d)) {
+                        call.reject("Espaco interno insuficiente (necessario 1.5x o tamanho do pacote)");
+                        return;
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            java.io.File partFile = new java.io.File(mapsDir, safeName + ".part");
+            java.io.File destFile = new java.io.File(mapsDir, safeName);
+            long existingLen = (partFile.exists() && partFile.isFile()) ? partFile.length() : 0L;
+
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.net.URL u = new java.net.URL(urlStr);
+                conn = (java.net.HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(25000);
+                conn.setInstanceFollowRedirects(true);
+                if (existingLen > 0L) {
+                    conn.setRequestProperty("Range", "bytes=" + existingLen + "-");
+                }
+                int code = conn.getResponseCode();
+                boolean append = (code == 206 && existingLen > 0L);
+                if (code != 200 && code != 206) {
+                    call.reject("HTTP " + code + " ao baixar pacote regional");
+                    return;
+                }
+                try (java.io.InputStream in = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(partFile, append)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = in.read(buf)) >= 0) {
+                        if (r > 0) fos.write(buf, 0, r);
+                    }
+                    fos.flush();
+                }
+
+                String computedSha = "";
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(partFile)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = fis.read(buf)) >= 0) {
+                        if (r > 0) md.update(buf, 0, r);
+                    }
+                }
+                byte[] digest = md.digest();
+                StringBuilder hex = new StringBuilder(digest.length * 2);
+                for (byte b : digest) {
+                    hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+                }
+                computedSha = hex.toString();
+
+                if (expectedSha != null && !expectedSha.trim().isEmpty()
+                    && !computedSha.equalsIgnoreCase(expectedSha.trim())) {
+                    try { partFile.delete(); } catch (Exception ignored) {}
+                    call.reject("SHA-256 divergente (arquivo corrompido)");
+                    return;
+                }
+
+                synchronized (pmtilesIoLock) {
+                    if (destFile.exists()) destFile.delete();
+                    if (!partFile.renameTo(destFile)) {
+                        call.reject("Falha ao concluir renameTo de " + safeName);
+                        return;
+                    }
+                    upsertManifestPackLocked(mapsDir, destFile, packId, version, computedSha);
+                    JSObject ret = new JSObject();
+                    ret.put("updated", true);
+                    ret.put("fileName", safeName);
+                    ret.put("version", version);
+                    ret.put("sha256", computedSha);
+                    ret.put("sizeBytes", destFile.length());
+                    call.resolve(ret);
+                }
+            } catch (Exception err) {
+                call.reject("downloadRegionalPackWifiOnly failed: " + err.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        });
     }
 
     private void dispatchService(PluginCall call, String action) {
