@@ -2191,15 +2191,9 @@
   }
 
   function renderInfoSubView(inpCss, btnCss) {
-    const curTab = ui.infoTab === "mural" ? "mural" : "informes";
-    const switcherHtml =
-      '<div style="flex-shrink:0;display:flex;gap:8px;padding:10px 14px;background:#0D0D0D;border-bottom:1px solid #1E1E22;">' +
-        '<button type="button" data-rm-infotab="informes" class="' + (curTab === "informes" ? 'az-btn-primary' : 'az-btn-secondary') + '" style="flex:1;padding:8px 10px;font-size:12.5px;">Informes</button>' +
-        '<button type="button" data-rm-infotab="mural" class="' + (curTab === "mural" ? 'az-btn-primary' : 'az-btn-secondary') + '" style="flex:1;padding:8px 10px;font-size:12.5px;">Mural</button>' +
-      '</div>';
+    const curTab = "informes";
     return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;">' +
-      switcherHtml +
-      (curTab === "mural" ? renderMuralSubView(inpCss, btnCss) : renderInformesSubView(inpCss, btnCss)) +
+      renderInformesSubView(inpCss, btnCss) +
     '</div>';
   }
 
@@ -2561,10 +2555,11 @@
     };
     const subTabsBarHtml =
       '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid #1E1E22;padding:0 4px;">' +
+        subTabBtn("feed", "Feed", '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/>') +
         subTabBtn("grupo", "Mensagens", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
         subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
         subTabBtn("add", "Contatos", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>') +
-        subTabBtn("ajustes", "Ajustes", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
+        subTabBtn("ajustes", "Opções", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
       '</nav>';
 
     const fltChip = function (id, lbl) {
@@ -2580,6 +2575,7 @@
         else if (ui.subView === "informes" || ui.subView === "pacotes") ui.infoTab = "informes";
         bodyHtml = renderInfoSubView(inpCss, btnCss);
       }
+      else if (ui.subView === "feed") bodyHtml = '<div id="azRedeFeedHost" style="flex:1;min-height:0;overflow-y:auto;background:#0D0D0D;"></div>';
       else if (ui.subView === "add") bodyHtml = renderAddSubView(inpCss, btnCss);
       else if (ui.subView === "ptt") bodyHtml = renderPttSubView(inpCss, btnCss);
       else if (ui.subView === "ajustes") bodyHtml = renderAjustesSubView(inpCss, btnCss);
@@ -2800,6 +2796,9 @@
       '</div>';
 
     bindRedeDomEvents(host);
+    if (ui.subView === "feed" && global.AzMapMural && typeof global.AzMapMural.renderInto === "function") {
+      global.AzMapMural.renderInto(document.getElementById("azRedeFeedHost"));
+    }
   }
 
   function bindRedeDomEvents(host) {

@@ -1,6 +1,7 @@
 /**
- * AZIMUTE - Mural Colaborativo Offline-First (.azpost.json / .azmap.json)
- * Feed estilo forum com miniatura SVG local, revisoes versionadas e adapter privado.
+ * AZIMUTE - Mural Colaborativo Offline-First (Feed da aba Rede)
+ * Feed estilo publicacao de grupo com miniatura SVG local, anexos .azmap/KML/KMZ,
+ * comentarios persistidos no AzIdb e fonte privada recolhida.
  */
 (function (global) {
   'use strict';
@@ -8,19 +9,22 @@
   var IDB_STORE_STATE = 'app_state';
   var FEED_KEY = 'az_mural_feed_v1';
   var CFG_KEY = 'az_mural_cfg_v1';
-  var CATEGORIES = ['Acesso/Cerco', 'Pontos de Apoio', 'Area de Atencao', 'Evento', 'My Maps'];
 
   var _posts = [];
   var _sigCache = {};
   var _expandedThreads = {};
+  var _pendingAttachment = null; // { kind: 'pack'|'point', pack?, lat?, lng?, label? }
+  var _sourceDrawerOpen = false;
+  var _searchOpen = false;
+  var _hostEl = null;
+
   var _cfg = {
     endpointUrl: '',
     authHeaderName: 'Authorization',
     authToken: ''
   };
   var _filters = {
-    scope: 'all', // 'bpm' | 'cia' | 'all'
-    sort: 'recent', // 'recent' | 'downloads'
+    scope: 'all', // 'all' | 'bpm' | 'cia'
     category: '',
     query: ''
   };
@@ -59,12 +63,6 @@
     return String(isoStr).slice(0, 10);
   }
 
-  function formatKb(bytes) {
-    var n = Number(bytes || 0);
-    if (n < 1024) return n + ' B';
-    return (n / 1024).toFixed(1) + ' KB';
-  }
-
   function getLocalUnitCtx() {
     var txt = '';
     try {
@@ -91,12 +89,10 @@
   }
 
   function generatePreviewSvg(pack) {
-    var w = 160, h = 74, pad = 8;
+    var w = 132, h = 62, pad = 6;
     var fc = pack && pack.features && Array.isArray(pack.features.features) ? pack.features.features : [];
     var bbox = Array.isArray(pack && pack.bbox) && pack.bbox.length === 4 ? pack.bbox : null;
-    if (!bbox) {
-      return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="background:#0D0D0D;border-radius:6px;border:1px solid #262629;"><text x="80" y="40" text-anchor="middle" fill="#6B7280" font-size="9">Sem geometria</text></svg>';
-    }
+    if (!bbox || !fc.length) return '';
     var minLng = Number(bbox[0]), minLat = Number(bbox[1]), maxLng = Number(bbox[2]), maxLat = Number(bbox[3]);
     var spanX = Math.max(0.0005, maxLng - minLng);
     var spanY = Math.max(0.0005, maxLat - minLat);
@@ -107,16 +103,16 @@
     }
 
     var shapes = [];
-    fc.slice(0, 120).forEach(function (f) {
+    fc.slice(0, 100).forEach(function (f) {
       var g = f && f.geometry;
       if (!g || !g.coordinates) return;
       var color = (f.properties && f.properties.color) || '#C5A869';
       if (g.type === 'Point') {
         var pt = proj(g.coordinates);
-        shapes.push('<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="2.6" fill="' + escapeHtml(color) + '" stroke="#0D0D0D" stroke-width="0.8"/>');
+        shapes.push('<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="2.5" fill="' + escapeHtml(color) + '" stroke="#0D0D0D" stroke-width="0.8"/>');
       } else if (g.type === 'LineString') {
         var pts = g.coordinates.map(function (c) { return proj(c).join(','); }).join(' ');
-        shapes.push('<polyline points="' + pts + '" fill="none" stroke="' + escapeHtml(color) + '" stroke-width="1.6" stroke-linecap="round"/>');
+        shapes.push('<polyline points="' + pts + '" fill="none" stroke="' + escapeHtml(color) + '" stroke-width="1.5" stroke-linecap="round"/>');
       } else if (g.type === 'Polygon' && Array.isArray(g.coordinates[0])) {
         var ring = g.coordinates[0].map(function (c) { return proj(c).join(','); }).join(' ');
         shapes.push('<polygon points="' + ring + '" fill="' + escapeHtml(color) + '" fill-opacity="0.22" stroke="' + escapeHtml(color) + '" stroke-width="1.2"/>');
@@ -166,32 +162,33 @@
   }
 
   function normalizePost(raw) {
-    if (!raw || !raw.pack || !raw.pack.features) return null;
-    var p = raw.pack;
+    if (!raw) return null;
+    var p = raw.pack && raw.pack.features ? raw.pack : null;
     var nowIso = new Date().toISOString();
-    var sizeBytes = p.sizeBytes || new TextEncoder().encode(JSON.stringify(p)).length;
-    var cat = CATEGORIES.indexOf(raw.category) >= 0 ? raw.category : (p.source === 'mymaps' ? 'My Maps' : 'Area de Atencao');
+    var hasCoords = Number.isFinite(Number(raw.lat)) && Number.isFinite(Number(raw.lng));
+    if (!p && !sanitizeText(raw.note || raw.title || '', 10) && !hasCoords) return null;
+    var sizeBytes = p ? (p.sizeBytes || new TextEncoder().encode(JSON.stringify(p)).length) : 0;
     return {
-      postId: sanitizeText(raw.postId || ('post-' + (p.id || Date.now())), 64),
-      title: sanitizeText(raw.title || p.title || 'Publicacao de Campo', 64),
-      author: sanitizeText(raw.author || p.author || 'AZIMUTE', 48),
-      unit: sanitizeText(raw.unit || p.unit || '', 40),
-      category: cat,
-      note: sanitizeText(raw.note || p.note || '', 240),
-      version: sanitizeText(raw.version || p.version || '1.0', 16),
-      updatedAt: raw.updatedAt || p.updatedAt || nowIso,
-      downloads: Number(raw.downloads || 0),
+      postId: sanitizeText(raw.postId || ('post-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)), 64),
+      title: sanitizeText(raw.title || (p && p.title) || '', 64),
+      author: sanitizeText(raw.author || (p && p.author) || 'AZIMUTE', 48),
+      unit: sanitizeText(raw.unit || (p && p.unit) || '', 40),
+      category: sanitizeText(raw.category || (p ? 'Mapa' : 'Aviso'), 28),
+      note: sanitizeText(raw.note || (p && p.note) || '', 300),
+      version: sanitizeText(raw.version || (p && p.version) || '1.0', 16),
+      updatedAt: raw.updatedAt || (p && p.updatedAt) || nowIso,
+      syncState: raw.syncState === 'synced' ? 'synced' : 'local',
+      lat: hasCoords ? Number(raw.lat) : null,
+      lng: hasCoords ? Number(raw.lng) : null,
       comments: Array.isArray(raw.comments) ? raw.comments.map(function (c) {
         return {
           id: sanitizeText(c.id || ('c-' + Date.now()), 32),
           author: sanitizeText(c.author || 'AZIMUTE', 48),
           text: sanitizeText(c.text || '', 220),
-          confirmedDate: sanitizeText(c.confirmedDate || '', 20),
-          revisionVersion: sanitizeText(c.revisionVersion || '', 16),
           createdAt: c.createdAt || nowIso
         };
       }) : [],
-      pack: Object.assign({}, p, { sizeBytes: sizeBytes })
+      pack: p ? Object.assign({}, p, { sizeBytes: sizeBytes }) : null
     };
   }
 
@@ -209,14 +206,17 @@
     }
   }
 
-  /*
-   * Contrato mural-adapter (fonte privada autenticada):
-   *   GET <endpointUrl> com header configuravel (ex.: Authorization: Bearer <token>)
-   *   Retorno esperado: { schema: "azmural-feed-v1", posts: [ { postId, title, author, unit, category, note, version, updatedAt, downloads, comments, pack } ] }
-   */
+  function upsertPostInMemory(post) {
+    var idx = _posts.findIndex(function (p) {
+      return p.postId === post.postId || (p.pack && post.pack && p.pack.id === post.pack.id);
+    });
+    if (idx >= 0) _posts[idx] = post;
+    else _posts.unshift(post);
+  }
+
   async function syncFromPrivateAdapter() {
     if (!_cfg.endpointUrl) {
-      setMuralStatus('Configure uma URL privada autenticada para sincronizar.', true);
+      setMuralStatus('Configure a URL privada na opção Fonte do Feed.', true);
       return false;
     }
     try {
@@ -228,25 +228,31 @@
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       var data = await resp.json();
       var list = Array.isArray(data && data.posts) ? data.posts : (Array.isArray(data) ? data : []);
-      var normalized = list.map(normalizePost).filter(Boolean);
+      var normalized = list.map(function (item) {
+        var p = normalizePost(item);
+        if (p) p.syncState = 'synced';
+        return p;
+      }).filter(Boolean);
       if (normalized.length) {
         normalized.forEach(upsertPostInMemory);
         await saveFeed();
         await refreshSignatures();
         renderMural();
-        setMuralStatus('Feed sincronizado (' + normalized.length + ' publicacoes).', false);
       }
+      setMuralStatus('Feed sincronizado (' + normalized.length + ').', false);
       return true;
     } catch (err) {
-      setMuralStatus('Falha ao sincronizar: ' + (err && err.message ? err.message : 'offline'), true);
+      setMuralStatus('Offline ou erro ao sincronizar: ' + (err && err.message ? err.message : 'sem rede'), true);
       return false;
     }
   }
 
-  function upsertPostInMemory(post) {
-    var idx = _posts.findIndex(function (p) { return p.postId === post.postId || (p.pack && post.pack && p.pack.id === post.pack.id); });
-    if (idx >= 0) _posts[idx] = post;
-    else _posts.unshift(post);
+  function getDynamicCategories() {
+    var set = new Set();
+    _posts.forEach(function (p) {
+      if (p && p.category) set.add(p.category);
+    });
+    return Array.from(set);
   }
 
   function getFilteredPosts() {
@@ -266,17 +272,15 @@
       }
       return true;
     });
-
     list.sort(function (a, b) {
-      if (_filters.sort === 'downloads') return Number(b.downloads || 0) - Number(a.downloads || 0);
       return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
     });
     return list;
   }
 
   function getColchaStatusForPost(post) {
-    if (!global.AzMapPacks || typeof global.AzMapPacks.listPacks !== 'function') {
-      return { state: 'new' };
+    if (!post.pack || !global.AzMapPacks || typeof global.AzMapPacks.listPacks !== 'function') {
+      return { state: 'none' };
     }
     var packs = global.AzMapPacks.listPacks();
     var found = packs.find(function (p) { return p.id === post.pack.id; });
@@ -294,53 +298,92 @@
     el.style.color = isErr ? '#e06c65' : '#C5A869';
   }
 
-  async function publishDraftFromPack(packId, category, note) {
-    if (!global.AzMapPacks) return;
-    var packs = global.AzMapPacks.listPacks();
-    var target = packs.find(function (p) { return p.id === packId; }) || packs[0];
-    if (!target) {
-      setMuralStatus('Crie ou importe um pacote .azmap antes de publicar rascunho.', true);
-      return;
+  async function publishQuickPost(noteText, titleText, category) {
+    var note = sanitizeText(noteText, 300);
+    var title = sanitizeText(titleText, 64);
+    var att = _pendingAttachment;
+    if (!note && !title && !att) {
+      setMuralStatus('Escreva uma nota ou anexe um ponto/pacote.', true);
+      return null;
     }
-    var clone = Object.assign({}, target);
-    if (typeof global.AzMapPacks.signPackIfPossible === 'function') {
-      await global.AzMapPacks.signPackIfPossible(clone);
+
+    var pack = (att && att.kind === 'pack' && att.pack) ? Object.assign({}, att.pack) : null;
+    if (pack && global.AzMapPacks && typeof global.AzMapPacks.signPackIfPossible === 'function') {
+      await global.AzMapPacks.signPackIfPossible(pack);
     }
+    var lat = (att && Number.isFinite(Number(att.lat))) ? Number(att.lat) : null;
+    var lng = (att && Number.isFinite(Number(att.lng))) ? Number(att.lng) : null;
+
+    var cat = category || (pack ? 'Mapa' : (lat != null ? 'Acesso/Cerca' : 'Aviso'));
     var post = normalizePost({
-      postId: 'post-' + clone.id,
-      title: clone.title,
+      postId: 'post-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+      title: title || (pack ? pack.title : (att && att.label) || ''),
       author: getLocalAuthor(),
-      unit: clone.unit || getLocalUnitCtx().raw,
-      category: category || 'Area de Atencao',
-      note: note || clone.note || '',
-      version: clone.version || '1.0',
+      unit: getLocalUnitCtx().raw,
+      category: cat,
+      note: note,
+      version: (pack && pack.version) || '1.0',
       updatedAt: new Date().toISOString(),
-      downloads: 0,
+      syncState: 'local',
+      lat: lat,
+      lng: lng,
       comments: [],
-      pack: clone
+      pack: pack
     });
+    if (!post) return null;
     upsertPostInMemory(post);
+    _pendingAttachment = null;
     await saveFeed();
     await refreshSignatures();
     renderMural();
-    setMuralStatus('Rascunho publicado no Mural local.', false);
+    return post;
   }
 
-  function exportPostJson(postId) {
-    var post = _posts.find(function (p) { return p.postId === postId; });
+  function focusPostOnMap(post) {
     if (!post) return;
-    var payload = Object.assign({ schema: 'azpost-v1' }, post);
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = (post.postId || 'post') + '.azpost.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () {
-      URL.revokeObjectURL(url);
-      if (a.parentNode) a.parentNode.removeChild(a);
-    }, 600);
+    if (post.pack && global.AzMapPacks && typeof global.AzMapPacks.previewPackSession === 'function') {
+      global.AzMapPacks.previewPackSession(post.pack);
+      return;
+    }
+    if (Number.isFinite(Number(post.lat)) && Number.isFinite(Number(post.lng))) {
+      if (typeof global.showView === 'function') {
+        try { global.showView('gps'); } catch (_) {}
+      }
+      var m = global.azGeoMap || global.AzGeoMap;
+      if (m && typeof m.flyTo === 'function') {
+        try {
+          m.resize();
+          m.flyTo({ center: [Number(post.lng), Number(post.lat)], zoom: 16, duration: 700 });
+        } catch (_) {}
+      }
+    }
+  }
+
+  function sharePostToChat(post) {
+    if (!post) return;
+    var parts = [];
+    if (post.title) parts.push(post.title);
+    if (post.note) parts.push(post.note);
+    if (Number.isFinite(Number(post.lat)) && Number.isFinite(Number(post.lng))) {
+      parts.push('Coord: ' + Number(post.lat).toFixed(5) + ', ' + Number(post.lng).toFixed(5));
+    } else if (post.pack && Array.isArray(post.pack.bbox) && post.pack.bbox.length === 4) {
+      var cLat = ((Number(post.pack.bbox[1]) + Number(post.pack.bbox[3])) / 2).toFixed(5);
+      var cLng = ((Number(post.pack.bbox[0]) + Number(post.pack.bbox[2])) / 2).toFixed(5);
+      parts.push('Área: ' + cLat + ', ' + cLng);
+    }
+    var summary = '[Feed] ' + parts.join(' — ');
+    if (global.AzRedeMensagens) {
+      if (typeof global.AzRedeMensagens.open === 'function') {
+        global.AzRedeMensagens.open('grupo');
+      }
+      setTimeout(function () {
+        var inp = document.getElementById('azRedeMsgInput');
+        if (inp) {
+          inp.value = summary;
+          inp.focus();
+        }
+      }, 90);
+    }
   }
 
   async function importLocalFeedFile(file) {
@@ -359,121 +402,104 @@
       upsertPostInMemory(post);
       added++;
     });
-    if (!added) throw new Error('Nenhuma publicacao valida encontrada.');
+    if (!added) throw new Error('Nenhuma publicação válida encontrada.');
     await saveFeed();
     await refreshSignatures();
     renderMural();
-    setMuralStatus(added + ' publicacao(oes) importada(s) para o Mural.', false);
+    setMuralStatus(added + ' publicação(ões) importada(s).', false);
   }
 
-  async function addCommentToPost(postId, text, confirmNow, revisionPack) {
+  async function addCommentToPost(postId, text) {
     var post = _posts.find(function (p) { return p.postId === postId; });
     if (!post) return;
     var cleanText = sanitizeText(text, 220);
-    var dateStr = confirmNow ? new Date().toLocaleDateString('pt-BR') : '';
-    var revVer = '';
-    if (revisionPack && revisionPack.features) {
-      var parts = String(post.version || '1.0').split('.');
-      var minor = (parseInt(parts[1] || '0', 10) || 0) + 1;
-      revVer = (parts[0] || '1') + '.' + minor;
-      post.version = revVer;
-      post.updatedAt = new Date().toISOString();
-      post.pack = Object.assign({}, revisionPack, {
-        id: post.pack.id,
-        version: revVer,
-        updatedAt: post.updatedAt
-      });
-      if (global.AzMapPacks && typeof global.AzMapPacks.signPackIfPossible === 'function') {
-        await global.AzMapPacks.signPackIfPossible(post.pack);
-      }
-      if (!cleanText) cleanText = 'Revisao de campo anexada.';
-    }
-    if (!cleanText && !dateStr) return;
+    if (!cleanText) return;
     post.comments.push({
       id: 'c-' + Date.now(),
       author: getLocalAuthor(),
-      text: cleanText || 'Confirmado em campo.',
-      confirmedDate: dateStr,
-      revisionVersion: revVer,
+      text: cleanText,
       createdAt: new Date().toISOString()
     });
     await saveFeed();
-    await refreshSignatures();
+    renderMural();
+  }
+
+  function renderInto(targetEl) {
+    if (targetEl) _hostEl = targetEl;
     renderMural();
   }
 
   function renderMural() {
-    var root = document.getElementById('azMuralPanel');
+    var root = _hostEl || document.getElementById('azRedeFeedHost');
     if (!root) return;
-    var posts = getFilteredPosts();
-    var packs = (global.AzMapPacks && typeof global.AzMapPacks.listPacks === 'function')
-      ? global.AzMapPacks.listPacks() : [];
 
-    var packOptions = packs.map(function (p) {
-      return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.title) + '</option>';
-    }).join('');
+    var posts = getFilteredPosts();
+    var cats = getDynamicCategories();
+    if (_filters.category && cats.indexOf(_filters.category) < 0) _filters.category = '';
+
+    var attBadge = '';
+    if (_pendingAttachment) {
+      var attLabel = _pendingAttachment.kind === 'pack'
+        ? ('Pacote: ' + _pendingAttachment.pack.title)
+        : ('Ponto: ' + Number(_pendingAttachment.lat).toFixed(4) + ', ' + Number(_pendingAttachment.lng).toFixed(4));
+      attBadge =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:6px;background:#141416;border:1px solid rgba(197,168,105,0.45);font-size:10.5px;color:#C5A869;">' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(attLabel) + '</span>' +
+          '<button type="button" id="azMuralClearAttBtn" style="background:transparent;border:0;color:#9CA3AF;font-weight:800;cursor:pointer;">X</button>' +
+        '</div>';
+    }
 
     var cardsHtml = '';
     if (!posts.length) {
-      cardsHtml = '<div class="text-[11px] text-gray-400 p-3 rounded-lg border border-[#262629] bg-[#0D0D0D]">Nenhuma publicacao no Mural ainda. Publique um rascunho local ou importe um catalogo/post (.azpost.json).</div>';
+      cardsHtml = '<div style="padding:14px 4px;text-align:center;font-size:12px;color:#8E8E93;">Nenhuma publicação ainda.</div>';
     } else {
       cardsHtml = posts.map(function (post) {
-        var isVerified = Boolean(_sigCache[post.postId]);
-        var trustBadge = isVerified
-          ? '<span class="text-[9px] px-1.5 py-0.5 rounded border border-emerald-500/50 text-emerald-300">Assinado / Verificado</span>'
-          : '<span class="text-[9px] px-1.5 py-0.5 rounded border border-[#C5A869]/40 text-[#C5A869]">Origem externa / My Maps</span>';
         var colcha = getColchaStatusForPost(post);
-        var mainActionLabel = 'Baixar e Incorporar';
-        if (colcha.state === 'update') mainActionLabel = 'Atualizar (v' + escapeHtml(post.version) + ')';
-        else if (colcha.state === 'installed') mainActionLabel = 'Já na colcha';
+        var packActionHtml = '';
+        if (colcha.state === 'new') {
+          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Importar pacote</button>';
+        } else if (colcha.state === 'update') {
+          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Atualizar (v' + escapeHtml(post.version) + ')</button>';
+        } else if (colcha.state === 'installed') {
+          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(197,168,105,0.5);background:#141416;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Abrir pacote</button>';
+        }
 
-        var featCount = post.pack && post.pack.features && Array.isArray(post.pack.features.features)
-          ? post.pack.features.features.length : 0;
+        var hasGeo = Boolean(post.pack || (Number.isFinite(Number(post.lat)) && Number.isFinite(Number(post.lng))));
+        var svgHtml = post.pack ? generatePreviewSvg(post.pack) : '';
+        var statusTxt = post.syncState === 'synced' ? 'Sincronizado' : 'Local';
         var threadOpen = Boolean(_expandedThreads[post.postId]);
         var commentsHtml = post.comments.map(function (c) {
-          return '<div class="p-1.5 rounded bg-[#141416] border border-[#262629] text-[10.5px]">' +
-            '<div class="flex items-center justify-between text-[#C5A869]"><strong>' + escapeHtml(c.author) + '</strong><span>' + escapeHtml(formatRelativeTime(c.createdAt)) + '</span></div>' +
-            '<div class="text-gray-200">' + escapeHtml(c.text) + '</div>' +
-            (c.confirmedDate ? '<div class="text-[9.5px] text-emerald-400">Confirmado em ' + escapeHtml(c.confirmedDate) + '</div>' : '') +
-            (c.revisionVersion ? '<div class="text-[9.5px] text-[#C5A869]">Revisao anexada: v' + escapeHtml(c.revisionVersion) + '</div>' : '') +
+          return '<div style="padding:5px 7px;border-radius:6px;background:#141416;border:1px solid #262629;font-size:10.5px;">' +
+            '<div style="display:flex;justify-content:space-between;color:#C5A869;"><strong>' + escapeHtml(c.author) + '</strong><span>' + escapeHtml(formatRelativeTime(c.createdAt)) + '</span></div>' +
+            '<div style="color:#E5E7EB;margin-top:2px;">' + escapeHtml(c.text) + '</div>' +
           '</div>';
         }).join('');
 
         return (
-          '<article class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-2.5 space-y-2" data-post-id="' + escapeHtml(post.postId) + '">' +
-            '<div class="flex items-center justify-between gap-2 text-[10.5px] text-gray-400">' +
-              '<span class="truncate"><strong class="text-white">' + escapeHtml(post.author) + '</strong> • ' + escapeHtml(post.unit || 'RMBH') + '</span>' +
-              '<span class="shrink-0">' + escapeHtml(formatRelativeTime(post.updatedAt)) + '</span>' +
+          '<article data-post-id="' + escapeHtml(post.postId) + '" style="background:#141416;border:1px solid #262629;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#9CA3AF;">' +
+              '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:#F5F5F5;">' + escapeHtml(post.author) + '</strong>' + (post.unit ? ' • ' + escapeHtml(post.unit) : '') + '</span>' +
+              '<span style="flex-shrink:0;font-size:10px;">' + escapeHtml(formatRelativeTime(post.updatedAt)) + ' • ' + statusTxt + '</span>' +
             '</div>' +
-            '<div class="flex items-start justify-between gap-2">' +
-              '<div class="min-w-0 flex-1 space-y-1">' +
-                '<div class="text-xs font-bold text-white leading-snug">' + escapeHtml(post.title) + '</div>' +
-                '<div class="flex flex-wrap gap-1">' +
-                  '<span class="text-[9px] px-1.5 py-0.5 rounded bg-[#141416] border border-[#262629] text-gray-300">' + escapeHtml(post.category) + '</span>' +
-                  trustBadge +
-                '</div>' +
-                (post.note ? '<div class="text-[11px] text-gray-300">' + escapeHtml(post.note) + '</div>' : '') +
-                '<div class="text-[10px] font-mono text-gray-400">' + formatKb(post.pack.sizeBytes) + ' • ' + featCount + ' marcacoes • v' + escapeHtml(post.version) + '</div>' +
+            '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
+              '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">' +
+                (post.title ? '<div style="font:700 12.5px system-ui,sans-serif;color:#F5F5F5;">' + escapeHtml(post.title) + '</div>' : '') +
+                (post.note ? '<div style="font-size:12px;color:#D1D5DB;line-height:1.35;">' + escapeHtml(post.note) + '</div>' : '') +
               '</div>' +
-              generatePreviewSvg(post.pack) +
+              svgHtml +
             '</div>' +
-            '<div class="flex flex-wrap gap-1.5 pt-1">' +
-              '<button type="button" data-mact="install" class="px-2.5 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-[11px] font-bold cursor-pointer">' + mainActionLabel + '</button>' +
-              '<button type="button" data-mact="preview" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-[11px] font-bold cursor-pointer">Ver no mapa</button>' +
-              '<button type="button" data-mact="thread" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-200 text-[11px] cursor-pointer">Comentários / Revisões (' + post.comments.length + ')</button>' +
-              '<button type="button" data-mact="share" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-[11px] cursor-pointer">Compartilhar</button>' +
-              '<button type="button" data-mact="export" class="px-2 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 text-[10px] cursor-pointer">.azpost</button>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;">' +
+              (hasGeo ? '<button type="button" data-mact="map" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(197,168,105,0.5);background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Ver no mapa</button>' : '') +
+              packActionHtml +
+              '<button type="button" data-mact="chat" style="padding:4px 9px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#D1D5DB;font:600 10.5px system-ui,sans-serif;cursor:pointer;">Compartilhar</button>' +
+              '<button type="button" data-mact="thread" style="padding:4px 9px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:600 10.5px system-ui,sans-serif;cursor:pointer;">Comentários (' + post.comments.length + ')</button>' +
             '</div>' +
             (threadOpen ? (
-              '<div class="pt-2 border-t border-[#262629] space-y-1.5">' +
-                (commentsHtml || '<div class="text-[10px] text-gray-500">Sem comentarios ou revisoes ainda.</div>') +
-                '<div class="flex gap-1.5">' +
-                  '<input type="text" data-mfield="comment" maxlength="220" placeholder="Comentario curto..." class="flex-1 min-w-0 px-2 py-1 rounded bg-[#141416] border border-[#262629] text-xs text-white">' +
-                  '<button type="button" data-mact="send-comment" class="px-2 py-1 rounded bg-[#C5A869] text-[#0D0D0D] text-[10.5px] font-bold">Enviar</button>' +
-                '</div>' +
-                '<div class="flex flex-wrap gap-1.5">' +
-                  '<button type="button" data-mact="confirm-field" class="px-2 py-1 rounded bg-[#141416] border border-emerald-500/40 text-emerald-300 text-[10px]">Confirmar em campo hoje</button>' +
-                  '<label class="px-2 py-1 rounded bg-[#141416] border border-[#C5A869]/40 text-[#C5A869] text-[10px] cursor-pointer">Anexar revisão (.azmap.json)<input type="file" data-mact="attach-rev" accept=".json,.azmap" hidden></label>' +
+              '<div style="border-top:1px solid #262629;padding-top:7px;display:flex;flex-direction:column;gap:5px;">' +
+                commentsHtml +
+                '<div style="display:flex;gap:5px;">' +
+                  '<input type="text" data-mfield="comment" maxlength="220" placeholder="Comentar..." style="flex:1;min-width:0;padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11.5px;">' +
+                  '<button type="button" data-mact="send-comment" style="padding:5px 10px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 11px system-ui,sans-serif;cursor:pointer;">Enviar</button>' +
                 '</div>' +
               '</div>'
             ) : '') +
@@ -482,189 +508,196 @@
       }).join('');
     }
 
+    var pillCss = function (active) {
+      return 'padding:4px 9px;border-radius:99px;border:1px solid ' + (active ? '#C5A869' : '#262629') + ';background:' + (active ? '#141416' : '#0D0D0D') + ';color:' + (active ? '#C5A869' : '#9CA3AF') + ';font:700 10.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+    };
+
+    var catPillsHtml = cats.length
+      ? ('<button type="button" data-mcat="" style="' + pillCss(!_filters.category) + '">Todas</button>' +
+         cats.map(function (c) {
+           return '<button type="button" data-mcat="' + escapeHtml(c) + '" style="' + pillCss(_filters.category === c) + '">' + escapeHtml(c) + '</button>';
+         }).join(''))
+      : '';
+
     root.innerHTML =
-      '<div class="space-y-2">' +
-        '<div class="flex flex-wrap gap-1.5">' +
-          '<button type="button" data-mscope="bpm" class="px-2 py-1 rounded text-[10.5px] border ' + (_filters.scope === 'bpm' ? 'border-[#C5A869] text-[#C5A869] bg-[#141416]' : 'border-[#262629] text-gray-300 bg-[#0D0D0D]') + '">Meu BPM</button>' +
-          '<button type="button" data-mscope="cia" class="px-2 py-1 rounded text-[10.5px] border ' + (_filters.scope === 'cia' ? 'border-[#C5A869] text-[#C5A869] bg-[#141416]' : 'border-[#262629] text-gray-300 bg-[#0D0D0D]') + '">Minha Cia</button>' +
-          '<button type="button" data-mscope="all" class="px-2 py-1 rounded text-[10.5px] border ' + (_filters.scope === 'all' ? 'border-[#C5A869] text-[#C5A869] bg-[#141416]' : 'border-[#262629] text-gray-300 bg-[#0D0D0D]') + '">Toda a RMBH</button>' +
-          '<select id="azMuralSortSel" class="px-2 py-1 rounded text-[10.5px] bg-[#141416] border border-[#262629] text-gray-200">' +
-            '<option value="recent"' + (_filters.sort === 'recent' ? ' selected' : '') + '>Mais recentes</option>' +
-            '<option value="downloads"' + (_filters.sort === 'downloads' ? ' selected' : '') + '>Mais baixados</option>' +
-          '</select>' +
-          '<select id="azMuralCatSel" class="px-2 py-1 rounded text-[10.5px] bg-[#141416] border border-[#262629] text-gray-200">' +
-            '<option value="">Todas categorias</option>' +
-            CATEGORIES.map(function (c) { return '<option value="' + c + '"' + (_filters.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') +
-          '</select>' +
+      '<div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:#0D0D0D;">' +
+        '<!-- Compositor compacto -->' +
+        '<div style="background:#141416;border:1px solid #262629;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
+            '<span style="font:800 11px system-ui,sans-serif;color:#C5A869;">Publicar no Mural</span>' +
+            '<button type="button" id="azMuralSourceToggleBtn" title="Fonte do Feed" style="padding:3px 7px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:700 10px system-ui,sans-serif;cursor:pointer;">Fonte</button>' +
+          '</div>' +
+          '<textarea id="azMuralQuickNoteInp" rows="2" maxlength="300" placeholder="Publicar aviso, ponto ou atualização da área..." style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:12px;resize:none;outline:none;"></textarea>' +
+          attBadge +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
+            '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+              '<label style="padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">+ Arquivo<input id="azMuralAttachFileInp" type="file" accept=".json,.azmap,.kml,.kmz" hidden></label>' +
+              '<button type="button" id="azMuralAttachGpsBtn" style="padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">+ Ponto atual</button>' +
+            '</div>' +
+            '<button type="button" id="azMuralPublishBtn" style="padding:6px 12px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Publicar</button>' +
+          '</div>' +
+          '<div id="azMuralStatusMsg" style="font-size:10.5px;min-height:0;"></div>' +
         '</div>' +
-        '<input id="azMuralSearchInp" type="search" value="' + escapeHtml(_filters.query) + '" placeholder="Buscar no Mural (titulo, unidade, nota)..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#141416] border border-[#262629] text-xs text-white">' +
-        '<div class="bg-[#0D0D0D] border border-[#262629] rounded-xl p-2.5 space-y-1.5">' +
-          '<div class="text-[10.5px] font-bold text-[#C5A869]">Publicar rascunho ou importar feed local</div>' +
-          '<div class="flex flex-wrap gap-1.5">' +
-            '<select id="azMuralDraftPackSel" class="flex-1 min-w-[140px] px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[11px] text-white">' +
-              (packOptions || '<option value="">Nenhum pacote na colcha</option>') +
-            '</select>' +
-            '<select id="azMuralDraftCatSel" class="px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[11px] text-white">' +
-              CATEGORIES.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
-            '</select>' +
-          '</div>' +
-          '<div class="flex flex-wrap gap-1.5">' +
-            '<button type="button" id="azMuralPublishDraftBtn" class="px-2.5 py-1 rounded bg-[#C5A869] text-[#0D0D0D] text-[11px] font-bold">Publicar rascunho local</button>' +
-            '<label class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/45 text-[#C5A869] text-[11px] font-bold cursor-pointer">Importar catalogo/feed<input id="azMuralImportFeedInp" type="file" accept=".json,.azpost,.azmap" hidden></label>' +
-            '<button type="button" id="azMuralSyncPrivBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[11px]">Sincronizar privado</button>' +
-          '</div>' +
-          '<div class="flex flex-wrap gap-1.5">' +
-            '<input id="azMuralCfgUrl" type="url" value="' + escapeHtml(_cfg.endpointUrl) + '" placeholder="URL privada do feed (opcional)" class="flex-1 min-w-[150px] px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[10.5px] text-white">' +
-            '<input id="azMuralCfgToken" type="password" value="' + escapeHtml(_cfg.authToken) + '" placeholder="Token / Header" class="w-28 px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[10.5px] text-white">' +
-          '</div>' +
-          '<div id="azMuralStatusMsg" class="text-[10.5px] min-h-[14px]"></div>' +
+
+        '<!-- Drawer recolhido: Fonte do Feed -->' +
+        (_sourceDrawerOpen ? (
+          '<div style="background:#141416;border:1px solid rgba(197,168,105,0.45);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="font:800 10.5px system-ui,sans-serif;color:#C5A869;">Fonte do Feed (Privada)</div>' +
+            '<input id="azMuralCfgUrl" type="url" value="' + escapeHtml(_cfg.endpointUrl) + '" placeholder="URL privada do feed" style="padding:6px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11px;">' +
+            '<input id="azMuralCfgToken" type="password" value="' + escapeHtml(_cfg.authToken) + '" placeholder="Token / Header" style="padding:6px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11px;">' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" id="azMuralSyncPrivBtn" style="padding:5px 10px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Sincronizar</button>' +
+              '<label style="padding:5px 10px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Importar feed<input id="azMuralImportFeedInp" type="file" accept=".json,.azpost,.azmap" hidden></label>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+
+        '<!-- Filtros compactos -->' +
+        '<div style="display:flex;align-items:center;gap:5px;overflow-x:auto;padding-bottom:2px;">' +
+          '<button type="button" data-mscope="all" style="' + pillCss(_filters.scope === 'all') + '">RMBH</button>' +
+          '<button type="button" data-mscope="bpm" style="' + pillCss(_filters.scope === 'bpm') + '">Meu BPM</button>' +
+          '<button type="button" data-mscope="cia" style="' + pillCss(_filters.scope === 'cia') + '">Minha Cia</button>' +
+          catPillsHtml +
+          '<button type="button" id="azMuralSearchToggleBtn" style="' + pillCss(_searchOpen || Boolean(_filters.query)) + '">Buscar</button>' +
         '</div>' +
-        '<div id="azMuralFeedList" class="space-y-2">' + cardsHtml + '</div>' +
+
+        (_searchOpen || _filters.query ? (
+          '<input id="azMuralSearchInp" type="search" value="' + escapeHtml(_filters.query) + '" placeholder="Filtrar por título, unidade ou texto..." style="width:100%;box-sizing:border-box;padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font-size:11.5px;">'
+        ) : '') +
+
+        '<div id="azMuralFeedList" style="display:flex;flex-direction:column;gap:8px;">' + cardsHtml + '</div>' +
       '</div>';
 
-    root.querySelectorAll('[data-mscope]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        _filters.scope = b.getAttribute('data-mscope') || 'all';
+    var srcBtn = document.getElementById('azMuralSourceToggleBtn');
+    if (srcBtn) srcBtn.addEventListener('click', function () { _sourceDrawerOpen = !_sourceDrawerOpen; renderMural(); });
+
+    var clearAtt = document.getElementById('azMuralClearAttBtn');
+    if (clearAtt) clearAtt.addEventListener('click', function () { _pendingAttachment = null; renderMural(); });
+
+    var attFile = document.getElementById('azMuralAttachFileInp');
+    if (attFile) {
+      attFile.addEventListener('change', async function () {
+        if (!attFile.files || !attFile.files[0] || !global.AzMapPacks) return;
+        try {
+          var f = attFile.files[0];
+          var lower = String(f.name || '').toLowerCase();
+          var pack = null;
+          if (lower.endsWith('.kmz')) {
+            pack = await global.AzMapPacks.importSingleFile(f);
+          } else {
+            pack = global.AzMapPacks.parsePackFromText(await f.text(), f.name);
+          }
+          _pendingAttachment = { kind: 'pack', pack: pack };
+          renderMural();
+        } catch (err) {
+          setMuralStatus(err && err.message ? err.message : 'Arquivo inválido.', true);
+        }
+        attFile.value = '';
+      });
+    }
+
+    var attGps = document.getElementById('azMuralAttachGpsBtn');
+    if (attGps) {
+      attGps.addEventListener('click', function () {
+        var m = global.azGeoMap || global.AzGeoMap;
+        var lat = null, lng = null;
+        if (m && typeof m.getCenter === 'function') {
+          var c = m.getCenter();
+          if (c && isFinite(c.lat) && isFinite(c.lng)) { lat = c.lat; lng = c.lng; }
+        }
+        if (lat == null && Number.isFinite(Number(global.azimuteLastGeoLat)) && Number.isFinite(Number(global.azimuteLastGeoLon))) {
+          lat = Number(global.azimuteLastGeoLat);
+          lng = Number(global.azimuteLastGeoLon);
+        }
+        if (lat == null) {
+          setMuralStatus('Sem coordenada GPS/mapa disponível no momento.', true);
+          return;
+        }
+        _pendingAttachment = { kind: 'point', lat: lat, lng: lng, label: 'Ponto no mapa' };
         renderMural();
       });
-    });
-    var sortSel = document.getElementById('azMuralSortSel');
-    if (sortSel) sortSel.addEventListener('change', function () { _filters.sort = sortSel.value; renderMural(); });
-    var catSel = document.getElementById('azMuralCatSel');
-    if (catSel) catSel.addEventListener('change', function () { _filters.category = catSel.value; renderMural(); });
-    var searchInp = document.getElementById('azMuralSearchInp');
-    if (searchInp) searchInp.addEventListener('input', function () { _filters.query = searchInp.value; renderMural(); });
+    }
 
-    var pubBtn = document.getElementById('azMuralPublishDraftBtn');
+    var pubBtn = document.getElementById('azMuralPublishBtn');
     if (pubBtn) {
       pubBtn.addEventListener('click', function () {
-        var pid = document.getElementById('azMuralDraftPackSel').value;
-        var cat = document.getElementById('azMuralDraftCatSel').value;
-        publishDraftFromPack(pid, cat, '');
+        var noteInp = document.getElementById('azMuralQuickNoteInp');
+        publishQuickPost(noteInp ? noteInp.value : '', '', '');
       });
     }
-    var impFeed = document.getElementById('azMuralImportFeedInp');
-    if (impFeed) {
-      impFeed.addEventListener('change', async function () {
-        if (!impFeed.files || !impFeed.files[0]) return;
-        try {
-          await importLocalFeedFile(impFeed.files[0]);
-        } catch (err) {
-          setMuralStatus(err && err.message ? err.message : 'Erro ao importar feed.', true);
-        }
-        impFeed.value = '';
-      });
-    }
+
     var syncBtn = document.getElementById('azMuralSyncPrivBtn');
     if (syncBtn) {
       syncBtn.addEventListener('click', async function () {
-        _cfg.endpointUrl = sanitizeText(document.getElementById('azMuralCfgUrl').value, 300);
-        _cfg.authToken = sanitizeText(document.getElementById('azMuralCfgToken').value, 200);
+        var urlInp = document.getElementById('azMuralCfgUrl');
+        var tokInp = document.getElementById('azMuralCfgToken');
+        _cfg.endpointUrl = sanitizeText(urlInp ? urlInp.value : '', 300);
+        _cfg.authToken = sanitizeText(tokInp ? tokInp.value : '', 200);
         await saveCfg();
         await syncFromPrivateAdapter();
       });
     }
+
+    var impFeed = document.getElementById('azMuralImportFeedInp');
+    if (impFeed) {
+      impFeed.addEventListener('change', async function () {
+        if (!impFeed.files || !impFeed.files[0]) return;
+        try { await importLocalFeedFile(impFeed.files[0]); }
+        catch (err) { setMuralStatus(err && err.message ? err.message : 'Erro ao importar.', true); }
+        impFeed.value = '';
+      });
+    }
+
+    root.querySelectorAll('[data-mscope]').forEach(function (b) {
+      b.addEventListener('click', function () { _filters.scope = b.getAttribute('data-mscope') || 'all'; renderMural(); });
+    });
+    root.querySelectorAll('[data-mcat]').forEach(function (b) {
+      b.addEventListener('click', function () { _filters.category = b.getAttribute('data-mcat') || ''; renderMural(); });
+    });
+    var sToggle = document.getElementById('azMuralSearchToggleBtn');
+    if (sToggle) sToggle.addEventListener('click', function () { _searchOpen = !_searchOpen; renderMural(); });
+    var sInp = document.getElementById('azMuralSearchInp');
+    if (sInp) sInp.addEventListener('input', function () { _filters.query = sInp.value; renderMural(); });
 
     root.querySelectorAll('article[data-post-id]').forEach(function (card) {
       var pid = card.getAttribute('data-post-id');
       var post = _posts.find(function (p) { return p.postId === pid; });
       if (!post) return;
 
+      var mapBtn = card.querySelector('[data-mact="map"]');
+      if (mapBtn) mapBtn.addEventListener('click', function () { focusPostOnMap(post); });
+
       var instBtn = card.querySelector('[data-mact="install"]');
-      if (instBtn) {
+      if (instBtn && post.pack) {
         instBtn.addEventListener('click', async function () {
           if (global.AzMapPacks && typeof global.AzMapPacks.incorporatePack === 'function') {
             await global.AzMapPacks.incorporatePack(post.pack);
-            post.downloads = Number(post.downloads || 0) + 1;
-            await saveFeed();
             renderMural();
           }
         });
       }
-      var prevBtn = card.querySelector('[data-mact="preview"]');
-      if (prevBtn) {
-        prevBtn.addEventListener('click', function () {
-          if (global.AzMapPacks && typeof global.AzMapPacks.previewPackSession === 'function') {
-            global.AzMapPacks.previewPackSession(post.pack);
-          }
-        });
-      }
+
+      var chatBtn = card.querySelector('[data-mact="chat"]');
+      if (chatBtn) chatBtn.addEventListener('click', function () { sharePostToChat(post); });
+
       var thBtn = card.querySelector('[data-mact="thread"]');
-      if (thBtn) {
-        thBtn.addEventListener('click', function () {
-          _expandedThreads[pid] = !_expandedThreads[pid];
-          renderMural();
-        });
-      }
-      var shBtn = card.querySelector('[data-mact="share"]');
-      if (shBtn) {
-        shBtn.addEventListener('click', function () {
-          if (global.AzMapPacks && typeof global.AzMapPacks.sharePack === 'function') {
-            global.AzMapPacks.sharePack(post.pack);
-          }
-        });
-      }
-      var exBtn = card.querySelector('[data-mact="export"]');
-      if (exBtn) exBtn.addEventListener('click', function () { exportPostJson(pid); });
+      if (thBtn) thBtn.addEventListener('click', function () { _expandedThreads[pid] = !_expandedThreads[pid]; renderMural(); });
 
       var sendBtn = card.querySelector('[data-mact="send-comment"]');
       if (sendBtn) {
         sendBtn.addEventListener('click', function () {
           var inp = card.querySelector('[data-mfield="comment"]');
-          addCommentToPost(pid, inp ? inp.value : '', false, null);
-        });
-      }
-      var confBtn = card.querySelector('[data-mact="confirm-field"]');
-      if (confBtn) {
-        confBtn.addEventListener('click', function () {
-          addCommentToPost(pid, 'Confirmado em campo.', true, null);
-        });
-      }
-      var revInp = card.querySelector('[data-mact="attach-rev"]');
-      if (revInp) {
-        revInp.addEventListener('change', async function () {
-          if (!revInp.files || !revInp.files[0] || !global.AzMapPacks) return;
-          try {
-            var revPack = global.AzMapPacks.parsePackFromText(await revInp.files[0].text(), revInp.files[0].name);
-            await addCommentToPost(pid, 'Revisao anexada ao post.', false, revPack);
-          } catch (err) {
-            setMuralStatus(err && err.message ? err.message : 'Revisao invalida.', true);
-          }
-          revInp.value = '';
+          addCommentToPost(pid, inp ? inp.value : '');
         });
       }
     });
   }
 
-  function bindSubTabs() {
-    var tabMain = document.getElementById('azGuideSubTabMainBtn');
-    var tabMural = document.getElementById('azGuideSubTabMuralBtn');
-    var mainBody = document.getElementById('azGuideMainTabBody');
-    var muralBody = document.getElementById('azMuralPanel');
-    if (!tabMain || !tabMural || !mainBody || !muralBody) return;
-
-    function selectTab(which) {
-      var isMural = which === 'mural';
-      mainBody.classList.toggle('hidden', isMural);
-      muralBody.classList.toggle('hidden', !isMural);
-      tabMain.style.borderColor = !isMural ? '#C5A869' : '#262629';
-      tabMain.style.color = !isMural ? '#C5A869' : '#9CA3AF';
-      tabMural.style.borderColor = isMural ? '#C5A869' : '#262629';
-      tabMural.style.color = isMural ? '#C5A869' : '#9CA3AF';
-      if (isMural) renderMural();
-    }
-
-    tabMain.addEventListener('click', function () { selectTab('main'); });
-    tabMural.addEventListener('click', function () { selectTab('mural'); });
-  }
-
   async function init() {
     await loadPersisted();
     await refreshSignatures();
-    bindSubTabs();
-    renderMural();
     global.addEventListener('az:packs_updated', function () {
-      renderMural();
+      if (_hostEl) renderMural();
     });
   }
 
@@ -676,11 +709,12 @@
 
   global.AzMapMural = {
     init: init,
+    renderInto: renderInto,
     renderMural: renderMural,
-    publishDraftFromPack: publishDraftFromPack,
+    publishQuickPost: publishQuickPost,
     syncFromPrivateAdapter: syncFromPrivateAdapter,
     importLocalFeedFile: importLocalFeedFile,
-    exportPostJson: exportPostJson,
+    focusPostOnMap: focusPostOnMap,
     generatePreviewSvg: generatePreviewSvg,
     listPosts: function () { return _posts.slice(); }
   };
