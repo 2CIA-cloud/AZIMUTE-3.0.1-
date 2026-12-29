@@ -2004,12 +2004,39 @@ function initAzimuteGeo() {
           source: "az-local-src",
           filter: ["all", ["!", ["has", "point_count"]], ["!=", ["get", "category"], "hospitais"]],
           paint: {
-            "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 5.5, 16, 8.5],
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 7, 16, 10],
             "circle-color": ["get", "color"],
             "circle-stroke-color": "#0D0D0D",
             "circle-stroke-width": 2
           }
         });
+
+        if (!map.getLayer("az-local-unit-glyph")) {
+          try {
+            map.addLayer({
+              id: "az-local-unit-glyph",
+              type: "symbol",
+              source: "az-local-src",
+              minzoom: 11.5,
+              filter: ["all", ["!", ["has", "point_count"]], ["!=", ["get", "category"], "hospitais"]],
+              layout: {
+                "text-field": [
+                  "match", ["get", "category"],
+                  "unidades", "U",
+                  "bscs", "B",
+                  "deplans", "D",
+                  "estadios", "E",
+                  "P"
+                ],
+                "text-size": ["interpolate", ["linear"], ["zoom"], 11.5, 8.5, 16, 11],
+                "text-anchor": "center",
+                "text-allow-overlap": true,
+                "text-ignore-placement": true
+              },
+              paint: { "text-color": "#0D0D0D" }
+            });
+          } catch (_) {}
+        }
 
         if (!map.getLayer("az-local-hosp-circles")) {
           map.addLayer({
@@ -2471,6 +2498,23 @@ function initAzimuteGeo() {
       if (typeof UNIDADES_1RPM !== "undefined" && UNIDADES_1RPM && Object.keys(UNIDADES_1RPM).length) {
         mergeBucketsIntoDatasets(extractClassifiedRecords(UNIDADES_1RPM, "unidades"));
       }
+      if (typeof AZIMUTE_PRIME_POSTOS !== "undefined" && Array.isArray(AZIMUTE_PRIME_POSTOS)) {
+        const primePts = [];
+        AZIMUTE_PRIME_POSTOS.forEach((p) => {
+          const resolved = (typeof window.azResolvePrimePostoCoords === "function")
+            ? window.azResolvePrimePostoCoords(p)
+            : (Number.isFinite(Number(p && p.lat)) && Number.isFinite(Number(p && p.lng)) ? { lat: Number(p.lat), lng: Number(p.lng) } : null);
+          if (resolved && Number.isFinite(resolved.lat) && Number.isFinite(resolved.lng)) {
+            primePts.push({
+              name: p.nomeFantasia || p.razaoSocial || "Posto PRIME",
+              subtitle: [p.bairro, p.cidade].filter(Boolean).join(" • "),
+              lat: resolved.lat,
+              lng: resolved.lng
+            });
+          }
+        });
+        if (primePts.length) mergeBucketsIntoDatasets({ unidades: primePts });
+      }
       Object.keys(window).forEach((k) => {
         if (!/hospital|unidade|bpm|bsc|deplan|saude|dados|apoio/i.test(k)) return;
         const val = window[k];
@@ -2486,6 +2530,35 @@ function initAzimuteGeo() {
   }
   window.azimuteGetGeoDatasets = () => datasetPoints;
   window.azimuteRefreshGeoDatasets = loadRepositoryGeoDatasets;
+  window.azShareMapPoint = function (lat, lng, title) {
+    const txt = `${title || "Local"} — ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
+    if (navigator.share) {
+      navigator.share({ title: title || "AZIMUTE", text: txt }).catch(() => {});
+      return;
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+    } catch (_) {}
+    if (typeof window.showToast === "function") window.showToast("Coordenada copiada: " + txt, 3000);
+  };
+  window.azToggleAllBaseMarkers = function () {
+    const cats = ["unidades", "hospitais", "bscs", "deplans", "estadios"];
+    const nextOn = !cats.some((c) => Boolean(activeLayers[c]));
+    cats.forEach((c) => {
+      activeLayers[c] = nextOn;
+      try { localStorage.setItem(`az_layer_${c}`, nextOn ? "1" : "0"); } catch (_) {}
+    });
+    if (layerChipsWrap) {
+      layerChipsWrap.querySelectorAll("button[data-layer]").forEach((chip) => {
+        const cat = chip.getAttribute("data-layer");
+        if (cats.includes(cat)) chip.classList.toggle("is-on", nextOn);
+      });
+    }
+    const btn = document.getElementById("azGeoBasesToggleBtn");
+    if (btn) btn.style.borderColor = nextOn ? "#C5A869" : "#262629";
+    refreshAllMapMarkersLayer();
+    return nextOn;
+  };
   window.azFocusStadiumOnInteractiveMap = function (stadiumId) {
     const presets = {
       mineirao: { lat: -19.8658, lng: -43.9711, zoom: 16.2, label: "Estadio Mineirao / Pampulha" },
@@ -3025,8 +3098,8 @@ function initAzimuteGeo() {
         <strong>${title}</strong>
         ${subtitle ? `<div style="font-size:11px; color:#9E9A8F; margin-top:2px;">${subtitle}</div>` : ""}
         <div class="az-geo-popup-actions">
-          <button type="button" class="primary-route" onclick="window.azimuteRequestRoute && window.azimuteRequestRoute(${lat}, ${lng}, '${safeTitle}', { autoStart: true })">GERAR ROTA</button>
-          <button type="button" onclick="window.azOpenStreetView360 && window.azOpenStreetView360(${lat}, ${lng})">360°</button>
+          <button type="button" class="primary-route" onclick="window.azimuteRequestRoute && window.azimuteRequestRoute(${lat}, ${lng}, '${safeTitle}', { autoStart: true })">Traçar Rota</button>
+          <button type="button" onclick="window.azShareMapPoint && window.azShareMapPoint(${lat}, ${lng}, '${safeTitle}')">Compartilhar</button>
           ${!pinId ? `<button type="button" class="danger" onclick="window.azimuteClearDestinationAndRoute()">Remover</button>` : ""}
           ${saveBtnHtml}
           ${delBtnHtml}

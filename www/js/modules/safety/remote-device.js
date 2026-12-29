@@ -31,6 +31,7 @@
   let mqttClient = null;
   let activePol = "";
   let posTimer = 0;
+  let pendingLocateWaiter = null;
   let alarmCtx = null;
   let alarmOscTimer = 0;
   let flashTimer = 0;
@@ -374,10 +375,20 @@
     // Resposta (ACK) vinda de outro aparelho monitorado
     if (String(topic || "").endsWith("/remote_ack") || pkt.isAck) {
       if (pkt.action === "locate" && Number.isFinite(Number(pkt.lat)) && Number.isFinite(Number(pkt.lng))) {
-        recordLocalPosition(pkt.lat, pkt.lng, pkt.accuracy || 0, "remote-mqtt", pkt.deviceRole || "aparelho");
+        const rec = recordLocalPosition(pkt.lat, pkt.lng, pkt.accuracy || 0, "remote-mqtt", pkt.deviceRole || "aparelho");
         pushCmdLog({ action: "locate_ack", targetPol: pkt.targetPol, status: "ok", lat: pkt.lat, lng: pkt.lng });
+        if (pendingLocateWaiter && (!pendingLocateWaiter.cmdId || pendingLocateWaiter.cmdId === pkt.cmdId)) {
+          clearTimeout(pendingLocateWaiter.timer);
+          pendingLocateWaiter.resolve({ ok: true, pos: rec });
+          pendingLocateWaiter = null;
+        }
       } else {
         pushCmdLog({ action: String(pkt.action || "ack") + "_ack", targetPol: pkt.targetPol, status: pkt.status || "ok" });
+        if (pkt.action === "locate" && pendingLocateWaiter && (!pendingLocateWaiter.cmdId || pendingLocateWaiter.cmdId === pkt.cmdId)) {
+          clearTimeout(pendingLocateWaiter.timer);
+          pendingLocateWaiter.resolve({ ok: false, error: "Aparelho respondeu sem sinal GPS (" + (pkt.status || "sem_gps") + ")." });
+          pendingLocateWaiter = null;
+        }
       }
       return { ok: true, kind: "ack", pkt: pkt };
     }
@@ -476,14 +487,14 @@
     let authHash = "";
     if (cleanAction === "wipe") {
       const pwd = String(o.password || "").trim();
-      if (!pwd) return { ok: false, error: "Informe a senha do operador para formatar os dados do AZIMUTE." };
+      if (!pwd) return { ok: false, error: "Informe a senha para apagar os dados do AZIMUTE." };
       if (!global.AzAuth || typeof global.AzAuth.hashOperatorPassword !== "function") {
         return { ok: false, error: "Modulo de autenticacao indisponivel." };
       }
       authHash = await global.AzAuth.hashOperatorPassword(targetPol, pwd);
       const rec = findUserRecord(targetPol);
       if (rec && rec.passwordHash && rec.passwordHash !== authHash) {
-        return { ok: false, error: "Senha nao confere para o operador informado." };
+        return { ok: false, error: "Senha nao confere para o cadastro informado." };
       }
     }
 
@@ -511,12 +522,16 @@
     pushCmdLog({
       action: "tx_" + cleanAction,
       targetPol: targetPol,
-      status: published ? "enviado_mqtt" : "enfileirado_local"
+      status: published ? "enviado_mqtt" : "falha_sem_mqtt"
     });
     if (o.allowSelfTest) {
       await handleIncomingRemotePayload(topic, packet);
+      return { ok: true, topic: topic, published: true, packet: packet };
     }
-    return { ok: true, topic: topic, published: published, packet: packet };
+    if (!published) {
+      return { ok: false, published: false, error: "Sem conexão MQTT ativa. Verifique a rede para enviar o comando.", packet: packet };
+    }
+    return { ok: true, topic: topic, published: true, packet: packet };
   }
 
   function syncNativeRemoteSecurityConfig(pol) {
@@ -573,14 +588,15 @@
     }
     if (typeof global.showView === "function") global.showView("gps");
     setTimeout(function () {
-      const m = (global.AzMapCore && typeof global.AzMapCore.getMap === "function")
-        ? global.AzMapCore.getMap()
-        : (global.AzTac && global.AzTac.map);
+      const m = global.azGeoMap || global.AzGeoMap || (global.AzMapCore && typeof global.AzMapCore.getMap === "function" ? global.AzMapCore.getMap() : null) || (global.AzTac && global.AzTac.map);
       if (m && typeof m.flyTo === "function") {
+        try { m.resize(); } catch (_) {}
         m.flyTo({ center: [pos.lng, pos.lat], zoom: 17.5, essential: true });
-      }
-      if (typeof global.showToast === "function") {
-        global.showToast(`Aparelho localizado em ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`);
+        if (typeof global.showToast === "function") {
+          global.showToast(`Última posição: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`);
+        }
+      } else if (typeof global.showToast === "function") {
+        global.showToast("Mapa ainda não inicializado. Tente novamente na aba Mapa.");
       }
     }, 180);
     return true;
@@ -590,7 +606,7 @@
     const targetUrl = getWebAppUrl();
     if (mode === "share" && global.navigator && typeof global.navigator.share === "function") {
       global.navigator.share({
-        title: "AZIMUTE Tatico Web & Rastreio",
+        title: "AZIMUTE Web & Rastreio",
         text: "Acesse sua conta AZIMUTE pelo navegador para rastreio, grupo e planejamento:",
         url: targetUrl
       }).catch(function () {});
@@ -617,7 +633,7 @@
     const sess = getSession();
     const pol = normPol((sess && sess.policeNumber) || readCfg().targetPol);
     const topicEl = doc.getElementById("azRemoteTopicBadge");
-    if (topicEl) topicEl.textContent = pol ? getCommandTopic(pol) : "Aguardando login do operador";
+    if (topicEl) topicEl.textContent = pol ? getCommandTopic(pol) : "Aguardando login";
     const tgtInp = doc.getElementById("azRemoteTargetPolInput");
     if (tgtInp && !tgtInp.value && pol) tgtInp.value = pol;
     const pos = getLastKnownPosition();
@@ -672,9 +688,28 @@
       const tgtPol = (doc.getElementById("azRemoteTargetPolInput")?.value || "").trim();
       if (t.id === "azRemoteLocateBtn") {
         saveCfg({ targetPol: normPol(tgtPol) });
+        if (typeof global.showToast === "function") global.showToast("Consultando aparelho via MQTT...");
         sendRemoteCommand("locate", { policeNumber: tgtPol }).then(function (r) {
-          if (!r.ok && typeof global.showToast === "function") global.showToast(r.error);
-          else if (typeof global.showToast === "function") global.showToast("Solicitacao de localizacao enviada via MQTT.");
+          if (!r.ok) {
+            if (typeof global.showToast === "function") global.showToast(r.error);
+            return;
+          }
+          if (pendingLocateWaiter) {
+            clearTimeout(pendingLocateWaiter.timer);
+          }
+          new Promise(function (resolve) {
+            const timer = setTimeout(function () {
+              pendingLocateWaiter = null;
+              resolve({ ok: false, error: "Sem resposta do aparelho (offline ou fora de alcance)." });
+            }, 10000);
+            pendingLocateWaiter = { cmdId: r.packet && r.packet.cmdId, timer: timer, resolve: resolve };
+          }).then(function (ackRes) {
+            if (typeof global.showToast === "function") {
+              global.showToast(ackRes.ok
+                ? ("Aparelho localizado: " + ackRes.pos.lat.toFixed(5) + ", " + ackRes.pos.lng.toFixed(5))
+                : ackRes.error);
+            }
+          });
         });
       } else if (t.id === "azRemoteOpenMapBtn") {
         openLastKnownOnMap();
