@@ -279,24 +279,41 @@
       top: auto;
     }
     #azGeoLeftOverlayCol #azHudSearchToggleBtn,
-    #azGeoLeftOverlayCol #azSatToggleBtn {
+    #azGeoLeftOverlayCol #azSatToggleBtn,
+    #azSlimLayersBtn {
       width: 44px !important;
       height: 44px !important;
       border-radius: 9px !important;
-      border: 1px solid var(--geo-border) !important;
+      border: 1px solid rgba(197, 168, 105, 0.55) !important;
       background: #0D0D0D !important;
-      color: var(--geo-gold) !important;
+      color: #C5A869 !important;
     }
     #azGeoLeftOverlayCol #azHudSearchToggleBtn svg,
-    #azGeoLeftOverlayCol #azSatToggleBtn svg {
+    #azGeoLeftOverlayCol #azSatToggleBtn svg,
+    #azSlimLayersBtn svg {
       width: 19px !important;
       height: 19px !important;
+      stroke: currentColor !important;
+      fill: none !important;
+      opacity: 1 !important;
+    }
+    #azGeoLeftOverlayCol #azSatToggleBtn:hover,
+    #azGeoLeftOverlayCol #azSatToggleBtn:focus,
+    #azGeoLeftOverlayCol #azSatToggleBtn:active,
+    #azSlimLayersBtn:hover,
+    #azSlimLayersBtn:focus,
+    #azSlimLayersBtn:active {
+      background: #161616 !important;
+      color: #C5A869 !important;
+      border-color: #C5A869 !important;
     }
     #azGeoLeftOverlayCol #azHudSearchToggleBtn.is-active,
-    #azGeoLeftOverlayCol #azSatToggleBtn.is-active {
+    #azGeoLeftOverlayCol #azSatToggleBtn.is-active,
+    #azGeoLeftOverlayCol #azSatToggleBtn[aria-pressed="true"],
+    #azSlimLayersBtn.is-active {
       background: #C5A869 !important;
       color: #0D0D0D !important;
-      border-color: #FFFFFF !important;
+      border-color: #C5A869 !important;
     }
 
     .az-geo-zoom-stack {

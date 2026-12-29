@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-50';
+const CACHE_NAME = 'azimute-app-shell-v7.99-51';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -163,6 +163,20 @@ function isMapTileUrl(urlStr) {
   }
 }
 
+let _mapTrimPending = false;
+let _mapTileWriteCount = 0;
+
+function scheduleTrimMapCache(cache) {
+  _mapTileWriteCount++;
+  if (_mapTrimPending || (_mapTileWriteCount % 25) !== 0) return;
+  _mapTrimPending = true;
+  setTimeout(() => {
+    trimMapCache(cache)
+      .catch(() => {})
+      .finally(() => { _mapTrimPending = false; });
+  }, 500);
+}
+
 async function trimMapCache(cache) {
   const keys = await cache.keys();
   if (keys.length <= MAP_CACHE_MAX) return;
@@ -222,7 +236,7 @@ self.addEventListener('fetch', (event) => {
           if (cached) return cached;
           return fetch(event.request).then((networkResp) => {
             if (networkResp && (networkResp.ok || networkResp.type === 'opaque')) {
-              cache.put(event.request, networkResp.clone()).then(() => trimMapCache(cache)).catch(() => {});
+              cache.put(event.request, networkResp.clone()).then(() => scheduleTrimMapCache(cache)).catch(() => {});
             }
             return networkResp;
           }).catch(() => cached || new Response('', { status: 504 }));

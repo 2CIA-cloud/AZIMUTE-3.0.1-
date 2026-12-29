@@ -3561,6 +3561,24 @@ public class AzimuteNativePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void deleteOfflineMapPack(PluginCall call) {
+        synchronized (pmtilesIoLock) {
+            try {
+                java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+                java.io.File pack = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+                boolean existed = pack.exists();
+                boolean deleted = !existed || pack.delete();
+                JSObject ret = new JSObject();
+                ret.put("deleted", deleted);
+                ret.put("existed", existed);
+                call.resolve(ret);
+            } catch (Exception err) {
+                call.reject("deleteOfflineMapPack failed: " + err.getMessage());
+            }
+        }
+    }
+
+    @PluginMethod
     public void readPmtilesRange(PluginCall call) {
         long offset = call.getLong("offset", 0L);
         int length = call.getInt("length", 0);

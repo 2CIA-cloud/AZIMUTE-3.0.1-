@@ -383,6 +383,7 @@ function initAzimuteGeo() {
       try {
         const errMsg = ev && ev.error && ev.error.message ? String(ev.error.message) : "";
         if (/glyph|sprite|\.pbf/i.test(errMsg)) return;
+        if (navigator.onLine === true && ((ev && ev.sourceId === "az-sat-src") || /mt[0-3]\.google\.com/i.test(errMsg))) return;
         if (!window.AzMapOffline.isOfflineActive() && /failed to fetch|network|abort|style|tile/i.test(errMsg)) {
           window.AzMapOffline.markOnlineStyleFailure(errMsg || "map_error");
           map.setStyle(buildDarkOfflineFallbackStyle());

@@ -822,11 +822,36 @@
         if (!map.getSource(srcId)) {
           map.addSource(srcId, {
             type: "raster",
-            tiles: ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"],
+            tiles: [
+              "https://mt0.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+              "https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+              "https://mt2.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+              "https://mt3.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"
+            ],
             tileSize: 256,
-            maxzoom: 19
+            maxzoom: 18
           });
         }
+        try {
+          let pill = document.getElementById("azSatLoadingPill");
+          const stage = document.getElementById("azGeoStage");
+          if (!pill && stage) {
+            pill = document.createElement("div");
+            pill.id = "azSatLoadingPill";
+            pill.textContent = "Carregando satélite...";
+            pill.style.cssText = "position:absolute;left:50%;top:42px;transform:translateX(-50%);z-index:100041;background:#0D0D0D;color:#C5A869;border:1px solid rgba(197,168,105,0.5);border-radius:8px;padding:3px 9px;font:700 10px monospace;pointer-events:none;display:none;";
+            stage.appendChild(pill);
+          }
+          if (pill && !map.isSourceLoaded(srcId)) {
+            pill.style.display = "inline-block";
+            const hideSatPill = function () {
+              const pEl = document.getElementById("azSatLoadingPill");
+              if (pEl) pEl.style.display = "none";
+            };
+            map.once("idle", hideSatPill);
+            setTimeout(hideSatPill, 4500);
+          }
+        } catch (_) {}
         if (!map.getLayer(layerId)) {
           const layers = (map.getStyle() && map.getStyle().layers) || [];
           const firstLine = layers.find(function (l) { return l.type === "line"; });
@@ -1100,11 +1125,9 @@
         applySatelliteLayer(mp, m === "satelite");
         applyClaroOsmLayer(mp, m === "claro");
         applyWazeDarkLayer(mp, m === "escuro");
-        if (m === "satelite") {
-          applyHybridSatVectorStyling(mp, true);
-        } else if (m === "escuro" && typeof window._azEnhanceMapReadability === "function") {
+        if (m === "escuro" && typeof window._azEnhanceMapReadability === "function") {
           window._azEnhanceMapReadability(mp);
-        } else {
+        } else if (m !== "satelite") {
           applyHybridSatVectorStyling(mp, false);
         }
       } catch (_) {}

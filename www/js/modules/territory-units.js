@@ -3843,7 +3843,44 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             .replace(/'/g, '&#39;');
     }
 
+    function azResolvePrimePostoCoords(p) {
+        if (!p) return null;
+        const directLat = Number(p.lat);
+        const directLng = Number(p.lng !== undefined ? p.lng : p.lon);
+        if (Number.isFinite(directLat) && Number.isFinite(directLng)) {
+            return { lat: directLat, lng: directLng, approx: false };
+        }
+        const nSub = azPrimeNorm(p.bairro);
+        const nCity = azPrimeNorm(p.cidade);
+        if (typeof AZIMUTE_UNIDADES_GEO !== 'undefined' && Array.isArray(AZIMUTE_UNIDADES_GEO)) {
+            let best = null;
+            for (let i = 0; i < AZIMUTE_UNIDADES_GEO.length; i++) {
+                const u = AZIMUTE_UNIDADES_GEO[i];
+                if (!u || !Number.isFinite(Number(u.lat)) || !Number.isFinite(Number(u.lon))) continue;
+                const uBairro = azPrimeNorm(u.bairro);
+                const uCidade = azPrimeNorm(u.cidade);
+                if (nSub && uBairro && (uBairro === nSub || uBairro.includes(nSub) || nSub.includes(uBairro))) {
+                    best = u;
+                    break;
+                }
+                if (!best && nCity && uCidade && (uCidade === nCity || uCidade.includes(nCity) || nCity.includes(uCidade))) {
+                    best = u;
+                }
+            }
+            if (best) {
+                return { lat: Number(best.lat), lng: Number(best.lon), approx: true, refLabel: best.bairro || best.cidade || '' };
+            }
+        }
+        if (nCity === 'belo horizonte') return { lat: -19.9191, lng: -43.9386, approx: true, refLabel: 'Belo Horizonte' };
+        if (nCity === 'contagem') return { lat: -19.9162, lng: -44.0809, approx: true, refLabel: 'Contagem' };
+        return null;
+    }
+
     function azPrimeBuildRouteUrl(p) {
+        const coords = azResolvePrimePostoCoords(p);
+        if (coords) {
+            return 'https://www.google.com/maps/dir/?api=1&destination=' + coords.lat.toFixed(6) + ',' + coords.lng.toFixed(6) + '&travelmode=driving';
+        }
         const dest = [p.enderecoCompleto, p.bairro, p.cidade, p.uf || 'MG'].filter(Boolean).join(', ');
         return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest) + '&travelmode=driving';
     }
@@ -3988,16 +4025,16 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
     function azUpdateHomePrimeFuelCard(city, suburb) {
         const posto = azFindNearestPrimePosto(city, suburb);
         if (!posto) return;
+        const elCard = document.getElementById('homeSupportPrimeFuelCard');
         const elName = document.getElementById('homeClosestPrimeFuelName');
         const elBand = document.getElementById('homeClosestPrimeFuelBandeira');
         const elAddr = document.getElementById('homeClosestPrimeFuelAddr');
         const elInfo = document.getElementById('homeClosestPrimeFuelInfo');
         const elDist = document.getElementById('homeClosestPrimeFuelDist');
-        const elTopCitiesBtn = document.getElementById('homePrimeFuelCitiesTopBtn');
-        const elSideCitiesBtn = document.getElementById('homePrimeFuelCitiesSideBtn');
         const elBtn = document.getElementById('homeClosestPrimeFuelRouteBtn');
 
-        if (elName) elName.textContent = azPrimeTitleCase(posto.nomeFantasia || posto.razaoSocial || 'Posto PRIME');
+        const fmtName = azPrimeTitleCase(posto.nomeFantasia || posto.razaoSocial || 'Posto PRIME');
+        if (elName) elName.textContent = fmtName;
         if (elBand) elBand.textContent = azPrimeTitleCase(posto.bandeira || 'PRIME', { sentenceCase: true });
         if (elAddr) {
             elAddr.textContent = azFormatPrimeAddress(posto.enderecoCompleto, posto.bairro, posto.cidade);
@@ -4006,26 +4043,34 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             elInfo.textContent = azFormatPrimeMetadata(posto.telefone, posto.horarioFuncionamento);
         }
 
-        const pLat = Number(posto.lat);
-        const pLon = Number(posto.lng !== undefined ? posto.lng : posto.lon);
-        const hasDist = Number.isFinite(pLat) && Number.isFinite(pLon) &&
-            typeof azimuteLastGeoLat === 'number' && typeof azimuteLastGeoLon === 'number';
-        if (hasDist) {
-            const distKm = azimuteCalcDistKm(azimuteLastGeoLat, azimuteLastGeoLon, pLat, pLon);
-            const driveEst = calcEstimatedDriveMinutes(distKm);
-            if (elDist) {
-                elDist.textContent = '~' + driveEst.roadKm + 'km • ~' + driveEst.mins + 'min';
-                elDist.classList.remove('hidden');
+        const coords = azResolvePrimePostoCoords(posto);
+        const hasGps = typeof azimuteLastGeoLat === 'number' && typeof azimuteLastGeoLon === 'number';
+        if (elDist) {
+            if (coords && hasGps) {
+                const distKm = azimuteCalcDistKm(azimuteLastGeoLat, azimuteLastGeoLon, coords.lat, coords.lng);
+                const driveEst = calcEstimatedDriveMinutes(distKm);
+                elDist.textContent = '~' + driveEst.roadKm + 'km' + (coords.approx ? ' (aprox.)' : '');
+            } else {
+                elDist.textContent = 'PRIME MG';
             }
-            if (elTopCitiesBtn) elTopCitiesBtn.classList.add('hidden');
-            if (elSideCitiesBtn) elSideCitiesBtn.classList.remove('hidden');
-        } else {
-            if (elDist) elDist.classList.add('hidden');
-            if (elTopCitiesBtn) elTopCitiesBtn.classList.remove('hidden');
-            if (elSideCitiesBtn) elSideCitiesBtn.classList.add('hidden');
+            elDist.classList.remove('hidden');
         }
         if (elBtn) {
             elBtn.href = azPrimeBuildRouteUrl(posto);
+            if (coords) {
+                elBtn.dataset.lat = String(coords.lat);
+                elBtn.dataset.lng = String(coords.lng);
+                elBtn.dataset.approx = coords.approx ? '1' : '0';
+            } else {
+                delete elBtn.dataset.lat;
+                delete elBtn.dataset.lng;
+                delete elBtn.dataset.approx;
+            }
+            elBtn.dataset.name = fmtName;
+        }
+        if (elCard && coords) {
+            elCard.dataset.lat = String(coords.lat);
+            elCard.dataset.lng = String(coords.lng);
         }
     }
 
