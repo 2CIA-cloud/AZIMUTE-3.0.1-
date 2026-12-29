@@ -285,6 +285,47 @@
     return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
   }
 
+  function openExternalGeoApp(lat, lng, label) {
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (plug && typeof plug.openExternalGeoUri === "function") {
+      plug.openExternalGeoUri({ lat: Number(lat), lng: Number(lng), label: String(label || "Destino") })
+        .then(function (res) {
+          if (res && res.opened === false && typeof global.showToast === "function") {
+            global.showToast("Nenhum app offline de navegacao (Organic Maps / OsmAnd) encontrado.", 3500);
+          }
+        }).catch(function () {});
+      return;
+    }
+    try {
+      const geoUrl = "geo:" + Number(lat).toFixed(6) + "," + Number(lng).toFixed(6) + "?q=" + Number(lat).toFixed(6) + "," + Number(lng).toFixed(6);
+      global.location.href = geoUrl;
+    } catch (_) {}
+  }
+
+  function showOfflineGeoShortcutPill(lat, lng, label) {
+    if (typeof document === "undefined") return;
+    let pill = document.getElementById("azOfflineGeoShortcutPill");
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.id = "azOfflineGeoShortcutPill";
+      pill.style.cssText = "position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:100048;display:flex;align-items:center;gap:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:5px 12px;color:#C5A869;font-size:11px;font-weight:700;";
+      document.body.appendChild(pill);
+    }
+    pill.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Abrir em app offline";
+    btn.style.cssText = "background:transparent;border:0;color:#C5A869;font-weight:700;font-size:11px;cursor:pointer;padding:2px 4px;";
+    btn.addEventListener("click", function () { openExternalGeoApp(lat, lng, label); });
+    const cls = document.createElement("button");
+    cls.type = "button";
+    cls.textContent = "X";
+    cls.style.cssText = "background:transparent;border:0;color:#9CA3AF;font-weight:800;font-size:11px;cursor:pointer;padding:2px 4px;";
+    cls.addEventListener("click", function () { if (pill && pill.parentNode) pill.parentNode.removeChild(pill); });
+    pill.appendChild(btn);
+    pill.appendChild(cls);
+  }
+
   function openOfflineVectorRoute(destLat, destLng, destName) {
     const latNum = Number(destLat);
     const lngNum = Number(destLng);
@@ -293,6 +334,7 @@
       try { global.showView("gps"); } catch (_) {}
     }
     const label = destName || "Destino";
+    showOfflineGeoShortcutPill(latNum, lngNum, label);
     const dispatchRoute = function () {
       if (global.azGeoMap && typeof global.azimuteGeoRouteTo === "function") {
         try { global.azGeoMap.resize(); } catch (_) {}

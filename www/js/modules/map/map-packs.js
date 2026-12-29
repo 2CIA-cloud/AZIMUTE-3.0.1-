@@ -925,7 +925,7 @@
         warnHtml +
         '<div class="flex flex-col gap-1.5 pt-1">' +
           '<button type="button" id="azIncomingIncorpBtn" class="az-btn-pri" style="width:100%;">Incorporar na colcha</button>' +
-          '<button type="button" id="azIncomingPreviewBtn" class="az-btn-sec" style="width:100%;">So visualizar</button>' +
+          '<button type="button" id="azIncomingPreviewBtn" class="az-btn-sec" style="width:100%;">Só visualizar</button>' +
           (existing ? '<button type="button" id="azIncomingUpdateBtn" class="az-btn-sec" style="width:100%;border-color:#C5A869;color:#C5A869;">Atualizar existente</button>' : '') +
         '</div>' +
       '</div>';
@@ -1197,10 +1197,10 @@
             '<span>Exportar desenhos (.azmap.json)</span>' +
             '<button type="button" id="azExportPackCloseBtn" aria-label="Fechar">X</button>' +
           '</div>' +
-          '<label class="az-map-pack-field"><span>Titulo</span><input id="azExportPackTitle" type="text" maxlength="64" placeholder="Ex.: Croqui 125a Cia"></label>' +
+          '<label class="az-map-pack-field"><span>Título</span><input id="azExportPackTitle" type="text" maxlength="64" placeholder="Ex.: Croqui 125a Cia"></label>' +
           '<label class="az-map-pack-field"><span>Unidade / Setor</span><input id="azExportPackUnit" type="text" maxlength="40" placeholder="Ex.: 22o BPM - 125a Cia"></label>' +
-          '<label class="az-map-pack-field"><span>Versao</span><input id="azExportPackVersion" type="text" maxlength="16" value="1.0"></label>' +
-          '<label class="az-map-pack-field"><span>Observacao</span><textarea id="azExportPackNote" rows="2" maxlength="200" placeholder="Notas de campo"></textarea></label>' +
+          '<label class="az-map-pack-field"><span>Versão</span><input id="azExportPackVersion" type="text" maxlength="16" value="1.0"></label>' +
+          '<label class="az-map-pack-field"><span>Observação</span><textarea id="azExportPackNote" rows="2" maxlength="200" placeholder="Notas de campo"></textarea></label>' +
           '<div id="azExportPackMsg" class="az-map-pack-msg"></div>' +
           '<div class="az-map-pack-modal-actions">' +
             '<button type="button" id="azExportPackCancelBtn" class="az-btn-sec">Cancelar</button>' +

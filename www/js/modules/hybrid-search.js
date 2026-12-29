@@ -1235,6 +1235,39 @@
         if (seq !== activeSearchSeq) return;
 
         const localHits = buildLocalCandidates(q);
+        try {
+          const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+          if (plug && typeof plug.searchOfflineQthIndex === "function" && q.length >= 3) {
+            const natSearch = await plug.searchOfflineQthIndex({ query: q, limit: 8 }).catch(() => null);
+            if (seq !== activeSearchSeq) return;
+            if (natSearch && natSearch.available && Array.isArray(natSearch.items) && natSearch.items.length) {
+              const gps = getCurrentGps();
+              const seenLocal = new Set(localHits.map((x) => `${normText(x.title)}_${x.lat.toFixed(4)}`));
+              natSearch.items.forEach((it) => {
+                const lt = Number(it.lat), ln = Number(it.lng);
+                if (!it.title || !Number.isFinite(lt) || !Number.isFinite(ln)) return;
+                const key = `${normText(it.title)}_${lt.toFixed(4)}`;
+                if (seenLocal.has(key)) return;
+                seenLocal.add(key);
+                const distKm = haversineKm(gps.lat, gps.lng, lt, ln);
+                localHits.push({
+                  title: String(it.title).trim(),
+                  subtitle: [it.suburb, it.city].filter(Boolean).join(" • "),
+                  lat: lt,
+                  lng: ln,
+                  badge: resolveBadge(`${it.title} ${it.suburb || ""}`, "", lt, ln),
+                  category: "Logradouro",
+                  distKm,
+                  score: 70 - Math.min(18, distKm * 0.45),
+                  isExactMatch: false,
+                  fuzzyDist: 1,
+                  source: "sqlite-offline"
+                });
+              });
+              localHits.sort((a, b) => (b.score || 0) - (a.score || 0) || (a.distKm || 0) - (b.distKm || 0));
+            }
+          }
+        } catch (_) {}
         const shouldQueryOnline = isOnline && q.length >= MIN_QUERY_LEN;
 
         renderResultsList(listEl, localHits, selectDestination2D, {

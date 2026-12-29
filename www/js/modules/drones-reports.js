@@ -842,7 +842,16 @@
 
             if (navigator.onLine === false) {
                 if (spinner) spinner.classList.remove('animate-spin');
-                setRpasPanelIndeterminate('Dispositivo offline sem telemetria meteorológica em tempo real. Não é possível validar vento, rajadas, chuva e visibilidade atuais.');
+                if (azimuteRpasLastWeatherSnapshot && azimuteRpasLastWeatherSnapshot.hasValidWeather) {
+                    renderRpasEvaluationResult(azimuteRpasLastWeatherSnapshot, false);
+                    const badge = document.getElementById('rpasFlightHeaderModelBadge');
+                    if (badge) {
+                        const hhmm = String(azimuteRpasLastWeatherSnapshot.timeStr || '').slice(0, 5) || '--:--';
+                        badge.textContent = 'Sem rede • Ultima leitura: ' + hhmm;
+                    }
+                    return;
+                }
+                setRpasPanelIndeterminate('Sem rede: clima em tempo real indisponivel offline.');
                 return;
             }
 

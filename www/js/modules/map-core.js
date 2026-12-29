@@ -1863,13 +1863,20 @@ function initAzimuteGeo() {
       const beforeId = firstSymbol ? firstSymbol.id : undefined;
 
       if (activeLayers.relevo && !(Boolean(getTacState().satMode) && isAdaptiveEcoActive(true))) {
+        const useLocalDem = Boolean(
+          (navigator.onLine === false || (window.AzMapOffline && window.AzMapOffline.isOfflineActive())) &&
+          window.AzPmtiles && typeof window.AzPmtiles.hasArchive === "function" && window.AzPmtiles.hasArchive("az-bh-rmbh-dem")
+        );
+        const demTiles = useLocalDem
+          ? ["pmtiles://az-bh-rmbh-dem/{z}/{x}/{y}.png"]
+          : ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"];
         if (!m.getSource("az-dem-src")) {
           m.addSource("az-dem-src", {
             type: "raster-dem",
-            tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+            tiles: demTiles,
             encoding: "terrarium",
             tileSize: 256,
-            maxzoom: 15
+            maxzoom: useLocalDem ? 12 : 15
           });
         }
         if (!m.getLayer("az-hillshade-layer")) {
@@ -6030,6 +6037,75 @@ function initAzimuteGeo() {
     }
   }
 
+  let _localDemArchiveReady = null;
+  async function ensureLocalDemArchive() {
+    if (!window.AzPmtiles) return null;
+    if (typeof window.AzPmtiles.hasArchive === "function" && window.AzPmtiles.hasArchive("az-bh-rmbh-dem")) {
+      return window.AzPmtiles;
+    }
+    if (_localDemArchiveReady === false) return null;
+    try {
+      if (typeof window.AzPmtiles.openNativeFilesDirArchive === "function") {
+        await window.AzPmtiles.openNativeFilesDirArchive("bh-rmbh-dem.pmtiles", "az-bh-rmbh-dem");
+        _localDemArchiveReady = true;
+        return window.AzPmtiles;
+      }
+    } catch (_) {
+      _localDemArchiveReady = false;
+    }
+    return null;
+  }
+
+  async function sampleLocalDemElevations(allPts) {
+    const pmt = await ensureLocalDemArchive();
+    if (!pmt || typeof pmt.fetchTile !== "function" || typeof createImageBitmap !== "function") return null;
+    const z = 12;
+    const n = Math.pow(2, z);
+    const tileCache = new Map();
+    const out = new Array(allPts.length).fill(null);
+
+    for (let i = 0; i < allPts.length; i++) {
+      const lat = Number(allPts[i].lat);
+      const lng = Number(allPts[i].lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const xFloat = ((lng + 180) / 360) * n;
+      const latRad = (lat * Math.PI) / 180;
+      const yFloat = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+      const tx = Math.max(0, Math.min(n - 1, Math.floor(xFloat)));
+      const ty = Math.max(0, Math.min(n - 1, Math.floor(yFloat)));
+      const px = Math.max(0, Math.min(255, Math.floor((xFloat - tx) * 256)));
+      const py = Math.max(0, Math.min(255, Math.floor((yFloat - ty) * 256)));
+      const key = `${z}/${tx}/${ty}`;
+
+      try {
+        let imgData = tileCache.get(key);
+        if (imgData === undefined) {
+          const bytes = await pmt.fetchTile("az-bh-rmbh-dem", z, tx, ty);
+          if (!bytes || !bytes.byteLength) {
+            tileCache.set(key, null);
+            continue;
+          }
+          const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          const canvas = (typeof OffscreenCanvas === "function")
+            ? new OffscreenCanvas(256, 256)
+            : Object.assign(document.createElement("canvas"), { width: 256, height: 256 });
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(bmp, 0, 0, 256, 256);
+          if (typeof bmp.close === "function") bmp.close();
+          imgData = ctx.getImageData(0, 0, 256, 256).data;
+          tileCache.set(key, imgData);
+        }
+        if (!imgData) continue;
+        const idx = (py * 256 + px) * 4;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+        out[i] = Math.round(((r * 256 + g + b / 256) - 32768) * 10) / 10;
+      } catch (_) {}
+    }
+    return out.some((v) => typeof v === "number") ? out : null;
+  }
+
   async function enrichStreetsAndGridElevation(centerLat, centerLng, streetsList) {
     const sample = streetsList.slice(0, 8);
     const allPts = [
@@ -6041,29 +6117,43 @@ function initAzimuteGeo() {
     const lngs = allPts.map((p) => p.lng.toFixed(5)).join(",");
 
     let elevations = null;
+    const isOff = navigator.onLine === false || (window.AzMapOffline && window.AzMapOffline.isOfflineActive());
 
-    try {
-      const locs = allPts.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join("|");
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(`https://api.opentopodata.org/v1/srtm30m?locations=${locs}`, { signal: ctrl.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const d = await res.json();
-        if (d && Array.isArray(d.results) && d.results.length === allPts.length) {
-          elevations = d.results.map((item) => item.elevation);
-        }
-      }
-    } catch (e) {}
+    if (isOff) {
+      elevations = await sampleLocalDemElevations(allPts);
+    }
 
-    if (!elevations) {
+    if (!elevations && !isOff) {
       try {
-        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lngs}`);
+        const locs = allPts.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join("|");
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2000);
+        const res = await fetch(`https://api.opentopodata.org/v1/srtm30m?locations=${locs}`, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const d = await res.json();
+          if (d && Array.isArray(d.results) && d.results.length === allPts.length) {
+            elevations = d.results.map((item) => item.elevation);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (!elevations && !isOff) {
+      try {
+        const ctrl2 = new AbortController();
+        const timer2 = setTimeout(() => ctrl2.abort(), 2000);
+        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lngs}`, { signal: ctrl2.signal });
+        clearTimeout(timer2);
         const data = await res.json();
         if (Array.isArray(data.elevation) && data.elevation.length === allPts.length) {
           elevations = data.elevation;
         }
       } catch (e) {}
+    }
+
+    if (!elevations) {
+      elevations = await sampleLocalDemElevations(allPts);
     }
 
     if (!elevations || !elevations.length) return;

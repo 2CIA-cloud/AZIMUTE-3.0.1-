@@ -425,7 +425,7 @@
         var colcha = getColchaStatusForPost(post);
         var mainActionLabel = 'Baixar e Incorporar';
         if (colcha.state === 'update') mainActionLabel = 'Atualizar (v' + escapeHtml(post.version) + ')';
-        else if (colcha.state === 'installed') mainActionLabel = 'Ja na colcha';
+        else if (colcha.state === 'installed') mainActionLabel = 'Já na colcha';
 
         var featCount = post.pack && post.pack.features && Array.isArray(post.pack.features.features)
           ? post.pack.features.features.length : 0;
@@ -460,7 +460,7 @@
             '<div class="flex flex-wrap gap-1.5 pt-1">' +
               '<button type="button" data-mact="install" class="px-2.5 py-1 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-[11px] font-bold cursor-pointer">' + mainActionLabel + '</button>' +
               '<button type="button" data-mact="preview" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-[11px] font-bold cursor-pointer">Ver no mapa</button>' +
-              '<button type="button" data-mact="thread" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-200 text-[11px] cursor-pointer">Comentarios (' + post.comments.length + ')</button>' +
+              '<button type="button" data-mact="thread" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-200 text-[11px] cursor-pointer">Comentários / Revisões (' + post.comments.length + ')</button>' +
               '<button type="button" data-mact="share" class="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[#C5A869] text-[11px] cursor-pointer">Compartilhar</button>' +
               '<button type="button" data-mact="export" class="px-2 py-1 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 text-[10px] cursor-pointer">.azpost</button>' +
             '</div>' +
@@ -473,7 +473,7 @@
                 '</div>' +
                 '<div class="flex flex-wrap gap-1.5">' +
                   '<button type="button" data-mact="confirm-field" class="px-2 py-1 rounded bg-[#141416] border border-emerald-500/40 text-emerald-300 text-[10px]">Confirmar em campo hoje</button>' +
-                  '<label class="px-2 py-1 rounded bg-[#141416] border border-[#C5A869]/40 text-[#C5A869] text-[10px] cursor-pointer">Anexar revisao (.azmap.json)<input type="file" data-mact="attach-rev" accept=".json,.azmap" hidden></label>' +
+                  '<label class="px-2 py-1 rounded bg-[#141416] border border-[#C5A869]/40 text-[#C5A869] text-[10px] cursor-pointer">Anexar revisão (.azmap.json)<input type="file" data-mact="attach-rev" accept=".json,.azmap" hidden></label>' +
                 '</div>' +
               '</div>'
             ) : '') +

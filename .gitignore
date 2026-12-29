@@ -28,5 +28,8 @@ tmp/
 *.log
 *.osm.pbf
 *.pmtiles
+*.json.gz
+*.sqlite
+*.db
 planetiler.jar
 offline-map-build/

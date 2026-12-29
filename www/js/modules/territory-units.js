@@ -1270,6 +1270,23 @@
         }
 
         async function applyLocalOfflineQthFallback(lat, lon, acc, mySeq, vecMatch) {
+            try {
+                const plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+                if (plug && typeof plug.lookupOfflineQthCell === 'function') {
+                    const natRes = await plug.lookupOfflineQthCell({ lat: lat, lng: lon, limit: 3 }).catch(() => null);
+                    if (natRes && natRes.available && Array.isArray(natRes.items) && natRes.items.length && mySeq === _azQthLookupSeq) {
+                        const hit = natRes.items[0];
+                        const natRoad = applyScopedDictToRoad(hit.street, hit.suburb, hit.city, lat, lon, '');
+                        applyResolvedQthUi({
+                            road: natRoad, resolvedNumber: '', numberKind: 'none',
+                            cornerRoad: hit.corner || null, suburb: hit.suburb || '', city: hit.city || 'Belo Horizonte', postcode: '',
+                            qthSource: 'sqlite-offline-index', lat: lat, lon: lon, acc: acc
+                        });
+                        setGpsOnlineState(false, 'GPS Offline (Indice Local)', acc);
+                        return;
+                    }
+                }
+            } catch (_) {}
             const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
                 ? await window.AzIdb.lookupOfflineQth(lat, lon).catch(() => null)
                 : null;
@@ -4049,7 +4066,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             if (coords && hasGps) {
                 const distKm = azimuteCalcDistKm(azimuteLastGeoLat, azimuteLastGeoLon, coords.lat, coords.lng);
                 const driveEst = calcEstimatedDriveMinutes(distKm);
-                elDist.textContent = '~' + driveEst.roadKm + 'km' + (coords.approx ? ' (aprox.)' : '');
+                elDist.textContent = '~' + driveEst.roadKm + 'km' + (coords.approx ? ' • Aprox. (bairro)' : '');
             } else {
                 elDist.textContent = 'PRIME MG';
             }

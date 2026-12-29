@@ -3567,6 +3567,7 @@ public class AzimuteNativePlugin extends Plugin {
                     it.put("version", version != null ? version : "1.0");
                     it.put("sizeBytes", packFile.length());
                     if (sha256 != null) it.put("sha256", sha256);
+                    it.put("type", packFile.getName().contains("dem") ? "dem-terrain" : "base-vector");
                     it.put("downloadedAt", it.optLong("downloadedAt", now));
                     it.put("lastUsedAt", now);
                     next.put(it);
@@ -3584,6 +3585,7 @@ public class AzimuteNativePlugin extends Plugin {
                 item.put("version", version != null ? version : "1.0");
                 item.put("sizeBytes", packFile.length());
                 item.put("sha256", sha256 != null ? sha256 : "");
+                item.put("type", packFile.getName().contains("dem") ? "dem-terrain" : "base-vector");
                 item.put("downloadedAt", now);
                 item.put("lastUsedAt", now);
                 next.put(item);
@@ -4080,6 +4082,10 @@ public class AzimuteNativePlugin extends Plugin {
                     call.reject("HTTP " + code + " ao baixar pacote regional");
                     return;
                 }
+                if (code == 200 && partFile.exists()) {
+                    try { partFile.delete(); } catch (Exception ignored) {}
+                    append = false;
+                }
                 try (java.io.InputStream in = conn.getInputStream();
                      java.io.FileOutputStream fos = new java.io.FileOutputStream(partFile, append)) {
                     byte[] buf = new byte[64 * 1024];
@@ -4134,6 +4140,161 @@ public class AzimuteNativePlugin extends Plugin {
                 if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    private String normQthQuery(String raw) {
+        if (raw == null) return "";
+        String n = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{InCombiningDiacriticalMarks}+", "");
+        return n.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ").trim();
+    }
+
+    @PluginMethod
+    public void lookupOfflineQthCell(PluginCall call) {
+        final double lat = call.getDouble("lat", Double.NaN);
+        final double lng = call.getDouble("lng", Double.NaN);
+        final int limit = Math.max(1, Math.min(20, call.getInt("limit", 5)));
+        if (Double.isNaN(lat) || Double.isNaN(lng)) {
+            JSObject empty = new JSObject();
+            empty.put("available", false);
+            empty.put("items", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        mlOcrExec.execute(() -> {
+            java.io.File dbFile = new java.io.File(new java.io.File(getContext().getFilesDir(), "maps"), "bh-rmbh-qth.sqlite");
+            if (!dbFile.exists() || !dbFile.isFile()) {
+                JSObject empty = new JSObject();
+                empty.put("available", false);
+                empty.put("items", new JSArray());
+                call.resolve(empty);
+                return;
+            }
+            int cLat = (int) Math.round(lat * 100.0);
+            int cLng = (int) Math.round(lng * 100.0);
+            try (android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    dbFile.getAbsolutePath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+                 android.database.Cursor cur = db.rawQuery(
+                    "SELECT name, suburb, city, lat, lng, corner FROM qth_streets " +
+                    "WHERE cell_lat BETWEEN ? AND ? AND cell_lng BETWEEN ? AND ? LIMIT 250",
+                    new String[] {
+                        String.valueOf(cLat - 1), String.valueOf(cLat + 1),
+                        String.valueOf(cLng - 1), String.valueOf(cLng + 1)
+                    })) {
+                java.util.List<JSONObject> hits = new java.util.ArrayList<>();
+                while (cur != null && cur.moveToNext()) {
+                    double rLat = cur.getDouble(3);
+                    double rLng = cur.getDouble(4);
+                    double dLat = rLat - lat;
+                    double dLng = (rLng - lng) * Math.cos(Math.toRadians(lat));
+                    double d2 = dLat * dLat + dLng * dLng;
+                    JSONObject obj = new JSONObject();
+                    obj.put("street", cur.getString(0));
+                    obj.put("suburb", cur.getString(1));
+                    obj.put("city", cur.getString(2));
+                    obj.put("lat", rLat);
+                    obj.put("lng", rLng);
+                    obj.put("corner", cur.getString(5));
+                    obj.put("_d2", d2);
+                    hits.add(obj);
+                }
+                hits.sort((a, b) -> Double.compare(a.optDouble("_d2", 999), b.optDouble("_d2", 999)));
+                JSArray arr = new JSArray();
+                for (int i = 0; i < Math.min(limit, hits.size()); i++) {
+                    JSONObject it = hits.get(i);
+                    it.remove("_d2");
+                    arr.put(it);
+                }
+                JSObject ret = new JSObject();
+                ret.put("available", true);
+                ret.put("items", arr);
+                call.resolve(ret);
+            } catch (Exception err) {
+                JSObject fail = new JSObject();
+                fail.put("available", false);
+                fail.put("items", new JSArray());
+                call.resolve(fail);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void searchOfflineQthIndex(PluginCall call) {
+        final String qNorm = normQthQuery(call.getString("query", ""));
+        final int limit = Math.max(1, Math.min(30, call.getInt("limit", 12)));
+        if (qNorm.length() < 2) {
+            JSObject empty = new JSObject();
+            empty.put("available", false);
+            empty.put("items", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        mlOcrExec.execute(() -> {
+            java.io.File dbFile = new java.io.File(new java.io.File(getContext().getFilesDir(), "maps"), "bh-rmbh-qth.sqlite");
+            if (!dbFile.exists() || !dbFile.isFile()) {
+                JSObject empty = new JSObject();
+                empty.put("available", false);
+                empty.put("items", new JSArray());
+                call.resolve(empty);
+                return;
+            }
+            try (android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    dbFile.getAbsolutePath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+                 android.database.Cursor cur = db.rawQuery(
+                    "SELECT name, suburb, city, lat, lng FROM qth_streets WHERE name_norm LIKE ? LIMIT ?",
+                    new String[] { "%" + qNorm + "%", String.valueOf(limit) })) {
+                JSArray arr = new JSArray();
+                while (cur != null && cur.moveToNext()) {
+                    JSONObject obj = new JSONObject();
+                    obj.put("title", cur.getString(0));
+                    obj.put("suburb", cur.getString(1));
+                    obj.put("city", cur.getString(2));
+                    obj.put("lat", cur.getDouble(3));
+                    obj.put("lng", cur.getDouble(4));
+                    arr.put(obj);
+                }
+                JSObject ret = new JSObject();
+                ret.put("available", true);
+                ret.put("items", arr);
+                call.resolve(ret);
+            } catch (Exception err) {
+                JSObject fail = new JSObject();
+                fail.put("available", false);
+                fail.put("items", new JSArray());
+                call.resolve(fail);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void openExternalGeoUri(PluginCall call) {
+        double lat = call.getDouble("lat", Double.NaN);
+        double lng = call.getDouble("lng", Double.NaN);
+        String label = call.getString("label", "Destino");
+        if (Double.isNaN(lat) || Double.isNaN(lng)) {
+            call.reject("Coordenadas invalidas");
+            return;
+        }
+        try {
+            String encoded = Uri.encode(label != null ? label : "Destino");
+            String geo = String.format(java.util.Locale.ROOT, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", lat, lng, lat, lng, encoded);
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(geo));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (android.content.ActivityNotFoundException err) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            ret.put("reason", "NO_APP");
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            ret.put("reason", err.getMessage());
+            call.resolve(ret);
+        }
     }
 
     private void dispatchService(PluginCall call, String action) {
