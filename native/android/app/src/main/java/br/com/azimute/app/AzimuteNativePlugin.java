@@ -4297,6 +4297,41 @@ public class AzimuteNativePlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void getLastBgFix(PluginCall call) {
+        try {
+            JSONObject fix = AzimuteBgMqttService.getLastFixJson(getContext());
+            int batPct = -1;
+            try {
+                BatteryManager bm = (BatteryManager) getContext().getSystemService(Context.BATTERY_SERVICE);
+                if (bm != null) batPct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            } catch (Exception ignored) {}
+            boolean ignoringBat = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                try {
+                    android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+                    if (pm != null) ignoringBat = pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+                } catch (Exception ignored) {}
+            }
+            JSObject ret = new JSObject();
+            ret.put("hasFix", fix.has("lat") && fix.has("lng"));
+            if (fix.has("lat")) ret.put("lat", fix.optDouble("lat"));
+            if (fix.has("lng")) ret.put("lng", fix.optDouble("lng"));
+            ret.put("accuracy", fix.optDouble("accuracy", 0.0));
+            ret.put("speed", fix.optDouble("speed", 0.0));
+            ret.put("bearing", fix.optDouble("bearing", 0.0));
+            ret.put("ts", fix.optLong("ts", 0L));
+            ret.put("provider", fix.optString("provider", ""));
+            ret.put("isOffline", AzimuteBgMqttService.isOfflineState());
+            ret.put("pendingQueueCount", AzimuteBgMqttService.getPendingQueueCount());
+            ret.put("batteryPct", batPct >= 0 && batPct <= 100 ? batPct : -1);
+            ret.put("isIgnoringBatteryOptimizations", ignoringBat);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("getLastBgFix failed: " + err.getMessage());
+        }
+    }
+
     private void dispatchService(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), AzimuteQthService.class);

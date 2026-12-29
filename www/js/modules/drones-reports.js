@@ -847,7 +847,7 @@
                     const badge = document.getElementById('rpasFlightHeaderModelBadge');
                     if (badge) {
                         const hhmm = String(azimuteRpasLastWeatherSnapshot.timeStr || '').slice(0, 5) || '--:--';
-                        badge.textContent = 'Sem rede • Ultima leitura: ' + hhmm;
+                        badge.textContent = 'Sem rede • Última leitura: ' + hhmm;
                     }
                     return;
                 }

@@ -433,7 +433,16 @@
       modalState.style.color = health.textColor;
     }
     if (modalQueue) {
-      modalQueue.textContent = health.pendingPts + " pts";
+      const via = (global.AzTransport && typeof global.AzTransport.selectActiveTransport === "function")
+        ? global.AzTransport.selectActiveTransport() : "MQTT";
+      const viaLabel = via === "APRS_K1" ? "APRS K1" : (via === "BLE_MESH" ? "BLE Mesh" : (via === "LOCAL_QUEUE" ? "Fila local pendente" : "MQTT"));
+      modalQueue.textContent = health.pendingPts + " pts • Via: " + viaLabel;
+    }
+    const guideVia = document.getElementById("azGuideNetStatusText");
+    if (guideVia && global.AzTransport && typeof global.AzTransport.selectActiveTransport === "function") {
+      const via = global.AzTransport.selectActiveTransport();
+      const viaLabel = via === "APRS_K1" ? "APRS K1" : (via === "BLE_MESH" ? "BLE Mesh" : (via === "LOCAL_QUEUE" ? "Fila local" : "MQTT"));
+      guideVia.textContent = health.state + " • " + viaLabel;
     }
     return health;
   }
@@ -1165,6 +1174,73 @@
     });
   }
 
+  const _aprsRxFeatures = [];
+
+  function applyAprsRxLayerToMap(m) {
+    if (!m || typeof m.getSource !== "function" || !_aprsRxFeatures.length) return false;
+    const fc = { type: "FeatureCollection", features: _aprsRxFeatures };
+    try {
+      const srcId = "az-aprs-rx-src";
+      if (m.getSource(srcId)) {
+        m.getSource(srcId).setData(fc);
+      } else {
+        m.addSource(srcId, { type: "geojson", data: fc });
+        m.addLayer({
+          id: "az-aprs-rx-pt",
+          type: "circle",
+          source: srcId,
+          paint: { "circle-radius": 7, "circle-color": "#C5A869", "circle-stroke-width": 2, "circle-stroke-color": "#0D0D0D" }
+        });
+        m.addLayer({
+          id: "az-aprs-rx-lbl",
+          type: "symbol",
+          source: srcId,
+          layout: {
+            "text-field": ["get", "title"],
+            "text-font": ["Noto Sans Regular"],
+            "text-size": 11,
+            "text-offset": [0, 1.3],
+            "text-anchor": "top"
+          },
+          paint: { "text-color": "#C5A869", "text-halo-color": "#0D0D0D", "text-halo-width": 1.5 }
+        });
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function plotAprsPacketOnMap(pkt) {
+    if (!pkt || !Number.isFinite(Number(pkt.lat)) || !Number.isFinite(Number(pkt.lng))) return false;
+    const tsMs = Number(pkt.timestampMs || Date.now());
+    const timeLabel = new Date(tsMs).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const title = String(pkt.qra || pkt.src || "APRS") + " • APRS K1 • " + timeLabel;
+    const feat = {
+      type: "Feature",
+      properties: { title: title, src: String(pkt.src || "APRS K1"), ts: tsMs },
+      geometry: { type: "Point", coordinates: [Number(pkt.lng), Number(pkt.lat)] }
+    };
+    const idx = _aprsRxFeatures.findIndex(function (f) { return f.properties.src === feat.properties.src; });
+    if (idx >= 0) _aprsRxFeatures[idx] = feat;
+    else _aprsRxFeatures.push(feat);
+
+    const m = global.azGeoMap || global.AzGeoMap;
+    if (!m || typeof m.getSource !== "function") return true;
+    if (m.isStyleLoaded && m.isStyleLoaded()) applyAprsRxLayerToMap(m);
+    else m.once("style.load", function () { applyAprsRxLayerToMap(m); });
+    return true;
+  }
+
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("az:map_core_ready", function (ev) {
+      const m = ev && ev.detail && ev.detail.map;
+      if (!m) return;
+      if (m.isStyleLoaded && m.isStyleLoaded()) applyAprsRxLayerToMap(m);
+      m.on("style.load", function () { applyAprsRxLayerToMap(m); });
+    });
+  }
+
   if (typeof document !== "undefined") {
     const bootOfflineUi = function () {
       bindOfflineRouteInterception();
@@ -1176,6 +1252,10 @@
       initTerritorialFocusControls();
       renderCatalogUpdateBox();
       if (getCatalogUrl()) checkRegionalCatalogUpdate(false);
+      if (global.AzRuntime && global.AzRuntime.events && typeof global.AzRuntime.events.on === "function") {
+        global.AzRuntime.events.on("aprs:packet", plotAprsPacketOnMap);
+        global.AzRuntime.events.on("transport:route-updated", function () { refreshNetStatusUi(); });
+      }
     };
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", bootOfflineUi);

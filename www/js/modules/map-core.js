@@ -365,6 +365,9 @@ function initAzimuteGeo() {
         window.AzMapPacks.syncEnabledPacksToMap(map);
       }
     });
+    if (typeof ensureLocalDemArchive === "function") {
+      ensureLocalDemArchive().catch(() => {});
+    }
     map.on("idle", () => {
       if (_azStyleLoadStartMs > 0) {
         const elapsed = performance.now() - _azStyleLoadStartMs;

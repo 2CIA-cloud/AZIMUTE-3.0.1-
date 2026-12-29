@@ -1459,6 +1459,13 @@
     _aprsActive = Boolean(res && (res.running || res.background || res.ok));
     saveAprsConfig({ enabled: _aprsActive });
     emitRuntimeEvent("aprs:status", { active: _aprsActive });
+    if (_aprsActive) {
+      const k1Tip = "Cabo K1 ativo: mantenha volume/ganho moderado (60-75%) e confira squelch/VOX do radio para nao cortar o preambulo.";
+      emitRuntimeEvent("aprs:k1-notice", { message: k1Tip });
+      if (typeof global.showToast === "function") {
+        try { global.showToast(k1Tip, 5500); } catch (_) {}
+      }
+    }
     return res;
   }
 
@@ -1535,6 +1542,126 @@
     return { warned: true, message: msg, telemetry: tel };
   }
 
+  const APRS_INTERVAL_KEY = "az_aprs_tx_interval_sec_v1";
+  let _lastAprsFixSentMs = 0;
+  let _lastDeliveryRouteState = {
+    route: "MQTT",
+    mode: "MQTT",
+    lastSentAt: 0,
+    pendingQueueCount: 0,
+    batteryPct: -1,
+    isIgnoringBatteryOptimizations: true
+  };
+
+  function getAprsTxIntervalSec() {
+    try {
+      const n = Number(getStorage() && getStorage().getItem(APRS_INTERVAL_KEY));
+      if (Number.isFinite(n) && n >= 30 && n <= 60) return Math.round(n);
+    } catch (_) {}
+    return 45;
+  }
+
+  function setAprsTxIntervalSec(sec) {
+    const val = Math.max(30, Math.min(60, Math.round(Number(sec) || 45)));
+    try { if (getStorage()) getStorage().setItem(APRS_INTERVAL_KEY, String(val)); } catch (_) {}
+    return val;
+  }
+
+  async function readLastBgFix() {
+    try {
+      const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+      if (plug && typeof plug.getLastBgFix === "function") {
+        const res = await plug.getLastBgFix();
+        if (res) return res;
+      }
+    } catch (_) {}
+    return {
+      hasFix: false,
+      isOffline: global.navigator ? (global.navigator.onLine === false) : false,
+      pendingQueueCount: 0,
+      batteryPct: -1,
+      isIgnoringBatteryOptimizations: true
+    };
+  }
+
+  function selectActiveTransport() {
+    const online = !global.navigator || global.navigator.onLine !== false;
+    const roomOn = Boolean(_roomClient && _roomClient.isConnected());
+    if (roomOn || (online && !_aprsActive)) {
+      return "MQTT";
+    }
+    if (_aprsActive) {
+      return "APRS_K1";
+    }
+    if (global.AzBleMeshContract && typeof global.AzBleMeshContract.isAvailable === "function" && global.AzBleMeshContract.isAvailable()) {
+      return "BLE_MESH";
+    }
+    return "LOCAL_QUEUE";
+  }
+
+  function getDeliveryRouteState() {
+    return Object.assign({}, _lastDeliveryRouteState);
+  }
+
+  async function dispatchCompactFixWithSelector(opts) {
+    const options = opts && typeof opts === "object" ? opts : {};
+    const bg = await readLastBgFix();
+    if (Number.isFinite(Number(bg.batteryPct)) && bg.batteryPct >= 0) {
+      await checkLowBatteryExemptionWarning(bg.batteryPct);
+    }
+    const via = selectActiveTransport();
+    const fix = {
+      uid: String(options.uid || getOrLockUserCode() || ""),
+      lat: Number.isFinite(Number(options.lat)) ? Number(options.lat) : Number(bg.lat),
+      lng: Number.isFinite(Number(options.lng)) ? Number(options.lng) : Number(bg.lng),
+      ts: Number(options.ts || bg.ts || Date.now()),
+      emergency: Boolean(options.emergency)
+    };
+
+    _lastDeliveryRouteState = {
+      route: via === "APRS_K1" ? "APRS K1" : (via === "BLE_MESH" ? "BLE Mesh" : (via === "LOCAL_QUEUE" ? "Fila local pendente" : "MQTT")),
+      mode: via,
+      lastSentAt: _lastDeliveryRouteState.lastSentAt,
+      pendingQueueCount: Number(bg.pendingQueueCount) || 0,
+      batteryPct: Number(bg.batteryPct),
+      isIgnoringBatteryOptimizations: Boolean(bg.isIgnoringBatteryOptimizations)
+    };
+
+    if (via === "APRS_K1" && Number.isFinite(fix.lat) && Number.isFinite(fix.lng)) {
+      const now = Date.now();
+      const minGapMs = getAprsTxIntervalSec() * 1000;
+      if (_aprsTxBusy) {
+        emitRuntimeEvent("transport:route-updated", getDeliveryRouteState());
+        return { ok: false, route: via, reason: "aprs_tx_busy" };
+      }
+      if (!options.onDemand && !fix.emergency && (now - _lastAprsFixSentMs) < minGapMs) {
+        emitRuntimeEvent("transport:route-updated", getDeliveryRouteState());
+        return { ok: false, route: via, reason: "aprs_rate_limit" };
+      }
+      _lastAprsFixSentMs = now;
+      const res = await sendAprsEnvelope({
+        type: fix.emergency ? "E" : "P",
+        qra: fix.uid,
+        lat: fix.lat,
+        lng: fix.lng,
+        text: "ts:" + Math.floor(fix.ts / 1000) + (fix.emergency ? "|EMG" : "")
+      });
+      if (res && res.ok) _lastDeliveryRouteState.lastSentAt = Date.now();
+      emitRuntimeEvent("transport:route-updated", getDeliveryRouteState());
+      return Object.assign({ route: via }, res || { ok: false });
+    }
+
+    if (via === "BLE_MESH" && Number.isFinite(fix.lat) && Number.isFinite(fix.lng)) {
+      const res = await global.AzBleMeshContract.sendCompactFix(fix);
+      if (res && res.ok) _lastDeliveryRouteState.lastSentAt = Date.now();
+      emitRuntimeEvent("transport:route-updated", getDeliveryRouteState());
+      return Object.assign({ route: via }, res || { ok: false });
+    }
+
+    emitRuntimeEvent("transport:route-updated", getDeliveryRouteState());
+    return { ok: via === "MQTT", route: via, pendingQueueCount: _lastDeliveryRouteState.pendingQueueCount };
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -1591,6 +1718,12 @@
     isAprsK1Active: function () { return _aprsActive; },
     getAprsK1Stats: function () { return Object.assign({ active: _aprsActive, queueDepth: _aprsTxQueue.length }, _aprsStats); },
     getNativeBackgroundTelemetry: getNativeBackgroundTelemetry,
-    checkLowBatteryExemptionWarning: checkLowBatteryExemptionWarning
+    checkLowBatteryExemptionWarning: checkLowBatteryExemptionWarning,
+    getAprsTxIntervalSec: getAprsTxIntervalSec,
+    setAprsTxIntervalSec: setAprsTxIntervalSec,
+    readLastBgFix: readLastBgFix,
+    selectActiveTransport: selectActiveTransport,
+    getDeliveryRouteState: getDeliveryRouteState,
+    dispatchCompactFixWithSelector: dispatchCompactFixWithSelector
   };
 })(typeof window !== "undefined" ? window : globalThis);
