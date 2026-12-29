@@ -1250,6 +1250,79 @@
             }
         }
 
+        function azFindNearestLocalBairro(lat, lon) {
+            let bestUnit = null;
+            let bestDist = Infinity;
+            if (typeof AZIMUTE_UNIDADES_GEO !== 'undefined' && Array.isArray(AZIMUTE_UNIDADES_GEO)) {
+                for (let i = 0; i < AZIMUTE_UNIDADES_GEO.length; i++) {
+                    const u = AZIMUTE_UNIDADES_GEO[i];
+                    if (!u || !Number.isFinite(Number(u.lat)) || !Number.isFinite(Number(u.lon))) continue;
+                    const d = azimuteCalcDistKm(lat, lon, Number(u.lat), Number(u.lon));
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestUnit = u;
+                    }
+                }
+            }
+            const bairro = (bestUnit && bestUnit.bairro) ? String(bestUnit.bairro).trim() : (azimuteCurrentSuburb || '');
+            const cidade = (bestUnit && bestUnit.cidade) ? String(bestUnit.cidade).trim() : (azimuteCurrentCity || 'Belo Horizonte');
+            return { bairro, cidade, unitName: bestUnit ? bestUnit.nome : '', distKm: bestDist };
+        }
+
+        async function applyLocalOfflineQthFallback(lat, lon, acc, mySeq, vecMatch) {
+            const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
+                ? await window.AzIdb.lookupOfflineQth(lat, lon).catch(() => null)
+                : null;
+            if (offQth && mySeq === _azQthLookupSeq) {
+                const offRoad = applyScopedDictToRoad(offQth.street, offQth.suburb, offQth.city, lat, lon, offQth.number);
+                const offNum = sanitizeStrictNum(offQth.number);
+                applyResolvedQthUi({
+                    road: offRoad, resolvedNumber: offNum, numberKind: offNum ? (offQth.numberKind || 'estimated') : 'none',
+                    cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
+                    qthSource: offQth.source, lat: lat, lon: lon, acc: acc
+                });
+                setGpsOnlineState(false, 'GPS Offline (Índice Local)', acc);
+                return;
+            }
+            const coordShort = lat.toFixed(4) + ', ' + lon.toFixed(4);
+            const localGeo = azFindNearestLocalBairro(lat, lon);
+            let localRoadRef = '';
+            if (typeof window.obterQTHProximo === 'function') {
+                const baseHit = window.obterQTHProximo(lat, lon);
+                if (baseHit && !/Base QTH carregando|Coordenada isolada/i.test(baseHit)) {
+                    localRoadRef = String(baseHit).split('|')[0].replace(/\s*\(~\d+m\)/g, '').trim();
+                }
+            }
+            if (!vecMatch) {
+                const bairroLabel = localGeo.bairro || azimuteCurrentSuburb || '';
+                const roadLabel = localRoadRef
+                    ? (localRoadRef + (bairroLabel ? ' • ' + bairroLabel : ''))
+                    : (bairroLabel ? ('QTH offline • ' + bairroLabel + ' • ' + coordShort) : ('QTH offline • ' + coordShort));
+                if (!azimuteLastStreet || /Sincronizando/i.test(azimuteLastStreet) || !navigator.onLine) {
+                    applyResolvedQthUi({
+                        road: roadLabel,
+                        resolvedNumber: '',
+                        numberKind: 'none',
+                        cornerRoad: null,
+                        suburb: bairroLabel || 'GPS Ativo',
+                        city: localGeo.cidade || azimuteCurrentCity || 'Offline',
+                        postcode: '',
+                        qthSource: 'gps-offline-base',
+                        lat: lat,
+                        lon: lon,
+                        acc: acc
+                    });
+                } else if (window.azLatestTrustedQth && window.azLatestTrustedQth.value) {
+                    window.azLatestTrustedQth.value.lat = lat;
+                    window.azLatestTrustedQth.value.lon = lon;
+                    window.azLatestTrustedQth.value.acc = acc;
+                }
+                setGpsOnlineState(false, 'GPS Offline • ' + (bairroLabel ? (bairroLabel + ' • ') : '') + coordShort, acc);
+            } else {
+                setGpsOnlineState(false, 'GPS Offline (Base Vetorial)', acc);
+            }
+        }
+
         async function onAzimuteGpsSuccess(pos) {
             const lat = pos.coords.latitude;
             const lon = pos.coords.longitude;
@@ -1385,7 +1458,7 @@
                 if (navigator.onLine !== false) {
                     try {
                         const nomCtrl = typeof AbortController === 'function' ? new AbortController() : null;
-                        const nomTimer = nomCtrl ? setTimeout(() => nomCtrl.abort(), 3200) : null;
+                        const nomTimer = nomCtrl ? setTimeout(() => nomCtrl.abort(), 2000) : null;
                         const res = await fetch(
                             'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + lat + '&lon=' + lon + '&zoom=18&addressdetails=1&extratags=1&namedetails=1&accept-language=pt-BR',
                             nomCtrl ? { signal: nomCtrl.signal } : undefined
@@ -1597,56 +1670,10 @@
                         }
                     } catch (err) {
                         if (mySeq !== _azQthLookupSeq) return;
-                        const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
-                            ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
-                        if (offQth && mySeq === _azQthLookupSeq) {
-                            const offRoad = applyScopedDictToRoad(offQth.street, offQth.suburb, offQth.city, lat, lon, offQth.number);
-                            const offNum = sanitizeStrictNum(offQth.number);
-                            applyResolvedQthUi({
-                                road: offRoad, resolvedNumber: offNum, numberKind: offNum ? (offQth.numberKind || 'estimated') : 'none',
-                                cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
-                                qthSource: offQth.source, lat: lat, lon: lon, acc: acc
-                            });
-                            setGpsOnlineState(false, 'GPS Offline (Índice Local)');
-                        } else if (!vecMatch) {
-                        const coordLabel = lat.toFixed(5) + ', ' + lon.toFixed(5);
-                        if (!azimuteLastStreet || /Sincronizando/i.test(azimuteLastStreet)) {
-                            applyResolvedQthUi({
-                                road: 'Modo Offline (' + coordLabel + ')',
-                                resolvedNumber: '',
-                                numberKind: 'none',
-                                cornerRoad: null,
-                                suburb: azimuteCurrentSuburb || 'GPS Ativo',
-                                city: azimuteCurrentCity || 'Offline',
-                                postcode: '',
-                                qthSource: 'gps-offline-coords',
-                                lat: lat,
-                                lon: lon,
-                                acc: acc
-                            });
-                        } else if (window.azLatestTrustedQth && window.azLatestTrustedQth.value) {
-                            window.azLatestTrustedQth.value.lat = lat;
-                            window.azLatestTrustedQth.value.lon = lon;
-                            window.azLatestTrustedQth.value.acc = acc;
-                        }
-                        setGpsOnlineState(false, 'GPS Offline • ' + coordLabel, acc);
-                    }
+                        await applyLocalOfflineQthFallback(lat, lon, acc, mySeq, vecMatch);
                     }
                 } else {
-                    const offQth = (window.AzIdb && typeof window.AzIdb.lookupOfflineQth === 'function')
-                        ? await window.AzIdb.lookupOfflineQth(lat, lon) : null;
-                    if (offQth && mySeq === _azQthLookupSeq) {
-                        const offRoad = applyScopedDictToRoad(offQth.street, offQth.suburb, offQth.city, lat, lon, offQth.number);
-                        const offNum = sanitizeStrictNum(offQth.number);
-                        applyResolvedQthUi({
-                            road: offRoad, resolvedNumber: offNum, numberKind: offNum ? (offQth.numberKind || 'estimated') : 'none',
-                            cornerRoad: offQth.corner, suburb: offQth.suburb, city: offQth.city, postcode: '',
-                            qthSource: offQth.source, lat: lat, lon: lon, acc: acc
-                        });
-                        setGpsOnlineState(false, 'GPS Offline (Índice Local)');
-                    } else if (!vecMatch) {
-                        setGpsOnlineState(false, 'GPS Offline (Último QTH Salvo)');
-                    }
+                    await applyLocalOfflineQthFallback(lat, lon, acc, mySeq, vecMatch);
                 }
             }
 
@@ -3848,6 +3875,116 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         return list.find(p => azPrimeNorm(p.cidade) === 'belo horizonte') || list[0];
     }
 
+    function azPrimeTitleCase(str, options) {
+        const opts = options || {};
+        const preps = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'a', 'o', 'as', 'os', 'com', 'para', 'por']);
+        const acronyms = new Set(['MG', 'BH', 'BR', 'KM', 'PM', 'PMMG', 'UPA', 'SEPLAG']);
+        const raw = String(str || '').replace(/\s+/g, ' ').trim();
+        if (!raw) return '';
+        const tokens = raw.split(' ');
+        return tokens.map((tok, idx) => {
+            if (!tok) return '';
+            const match = tok.match(/^([^A-Za-zÀ-ÿ0-9]*)([A-Za-zÀ-ÿ0-9-]+)([^A-Za-zÀ-ÿ0-9]*)$/);
+            if (!match) return tok;
+            const lead = match[1] || '';
+            const core = match[2] || '';
+            const trail = match[3] || '';
+            if (/^\d+$/.test(core)) return tok;
+            const upper = core.toUpperCase();
+            if (acronyms.has(upper) && !(opts.sentenceCase && idx > 0)) {
+                return lead + upper + trail;
+            }
+            const lower = core.toLowerCase();
+            if (opts.sentenceCase) {
+                return lead + (idx === 0 ? (lower.charAt(0).toUpperCase() + lower.slice(1)) : lower) + trail;
+            }
+            if (idx > 0 && preps.has(lower)) {
+                return lead + lower + trail;
+            }
+            const parts = lower.split('-').map((p, pIdx) => {
+                if (!p) return '';
+                if ((idx > 0 || pIdx > 0) && preps.has(p)) return p;
+                return p.charAt(0).toUpperCase() + p.slice(1);
+            });
+            return lead + parts.join('-') + trail;
+        }).join(' ');
+    }
+
+    function azFormatPrimeAddress(enderecoCompleto, bairro, cidade) {
+        const cleanAddr = azPrimeTitleCase(String(enderecoCompleto || '').replace(/\s*[—-]\s*$/g, ''));
+        const bNorm = azPrimeNorm(bairro);
+        const cNorm = azPrimeNorm(cidade);
+        const bFmt = azPrimeTitleCase(bairro);
+        const cFmt = cNorm === 'belo horizonte' ? 'BH' : azPrimeTitleCase(cidade);
+        const locParts = [];
+        if (bFmt && !azPrimeNorm(cleanAddr).includes(bNorm)) locParts.push(bFmt);
+        if (cFmt && !azPrimeNorm(cleanAddr).includes(cNorm)) locParts.push(cFmt);
+        const locStr = locParts.join(', ');
+        if (cleanAddr && locStr) return cleanAddr + ' • ' + locStr;
+        return cleanAddr || locStr || 'Endereço não informado';
+    }
+
+    function azFormatPrimePhone(telefone) {
+        const raw = String(telefone || '').replace(/^tel:\s*/i, '').trim();
+        if (!raw) return '';
+        const digits = raw.replace(/\D/g, '');
+        if (digits.length === 11) {
+            return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 7) + '-' + digits.slice(7);
+        }
+        if (digits.length === 10) {
+            return '(' + digits.slice(0, 2) + ') ' + digits.slice(2, 6) + '-' + digits.slice(6);
+        }
+        return raw;
+    }
+
+    function azFormatPrimeSchedule(horario) {
+        const raw = String(horario || '').replace(/^hor[aá]rio\s*:\s*/i, '').replace(/\.+$/g, '').trim();
+        if (!raw) return '';
+        const dayMap = {
+            'segunda-feira': 'Seg', 'segunda': 'Seg', 'seg': 'Seg',
+            'terca-feira': 'Ter', 'terça-feira': 'Ter', 'terca': 'Ter', 'terça': 'Ter', 'ter': 'Ter',
+            'quarta-feira': 'Qua', 'quarta': 'Qua', 'qua': 'Qua',
+            'quinta-feira': 'Qui', 'quinta': 'Qui', 'qui': 'Qui',
+            'sexta-feira': 'Sex', 'sexta': 'Sex', 'sex': 'Sex',
+            'sabado': 'Sáb', 'sábado': 'Sáb', 'sab': 'Sáb', 'sáb': 'Sáb',
+            'domingo': 'Dom', 'dom': 'Dom',
+            'feriados': 'Feriados', 'feriado': 'Feriado'
+        };
+        const fmtTime = (h, m) => (m && m !== '00') ? (String(h).padStart(2, '0') + 'h' + m) : (String(h).padStart(2, '0') + 'h');
+        const segments = raw
+            .replace(/\bhs?\s*[:.;]*/gi, ' | ')
+            .split(/\s*(?:\||;|\/|\r?\n)\s*/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        const formattedSegments = [];
+        let recognizedAll = segments.length > 0;
+        for (const seg of segments) {
+            const m = seg.match(/^([A-Za-zÀ-ÿ-]+(?:\s*(?:a|à|até|e|,)\s*[A-Za-zÀ-ÿ-]+)*)\s+(?:das|de)?\s*(\d{1,2})[:h](\d{2})?\s*(?:às|as|a|-|–)\s*(\d{1,2})[:h](\d{2})?$/i);
+            if (!m) {
+                recognizedAll = false;
+                break;
+            }
+            const daysRaw = m[1].trim()
+                .replace(/\s+(?:a|à|até)\s+/gi, '–')
+                .replace(/\s+e\s+/gi, ' e ');
+            const daysCompact = daysRaw.replace(/[A-Za-zÀ-ÿ-]+/g, (w) => dayMap[w.toLowerCase()] || w);
+            formattedSegments.push(daysCompact + ' ' + fmtTime(m[2], m[3]) + '–' + fmtTime(m[4], m[5]));
+        }
+        if (recognizedAll && formattedSegments.length) {
+            return formattedSegments.join(' • ');
+        }
+        return raw.replace(/\bhs?\s*:/gi, 'h •').replace(/\bhs\b\.?/gi, 'h').replace(/\s+/g, ' ').trim();
+    }
+
+    function azFormatPrimeMetadata(telefone, horario) {
+        const parts = [];
+        const telFmt = azFormatPrimePhone(telefone);
+        const horFmt = azFormatPrimeSchedule(horario);
+        if (telFmt) parts.push(telFmt);
+        if (horFmt) parts.push(horFmt);
+        return parts.length ? parts.join(' • ') : 'Contato e horário não informados';
+    }
+
     function azUpdateHomePrimeFuelCard(city, suburb) {
         const posto = azFindNearestPrimePosto(city, suburb);
         if (!posto) return;
@@ -3856,21 +3993,36 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         const elAddr = document.getElementById('homeClosestPrimeFuelAddr');
         const elInfo = document.getElementById('homeClosestPrimeFuelInfo');
         const elDist = document.getElementById('homeClosestPrimeFuelDist');
+        const elTopCitiesBtn = document.getElementById('homePrimeFuelCitiesTopBtn');
+        const elSideCitiesBtn = document.getElementById('homePrimeFuelCitiesSideBtn');
         const elBtn = document.getElementById('homeClosestPrimeFuelRouteBtn');
 
-        if (elName) elName.textContent = posto.nomeFantasia || posto.razaoSocial || 'Posto PRIME';
-        if (elBand) elBand.textContent = posto.bandeira || 'PRIME';
+        if (elName) elName.textContent = azPrimeTitleCase(posto.nomeFantasia || posto.razaoSocial || 'Posto PRIME');
+        if (elBand) elBand.textContent = azPrimeTitleCase(posto.bandeira || 'PRIME', { sentenceCase: true });
         if (elAddr) {
-            const bairroCity = [posto.bairro, posto.cidade].filter(Boolean).join(' • ');
-            elAddr.textContent = [posto.enderecoCompleto, bairroCity].filter(Boolean).join(' — ');
+            elAddr.textContent = azFormatPrimeAddress(posto.enderecoCompleto, posto.bairro, posto.cidade);
         }
         if (elInfo) {
-            const telTxt = posto.telefone ? 'Tel: ' + posto.telefone : 'Tel: --';
-            const horTxt = posto.horarioFuncionamento ? 'Horário: ' + posto.horarioFuncionamento : 'Horário: --';
-            elInfo.textContent = telTxt + ' • ' + horTxt;
+            elInfo.textContent = azFormatPrimeMetadata(posto.telefone, posto.horarioFuncionamento);
         }
-        if (elDist) {
-            elDist.textContent = [posto.bairro, posto.cidade].filter(Boolean).slice(0, 2).join(' • ') || 'PRIME MG';
+
+        const pLat = Number(posto.lat);
+        const pLon = Number(posto.lng !== undefined ? posto.lng : posto.lon);
+        const hasDist = Number.isFinite(pLat) && Number.isFinite(pLon) &&
+            typeof azimuteLastGeoLat === 'number' && typeof azimuteLastGeoLon === 'number';
+        if (hasDist) {
+            const distKm = azimuteCalcDistKm(azimuteLastGeoLat, azimuteLastGeoLon, pLat, pLon);
+            const driveEst = calcEstimatedDriveMinutes(distKm);
+            if (elDist) {
+                elDist.textContent = '~' + driveEst.roadKm + 'km • ~' + driveEst.mins + 'min';
+                elDist.classList.remove('hidden');
+            }
+            if (elTopCitiesBtn) elTopCitiesBtn.classList.add('hidden');
+            if (elSideCitiesBtn) elSideCitiesBtn.classList.remove('hidden');
+        } else {
+            if (elDist) elDist.classList.add('hidden');
+            if (elTopCitiesBtn) elTopCitiesBtn.classList.remove('hidden');
+            if (elSideCitiesBtn) elSideCitiesBtn.classList.add('hidden');
         }
         if (elBtn) {
             elBtn.href = azPrimeBuildRouteUrl(posto);

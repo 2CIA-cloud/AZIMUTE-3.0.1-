@@ -26,3 +26,7 @@ keystore.properties
 Thumbs.db
 tmp/
 *.log
+*.osm.pbf
+*.pmtiles
+planetiler.jar
+offline-map-build/

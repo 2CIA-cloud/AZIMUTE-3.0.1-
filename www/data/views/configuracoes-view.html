@@ -355,6 +355,16 @@
 
                         <!-- Gerenciador PMTiles Multi-Arquivo -->
                         <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#2E2B24] space-y-2.5">
+                            <div id="azOfflineMapStatusRow" class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#262629]">
+                                <div class="min-w-0 flex-1">
+                                    <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold block">Mapa Offline Regional</span>
+                                    <span id="azOfflinePackStatusText" class="text-[11px] font-mono text-gray-300 block truncate">BH/RMBH: Verificando pacote...</span>
+                                </div>
+                                <select id="azOfflineMapModeSelect" onchange="window.AzMapOffline && window.AzMapOffline.setOfflineMode(this.value)" class="min-h-[40px] px-2.5 py-1.5 bg-[#141416] text-white text-xs font-bold rounded-lg border border-[#C5A869]/50 cursor-pointer">
+                                    <option value="auto">Auto (Online/Offline)</option>
+                                    <option value="force_offline">Forçar offline</option>
+                                </select>
+                            </div>
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-pmmg-gold">Pacotes Regionais PMTiles (Multi-Arquivo Offline)</span>
                                 <div class="flex flex-wrap gap-2">

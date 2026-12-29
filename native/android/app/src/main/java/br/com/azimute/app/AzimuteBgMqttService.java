@@ -44,8 +44,12 @@ import com.google.android.gms.location.LocationRequest;
 import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -55,13 +59,17 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
@@ -93,6 +101,13 @@ public class AzimuteBgMqttService extends Service {
     private volatile AzimuteAprsAudioBridge bgAprsBridge;
     private static final int WATCHDOG_REQ_CODE = 30119;
     private static final String PREFS_BG_SESSION = "az_bg_session_state";
+    private static final String PREFS_LAST_FIX = "az_bg_last_fix_v1";
+    private static final String POS_QUEUE_FILE = "az_bg_pos_queue.jsonl";
+    private static final int MAX_QUEUE_POINTS = 750;
+    private static final long MAX_QUEUE_BYTES = 512L * 1024L;
+    private static final int DRAIN_BATCH_SIZE = 10;
+    private static final long FUSED_STALL_FALLBACK_MS = 20_000L;
+    private static final int[] MQTT_BACKOFF_STEPS_MS = new int[]{ 5000, 15000, 30000, 60000, 120000 };
 
     private static final String DEFAULT_BROKER_HOST = "gff110ff.aka.us-east-1.emqxsl.com";
     private static final int DEFAULT_BROKER_PORT = 8883;
@@ -106,7 +121,14 @@ public class AzimuteBgMqttService extends Service {
     private static volatile double latestLat = Double.NaN;
     private static volatile double latestLng = Double.NaN;
     private static volatile float latestAcc = 0f;
+    private static volatile float latestSpeed = 0f;
+    private static volatile float latestBearing = 0f;
     private static volatile long latestFixTs = 0L;
+    private static volatile String latestProvider = "";
+    private static volatile boolean osNetworkAvailable = true;
+    private static volatile boolean mqttConnected = false;
+    private static final AtomicInteger pendingQueueCount = new AtomicInteger(0);
+    private static final AtomicLong posSeqCounter = new AtomicLong(0L);
 
     private String roomCode = "";
     private String roomSecretKey = "";
@@ -143,18 +165,35 @@ public class AzimuteBgMqttService extends Service {
     private ConnectivityManager connectivityMgr;
     private ConnectivityManager.NetworkCallback networkCallback;
     private volatile long currentNetworkHandle = -1L;
+    private volatile int mqttBackoffIndex = 0;
+    private volatile boolean gpsFallbackActive = false;
+    private volatile boolean drainingQueue = false;
+    private final Object posQueueLock = new Object();
+    private final Object mqttLoopWaitLock = new Object();
     private final ExecutorService bgPosPublishExec = Executors.newSingleThreadExecutor();
     private volatile double lastBgLat = Double.NaN;
     private volatile double lastBgLng = Double.NaN;
     private volatile float lastBgAcc = 0f;
+    private volatile float lastBgSpeed = 0f;
+    private volatile float lastBgBearing = 0f;
+    private volatile String lastBgProvider = "";
     private volatile long lastBgPosPublishMs = 0L;
     private volatile long lastGpsFixAtMs = 0L;
+    private volatile long lastFusedFixAtMs = 0L;
     private volatile long lastAccurateFixAtMs = 0L;
     private volatile long lastServerRxMs = 0L;
     private volatile long pingSentAtMs = 0L;
     private volatile long lastNotifUpdateMs = 0L;
     private final ConcurrentHashMap<String, Long> lastPttNotifByUid = new ConcurrentHashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Runnable gnssFallbackWatchRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            ensureGnssFallbackIfFusedStalled();
+            mainHandler.postDelayed(this, 20_000L);
+        }
+    };
 
     public static boolean isRunning() { return running; }
     public static boolean isWebSocketReady() { return webSocketReady; }
@@ -162,6 +201,43 @@ public class AzimuteBgMqttService extends Service {
     public static double getLatestLng() { return latestLng; }
     public static float getLatestAcc() { return latestAcc; }
     public static long getLatestFixTs() { return latestFixTs; }
+    public static String getActiveProvider() { return latestProvider != null ? latestProvider : ""; }
+    public static int getPendingQueueCount() { return Math.max(0, pendingQueueCount.get()); }
+    public static boolean isOfflineState() { return !osNetworkAvailable || !mqttConnected; }
+    public static JSONObject getLastFixJson(Context ctx) {
+        JSONObject obj = new JSONObject();
+        try {
+            double lat = latestLat;
+            double lng = latestLng;
+            float acc = latestAcc;
+            float spd = latestSpeed;
+            float brg = latestBearing;
+            long ts = latestFixTs;
+            String prov = latestProvider;
+            if ((Double.isNaN(lat) || Double.isNaN(lng)) && ctx != null) {
+                SharedPreferences sp = ctx.getSharedPreferences(PREFS_LAST_FIX, Context.MODE_PRIVATE);
+                if (sp.contains("lat") && sp.contains("lng")) {
+                    lat = Double.longBitsToDouble(sp.getLong("lat", 0L));
+                    lng = Double.longBitsToDouble(sp.getLong("lng", 0L));
+                    acc = sp.getFloat("accuracy", 0f);
+                    spd = sp.getFloat("speed", 0f);
+                    brg = sp.getFloat("bearing", 0f);
+                    ts = sp.getLong("ts", 0L);
+                    prov = sp.getString("provider", "");
+                }
+            }
+            if (!Double.isNaN(lat) && !Double.isNaN(lng)) {
+                obj.put("lat", lat);
+                obj.put("lng", lng);
+                obj.put("accuracy", acc);
+                obj.put("speed", spd);
+                obj.put("bearing", brg);
+                obj.put("ts", ts);
+                obj.put("provider", prov != null ? prov : "");
+            }
+        } catch (Throwable ignored) {}
+        return obj;
+    }
 
     private boolean shouldPublishNativelyNow() {
         if (!appInForeground) return true;
@@ -273,8 +349,10 @@ public class AzimuteBgMqttService extends Service {
                 if (!startForegroundSafe(buildForegroundStatusNotification(), true)) return START_NOT_STICKY;
                 running = true;
             }
+            acquirePartialWakeLock();
             scheduleWatchdogAlarm();
-            if (activeSocket == null || activeSocket.isClosed() || (System.currentTimeMillis() - lastServerRxMs > 45000L)) {
+            ensureGnssFallbackIfFusedStalled();
+            if (osNetworkAvailable && (activeSocket == null || activeSocket.isClosed() || (System.currentTimeMillis() - lastServerRxMs > 45000L))) {
                 restartMqttWorker();
             }
             if (shouldPublishNativelyNow() && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)
@@ -377,6 +455,7 @@ public class AzimuteBgMqttService extends Service {
             return START_NOT_STICKY;
         }
 
+        refreshPendingQueueCountFromDisk();
         ensureBgChannel();
         if (!startForegroundSafe(buildForegroundStatusNotification(), isBgRestart)) {
             return START_NOT_STICKY;
@@ -387,6 +466,8 @@ public class AzimuteBgMqttService extends Service {
         startBgLocationTracking();
         scheduleWatchdogAlarm();
         running = true;
+        mainHandler.removeCallbacks(gnssFallbackWatchRunnable);
+        mainHandler.postDelayed(gnssFallbackWatchRunnable, FUSED_STALL_FALLBACK_MS);
         return START_STICKY;
     }
 
@@ -497,12 +578,29 @@ public class AzimuteBgMqttService extends Service {
         } catch (Throwable ignored) {}
     }
 
+    private void persistLastValidFix(double lat, double lng, float acc, float speed, float bearing, long ts, String provider) {
+        try {
+            getSharedPreferences(PREFS_LAST_FIX, Context.MODE_PRIVATE).edit()
+                .putLong("lat", Double.doubleToRawLongBits(lat))
+                .putLong("lng", Double.doubleToRawLongBits(lng))
+                .putFloat("accuracy", acc)
+                .putFloat("speed", speed)
+                .putFloat("bearing", bearing)
+                .putLong("ts", ts)
+                .putString("provider", provider != null ? provider : "")
+                .apply();
+        } catch (Throwable ignored) {}
+    }
+
     private void handleIncomingNativeLocation(Location loc, String sourceTag) {
         if (loc == null) return;
         long now = System.currentTimeMillis();
+        long fixTs = loc.getTime() > 0L ? loc.getTime() : now;
         String provider = loc.getProvider() != null ? loc.getProvider() : sourceTag;
         boolean isNet = LocationManager.NETWORK_PROVIDER.equalsIgnoreCase(provider);
         float acc = loc.hasAccuracy() ? loc.getAccuracy() : 0f;
+        float speed = loc.hasSpeed() ? loc.getSpeed() : 0f;
+        float bearing = loc.hasBearing() ? loc.getBearing() : 0f;
 
         if (isNet && lastGpsFixAtMs > 0L && (now - lastGpsFixAtMs) < 15000L) {
             return;
@@ -513,6 +611,9 @@ public class AzimuteBgMqttService extends Service {
         if (!isNet) {
             lastGpsFixAtMs = now;
         }
+        if ("fused".equalsIgnoreCase(sourceTag) || "fused".equalsIgnoreCase(provider)) {
+            lastFusedFixAtMs = now;
+        }
         if (acc > 0f && acc <= 35f) {
             lastAccurateFixAtMs = now;
         }
@@ -520,21 +621,76 @@ public class AzimuteBgMqttService extends Service {
         lastBgLat = loc.getLatitude();
         lastBgLng = loc.getLongitude();
         lastBgAcc = acc;
+        lastBgSpeed = speed;
+        lastBgBearing = bearing;
+        lastBgProvider = provider;
         latestLat = lastBgLat;
         latestLng = lastBgLng;
         latestAcc = lastBgAcc;
-        latestFixTs = now;
+        latestSpeed = speed;
+        latestBearing = bearing;
+        latestFixTs = fixTs;
+        latestProvider = provider;
+
+        // 1. Grava localmente antes de qualquer tentativa de envio MQTT
+        persistLastValidFix(lastBgLat, lastBgLng, lastBgAcc, speed, bearing, fixTs, provider);
+        refreshStatusNotificationThrottled();
+
+        // 2. Emite evento para a MainActivity imediatamente
         try {
             Intent fxBr = new Intent(ACTION_BG_GPS_FIX);
             fxBr.setPackage(getPackageName());
             fxBr.putExtra("lat", lastBgLat);
             fxBr.putExtra("lng", lastBgLng);
             fxBr.putExtra("accuracy", (double) lastBgAcc);
-            fxBr.putExtra("ts", latestFixTs);
+            fxBr.putExtra("speed", (double) speed);
+            fxBr.putExtra("bearing", (double) bearing);
+            fxBr.putExtra("provider", provider);
+            fxBr.putExtra("ts", fixTs);
             sendBroadcast(fxBr);
         } catch (Exception ignored) {}
+
+        // 3. Publica ou enfileira no buffer circular persistente quando offline/sem broker
         if (shouldPublishNativelyNow() && (now - lastBgPosPublishMs >= 2000L)) {
-            publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
+            publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc, speed, bearing, provider, fixTs);
+        }
+    }
+
+    private void startDirectGpsProviderFallback() {
+        mainHandler.post(() -> {
+            try {
+                if (gpsFallbackActive) return;
+                boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                if (!hasFine) return;
+                if (bgLocationManager == null) {
+                    bgLocationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+                }
+                if (bgLocationManager == null || !bgLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return;
+                if (bgLocationListener == null) {
+                    bgLocationListener = new LocationListener() {
+                        @Override
+                        public void onLocationChanged(Location loc) {
+                            handleIncomingNativeLocation(loc, loc != null && loc.getProvider() != null ? loc.getProvider() : LocationManager.GPS_PROVIDER);
+                        }
+                        @Override public void onStatusChanged(String p, int s, Bundle e) {}
+                        @Override public void onProviderEnabled(String p) {}
+                        @Override public void onProviderDisabled(String p) {}
+                    };
+                }
+                bgLocationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 2.5f, bgLocationListener, Looper.getMainLooper());
+                gpsFallbackActive = true;
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void ensureGnssFallbackIfFusedStalled() {
+        if (!running || gpsFallbackActive) return;
+        long now = System.currentTimeMillis();
+        boolean stalled = (lastFusedFixAtMs == 0L && (now - foregroundEnteredAtMs) >= FUSED_STALL_FALLBACK_MS)
+            || (lastFusedFixAtMs > 0L && (now - lastFusedFixAtMs) >= FUSED_STALL_FALLBACK_MS)
+            || !fusedActive;
+        if (stalled) {
+            startDirectGpsProviderFallback();
         }
     }
 
@@ -572,6 +728,9 @@ public class AzimuteBgMqttService extends Service {
                                 handleIncomingNativeLocation(loc, "fused");
                             }
                         });
+                        if (!osNetworkAvailable) {
+                            startDirectGpsProviderFallback();
+                        }
                         return;
                     } catch (Throwable ignored) {
                         fusedActive = false;
@@ -579,41 +738,23 @@ public class AzimuteBgMqttService extends Service {
                 }
                 if (fusedActive) return;
 
-                if (bgLocationManager == null) {
-                    bgLocationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-                }
-                if (bgLocationManager == null) return;
-                if (bgLocationListener == null) {
-                    bgLocationListener = new LocationListener() {
-                        @Override
-                        public void onLocationChanged(Location loc) {
-                            handleIncomingNativeLocation(loc, loc != null ? loc.getProvider() : "lm");
-                        }
-                        @Override public void onStatusChanged(String p, int s, Bundle e) {}
-                        @Override public void onProviderEnabled(String p) {}
-                        @Override public void onProviderDisabled(String p) {}
-                    };
-                }
-                if (bgLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    bgLocationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2500L, 2.5f, bgLocationListener, Looper.getMainLooper());
-                } else if (bgLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    bgLocationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 5f, bgLocationListener, Looper.getMainLooper());
-                }
+                startDirectGpsProviderFallback();
                 Location last = null;
-                try { last = bgLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Throwable ignored) {}
-                if (last == null) {
-                    try { last = bgLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Throwable ignored) {}
+                if (bgLocationManager != null) {
+                    try { last = bgLocationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER); } catch (Throwable ignored) {}
+                    if (last == null) {
+                        try { last = bgLocationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); } catch (Throwable ignored) {}
+                    }
                 }
                 if (last != null) {
-                    lastBgLat = last.getLatitude();
-                    lastBgLng = last.getLongitude();
-                    lastBgAcc = last.hasAccuracy() ? last.getAccuracy() : 0f;
+                    handleIncomingNativeLocation(last, last.getProvider() != null ? last.getProvider() : "last-known");
                 }
             } catch (Throwable ignored) {}
         });
     }
 
     private void stopBgLocationTracking() {
+        mainHandler.removeCallbacks(gnssFallbackWatchRunnable);
         mainHandler.post(() -> {
             try {
                 if (fusedClient != null && fusedCallback != null) {
@@ -626,7 +767,36 @@ public class AzimuteBgMqttService extends Service {
                     bgLocationManager.removeUpdates(bgLocationListener);
                 }
             } catch (Throwable ignored) {}
+            gpsFallbackActive = false;
         });
+    }
+
+    private boolean queryOsNetworkAvailable(ConnectivityManager cm) {
+        if (cm == null) return false;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network nw = cm.getActiveNetwork();
+                NetworkCapabilities caps = nw != null ? cm.getNetworkCapabilities(nw) : null;
+                return caps != null && (
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                );
+            }
+            @SuppressWarnings("deprecation")
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            @SuppressWarnings("deprecation")
+            boolean conn = ni != null && ni.isConnected();
+            return conn;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void wakeMqttLoopWait() {
+        synchronized (mqttLoopWaitLock) {
+            mqttLoopWaitLock.notifyAll();
+        }
     }
 
     private void registerNetworkWatcher() {
@@ -634,21 +804,42 @@ public class AzimuteBgMqttService extends Service {
         try {
             connectivityMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (connectivityMgr == null) return;
+            osNetworkAvailable = queryOsNetworkAvailable(connectivityMgr);
             networkCallback = new ConnectivityManager.NetworkCallback() {
                 @Override
                 public void onAvailable(Network network) {
                     long nextHandle = network != null ? network.getNetworkHandle() : -1L;
-                    if (currentNetworkHandle != -1L && nextHandle != currentNetworkHandle) {
+                    boolean handleChanged = currentNetworkHandle != -1L && nextHandle != currentNetworkHandle;
+                    currentNetworkHandle = nextHandle;
+                    osNetworkAvailable = true;
+                    mqttBackoffIndex = 0;
+                    if (handleChanged) {
                         forceReconnectMqttSocket();
                     }
-                    currentNetworkHandle = nextHandle;
+                    wakeMqttLoopWait();
                     refreshStatusNotificationThrottled();
                 }
 
                 @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    boolean validated = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                    if (validated) {
+                        osNetworkAvailable = true;
+                        mqttBackoffIndex = 0;
+                        wakeMqttLoopWait();
+                    }
+                }
+
+                @Override
                 public void onLost(Network network) {
+                    // Em onLost apenas atualiza estado para offline e fecha socket morto;
+                    // NUNCA cancela updates de localizacao, PARTIAL_WAKE_LOCK ou o foreground service.
                     if (network != null && network.getNetworkHandle() == currentNetworkHandle) {
                         currentNetworkHandle = -1L;
+                    }
+                    osNetworkAvailable = queryOsNetworkAvailable(connectivityMgr);
+                    if (!osNetworkAvailable) {
+                        mqttConnected = false;
                         forceReconnectMqttSocket();
                     }
                     refreshStatusNotificationThrottled();
@@ -715,37 +906,194 @@ public class AzimuteBgMqttService extends Service {
         } catch (Throwable ignored) {}
     }
 
-    private void publishNativeBackgroundPos(double lat, double lng, float acc) {
-        if (!running || workerStop || Double.isNaN(lat) || Double.isNaN(lng)) return;
+    private File getPosQueueFile() {
+        return new File(getFilesDir(), POS_QUEUE_FILE);
+    }
+
+    private void refreshPendingQueueCountFromDisk() {
+        synchronized (posQueueLock) {
+            File f = getPosQueueFile();
+            if (!f.exists()) {
+                pendingQueueCount.set(0);
+                return;
+            }
+            int count = 0;
+            try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                while (br.readLine() != null) count++;
+            } catch (Throwable ignored) {}
+            pendingQueueCount.set(count);
+        }
+    }
+
+    private void enqueuePendingPosPacket(JSONObject pkt) {
+        if (pkt == null) return;
+        synchronized (posQueueLock) {
+            try {
+                File f = getPosQueueFile();
+                List<String> lines = new ArrayList<>();
+                if (f.exists()) {
+                    try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                        String ln;
+                        while ((ln = br.readLine()) != null) {
+                            if (!ln.trim().isEmpty()) lines.add(ln);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                lines.add(pkt.toString());
+                while (lines.size() > MAX_QUEUE_POINTS) {
+                    lines.remove(0);
+                }
+                long totalBytes = 0L;
+                for (String s : lines) totalBytes += s.length() + 1L;
+                while (totalBytes > MAX_QUEUE_BYTES && lines.size() > 1) {
+                    String removed = lines.remove(0);
+                    totalBytes -= (removed.length() + 1L);
+                }
+                try (FileWriter fw = new FileWriter(f, false)) {
+                    for (String s : lines) {
+                        fw.write(s);
+                        fw.write('\n');
+                    }
+                }
+                pendingQueueCount.set(lines.size());
+                refreshStatusNotificationThrottled();
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void drainPendingPosQueue(final OutputStream out) {
+        if (drainingQueue || out == null || !mqttConnected || workerStop) return;
         if (roomCode == null || roomCode.isEmpty() || selfUid == null || selfUid.isEmpty()) return;
-        final OutputStream out = activeOut;
-        if (out == null) return;
-        lastBgPosPublishMs = System.currentTimeMillis();
+        drainingQueue = true;
         bgPosPublishExec.execute(() -> {
             try {
-                JSONObject pkt = new JSONObject();
-                pkt.put("kind", "pos");
-                pkt.put("uid", selfUid);
-                pkt.put("qra", (selfQra != null && !selfQra.isEmpty()) ? selfQra : "OPERADOR");
-                pkt.put("lat", lat);
-                pkt.put("lng", lng);
-                if (acc > 0f) pkt.put("accuracyM", Math.round(acc));
-                pkt.put("coordSource", "native-bg");
-                pkt.put("colorId", selfEmergency ? "vermelho" : selfColorId);
-                pkt.put("shape", selfShape);
-                pkt.put("crewRole", selfCrewRole);
-                pkt.put("subroomId", selfSubroomId);
-                pkt.put("subroomName", selfSubroomName);
-                pkt.put("status", selfEmergency ? "PRIORIDADE SOCORRO" : selfStatus);
-                pkt.put("emergency", selfEmergency);
-                pkt.put("ts", System.currentTimeMillis());
+                while (!workerStop && mqttConnected && activeOut == out) {
+                    List<String> allLines;
+                    synchronized (posQueueLock) {
+                        File f = getPosQueueFile();
+                        if (!f.exists()) {
+                            pendingQueueCount.set(0);
+                            break;
+                        }
+                        allLines = new ArrayList<>();
+                        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                            String ln;
+                            while ((ln = br.readLine()) != null) {
+                                if (!ln.trim().isEmpty()) allLines.add(ln);
+                            }
+                        }
+                        if (allLines.isEmpty()) {
+                            pendingQueueCount.set(0);
+                            break;
+                        }
+                    }
+                    int batchLimit = Math.min(DRAIN_BATCH_SIZE, allLines.size());
+                    int sentCount = 0;
+                    String hash = roomTopicHash(roomCode, tenantPrefix);
+                    String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                    String topic = ns + "/turno/" + hash;
+                    for (int i = 0; i < batchLimit; i++) {
+                        if (workerStop || !mqttConnected || activeOut != out) break;
+                        String rawJson = allLines.get(i);
+                        String token = encryptToken(rawJson);
+                        if (token == null) {
+                            sentCount++;
+                            continue;
+                        }
+                        try {
+                            sendMqttPublish(out, topic, token);
+                            sentCount++;
+                            Thread.sleep(80L);
+                        } catch (Throwable sendErr) {
+                            break;
+                        }
+                    }
+                    if (sentCount > 0) {
+                        synchronized (posQueueLock) {
+                            File f = getPosQueueFile();
+                            List<String> remaining = new ArrayList<>();
+                            if (f.exists()) {
+                                try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+                                    String ln;
+                                    while ((ln = br.readLine()) != null) {
+                                        if (!ln.trim().isEmpty()) remaining.add(ln);
+                                    }
+                                } catch (Throwable ignored) {}
+                            }
+                            int drop = Math.min(sentCount, remaining.size());
+                            for (int d = 0; d < drop; d++) remaining.remove(0);
+                            try (FileWriter fw = new FileWriter(f, false)) {
+                                for (String s : remaining) {
+                                    fw.write(s);
+                                    fw.write('\n');
+                                }
+                            }
+                            pendingQueueCount.set(remaining.size());
+                        }
+                        refreshStatusNotificationThrottled();
+                    }
+                    if (sentCount < batchLimit) break;
+                    Thread.sleep(250L);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                drainingQueue = false;
+            }
+        });
+    }
+
+    private void publishNativeBackgroundPos(double lat, double lng, float acc) {
+        publishNativeBackgroundPos(lat, lng, acc, lastBgSpeed, lastBgBearing, lastBgProvider, latestFixTs > 0L ? latestFixTs : System.currentTimeMillis());
+    }
+
+    private void publishNativeBackgroundPos(double lat, double lng, float acc, float speed, float bearing, String provider, long captureTs) {
+        if (!running || workerStop || Double.isNaN(lat) || Double.isNaN(lng)) return;
+        if (roomCode == null || roomCode.isEmpty() || selfUid == null || selfUid.isEmpty()) return;
+        lastBgPosPublishMs = System.currentTimeMillis();
+        final long seqId = posSeqCounter.incrementAndGet();
+        final long safeTs = captureTs > 0L ? captureTs : lastBgPosPublishMs;
+        final JSONObject pkt = new JSONObject();
+        try {
+            pkt.put("kind", "pos");
+            pkt.put("uid", selfUid);
+            pkt.put("qra", (selfQra != null && !selfQra.isEmpty()) ? selfQra : "OPERADOR");
+            pkt.put("lat", lat);
+            pkt.put("lng", lng);
+            if (acc > 0f) pkt.put("accuracyM", Math.round(acc));
+            if (speed > 0f) pkt.put("speed", speed);
+            if (bearing > 0f) pkt.put("bearing", bearing);
+            if (provider != null && !provider.isEmpty()) pkt.put("provider", provider);
+            pkt.put("seq", seqId);
+            pkt.put("coordSource", "native-bg");
+            pkt.put("colorId", selfEmergency ? "vermelho" : selfColorId);
+            pkt.put("shape", selfShape);
+            pkt.put("crewRole", selfCrewRole);
+            pkt.put("subroomId", selfSubroomId);
+            pkt.put("subroomName", selfSubroomName);
+            pkt.put("status", selfEmergency ? "PRIORIDADE SOCORRO" : selfStatus);
+            pkt.put("emergency", selfEmergency);
+            pkt.put("ts", safeTs);
+        } catch (Throwable ignored) {
+            return;
+        }
+
+        final OutputStream out = activeOut;
+        if (out == null || !mqttConnected || !osNetworkAvailable) {
+            enqueuePendingPosPacket(pkt);
+            return;
+        }
+
+        bgPosPublishExec.execute(() -> {
+            try {
                 String token = encryptToken(pkt.toString());
                 if (token == null) return;
                 String hash = roomTopicHash(roomCode, tenantPrefix);
                 String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
                 sendMqttPublish(out, ns + "/turno/" + hash, token);
                 refreshStatusNotificationThrottled();
-            } catch (Throwable ignored) {}
+            } catch (Throwable ignored) {
+                enqueuePendingPosPacket(pkt);
+            }
         });
     }
 
@@ -831,10 +1179,10 @@ public class AzimuteBgMqttService extends Service {
         if (mgr == null) return;
         NotificationChannel ch = new NotificationChannel(
             CHANNEL_BG_SVC,
-            "Escuta Tatica em Segundo Plano",
+            "Localizacao em Segundo Plano",
             NotificationManager.IMPORTANCE_LOW
         );
-        ch.setDescription("Mantem canal MQTT seguro ativo para mensagens, alertas e PTT com o app minimizado.");
+        ch.setDescription("Mantem captura GNSS e enlace em segundo plano com a tela bloqueada.");
         ch.setShowBadge(false);
         ch.setSound(null, null);
         mgr.createNotificationChannel(ch);
@@ -877,12 +1225,23 @@ public class AzimuteBgMqttService extends Service {
 
         long ts = latestFixTs > 0L ? latestFixTs : System.currentTimeMillis();
         String hora = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(ts));
-        String netLabel = resolveActiveNetLabel();
-        String routeText = "TRANSMITINDO • " + hora + " • " + netLabel;
+        int pendingCount = getPendingQueueCount();
+        boolean offlineNow = isOfflineState();
+        String titleText = "AZIMUTE • Sala " + roomCode;
+        String routeText;
+        if (offlineNow) {
+            routeText = pendingCount > 0
+                ? ("GPS ativo • sem rede (" + pendingCount + " pendentes)")
+                : ("GPS ativo • sem rede • " + hora);
+        } else {
+            routeText = pendingCount > 0
+                ? ("GPS ativo • conectado (" + pendingCount + " na fila)")
+                : ("GPS ativo • conectado • " + hora);
+        }
         return new NotificationCompat.Builder(this, CHANNEL_BG_SVC)
             .setSmallIcon(R.drawable.ic_stat_azimute)
             .setColor(0xFFC5A869)
-            .setContentTitle("AZIMUTE Conectado • Sala " + roomCode)
+            .setContentTitle(titleText)
             .setContentText(routeText)
             .setOngoing(true)
             .setSilent(true)
@@ -894,6 +1253,8 @@ public class AzimuteBgMqttService extends Service {
 
     private void stopMqttWorker() {
         workerStop = true;
+        mqttConnected = false;
+        wakeMqttLoopWait();
         if (activeSocket != null) {
             try { activeSocket.close(); } catch (Exception ignored) {}
             activeSocket = null;
@@ -940,8 +1301,18 @@ public class AzimuteBgMqttService extends Service {
     }
 
     private void runMqttLoop() {
-        int backoffMs = 3000;
+        mqttBackoffIndex = 0;
         while (!workerStop) {
+            if (!osNetworkAvailable) {
+                mqttConnected = false;
+                refreshStatusNotificationThrottled();
+                synchronized (mqttLoopWaitLock) {
+                    if (!workerStop && !osNetworkAvailable) {
+                        try { mqttLoopWaitLock.wait(30_000L); } catch (InterruptedException ignored) { break; }
+                    }
+                }
+                continue;
+            }
             SSLSocket sock = null;
             try {
                 sock = connectTlsWithPortFallback();
@@ -955,8 +1326,11 @@ public class AzimuteBgMqttService extends Service {
                 sendMqttConnect(out, clientId);
                 readMqttPacket(in);
                 activeOut = out;
+                mqttConnected = true;
+                mqttBackoffIndex = 0;
                 lastServerRxMs = System.currentTimeMillis();
                 pingSentAtMs = 0L;
+                refreshStatusNotificationThrottled();
 
                 String hash = roomTopicHash(roomCode, tenantPrefix);
                 String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
@@ -970,11 +1344,11 @@ public class AzimuteBgMqttService extends Service {
                     }
                 } catch (Exception ignored) {}
 
+                drainPendingPosQueue(out);
                 if (shouldPublishNativelyNow() && !Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
                     publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc);
                 }
 
-                backoffMs = 3000;
                 long lastPing = System.currentTimeMillis();
                 while (!workerStop && !sock.isClosed()) {
                     long now = System.currentTimeMillis();
@@ -1009,13 +1383,23 @@ public class AzimuteBgMqttService extends Service {
                 }
             } catch (Exception ignored) {
             } finally {
+                mqttConnected = false;
                 activeOut = null;
                 if (sock != null) try { sock.close(); } catch (Exception ignored) {}
                 activeSocket = null;
+                refreshStatusNotificationThrottled();
             }
             if (!workerStop) {
-                try { Thread.sleep(backoffMs); } catch (InterruptedException ignored) { break; }
-                backoffMs = Math.min(12000, backoffMs + 3000);
+                int stepIdx = Math.min(mqttBackoffIndex, MQTT_BACKOFF_STEPS_MS.length - 1);
+                int waitMs = MQTT_BACKOFF_STEPS_MS[stepIdx];
+                if (mqttBackoffIndex < MQTT_BACKOFF_STEPS_MS.length - 1) {
+                    mqttBackoffIndex++;
+                }
+                synchronized (mqttLoopWaitLock) {
+                    if (!workerStop) {
+                        try { mqttLoopWaitLock.wait(waitMs); } catch (InterruptedException ignored) { break; }
+                    }
+                }
             }
         }
     }

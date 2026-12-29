@@ -343,12 +343,17 @@ public class MainActivity extends BridgeActivity {
             obj.put("hasBackgroundLocation", bgLoc);
             obj.put("hasPostNotifications", postNotif);
             obj.put("ignoringBattery", ignoringBattery);
+            obj.put("isIgnoringBatteryOptimizations", ignoringBattery);
             obj.put("canScheduleExactAlarms", exactAlarm);
             obj.put("gpsSystemEnabled", gpsSystemEnabled);
             obj.put("hasCamera", hasCamera);
             obj.put("hasMicrophone", hasMicrophone);
             obj.put("serviceRunning", AzimuteBgMqttService.isRunning());
             obj.put("webSocketReady", AzimuteBgMqttService.isWebSocketReady());
+            obj.put("isOffline", AzimuteBgMqttService.isOfflineState());
+            obj.put("pendingQueueCount", AzimuteBgMqttService.getPendingQueueCount());
+            obj.put("lastFixTs", AzimuteBgMqttService.getLatestFixTs());
+            obj.put("activeProvider", AzimuteBgMqttService.getActiveProvider());
             return obj.toString();
         } catch (Exception e) {
             return "{}";
@@ -1225,9 +1230,12 @@ public class MainActivity extends BridgeActivity {
                     double lat = intent.getDoubleExtra("lat", Double.NaN);
                     double lng = intent.getDoubleExtra("lng", Double.NaN);
                     double acc = intent.getDoubleExtra("accuracy", 0.0);
+                    double speed = intent.getDoubleExtra("speed", 0.0);
+                    double bearing = intent.getDoubleExtra("bearing", 0.0);
+                    String provider = intent.getStringExtra("provider");
                     long ts = intent.getLongExtra("ts", System.currentTimeMillis());
                     if (!Double.isNaN(lat) && !Double.isNaN(lng)) {
-                        dispatchBgGpsFixToJs(lat, lng, acc, ts);
+                        dispatchBgGpsFixToJs(lat, lng, acc, speed, bearing, provider, ts);
                     }
                 }
             };
@@ -1237,6 +1245,11 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void dispatchBgGpsFixToJs(double lat, double lng, double acc, long ts) {
+        dispatchBgGpsFixToJs(lat, lng, acc, 0.0, 0.0, "native-bg", ts);
+    }
+
+    private void dispatchBgGpsFixToJs(double lat, double lng, double acc, double speed, double bearing, String provider, long ts) {
+        final String safeProv = (provider != null && !provider.trim().isEmpty()) ? provider.trim() : "native-bg";
         runOnUiThread(() -> {
             try {
                 if (getBridge() == null) return;
@@ -1244,8 +1257,8 @@ public class MainActivity extends BridgeActivity {
                 if (webView == null) return;
                 String js = String.format(
                     java.util.Locale.US,
-                    "if(window.AzRuntime&&window.AzRuntime.gps&&typeof window.AzRuntime.gps.pushExternalFix==='function'){window.AzRuntime.gps.pushExternalFix({latitude:%.7f,longitude:%.7f,accuracy:%.1f,timestamp:%d},'native-bg');}",
-                    lat, lng, acc, ts
+                    "if(window.AzRuntime&&window.AzRuntime.gps&&typeof window.AzRuntime.gps.pushExternalFix==='function'){window.AzRuntime.gps.pushExternalFix({latitude:%.7f,longitude:%.7f,accuracy:%.1f,speed:%.2f,heading:%.1f,provider:%s,timestamp:%d},'native-bg');}",
+                    lat, lng, acc, speed, bearing, org.json.JSONObject.quote(safeProv), ts
                 );
                 webView.evaluateJavascript(js, null);
             } catch (Exception ignored) {}

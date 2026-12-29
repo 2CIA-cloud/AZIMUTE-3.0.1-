@@ -491,7 +491,29 @@
     const clr = document.getElementById("azPmtilesClearBtn");
     if (btn && inp && !btn._azBound) {
       btn._azBound = true;
-      btn.addEventListener("click", function () { inp.click(); });
+      btn.addEventListener("click", async function () {
+        const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+        const isNative = Boolean(global.Capacitor && typeof global.Capacitor.isNativePlatform === "function" && global.Capacitor.isNativePlatform());
+        if (isNative && plug && typeof plug.importPmtilesFromPicker === "function") {
+          try {
+            const res = await plug.importPmtilesFromPicker();
+            if (res && res.imported) {
+              const arch = await openNativeFilesDirArchive("bh-rmbh.pmtiles", "az-bh-rmbh");
+              if (arch && global.azGeoMap) applyArchiveToMap(global.azGeoMap, "az-bh-rmbh");
+              if (global.AzMapOffline && typeof global.AzMapOffline.syncSettingsUi === "function") {
+                global.AzMapOffline.syncSettingsUi();
+              }
+              if (typeof global.azShowToast === "function") {
+                global.azShowToast("PMTiles nativo importado: bh-rmbh.pmtiles");
+              }
+            }
+          } catch (err) {
+            if (typeof global.azShowToast === "function") global.azShowToast("Erro ao importar PMTiles: " + (err && err.message ? err.message : "falha"));
+          }
+          return;
+        }
+        inp.click();
+      });
       inp.addEventListener("change", async function () {
         const f = inp.files && inp.files[0];
         if (!f) return;
@@ -525,13 +547,52 @@
     updateStatusBadge();
   }
 
+  async function openNativeFilesDirArchive(fileName, id) {
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (!plug || typeof plug.getOfflineMapPackStatus !== "function" || typeof plug.readPmtilesRange !== "function") {
+      return null;
+    }
+    try {
+      const st = await plug.getOfflineMapPackStatus();
+      if (!st || !st.exists || !st.sizeBytes) return null;
+      const safeName = String(fileName || "bh-rmbh.pmtiles");
+      const nativeSource = {
+        readRange: async function (offset, length) {
+          const res = await plug.readPmtilesRange({ fileName: safeName, offset: Number(offset) || 0, length: Number(length) || 0 });
+          const b64 = res && res.data ? String(res.data) : "";
+          const bin = atob(b64);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        }
+      };
+      const key = id || "az-bh-rmbh";
+      localRegistry.delete(key);
+      const arch = await openArchive(nativeSource, safeName);
+      arch.size = Number(st.sizeBytes) || 0;
+      localRegistry.set(key, arch);
+      updateStatusBadge();
+      return arch;
+    } catch (_) {
+      return null;
+    }
+  }
+
   if (global.AzRuntime && global.AzRuntime.events) {
     global.AzRuntime.events.on("map:core_ready", function (ev) {
       if (!ev || !ev.map) return;
       registerMapLibreProtocol();
-      restoreArchivesFromIdb().then(function (ids) {
+      Promise.all([
+        restoreArchivesFromIdb(),
+        openNativeFilesDirArchive("bh-rmbh.pmtiles", "az-bh-rmbh")
+      ]).then(function (res) {
+        const ids = Array.isArray(res[0]) ? res[0] : [];
+        if (res[1] && !ids.includes("az-bh-rmbh")) ids.push("az-bh-rmbh");
         ids.forEach(function (id) { applyArchiveToMap(ev.map, id); });
         updateStatusBadge();
+        if (global.AzMapOffline && typeof global.AzMapOffline.syncSettingsUi === "function") {
+          global.AzMapOffline.syncSettingsUi();
+        }
       });
       ev.map.on("style.load", function () {
         Array.from(localRegistry.keys()).forEach(function (id) { applyArchiveToMap(ev.map, id); });
@@ -540,12 +601,13 @@
   }
 
   global.AzPmtiles = {
-    version: "3.0.2",
+    version: "3.0.3",
     zxyToTileId: zxyToTileId,
     parseHeader: parseHeader,
     parseDirectory: parseDirectory,
     findTileEntry: findTileEntry,
     openArchive: openArchive,
+    openNativeFilesDirArchive: openNativeFilesDirArchive,
     importLocalFile: importLocalFile,
     removeArchive: removeArchive,
     clearSavedArchives: clearSavedArchives,
@@ -553,7 +615,13 @@
     applyArchiveToMap: applyArchiveToMap,
     updateStatusBadge: updateStatusBadge,
     bindUi: bindUi,
-    listLoaded: function () { return Array.from(localRegistry.keys()); }
+    listLoaded: function () { return Array.from(localRegistry.keys()); },
+    listArchivesMeta: function () {
+      return Array.from(localRegistry.entries()).map(function (pair) {
+        const a = pair[1] || {};
+        return { id: pair[0], name: a.name || pair[0], size: Number(a.size) || 0, header: a.header || null };
+      });
+    }
   };
 
   if (typeof document !== "undefined") {

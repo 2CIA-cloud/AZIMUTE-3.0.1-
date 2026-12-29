@@ -5815,8 +5815,16 @@ window.azimuteBuildRouteBriefing = async function (destLat, destLng, destName, k
           _azBatteryExemptionPrompted = true;
           try {
             const readiness = await nativePlug.getBackgroundReadinessJson();
-            if (readiness && readiness.ignoringBattery === false && typeof nativePlug.requestBatteryExemption === "function") {
+            const ignoringBat = readiness && (readiness.isIgnoringBatteryOptimizations !== undefined ? readiness.isIgnoringBatteryOptimizations : readiness.ignoringBattery);
+            if (readiness && ignoringBat === false && typeof nativePlug.requestBatteryExemption === "function") {
               await nativePlug.requestBatteryExemption();
+            }
+            if (window.AzTransport && typeof window.AzTransport.checkLowBatteryExemptionWarning === "function") {
+              let pct = tac && Number.isFinite(Number(tac.myBatteryPct)) ? Number(tac.myBatteryPct) : NaN;
+              if (!Number.isFinite(pct) && navigator.getBattery) {
+                try { const b = await navigator.getBattery(); if (b && Number.isFinite(b.level)) pct = Math.round(b.level * 100); } catch (_) {}
+              }
+              if (Number.isFinite(pct)) await window.AzTransport.checkLowBatteryExemptionWarning(pct);
             }
           } catch (_) {}
         }

@@ -1478,6 +1478,63 @@
     return { ok: true, running: false };
   }
 
+  let _lastBatteryExemptionWarnMs = 0;
+
+  async function getNativeBackgroundTelemetry() {
+    const plug = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (!plug || typeof plug.getBackgroundReadinessJson !== "function") {
+      return {
+        available: false,
+        isOffline: global.navigator ? (global.navigator.onLine === false) : false,
+        pendingQueueCount: 0,
+        lastFixTs: 0,
+        activeProvider: "",
+        isIgnoringBatteryOptimizations: true
+      };
+    }
+    try {
+      const raw = await plug.getBackgroundReadinessJson();
+      const parsed = (typeof raw === "string") ? JSON.parse(raw || "{}") : (raw && typeof raw.json === "string" ? JSON.parse(raw.json || "{}") : (raw || {}));
+      return {
+        available: true,
+        serviceRunning: Boolean(parsed.serviceRunning),
+        webSocketReady: Boolean(parsed.webSocketReady),
+        isOffline: Boolean(parsed.isOffline),
+        pendingQueueCount: Number(parsed.pendingQueueCount) || 0,
+        lastFixTs: Number(parsed.lastFixTs) || 0,
+        activeProvider: String(parsed.activeProvider || ""),
+        isIgnoringBatteryOptimizations: parsed.isIgnoringBatteryOptimizations !== undefined
+          ? Boolean(parsed.isIgnoringBatteryOptimizations)
+          : Boolean(parsed.ignoringBattery)
+      };
+    } catch (_) {
+      return {
+        available: false,
+        isOffline: global.navigator ? (global.navigator.onLine === false) : false,
+        pendingQueueCount: 0,
+        lastFixTs: 0,
+        activeProvider: "",
+        isIgnoringBatteryOptimizations: true
+      };
+    }
+  }
+
+  async function checkLowBatteryExemptionWarning(batteryPct) {
+    const pct = Number(batteryPct);
+    if (!Number.isFinite(pct) || pct > 15) return { warned: false };
+    const tel = await getNativeBackgroundTelemetry();
+    if (!tel.available || tel.isIgnoringBatteryOptimizations) return { warned: false, telemetry: tel };
+    const now = Date.now();
+    if ((now - _lastBatteryExemptionWarnMs) < 120000) return { warned: false, telemetry: tel };
+    _lastBatteryExemptionWarnMs = now;
+    const msg = "Bateria em " + Math.round(pct) + "%. Defina a bateria do AZIMUTE como Irrestrito para manter o GPS com a tela bloqueada.";
+    emitRuntimeEvent("transport:battery-exemption-warning", { batteryPct: pct, message: msg, telemetry: tel });
+    if (typeof global.showToast === "function") {
+      try { global.showToast(msg, 5500); } catch (_) {}
+    }
+    return { warned: true, message: msg, telemetry: tel };
+  }
+
   global.AzTransport = {
     BROKER_CFG_KEY: BROKER_CFG_KEY,
     ICE_CFG_KEY: ICE_CFG_KEY,
@@ -1532,6 +1589,8 @@
     stopAprsK1Link: stopAprsK1Link,
     sendAprsEnvelope: sendAprsEnvelope,
     isAprsK1Active: function () { return _aprsActive; },
-    getAprsK1Stats: function () { return Object.assign({ active: _aprsActive, queueDepth: _aprsTxQueue.length }, _aprsStats); }
+    getAprsK1Stats: function () { return Object.assign({ active: _aprsActive, queueDepth: _aprsTxQueue.length }, _aprsStats); },
+    getNativeBackgroundTelemetry: getNativeBackgroundTelemetry,
+    checkLowBatteryExemptionWarning: checkLowBatteryExemptionWarning
   };
 })(typeof window !== "undefined" ? window : globalThis);

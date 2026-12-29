@@ -3477,6 +3477,137 @@ public class AzimuteNativePlugin extends Plugin {
         } catch (Throwable ignored) {}
     }
 
+    private final Object pmtilesIoLock = new Object();
+
+    @PluginMethod
+    public void getOfflineMapPackStatus(PluginCall call) {
+        synchronized (pmtilesIoLock) {
+            try {
+                java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+                java.io.File pack = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+                JSObject ret = new JSObject();
+                boolean exists = pack.exists() && pack.isFile();
+                ret.put("exists", exists);
+                ret.put("sizeBytes", exists ? pack.length() : 0L);
+                ret.put("modifiedAt", exists ? pack.lastModified() : 0L);
+                ret.put("path", pack.getAbsolutePath());
+                call.resolve(ret);
+            } catch (Exception err) {
+                call.reject("getOfflineMapPackStatus failed: " + err.getMessage());
+            }
+        }
+    }
+
+    @PluginMethod
+    public void importPmtilesFromPicker(PluginCall call) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(call, intent, "onPmtilesPicked");
+        } catch (Exception err) {
+            call.reject("importPmtilesFromPicker failed: " + err.getMessage());
+        }
+    }
+
+    @ActivityCallback
+    private void onPmtilesPicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject canceled = new JSObject();
+            canceled.put("imported", false);
+            canceled.put("canceled", true);
+            call.resolve(canceled);
+            return;
+        }
+        final Uri uri = result.getData().getData();
+        mlOcrExec.execute(() -> {
+            java.io.File mapsDir = new java.io.File(getContext().getFilesDir(), "maps");
+            if (!mapsDir.exists()) mapsDir.mkdirs();
+            java.io.File tmpFile = new java.io.File(mapsDir, "bh-rmbh.pmtiles.tmp");
+            java.io.File destFile = new java.io.File(mapsDir, "bh-rmbh.pmtiles");
+            try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri);
+                 java.io.OutputStream out = new java.io.FileOutputStream(tmpFile, false)) {
+                if (in == null) {
+                    call.reject("Falha ao abrir arquivo selecionado");
+                    return;
+                }
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) >= 0) {
+                    if (n > 0) out.write(buf, 0, n);
+                }
+                out.flush();
+            } catch (Exception err) {
+                try { tmpFile.delete(); } catch (Exception ignored) {}
+                call.reject("Erro ao copiar .pmtiles: " + err.getMessage());
+                return;
+            }
+            synchronized (pmtilesIoLock) {
+                if (destFile.exists()) destFile.delete();
+                if (!tmpFile.renameTo(destFile)) {
+                    try { tmpFile.delete(); } catch (Exception ignored) {}
+                    call.reject("Falha ao finalizar gravacao de bh-rmbh.pmtiles");
+                    return;
+                }
+                JSObject ret = new JSObject();
+                ret.put("imported", true);
+                ret.put("sizeBytes", destFile.length());
+                ret.put("modifiedAt", destFile.lastModified());
+                ret.put("fileName", "bh-rmbh.pmtiles");
+                call.resolve(ret);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void readPmtilesRange(PluginCall call) {
+        long offset = call.getLong("offset", 0L);
+        int length = call.getInt("length", 0);
+        String fileName = call.getString("fileName", "bh-rmbh.pmtiles");
+        if (offset < 0 || length <= 0 || length > 4 * 1024 * 1024) {
+            call.reject("Invalid PMTiles range parameters");
+            return;
+        }
+        String safeName = (fileName != null ? fileName.replaceAll("[^a-zA-Z0-9._-]", "") : "bh-rmbh.pmtiles");
+        if (safeName.isEmpty()) safeName = "bh-rmbh.pmtiles";
+        synchronized (pmtilesIoLock) {
+            java.io.File pack = new java.io.File(new java.io.File(getContext().getFilesDir(), "maps"), safeName);
+            if (!pack.exists() || !pack.isFile()) {
+                call.reject("PMTiles file not found in filesDir/maps");
+                return;
+            }
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(pack, "r")) {
+                long fileLen = raf.length();
+                if (offset >= fileLen) {
+                    JSObject empty = new JSObject();
+                    empty.put("data", "");
+                    empty.put("bytesRead", 0);
+                    call.resolve(empty);
+                    return;
+                }
+                int toRead = (int) Math.min((long) length, fileLen - offset);
+                byte[] buf = new byte[toRead];
+                java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(buf);
+                java.nio.channels.FileChannel ch = raf.getChannel();
+                long pos = offset;
+                while (bb.hasRemaining()) {
+                    int r = ch.read(bb, pos);
+                    if (r < 0) break;
+                    pos += r;
+                }
+                int actual = bb.position();
+                String b64 = Base64.encodeToString(buf, 0, actual, Base64.NO_WRAP);
+                JSObject ret = new JSObject();
+                ret.put("data", b64);
+                ret.put("bytesRead", actual);
+                call.resolve(ret);
+            } catch (Exception err) {
+                call.reject("readPmtilesRange failed: " + err.getMessage());
+            }
+        }
+    }
+
     private void dispatchService(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), AzimuteQthService.class);

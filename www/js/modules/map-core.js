@@ -262,25 +262,24 @@ function initAzimuteGeo() {
   }
 
   function buildDarkOfflineFallbackStyle() {
+    if (window.AzMapOffline && typeof window.AzMapOffline.buildOfflineBaseStyle === "function") {
+      return window.AzMapOffline.buildOfflineBaseStyle();
+    }
     return {
       version: 8,
-      sources: {
-        "az-fallback-dark-tiles": {
-          type: "raster",
-          tiles: ["https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
-          tileSize: 256
-        }
-      },
+      sources: {},
       layers: [
-        { id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } },
-        { id: "az-fallback-dark-raster", type: "raster", source: "az-fallback-dark-tiles", paint: { "raster-opacity": 0.96 } }
+        { id: "az-offline-bg", type: "background", paint: { "background-color": "#0D0D0D" } }
       ]
     };
   }
 
   const initialMapStyle = (navigator.onLine === false)
     ? buildDarkOfflineFallbackStyle()
-    : (STYLE_URLS[mapTheme] || STYLE_URLS.dark);
+    : ((window.AzMapOffline && typeof window.AzMapOffline.isOfflineActive === "function" && window.AzMapOffline.isOfflineActive())
+      ? buildDarkOfflineFallbackStyle()
+      : (STYLE_URLS[mapTheme] || STYLE_URLS.dark));
+  const useOfflineAtBoot = initialMapStyle !== (STYLE_URLS[mapTheme] || STYLE_URLS.dark);
   mapEl.style.backgroundColor = "#0D0D0D";
 
   let savedCam = null;
@@ -355,6 +354,42 @@ function initAzimuteGeo() {
   window.__azimuteGeoInitialized = true;
   mapEl.dataset.azReady = "1";
   try { ensureQuadranteCardMounted(); } catch (_) {}
+
+  window.azApplyOfflineMapMode = function (mode) {
+    try {
+      if (!map) return;
+      const shouldBeOffline = mode === "force_offline" || (window.AzMapOffline && window.AzMapOffline.isOfflineActive());
+      if (shouldBeOffline) {
+        map.setStyle(buildDarkOfflineFallbackStyle());
+      } else {
+        const targetStyle = STYLE_URLS[mapTheme] || STYLE_URLS.dark;
+        map.setStyle(targetStyle);
+      }
+      if (window.AzMapOffline) window.AzMapOffline.syncOfflineBadge();
+    } catch (_) {}
+  };
+
+  if (window.AzMapOffline) {
+    window.AzMapOffline.syncOfflineBadge();
+    if (!useOfflineAtBoot) {
+      window.AzMapOffline.probeOnlineStyle(STYLE_URLS[mapTheme] || STYLE_URLS.dark, 2000).then((ok) => {
+        if (!ok && map && window.AzMapOffline) {
+          window.AzMapOffline.markOnlineStyleFailure("style_timeout_2s");
+          try { map.setStyle(buildDarkOfflineFallbackStyle()); } catch (_) {}
+        }
+      });
+    }
+    map.on("error", (ev) => {
+      try {
+        const errMsg = ev && ev.error && ev.error.message ? String(ev.error.message) : "";
+        if (/glyph|sprite|\.pbf/i.test(errMsg)) return;
+        if (!window.AzMapOffline.isOfflineActive() && /failed to fetch|network|abort|style|tile/i.test(errMsg)) {
+          window.AzMapOffline.markOnlineStyleFailure(errMsg || "map_error");
+          map.setStyle(buildDarkOfflineFallbackStyle());
+        }
+      } catch (_) {}
+    });
+  }
 
   let _azSaveCamTimer = null;
   const persistMapCameraState = () => {
@@ -3575,6 +3610,9 @@ function initAzimuteGeo() {
   }
 
   async function fetchOsrmRoute(origLat, origLng, destLat, destLng, isWalking) {
+    if (window.AzMapOffline && typeof window.AzMapOffline.isOfflineActive === "function" && window.AzMapOffline.isOfflineActive()) {
+      return null;
+    }
     const endpoints = isWalking
       ? [
           `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${origLng},${origLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`,
@@ -3588,7 +3626,7 @@ function initAzimuteGeo() {
     for (const url of endpoints) {
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 8000);
+        const timer = setTimeout(() => ctrl.abort(), 2000);
         const res = await fetch(url, { signal: ctrl.signal });
         clearTimeout(timer);
         if (!res.ok) continue;
@@ -3783,7 +3821,9 @@ function initAzimuteGeo() {
   };
 
   window.azimuteGeoRouteTo = async function (destLat, destLng, destName, autoStartNav) {
-    if (!currentTravelMode) {
+    const isOfflineRoute = Boolean(window.AzMapOffline && typeof window.AzMapOffline.isOfflineActive === "function" && window.AzMapOffline.isOfflineActive());
+    const effectiveTravelMode = currentTravelMode || (isOfflineRoute ? "carro" : null);
+    if (!effectiveTravelMode) {
       window.azimuteRequestRoute(destLat, destLng, destName, { autoStart: Boolean(autoStartNav), follow: routeFollowResolver });
       return;
     }
@@ -3798,7 +3838,7 @@ function initAzimuteGeo() {
 
     activeRouteDest = { lat: destLat, lng: destLng, name: destName };
     const [origLat, origLng] = lastPos;
-    const isWalking = currentTravelMode === "pe";
+    const isWalking = effectiveTravelMode === "pe";
 
     // Traçado direto imediato para renderização instantânea no MapLibre
     activeRouteCoords = [[origLat, origLng], [destLat, destLng]];
