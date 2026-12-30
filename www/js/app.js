@@ -143,6 +143,7 @@
                     if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
                     if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
                     if (window.AzAppUpdater && typeof window.AzAppUpdater.bindSettingsUi === 'function') window.AzAppUpdater.bindSettingsUi();
+                    if (window.AzShortcutsSettings && typeof window.AzShortcutsSettings.render === 'function') window.AzShortcutsSettings.render();
                 }
             } catch (_) {}
         };
@@ -2125,6 +2126,7 @@
                     if (typeof window.azRefreshMapCacheStats === 'function') window.azRefreshMapCacheStats();
                     if (typeof window.azRefreshDataCleanupStats === 'function') window.azRefreshDataCleanupStats();
                     if (window.AzAppUpdater && typeof window.AzAppUpdater.bindSettingsUi === 'function') window.AzAppUpdater.bindSettingsUi();
+                    if (window.AzShortcutsSettings && typeof window.AzShortcutsSettings.render === 'function') window.AzShortcutsSettings.render();
                     if (typeof window.azSyncMapPrecachePolicyUi === 'function') window.azSyncMapPrecachePolicyUi();
                     if (window.AzPmtiles && typeof window.AzPmtiles.updateStatusBadge === 'function') window.AzPmtiles.updateStatusBadge();
                 } else if (resolvedKey === 'sistema_drones') {

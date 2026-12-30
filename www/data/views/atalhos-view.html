@@ -81,13 +81,25 @@
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
             </button>
 
-            <!-- Qualificação e trânsito -->
-            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
+            <!-- Qualificação -->
+            <button type="button" id="azFuncoesQualificacaoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal('dossie');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="clipboard-check" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
-                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Qualificação e trânsito</div>
-                        <div class="text-xs text-gray-400 truncate mt-0.5">Formulários e consulta rápida</div>
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Qualificação</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Formulários, dossiê e envolvidos</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>
+            </button>
+
+            <!-- Qualificação de Trânsito -->
+            <button type="button" id="azFuncoesQualificacaoTransitoBtn" onclick="if (typeof window.azOpenQualificacaoModal === 'function') window.azOpenQualificacaoModal('transito');" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="car" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Qualificação de Trânsito</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Infrações CTB, favoritas e pátios</div>
                     </div>
                 </div>
                 <i data-lucide="chevron-right" class="w-4 h-4 text-gray-400 shrink-0"></i>

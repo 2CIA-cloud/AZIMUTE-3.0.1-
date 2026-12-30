@@ -6,6 +6,8 @@
   const DOSSIERS_KEY = "az_qualificacao_dossiers_v1";
   const ALARMS_KEY = "az_qualificacao_alarms_v1";
   const CUSTOM_PATIOS_KEY = "az_transito_patios_v1";
+  const CTB_FAVORITES_KEY = "az_ctb_favorites_v1";
+  let ctbFilterMode = "all";
   const MAX_DOSSIERS = 40;
   const MAX_PDF_BYTES = 1800000;
 
@@ -865,30 +867,98 @@
     });
   }
 
+  function loadCtbFavorites() {
+    return readStorageList(CTB_FAVORITES_KEY).map(function (x) { return String(x); });
+  }
+
+  function toggleCtbFavorite(artCode) {
+    const code = String(artCode || "").trim();
+    if (!code) return [];
+    const cur = loadCtbFavorites();
+    const idx = cur.indexOf(code);
+    if (idx >= 0) cur.splice(idx, 1);
+    else cur.unshift(code);
+    writeStorageList(CTB_FAVORITES_KEY, cur);
+    return cur;
+  }
+
   function renderCtbList() {
     if (!doc) return;
     const inp = doc.getElementById("azTransitoCtbSearch");
     const box = doc.getElementById("azTransitoCtbList");
     if (!box) return;
-    const rows = searchCtbArticles(inp ? inp.value : "");
+    const favs = loadCtbFavorites();
+    const favSet = new Set(favs);
+    let rows = searchCtbArticles(inp ? inp.value : "");
+    if (ctbFilterMode === "favorites") {
+      rows = rows.filter(function (item) { return favSet.has(item.art); });
+    }
+    rows.sort(function (a, b) {
+      const af = favSet.has(a.art) ? 0 : 1;
+      const bf = favSet.has(b.art) ? 0 : 1;
+      return af - bf;
+    });
+
     box.innerHTML = "";
-    rows.slice(0, 14).forEach(function (item) {
+    const bar = doc.createElement("div");
+    bar.style.cssText = "display:flex;gap:6px;margin-bottom:6px;";
+    ["all", "favorites"].forEach(function (mode) {
+      const active = ctbFilterMode === mode;
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.textContent = mode === "favorites" ? ("Favoritas (" + favs.length + ")") : "Todas";
+      b.style.cssText = "min-height:34px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;"
+        + (active ? "background:#C5A869;color:#0D0D0D;border:1px solid #C5A869;" : "background:#161616;color:#A8A8A8;border:1px solid rgba(255,255,255,0.08);");
+      b.addEventListener("click", function () {
+        ctbFilterMode = mode;
+        renderCtbList();
+      });
+      bar.appendChild(b);
+    });
+    box.appendChild(bar);
+
+    if (!rows.length) {
+      const emptyEl = doc.createElement("div");
+      emptyEl.style.cssText = "font-size:12px;color:#8A8A8A;padding:10px 4px;";
+      emptyEl.textContent = ctbFilterMode === "favorites" ? "Nenhuma infração favoritada ainda." : "Nenhuma infração encontrada.";
+      box.appendChild(emptyEl);
+      return;
+    }
+
+    rows.slice(0, 18).forEach(function (item) {
+      const isFav = favSet.has(item.art);
       const el = doc.createElement("div");
-      el.style.cssText = "background:#0D0D0D;border:1px solid #3A362C;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
+      el.style.cssText = "background:#0D0D0D;border:1px solid " + (isFav ? "#C5A869" : "#3A362C") + ";border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
       el.innerHTML =
         '<div style="min-width:0;flex:1;">' +
           '<div style="font-size:12px;font-weight:900;color:#C5A869;">' + escapeHtml(item.art) + ' • <span style="color:#F2F0EA;">' + escapeHtml(item.grav) + '</span></div>' +
           '<div style="font-size:12px;color:#F2F0EA;margin-top:2px;">' + escapeHtml(item.desc) + '</div>' +
           '<div style="font-size:12px;color:#9A968B;margin-top:2px;">Medida: ' + escapeHtml(item.medida) + '</div>' +
         '</div>';
+      const actionsWrap = doc.createElement("div");
+      actionsWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
+
+      const favBtn = doc.createElement("button");
+      favBtn.type = "button";
+      favBtn.title = isFav ? "Remover dos favoritos" : "Favoritar infração";
+      favBtn.setAttribute("aria-label", favBtn.title);
+      favBtn.style.cssText = "min-width:36px;min-height:36px;padding:0;border-radius:7px;background:#161616;border:1px solid " + (isFav ? "#C5A869" : "rgba(255,255,255,0.08)") + ";display:inline-flex;align-items:center;justify-content:center;cursor:pointer;";
+      favBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="' + (isFav ? '#C5A869' : 'none') + '" stroke="' + (isFav ? '#C5A869' : '#8A8A8A') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+      favBtn.addEventListener("click", function () {
+        toggleCtbFavorite(item.art);
+        renderCtbList();
+      });
+
       const cp = doc.createElement("button");
       cp.type = "button";
       cp.textContent = "COPIAR";
-      cp.style.cssText = "min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;";
+      cp.style.cssText = "min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;";
       cp.addEventListener("click", function () {
         copyTextSafe(item.art + " - " + item.desc + " (" + item.medida + ")", cp);
       });
-      el.appendChild(cp);
+      actionsWrap.appendChild(favBtn);
+      actionsWrap.appendChild(cp);
+      el.appendChild(actionsWrap);
       box.appendChild(el);
     });
   }
@@ -1221,6 +1291,8 @@
     scheduleAlarm: scheduleAlarm,
     checkDueAlarms: checkDueAlarms,
     searchCtbArticles: searchCtbArticles,
+    loadCtbFavorites: loadCtbFavorites,
+    toggleCtbFavorite: toggleCtbFavorite,
     getPatiosList: getPatiosList,
     addCustomPatio: addCustomPatio,
     analyzeVehiclePhotoAi: analyzeVehiclePhotoAi

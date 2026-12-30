@@ -58,11 +58,26 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
             if (dialSvg) dialSvg.style.transform = 'rotate(0deg)';
         }
 
+        let orbeSmoothedHeading = null;
+
         function updateCompassUiWithValidHeading(headingDeg) {
             azimuteCompassActive = true;
             azimuteCompassLastValidTime = Date.now();
 
-            const normDeg = ((headingDeg % 360) + 360) % 360;
+            const rawNorm = ((headingDeg % 360) + 360) % 360;
+            if (orbeSmoothedHeading === null) {
+                orbeSmoothedHeading = rawNorm;
+            } else {
+                let delta = rawNorm - orbeSmoothedHeading;
+                if (delta > 180) delta -= 360;
+                if (delta < -180) delta += 360;
+                if (Math.abs(delta) < 1.2) {
+                    return;
+                }
+                orbeSmoothedHeading = ((orbeSmoothedHeading + delta * 0.35) % 360 + 360) % 360;
+            }
+
+            const normDeg = orbeSmoothedHeading;
             const roundedDeg = Math.round(normDeg) % 360;
             const idx = Math.round(normDeg / 45) % 8;
             const cardinalPt = AZIMUTE_CARDINAIS_PT[idx];

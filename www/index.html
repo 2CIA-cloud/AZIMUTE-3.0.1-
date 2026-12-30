@@ -923,100 +923,8 @@
                 <!-- ORBE 360° -->
                 <div id="azOrbeHudSlot"></div>
 
-                <!-- 1. CAIXA "CLIMA LOCAL" (SEM BLUR E DESTAQUE #C5A869) -->
-                <div id="localWeatherSummaryCard" class="bg-pmmg-card border border-pmmg-gold/45 rounded-2xl overflow-hidden transition-all">
-                    <button type="button" onclick="toggleGeoWeatherBox()" id="btnToggleGeoWeatherBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                        <div class="flex items-center gap-2.5">
-                            <div class="p-2 rounded-lg bg-pmmg-dark text-pmmg-gold border border-pmmg-gold/40 shrink-0">
-                                <i data-lucide="cloud-sun" class="w-5 h-5"></i>
-                            </div>
-                            <h3 class="text-xl font-military text-white uppercase tracking-wide leading-none">CLIMA LOCAL</h3>
-                        </div>
-                        <div class="flex items-center gap-3 shrink-0">
-                            <div class="text-right leading-tight">
-                                <span id="localClimateHeaderCond" class="text-xs font-extrabold text-pmmg-gold block leading-tight">Sob demanda</span>
-                                <span id="localClimateHeaderTemp" class="text-xs font-mono font-extrabold text-white block leading-tight mt-0.5">-- °C</span>
-                            </div>
-                            <i data-lucide="chevron-down" id="iconGeoWeatherChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                        </div>
-                    </button>
-
-                    <div id="localWeatherExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                        <div class="grid grid-cols-3 gap-2.5 text-xs">
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Temperatura</span>
-                                <strong id="localClimateTemp" class="text-sm sm:text-base font-mono text-white font-extrabold block mt-0.5">-- °C</strong>
-                            </div>
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Condição</span>
-                                <strong id="localClimateCond" class="text-xs sm:text-sm text-pmmg-gold font-bold block mt-0.5 truncate">--</strong>
-                            </div>
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Vento</span>
-                                <strong id="localClimateWind" class="text-sm sm:text-base font-mono text-white font-extrabold block mt-0.5">-- km/h</strong>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap justify-end gap-2">
-                            <button type="button" onclick="fetchRealtimeWeatherDetails(azimuteLastGeoLat, azimuteLastGeoLon)" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                                <span>Buscar Clima Agora</span>
-                            </button>
-                            <button type="button" onclick="openGeoWeatherSubpage()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer">
-                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-                                <span>Previsão Horária e 7 Dias</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. CAIXA "CONECTIVIDADE" (FECHADA POR PADRÃO, MANTENDO O RESUMO DIRETO DO STATUS NO CABEÇALHO) -->
-                <div id="localConnectivitySummaryCard" class="bg-pmmg-card/90  border border-pmmg-khaki/45 rounded-2xl overflow-hidden shadow-xl transition-all">
-                    <button type="button" onclick="toggleGeoConnectivityBox()" id="btnToggleGeoConnectivityBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
-                        <div class="flex items-center gap-2.5">
-                            <div id="connSummaryIconBox" class="p-2 rounded-lg bg-pmmg-dark text-pmmg-khaki border border-pmmg-khaki/40 transition-colors shrink-0">
-                                <i data-lucide="wifi" class="w-5 h-5"></i>
-                            </div>
-                            <h3 class="text-xl font-military text-white uppercase tracking-wide leading-none">CONECTIVIDADE</h3>
-                        </div>
-                        <div class="flex items-center gap-2.5 shrink-0">
-                            <span id="connSummaryStateBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold uppercase bg-pmmg-dark text-gray-300 border border-pmmg-border transition-all">
-                                Sob demanda
-                            </span>
-                            <i data-lucide="chevron-down" id="iconGeoConnectivityChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
-                        </div>
-                    </button>
-
-                    <div id="localConnectivityExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
-                        <div class="grid grid-cols-3 gap-2.5 text-xs">
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Status</span>
-                                <strong id="connSummaryStatusText" class="text-xs sm:text-sm font-mono text-pmmg-khaki font-extrabold block mt-0.5 truncate">Toque p/ buscar</strong>
-                            </div>
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Down / Ping</span>
-                                <strong id="connSummaryDownPing" class="text-xs sm:text-sm font-mono text-white font-extrabold block mt-0.5 truncate">--</strong>
-                            </div>
-                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
-                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Tecnologia</span>
-                                <strong id="connSummaryTech" class="text-xs sm:text-sm font-mono text-pmmg-gold font-extrabold block mt-0.5 truncate">--</strong>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-end gap-2">
-                            <button type="button" id="btnSummaryRunConnTest" onclick="runRealConnectivityDiagnostic()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold text-xs flex items-center gap-1.5 shadow transition-all active:scale-95 cursor-pointer">
-                                <i data-lucide="refresh-cw" id="iconSummaryConnTest" class="w-3.5 h-3.5"></i>
-                                <span id="txtSummaryConnTest">Buscar Conectividade</span>
-                            </button>
-                            <button type="button" onclick="openGeoConnectivitySubpage()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-gray-200 border border-pmmg-border text-xs font-extrabold flex items-center gap-1 transition-all cursor-pointer">
-                                <span>Diagnóstico</span>
-                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-
-                <!-- 4. CAIXA "MAPAS OFFLINE" (FECHADA POR PADRÃO, SEM FRASES DESCRITIVAS) -->
-                <div class="bg-pmmg-card/90  border border-pmmg-khaki/40 rounded-2xl overflow-hidden shadow-xl">
+                <!-- 1. CAIXA "MAPAS OFFLINE" (MOVIDA PARA O TOPO NO LUGAR DE CLIMA LOCAL) -->
+                <div id="offlineMapsSummaryCard" class="bg-pmmg-card/90  border border-pmmg-khaki/40 rounded-2xl overflow-hidden shadow-xl">
                     <button type="button" onclick="toggleOfflineMapsGuideBox()" id="btnToggleOfflineMapsBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 rounded-lg bg-pmmg-khaki/15 border border-pmmg-khaki/40 text-pmmg-khaki shrink-0">
@@ -1120,6 +1028,97 @@
                                 <div id="azGuideCleanupBox"></div>
                             </div>
                         </details>
+                    </div>
+                </div>
+
+                <!-- 2. CAIXA "CONECTIVIDADE" (FECHADA POR PADRÃO, MANTENDO O RESUMO DIRETO DO STATUS NO CABEÇALHO) -->
+                <div id="localConnectivitySummaryCard" class="bg-pmmg-card/90  border border-pmmg-khaki/45 rounded-2xl overflow-hidden shadow-xl transition-all">
+                    <button type="button" onclick="toggleGeoConnectivityBox()" id="btnToggleGeoConnectivityBox" class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <div id="connSummaryIconBox" class="p-2 rounded-lg bg-pmmg-dark text-pmmg-khaki border border-pmmg-khaki/40 transition-colors shrink-0">
+                                <i data-lucide="wifi" class="w-5 h-5"></i>
+                            </div>
+                            <h3 class="text-xl font-military text-white uppercase tracking-wide leading-none">CONECTIVIDADE</h3>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span id="connSummaryStateBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-extrabold uppercase bg-pmmg-dark text-gray-300 border border-pmmg-border transition-all">
+                                Sob demanda
+                            </span>
+                            <i data-lucide="chevron-down" id="iconGeoConnectivityChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="localConnectivityExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
+                        <div class="grid grid-cols-3 gap-2.5 text-xs">
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Status</span>
+                                <strong id="connSummaryStatusText" class="text-xs sm:text-sm font-mono text-pmmg-khaki font-extrabold block mt-0.5 truncate">Toque p/ buscar</strong>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Down / Ping</span>
+                                <strong id="connSummaryDownPing" class="text-xs sm:text-sm font-mono text-white font-extrabold block mt-0.5 truncate">--</strong>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Tecnologia</span>
+                                <strong id="connSummaryTech" class="text-xs sm:text-sm font-mono text-pmmg-gold font-extrabold block mt-0.5 truncate">--</strong>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" id="btnSummaryRunConnTest" onclick="runRealConnectivityDiagnostic()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 font-extrabold text-xs flex items-center gap-1.5 shadow transition-all active:scale-95 cursor-pointer">
+                                <i data-lucide="refresh-cw" id="iconSummaryConnTest" class="w-3.5 h-3.5"></i>
+                                <span id="txtSummaryConnTest">Buscar Conectividade</span>
+                            </button>
+                            <button type="button" onclick="openGeoConnectivitySubpage()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-gray-200 border border-pmmg-border text-xs font-extrabold flex items-center gap-1 transition-all cursor-pointer">
+                                <span>Diagnóstico</span>
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. CAIXA "CLIMA LOCAL" (RECOLHIDA EM CARD COMPACTO ABAIXO) -->
+                <div id="localWeatherSummaryCard" class="bg-pmmg-card border border-pmmg-gold/45 rounded-2xl overflow-hidden transition-all">
+                    <button type="button" onclick="toggleGeoWeatherBox()" id="btnToggleGeoWeatherBox" class="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left hover:bg-pmmg-cardHover transition-all cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <div class="p-2 rounded-lg bg-pmmg-dark text-pmmg-gold border border-pmmg-gold/40 shrink-0">
+                                <i data-lucide="cloud-sun" class="w-4 h-4"></i>
+                            </div>
+                            <h3 class="text-base font-military text-white uppercase tracking-wide leading-none">CLIMA LOCAL</h3>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right leading-tight">
+                                <span id="localClimateHeaderCond" class="text-xs font-extrabold text-pmmg-gold block leading-tight">Sob demanda</span>
+                                <span id="localClimateHeaderTemp" class="text-xs font-mono font-extrabold text-white block leading-tight mt-0.5">-- °C</span>
+                            </div>
+                            <i data-lucide="chevron-down" id="iconGeoWeatherChevron" class="w-4 h-4 text-pmmg-gold transition-transform duration-200"></i>
+                        </div>
+                    </button>
+
+                    <div id="localWeatherExpandableBody" class="hidden p-4 sm:p-5 pt-3 border-t border-pmmg-border space-y-3">
+                        <div class="grid grid-cols-3 gap-2.5 text-xs">
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Temperatura</span>
+                                <strong id="localClimateTemp" class="text-sm sm:text-base font-mono text-white font-extrabold block mt-0.5">-- °C</strong>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Condição</span>
+                                <strong id="localClimateCond" class="text-xs sm:text-sm text-pmmg-gold font-bold block mt-0.5 truncate">--</strong>
+                            </div>
+                            <div class="bg-pmmg-dark p-2.5 rounded-lg border border-pmmg-border">
+                                <span class="text-[12px] text-gray-400 uppercase font-bold block">Vento</span>
+                                <strong id="localClimateWind" class="text-sm sm:text-base font-mono text-white font-extrabold block mt-0.5">-- km/h</strong>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" onclick="fetchRealtimeWeatherDetails(azimuteLastGeoLat, azimuteLastGeoLon)" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/60 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Buscar Clima Agora</span>
+                            </button>
+                            <button type="button" onclick="openGeoWeatherSubpage()" class="px-3 py-1.5 rounded-lg bg-pmmg-dark hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                <span>Previsão Horária e 7 Dias</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 

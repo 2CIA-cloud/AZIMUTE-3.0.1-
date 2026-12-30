@@ -329,7 +329,7 @@ function initAzimuteGeo() {
       pitch: savedCam ? savedCam.pitch : 0,
       maxPitch: 58,
       antialias: false,
-      fadeDuration: 0,
+      fadeDuration: 180,
       refreshExpiredTiles: false,
       collectResourceTiming: false,
       renderWorldCopies: false,
@@ -681,7 +681,7 @@ function initAzimuteGeo() {
         center: lastPos ? [lastPos[1], lastPos[0]] : [-43.9386, -19.9191],
         zoom: 16,
         bearing: 0,
-        fadeDuration: 0,
+        fadeDuration: 180,
         maxTileCacheSize: 40,
         maxTileCacheZoomLevels: 3,
         pixelRatio: 1,
@@ -1787,6 +1787,11 @@ function initAzimuteGeo() {
             }
 
             if (isRoadText) {
+              targetMap.setLayoutProperty(layer.id, "symbol-spacing", 320);
+              targetMap.setLayoutProperty(layer.id, "text-allow-overlap", false);
+              targetMap.setLayoutProperty(layer.id, "text-ignore-placement", false);
+              targetMap.setLayoutProperty(layer.id, "text-padding", 4);
+              targetMap.setLayoutProperty(layer.id, "symbol-z-order", "source");
               targetMap.setLayoutProperty(layer.id, "text-size", [
                 "interpolate",
                 ["linear"],
@@ -2735,7 +2740,8 @@ function initAzimuteGeo() {
         orbePingAnimId = null;
         return;
       }
-      orbePingWaveRadius += 3.2;
+      const remaining = Math.max(0.15, (110 - orbePingWaveRadius) / 110);
+      orbePingWaveRadius += 1.4 + remaining * 2.2;
       try { drawOrbeVectorAndRing(); } catch (_) { orbePingWaveRadius = 0; orbePingAnimId = null; return; }
       if (orbePingWaveRadius < 110) {
         orbePingAnimId = requestAnimationFrame(step);
