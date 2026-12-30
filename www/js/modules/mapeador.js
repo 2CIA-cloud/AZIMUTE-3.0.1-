@@ -235,8 +235,9 @@
         pointCount: Number.isFinite(Number(p.pointCount)) ? Number(p.pointCount) : coords.length,
         durationSec: Number.isFinite(Number(p.durationSec)) ? Number(p.durationSec) : 0,
         kind: String(p.kind || segmentos[0].tipo || "beco"),
-        status: p.status === "rascunho" ? "rascunho" : "finalizado",
+        status: p.status === "compartilhado" ? "compartilhado" : (p.status === "revisado" ? "revisado" : "rascunho"),
         temSaida: p.temSaida !== false,
+        conferenciaPendente: Boolean(p.conferenciaPendente),
         segmentos: segmentos,
         source: "mapeador"
       }
@@ -686,7 +687,7 @@
         pointCount: simplifiedCoords.length,
         durationSec: getElapsedSec(),
         kind: "beco",
-        status: "finalizado",
+        status: "rascunho",
         temSaida: true,
         segmentos: segs,
         source: "mapeador"
@@ -697,7 +698,7 @@
     savedTracks.unshift(feature);
     await saveTracks();
     renderSheetUi();
-    showToast("Trilha salva: " + finalName);
+    showToast("Rascunho salvo localmente para revisão: " + finalName);
   }
 
   function stopRecordingInternal() {
@@ -1087,6 +1088,75 @@
     ].join("");
   }
 
+  async function saveAndShareContribution(trackId) {
+    const feat = savedTracks.find(function (f) { return f.properties && f.properties.id === trackId; });
+    if (!feat || !feat.properties) return null;
+    const p = feat.properties;
+    const segs = Array.isArray(p.segmentos) ? p.segmentos : [];
+    const tipos = Array.from(new Set(segs.map(function (s) { return s.tipo || "beco"; }))).join(", ");
+    const saidaTxt = p.temSaida === false ? "Sem saída" : "Com saída";
+
+    let autor = "Operador";
+    try {
+      const qra = global.localStorage && (global.localStorage.getItem("az_qra") || global.localStorage.getItem("az_my_qra"));
+      if (qra) autor = String(qra).trim();
+    } catch (_) {}
+
+    p.status = "compartilhado";
+    p.versao = (Number(p.versao) || 0) + 1;
+    p.autor = autor;
+    p.sharedAt = new Date().toISOString();
+    await saveTracks();
+    renderTrackList();
+
+    const segFc = buildFeatureCollection([feat]);
+    const packObj = {
+      schema: "azmap-v1",
+      id: "contrib_" + p.id,
+      title: p.name || "Contribuição de Trilha",
+      author: autor,
+      autor: autor,
+      timestamp: Date.now(),
+      versao: p.versao,
+      version: String(p.versao) + ".0",
+      temSaida: p.temSaida !== false,
+      segmentos: segs,
+      note: segs.length + " trecho(s) (" + tipos + ") • " + saidaTxt,
+      features: segFc
+    };
+
+    if (global.AzMapPacks && typeof global.AzMapPacks.sharePack === "function") {
+      try {
+        await global.AzMapPacks.sharePack(packObj);
+        showToast("Contribuição salva e compartilhada (" + segs.length + " trecho(s) • " + saidaTxt + ").");
+        return packObj;
+      } catch (_) {}
+    }
+
+    const jsonText = JSON.stringify(packObj, null, 2);
+    const fileName = (p.id || "contribuicao") + ".azmap.json";
+    try {
+      const blob = new Blob([jsonText], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (_) {} }, 1500);
+    } catch (_) {}
+    showToast("Contribuição salva em .azmap.json (" + segs.length + " trecho(s) • " + saidaTxt + ").");
+    return packObj;
+  }
+
+  async function applyMergedTracksFromConflictResolver(nextTracks) {
+    if (!Array.isArray(nextTracks)) return;
+    savedTracks = nextTracks.map(function (f, idx) { return normalizeFeature(f, idx); }).filter(Boolean);
+    await saveTracks();
+    renderTrackList();
+  }
+
   function renderTrackList() {
     const listEl = document.getElementById("azMapeadorList");
     if (!listEl) return;
@@ -1113,7 +1183,7 @@
         '    <div style="display:flex;flex-wrap:wrap;gap:6px;">',
         '      <button type="button" class="az-map-btn-sm" data-map-act="view" data-track-id="' + escapeHtml(p.id) + '" style="color:#C5A869;">Ver no mapa</button>',
         '      <button type="button" class="az-map-btn-sm" data-map-act="editseg" data-track-id="' + escapeHtml(p.id) + '">Editar</button>',
-        '      <button type="button" class="az-map-btn-sm" data-map-act="share" data-track-id="' + escapeHtml(p.id) + '">Compartilhar</button>',
+        '      <button type="button" class="az-map-btn-sm" data-map-act="share_contrib" data-track-id="' + escapeHtml(p.id) + '" style="color:#C5A869;border-color:#C5A869;">Salvar e compartilhar</button>',
         '      <button type="button" class="az-map-btn-danger" data-map-act="delete" data-track-id="' + escapeHtml(p.id) + '">Apagar</button>',
         '    </div>',
         '  </div>',
@@ -1132,6 +1202,7 @@
           editingSegId = "";
           renderTrackList();
         }
+        else if (act === "share_contrib") saveAndShareContribution(tid);
         else if (act === "share") shareOrExportTrack(tid);
         else if (act === "delete") deleteTrack(tid);
       });
@@ -1240,6 +1311,9 @@
     loadTracks: loadTracks,
     syncToMap: syncToMap,
     getTracksGeoJson: function () { return buildFeatureCollection(savedTracks); },
+    getRawTracks: function () { return savedTracks.slice(); },
+    applyConflictMergeResult: applyMergedTracksFromConflictResolver,
+    saveAndShareContribution: saveAndShareContribution,
     importGeoJsonText: importGeoJsonText,
     importNativeDrafts: importNativeDrafts,
     calibrateSegmentSlopes: calibrateSegmentSlopes,

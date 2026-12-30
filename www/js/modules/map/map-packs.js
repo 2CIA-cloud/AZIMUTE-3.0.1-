@@ -934,6 +934,23 @@
     var closeIt = function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); };
     wrap.querySelector('#azIncomingCloseBtn').addEventListener('click', closeIt);
     wrap.querySelector('#azIncomingIncorpBtn').addEventListener('click', async function () {
+      var feats = pack && pack.features && Array.isArray(pack.features.features) ? pack.features.features : [];
+      var localTracks = (global.AzMapeador && typeof global.AzMapeador.getRawTracks === 'function')
+        ? global.AzMapeador.getRawTracks()
+        : [];
+      if (localTracks.length && feats.length && global.AzMapConflictMerge && typeof global.AzMapConflictMerge.detectConflicts === 'function') {
+        var det = global.AzMapConflictMerge.detectConflicts(localTracks, feats, 6.5);
+        if (det.conflicts && det.conflicts.length > 0) {
+          closeIt();
+          global.AzMapConflictMerge.openConflictReviewModal(localTracks, feats, async function (res) {
+            if (global.AzMapeador && typeof global.AzMapeador.applyConflictMergeResult === 'function') {
+              await global.AzMapeador.applyConflictMergeResult(res.mergedTracks);
+            }
+            await incorporatePack(pack);
+          });
+          return;
+        }
+      }
       await incorporatePack(pack);
       closeIt();
     });

@@ -4475,6 +4475,35 @@ assert(segNivel[0].inclinacao === 'nivel', 'Zona morta 3.5% deve classificar tre
 const segManual = [{ id: 's2', tipo: 'escada', larguraM: 1.2, inclinacao: 'descida', inclinacaoManual: true, pontos: [[-43.9380, -19.9190], [-43.9376, -19.9190]] }];
 await slopeSandbox.AzMapeador.calibrateSegmentSlopes(segManual);
 assert(segManual[0].inclinacao === 'descida', 'Escolha manual deve ser preservada');
+
+// Verificar Comparador de Conflitos (Mapa A: beco vs Mapa B: escada)
+const confSandbox = vm.createContext({ console, Date, Math, Set, Map, JSON });
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/map/map-conflict-merge.js'), 'utf8'), confSandbox);
+const mapA = [{
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: [[-43.96310, -19.92140], [-43.96324, -19.92152]] },
+  properties: {
+    id: 'tr_local_1',
+    name: 'Beco Central',
+    kind: 'beco',
+    temSaida: false,
+    segmentos: [{ id: 'seg_1', tipo: 'beco', larguraM: 1.2, inclinacao: 'nivel', pontos: [[-43.96310, -19.92140], [-43.96324, -19.92152]] }]
+  }
+}];
+const mapB = [{
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: [[-43.96311, -19.92141], [-43.96325, -19.92153]] },
+  properties: { id: 'tr_new_1', name: 'Escada B', kind: 'escada', larguraM: 2.0, inclinacao: 'subida', temSaida: true }
+}];
+const detConf = confSandbox.AzMapConflictMerge.detectConflicts(mapA, mapB, 6.5);
+assert(detConf.conflicts.length === 1 && detConf.conflicts[0].diffs.includes('tipo'), 'Deve detectar conflito beco vs escada');
+const cid = detConf.conflicts[0].id;
+const keepARes = confSandbox.AzMapConflictMerge.resolveConflicts(mapA, detConf.conflicts, { [cid]: 'keep_a' }, detConf.nonConflictingB);
+assert(keepARes.mergedTracks[0].properties.segmentos[0].tipo === 'beco', 'Escolha Manter A deve preservar beco');
+const useBRes = confSandbox.AzMapConflictMerge.resolveConflicts(mapA, detConf.conflicts, { [cid]: 'use_b' }, detConf.nonConflictingB);
+assert(useBRes.mergedTracks[0].properties.segmentos[0].tipo === 'escada' && useBRes.mergedTracks[0].properties.temSaida === true, 'Escolha Usar B deve aplicar escada e com saida');
+const revRes = confSandbox.AzMapConflictMerge.resolveConflicts(mapA, detConf.conflicts, { [cid]: 'mark_review' }, detConf.nonConflictingB);
+assert(revRes.pendingReviewCount === 1 && revRes.mergedTracks[0].properties.conferenciaPendente === true, 'Escolha Marcar para conferencia deve sinalizar pendencia');
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');

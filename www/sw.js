@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-75';
+const CACHE_NAME = 'azimute-app-shell-v7.99-76';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -63,6 +63,7 @@ const ASSETS = [
   './js/modules/orientation-orbe.js',
   './js/map/pmtiles-adapter.js',
   './js/modules/map/map-offline.js',
+  './js/modules/map/map-conflict-merge.js',
   './js/modules/map/map-packs.js',
   './js/modules/map/map-mural.js',
   './data/map/style-offline.json',
