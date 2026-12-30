@@ -606,14 +606,14 @@
             if (!container) return;
             const list = getSavedCustomSupportPlaces();
             if (!list.length) {
-                container.innerHTML = '<p class="text-[11px] text-gray-500 italic">Nenhum endereço personalizado salvo ainda.</p>';
+                container.innerHTML = '<p class="text-[12px] text-gray-500 italic">Nenhum endereço personalizado salvo ainda.</p>';
                 return;
             }
             container.innerHTML = list.map(item => `
                 <div class="bg-pmmg-dark px-2.5 py-1.5 rounded-lg border border-pmmg-border flex items-center justify-between gap-2 text-xs">
                     <div class="min-w-0 flex-1">
                         <strong class="text-pmmg-khaki font-bold block truncate">${escapeHtmlSafe(item.nome)}</strong>
-                        <span class="text-[10px] text-gray-400 block truncate">${escapeHtmlSafe(item.endereco)}</span>
+                        <span class="text-[12px] text-gray-400 block truncate">${escapeHtmlSafe(item.endereco)}</span>
                     </div>
                     <button type="button" onclick="removeCustomSupportPlace('${item.id}')" class="p-1.5 rounded bg-pmmg-black hover:bg-red-950 text-gray-400 hover:text-red-400 border border-pmmg-border transition-colors cursor-pointer shrink-0" title="Excluir endereço salvo">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -665,13 +665,13 @@
                     <div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2B24] border-l-4 border-l-[#C5A869] flex items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[10px] font-bold uppercase text-[#C5A869]">Ponto Salvo</span>
-                                <span class="text-[10px] font-mono font-extrabold bg-[#161616] text-[#C5A869] px-1.5 py-0.5 rounded border border-[#C5A869]/40 shrink-0">${distBadge}</span>
+                                <span class="text-[12px] font-bold uppercase text-[#C5A869]">Ponto Salvo</span>
+                                <span class="text-[12px] font-mono font-extrabold bg-[#161616] text-[#C5A869] px-1.5 py-0.5 rounded border border-[#C5A869]/40 shrink-0">${distBadge}</span>
                             </div>
                             <strong class="text-xs sm:text-sm font-extrabold text-white block break-words leading-snug mt-0.5">${escapeHtmlSafe(item.nome)}</strong>
-                            <span class="text-[10px] text-gray-400 block break-words leading-snug">${escapeHtmlSafe(item.endereco)}</span>
+                            <span class="text-[12px] text-gray-400 block break-words leading-snug">${escapeHtmlSafe(item.endereco)}</span>
                         </div>
-                        <a href="${routeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] min-w-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-border text-[#C5A869] border border-[#C5A869] font-extrabold rounded-lg text-[11px] flex items-center justify-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Traçar rota para ${escapeHtmlSafe(item.nome)}">
+                        <a href="${routeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] min-w-[44px] px-3 py-2 bg-[#161616] hover:bg-pmmg-border text-[#C5A869] border border-[#C5A869] font-extrabold rounded-lg text-[12px] flex items-center justify-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Traçar rota para ${escapeHtmlSafe(item.nome)}">
                             <i data-lucide="navigation" class="w-3.5 h-3.5"></i> <span>Rota</span>
                         </a>
                     </div>
@@ -816,7 +816,7 @@
             if (!listEl) return;
 
             if (!list.length) {
-                listEl.innerHTML = '<p class="text-[11px] text-gray-500 italic">Nenhuma categoria cadastrada no rastreamento.</p>';
+                listEl.innerHTML = '<p class="text-[12px] text-gray-500 italic">Nenhuma categoria cadastrada no rastreamento.</p>';
                 return;
             }
 
@@ -1113,7 +1113,7 @@
                 const hit = azimuteRastreamentoResultsMap[key];
                 const geoHref = buildNativeGeoSearchUrl(cat.term, coords.lat, coords.lon);
 
-                let subtitleHtml = '<span class="text-[10px] text-gray-400 block truncate">Busca direta por GPS atual</span>';
+                let subtitleHtml = '<span class="text-[12px] text-gray-400 block truncate">Busca direta por GPS atual</span>';
                 let badgeHtml = '';
                 if (hit && !hit.notFound && hit.name) {
                     let liveDistKm = hit.distKm;
@@ -1121,22 +1121,22 @@
                         liveDistKm = azimuteCalcDistKm(coords.lat, coords.lon, hit.lat, hit.lon);
                     }
                     const distText = formatRastreamentoDistanceLabel(liveDistKm);
-                    badgeHtml = `<span class="text-[10px] font-mono font-extrabold bg-pmmg-card text-pmmg-khaki px-1.5 py-0.5 rounded border border-pmmg-khaki/40 shrink-0">${escapeHtmlSafe(distText)}</span>`;
-                    subtitleHtml = `<span class="text-[10px] text-gray-300 block truncate">${escapeHtmlSafe(hit.name)}</span>`;
+                    badgeHtml = `<span class="text-[12px] font-mono font-extrabold bg-pmmg-card text-pmmg-khaki px-1.5 py-0.5 rounded border border-pmmg-khaki/40 shrink-0">${escapeHtmlSafe(distText)}</span>`;
+                    subtitleHtml = `<span class="text-[12px] text-gray-300 block truncate">${escapeHtmlSafe(hit.name)}</span>`;
                 }
 
                 return `
                     <div class="bg-pmmg-dark p-2.5 rounded-xl border border-pmmg-border border-l-4 border-l-[#C5A869] flex items-center justify-between gap-2 min-w-0 overflow-hidden">
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 flex-wrap">
-                                <span class="text-[10px] font-bold uppercase text-pmmg-khaki truncate">Comércio • ${escapeHtmlSafe(cat.term)}</span>
+                                <span class="text-[12px] font-bold uppercase text-pmmg-khaki truncate">Comércio • ${escapeHtmlSafe(cat.term)}</span>
                                 ${badgeHtml}
                             </div>
                             <strong class="text-xs sm:text-sm font-extrabold text-white block truncate mt-0.5">${escapeHtmlSafe(cat.term)}</strong>
                             ${subtitleHtml}
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <a href="${geoHref}" class="px-2.5 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869] font-extrabold rounded-lg text-[10.5px] uppercase flex items-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Abrir ${escapeHtmlSafe(cat.term)} no Maps / Waze centrado no GPS atual">
+                            <a href="${geoHref}" class="px-2.5 py-2 bg-[#161616] hover:bg-pmmg-cardHover text-pmmg-khaki border border-[#C5A869] font-extrabold rounded-lg text-[12px] uppercase flex items-center gap-1 shrink-0 shadow transition-all active:scale-95" title="Abrir ${escapeHtmlSafe(cat.term)} no Maps / Waze centrado no GPS atual">
                                 <i data-lucide="search" class="w-3.5 h-3.5 text-pmmg-gold shrink-0"></i>
                                 <span>Buscar Mais Próximo</span>
                             </a>
@@ -1278,10 +1278,10 @@
                                 const hCond = (data.hourly.weather_code && data.hourly.weather_code[i] !== undefined) ? decodeWmoWeather(data.hourly.weather_code[i]) : '';
                                 hHtml += `
                                     <div class="bg-pmmg-card p-2.5 rounded-xl border border-pmmg-border flex flex-col justify-between space-y-1 text-center">
-                                        <span class="text-[10px] font-mono font-extrabold text-pmmg-khaki">${i === startIdx ? 'Agora (' + hourLabel + ')' : hourLabel}</span>
+                                        <span class="text-[12px] font-mono font-extrabold text-pmmg-khaki">${i === startIdx ? 'Agora (' + hourLabel + ')' : hourLabel}</span>
                                         <strong class="text-sm font-mono text-white font-extrabold">${hTemp}</strong>
-                                        <span class="text-[10px] text-[#C5A869] break-words leading-snug" title="${hCond}">${hCond}</span>
-                                        <div class="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-pmmg-border/60">
+                                        <span class="text-[12px] text-[#C5A869] break-words leading-snug" title="${hCond}">${hCond}</span>
+                                        <div class="flex items-center justify-between text-[12px] font-mono pt-1 border-t border-pmmg-border/60">
                                             <span class="text-[#C5A869]" title="Chance de chuva"> ${hRain}</span>
                                             <span class="text-gray-300" title="Vento"> ${hWind}</span>
                                         </div>
@@ -1314,8 +1314,8 @@
                                 dHtml += `
                                     <div class="bg-pmmg-card p-3 rounded-xl border border-pmmg-border flex items-center justify-between gap-2">
                                         <div class="min-w-0">
-                                            <span class="text-xs font-extrabold text-white block">${dayName} <span class="text-[10px] font-mono text-pmmg-khaki font-normal">(${shortDate})</span></span>
-                                            <span class="text-[11px] text-[#C5A869] font-semibold block break-words leading-snug mt-0.5">${dCond}</span>
+                                            <span class="text-xs font-extrabold text-white block">${dayName} <span class="text-[12px] font-mono text-pmmg-khaki font-normal">(${shortDate})</span></span>
+                                            <span class="text-[12px] text-[#C5A869] font-semibold block break-words leading-snug mt-0.5">${dCond}</span>
                                         </div>
                                         <div class="text-right shrink-0 space-y-0.5 font-mono">
                                             <div class="text-xs font-extrabold">
@@ -1323,7 +1323,7 @@
                                                 <span class="text-gray-500 mx-0.5">/</span>
                                                 <span class="text-pmmg-gold">${tMax}</span>
                                             </div>
-                                            <div class="text-[10px] text-gray-300 flex items-center justify-end gap-2">
+                                            <div class="text-[12px] text-gray-300 flex items-center justify-end gap-2">
                                                 <span class="text-[#C5A869]"> ${rMax}</span>
                                                 <span> ${wMax}</span>
                                             </div>
@@ -2233,9 +2233,9 @@
                     <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-[#0D0D0D] border-pmmg-gold' : 'bg-[#0D0D0D] border-pmmg-border opacity-70'} transition-all">
                         <label class="flex items-center gap-2.5 min-h-[44px] ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'} select-none min-w-0 flex-1">
                             <input type="checkbox" ${entry.enabled ? 'checked' : ''} ${isDisabled ? 'disabled' : ''} onchange="toggleFooterButtonEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} shrink-0">
-                            <span class="text-[10px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
+                            <span class="text-[12px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
                             ${getFooterCatIconHtml(item)}
-                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}<span class="text-[10px] font-mono text-pmmg-khaki">${lockHint}</span></span>
+                            <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}<span class="text-[12px] font-mono text-pmmg-khaki">${lockHint}</span></span>
                         </label>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button type="button" onclick="moveFooterButtonItem(${idx}, -1)" ${isFirst ? 'disabled' : ''} class="min-w-[44px] min-h-[44px] px-2 py-1 rounded-lg bg-[#161616] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-border text-xs font-extrabold flex items-center justify-center ${isFirst ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" title="Mover para esquerda">
@@ -2724,10 +2724,10 @@
                             <input type="checkbox" ${info.visible ? 'checked' : ''} onchange="toggleHomeBlockVisibilityByKey('${key}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-[#161616] text-pmmg-gold border border-[#C5A869]">${idx + 1}º</span>
+                                    <span class="text-[12px] font-mono font-extrabold px-1.5 py-0.5 rounded bg-[#161616] text-pmmg-gold border border-[#C5A869]">${idx + 1}º</span>
                                     <strong class="text-xs font-extrabold text-white break-words">${info.label}</strong>
                                 </div>
-                                <span class="text-[10.5px] text-gray-400 block break-words mt-0.5">${info.desc}</span>
+                                <span class="text-[12px] text-gray-400 block break-words mt-0.5">${info.desc}</span>
                             </div>
                         </label>
                         <div class="flex items-center gap-1.5 shrink-0">
@@ -3529,7 +3529,7 @@
                 const compactCls = 'min-h-[48px] py-2 px-1.5 bg-[#161616] hover:bg-pmmg-cardHover border border-[#C5A869]/40 hover:border-[#C5A869] rounded-lg flex flex-col items-center justify-center text-center transition-all active:scale-95 cursor-pointer group';
                 gridModeEl.innerHTML = enabledItems.map(item => {
                     const iconHtml = getQuickAccessIconHtml(item, true);
-                    const labelHtml = `<span class="text-[10px] font-bold uppercase text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal w-full mt-1">${item.label.toUpperCase()}</span>`;
+                    const labelHtml = `<span class="text-[12px] font-bold uppercase text-gray-200 group-hover:text-pmmg-khaki leading-tight whitespace-nowrap break-normal w-full mt-1">${item.label.toUpperCase()}</span>`;
                     if (item.type === 'link') {
                         return `<a href="${item.href}" target="_blank" rel="noopener noreferrer" class="${compactCls}">${iconHtml}${labelHtml}</a>`;
                     }
@@ -3550,7 +3550,7 @@
             AZIMUTE_QUICK_ACCESS_CATALOG.forEach(c => { catalogMap[c.id] = c; });
 
             const enabledCountQa = cfg.filter(c => c.enabled).length;
-            const limitBannerHtml = `<div class="col-span-full flex items-center justify-between px-2 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/40 text-[10px] font-mono text-[#C5A869]"><span>Atalhos ativos no Início</span><strong>${enabledCountQa}/6 máximo</strong></div>`;
+            const limitBannerHtml = `<div class="col-span-full flex items-center justify-between px-2 py-1 rounded-lg bg-[#161616] border border-[#C5A869]/40 text-[12px] font-mono text-[#C5A869]"><span>Atalhos ativos no Início</span><strong>${enabledCountQa}/6 máximo</strong></div>`;
             const htmlItems = limitBannerHtml + cfg.map((entry, idx) => {
                 const item = catalogMap[entry.id];
                 if (!item) return '';
@@ -3560,7 +3560,7 @@
                     <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${entry.enabled ? 'bg-[#0D0D0D] border-pmmg-gold' : 'bg-[#0D0D0D] border-pmmg-border opacity-70'} transition-all">
                         <label class="flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none min-w-0 flex-1">
                             <input type="checkbox" ${entry.enabled ? 'checked' : ''} ${(!entry.enabled && enabledCountQa >= 6) ? 'disabled' : ''} onchange="toggleQuickAccessItemEnabled('${item.id}')" class="w-5 h-5 rounded border-pmmg-border bg-[#0D0D0D] text-pmmg-khaki focus:ring-pmmg-khaki accent-[#C5A869] cursor-pointer shrink-0">
-                            <span class="text-[10px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
+                            <span class="text-[12px] font-mono text-gray-400 w-5 shrink-0">${idx + 1}º</span>
                             ${getQuickAccessIconHtml(item, true)}
                             <span class="text-xs font-bold ${entry.enabled ? 'text-white' : 'text-gray-400'} break-words">${item.label}</span>
                         </label>
@@ -4207,23 +4207,23 @@
             }
             if (subRpm1) {
                 subRpm1.className = ['rpm1', '16bpm', '34bpm', '5bpm', '1bpm', '41bpm', '49bpm'].includes(viewId)
-                    ? 'flex-1 px-2.5 py-2 text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 truncate'
-                    : 'flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate';
+                    ? 'flex-1 px-2.5 py-2 text-left text-[12px] font-extrabold text-pmmg-khaki flex items-center gap-2 truncate'
+                    : 'flex-1 px-2.5 py-2 text-left text-[12px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 truncate';
             }
             if (subRpm2) {
                 subRpm2.className = (viewId === 'rpm2' || viewId === '18bpm')
-                    ? 'flex-1 px-2.5 py-2 text-left text-[11px] font-extrabold text-pmmg-gold flex items-center gap-2 truncate'
-                    : 'flex-1 px-2.5 py-2 text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-gold flex items-center gap-2 truncate';
+                    ? 'flex-1 px-2.5 py-2 text-left text-[12px] font-extrabold text-pmmg-gold flex items-center gap-2 truncate'
+                    : 'flex-1 px-2.5 py-2 text-left text-[12px] font-bold text-gray-300 hover:text-pmmg-gold flex items-center gap-2 truncate';
             }
             if (subEsp) {
                 subEsp.className = (viewId === 'especializadas')
-                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
-                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
+                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[12px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
+                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[12px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
             }
             if (subEst) {
                 subEst.className = (viewId === 'estadios')
-                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[11px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
-                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[11px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
+                    ? 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-pmmg-card border border-pmmg-gold text-left text-[12px] font-extrabold text-pmmg-khaki flex items-center gap-2 transition-all'
+                    : 'w-full min-h-[44px] px-2.5 py-2 rounded-lg bg-[#0D0D0D] border border-pmmg-border hover:border-pmmg-khaki text-left text-[12px] font-bold text-gray-300 hover:text-pmmg-khaki flex items-center gap-2 transition-all';
             }
 
             const sbActiveUnit = document.getElementById('pcSidebarActiveUnit');
@@ -5125,17 +5125,17 @@
                 dropdown.innerHTML = `
                     <div class="p-4 text-center space-y-1">
                         <p class="text-xs text-gray-300 font-bold">Nenhum resultado encontrado para "${rawQuery}"</p>
-                        <p class="text-[11px] text-gray-500">Tente buscar por rua, bairro, batalhão, estádio, "drone", "gasolina", "bnmp", "reds"...</p>
+                        <p class="text-[12px] text-gray-500">Tente buscar por rua, bairro, batalhão, estádio, "drone", "gasolina", "bnmp", "reds"...</p>
                     </div>
                 `;
             } else {
                 let headerHtml = `
-                    <div class="px-3 py-2 bg-[#0D0D0D] flex items-center justify-between text-[11px] sticky top-0 z-10 border-b border-pmmg-border">
+                    <div class="px-3 py-2 bg-[#0D0D0D] flex items-center justify-between text-[12px] sticky top-0 z-10 border-b border-pmmg-border">
                         <span class="text-pmmg-khaki font-bold flex items-center gap-1.5">
                             <i data-lucide="sparkles"class="w-3.5 h-3.5 text-pmmg-gold"></i>
                             ${currentSearchResults.length} resultado(s) encontrado(s)
                         </span>
-                        ${matchedSynonymLabel ? `<span class="bg-pmmg-khakiBadge text-pmmg-gold px-2 py-0.5 rounded text-[10px] font-bold border border-pmmg-gold/30">${matchedSynonymLabel}</span>` : ''}
+                        ${matchedSynonymLabel ? `<span class="bg-pmmg-khakiBadge text-pmmg-gold px-2 py-0.5 rounded text-[12px] font-bold border border-pmmg-gold/30">${matchedSynonymLabel}</span>` : ''}
                     </div>
                 `;
 
@@ -5145,15 +5145,15 @@
                         <div onclick="triggerSearchResult(${idx})"class="p-3 min-h-[44px] hover:bg-pmmg-cardHover cursor-pointer transition-colors flex items-start justify-between gap-3 group">
                             <div class="space-y-1 min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="text-[9.5px] font-bold px-2 py-0.5 rounded border uppercase ${item.badgeColor}">${item.category}</span>
-                                    ${matchedPlace ? `<span class="text-[10px] bg-[#161616] text-[#C5A869] border border-[#C5A869] px-2 py-0.5 rounded font-bold flex items-center gap-1"><i data-lucide="map-pin"class="w-3 h-3"></i> ${matchedPlace}</span>` : ''}
+                                    <span class="text-[12px] font-bold px-2 py-0.5 rounded border uppercase ${item.badgeColor}">${item.category}</span>
+                                    ${matchedPlace ? `<span class="text-[12px] bg-[#161616] text-[#C5A869] border border-[#C5A869] px-2 py-0.5 rounded font-bold flex items-center gap-1"><i data-lucide="map-pin"class="w-3 h-3"></i> ${matchedPlace}</span>` : ''}
                                 </div>
                                 <h4 class="text-xs sm:text-sm font-bold text-white group-hover:text-pmmg-khaki transition-colors truncate">${item.title}</h4>
-                                ${item.snippet ? `<p class="text-[11px] text-gray-400 line-clamp-2 leading-snug">${item.snippet}</p>` : ''}
+                                ${item.snippet ? `<p class="text-[12px] text-gray-400 line-clamp-2 leading-snug">${item.snippet}</p>` : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0 self-center">
                                 ${item.externalUrl ? `
-                                    <a href="${item.externalUrl}"target="_blank"onclick="event.stopPropagation()"class="px-2.5 py-1.5 bg-pmmg-khaki text-pmmg-black rounded-lg text-[10px] font-bold hover:bg-pmmg-khakiHover flex items-center gap-1 shadow"title="Abrir Sistema / Link Direto">
+                                    <a href="${item.externalUrl}"target="_blank"onclick="event.stopPropagation()"class="px-2.5 py-1.5 bg-pmmg-khaki text-pmmg-black rounded-lg text-[12px] font-bold hover:bg-pmmg-khakiHover flex items-center gap-1 shadow"title="Abrir Sistema / Link Direto">
                                         <span>Abrir</span>
                                         <i data-lucide="external-link"class="w-3 h-3"></i>
                                     </a>

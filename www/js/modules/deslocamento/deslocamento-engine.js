@@ -575,8 +575,8 @@
             (active ? '#C5A869' : '#332E24') + ';background:' + (active ? '#1C1912' : '#010101') +
             ';color:#F2F0EA;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:monospace;">' +
             '<span><strong style="color:' + (active ? '#C5A869' : '#F2F0EA') + ';">' + r.label + '</strong><br>' +
-            '<span style="font-size:10px;color:#B0ACA1;">' + r.distanceKm + ' km • ' + r.durationText + ' • ~' + r.fuelLitersEst + ' L</span></span>' +
-            '<span style="font-size:10px;font-weight:900;color:' + (active ? '#C5A869' : '#9CA3AF') + ';">' + (active ? 'SELECIONADA' : 'ESCOLHER') + '</span>' +
+            '<span style="font-size:12px;color:#B0ACA1;">' + r.distanceKm + ' km • ' + r.durationText + ' • ~' + r.fuelLitersEst + ' L</span></span>' +
+            '<span style="font-size:12px;font-weight:900;color:' + (active ? '#C5A869' : '#9CA3AF') + ';">' + (active ? 'SELECIONADA' : 'ESCOLHER') + '</span>' +
             '</button>';
         }).join("");
         routesWrap.querySelectorAll("[data-desloc-route-idx]").forEach(function (btn) {
@@ -586,7 +586,7 @@
         });
         if (startBtn) startBtn.disabled = false;
       } else {
-        routesWrap.innerHTML = '<div style="font-size:11px;color:#9CA3AF;">Preencha origem e destino para calcular rotas e alternativas.</div>';
+        routesWrap.innerHTML = '<div style="font-size:12px;color:#9CA3AF;">Preencha origem e destino para calcular rotas e alternativas.</div>';
         if (startBtn) startBtn.disabled = Boolean(!activeTrip);
       }
     }

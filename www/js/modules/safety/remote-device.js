@@ -651,8 +651,8 @@
       const logs = listCmdLog();
       logEl.innerHTML = logs.slice(0, 5).map(function (it) {
         const hh = new Date(it.ts || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        return `<div style="font-size:10.5px;color:#D4D4D8;">[${hh}] ${String(it.action || "").toUpperCase()} (${it.targetPol || "--"}): <b>${it.status || "ok"}</b></div>`;
-      }).join("") || `<div style="font-size:10.5px;color:#71717A;">Nenhum comando remoto disparado recentemente.</div>`;
+        return `<div style="font-size:12px;color:#D4D4D8;">[${hh}] ${String(it.action || "").toUpperCase()} (${it.targetPol || "--"}): <b>${it.status || "ok"}</b></div>`;
+      }).join("") || `<div style="font-size:12px;color:#71717A;">Nenhum comando remoto disparado recentemente.</div>`;
     }
   }
 

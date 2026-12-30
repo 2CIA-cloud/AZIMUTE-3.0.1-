@@ -448,16 +448,16 @@
     }
     if (listBox) {
       if (!list.length) {
-        listBox.innerHTML = '<div class="text-[11px] font-mono text-gray-400">Nenhum pacote regional (.pmtiles) importado.</div>';
+        listBox.innerHTML = '<div class="text-[12px] font-mono text-gray-400">Nenhum pacote regional (.pmtiles) importado.</div>';
       } else {
         listBox.innerHTML = list.map(function (pair) {
           const id = pair[0];
           const arch = pair[1];
           const typ = arch.header.tileType === 1 ? "Vetor MVT" : "Raster";
-          return '<div class="flex items-center justify-between gap-2 bg-pmmg-card border border-pmmg-border rounded-xl px-3 py-2 text-[11px] font-mono">'
+          return '<div class="flex items-center justify-between gap-2 bg-pmmg-card border border-pmmg-border rounded-xl px-3 py-2 text-[12px] font-mono">'
             + '<div class="min-w-0 truncate"><strong class="text-pmmg-khaki">' + String(arch.name).replace(/</g, "&lt;") + '</strong>'
-            + '<span class="block text-[10px] text-gray-400">' + typ + ' • Z' + arch.header.minZoom + '-Z' + arch.header.maxZoom + '</span></div>'
-            + '<button type="button" data-remove-pmtiles="' + String(id).replace(/"/g, "") + '" class="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-pmmg-black border border-red-500/45 text-red-400 text-[10px] font-bold uppercase shrink-0">Remover</button>'
+            + '<span class="block text-[12px] text-gray-400">' + typ + ' • Z' + arch.header.minZoom + '-Z' + arch.header.maxZoom + '</span></div>'
+            + '<button type="button" data-remove-pmtiles="' + String(id).replace(/"/g, "") + '" class="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-pmmg-black border border-red-500/45 text-red-400 text-[12px] font-bold uppercase shrink-0">Remover</button>'
             + '</div>';
         }).join("");
         listBox.querySelectorAll("[data-remove-pmtiles]").forEach(function (btn) {

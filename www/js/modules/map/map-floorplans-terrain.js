@@ -159,7 +159,7 @@
     if (!wrap) return;
     const list = tac.floorplans || [];
     if (!list.length) {
-      wrap.innerHTML = '<div style="padding:14px;text-align:center;font-size:10px;color:#9E9A8F;background:#0D0D0D;border:1px dashed #2A2A24;border-radius:8px;">Nenhuma planta ou croqui ancorado no mapa.<br>Use os botões abaixo para subir foto ou desenhar.</div>';
+      wrap.innerHTML = '<div style="padding:14px;text-align:center;font-size:12px;color:#9E9A8F;background:#0D0D0D;border:1px dashed #2A2A24;border-radius:8px;">Nenhuma planta ou croqui ancorado no mapa.<br>Use os botões abaixo para subir foto ou desenhar.</div>';
       return;
     }
     wrap.innerHTML = list.map(function (fp) {
@@ -171,14 +171,14 @@
       return `
         <div class="az-planta-list-item${sel}" data-fp-row="${fp.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span style="font-size:10px;font-weight:900;color:#C5A869;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(fp.label || "PLANTA").replace(/</g, "&lt;")}</span>
-            <span style="font-size:8.5px;font-weight:900;color:${stCol};">${stTxt} • ${pct}%</span>
+            <span style="font-size:12px;font-weight:900;color:#C5A869;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(fp.label || "PLANTA").replace(/</g, "&lt;")}</span>
+            <span style="font-size:12px;font-weight:900;color:${stCol};">${stTxt} • ${pct}%</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
-            <button type="button" class="az-atak-tool-btn" data-fp-act="focus" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">FOCAR</button>
-            <button type="button" class="az-atak-tool-btn is-active" data-fp-act="adjust" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">AJUSTAR</button>
-            <button type="button" class="az-atak-tool-btn" data-fp-act="toggle_vis" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">${visTxt}</button>
-            <button type="button" class="az-atak-tool-btn is-danger" data-fp-act="delete" data-fp-id="${fp.id}" style="min-height:44px;font-size:9px;">EXCLUIR</button>
+            <button type="button" class="az-atak-tool-btn" data-fp-act="focus" data-fp-id="${fp.id}" style="min-height:44px;font-size:12px;">FOCAR</button>
+            <button type="button" class="az-atak-tool-btn is-active" data-fp-act="adjust" data-fp-id="${fp.id}" style="min-height:44px;font-size:12px;">AJUSTAR</button>
+            <button type="button" class="az-atak-tool-btn" data-fp-act="toggle_vis" data-fp-id="${fp.id}" style="min-height:44px;font-size:12px;">${visTxt}</button>
+            <button type="button" class="az-atak-tool-btn is-danger" data-fp-act="delete" data-fp-id="${fp.id}" style="min-height:44px;font-size:12px;">EXCLUIR</button>
           </div>
         </div>`;
     }).join("");

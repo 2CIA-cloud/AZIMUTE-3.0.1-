@@ -96,7 +96,7 @@
             source: "az-pmtiles-base",
             "source-layer": "building",
             minzoom: 13,
-            paint: { "fill-color": "#18181B", "fill-outline-color": "#262629", "fill-opacity": 0.85 }
+            paint: { "fill-color": "#161616", "fill-outline-color": "rgba(255,255,255,0.08)", "fill-opacity": 0.85 }
           },
           {
             id: "az-pmtiles-base-roads",
@@ -189,7 +189,7 @@
         badge = document.createElement("div");
         badge.id = "azMapOfflineBadge";
         badge.textContent = "BASE LOCAL";
-        badge.style.cssText = "position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:100042;background:#0D0D0D;color:#C5A869;border:1px solid rgba(197,168,105,0.65);border-radius:8px;padding:3px 9px;font:800 10px monospace;letter-spacing:0.6px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.65);";
+        badge.style.cssText = "position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:100042;background:#0D0D0D;color:#C5A869;border:1px solid rgba(197,168,105,0.65);border-radius:8px;padding:3px 9px;font:800 12px monospace;letter-spacing:0.6px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.65);";
         stage.appendChild(badge);
       }
       if (badge) badge.style.display = "inline-block";
@@ -258,7 +258,7 @@
     if (guideBadge) {
       guideBadge.textContent = info.available ? "Pronto" : "Não instalado";
       guideBadge.style.color = info.available ? "#3FB950" : "#9CA3AF";
-      guideBadge.style.borderColor = info.available ? "rgba(63,185,80,0.45)" : "#262629";
+      guideBadge.style.borderColor = info.available ? "rgba(63,185,80,0.45)" : "rgba(255,255,255,0.08)";
     }
     if (guideDetails) {
       guideDetails.textContent = "Tamanho: " + info.sizeLabel + " • Data: " + info.versionLabel;
@@ -318,19 +318,19 @@
     if (!pill) {
       pill = document.createElement("div");
       pill.id = "azOfflineGeoShortcutPill";
-      pill.style.cssText = "position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:100048;display:flex;align-items:center;gap:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:5px 12px;color:#C5A869;font-size:11px;font-weight:700;";
+      pill.style.cssText = "position:fixed;bottom:78px;left:50%;transform:translateX(-50%);z-index:100048;display:flex;align-items:center;gap:8px;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:5px 12px;color:#C5A869;font-size:12px;font-weight:700;";
       document.body.appendChild(pill);
     }
     pill.innerHTML = "";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = "Abrir em app offline";
-    btn.style.cssText = "background:transparent;border:0;color:#C5A869;font-weight:700;font-size:11px;cursor:pointer;padding:2px 4px;";
+    btn.style.cssText = "background:transparent;border:0;color:#C5A869;font-weight:700;font-size:12px;cursor:pointer;padding:2px 4px;";
     btn.addEventListener("click", function () { openExternalGeoApp(lat, lng, label); });
     const cls = document.createElement("button");
     cls.type = "button";
     cls.textContent = "X";
-    cls.style.cssText = "background:transparent;border:0;color:#9CA3AF;font-weight:800;font-size:11px;cursor:pointer;padding:2px 4px;";
+    cls.style.cssText = "background:transparent;border:0;color:#9CA3AF;font-weight:800;font-size:12px;cursor:pointer;padding:2px 4px;";
     cls.addEventListener("click", function () { if (pill && pill.parentNode) pill.parentNode.removeChild(pill); });
     pill.appendChild(btn);
     pill.appendChild(cls);
@@ -471,18 +471,18 @@
       modal.onclick = function (ev) { if (ev.target === modal) closeNetStatusModal(); };
       modal.innerHTML =
         '<div class="w-full max-w-sm bg-[#0D0D0D] border border-[#C5A869] rounded-2xl p-4 space-y-3 font-sans shadow-2xl">' +
-          '<div class="flex items-center justify-between border-b border-[#262629] pb-2">' +
+          '<div class="flex items-center justify-between border-b border-[rgba(255,255,255,0.08)] pb-2">' +
             '<span class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">Estado de Conectividade</span>' +
-            '<button type="button" id="azNetModalCloseBtn" class="px-2.5 py-1 rounded-lg bg-[#141416] text-gray-300 border border-[#262629] text-xs font-bold cursor-pointer">Fechar</button>' +
+            '<button type="button" id="azNetModalCloseBtn" class="px-2.5 py-1 rounded-lg bg-[#161616] text-gray-300 border border-[rgba(255,255,255,0.08)] text-xs font-bold cursor-pointer">Fechar</button>' +
           '</div>' +
           '<div class="space-y-2 text-xs font-mono">' +
-            '<div class="flex justify-between bg-[#141416] p-2.5 rounded-lg border border-[#262629]"><span class="text-gray-400">Status atual</span><strong id="azNetModalStateTxt">--</strong></div>' +
-            '<div class="flex justify-between bg-[#141416] p-2.5 rounded-lg border border-[#262629]"><span class="text-gray-400">Fila GPS pendente</span><strong id="azNetModalQueueTxt" class="text-[#C5A869]">0 pts</strong></div>' +
-            '<div class="flex justify-between bg-[#141416] p-2.5 rounded-lg border border-[#262629]"><span class="text-gray-400">Base regional</span><strong id="azNetModalPackTxt" class="text-white">--</strong></div>' +
+            '<div class="flex justify-between bg-[#161616] p-2.5 rounded-lg border border-[rgba(255,255,255,0.08)]"><span class="text-gray-400">Status atual</span><strong id="azNetModalStateTxt">--</strong></div>' +
+            '<div class="flex justify-between bg-[#161616] p-2.5 rounded-lg border border-[rgba(255,255,255,0.08)]"><span class="text-gray-400">Fila GPS pendente</span><strong id="azNetModalQueueTxt" class="text-[#C5A869]">0 pts</strong></div>' +
+            '<div class="flex justify-between bg-[#161616] p-2.5 rounded-lg border border-[rgba(255,255,255,0.08)]"><span class="text-gray-400">Base regional</span><strong id="azNetModalPackTxt" class="text-white">--</strong></div>' +
           '</div>' +
           '<div class="flex items-center justify-between gap-2 pt-1">' +
             '<span class="text-xs text-gray-300 font-semibold">Modo do mapa:</span>' +
-            '<select id="azNetModalModeSel" class="min-h-[38px] px-2.5 py-1 bg-[#141416] text-white text-xs font-bold rounded-lg border border-[#C5A869]/50 cursor-pointer">' +
+            '<select id="azNetModalModeSel" class="min-h-[38px] px-2.5 py-1 bg-[#161616] text-white text-xs font-bold rounded-lg border border-[#C5A869]/50 cursor-pointer">' +
               '<option value="auto">Auto (Online/Offline)</option>' +
               '<option value="force_offline">Forçar offline</option>' +
             '</select>' +
@@ -683,7 +683,7 @@
           listEl.innerHTML = '<div>Nenhuma área em cache encontrada.</div>';
         } else {
           listEl.innerHTML = _cachedAreasList.slice(0, 12).map(function (a) {
-            return '<div class="flex items-center justify-between gap-2 bg-[#141416] px-2.5 py-1.5 rounded-lg border border-[#262629]">' +
+            return '<div class="flex items-center justify-between gap-2 bg-[#161616] px-2.5 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)]">' +
               '<span class="truncate text-gray-200">' + a.label + '</span>' +
               '<span class="text-[#C5A869] shrink-0">' + a.count + ' tiles</span>' +
             '</div>';
@@ -874,27 +874,27 @@
 
     box.innerHTML =
       '<div class="flex items-center justify-between gap-2 mb-1.5">' +
-        '<span class="text-[11px] font-bold text-[#C5A869]">Saúde e Desempenho</span>' +
-        '<span class="text-[10px] font-semibold text-gray-300">Perfil ' + profile + '</span>' +
+        '<span class="text-[12px] font-bold text-[#C5A869]">Saúde e Desempenho</span>' +
+        '<span class="text-[12px] font-semibold text-gray-300">Perfil ' + profile + '</span>' +
       '</div>' +
-      '<div class="grid grid-cols-2 gap-1.5 text-[11px] text-gray-300">' +
+      '<div class="grid grid-cols-2 gap-1.5 text-[12px] text-gray-300">' +
         '<div>RAM livre: <strong class="text-white">' + availMemMb + '</strong> / ' + totalMemMb + ' MB</div>' +
         '<div>Disco livre: <strong class="text-white">' + diskTxt + '</strong></div>' +
         '<div>Renderização: <strong class="text-white">' + renderTxt + '</strong></div>' +
         '<div>Peso offline: <strong class="text-[#C5A869]">' + fmtBytes(weights.totalBytes) + '</strong></div>' +
       '</div>' +
-      '<div class="text-[10px] text-gray-400 mt-1">' +
+      '<div class="text-[12px] text-gray-400 mt-1">' +
         'Base .pmtiles: ' + fmtBytes(weights.pmtilesBytes) + ' • Pacotes .azmap: ' + (weights.azmapBytes > 0 ? fmtBytes(weights.azmapBytes) : '0 KB (nenhum)') + ' • Cache online: ' + fmtBytes(weights.onlineBytes) +
       '</div>' +
-      '<div class="text-[10px] text-[#C5A869]/90 mt-1 mb-2">' + tip + '</div>' +
+      '<div class="text-[12px] text-[#C5A869]/90 mt-1 mb-2">' + tip + '</div>' +
       '<div class="flex flex-wrap gap-1.5">' +
-        '<button type="button" id="azHealthRefreshBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[10.5px] font-bold cursor-pointer">Atualizar</button>' +
-        '<button type="button" id="azHealthTestGpsBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Testar GPS</button>' +
-        '<button type="button" id="azHealthTestNetBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Testar Rede</button>' +
-        '<button type="button" id="azHealthCheckOffBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-gray-200 text-[10.5px] font-bold cursor-pointer">Validar Offline</button>' +
-        '<button type="button" id="azHealthClearCacheBtn" class="px-2.5 py-1 rounded bg-[#1C0C0C] border border-red-500/45 text-red-300 text-[10.5px] font-bold cursor-pointer">Limpar Cache</button>' +
+        '<button type="button" id="azHealthRefreshBtn" class="px-2.5 py-1 rounded bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-[12px] font-bold cursor-pointer">Atualizar</button>' +
+        '<button type="button" id="azHealthTestGpsBtn" class="px-2.5 py-1 rounded bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-200 text-[12px] font-bold cursor-pointer">Testar GPS</button>' +
+        '<button type="button" id="azHealthTestNetBtn" class="px-2.5 py-1 rounded bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-200 text-[12px] font-bold cursor-pointer">Testar Rede</button>' +
+        '<button type="button" id="azHealthCheckOffBtn" class="px-2.5 py-1 rounded bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-200 text-[12px] font-bold cursor-pointer">Validar Offline</button>' +
+        '<button type="button" id="azHealthClearCacheBtn" class="px-2.5 py-1 rounded bg-[#1C0C0C] border border-red-500/45 text-red-300 text-[12px] font-bold cursor-pointer">Limpar Cache</button>' +
       '</div>' +
-      '<div id="azHealthDiagResult" class="text-[10.5px] font-mono text-gray-300 mt-1.5"></div>';
+      '<div id="azHealthDiagResult" class="text-[12px] font-mono text-gray-300 mt-1.5"></div>';
 
     const setDiag = function (msg, color) {
       const el = document.getElementById("azHealthDiagResult");
@@ -999,7 +999,7 @@
       ? global.AzMapPacks.getPacksForCleanup(30) : [];
 
     if (!lowDisk && !heavyOffline && !stalePacks.length) {
-      box.innerHTML = '<div class="text-[11px] text-gray-400">Armazenamento offline saudavel. Nenhuma limpeza sugerida no momento.</div>';
+      box.innerHTML = '<div class="text-[12px] text-gray-400">Armazenamento offline saudavel. Nenhuma limpeza sugerida no momento.</div>';
       return;
     }
 
@@ -1010,16 +1010,16 @@
     let listHtml = "";
     stalePacks.slice(0, 6).forEach(function (p) {
       listHtml +=
-        '<div class="flex items-center justify-between gap-2 py-1 border-b border-[#262629] text-[11px]">' +
+        '<div class="flex items-center justify-between gap-2 py-1 border-b border-[rgba(255,255,255,0.08)] text-[12px]">' +
           '<span class="truncate text-gray-200">' + (p.title || p.id) + ' (' + fmtBytes(p.sizeBytes) + ')</span>' +
-          '<button type="button" data-clean-pack="' + p.id + '" class="px-2 py-0.5 rounded border border-red-500/40 text-red-300 text-[10px]">Remover</button>' +
+          '<button type="button" data-clean-pack="' + p.id + '" class="px-2 py-0.5 rounded border border-red-500/40 text-red-300 text-[12px]">Remover</button>' +
         '</div>';
     });
 
     box.innerHTML =
-      '<div class="text-[11px] font-bold text-[#C5A869] mb-1">Limpeza sugerida</div>' +
-      '<div class="text-[10px] text-gray-300 mb-1.5">' + reason + '</div>' +
-      (listHtml || '<div class="text-[10px] text-gray-400">Pacotes ativos estao protegidos. Voce pode limpar o cache de tiles online acima se desejar liberar espaco.</div>');
+      '<div class="text-[12px] font-bold text-[#C5A869] mb-1">Limpeza sugerida</div>' +
+      '<div class="text-[12px] text-gray-300 mb-1.5">' + reason + '</div>' +
+      (listHtml || '<div class="text-[12px] text-gray-400">Pacotes ativos estao protegidos. Voce pode limpar o cache de tiles online acima se desejar liberar espaco.</div>');
 
     box.querySelectorAll("button[data-clean-pack]").forEach(function (btn) {
       btn.addEventListener("click", async function () {
@@ -1077,7 +1077,7 @@
         : (byCat[activeCat] || []);
 
       if (!pool.length) {
-        listWrap.innerHTML = '<div class="text-[11px] text-gray-400">Nenhum local encontrado.</div>';
+        listWrap.innerHTML = '<div class="text-[12px] text-gray-400">Nenhum local encontrado.</div>';
         return;
       }
 
@@ -1085,7 +1085,7 @@
       pool.slice(0, 30).forEach(function (it) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] hover:border-[#C5A869] text-[11px] text-gray-200 cursor-pointer text-left";
+        btn.className = "px-2.5 py-1 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] hover:border-[#C5A869] text-[12px] text-gray-200 cursor-pointer text-left";
         btn.textContent = it.name;
         btn.addEventListener("click", function () {
           const pad = 0.014;
@@ -1101,7 +1101,7 @@
         activeCat = btn.getAttribute("data-fcat") || "bpm";
         tabsWrap.querySelectorAll("button[data-fcat]").forEach(function (b) {
           const on = b.getAttribute("data-fcat") === activeCat;
-          b.style.borderColor = on ? "#C5A869" : "#262629";
+          b.style.borderColor = on ? "#C5A869" : "rgba(255,255,255,0.08)";
           b.style.color = on ? "#C5A869" : "#D1D5DB";
         });
         renderQuickList();
@@ -1220,55 +1220,67 @@
     return false;
   }
 
-  let _catalogUrlExpanded = false;
+  let _offlineInfoTimer = null;
+
+  function toggleOfflineHelpInfo(forceState) {
+    const box = document.getElementById("azOfflineInfoBox");
+    if (!box) return;
+    if (_offlineInfoTimer) {
+      clearTimeout(_offlineInfoTimer);
+      _offlineInfoTimer = null;
+    }
+    const willShow = typeof forceState === "boolean" ? forceState : box.classList.contains("hidden");
+    box.classList.toggle("hidden", !willShow);
+    if (willShow) {
+      _offlineInfoTimer = setTimeout(function () {
+        const el = document.getElementById("azOfflineInfoBox");
+        if (el) el.classList.add("hidden");
+        _offlineInfoTimer = null;
+      }, 15000);
+    }
+  }
 
   function renderCatalogUpdateBox() {
     const box = document.getElementById("azGuideCatalogUpdateBox");
     if (!box) return;
-    const savedUrl = getCatalogUrl();
-    if (!savedUrl && !_catalogUrlExpanded) {
-      box.innerHTML =
-        '<div class="flex items-center justify-between gap-2">' +
-          '<span class="text-[10.5px] font-bold text-gray-300">Atualização automática (Wi-Fi)</span>' +
-          '<button type="button" id="azCatalogExpandBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#262629] text-[#C5A869] text-[10.5px] font-bold cursor-pointer">Configurar catálogo</button>' +
-        '</div>';
-      const expBtn = document.getElementById("azCatalogExpandBtn");
-      if (expBtn) {
-        expBtn.addEventListener("click", function () {
-          _catalogUrlExpanded = true;
-          renderCatalogUpdateBox();
-        });
-      }
-      return;
-    }
-    const badgeHtml = _catalogCandidate
-      ? '<span class="text-[10px] px-2 py-0.5 rounded bg-[#C5A869] text-[#0D0D0D] font-bold">Atualização disponível</span>'
-      : '<span class="text-[10px] px-2 py-0.5 rounded bg-[#141416] border border-[#262629] text-gray-300">Somente Wi-Fi</span>';
-
+    const packsCount = (global.AzMapPacks && typeof global.AzMapPacks.listPacks === "function")
+      ? global.AzMapPacks.listPacks().length
+      : 0;
     box.innerHTML =
-      '<div class="flex items-center justify-between gap-2 mb-1.5">' +
-        '<span class="text-[10.5px] font-extrabold uppercase tracking-wider text-[#C5A869]">Atualização do Mapa Base</span>' +
-        badgeHtml +
-      '</div>' +
-      '<div class="flex gap-1.5 mb-1.5">' +
-        '<input id="azCatalogUrlInput" type="url" value="' + savedUrl.replace(/"/g, "&quot;") + '" placeholder="URL do catalog.json privado..." class="flex-1 min-w-0 px-2 py-1 rounded bg-[#141416] border border-[#262629] text-[11px] text-white">' +
-        '<button type="button" id="azCatalogCheckBtn" class="px-2.5 py-1 rounded bg-[#141416] border border-[#C5A869]/50 text-[#C5A869] text-[11px] font-bold">Checar</button>' +
-      '</div>' +
-      (_catalogStatusMsg ? '<div class="text-[10.5px] text-gray-300 mb-1.5">' + _catalogStatusMsg + '</div>' : '') +
-      (_catalogCandidate ? '<button type="button" id="azCatalogDownloadBtn" class="px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold">Baixar atualização (' + fmtBytes(_catalogCandidate.sizeBytes) + ')</button>' : '');
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="min-w-0">' +
+          '<div class="text-[12px] font-bold text-[#C5A869]">My Maps e Croquis (.kml / .kmz / .azmap)</div>' +
+          '<div id="azGuideCroquisStatus" class="text-[12px] text-[#A8A8A8]">' + packsCount + ' pacote(s) carregado(s)</div>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-2">' +
+          '<label class="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-[12px] font-bold inline-flex items-center cursor-pointer">+ Importar KML/KMZ<input id="azGuideCroquiInp" type="file" accept=".kml,.kmz,.azmap,.json" class="hidden" /></label>' +
+          '<button type="button" id="azGuideCroquisManageBtn" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-[#F2F2F2] text-[12px] font-bold cursor-pointer">Gerenciar</button>' +
+        '</div>' +
+      '</div>';
 
-    const checkBtn = document.getElementById("azCatalogCheckBtn");
-    if (checkBtn) {
-      checkBtn.addEventListener("click", function () {
-        const inp = document.getElementById("azCatalogUrlInput");
-        if (inp) setCatalogUrl(inp.value);
-        checkRegionalCatalogUpdate(true);
+    const croquiInp = document.getElementById("azGuideCroquiInp");
+    if (croquiInp) {
+      croquiInp.addEventListener("change", async function () {
+        const f = croquiInp.files && croquiInp.files[0];
+        if (!f || !global.AzMapPacks || typeof global.AzMapPacks.importSingleFile !== "function") return;
+        const st = document.getElementById("azGuideCroquisStatus");
+        try {
+          if (st) st.textContent = "Importando " + f.name + "...";
+          await global.AzMapPacks.importSingleFile(f);
+          renderCatalogUpdateBox();
+        } catch (err) {
+          if (st) st.textContent = "Erro: " + (err && err.message ? err.message : "arquivo inválido");
+        }
+        croquiInp.value = "";
       });
     }
-    const dlBtn = document.getElementById("azCatalogDownloadBtn");
-    if (dlBtn && _catalogCandidate) {
-      dlBtn.addEventListener("click", function () {
-        downloadRegionalCatalogEntry(_catalogCandidate);
+    const manageBtn = document.getElementById("azGuideCroquisManageBtn");
+    if (manageBtn) {
+      manageBtn.addEventListener("click", function () {
+        if (global.AzMapPacks && typeof global.AzMapPacks.openPopover === "function") {
+          if (typeof global.showView === "function") global.showView("gps");
+          setTimeout(function () { global.AzMapPacks.openPopover(); }, 80);
+        }
       });
     }
   }
@@ -1293,6 +1305,7 @@
     refreshNetStatusUi: refreshNetStatusUi,
     openNetStatusModal: openNetStatusModal,
     closeNetStatusModal: closeNetStatusModal,
+    toggleOfflineHelpInfo: toggleOfflineHelpInfo,
     showRegionalBboxOnMap: showRegionalBboxOnMap,
     removeNativePmtilesPack: removeNativePmtilesPack,
     refreshOnlineTileCacheAreas: refreshOnlineTileCacheAreas,

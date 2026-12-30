@@ -193,11 +193,11 @@
             '<span style="font-size:12px;font-weight:900;color:#C5A869;">DIAGNOSTICO DE CAMPO</span>' +
             '<button type="button" id="azDiagCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
           '</div>' +
-          '<div id="azDiagModeTxt" style="font-size:10.5px;color:#D1D5DB;margin-top:6px;"></div>' +
+          '<div id="azDiagModeTxt" style="font-size:12px;color:#D1D5DB;margin-top:6px;"></div>' +
           '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">' +
-            '<button type="button" id="azDiagSosBtn" style="min-height:40px;border-radius:8px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font-size:11px;font-weight:800;cursor:pointer;">Testar Pre-confirmacao SOS (5s)</button>' +
-            '<button type="button" id="azDiagK1Btn" style="min-height:40px;border-radius:8px;border:1px solid #C5A869;background:#141416;color:#C5A869;font-size:11px;font-weight:800;cursor:pointer;">Testar Pacote ALR:/SOS: no Radio K1</button>' +
-            '<button type="button" id="azDiagBleBtn" style="min-height:40px;border-radius:8px;border:1px solid #2E7D32;background:#142817;color:#4ADE80;font-size:11px;font-weight:800;cursor:pointer;">Simular Pulso BLE (0x180D)</button>' +
+            '<button type="button" id="azDiagSosBtn" style="min-height:40px;border-radius:8px;border:1px solid #B71C1C;background:#2A1111;color:#FCA5A5;font-size:12px;font-weight:800;cursor:pointer;">Testar Pre-confirmacao SOS (5s)</button>' +
+            '<button type="button" id="azDiagK1Btn" style="min-height:40px;border-radius:8px;border:1px solid #C5A869;background:#141416;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Testar Pacote ALR:/SOS: no Radio K1</button>' +
+            '<button type="button" id="azDiagBleBtn" style="min-height:40px;border-radius:8px;border:1px solid #2E7D32;background:#142817;color:#4ADE80;font-size:12px;font-weight:800;cursor:pointer;">Simular Pulso BLE (0x180D)</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(modal);
@@ -218,21 +218,21 @@
     const pill = document.getElementById("aphFieldSensorStatusPill");
     if (vLbl) {
       vLbl.textContent = state.voiceActive ? "ON" : "OFF";
-      vLbl.className = "text-[10px] font-mono font-bold " + (state.voiceActive ? "text-[#4ADE80]" : "text-gray-400");
+      vLbl.className = "text-[12px] font-mono font-bold " + (state.voiceActive ? "text-[#4ADE80]" : "text-gray-400");
     }
     if (gLbl) {
       gLbl.textContent = state.gunshotActive ? "ON" : "OFF";
-      gLbl.className = "text-[10px] font-mono font-bold " + (state.gunshotActive ? "text-[#4ADE80]" : "text-gray-400");
+      gLbl.className = "text-[12px] font-mono font-bold " + (state.gunshotActive ? "text-[#4ADE80]" : "text-gray-400");
     }
     if (rLbl) {
       rLbl.textContent = state.runActive ? "ON" : "OFF";
-      rLbl.className = "text-[10px] font-mono font-bold " + (state.runActive ? "text-[#4ADE80]" : "text-gray-400");
+      rLbl.className = "text-[12px] font-mono font-bold " + (state.runActive ? "text-[#4ADE80]" : "text-gray-400");
     }
     const activeCount = (state.voiceActive ? 1 : 0) + (state.gunshotActive ? 1 : 0) + (state.runActive ? 1 : 0);
     if (pill) {
       const modeLbl = getMonitoringModeLabel();
       pill.textContent = activeCount > 0 ? `${activeCount} sensor(es) • ${modeLbl}` : `Inativo • ${modeLbl}`;
-      pill.className = "text-[10.5px] font-mono " + (activeCount > 0 ? "text-[#C5A869] font-bold" : "text-gray-400");
+      pill.className = "text-[12px] font-mono " + (activeCount > 0 ? "text-[#C5A869] font-bold" : "text-gray-400");
     }
   }
 

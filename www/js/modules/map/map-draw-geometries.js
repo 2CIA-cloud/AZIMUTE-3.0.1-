@@ -385,7 +385,7 @@
             const el = document.createElement("div");
             el.style.cssText = "display:flex;flex-direction:column;align-items:center;pointer-events:none;";
             el.innerHTML = '<div style="width:22px;height:22px;border-radius:50%;border:2.5px solid ' + col + ';background:rgba(13,13,13,0.85);box-shadow:0 0 0 3px rgba(13,13,13,0.85);display:flex;align-items:center;justify-content:center;"><div style="width:6px;height:6px;border-radius:50%;background:' + col + ';"></div></div>' +
-              '<div style="margin-top:2px;padding:1px 5px;border-radius:5px;background:rgba(13,13,13,0.88);color:' + col + ';font:900 9px system-ui;white-space:nowrap;">K9 ' + escapeHtmlTac(s.creatorName || s.qra || "") + " \u2192 " + escapeHtmlTac(t.label || "") + (t.distM ? " \u2022 " + formatDistance(t.distM) : "") + "</div>";
+              '<div style="margin-top:2px;padding:1px 5px;border-radius:5px;background:rgba(13,13,13,0.88);color:' + col + ';font:900 12px system-ui;white-space:nowrap;">K9 ' + escapeHtmlTac(s.creatorName || s.qra || "") + " \u2192 " + escapeHtmlTac(t.label || "") + (t.distM ? " \u2022 " + formatDistance(t.distM) : "") + "</div>";
             _k9SharedMarkers.push(new window.maplibregl.Marker({ element: el, anchor: "top" }).setLngLat([t.lng, t.lat]).addTo(m));
           } catch (_) {}
         });

@@ -357,7 +357,7 @@
     el.style.cssText = [
       "display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;",
       "background:#0D0D0D;border:2px solid " + meta.color + ";color:#FFFFFF;",
-      "font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:900;",
+      "font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:900;",
       "box-shadow:0 3px 10px rgba(0,0,0,0.85);cursor:pointer;white-space:nowrap;"
     ].join("");
     el.innerHTML =
@@ -593,26 +593,26 @@
       const canRoute = typeof p.lat === "number" && typeof p.lng === "number";
       return '<div style="background:#0D0D0D;border:1px solid ' + pm.color + ';border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">' +
         '<div style="min-width:0;flex:1;">' +
-          '<div style="font-size:10px;font-weight:900;color:' + pm.color + ';">' + escapeHtml(pm.label) + '</div>' +
-          '<div style="font-size:11px;color:#F2F0EA;">' + escapeHtml(p.endereco || "--") + '</div>' +
+          '<div style="font-size:12px;font-weight:900;color:' + pm.color + ';">' + escapeHtml(pm.label) + '</div>' +
+          '<div style="font-size:12px;color:#F2F0EA;">' + escapeHtml(p.endereco || "--") + '</div>' +
         '</div>' +
-        (canRoute ? ('<button type="button" class="az-alvo-route-pin-btn" data-lat="' + p.lat + '" data-lng="' + p.lng + '" data-lbl="' + escapeHtml(t.nome + " • " + pm.short) + '" data-sub="' + escapeHtml(p.endereco || "") + '" style="min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:10px;font-weight:900;cursor:pointer;">Mapa / Rota</button>') : '') +
+        (canRoute ? ('<button type="button" class="az-alvo-route-pin-btn" data-lat="' + p.lat + '" data-lng="' + p.lng + '" data-lbl="' + escapeHtml(t.nome + " • " + pm.short) + '" data-sub="' + escapeHtml(p.endereco || "") + '" style="min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Mapa / Rota</button>') : '') +
       '</div>';
     }).join("");
 
     const dilHtml = (t.diligencias || []).length
       ? t.diligencias.map(function (d) {
-        return '<div style="background:#0D0D0D;border:1px solid #2A2820;border-radius:7px;padding:6px 8px;font-size:10.5px;">' +
+        return '<div style="background:#0D0D0D;border:1px solid #2A2820;border-radius:7px;padding:6px 8px;font-size:12px;">' +
           '<strong style="color:#C5A869;">' + escapeHtml(d.at) + ' • ' + escapeHtml(d.qth || "") + '</strong><br>' +
           '<span style="color:#E5E7EB;">' + escapeHtml(d.note) + '</span></div>';
       }).join("")
-      : '<div style="font-size:10.5px;color:#9A968B;">Sem diligencias registradas ainda.</div>';
+      : '<div style="font-size:12px;color:#9A968B;">Sem diligencias registradas ainda.</div>';
 
     body.innerHTML = [
       '<div style="display:flex;gap:10px;align-items:flex-start;background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;">',
         t.fotoDataUrl ? '<img src="' + escapeHtml(t.fotoDataUrl) + '" alt="Foto Alvo" style="width:74px;height:74px;object-fit:cover;border-radius:8px;border:1px solid #C5A869;flex-shrink:0;">' : '',
-        '<div style="min-width:0;flex:1;font-size:11px;line-height:1.45;">',
-          '<div><span style="padding:2px 7px;border-radius:6px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.color + ';font-size:9.5px;font-weight:900;">' + escapeHtml(st.label.toUpperCase()) + '</span> • <strong style="color:#C5A869;">Turno: ' + escapeHtml(t.turno) + '</strong></div>',
+        '<div style="min-width:0;flex:1;font-size:12px;line-height:1.45;">',
+          '<div><span style="padding:2px 7px;border-radius:6px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.color + ';font-size:12px;font-weight:900;">' + escapeHtml(st.label.toUpperCase()) + '</span> • <strong style="color:#C5A869;">Turno: ' + escapeHtml(t.turno) + '</strong></div>',
           '<div style="margin-top:4px;"><strong style="color:#C5A869;">Crime:</strong> ' + escapeHtml(t.crime) + '</div>',
           '<div><strong style="color:#C5A869;">Mandado:</strong> ' + escapeHtml(t.mandadoNumero || "--") + ' | <strong style="color:#C5A869;">Expedicao:</strong> ' + escapeHtml((t.dataExpedicao || "--") + " " + (t.cidadeExpedicao || "")) + '</div>',
           '<div><strong style="color:#C5A869;">Documentos:</strong> ' + escapeHtml(t.documentos || "--") + '</div>',
@@ -620,23 +620,23 @@
         '</div>',
       '</div>',
       '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">',
-        '<button type="button" id="azAlvoStAtivo" style="min-height:40px;border-radius:8px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;cursor:pointer;">Ativo</button>',
-        '<button type="button" id="azAlvoStSemExito" style="min-height:40px;border-radius:8px;background:#1E190C;border:1px solid #C5A869;color:#FBBF24;font-size:10px;font-weight:900;cursor:pointer;">Sem exito</button>',
-        '<button type="button" id="azAlvoStCapturado" style="min-height:40px;border-radius:8px;background:#0B1910;border:1px solid #4ADE80;color:#4ADE80;font-size:10px;font-weight:900;cursor:pointer;">Capturado</button>',
+        '<button type="button" id="azAlvoStAtivo" style="min-height:40px;border-radius:8px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Ativo</button>',
+        '<button type="button" id="azAlvoStSemExito" style="min-height:40px;border-radius:8px;background:#1E190C;border:1px solid #C5A869;color:#FBBF24;font-size:12px;font-weight:900;cursor:pointer;">Sem exito</button>',
+        '<button type="button" id="azAlvoStCapturado" style="min-height:40px;border-radius:8px;background:#0B1910;border:1px solid #4ADE80;color:#4ADE80;font-size:12px;font-weight:900;cursor:pointer;">Capturado</button>',
       '</div>',
       '<div style="display:flex;flex-direction:column;gap:6px;">',
-        '<strong style="font-size:10.5px;color:#C5A869;text-transform:uppercase;">Enderecos e Vinculos (Alfinetes)</strong>',
-        pinsHtml || '<div style="font-size:10.5px;color:#9A968B;">Nenhum endereco cadastrado.</div>',
+        '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Enderecos e Vinculos (Alfinetes)</strong>',
+        pinsHtml || '<div style="font-size:12px;color:#9A968B;">Nenhum endereco cadastrado.</div>',
       '</div>',
       '<div style="display:flex;flex-direction:column;gap:6px;">',
-        '<strong style="font-size:10.5px;color:#C5A869;text-transform:uppercase;">Historico de Diligencias</strong>',
+        '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Historico de Diligencias</strong>',
         '<div style="display:flex;gap:6px;">',
-          '<input id="azAlvoDilInput" type="text" placeholder="Registrar diligencia / verificacao em campo..." style="flex:1;min-height:40px;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:6px 9px;font-size:11px;font-family:\'JetBrains Mono\',monospace;">',
-          '<button type="button" id="azAlvoDilAddBtn" style="min-height:40px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:10.5px;font-weight:900;cursor:pointer;">Registrar</button>',
+          '<input id="azAlvoDilInput" type="text" placeholder="Registrar diligencia / verificacao em campo..." style="flex:1;min-height:40px;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:6px 9px;font-size:12px;font-family:\'JetBrains Mono\',monospace;">',
+          '<button type="button" id="azAlvoDilAddBtn" style="min-height:40px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Registrar</button>',
         '</div>',
         dilHtml,
       '</div>',
-      '<button type="button" id="azAlvoDeleteBtn" style="min-height:38px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FCA5A5;font-size:10px;font-weight:800;cursor:pointer;">Excluir Alvo da Lista</button>'
+      '<button type="button" id="azAlvoDeleteBtn" style="min-height:38px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FCA5A5;font-size:12px;font-weight:800;cursor:pointer;">Excluir Alvo da Lista</button>'
     ].join("");
 
     doc.getElementById("azAlvoStAtivo").addEventListener("click", function () { updateTargetStatus(t.id, "ativo"); });
@@ -671,23 +671,23 @@
     if (!box) return;
     const p = plan || safeParse(global.localStorage ? global.localStorage.getItem(ITINERARY_KEY) : "", null);
     if (!p || !Array.isArray(p.stops) || !p.stops.length) {
-      box.innerHTML = '<div style="font-size:11px;color:#9A968B;">Marque os alvos abaixo e toque em Gerar Itinerario Logico.</div>';
+      box.innerHTML = '<div style="font-size:12px;color:#9A968B;">Marque os alvos abaixo e toque em Gerar Itinerario Logico.</div>';
       return;
     }
-    box.innerHTML = '<div style="font-size:10.5px;font-weight:900;color:#C5A869;margin-bottom:6px;">PERCURSO SUGERIDO • ' + p.stops.length + ' PARADA(S) • ' + p.totalDistanceKm + ' KM</div>';
+    box.innerHTML = '<div style="font-size:12px;font-weight:900;color:#C5A869;margin-bottom:6px;">PERCURSO SUGERIDO • ' + p.stops.length + ' PARADA(S) • ' + p.totalDistanceKm + ' KM</div>';
     p.stops.forEach(function (st) {
       const pm = PIN_TYPE_META[st.pinTipo] || PIN_TYPE_META.principal;
       const row = doc.createElement("div");
       row.style.cssText = "background:#0D0D0D;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px;";
       row.innerHTML =
-        '<div style="min-width:0;flex:1;font-size:10.5px;">' +
+        '<div style="min-width:0;flex:1;font-size:12px;">' +
           '<strong style="color:#C5A869;">' + st.order + '. ' + escapeHtml(st.nome) + '</strong> <span style="color:' + pm.color + ';font-weight:800;">[' + escapeHtml(pm.short) + ']</span><br>' +
           '<span style="color:#D6D3C9;">' + escapeHtml(st.endereco) + '</span> <span style="color:#9A968B;">(+' + st.legDistanceKm + ' km)</span>' +
         '</div>';
       const btn = doc.createElement("button");
       btn.type = "button";
       btn.textContent = "Ir";
-      btn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:10.5px;font-weight:900;cursor:pointer;flex-shrink:0;";
+      btn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;flex-shrink:0;";
       btn.addEventListener("click", function () {
         if (typeof global.showView === "function") global.showView("gps");
         setTimeout(function () {
@@ -711,7 +711,7 @@
     });
 
     if (!list.length) {
-      container.innerHTML = '<div style="padding:14px;border:1px dashed #3A362C;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Nenhum alvo/mandado cadastrado para o turno.</div>';
+      container.innerHTML = '<div style="padding:14px;border:1px dashed #3A362C;border-radius:10px;text-align:center;font-size:12px;color:#9A968B;">Nenhum alvo/mandado cadastrado para o turno.</div>';
       return;
     }
 
@@ -735,14 +735,14 @@
       top.appendChild(chk);
 
       const info = doc.createElement("div");
-      info.style.cssText = "min-width:0;flex:1;font-size:11px;color:#F2F0EA;";
+      info.style.cssText = "min-width:0;flex:1;font-size:12px;color:#F2F0EA;";
       info.innerHTML =
         '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
           '<strong style="color:#FFFFFF;font-size:12px;">' + escapeHtml(t.nome) + '</strong>' +
-          '<span style="font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:5px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.color + ';">' + escapeHtml(st.label.toUpperCase()) + '</span>' +
+          '<span style="font-size:12px;font-weight:900;padding:1px 6px;border-radius:5px;background:' + st.bg + ';border:1px solid ' + st.border + ';color:' + st.color + ';">' + escapeHtml(st.label.toUpperCase()) + '</span>' +
         '</div>' +
-        '<div style="color:#C5A869;font-size:10.5px;margin-top:2px;">' + escapeHtml(t.crime) + ' • ' + (t.pins || []).length + ' alfinete(s) • Turno: ' + escapeHtml(t.turno) + '</div>' +
-        '<div style="color:#9A968B;font-size:10px;margin-top:2px;">' + escapeHtml((t.pins && t.pins[0] && t.pins[0].endereco) || t.cidadeExpedicao || "--") + '</div>';
+        '<div style="color:#C5A869;font-size:12px;margin-top:2px;">' + escapeHtml(t.crime) + ' • ' + (t.pins || []).length + ' alfinete(s) • Turno: ' + escapeHtml(t.turno) + '</div>' +
+        '<div style="color:#9A968B;font-size:12px;margin-top:2px;">' + escapeHtml((t.pins && t.pins[0] && t.pins[0].endereco) || t.cidadeExpedicao || "--") + '</div>';
       top.appendChild(info);
       card.appendChild(top);
 
@@ -751,13 +751,13 @@
       const dBtn = doc.createElement("button");
       dBtn.type = "button";
       dBtn.textContent = "Abrir Dossie";
-      dBtn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;";
+      dBtn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;";
       dBtn.addEventListener("click", function () { openDossierModal(t.id); });
 
       const mapBtn = doc.createElement("button");
       mapBtn.type = "button";
       mapBtn.textContent = "Ver no Mapa";
-      mapBtn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:10px;font-weight:900;cursor:pointer;";
+      mapBtn.style.cssText = "min-height:36px;padding:0 10px;border-radius:7px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;";
       mapBtn.addEventListener("click", function () {
         const pin = (t.pins || []).find(function (p) { return typeof p.lat === "number" && typeof p.lng === "number"; });
         if (typeof global.showView === "function") global.showView("gps");
@@ -782,7 +782,7 @@
     if (!host || host._azAlvosBuilt) return;
     host._azAlvosBuilt = true;
     const cfg = loadRadarCfg();
-    const inputCss = "width:100%;min-height:42px;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:11.5px;font-family:'JetBrains Mono',monospace;";
+    const inputCss = "width:100%;min-height:42px;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:12px;font-family:'JetBrains Mono',monospace;";
 
     host.innerHTML = [
       '<div class="bg-[#161616] border border-[#C5A869]/55 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl font-mono">',
@@ -793,7 +793,7 @@
             '</div>',
             '<div>',
               '<h2 class="text-lg sm:text-xl font-military text-white uppercase tracking-wide leading-none">ALVOS • Planejamento de Turno</h2>',
-              '<p class="text-[11px] text-gray-400 mt-1">Criacao em 1 toque, alfinetes no mapa, radar NOMAD e itinerario logico</p>',
+              '<p class="text-[12px] text-gray-400 mt-1">Criacao em 1 toque, alfinetes no mapa, radar NOMAD e itinerario logico</p>',
             '</div>',
           '</div>',
           '<div class="flex items-center gap-2 flex-wrap">',
@@ -801,7 +801,7 @@
           '</div>',
         '</div>',
 
-        '<div class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl p-2.5 text-[11px] text-[#FDE68A]">',
+        '<div class="bg-[#0D0D0D] border border-[#C5A869]/45 rounded-xl p-2.5 text-[12px] text-[#FDE68A]">',
           'Dica rapida: Crie um alvo ou ponto de patrulha abaixo com 1 toque (endereco ou GPS atual) e clique em Gerar Itinerario para organizar a sequencia logica.',
         '</div>',
 
@@ -829,12 +829,12 @@
             '<div class="flex items-center justify-between gap-2 flex-wrap">',
               '<strong class="text-xs text-[#C5A869] uppercase">Importar JSON Estruturado</strong>',
               '<div class="flex gap-2">',
-                '<button type="button" id="azAlvosSampleJsonBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#3A362C] text-[10px] text-[#C5A869] font-bold uppercase cursor-pointer">Modelo JSON</button>',
-                '<button type="button" id="azAlvosFilePickBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[10px] text-white font-bold uppercase cursor-pointer">Arquivo .JSON</button>',
+                '<button type="button" id="azAlvosSampleJsonBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#3A362C] text-[12px] text-[#C5A869] font-bold uppercase cursor-pointer">Modelo JSON</button>',
+                '<button type="button" id="azAlvosFilePickBtn" class="min-h-[34px] px-2.5 rounded-lg bg-[#161616] border border-[#C5A869] text-[12px] text-white font-bold uppercase cursor-pointer">Arquivo .JSON</button>',
               '</div>',
             '</div>',
             '<input type="file" id="azAlvosImportFileInput" accept=".json,application/json" style="display:none;">',
-            '<textarea id="azAlvosImportJsonTextarea" rows="3" placeholder=\'Cole JSON estruturado de mandados (nome, crime, mandadoNumero, dataExpedicao, cidadeExpedicao, telefones, enderecos: [{tipo, endereco}])...\' style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+            '<textarea id="azAlvosImportJsonTextarea" rows="3" placeholder=\'Cole JSON estruturado de mandados (nome, crime, mandadoNumero, dataExpedicao, cidadeExpedicao, telefones, enderecos: [{tipo, endereco}])...\' style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:12px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
             '<button type="button" id="azAlvosImportRunBtn" class="w-full min-h-[44px] rounded-xl bg-[#C5A869] text-[#010101] text-xs font-extrabold uppercase cursor-pointer">Importar &amp; Geocodificar Mandados</button>',
           '</div>',
         '</details>',
@@ -842,15 +842,15 @@
         '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-3 space-y-2.5">',
           '<div class="flex items-center justify-between gap-2 flex-wrap">',
             '<strong class="text-xs text-[#C5A869] uppercase">Radar de Proximidade (NOMAD) &amp; Itinerario</strong>',
-            '<select id="azAlvosRadarRadiusSel" style="min-height:34px;background:#161616;color:#C5A869;border:1px solid #3A362C;border-radius:7px;padding:0 8px;font-size:10.5px;font-weight:800;">',
+            '<select id="azAlvosRadarRadiusSel" style="min-height:34px;background:#161616;color:#C5A869;border:1px solid #3A362C;border-radius:7px;padding:0 8px;font-size:12px;font-weight:800;">',
               '<option value="300"' + (cfg.radiusM === 300 ? ' selected' : '') + '>Raio 300m</option>',
               '<option value="600"' + (cfg.radiusM === 600 ? ' selected' : '') + '>Raio 600m</option>',
               '<option value="1000"' + (cfg.radiusM === 1000 ? ' selected' : '') + '>Raio 1km</option>',
               '<option value="2000"' + (cfg.radiusM === 2000 ? ' selected' : '') + '>Raio 2km</option>',
             '</select>',
           '</div>',
-          '<div id="azAlvosRadarStatus" class="text-[11px] text-gray-300">RADAR NOMAD: Monitorando alvos ativos em turnos atuais e futuros.</div>',
-          '<div class="flex flex-wrap gap-3 text-[11px] text-gray-300">',
+          '<div id="azAlvosRadarStatus" class="text-[12px] text-gray-300">RADAR NOMAD: Monitorando alvos ativos em turnos atuais e futuros.</div>',
+          '<div class="flex flex-wrap gap-3 text-[12px] text-gray-300">',
             '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosRadarEnableChk"' + (cfg.enabled ? ' checked' : '') + ' style="accent-color:#C5A869;"> Voz NOMAD ao aproximar</label>',
             '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosFutureShiftsChk"' + (cfg.includeFutureShifts ? ' checked' : '') + ' style="accent-color:#C5A869;"> Turnos futuros / viagens</label>',
             '<label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="azAlvosShowCapturedChk" style="accent-color:#C5A869;"> Exibir capturados no mapa</label>',

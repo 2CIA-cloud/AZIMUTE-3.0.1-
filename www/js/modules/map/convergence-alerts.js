@@ -313,7 +313,7 @@ function checkReagruparProximity(ctx) {
         el.className = "az-reagrupar-pin";
         el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;z-index:22;";
         el.innerHTML =
-          '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid ' + rCol + ';color:' + rCol + ';font:900 10px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.85);white-space:nowrap;">REAGRUPAR \u2022 ' + escapeHtmlTac(r.qra || "EQUIPE") + '</div>' +
+          '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid ' + rCol + ';color:' + rCol + ';font:900 12px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.85);white-space:nowrap;">REAGRUPAR \u2022 ' + escapeHtmlTac(r.qra || "EQUIPE") + '</div>' +
           '<div style="width:2px;height:8px;background:' + rCol + ';"></div>' +
           '<svg width="30" height="30" viewBox="0 0 28 28" style="display:block;overflow:visible;">' +
             '<circle cx="14" cy="14" r="12" fill="#0D0D0D" fill-opacity="0.55" stroke="' + rCol + '" stroke-width="1.6" stroke-dasharray="6 4" style="transform-origin:14px 14px;animation:azReagruparSpin 3.2s linear infinite;"/>' +
@@ -711,14 +711,14 @@ function checkReagruparProximity(ctx) {
           el.setAttribute("data-pf-uid", pf.ownerUid || "");
           el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;";
           el.innerHTML =
-            '<div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.8px solid ' + col + ';color:#F5F5F5;font:800 10px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.75);">' +
+            '<div style="display:flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.8px solid ' + col + ';color:#F5F5F5;font:800 12px system-ui,sans-serif;letter-spacing:.5px;box-shadow:0 3px 12px rgba(0,0,0,0.75);">' +
               '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><polygon points="8,1 15,8 8,15 1,8" fill="' + col + '" stroke="#0D0D0D" stroke-width="1.3"/><circle cx="8" cy="8" r="2" fill="#0D0D0D"/></svg>' +
               '<span style="color:' + col + ';">DESTINO</span>' +
-              '<span style="color:#C5A869;font-family:monospace;font-size:9.5px;">' + escapeHtmlTac(distTxt) + ' • ' + escapeHtmlTac(met.etaDynamicLabel) + '</span>' +
+              '<span style="color:#C5A869;font-family:monospace;font-size:12px;">' + escapeHtmlTac(distTxt) + ' • ' + escapeHtmlTac(met.etaDynamicLabel) + '</span>' +
             '</div>' +
             '<div style="width:2.5px;height:12px;background:' + col + ';box-shadow:0 0 4px #0D0D0D;"></div>' +
             '<svg width="16" height="16" viewBox="0 0 16 16" style="margin-top:-2px;"><polygon points="8,1 15,8 8,15 1,8" fill="' + col + '" stroke="#0D0D0D" stroke-width="2"/></svg>' +
-            '<div style="margin-top:1px;padding:1px 5px;border-radius:4px;background:rgba(13,13,13,0.88);border:1px solid #262626;font:800 9px system-ui,sans-serif;color:' + col + ';letter-spacing:.4px;">' +
+            '<div style="margin-top:1px;padding:1px 5px;border-radius:4px;background:rgba(13,13,13,0.88);border:1px solid #262626;font:800 12px system-ui,sans-serif;color:' + col + ';letter-spacing:.4px;">' +
               escapeHtmlTac(pf.qra || "INTEGRANTE") +
             '</div>';
           el.addEventListener("click", function (ev) {
@@ -870,15 +870,15 @@ function checkReagruparProximity(ctx) {
         '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
           '<svg width="16" height="16" viewBox="0 0 20 20" style="flex-shrink:0;"><polygon points="10,1 19,10 10,19 1,10" fill="' + col + '" stroke="#C5A869" stroke-width="1.4"/><circle cx="10" cy="10" r="2.6" fill="#0D0D0D"/></svg>' +
           '<div style="min-width:0;">' +
-            '<div style="font-size:11.5px;font-weight:900;letter-spacing:.5px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DESTINO • ' + escapeHtmlTac(pf.roadName || pf.qra || "MARCADO") + '</div>' +
-            '<div style="font-size:10px;font-family:monospace;color:#8E8E93;">Autor: ' + escapeHtmlTac(pf.qra || "Integrante") + ' • ' + escapeHtmlTac(distLabel) + '</div>' +
+            '<div style="font-size:12px;font-weight:900;letter-spacing:.5px;color:' + col + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">DESTINO • ' + escapeHtmlTac(pf.roadName || pf.qra || "MARCADO") + '</div>' +
+            '<div style="font-size:12px;font-family:monospace;color:#8E8E93;">Autor: ' + escapeHtmlTac(pf.qra || "Integrante") + ' • ' + escapeHtmlTac(distLabel) + '</div>' +
           '</div>' +
         '</div>' +
         '<button type="button" id="azPfCloseBtn" aria-label="Fechar" style="width:26px;height:26px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:900;">×</button>' +
       '</div>' +
       '<div style="display:flex;gap:6px;margin-top:8px;">' +
-        '<button type="button" id="azPfMyRouteBtn" style="flex:1;padding:8px 10px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Tra\u00E7ar rota at\u00E9 aqui</button>' +
-        (isMine ? '<button type="button" id="azPfRemoveBtn" style="padding:8px 10px;border-radius:8px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Remover</button>' : '') +
+        '<button type="button" id="azPfMyRouteBtn" style="flex:1;padding:8px 10px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:800 12px system-ui,sans-serif;cursor:pointer;">Tra\u00E7ar rota at\u00E9 aqui</button>' +
+        (isMine ? '<button type="button" id="azPfRemoveBtn" style="padding:8px 10px;border-radius:8px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 12px system-ui,sans-serif;cursor:pointer;">Remover</button>' : '') +
       '</div>';
 
     card.style.display = "block";

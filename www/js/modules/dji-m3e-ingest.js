@@ -393,7 +393,7 @@
               const [lng, lat] = f.geometry.coordinates;
               const safeLbl = String(props.label || "DJI M3E").replace(/'/g, "");
               const html = `<div class="az-geo-popup-card"><strong>${safeLbl}</strong>
-                <div style="font-size:10px;color:#9CA3AF;margin-top:2px;">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
+                <div style="font-size:12px;color:#9CA3AF;margin-top:2px;">${lat.toFixed(6)}, ${lng.toFixed(6)}</div>
                 <div class="az-geo-popup-actions">
                   <button type="button" onclick="window.azimuteSetBloodhoundTarget && window.azimuteSetBloodhoundTarget('${safeLbl}', ${lat}, ${lng}, 'point', 'm3e_${Date.now()}')">TRAVAR K9</button>
                   <button type="button" class="primary-route" onclick="window.azimuteGeoRouteTo && window.azimuteGeoRouteTo(${lat}, ${lng}, '${safeLbl}', false)">ROTA</button>
@@ -680,11 +680,11 @@
     const altTxt = Number.isFinite(st.relAltM) ? `${st.relAltM.toFixed(1)}m rel` + (Number.isFinite(st.absAltM) ? ` / ${Math.round(st.absAltM)}m abs` : "") : (Number.isFinite(st.absAltM) ? `${Math.round(st.absAltM)}m abs` : "--");
     const lrfTxt = st.lrfTarget ? `${st.lrfTarget.lat.toFixed(6)}, ${st.lrfTarget.lng.toFixed(6)}${st.lrfTarget.distanceM ? ` (${Math.round(st.lrfTarget.distanceM)}m)` : ""}` : "Sem leitura LRF";
     outEl.innerHTML = `
-      <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
-        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border"><span class="text-gray-400 block text-[9px]">DRONE / CÂMERA</span><strong class="text-white">${String(st.cameraType || "M3E").replace(/</g, "&lt;")}</strong></div>
-        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border"><span class="text-gray-400 block text-[9px]">ALTITUDE / GIMBAL</span><strong class="text-pmmg-khaki">${altTxt} • ${Math.round(st.gimbalYawDeg || 0)}°</strong></div>
-        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border col-span-2"><span class="text-gray-400 block text-[9px]">GPS DA AERONAVE</span><strong class="text-sky-400">${coordTxt}</strong></div>
-        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border col-span-2"><span class="text-gray-400 block text-[9px]">ALVO LASER (LRF)</span><strong class="text-amber-400">${lrfTxt}</strong></div>
+      <div class="grid grid-cols-2 gap-1.5 text-[12px] font-mono">
+        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border"><span class="text-gray-400 block text-[12px]">DRONE / CÂMERA</span><strong class="text-white">${String(st.cameraType || "M3E").replace(/</g, "&lt;")}</strong></div>
+        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border"><span class="text-gray-400 block text-[12px]">ALTITUDE / GIMBAL</span><strong class="text-pmmg-khaki">${altTxt} • ${Math.round(st.gimbalYawDeg || 0)}°</strong></div>
+        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border col-span-2"><span class="text-gray-400 block text-[12px]">GPS DA AERONAVE</span><strong class="text-sky-400">${coordTxt}</strong></div>
+        <div class="bg-[#0D0D0D] p-2 rounded border border-pmmg-border col-span-2"><span class="text-gray-400 block text-[12px]">ALVO LASER (LRF)</span><strong class="text-amber-400">${lrfTxt}</strong></div>
       </div>`;
   }
 
@@ -700,15 +700,15 @@
       const geo = it.telemetry && Number.isFinite(it.telemetry.lat)
         ? `${it.telemetry.lat.toFixed(5)}, ${it.telemetry.lng.toFixed(5)}`
         : "Sem GPS";
-      return `<div class="flex items-center justify-between gap-2 bg-[#0D0D0D] p-2 rounded-lg border border-pmmg-border text-[11px]">
+      return `<div class="flex items-center justify-between gap-2 bg-[#0D0D0D] p-2 rounded-lg border border-pmmg-border text-[12px]">
         <div class="flex items-center gap-2 min-w-0">
           ${it.dataUrl ? `<img src="${it.dataUrl}" alt="" class="w-10 h-10 object-cover rounded border border-[#C5A869]/40 shrink-0" />` : ""}
           <div class="min-w-0">
             <strong class="text-white block truncate">${String(it.filename || "Quadro M3E").replace(/</g, "&lt;")}</strong>
-            <span class="text-[10px] font-mono text-gray-400">${String(it.cameraType || "M3E")} • ${geo}</span>
+            <span class="text-[12px] font-mono text-gray-400">${String(it.cameraType || "M3E")} • ${geo}</span>
           </div>
         </div>
-        ${it.telemetry ? `<button type="button" data-m3e-focus="${idx}" class="px-2 py-1 rounded bg-[#161616] border border-[#C5A869] text-[#C5A869] font-bold text-[10px] shrink-0">MAPA</button>` : ""}
+        ${it.telemetry ? `<button type="button" data-m3e-focus="${idx}" class="px-2 py-1 rounded bg-[#161616] border border-[#C5A869] text-[#C5A869] font-bold text-[12px] shrink-0">MAPA</button>` : ""}
       </div>`;
     }).join("");
 

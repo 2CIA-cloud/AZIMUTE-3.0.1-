@@ -73,7 +73,7 @@
       const selfRoleTag = tac.myCrewRole ? ` [${escapeHtmlTac(tac.myCrewRole)}]` : "";
       list.innerHTML = isLocalOnlineInRoom()
         ? `<div class="az-member-row" id="azSelfRosterRow" style="cursor:pointer;border-color:${selfCol};"><span style="display:inline-flex;align-items:center;gap:5px;"><span class="az-self-icon" title="Definir função (CMT, P1, P2, MOT)">${selfSvg}</span><span>${escapeHtmlTac(tac.myQra || "VOCÊ")} (VOCÊ)${selfRoleTag}</span></span><span style="color:${tac.emergencyActive ? "#EF4444" : "#4ADE80"};">${tac.emergencyActive ? "SOS" : (tac.myCrewRole || "FUNÇÃO")}</span></div>`
-        : `<div style="font-size:9px;color:#78746A;">Nenhum membro online.</div>`;
+        : `<div style="font-size:12px;color:#78746A;">Nenhum membro online.</div>`;
       const selfRow = list.querySelector("#azSelfRosterRow");
       if (selfRow) {
         selfRow.addEventListener("click", function () {
@@ -991,10 +991,10 @@
       const copyBtn = document.getElementById("azShiftReportCopyBtn");
       if (dlg && grid && qBox) {
         grid.innerHTML =
-          `<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">DISTANCIA TOTAL</div><strong style="font-size:15px;color:#C5A869;">${report.totalKm.toFixed(2)} km</strong></div>` +
-          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">DURACAO DO TURNO</div><strong style="font-size:15px;color:#FFFFFF;">${report.durationText}</strong></div>` +
-          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">VELOCIDADE MEDIA</div><strong style="font-size:15px;color:#4ADE80;">${report.avgSpeedKmh.toFixed(1)} km/h</strong></div>` +
-          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:9px;color:#9CA3AF;">QTHs / PONTOS</div><strong style="font-size:15px;color:#FFFFFF;">${report.qthCount} QTHs • ${report.pointsCount} pts</strong></div>`;
+          `<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;"><div style="font-size:12px;color:#9CA3AF;">DISTANCIA TOTAL</div><strong style="font-size:15px;color:#C5A869;">${report.totalKm.toFixed(2)} km</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:12px;color:#9CA3AF;">DURACAO DO TURNO</div><strong style="font-size:15px;color:#FFFFFF;">${report.durationText}</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:12px;color:#9CA3AF;">VELOCIDADE MEDIA</div><strong style="font-size:15px;color:#4ADE80;">${report.avgSpeedKmh.toFixed(1)} km/h</strong></div>` +
+          `<div style="background:#161616;border:1px solid #3A362C;border-radius:8px;padding:8px;"><div style="font-size:12px;color:#9CA3AF;">QTHs / PONTOS</div><strong style="font-size:15px;color:#FFFFFF;">${report.qthCount} QTHs • ${report.pointsCount} pts</strong></div>`;
         qBox.innerHTML = `<div style="font-weight:900;color:#C5A869;margin-bottom:4px;">QTHs REGISTRADOS (${report.qthCount})</div>` +
           (report.qthsVisited.length ? report.qthsVisited.map(function (q, idx) {
             return `<div>${idx + 1}. ${escapeHtmlTac(q)}</div>`;

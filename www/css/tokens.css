@@ -6,33 +6,46 @@
 
 :root {
   color-scheme: dark;
-  background-color: #010101;
+  background-color: #0D0D0D;
 
-  /* Primitivos & Espaco Perceptual OKLCH */
-  --az-prim-void: #010101;
+  /* Sistema Visual Unico */
+  --az-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+  --az-bg: #0D0D0D;
+  --az-surface-1: #161616;
+  --az-surface-2: #1F1F1F;
+  --az-divider: rgba(255, 255, 255, 0.08);
+  --az-text: #F2F2F2;
+  --az-text-sec: #A8A8A8;
+  --az-text-meta: #8A8A8A;
+  --az-brand: #C5A869;
+  --az-danger: #C95B5B;
+
+  /* Primitivos & Compatibilidade */
+  --az-prim-void: #0D0D0D;
   --az-prim-obsidian: #0D0D0D;
   --az-prim-charcoal: #161616;
-  --az-prim-gold: oklch(0.735 0.088 85.4);
+  --az-prim-gold: #C5A869;
   --az-prim-gold-hex: #C5A869;
 
   /* Tokens Semanticos */
-  --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  --az-surface-void: var(--az-prim-void);
-  --az-surface-base: #0D0D0D;
-  --az-surface-card: #161616;
-  --az-surface-elevated: #161616;
+  --az-surface-void: var(--az-bg);
+  --az-surface-base: var(--az-bg);
+  --az-surface-card: var(--az-surface-1);
+  --az-surface-elevated: var(--az-surface-2);
 
-  --az-text-strong: #F2F0EA;
-  --az-text-muted: #B0ACA1; /* Contraste >= 4.5:1 sobre #0D0D0D / #161616 */
-  --az-border-subtle: #2E2B24;
-  --az-border-hairline: rgba(197, 168, 105, 0.22);
-  --az-border-strong: var(--az-prim-gold);
+  --az-text-strong: var(--az-text);
+  --az-text-muted: var(--az-text-sec);
+  --az-border-subtle: var(--az-divider);
+  --az-border-hairline: var(--az-divider);
+  --az-border-strong: var(--az-brand);
 
-  --az-accent: var(--az-prim-gold);
-  --az-accent-hover: oklch(from var(--az-prim-gold) calc(l + 0.06) c h);
+  --az-accent: var(--az-brand);
+  --az-accent-hover: #D4BA7C;
   --az-status-ok: #4ADE80;
   --az-status-warn: #FBBF24;
-  --az-status-danger: #F87171;
+  --az-status-danger: var(--az-danger);
 
   --az-focus-ring: 2px solid var(--az-prim-gold-hex);
   --az-touch-min: 44px;
@@ -164,10 +177,10 @@ html[data-az-contrast="negative_gray"] {
   border: 1px solid var(--az-border-subtle);
   background: var(--az-surface-card);
   color: var(--az-text-muted);
-  font-size: 11px;
+  font-size:12px;
   font-weight: 800;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform:none;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -194,7 +207,7 @@ html[data-az-contrast="negative_gray"] {
   min-width: 0;
   flex: 1;
   justify-content: flex-end;
-  font-size: 11px;
+  font-size:12px;
   color: var(--az-text-strong);
 }
 
@@ -225,7 +238,7 @@ html[data-az-contrast="negative_gray"] {
   gap: 4px;
   padding: 2px 7px;
   border-radius: 6px;
-  font-size: 10px;
+  font-size:12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -277,7 +290,7 @@ body.az-mission-aero #azLeftControlsRow {
   align-items: center;
   padding: 2px 7px;
   border-radius: 6px;
-  font-size: 10px;
+  font-size:12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -334,7 +347,7 @@ dialog.az-native-dialog::backdrop {
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform:none;
   color: var(--az-prim-gold-hex);
 }
 
@@ -373,7 +386,7 @@ dialog.az-native-dialog::backdrop {
   font-weight: 900;
   letter-spacing: 0.04em;
   line-height: 1.08;
-  text-transform: uppercase;
+  text-transform:none;
   color: var(--az-prim-gold-hex);
   background: #010101;
   border: 1px solid var(--az-prim-gold-hex);
@@ -436,7 +449,7 @@ dialog.az-native-dialog::backdrop {
 }
 
 .az-drone-live-banner-text {
-  font-size: 11px;
+  font-size:12px;
   font-weight: 800;
   color: #F2F0EA;
   white-space: nowrap;
@@ -489,7 +502,7 @@ dialog.az-native-dialog::backdrop {
 }
 
 .az-drone-pip-title {
-  font-size: 10.5px;
+  font-size:12px;
   font-weight: 900;
   color: #C5A869;
   white-space: nowrap;
@@ -534,7 +547,7 @@ dialog.az-native-dialog::backdrop {
   border: 1px solid #332E24;
   background: #161616;
   color: #F2F0EA;
-  font-size: 10px;
+  font-size:12px;
   font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   cursor: pointer;

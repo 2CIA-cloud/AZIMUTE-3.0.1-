@@ -671,11 +671,11 @@
       wrap.style.cssText = "margin-top:10px;display:flex;flex-direction:column;gap:8px;";
       wrap.innerHTML = [
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:#0D0D0D;border:1px solid #2A2820;">',
-          '<span id="azAuthPendingConnBadge" style="font-size:10px;font-weight:900;font-family:monospace;padding:2px 7px;border-radius:6px;border:1px solid #F59E0B;color:#FBBF24;">CONECTANDO A CENTRAL...</span>',
-          '<span id="azAuthPendingStatusBadge" style="font-size:10px;font-weight:900;font-family:monospace;color:#FBBF24;">STATUS: EM ANALISE</span>',
+          '<span id="azAuthPendingConnBadge" style="font-size:12px;font-weight:900;font-family:monospace;padding:2px 7px;border-radius:6px;border:1px solid #F59E0B;color:#FBBF24;">CONECTANDO A CENTRAL...</span>',
+          '<span id="azAuthPendingStatusBadge" style="font-size:12px;font-weight:900;font-family:monospace;color:#FBBF24;">STATUS: EM ANALISE</span>',
         '</div>',
         '<button type="button" id="azAuthPendingCheckNowBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;letter-spacing:0.04em;cursor:pointer;">VERIFICAR AUTORIZACAO AGORA</button>',
-        '<div id="azAuthPendingLastCheck" style="font-size:10.5px;color:#9CA3AF;text-align:center;">A liberacao ocorre automaticamente assim que o Administrador aprovar.</div>'
+        '<div id="azAuthPendingLastCheck" style="font-size:12px;color:#9CA3AF;text-align:center;">A liberacao ocorre automaticamente assim que o Administrador aprovar.</div>'
       ].join("");
       const backBtn = doc.getElementById("azAuthPendingBackBtn");
       if (backBtn && backBtn.parentNode === pendCard) {
@@ -1250,7 +1250,7 @@
       return false;
     });
     if (!visibleUsers.length) {
-      listEl.innerHTML = '<p style="font-size:11px;color:#9CA3AF;font-style:italic;">Nenhum integrante de guarnição fixa ou sala ativa no momento.</p>';
+      listEl.innerHTML = '<p style="font-size:12px;color:#9CA3AF;font-style:italic;">Nenhum integrante de guarnição fixa ou sala ativa no momento.</p>';
       return;
     }
     listEl.innerHTML = visibleUsers.map(buildOperatorHealthCardHtml).join("");
@@ -1304,7 +1304,7 @@
     if (!listEl) return;
     const users = getRegisteredUsers(adminFilter);
     if (!users.length) {
-      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;text-align:center;font-size:11px;color:#9CA3AF;">Nenhum cadastro neste filtro (' + escapeHtml(adminFilter) + ').</div>';
+      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #3A362C;border-radius:10px;text-align:center;font-size:12px;color:#9CA3AF;">Nenhum cadastro neste filtro (' + escapeHtml(adminFilter) + ').</div>';
       return;
     }
 
@@ -1319,14 +1319,14 @@
           '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
             '<div style="min-width:0;">',
               '<strong style="font-size:12.5px;color:#FFFFFF;display:block;">' + escapeHtml(u.name || u.qra) + '</strong>',
-              '<span style="font-size:10px;font-family:monospace;color:#C5A869;">N. Pol: ' + escapeHtml(u.policeNumber) + ' • ABO: ' + escapeHtml(normBlood(u.bloodType)) + '</span>',
+              '<span style="font-size:12px;font-family:monospace;color:#C5A869;">N. Pol: ' + escapeHtml(u.policeNumber) + ' • ABO: ' + escapeHtml(normBlood(u.bloodType)) + '</span>',
             '</div>',
             '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-              '<span style="font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:6px;border:1px solid ' + onlineCol + ';color:' + onlineCol + ';">' + (u.online ? "ONLINE" : "OFFLINE") + '</span>',
-              '<span style="font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:6px;border:1px solid ' + stCol + ';color:' + stCol + ';">' + escapeHtml(st) + '</span>',
+              '<span style="font-size:12px;font-weight:900;padding:2px 7px;border-radius:6px;border:1px solid ' + onlineCol + ';color:' + onlineCol + ';">' + (u.online ? "ONLINE" : "OFFLINE") + '</span>',
+              '<span style="font-size:12px;font-weight:900;padding:2px 7px;border-radius:6px;border:1px solid ' + stCol + ';color:' + stCol + ';">' + escapeHtml(st) + '</span>',
             '</div>',
           '</div>',
-          '<div style="font-size:10px;font-family:monospace;color:#D1D5DB;display:flex;flex-wrap:wrap;gap:10px;">',
+          '<div style="font-size:12px;font-family:monospace;color:#D1D5DB;display:flex;flex-wrap:wrap;gap:10px;">',
             '<span>Acessos: <strong style="color:#FFF;">' + count + '</strong></span>',
             '<span>Ultimo: <strong style="color:#FFF;">' + formatLastAccess(u.lastAccessAt) + '</strong></span>',
             '<span>Uso: <strong style="color:#C5A869;">' + mins + ' min</strong></span>',
@@ -1334,16 +1334,16 @@
           '</div>',
           '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
             (st !== "AUTORIZADO"
-              ? '<button type="button" data-admin-act="auth" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;flex:1;min-width:92px;border-radius:8px;background:#14311E;border:1px solid #22C55E;color:#4ADE80;font-size:10.5px;font-weight:900;cursor:pointer;">AUTORIZAR</button>'
+              ? '<button type="button" data-admin-act="auth" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;flex:1;min-width:92px;border-radius:8px;background:#14311E;border:1px solid #22C55E;color:#4ADE80;font-size:12px;font-weight:900;cursor:pointer;">AUTORIZAR</button>'
               : ''),
             (st !== "BLOQUEADO" && u.role !== "ADMIN"
-              ? '<button type="button" data-admin-act="block" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;flex:1;min-width:110px;border-radius:8px;background:#2A1215;border:1px solid #EF4444;color:#FCA5A5;font-size:10.5px;font-weight:900;cursor:pointer;">DESAUTORIZAR</button>'
+              ? '<button type="button" data-admin-act="block" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;flex:1;min-width:110px;border-radius:8px;background:#2A1215;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">DESAUTORIZAR</button>'
               : ''),
             (u.role !== "ADMIN"
-              ? '<button type="button" data-admin-act="reset_pin" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;">REDEFINIR PIN</button>'
+              ? '<button type="button" data-admin-act="reset_pin" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">REDEFINIR PIN</button>'
               : ''),
             (u.role !== "ADMIN"
-              ? '<button type="button" data-admin-act="delete" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 12px;border-radius:8px;background:#161616;border:1px solid #4B5563;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">EXCLUIR</button>'
+              ? '<button type="button" data-admin-act="delete" data-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 12px;border-radius:8px;background:#161616;border:1px solid #4B5563;color:#D1D5DB;font-size:12px;font-weight:800;cursor:pointer;">EXCLUIR</button>'
               : ''),
           '</div>',
         '</div>'

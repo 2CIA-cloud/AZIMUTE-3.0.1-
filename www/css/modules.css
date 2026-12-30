@@ -31,7 +31,7 @@
       font-size: 13px;
       font-weight: 700;
       letter-spacing: 0.06em;
-      text-transform: uppercase;
+      text-transform:none;
       cursor: pointer;
     }
 
@@ -126,14 +126,14 @@
 
     .az-geo-result-sub {
       display: block;
-      font-size: 11px;
+      font-size:12px;
       color: var(--geo-muted);
       margin-top: 2px;
     }
 
     .az-geo-result-dist {
       flex-shrink: 0;
-      font-size: 11px;
+      font-size:12px;
       font-weight: 700;
       color: #F2F0EA;
       background: #0D0D0D;
@@ -176,7 +176,7 @@
     }
 
     .az-geo-tbt-current {
-      font-size: 11px;
+      font-size:12px;
       color: var(--geo-muted);
       margin-top: 2px;
       word-break: break-word;
@@ -395,7 +395,7 @@
       background: #0D0D0D;
       border: 1px solid #C5A869;
       color: #F2F0EA;
-      font-size: 11px;
+      font-size:12px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -414,7 +414,7 @@
       background: #0D0D0D;
       border: 1px solid var(--geo-border);
       color: var(--geo-gold);
-      font-size: 11.5px;
+      font-size:12px;
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -440,7 +440,7 @@
       background: #0D0D0D;
       border: 1px solid var(--geo-border);
       color: var(--geo-muted);
-      font-size: 10px;
+      font-size:12px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -497,7 +497,7 @@
 
     .az-geo-btn.mini {
       padding: 6px 8px;
-      font-size: 11px;
+      font-size:12px;
     }
 
     .az-geo-layer-chip {
@@ -506,7 +506,7 @@
       border: 1px solid var(--geo-border);
       border-radius: 8px;
       padding: 6px 9px;
-      font-size: 11px;
+      font-size:12px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
@@ -534,7 +534,7 @@
     }
 
     .az-geo-layer-count {
-      font-size: 10px;
+      font-size:12px;
       color: var(--geo-muted);
       font-family: var(--az-font-mono);
     }
@@ -627,18 +627,18 @@
     }
 
     .az-geo-cal-mode-pill {
-      font-size: 10px;
+      font-size:12px;
       font-weight: 800;
       color: #0D0D0D;
       background: #C5A869;
       padding: 2px 7px;
       border-radius: 4px;
-      text-transform: uppercase;
+      text-transform:none;
     }
 
     .az-geo-cal-readout {
       font-family: var(--az-font-mono);
-      font-size: 11px;
+      font-size:12px;
       color: #F2F0EA;
       background: #161616;
       border: 1px solid #28271F;
@@ -666,9 +666,9 @@
     }
 
     .az-geo-label {
-      font-size: 11px;
+      font-size:12px;
       color: var(--geo-muted);
-      text-transform: uppercase;
+      text-transform:none;
       font-weight: 700;
     }
 
@@ -742,9 +742,9 @@
 
     .az-geo-popup-badge {
       display: inline-block;
-      font-size: 9px;
+      font-size:12px;
       font-weight: 800;
-      text-transform: uppercase;
+      text-transform:none;
       letter-spacing: 0.05em;
       padding: 2px 6px;
       border-radius: 4px;
@@ -773,7 +773,7 @@
       border-radius: 5px;
       text-decoration: none;
       font-weight: 700;
-      font-size: 11px;
+      font-size:12px;
       line-height: 1.2;
       cursor: pointer;
     }
@@ -836,15 +836,15 @@
     }
 
     .az-quad-inline-title {
-      font-size: 10px;
+      font-size:12px;
       font-weight: 700;
       letter-spacing: 0.08em;
       color: #C5A869;
-      text-transform: uppercase;
+      text-transform:none;
     }
 
     .az-quad-inline-hint {
-      font-size: 10px;
+      font-size:12px;
       color: #9E9A8F;
       display: inline-flex;
       align-items: center;
@@ -865,10 +865,10 @@
       border: 1px solid #C5A869;
       border-radius: 14px;
       padding: 6px 12px;
-      font-size: 9px;
+      font-size:12px;
       font-weight: 800;
       letter-spacing: 0.05em;
-      text-transform: uppercase;
+      text-transform:none;
       cursor: pointer;
       overflow: visible;
     }
@@ -915,7 +915,7 @@
       border-radius: 6px;
       padding: 4px 8px;
       margin-bottom: 6px;
-      font-size: 11px;
+      font-size:12px;
       font-weight: 800;
       color: #F8DE94;
       text-align: center;
@@ -946,9 +946,9 @@
       justify-content: center;
       gap: 10px;
       margin-top: 4px;
-      font-size: 9px;
+      font-size:12px;
       color: #9E9A8F;
-      text-transform: uppercase;
+      text-transform:none;
       letter-spacing: 0.05em;
     }
 
@@ -1009,7 +1009,7 @@
       background: #161616;
       padding: 4px 8px;
       border-bottom: 1px solid #28271F;
-      font-size: 9px;
+      font-size:12px;
       font-weight: 700;
       color: #C5A869;
       letter-spacing: 0.06em;
@@ -1019,7 +1019,7 @@
       background: transparent;
       border: 0;
       color: #F2F0EA;
-      font-size: 10px;
+      font-size:12px;
       font-weight: 700;
       cursor: pointer;
       padding: 0 2px;
@@ -1033,7 +1033,7 @@
 
     .az-radar-hud-foot {
       padding: 5px 7px;
-      font-size: 10px;
+      font-size:12px;
       line-height: 1.25;
       color: #F2F0EA;
       border-top: 1px solid #28271F;
@@ -1114,7 +1114,7 @@
     background: #0D0D0D;
     border: 1.5px solid var(--flag-color, #C5A869);
     color: #FFFFFF;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     padding: 1px 5px;
     border-radius: 4px;
@@ -1137,7 +1137,7 @@
     background: #F97316;
     color: #0D0D0D;
     border: 1.5px solid #0D0D0D;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     line-height: 12px;
     text-align: center;
@@ -1177,7 +1177,7 @@
     gap: 6px;
     border-bottom: 1px solid #28271F;
     padding-bottom: 5px;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
     letter-spacing: 0.4px;
@@ -1188,7 +1188,7 @@
     color: #F2F0EA;
     border-radius: 5px;
     padding: 2px 6px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 800;
     cursor: pointer;
   }
@@ -1233,7 +1233,7 @@
     min-width: 0;
   }
   .az-k9-name {
-    font-size: 10px;
+    font-size:12px;
     font-weight: 800;
     color: #FFFFFF;
     white-space: nowrap;
@@ -1241,12 +1241,12 @@
     text-overflow: ellipsis;
   }
   .az-k9-stats {
-    font-size: 9.5px;
+    font-size:12px;
     font-family: var(--az-font-mono);
     color: #C5A869;
   }
   .az-k9-empty {
-    font-size: 10px;
+    font-size:12px;
     color: #9E9A8F;
     padding: 4px 2px;
   }
@@ -1366,7 +1366,7 @@
     padding: 9px 10px;
     border-radius: 9px;
     border: 1px solid rgba(197, 168, 105, 0.22);
-    background: #141416;
+    background: #161616;
     color: #F2F0EA;
     font-size: 12px;
     font-weight: 700;
@@ -1384,7 +1384,7 @@
     min-width: 0;
   }
   .az-search-menu-count {
-    font-size: 10.5px;
+    font-size:12px;
     font-weight: 700;
     color: #C5A869;
   }
@@ -1395,7 +1395,7 @@
     padding: 4px 6px 6px;
     border-bottom: 1px solid rgba(197, 168, 105, 0.22);
     margin-bottom: 2px;
-    font-size: 11px;
+    font-size:12px;
     font-weight: 800;
     color: #C5A869;
   }
@@ -1404,7 +1404,7 @@
     border: 1px solid rgba(197, 168, 105, 0.4);
     border-radius: 6px;
     color: #C5A869;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 700;
     padding: 3px 8px;
     cursor: pointer;
@@ -1514,7 +1514,7 @@
     border: 1px solid #C5A869;
     background: transparent;
     color: #C5A869;
-    font-size: 11px;
+    font-size:12px;
     font-weight: 700;
     cursor: pointer;
   }
@@ -1636,7 +1636,7 @@
     background: #0D0D0D !important;
     color: #C5A869 !important;
     border: 1px solid #C5A869 !important;
-    font-size: 10px !important;
+    font-size:12px !important;
     font-weight: 900 !important;
     cursor: pointer;
     display: none;
@@ -1690,7 +1690,7 @@
     border: 1px solid #2A2920;
     background: #0D0D0D;
     color: #9E9A8F;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
   }
@@ -1730,7 +1730,7 @@
     color: #FCA5A5 !important;
     border-radius: 999px;
     padding: 4px 12px;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     display: none;
     align-items: center;
@@ -1904,14 +1904,14 @@
     gap: 5px;
   }
   .az-recon-step-head {
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     letter-spacing: 0.04em;
     color: #C5A869;
-    text-transform: uppercase;
+    text-transform:none;
   }
   .az-recon-step-desc {
-    font-size: 9px;
+    font-size:12px;
     line-height: 1.25;
     color: #E5E7EB;
     border-top: 1px solid rgba(197, 168, 105, 0.16);
@@ -1935,7 +1935,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
     flex-shrink: 0;
@@ -1951,7 +1951,7 @@
     border: 1px solid #2A2920;
     border-radius: 6px;
     padding: 0 6px;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 800;
   }
   .az-drone-act-row {
@@ -1977,7 +1977,7 @@
     border: 1px solid #2E2D24;
     background: #161616;
     color: #E5E1D8;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     display: inline-flex;
     align-items: center;
@@ -2056,7 +2056,7 @@
   .az-drone-sens-head {
     display: flex;
     justify-content: space-between;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 800;
     color: #D4D0C7;
   }
@@ -2114,7 +2114,7 @@
   }
   .az-drone-stick-axis-lbl {
     position: absolute;
-    font-size: 7px;
+    font-size:12px;
     font-weight: 900;
     color: rgba(197, 168, 105, 0.78);
     pointer-events: none;
@@ -2138,7 +2138,7 @@
     color: #C5A869;
     border: 1px solid rgba(197, 168, 105, 0.55);
     border-radius: 7px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     padding: 0 5px;
     outline: none;
@@ -2169,7 +2169,7 @@
     border: 1px solid rgba(197, 168, 105, 0.35);
     border-radius: 7px;
     padding: 2px 6px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 800;
     color: #C5A869;
   }
@@ -2204,7 +2204,7 @@
     padding: 8px 10px;
     background: #161616;
     border-bottom: 1px solid rgba(197, 168, 105, 0.25);
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
   }
@@ -2220,7 +2220,7 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
     padding: 6px 8px;
-    font-size: 9.5px;
+    font-size:12px;
     line-height: 1.38;
     color: #CBD5E1;
   }
@@ -2235,7 +2235,7 @@
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 6px;
     padding: 4px 2px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
     text-align: center;
@@ -2272,7 +2272,7 @@
     z-index: var(--az-z-dock, 100064);
     padding: 5px 12px;
     border-radius: 999px;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
     letter-spacing: 0.04em;
     pointer-events: none;
@@ -2291,13 +2291,13 @@
     border: 1px solid rgba(197, 168, 105, 0.45);
     border-radius: 6px;
     padding: 0 6px;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 700;
     outline: none;
     min-width: 0;
   }
   .az-recon-eta-badge {
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
     background: #161616;
@@ -2338,7 +2338,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 4px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
   }
@@ -2349,7 +2349,7 @@
     background: #0D0D0D !important;
     border: 1px solid #C5A869 !important;
     color: #C5A869 !important;
-    font-size: 9px !important;
+    font-size:12px !important;
     font-weight: 900 !important;
     cursor: pointer;
   }
@@ -2381,10 +2381,10 @@
     background: #C5A869 !important;
     color: #0D0D0D !important;
     border-color: #C5A869 !important;
-    font-size: 11px !important;
+    font-size:12px !important;
   }
   .az-remote-coord {
-    font-size: 8.5px;
+    font-size:12px;
     font-family: var(--az-font-mono);
     color: #9E9A8F;
     text-align: center;
@@ -2430,7 +2430,7 @@
     background: #0D0D0D;
     border: 1.5px solid #C5A869;
     color: #FFFFFF;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     box-shadow: none;
     transform: translate(-50%, -50%);
@@ -2457,7 +2457,7 @@
     background: #0D0D0D;
     border: 2px solid #94A3B8;
     color: #FFFFFF;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     white-space: nowrap;
     box-shadow: none;
@@ -2473,7 +2473,7 @@
     border-radius: 4px;
     background: rgba(13, 13, 13, 0.88);
     color: #D6D3C9;
-    font-size: 7.5px;
+    font-size:12px;
     font-weight: 800;
     max-width: 120px;
     overflow: hidden;
@@ -2565,7 +2565,7 @@
     background: #0D0D0D;
     border: 1.5px solid #2A2A24;
     color: #E5E7EB;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
     text-align: left;
@@ -2661,7 +2661,7 @@
     flex-shrink: 0;
   }
   .az-wheel-slot span {
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     margin-top: 2px;
     letter-spacing: 0;
@@ -2766,7 +2766,7 @@
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: #0D0D0D;
     color: #E5E7EB;
-    font-size: 11px;
+    font-size:12px;
     font-weight: 700;
     line-height: 1.15;
     cursor: pointer;
@@ -2794,7 +2794,7 @@
     gap: 4px;
     min-height: 50px;
     padding: 7px 4px;
-    font-size: 10.5px;
+    font-size:12px;
   }
   .az-pin-loc-info {
     margin-top: 3px;
@@ -2803,7 +2803,7 @@
     gap: 2px;
   }
   .az-pin-loc-addr {
-    font-size: 11px;
+    font-size:12px;
     color: #D6D3C9;
     line-height: 1.25;
     white-space: nowrap;
@@ -2813,7 +2813,7 @@
   .az-pin-loc-unit {
     display: inline-block;
     align-self: flex-start;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 700;
     color: #C5A869;
     background: rgba(197, 168, 105, 0.12);
@@ -2904,7 +2904,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #D6D3C9;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 800;
     cursor: pointer;
   }
@@ -2945,10 +2945,10 @@
     border: 1px solid #2A2A24;
     background: #0D0D0D;
     color: #D6D3C9;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 800;
     cursor: pointer;
-    text-transform: uppercase;
+    text-transform:none;
   }
   .az-planta-tab-btn.is-active {
     background: #252014;
@@ -3044,7 +3044,7 @@
     background: rgba(13, 13, 13, 0.82);
     border: 1px solid rgba(197, 168, 105, 0.75);
     color: #C5A869;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     padding: 2px 6px;
     border-radius: 5px;
@@ -3087,7 +3087,7 @@
   .az-pinned-vote-btn {
     height: 30px;
     border-radius: 7px;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
     border: 1.5px solid #2A2A24;
@@ -3110,7 +3110,7 @@
     gap: 4px;
     padding: 2px 6px;
     border-radius: 6px;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     background: #0D0D0D;
     border: 1px solid #2A2A24;
@@ -3124,13 +3124,13 @@
     border-radius: 8px;
     background: #0D0D0D;
     border: 1px solid #2A2A24;
-    font-size: 10px;
+    font-size:12px;
   }
   .az-enlace-badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     padding: 2px 7px;
     border-radius: 999px;
@@ -3151,7 +3151,7 @@
     border: 1px solid #C5A869;
     border-radius: 5px;
     padding: 1px 5px;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     white-space: nowrap;
     pointer-events: none;
@@ -3165,7 +3165,7 @@
     color: #FDE047;
     border-radius: 4px;
     padding: 1px 4px;
-    font-size: 8px;
+    font-size:12px;
     font-weight: 900;
     white-space: nowrap;
     text-align: center;
@@ -3181,7 +3181,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #F2F0EA;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
     padding: 0 6px;
@@ -3221,7 +3221,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #D6D3C9;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
   }
@@ -3247,7 +3247,7 @@
     background: rgba(13, 13, 13, 0.9);
     border: 1px solid var(--peg-col, #C5A869);
     color: #F2F0EA;
-    font-size: 8.5px;
+    font-size:12px;
     font-weight: 900;
     padding: 1px 5px;
     border-radius: 4px;
@@ -3284,7 +3284,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #F2F0EA;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
   }
@@ -3333,7 +3333,7 @@
     border: 1.5px solid #0D0D0D;
     border-radius: 5px;
     padding: 2px 7px;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     letter-spacing: 0.3px;
     white-space: nowrap;
@@ -3396,7 +3396,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #9E9A8F;
-    font-size: 8px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
   }
@@ -3424,7 +3424,7 @@
     background: #0D0D0D;
     border: 1px solid #2A2A24;
     color: #E5E7EB;
-    font-size: 7.5px;
+    font-size:12px;
     font-weight: 800;
     text-align: center;
     cursor: pointer;
@@ -3451,7 +3451,7 @@
     background: #0D0D0D;
     border: 2px solid #38BDF8;
     color: #38BDF8;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     display: flex;
     align-items: center;
@@ -3547,7 +3547,7 @@
     color: #FFFFFF !important;
     border-radius: 999px !important;
     padding: 5px 14px !important;
-    font-size: 11px !important;
+    font-size:12px !important;
     font-weight: 900 !important;
     display: none;
     align-items: center;
@@ -3565,7 +3565,7 @@
     color: #FFFFFF !important;
     border-radius: 8px;
     padding: 6px 12px;
-    font-size: 11px;
+    font-size:12px;
     font-weight: 800;
     display: none;
     max-width: calc(100vw - 20px - var(--az-safe-left, 0px) - var(--az-safe-right, 0px));
@@ -3667,7 +3667,7 @@
     white-space: normal !important;
     line-height: 1.18 !important;
     text-align: center !important;
-    font-size: 9.5px !important;
+    font-size:12px !important;
   }
   #azMateRemoveAudioBtn {
     grid-column: 1 / -1;
@@ -3692,7 +3692,7 @@
     border: 1px solid #C5A869;
     border-radius: 4px;
     padding: 0 4px;
-    font-size: 7.5px;
+    font-size:12px;
     font-weight: 900;
     letter-spacing: 0.3px;
   }
@@ -3711,7 +3711,7 @@
     background: #0D0D0D;
     color: #C5A869;
     border-radius: 4px;
-    font-size: 7.5px;
+    font-size:12px;
     font-weight: 900;
     line-height: 1.15;
     cursor: pointer;
@@ -3769,7 +3769,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 6px;
-    font-size: 8px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
   }
@@ -3779,7 +3779,7 @@
     border: 1px solid #28271F;
     border-radius: 4px;
     padding: 1px 5px;
-    font-size: 7.5px;
+    font-size:12px;
   }
   .az-subroom-scope-pill.is-sub {
     color: #4ADE80;
@@ -3796,7 +3796,7 @@
     min-width: 0;
     height: 30px !important;
     min-height: 30px !important;
-    font-size: 9.5px !important;
+    font-size:12px !important;
     font-weight: 900;
   }
   .az-subroom-rename-btn,
@@ -3807,7 +3807,7 @@
     height: 30px !important;
     min-height: 30px !important;
     padding: 0 7px !important;
-    font-size: 8px !important;
+    font-size:12px !important;
     white-space: nowrap;
   }
   .az-shape-row {
@@ -3835,7 +3835,7 @@
     color: #D6D3C9;
     border: 1px solid #28271F;
     border-radius: 6px;
-    font-size: 8px;
+    font-size:12px;
     font-weight: 900;
     cursor: pointer;
     flex: 1 1 0;
@@ -3892,7 +3892,7 @@
     border: 1px solid #28271F;
     border-radius: 999px;
     padding: 4px 10px;
-    font-size: 9px;
+    font-size:12px;
     font-weight: 900;
     white-space: nowrap;
     cursor: pointer;
@@ -3914,7 +3914,7 @@
   .az-summary-empty {
     padding: 20px;
     text-align: center;
-    font-size: 10px;
+    font-size:12px;
     color: #9E9A8F;
     background: #161616;
     border: 1px solid #28271F;
@@ -3929,7 +3929,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 9.5px;
+    font-size:12px;
     font-weight: 900;
     color: #C5A869;
     padding: 3px 6px;
@@ -3981,21 +3981,21 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    font-size: 10px;
+    font-size:12px;
     font-weight: 900;
   }
   .az-summary-qra {
     color: #FFFFFF;
   }
   .az-summary-sig {
-    font-size: 8.5px;
+    font-size:12px;
   }
   .az-summary-bat {
-    font-size: 8.5px;
+    font-size:12px;
     color: #9E9A8F;
   }
   .az-summary-qth {
-    font-size: 9.5px;
+    font-size:12px;
     color: #F2F0EA;
     white-space: nowrap;
     overflow: hidden;
@@ -4005,7 +4005,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    font-size: 8.5px;
+    font-size:12px;
     color: #D6D3C9;
   }
   .az-summary-actions {
@@ -4020,7 +4020,7 @@
     height: 32px !important;
     min-width: 36px !important;
     padding: 0 7px !important;
-    font-size: 8.5px !important;
+    font-size:12px !important;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4046,7 +4046,7 @@
   border: 1px solid rgba(197, 168, 105, 0.45);
   background: rgba(197, 168, 105, 0.14);
   color: #C5A869;
-  font-size: 9.5px;
+  font-size:12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -4054,7 +4054,7 @@
 }
 
 .az-bpm-badge-lg {
-  font-size: 10.5px;
+  font-size:12px;
   padding: 3px 8px;
 }
 
@@ -4089,26 +4089,26 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  font-size: 10.5px;
+  font-size:12px;
   color: #9E9A8F;
 }
 
 .az-hybrid-dist {
   color: #C5A869;
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 10px;
+  font-size:12px;
   flex-shrink: 0;
 }
 
 .az-hybrid-empty {
   padding: 8px 10px;
-  font-size: 10.5px;
+  font-size:12px;
   color: #9E9A8F;
 }
 
 .az-hybrid-loading {
   padding: 7px 10px;
-  font-size: 10.5px;
+  font-size:12px;
   color: #C5A869;
   font-style: italic;
 }
@@ -4166,7 +4166,7 @@
 }
 
 .az-dest-card-sub {
-  font-size: 11px;
+  font-size:12px;
   color: #9E9A8F;
   margin-top: 2px;
   white-space: nowrap;
@@ -4181,7 +4181,7 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: transparent;
   color: #9E9A8F;
-  font-size: 11px;
+  font-size:12px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
@@ -4198,7 +4198,7 @@
 
 .az-dest-vector-text {
   font-family: ui-monospace, SFMono-Regular, monospace;
-  font-size: 11.5px;
+  font-size:12px;
   color: #C5A869;
   font-weight: 600;
 }
@@ -4209,7 +4209,7 @@
   border: 1px solid rgba(197, 168, 105, 0.4);
   background: transparent;
   color: #C5A869;
-  font-size: 10.5px;
+  font-size:12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -4247,7 +4247,7 @@
   height: 38px;
   border-radius: 999px;
   border: 1px solid #C5A869;
-  background: #141416;
+  background: #161616;
   color: #C5A869;
   display: inline-flex;
   align-items: center;
@@ -4266,7 +4266,7 @@
 }
 
 .az-dest-action-label {
-  font-size: 10px;
+  font-size:12px;
   font-weight: 700;
   color: #E2DFD7;
   line-height: 1.1;
@@ -4316,10 +4316,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size:12px;
   font-weight: 800;
   color: #C5A869;
-  text-transform: uppercase;
+  text-transform:none;
   letter-spacing: 0.4px;
 }
 .az-map-packs-hdr button {
@@ -4329,7 +4329,7 @@
   border-radius: 6px;
   width: 24px;
   height: 24px;
-  font-size: 11px;
+  font-size:12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -4341,13 +4341,13 @@
   max-height: 170px;
 }
 .az-map-pack-empty {
-  font-size: 11px;
+  font-size:12px;
   color: #9E9A8F;
   padding: 6px 2px;
 }
 .az-map-pack-row {
-  background: #141416;
-  border: 1px solid #262629;
+  background: #161616;
+  border: 1px solid rgba(255,255,255,0.08);
   border-radius: 8px;
   padding: 6px 8px;
   display: flex;
@@ -4369,7 +4369,7 @@
   cursor: pointer;
 }
 .az-map-pack-title {
-  font-size: 11.5px;
+  font-size:12px;
   font-weight: 700;
   color: #F5F5F5;
   white-space: nowrap;
@@ -4377,7 +4377,7 @@
   text-overflow: ellipsis;
 }
 .az-map-pack-badge {
-  font-size: 9px;
+  font-size:12px;
   font-weight: 800;
   color: #C5A869;
   border: 1px solid rgba(197, 168, 105, 0.45);
@@ -4390,7 +4390,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 10px;
+  font-size:12px;
   color: #9E9A8F;
 }
 .az-map-pack-ctrls {
@@ -4404,7 +4404,7 @@
   border: 1px solid #2A2920;
   color: #C5A869;
   border-radius: 5px;
-  font-size: 10px;
+  font-size:12px;
   font-weight: 700;
   padding: 2px 6px;
   cursor: pointer;
@@ -4414,7 +4414,7 @@
   border-color: rgba(239, 68, 68, 0.45);
 }
 .az-map-packs-status {
-  font-size: 10.5px;
+  font-size:12px;
   min-height: 14px;
 }
 .az-map-packs-actions {
@@ -4426,9 +4426,9 @@
   min-height: 32px;
   border-radius: 8px;
   border: 1px solid rgba(197, 168, 105, 0.5);
-  background: #141416;
+  background: #161616;
   color: #C5A869;
-  font-size: 11px;
+  font-size:12px;
   font-weight: 700;
   cursor: pointer;
   padding: 4px 8px;
@@ -4476,12 +4476,12 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 11px;
+  font-size:12px;
   color: #C5A869;
 }
 .az-map-pack-field input,
 .az-map-pack-field textarea {
-  background: #141416;
+  background: #161616;
   border: 1px solid #2A2920;
   border-radius: 6px;
   color: #F5F5F5;
@@ -4489,7 +4489,7 @@
   font-size: 12px;
 }
 .az-map-pack-msg {
-  font-size: 11px;
+  font-size:12px;
   color: #C5A869;
   min-height: 15px;
 }
@@ -4499,12 +4499,12 @@
   gap: 8px;
 }
 .az-map-pack-modal-actions .az-btn-sec {
-  background: #141416;
+  background: #161616;
   border: 1px solid #2A2920;
   color: #D4D0C7;
   border-radius: 8px;
   padding: 6px 12px;
-  font-size: 11.5px;
+  font-size:12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -4514,7 +4514,7 @@
   color: #0D0D0D;
   border-radius: 8px;
   padding: 6px 12px;
-  font-size: 11.5px;
+  font-size:12px;
   font-weight: 800;
   cursor: pointer;
 }

@@ -903,7 +903,7 @@
     wrap.className = 'az-map-pack-modal-backdrop';
     var hasDiffExisting = Boolean(existing && (existing.sha256 !== incomingSha || existing.version !== pack.version));
     var warnHtml = existing
-      ? '<div class="text-[11px] px-2.5 py-1.5 rounded border border-[#C5A869]/50 bg-[#141416] text-[#C5A869]">' +
+      ? '<div class="text-[12px] px-2.5 py-1.5 rounded border border-[#C5A869]/50 bg-[#161616] text-[#C5A869]">' +
           (hasDiffExisting
             ? ('Ja existe versao local (' + escapeHtml(existing.version || '1.0') + ') para este ID.')
             : 'Este pacote ja esta salvo com o mesmo conteudo na colcha.') +
@@ -917,7 +917,7 @@
           '<button type="button" id="azIncomingCloseBtn" aria-label="Fechar">X</button>' +
         '</div>' +
         '<div class="text-xs font-bold text-white">' + escapeHtml(pack.title || pack.id) + '</div>' +
-        '<div class="text-[11px] text-gray-300 space-y-0.5">' +
+        '<div class="text-[12px] text-gray-300 space-y-0.5">' +
           '<div>Autor: <strong class="text-white">' + escapeHtml(pack.author || '--') + '</strong> • Unidade: <strong class="text-white">' + escapeHtml(pack.unit || '--') + '</strong></div>' +
           '<div>Revisao: <strong class="text-white">' + escapeHtml(revStr) + '</strong> • Itens: <strong class="text-[#C5A869]">' + featCount + '</strong></div>' +
           '<div>Origem: <strong class="text-[#C5A869]">' + escapeHtml(originLabel) + '</strong></div>' +

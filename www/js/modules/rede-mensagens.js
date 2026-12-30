@@ -444,7 +444,7 @@
     const col = (m === "4G" || m === "MQTT")
       ? "#4ADE80"
       : ((m === "APRS" || m === "MESH" || m === "RADIO-P2") ? "#C5A869" : "#F59E0B");
-    return '<span data-transport-badge="' + escHtml(m) + '" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;background:#0D0D0D;border:1px solid ' + col + ';color:' + col + ';font:900 9px monospace;letter-spacing:.4px;">' + escHtml(m) + '</span>';
+    return '<span data-transport-badge="' + escHtml(m) + '" style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:4px;background:#0D0D0D;border:1px solid ' + col + ';color:' + col + ';font:900 12px monospace;letter-spacing:.4px;">' + escHtml(m) + '</span>';
   }
 
   const SHARED_AVATAR_KEY = "az_user_avatar_v1";
@@ -1048,7 +1048,7 @@
     const convId = String(o.convId || ui.activeConvId || "__GUARNICAO__");
     const conv = state.conversations[convId] || state.conversations["__GUARNICAO__"];
     const text = String(o.text != null ? o.text : "").trim();
-    if (!text && !o.poll && !o.pinAttachment && !o.isPttClip && !o.imageData) return null;
+    if (!text && !o.poll && !o.pinAttachment && !o.isPttClip && !o.imageData && !o.videoData) return null;
 
     const ttl = o.ttlMode || ui.ttlMode || "none";
     const sendMode = o.sendMode || ui.sendMode || "normal";
@@ -1069,8 +1069,10 @@
       viaturaPrefixo: myProfile.viaturaPrefixo,
       emblemaDataUrl: myProfile.emblemaDataUrl,
       mine: true,
-      type: o.type || (o.imageData ? "image" : "text"),
+      type: o.type || (o.videoData ? "video" : (o.imageData ? "image" : "text")),
       imageData: o.imageData || "",
+      videoData: o.videoData || "",
+      videoMime: o.videoMime || "",
       text: text,
       ts: now,
       ttlMode: ttl,
@@ -1758,7 +1760,7 @@
       return '<img src="' + escHtml(imgUrl) + '" alt="" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid ' + accentCol + ';background:#161616;display:block;flex-shrink:0;" />';
     }
     const initials = escHtml(String(msg.qra || "OP").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "OP");
-    return '<div style="width:28px;height:28px;border-radius:50%;background:#161616;border:1.5px solid ' + accentCol + ';color:' + accentCol + ';display:flex;align-items:center;justify-content:center;font:900 10px system-ui,sans-serif;letter-spacing:.3px;flex-shrink:0;">' + initials + '</div>';
+    return '<div style="width:28px;height:28px;border-radius:50%;background:#161616;border:1.5px solid ' + accentCol + ';color:' + accentCol + ';display:flex;align-items:center;justify-content:center;font:900 12px system-ui,sans-serif;letter-spacing:.3px;flex-shrink:0;">' + initials + '</div>';
   }
 
   function renderConversasSubView(inpCss, btnCss) {
@@ -1782,7 +1784,7 @@
     const convChipsHtml = convs.map(function (c) {
       const on = c.id === activeConv.id;
       const badge = c.unread > 0 ? (' <span style="padding:0 5px;border-radius:99px;background:#C5A869;color:#0D0D0D;font-weight:900;">' + c.unread + '</span>') : '';
-      return '<button type="button" data-rm-conv="' + escHtml(c.id) + '" style="flex-shrink:0;padding:5px 9px;border-radius:7px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#F5F5F5') + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' +
+      return '<button type="button" data-rm-conv="' + escHtml(c.id) + '" style="flex-shrink:0;padding:5px 9px;border-radius:7px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#F5F5F5') + ';font:800 12px system-ui,sans-serif;cursor:pointer;">' +
         escHtml(c.title) + badge + '</button>';
     }).join("");
 
@@ -1790,7 +1792,7 @@
       ? ('<div style="display:flex;gap:4px;overflow-x:auto;padding:4px 0;">' +
           TOPICS.map(function (t) {
             const on = ui.activeTopic === t.id;
-            return '<button type="button" data-rm-topic="' + t.id + '" style="flex-shrink:0;padding:3px 8px;border-radius:5px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#1F1B12' : '#0D0D0D') + ';color:' + (on ? '#C5A869' : '#9CA3AF') + ';font:800 9.5px monospace;cursor:pointer;"># ' + escHtml(t.label) + '</button>';
+            return '<button type="button" data-rm-topic="' + t.id + '" style="flex-shrink:0;padding:3px 8px;border-radius:5px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#1F1B12' : '#0D0D0D') + ';color:' + (on ? '#C5A869' : '#9CA3AF') + ';font:800 12px monospace;cursor:pointer;"># ' + escHtml(t.label) + '</button>';
           }).join("") +
         '</div>')
       : '';
@@ -1798,7 +1800,7 @@
     const pinnedBarHtml = pinnedMsgs.length
       ? ('<div style="background:#161616;border-left:3px solid #C5A869;border-radius:6px;padding:4px 8px;margin-top:3px;display:flex;flex-direction:column;gap:2px;">' +
           pinnedMsgs.map(function (pm, idx) {
-            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;">' +
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">' +
               '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">FIXADA ' + (idx + 1) + '/3 [' + escHtml(pm.qra) + ']:</strong> ' + escHtml(pm.text) + '</span>' +
               '<button type="button" data-rm-unpin="' + escHtml(pm.id) + '" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
             '</div>';
@@ -1837,46 +1839,46 @@
           : ('<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-end;">' + renderBubbleAvatarHtml(m, senderCol, tacRef) + '</button>'));
 
       const quoteHtml = m.replyTo
-        ? ('<div style="padding:3px 6px;margin-bottom:4px;border-left:2px solid #C5A869;background:#0D0D0D;border-radius:4px;font-size:9.5px;color:#D1D5DB;"><strong>' + escHtml(m.replyTo.qra) + ':</strong> ' + escHtml(m.replyTo.excerpt) + '</div>')
+        ? ('<div style="padding:3px 6px;margin-bottom:4px;border-left:2px solid #C5A869;background:#0D0D0D;border-radius:4px;font-size:12px;color:#D1D5DB;"><strong>' + escHtml(m.replyTo.qra) + ':</strong> ' + escHtml(m.replyTo.excerpt) + '</div>')
         : '';
       const pollHtml = m.poll
         ? ('<div style="margin-top:5px;display:flex;flex-direction:column;gap:4px;">' +
             m.poll.options.map(function (op) {
               const cnt = (op.votes || []).length;
-              return '<button type="button" data-rm-vote="' + escHtml(m.id + '|' + op.id) + '" style="display:flex;justify-content:space-between;padding:5px 8px;border-radius:5px;background:#0D0D0D;border:1px solid #C5A869;color:#F5F5F5;font:700 10px system-ui,sans-serif;cursor:pointer;">' +
+              return '<button type="button" data-rm-vote="' + escHtml(m.id + '|' + op.id) + '" style="display:flex;justify-content:space-between;padding:5px 8px;border-radius:5px;background:#0D0D0D;border:1px solid #C5A869;color:#F5F5F5;font:700 12px system-ui,sans-serif;cursor:pointer;">' +
                 '<span>' + escHtml(op.label) + '</span><strong style="color:#C5A869;">' + cnt + ' voto(s)</strong></button>';
             }).join("") +
           '</div>')
         : '';
       const pinCardHtml = m.pinAttachment
-        ? ('<button type="button" data-rm-jump-pin="' + escHtml(m.pinAttachment.lat + '|' + m.pinAttachment.lng + '|' + m.pinAttachment.kind + '|' + m.pinAttachment.label) + '" style="margin-top:5px;width:100%;padding:6px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:flex;align-items:center;justify-content:space-between;font:800 10px monospace;cursor:pointer;">' +
+        ? ('<button type="button" data-rm-jump-pin="' + escHtml(m.pinAttachment.lat + '|' + m.pinAttachment.lng + '|' + m.pinAttachment.kind + '|' + m.pinAttachment.label) + '" style="margin-top:5px;width:100%;padding:6px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;display:flex;align-items:center;justify-content:space-between;font:800 12px monospace;cursor:pointer;">' +
             '<span>' + escHtml(m.pinAttachment.kind === "PONTO_FUTURO" ? "DESTINO" : "PIN MAPA") + ': ' + escHtml(m.pinAttachment.label) + '</span><span>VER MAPA</span>' +
           '</button>')
         : '';
       const ttlBadge = m.ttlMode && m.ttlMode !== "none"
-        ? (' <span style="font:800 8px monospace;color:#C5A869;">[TTL ' + escHtml(m.ttlMode.toUpperCase()) + ']</span>')
+        ? (' <span style="font:800 12px monospace;color:#C5A869;">[TTL ' + escHtml(m.ttlMode.toUpperCase()) + ']</span>')
         : '';
       const prioBadge = m.priorityAlert
-        ? (' <span style="padding:1px 4px;border-radius:3px;background:#EF4444;color:#FFFFFF;font:900 8px monospace;">' + escHtml(m.priorityAlert) + '</span>')
-        : (m.silentSend ? ' <span style="font:800 8px monospace;color:#9CA3AF;">[SILENCIOSO]</span>' : '');
+        ? (' <span style="padding:1px 4px;border-radius:3px;background:#EF4444;color:#FFFFFF;font:900 12px monospace;">' + escHtml(m.priorityAlert) + '</span>')
+        : (m.silentSend ? ' <span style="font:800 12px monospace;color:#9CA3AF;">[SILENCIOSO]</span>' : '');
       const readDetailOpen = ui.readDetailMsgId === m.id;
       const readInfoHtml = (readDetailOpen && Array.isArray(m.readBy) && m.readBy.length)
-        ? ('<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:#0D0D0D;border:1px solid #C5A869;font:700 9px monospace;color:#C5A869;">Lido por: ' +
+        ? ('<div style="margin-top:4px;padding:4px 6px;border-radius:4px;background:#0D0D0D;border:1px solid #C5A869;font:700 12px monospace;color:#C5A869;">Lido por: ' +
             m.readBy.map(function (r) { return escHtml(r.qra) + ' (' + formatTimeFull(r.at) + ')'; }).join(', ') +
           '</div>')
         : '';
 
       const compactMenuHtml = menuOpen
         ? ('<div id="azRedeMsgActionMenu" style="position:absolute;top:24px;' + (m.mine ? 'right:6px;' : 'left:6px;') + 'z-index:25;background:#0D0D0D;border:1px solid #C5A869;border-radius:7px;padding:3px;display:flex;flex-wrap:wrap;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,0.8);">' +
-            '<button type="button" data-rm-reply="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">CITAR</button>' +
-            '<button type="button" data-rm-fwdmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#C5A869;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">ENCAMINHAR</button>' +
-            '<button type="button" data-rm-pinmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:' + (isPinned ? '#C5A869' : '#F5F5F5') + ';font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">' + (isPinned ? 'DESAFIXAR' : 'FIXAR') + '</button>' +
-            '<button type="button" data-rm-savemsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 9.5px monospace;padding:4px 7px;cursor:pointer;">SALVAR</button>' +
+            '<button type="button" data-rm-reply="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 12px monospace;padding:4px 7px;cursor:pointer;">CITAR</button>' +
+            '<button type="button" data-rm-fwdmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#C5A869;font:800 12px monospace;padding:4px 7px;cursor:pointer;">ENCAMINHAR</button>' +
+            '<button type="button" data-rm-pinmsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:' + (isPinned ? '#C5A869' : '#F5F5F5') + ';font:800 12px monospace;padding:4px 7px;cursor:pointer;">' + (isPinned ? 'DESAFIXAR' : 'FIXAR') + '</button>' +
+            '<button type="button" data-rm-savemsg="' + escHtml(m.id) + '" style="background:#161616;border:1px solid #2A2A2A;border-radius:5px;color:#F5F5F5;font:800 12px monospace;padding:4px 7px;cursor:pointer;">SALVAR</button>' +
           '</div>')
         : '';
 
-      const bubbleBg = m.mine ? "#1E1A12" : "#18181B";
-      const bubbleBorder = m.mine ? "rgba(197,168,105,0.38)" : "#27272A";
+      const bubbleBg = m.mine ? "#1F1F1F" : "#161616";
+      const bubbleBorder = m.mine ? "rgba(197,168,105,0.35)" : "rgba(255,255,255,0.08)";
       const bubbleRadius = m.mine
         ? (sameAuthor ? "16px 6px 6px 16px" : "16px 16px 4px 16px")
         : (sameAuthor ? "6px 16px 16px 6px" : "16px 16px 16px 4px");
@@ -1884,16 +1886,16 @@
 
       return dateSepHtml + '<div style="display:flex;flex-direction:' + (m.mine ? 'row-reverse' : 'row') + ';align-items:flex-end;gap:6px;width:100%;margin-top:' + (sameAuthor ? '2px' : '10px') + ';">' +
         avatarSlotHtml +
-        '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(80%, 400px);min-width:92px;padding:7px 11px 6px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
+        '<article data-rm-msgid="' + escHtml(m.id) + '" style="position:relative;max-width:min(80%, 400px);min-width:92px;padding:9px 12px 7px;border-radius:' + bubbleRadius + ';background:' + bubbleBg + ';border:1px solid ' + bubbleBorder + ';user-select:none;">' +
           (showSenderRow ? (
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
-              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:800 11px system-ui,sans-serif;cursor:pointer;min-width:0;">' +
+              '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:600 13px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;min-width:0;">' +
                 renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
                 '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
               '</button>' +
               '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
                 prioBadge + ttlBadge +
-                '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#9CA3AF;font:900 13px/1 monospace;padding:0 2px;cursor:pointer;">⋮</button>' +
+                '<button type="button" data-rm-msgmenu-btn="' + escHtml(m.id) + '" aria-label="Acoes da mensagem" style="background:none;border:none;color:#A8A8A8;font:700 14px/1 var(--az-font-sans,system-ui,sans-serif);padding:0 2px;cursor:pointer;">⋮</button>' +
               '</div>' +
             '</div>'
           ) : (
@@ -1901,13 +1903,14 @@
           )) +
           compactMenuHtml +
           quoteHtml +
-          (m.imageData ? ('<div style="margin-bottom:4px;"><img data-rm-view-img="' + escHtml(m.id) + '" src="' + escHtml(m.imageData) + '" alt="Imagem" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #C5A869;display:block;object-fit:cover;cursor:zoom-in;" /></div>') : '') +
-          (m.text ? ('<div style="font-size:13.5px;line-height:1.4;color:#F5F5F5;word-break:break-word;white-space:pre-wrap;">' + escHtml(m.text) + '</div>') : '') +
+          (m.imageData ? ('<div style="margin-bottom:4px;"><img data-rm-view-img="' + escHtml(m.id) + '" src="' + escHtml(m.imageData) + '" alt="Imagem" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);display:block;object-fit:cover;cursor:zoom-in;" /></div>') : '') +
+          (m.videoData ? ('<div style="margin-bottom:4px;"><video controls playsinline preload="metadata" src="' + escHtml(m.videoData) + '" style="max-width:100%;max-height:240px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);display:block;background:#0D0D0D;"></video></div>') : '') +
+          (m.text ? ('<div style="font-size:15px;line-height:1.45;color:#F2F2F2;word-break:break-word;white-space:pre-wrap;">' + escHtml(m.text) + '</div>') : '') +
           pollHtml + pinCardHtml + readInfoHtml +
-          '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:3px;gap:4px;">' +
-            (m.mine ? ('<button type="button" data-rm-delmsg="' + escHtml(m.id) + '" title="Apagar mensagem" aria-label="Apagar mensagem" style="background:none;border:none;padding:2px;color:#8E8E93;cursor:pointer;display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>') : '') +
+          '<div style="display:flex;align-items:center;justify-content:flex-end;margin-top:4px;gap:4px;">' +
+            (m.mine ? ('<button type="button" data-rm-delmsg="' + escHtml(m.id) + '" title="Apagar mensagem" aria-label="Apagar mensagem" style="background:none;border:none;padding:2px;color:#8A8A8A;cursor:pointer;display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>') : '') +
             renderTransportBadgeHtml(m.transport) +
-            '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:3px;color:#8E8E93;font:700 9.5px monospace;cursor:pointer;">' +
+            '<button type="button" data-rm-readdetail="' + escHtml(m.id) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:3px;color:#8A8A8A;font:500 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">' +
               '<span>' + formatTimeShort(m.ts) + '</span>' +
               (m.mine ? renderReceiptTicksSvg(m.status) : '') +
             '</button>' +
@@ -1916,7 +1919,7 @@
       '</div>';
     }).join("") : '<div style="margin:auto;padding:16px 14px;text-align:center;color:#8E8E93;font-size:12.5px;">Nenhuma mensagem neste canal ainda.</div>';
     const replyBarHtml = ui.replyDraft
-      ? ('<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#0D0D0D;border-left:3px solid #C5A869;border-radius:5px;font-size:10px;">' +
+      ? ('<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#0D0D0D;border-left:3px solid #C5A869;border-radius:5px;font-size:12px;">' +
           '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">Respondendo a ' + escHtml(ui.replyDraft.qra) + ':</strong> ' + escHtml(ui.replyDraft.excerpt) + '</span>' +
           '<button type="button" id="azRedeCancelReplyBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
         '</div>')
@@ -1931,7 +1934,7 @@
         '<span style="width:54px;height:38px;border-radius:19px;background:#161616;border:1px solid rgba(197,168,105,0.4);display:inline-flex;align-items:center;justify-content:center;color:#C5A869;">' +
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + svgInner + '</svg>' +
         '</span>' +
-        '<span style="font:600 11px/1.1 system-ui,sans-serif;color:#D1D5DB;">' + lbl + '</span>' +
+        '<span style="font:600 12px/1.1 system-ui,sans-serif;color:#D1D5DB;">' + lbl + '</span>' +
       '</button>';
     };
     const plusMenuHtml = ui.plusMenuOpen
@@ -1949,9 +1952,9 @@
 
     ui._convDrawerHtml =
       '<div style="display:flex;flex-direction:column;gap:6px;">' +
-        '<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;">CONVERSAS / CANAIS</div>' +
+        '<div style="font:900 12px monospace;color:#9CA3AF;letter-spacing:.4px;">CONVERSAS / CANAIS</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + convChipsHtml + '</div>' +
-        (topicStripHtml ? ('<div style="font:900 9px monospace;color:#9CA3AF;letter-spacing:.4px;margin-top:2px;">TOPICOS</div>' + topicStripHtml) : '') +
+        (topicStripHtml ? ('<div style="font:900 12px monospace;color:#9CA3AF;letter-spacing:.4px;margin-top:2px;">TOPICOS</div>' + topicStripHtml) : '') +
       '</div>';
 
     const roomAvatarUrl = getRoomAvatarUrl(activeConv.id);
@@ -1973,10 +1976,10 @@
                 return '<label class="az-grupo-friend-row">' +
                   '<input type="checkbox" data-rm-group-friend-uid="' + escHtml(fUid) + '" data-rm-group-friend-name="' + escHtml(fr.qra || fUid) + '" data-rm-group-friend-num="' + escHtml(fr.userNumber || "") + '" />' +
                   '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || ("USER " + fr.userNumber)) + '</span>' +
-                  '<span style="font:700 9.5px monospace;color:#9CA3AF;">' + escHtml(fr.uid || ("#" + fr.userNumber)) + '</span>' +
+                  '<span style="font:700 12px monospace;color:#9CA3AF;">' + escHtml(fr.uid || ("#" + fr.userNumber)) + '</span>' +
                 '</label>';
               }).join("")
-            : '<div style="font:600 10.5px system-ui,sans-serif;color:#8E8E93;text-align:center;padding:6px;">Nenhum amigo salvo na Rede.</div>') +
+            : '<div style="font:600 12px system-ui,sans-serif;color:#8E8E93;text-align:center;padding:6px;">Nenhum amigo salvo na Rede.</div>') +
           (friendsListForGroup.length
             ? '<button type="button" id="azRedeGroupAddSelectedBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;padding:6px 10px;margin-top:2px;">Adicionar selecionados</button>'
             : '') +
@@ -1985,13 +1988,13 @@
     const groupInviteSectionHtml = (isGroupConv && grpInv)
       ? ('<div class="az-grupo-convite-box">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
-            '<span style="font:900 9.5px monospace;color:#C5A869;">MEMBROS E CONVITE</span>' +
-            '<button type="button" id="azRedeGroupAddFriendToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9.5px;background:#161618;">Adicionar amigo ao grupo</button>' +
+            '<span style="font:900 12px monospace;color:#C5A869;">MEMBROS E CONVITE</span>' +
+            '<button type="button" id="azRedeGroupAddFriendToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:12px;background:#161616;">Adicionar amigo ao grupo</button>' +
           '</div>' +
           addFriendsPickerHtml +
           '<div class="az-grupo-qr-center">' +
             '<div class="az-meu-codigo-qr-wrap">' + buildLocalQrSvg(grpInv.uri, 132) + '</div>' +
-            '<div style="font:800 10px monospace;color:#C5A869;letter-spacing:.5px;">' + escHtml(grpInv.roomId) + ' • k=' + escHtml(grpInv.token) + '</div>' +
+            '<div style="font:800 12px monospace;color:#C5A869;letter-spacing:.5px;">' + escHtml(grpInv.roomId) + ' • k=' + escHtml(grpInv.token) + '</div>' +
           '</div>' +
           '<div class="az-meu-codigo-actions">' +
             '<button type="button" id="azRedeGroupCopyLinkBtn" class="az-meu-codigo-btn az-meu-codigo-btn--primary">Copiar link</button>' +
@@ -2002,17 +2005,17 @@
       : '';
     const convInfoDrawerHtml = ui.convInfoOpen
       ? ('<div style="background:#0D0D0D;border:1px solid #2A2A2A;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto;">' +
-          '<div style="font:900 9.5px monospace;color:#C5A869;">PARTICIPANTES (' + convParts.length + ')</div>' +
+          '<div style="font:900 12px monospace;color:#C5A869;">PARTICIPANTES (' + convParts.length + ')</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
             (convParts.length ? convParts.map(function (p) {
-              return '<span style="padding:2px 7px;border-radius:99px;background:#161616;border:1px solid #333;font:700 9.5px monospace;color:#E5DEC9;">' + escHtml(p.usuario.nome) + '</span>';
-            }).join("") : '<span style="font-size:10px;color:#8E8E93;">Apenas você</span>') +
+              return '<span style="padding:2px 7px;border-radius:99px;background:#161616;border:1px solid #333;font:700 12px monospace;color:#E5DEC9;">' + escHtml(p.usuario.nome) + '</span>';
+            }).join("") : '<span style="font-size:12px;color:#8E8E93;">Apenas você</span>') +
           '</div>' +
-          '<div style="font:900 9.5px monospace;color:#C5A869;margin-top:2px;">ARQUIVOS E ANEXOS (' + convAnexos.length + ')</div>' +
+          '<div style="font:900 12px monospace;color:#C5A869;margin-top:2px;">ARQUIVOS E ANEXOS (' + convAnexos.length + ')</div>' +
           (convAnexos.length ? ('<div style="display:flex;gap:5px;overflow-x:auto;">' + convAnexos.slice(-8).map(function (a) {
             if (a.formato === "image/jpeg") return '<img src="' + escHtml(a.arquivo) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #C5A869;flex-shrink:0;" />';
-            return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 9px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
-          }).join("") + '</div>') : '<span style="font-size:10px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
+            return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 12px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
+          }).join("") + '</div>') : '<span style="font-size:12px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
           groupInviteSectionHtml +
           '<div style="display:flex;gap:8px;margin-top:4px;">' +
             '<button type="button" id="azRedeConvClearBtn" class="az-btn-secondary" style="flex:1;padding:7px 10px;font-size:12px;color:#EF4444;">Limpar mensagens</button>' +
@@ -2023,11 +2026,11 @@
     const roomTitleHeaderHtml = isGroupConv
       ? ('<button type="button" id="azRedeRoomRenameBtn" title="Renomear grupo" style="background:none;border:none;padding:0;display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;cursor:pointer;color:#F5F5F5;">' +
           '<span style="display:inline-flex;align-items:center;gap:5px;max-width:100%;"><span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(activeConv.title || "GRUPO") + '</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>' +
-          '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + ' • ' + convParts.length + ' part.</span>' +
+          '<span style="font:700 12px monospace;color:#C5A869;">' + tipoBadgeLabel + ' • ' + convParts.length + ' part.</span>' +
         '</button>')
       : ('<div style="display:inline-flex;flex-direction:column;align-items:flex-start;min-width:0;color:#F5F5F5;">' +
           '<span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escHtml(activeConv.title || "Conversa") + '</span>' +
-          '<span style="font:700 8.5px monospace;color:#C5A869;">' + tipoBadgeLabel + '</span>' +
+          '<span style="font:700 12px monospace;color:#C5A869;">' + tipoBadgeLabel + '</span>' +
         '</div>');
     const roomHeaderHtml =
       '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
@@ -2037,8 +2040,8 @@
             '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
             roomTitleHeaderHtml +
           '</div>' +
-          (activeTipo === "individual" ? '<button type="button" id="azRedeAttendAphBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;border-color:#B71C1C;background:#2A1111;color:#FCA5A5;flex-shrink:0;">APH</button>' : '') +
-          '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:9px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
+          (activeTipo === "individual" ? '<button type="button" id="azRedeAttendAphBtn" style="' + btnCss + 'padding:4px 8px;font-size:12px;border-color:#B71C1C;background:#2A1111;color:#FCA5A5;flex-shrink:0;">APH</button>' : '') +
+          '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:12px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
         convInfoDrawerHtml +
@@ -2066,7 +2069,7 @@
       '</div>' +
       (replyBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#121212;border-top:1px solid #222;">' + replyBarHtml + '</div>') : '') +
       plusMenuHtml +
-      '<input type="file" id="azRedeAttachGalleryInp" accept="image/*" style="display:none;" />' +
+      '<input type="file" id="azRedeAttachGalleryInp" accept="image/*,video/*" style="display:none;" />' +
       '<input type="file" id="azRedeAttachCameraInp" accept="image/*" capture="environment" style="display:none;" />' +
       '<input type="file" id="azRedeAttachDocInp" accept="*/*" style="display:none;" />' +
       '<footer id="azRedeComposerFooter">' +
@@ -2085,17 +2088,17 @@
   function renderMuralSubView(inpCss, btnCss) {
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:9px;">' +
-        '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">MURAL DA GUARNICAO</div>' +
+        '<div style="font:900 12px monospace;color:#C5A869;margin-bottom:6px;">MURAL DA GUARNICAO</div>' +
         '<div style="display:flex;gap:5px;margin-bottom:6px;">' +
           '<input id="azRedeMuralInp" type="text" placeholder="Registrar aviso no mural da guarnicao..." autocorrect="on" spellcheck="true" style="' + inpCss + 'flex:1;min-width:0;box-sizing:border-box;" />' +
           '<button type="button" id="azRedeMuralPostBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;flex-shrink:0;">PUBLICAR</button>' +
         '</div>' +
         (state.mural.length ? state.mural.slice(-15).reverse().map(function (b) {
-          return '<div style="padding:6px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #262626;margin-bottom:4px;font-size:11px;">' +
-            '<div style="font:800 9.5px monospace;color:#C5A869;">' + escHtml(b.qra) + ' • ' + formatTimeShort(b.ts) + '</div>' +
+          return '<div style="padding:6px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #262626;margin-bottom:4px;font-size:12px;">' +
+            '<div style="font:800 12px monospace;color:#C5A869;">' + escHtml(b.qra) + ' • ' + formatTimeShort(b.ts) + '</div>' +
             '<div style="color:#F5F5F5;margin-top:2px;">' + escHtml(b.text) + '</div>' +
           '</div>';
-        }).join("") : '<div style="font-size:10.5px;color:#8E8E93;">Nenhum registro publicado no mural.</div>') +
+        }).join("") : '<div style="font-size:12px;color:#8E8E93;">Nenhum registro publicado no mural.</div>') +
       '</div>' +
     '</div>';
   }
@@ -2142,10 +2145,10 @@
     const activeUploadCat = ui.pdfUploadCat || "Alvos / Pilas";
 
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px;background:#0D0D0D;">' +
-      '<div style="background:#141416;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;">' +
+      '<div style="background:#161616;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
           '<div style="font:700 13px system-ui,sans-serif;color:#F5F5F5;">Enviar documento PDF</div>' +
-          '<button type="button" id="azRedeDownloadOfflinePkgBtn" class="az-btn-secondary az-btn-secondary--gold" style="padding:6px 10px;font-size:11.5px;">Baixar offline</button>' +
+          '<button type="button" id="azRedeDownloadOfflinePkgBtn" class="az-btn-secondary az-btn-secondary--gold" style="padding:6px 10px;font-size:12px;">Baixar offline</button>' +
         '</div>' +
         '<input id="azRedePdfTitleInp" type="text" placeholder="T\u00EDtulo do documento" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:500 13px system-ui,sans-serif;outline:none;" />' +
         '<div class="az-rede-chip-group">' +
@@ -2166,9 +2169,9 @@
       '</div>' +
 
       (pdfs.length ? ('<div style="display:flex;flex-direction:column;">' + pdfs.map(function (doc) {
-        return '<div style="padding:12px 2px;border-bottom:1px solid #1E1E22;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+        return '<div style="padding:12px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
           '<div style="min-width:0;flex:1;">' +
-            '<div style="font:600 11px system-ui,sans-serif;color:#C5A869;">' + escHtml(doc.category || "Geral") + ' \u2022 ' + (doc.sizeKb || 0) + ' KB</div>' +
+            '<div style="font:600 12px system-ui,sans-serif;color:#C5A869;">' + escHtml(doc.category || "Geral") + ' \u2022 ' + (doc.sizeKb || 0) + ' KB</div>' +
             '<div style="font:600 13.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(doc.title || doc.fileName || "Documento.pdf") + '</div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;flex-shrink:0;">' +
@@ -2179,9 +2182,9 @@
       }).join("") + '</div>') : '<div style="padding:20px 12px;text-align:center;color:#8E8E93;font:500 13px system-ui,sans-serif;">Nenhum PDF salvo nesta categoria.</div>') +
 
       (pkgs.length ? ('<div style="margin-top:4px;font:700 12px system-ui,sans-serif;color:#9CA3AF;">Pacotes salvos offline</div>' + pkgs.map(function (p) {
-        return '<div style="padding:10px 2px;border-bottom:1px solid #1E1E22;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+        return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
           '<div><div style="font:600 13px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(p.name) + '</div>' +
-          '<div style="font:500 11.5px system-ui,sans-serif;color:#C5A869;">Raio ' + p.radiusM + 'm \u2022 ' + (p.tileCount || 0) + ' quadrantes</div></div>' +
+          '<div style="font:500 12px system-ui,sans-serif;color:#C5A869;">Raio ' + p.radiusM + 'm \u2022 ' + (p.tileCount || 0) + ' quadrantes</div></div>' +
           '<div style="display:flex;gap:6px;">' +
             '<button type="button" data-rm-pkg-map="' + p.centerLat + '|' + p.centerLng + '" class="az-btn-secondary" style="padding:6px 10px;font-size:12px;">Mapa</button>' +
             '<button type="button" data-rm-pkg-send="' + escHtml(p.id) + '" class="az-btn-primary" style="padding:6px 10px;font-size:12px;">Enviar</button>' +
@@ -2206,10 +2209,10 @@
     const recHtml = recList.length
       ? recList.map(function (inv) {
           const invCode = inv.fromUid || "";
-          return '<div style="padding:10px 2px;border-bottom:1px solid #1E1E22;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
             '<div style="min-width:0;">' +
               '<div style="font:600 13.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
-              (invCode ? '<div class="az-rede-code-mono" style="font-size:11.5px;color:#C5A869;">' + escHtml(invCode) + '</div>' : '') +
+              (invCode ? '<div class="az-rede-code-mono" style="font-size:12px;color:#C5A869;">' + escHtml(invCode) + '</div>' : '') +
             '</div>' +
             '<div style="display:flex;gap:6px;flex-shrink:0;">' +
               '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="padding:6px 12px;font-size:12px;">Aceitar</button>' +
@@ -2222,10 +2225,10 @@
     const friendsHtml = friendsList.length
       ? friendsList.map(function (fr) {
           const frCode = (fr.uid && fr.uid.indexOf("num_") !== 0) ? fr.uid : "";
-          return '<div style="padding:10px 2px;border-bottom:1px solid #1E1E22;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
             '<div style="min-width:0;">' +
               '<div style="font:600 13.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || "Contato") + '</div>' +
-              (frCode ? '<div class="az-rede-code-mono" style="font-size:11.5px;color:#8E8E93;">' + escHtml(frCode) + '</div>' : '') +
+              (frCode ? '<div class="az-rede-code-mono" style="font-size:12px;color:#8E8E93;">' + escHtml(frCode) + '</div>' : '') +
             '</div>' +
             '<div style="display:flex;gap:6px;flex-shrink:0;">' +
               '<button type="button" data-rm-friend-dm="' + escHtml(fr.userNumber || fr.uid) + '" class="az-btn-primary" style="padding:6px 10px;font-size:12px;">Conversar</button>' +
@@ -2236,10 +2239,10 @@
       : '<div style="font:400 12.5px system-ui,sans-serif;color:#8E8E93;padding:8px 0;">Nenhum contato adicionado.</div>';
 
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:16px;background:#0D0D0D;">' +
-      '<div style="background:#141416;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+      '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
           '<div>' +
-            '<div style="font:600 11.5px system-ui,sans-serif;color:#8E8E93;">Seu c\u00F3digo fixo</div>' +
+            '<div style="font:600 12px system-ui,sans-serif;color:#8E8E93;">Seu c\u00F3digo fixo</div>' +
             '<div class="az-rede-code-mono" style="font-size:20px;font-weight:800;color:#C5A869;margin-top:2px;">' + escHtml(myCode) + '</div>' +
           '</div>' +
           '<div style="display:flex;gap:6px;">' +
@@ -2248,13 +2251,13 @@
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div style="background:#141416;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+      '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
         '<div style="font:700 13px system-ui,sans-serif;color:#F5F5F5;">Adicionar por c\u00F3digo</div>' +
         '<div style="display:flex;gap:8px;">' +
           '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite o c\u00F3digo AZ-XXXX" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
           '<button type="button" id="azRedeSendFriendInvBtn" class="az-btn-primary" style="flex-shrink:0;">Enviar</button>' +
         '</div>' +
-        (sentList.length ? ('<div style="font:500 11.5px system-ui,sans-serif;color:#8E8E93;">Pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || "Pendente"); }).join(', ') + '</div>') : '') +
+        (sentList.length ? ('<div style="font:500 12px system-ui,sans-serif;color:#8E8E93;">Pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || "Pendente"); }).join(', ') + '</div>') : '') +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:4px;">' +
         '<div style="font:700 13px system-ui,sans-serif;color:#C5A869;">Convites recebidos (' + recList.length + ')</div>' +
@@ -2270,12 +2273,12 @@
   function renderPttSubView(inpCss, btnCss) {
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;">' +
-        '<div style="font:900 10.5px monospace;color:#C5A869;">PTT / RADIO DA GUARNICAO</div>' +
-        '<div style="font-size:10.5px;color:#8E8E93;">Segure o botao abaixo ou o fone P2 para transmitir audio cifrado na sala ativa.</div>' +
-        '<button type="button" id="azPttHoldBtn" style="' + btnCss + 'width:100%;padding:14px 10px;background:#C5A869;color:#0D0D0D;font-size:11px;">TRANSMITIR PTT (OU FONE P2)</button>' +
+        '<div style="font:900 12px monospace;color:#C5A869;">PTT / RADIO DA GUARNICAO</div>' +
+        '<div style="font-size:12px;color:#8E8E93;">Segure o botao abaixo ou o fone P2 para transmitir audio cifrado na sala ativa.</div>' +
+        '<button type="button" id="azPttHoldBtn" style="' + btnCss + 'width:100%;padding:14px 10px;background:#C5A869;color:#0D0D0D;font-size:12px;">TRANSMITIR PTT (OU FONE P2)</button>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-          '<button type="button" id="azAudioMuteToggleBtn" style="background:none;border:none;color:#4ADE80;font-size:10px;font-weight:900;cursor:pointer;padding:0;">AUDIO ATIVO</button>' +
-          '<button type="button" class="az-atak-tool-btn" id="azTestSpeakerBtn" style="min-height:34px;font-size:9.5px;' + btnCss + '">TESTAR SOM</button>' +
+          '<button type="button" id="azAudioMuteToggleBtn" style="background:none;border:none;color:#4ADE80;font-size:12px;font-weight:900;cursor:pointer;padding:0;">AUDIO ATIVO</button>' +
+          '<button type="button" class="az-atak-tool-btn" id="azTestSpeakerBtn" style="min-height:34px;font-size:12px;' + btnCss + '">TESTAR SOM</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2297,11 +2300,11 @@
       '<div style="flex-shrink:0;background:#0D0D0D;padding:10px 14px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
         '<div style="display:flex;align-items:center;gap:8px;min-width:0;">' +
           '<span style="font:700 18px/1.2 system-ui,sans-serif;color:#F5F5F5;">Conversas</span>' +
-          (curCode ? ('<button type="button" id="azRedeRoomBadgeBtn" style="padding:3px 9px;border-radius:999px;border:1px solid rgba(197,168,105,0.35);background:#161618;color:#C5A869;font:600 11px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">' + escHtml(curCode) + ' \u2022 ' + String(onlineCnt) + '</button>') : '') +
+          (curCode ? ('<button type="button" id="azRedeRoomBadgeBtn" style="padding:3px 9px;border-radius:999px;border:1px solid rgba(197,168,105,0.35);background:#161616;color:#C5A869;font:600 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap;">' + escHtml(curCode) + ' \u2022 ' + String(onlineCnt) + '</button>') : '') +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
-          '<button type="button" id="azRedeHeaderAprsBtn" title="Configurar enlace APRS K1" style="display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;border:1px solid ' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#2A2A2E') + ';background:#161618;color:' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#9CA3AF') + ';font:700 10.5px monospace;cursor:pointer;">' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? 'APRS ON' : 'APRS K1') + '</button>' +
-          '<button type="button" id="azRedeCopyHeaderCodeBtn" title="Copiar seu c\u00F3digo" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid #2A2A2E;background:#161618;color:#C5A869;font:700 11.5px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">' +
+          '<button type="button" id="azRedeHeaderAprsBtn" title="Configurar enlace APRS K1" style="display:inline-flex;align-items:center;gap:4px;padding:5px 9px;border-radius:999px;border:1px solid ' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#2A2A2E') + ';background:#161616;color:' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? '#C5A869' : '#9CA3AF') + ';font:700 12px monospace;cursor:pointer;">' + ((global.AzTransport && typeof global.AzTransport.isAprsK1Active === "function" && global.AzTransport.isAprsK1Active()) ? 'APRS ON' : 'APRS K1') + '</button>' +
+          '<button type="button" id="azRedeCopyHeaderCodeBtn" title="Copiar seu c\u00F3digo" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid #2A2A2E;background:#161616;color:#C5A869;font:700 12px system-ui,sans-serif;cursor:pointer;flex-shrink:0;">' +
             '<span class="az-rede-code-mono">' + escHtml(myCode) + '</span>' +
             '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
           '</button>' +
@@ -2330,7 +2333,7 @@
       const msgs = Array.isArray(c.messages) ? c.messages : [];
       const last = msgs.length ? msgs[msgs.length - 1] : null;
       const previewText = last
-        ? ((last.qra && !last.mine ? (last.qra + ": ") : "") + (last.imageData ? "Foto" : (last.isPttClip ? "\u00C1udio" : (last.pinAttachment ? "Localiza\u00E7\u00E3o" : (last.text || "")))))
+        ? ((last.qra && !last.mine ? (last.qra + ": ") : "") + (last.videoData ? "Vídeo" : (last.imageData ? "Foto" : (last.isPttClip ? "\u00C1udio" : (last.pinAttachment ? "Localiza\u00E7\u00E3o" : (last.text || ""))))))
         : "Sem mensagens ainda";
       const timeStr = last && last.ts ? fmtHora(last.ts) : "";
       const hasPinned = Array.isArray(c.pinnedMsgIds) && c.pinnedMsgIds.length > 0;
@@ -2339,19 +2342,19 @@
         : '';
       const lastTicksHtml = (last && last.mine) ? renderReceiptTicksSvg(last.status) : '';
       const unreadBadge = (c.unread > 0)
-        ? '<span style="min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#C5A869;color:#0D0D0D;font:700 11px/20px system-ui,sans-serif;text-align:center;flex-shrink:0;">' + c.unread + '</span>'
+        ? '<span style="min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#C5A869;color:#0D0D0D;font:700 12px/20px var(--az-font-sans,system-ui,sans-serif);text-align:center;flex-shrink:0;">' + c.unread + '</span>'
         : '';
-      return '<button type="button" data-rm-open-conv="' + escHtml(c.id) + '" class="az-rede-conv-row">' +
-        '<div style="width:44px;height:44px;border-radius:50%;background:#161618;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+      return '<button type="button" data-rm-open-conv="' + escHtml(c.id) + '" class="az-rede-conv-row" style="border-bottom:1px solid rgba(255,255,255,0.08);">' +
+        '<div style="width:44px;height:44px;border-radius:50%;background:#1F1F1F;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
           tipoIconSvg(tipo, accentCol) +
         '</div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<span style="font:600 14.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.title || "Conversa") + '</span>' +
-            '<span style="font:500 11.5px system-ui,sans-serif;color:' + (c.unread > 0 ? '#C5A869' : '#8E8E93') + ';flex-shrink:0;">' + escHtml(timeStr) + '</span>' +
+            '<span style="font:600 15px/1.3 var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.title || "Conversa") + '</span>' +
+            '<span style="font:500 12px var(--az-font-sans,system-ui,sans-serif);color:' + (c.unread > 0 ? '#C5A869' : '#8A8A8A') + ';flex-shrink:0;">' + escHtml(timeStr) + '</span>' +
           '</div>' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<span style="display:inline-flex;align-items:center;gap:4px;min-width:0;font:400 13px system-ui,sans-serif;color:#9CA3AF;">' +
+            '<span style="display:inline-flex;align-items:center;gap:4px;min-width:0;font:400 13px/1.35 var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' +
               lastTicksHtml +
               '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(previewText) + '</span>' +
             '</span>' +
@@ -2359,21 +2362,21 @@
           '</div>' +
         '</div>' +
       '</button>';
-    }).join("") : '<div style="margin:auto;padding:28px 18px;text-align:center;color:#8E8E93;font:500 13.5px system-ui,sans-serif;">Nenhuma conversa neste filtro.</div>';
+    }).join("") : '<div style="margin:auto;padding:28px 18px;text-align:center;color:#A8A8A8;font:500 14px var(--az-font-sans,system-ui,sans-serif);">Nenhuma conversa neste filtro.</div>';
 
     const recInvsInbox = Array.isArray(state.receivedInvites) ? state.receivedInvites : [];
     const inboxInvitesHtml = recInvsInbox.length
-      ? ('<div style="flex-shrink:0;background:#141416;border-bottom:1px solid #262629;padding:8px 14px;display:flex;flex-direction:column;gap:6px;">' +
-          '<div style="font:700 11px system-ui,sans-serif;color:#C5A869;">Convites pendentes (' + recInvsInbox.length + ')</div>' +
+      ? ('<div style="flex-shrink:0;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);padding:10px 14px;display:flex;flex-direction:column;gap:8px;">' +
+          '<div style="font:700 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Convites pendentes (' + recInvsInbox.length + ')</div>' +
           recInvsInbox.map(function (inv) {
             return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<div style="min-width:0;">' +
-                '<div style="font:600 13px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
-                (inv.fromUid ? '<div class="az-rede-code-mono" style="font-size:11px;color:#9CA3AF;">' + escHtml(inv.fromUid) + '</div>' : '') +
+                '<div style="font:600 14px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
+                (inv.fromUid ? '<div class="az-rede-code-mono" style="font-size:12px;color:#A8A8A8;">' + escHtml(inv.fromUid) + '</div>' : '') +
               '</div>' +
               '<div style="display:flex;gap:6px;flex-shrink:0;">' +
-                '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="padding:5px 10px;font-size:11.5px;">Aceitar</button>' +
-                '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" class="az-btn-secondary" style="padding:5px 8px;font-size:11.5px;">Recusar</button>' +
+                '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="min-height:44px;padding:8px 12px;font-size:13px;">Aceitar</button>' +
+                '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" class="az-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:13px;">Recusar</button>' +
               '</div>' +
             '</div>';
           }).join("") +
@@ -2383,10 +2386,10 @@
     return '<div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
       headerBarHtml +
       inboxInvitesHtml +
-      '<div style="flex-shrink:0;padding:4px 14px 8px;">' +
-        '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" style="width:100%;box-sizing:border-box;padding:9px 14px;border-radius:999px;border:none;background:#161618;color:#F5F5F5;font:400 13.5px system-ui,sans-serif;outline:none;" />' +
+      '<div style="flex-shrink:0;padding:6px 14px 8px;">' +
+        '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:400 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
       '</div>' +
-      '<div style="flex-shrink:0;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 10px;border-bottom:1px solid #1E1E22;">' +
+      '<div style="flex-shrink:0;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">' +
         fltChip("todas", "Todas") +
         fltChip("individual", "Privadas") +
         fltChip("grupo", "Grupos") +
@@ -2418,7 +2421,7 @@
 
     const settingsRow = function (id, title, subtitle, svgInner) {
       return '<button type="button" data-rm-settings-open="' + id + '" class="az-rede-settings-row">' +
-        '<span style="width:36px;height:36px;border-radius:10px;background:#161618;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+        '<span style="width:36px;height:36px;border-radius:10px;background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgInner + '</svg>' +
         '</span>' +
         '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
@@ -2430,8 +2433,8 @@
     };
 
     return '<div id="azRedeAjustesScrollWrap" style="flex:1;min-height:0;overflow-y:auto;background:#0D0D0D;display:flex;flex-direction:column;">' +
-      '<div style="display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid #1E1E22;background:#0D0D0D;">' +
-        '<button type="button" id="azRedeProfAvatarTrigger" title="Foto do perfil" style="width:56px;height:56px;border-radius:50%;border:2px solid #C5A869;background:#161618;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;">' +
+      '<div style="display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid rgba(255,255,255,0.08);background:#0D0D0D;">' +
+        '<button type="button" id="azRedeProfAvatarTrigger" title="Foto do perfil" style="width:56px;height:56px;border-radius:50%;border:2px solid #C5A869;background:#161616;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;">' +
           (hasPhoto
             ? ('<img id="azRedeProfPhotoPreview" src="' + escHtml(myProfile.emblemaDataUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
             : renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 24)) +
@@ -2440,7 +2443,7 @@
           '<div style="font:700 16px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml((codinomeVal || "01") + " \u2022 " + roleLabel) + '</div>' +
           '<div class="az-rede-code-mono" style="font-size:13px;font-weight:700;color:#C5A869;">' + escHtml(myCode) + '</div>' +
         '</div>' +
-        '<button type="button" id="azRedeProfQrBtn" aria-label="Meu QR Code" title="Meu QR Code" style="width:40px;height:40px;border-radius:10px;border:1px solid rgba(197,168,105,0.35);background:#161618;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">' +
+        '<button type="button" id="azRedeProfQrBtn" aria-label="Meu QR Code" title="Meu QR Code" style="width:40px;height:40px;border-radius:10px;border:1px solid rgba(197,168,105,0.35);background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">' +
           '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/><path d="M20 21h1"/></svg>' +
         '</button>' +
       '</div>' +
@@ -2449,6 +2452,16 @@
         settingsRow("profile", "Perfil e Identidade", "Nome, foto e fun\u00E7\u00E3o na rede", '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>') +
         settingsRow("audio", "\u00C1udio e R\u00E1dio", engineLabel + " \u2022 Teste de som", '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>') +
         settingsRow("security", "Seguran\u00E7a e Sess\u00E3o", "C\u00F3digo fixo, dispositivo e conex\u00E3o", '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') +
+        '<button type="button" data-rm-subview="info" class="az-rede-settings-row">' +
+          '<span style="width:36px;height:36px;border-radius:10px;background:#1F1F1F;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/></svg>' +
+          '</span>' +
+          '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+            '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Informes e Pacotes</span>' +
+            '<span style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Resumo da sala e pacotes compartilhados</span>' +
+          '</span>' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8A8A8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="9 18 15 12 9 6"/></svg>' +
+        '</button>' +
       '</div>' +
     '</div>';
   }
@@ -2464,7 +2477,7 @@
     const rec = Boolean(ui.pttRecording);
     return '<button type="button" id="azRedeFloatPttBtn" title="Segure para falar" style="flex-shrink:0;width:54px;height:54px;padding:2px;border-radius:50%;border:1.5px solid #C5A869;background:' + (rec ? '#EF4444' : '#161616') + ';color:' + (rec ? '#FFFFFF' : '#C5A869') + ';display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;user-select:none;touch-action:none;">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>' +
-      '<span style="font:800 7px/1 system-ui,sans-serif;letter-spacing:.2px;text-align:center;">SEGURE PTT</span></button>';
+      '<span style="font:800 12px/1 system-ui,sans-serif;letter-spacing:.2px;text-align:center;">SEGURE PTT</span></button>';
   }
 
   function deleteMessageInConv(convId, msgId) {
@@ -2483,7 +2496,7 @@
       ? global.AzDeslocamento.listTerrainPackages() : [];
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:9px;">' +
-        '<div style="font:900 10.5px monospace;color:#C5A869;margin-bottom:6px;">PACOTES DE TERRENO DO SETOR (CACHE OFFLINE + COMPARTILHAMENTO)</div>' +
+        '<div style="font:900 12px monospace;color:#C5A869;margin-bottom:6px;">PACOTES DE TERRENO DO SETOR (CACHE OFFLINE + COMPARTILHAMENTO)</div>' +
         '<div style="display:flex;gap:5px;">' +
           '<input id="azRedePkgNameInp" type="text" placeholder="Identificacao do setor (ex: Quadrante Norte)..." autocorrect="on" spellcheck="true" style="' + inpCss + 'flex:1;" />' +
           '<button type="button" id="azRedeCreatePkgBtn" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">GERAR PACOTE</button>' +
@@ -2491,13 +2504,13 @@
       '</div>' +
       (pkgs.length ? pkgs.map(function (p) {
         return '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-          '<div><div style="font:800 11.5px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(p.name) + '</div>' +
-          '<div style="font:700 9.5px monospace;color:#C5A869;">Raio ' + p.radiusM + 'm • ' + (p.tileCount || 0) + ' quadrantes • ' + (p.alleyTraces ? p.alleyTraces.length : 0) + ' becos</div></div>' +
+          '<div><div style="font:800 12px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(p.name) + '</div>' +
+          '<div style="font:700 12px monospace;color:#C5A869;">Raio ' + p.radiusM + 'm • ' + (p.tileCount || 0) + ' quadrantes • ' + (p.alleyTraces ? p.alleyTraces.length : 0) + ' becos</div></div>' +
           '<div style="display:flex;gap:5px;">' +
             '<button type="button" data-rm-pkg-map="' + p.centerLat + '|' + p.centerLng + '" style="' + btnCss + '">MAPA</button>' +
             '<button type="button" data-rm-pkg-send="' + escHtml(p.id) + '" style="' + btnCss + 'background:#C5A869;color:#0D0D0D;">ENVIAR</button>' +
           '</div></div>';
-      }).join("") : '<div style="padding:14px;text-align:center;background:#161616;border:1px solid #262626;border-radius:8px;color:#9CA3AF;font-size:11px;">Nenhum pacote de terreno salvo neste dispositivo.</div>') +
+      }).join("") : '<div style="padding:14px;text-align:center;background:#161616;border:1px solid #262626;border-radius:8px;color:#9CA3AF;font-size:12px;">Nenhum pacote de terreno salvo neste dispositivo.</div>') +
     '</div>';
   }
   function triggerQuickFloatingPtt(active) {
@@ -2532,7 +2545,7 @@
     if (!host) return;
 
     const inpCss = "padding:6px 8px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#F5F5F5;outline:none;";
-    const btnCss = "padding:6px 9px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:900 10px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;";
+    const btnCss = "padding:6px 9px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:900 12px system-ui,sans-serif;letter-spacing:.4px;cursor:pointer;";
     const tac = getTac();
     const roomName = (tac && tac.roomCode) ? ("SALA " + tac.roomCode) : "SALA FECHADA";
 
@@ -2544,27 +2557,30 @@
     host.style.height = "var(--az-vv-h, 100dvh)";
     host.style.overflow = "hidden";
 
-    const subTabBtn = function (id, lbl, svgPath) {
-      const isInfoGroup = id === "info" && (ui.subView === "info" || ui.subView === "informes" || ui.subView === "mural" || ui.subView === "pacotes");
+    const subTabBtn = function (id, lbl) {
       const isGrupoTab = id === "grupo" && (ui.subView === "grupo" || ui.subView === "conversas" || ui.subView === "sala");
-      const on = ui.subView === id || isInfoGroup || isGrupoTab;
-      return '<button type="button" data-rm-subview="' + id + '" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 4px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:#0D0D0D;color:' + (on ? '#C5A869' : '#8E8E93') + ';font:600 11px/1.15 system-ui,sans-serif;cursor:pointer;">' +
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgPath + '</svg>' +
+      const on = ui.subView === id || isGrupoTab;
+      return '<button type="button" data-rm-subview="' + id + '" style="flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:0 12px;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:#0D0D0D;color:' + (on ? '#F2F2F2' : '#A8A8A8') + ';font:600 15px/1.2 var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">' +
         '<span style="white-space:nowrap;">' + lbl + '</span>' +
       '</button>';
     };
+    const subIconBtn = function (id, title, svgPath, activeIds) {
+      const on = activeIds.indexOf(ui.subView) !== -1;
+      return '<button type="button" data-rm-subview="' + id + '" title="' + title + '" aria-label="' + title + '" style="flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;border-bottom:2px solid ' + (on ? '#C5A869' : 'transparent') + ';background:#0D0D0D;color:' + (on ? '#C5A869' : '#A8A8A8') + ';cursor:pointer;">' +
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgPath + '</svg>' +
+      '</button>';
+    };
     const subTabsBarHtml =
-      '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid #1E1E22;padding:0 4px;">' +
-        subTabBtn("feed", "Feed", '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/>') +
-        subTabBtn("grupo", "Mensagens", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>') +
-        subTabBtn("info", "Info", '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/>') +
-        subTabBtn("add", "Contatos", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>') +
-        subTabBtn("ajustes", "Opções", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>') +
+      '<nav id="azRedeSubTabsBar" style="flex-shrink:0;display:flex;align-items:stretch;background:#0D0D0D;border-bottom:1px solid rgba(255,255,255,0.08);padding:0 4px;">' +
+        subTabBtn("feed", "Feed") +
+        subTabBtn("grupo", "Mensagens") +
+        subIconBtn("add", "Contatos", '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>', ["add"]) +
+        subIconBtn("ajustes", "Opções", '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', ["ajustes", "info", "informes", "mural", "pacotes"]) +
       '</nav>';
 
     const fltChip = function (id, lbl) {
       const on = ui.quickFilter === id;
-      return '<button type="button" data-rm-qfilter="' + id + '" style="flex-shrink:0;padding:3px 8px;border-radius:99px;border:1px solid ' + (on ? '#C5A869' : '#282828') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#D1D5DB') + ';font:800 9px monospace;cursor:pointer;">' + lbl + '</button>';
+      return '<button type="button" data-rm-qfilter="' + id + '" style="flex-shrink:0;padding:3px 8px;border-radius:99px;border:1px solid ' + (on ? '#C5A869' : '#282828') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#D1D5DB') + ';font:800 12px monospace;cursor:pointer;">' + lbl + '</button>';
     };
 
     ui._convDrawerHtml = "";
@@ -2601,12 +2617,12 @@
       ? ('<div id="azRedeTopMenuDrawer" style="position:absolute;top:46px;left:8px;right:8px;z-index:35;background:#161616;border:1.5px solid #C5A869;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,0.85);max-height:70dvh;overflow-y:auto;">' +
           ((ui.subView === "conversas" || ui.subView === "sala") ? (
             '<div style="display:flex;flex-direction:column;gap:5px;">' +
-              '<div style="font:900 9px monospace;color:#8E8E93;letter-spacing:.4px;">FILTROS</div>' +
+              '<div style="font:900 12px monospace;color:#8E8E93;letter-spacing:.4px;">FILTROS</div>' +
               '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
                 fltChip("todos", "TODOS") + fltChip("fixados", "FIXADOS") + fltChip("guarnicoes", "GUARNICOES") + fltChip("individuais", "INDIVIDUAIS") + fltChip("ptt", "PTT") +
               '</div>' +
             '</div>' + (ui._convDrawerHtml || '')
-          ) : '<div style="font:700 10px monospace;color:#8E8E93;">' + escHtml(headerLabel) + ' • ' + escHtml(roomName) + '</div>') +
+          ) : '<div style="font:700 12px monospace;color:#8E8E93;">' + escHtml(headerLabel) + ' • ' + escHtml(roomName) + '</div>') +
           '<button type="button" id="azRedeMenuRoomPhotoBtn" style="' + btnCss + 'width:100%;text-align:center;">Foto da Sala</button>' +
         '</div>')
       : '';
@@ -2624,7 +2640,7 @@
               (ctPhoto ? ('<img src="' + escHtml(ctPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />') : renderRoleGeometrySvg(ct.role, "#C5A869", 26)) +
             '</button>' +
             '<div style="font:900 13px system-ui,sans-serif;color:#C5A869;">' + escHtml(ct.qra) + '</div>' +
-            '<div style="font:700 10px monospace;color:#D1D5DB;">Fun\u00E7\u00E3o: ' + escHtml(resolveRoleMeta(ct.role).label) + (ct.vtr ? ' • ' + escHtml(ct.vtr) : '') + '</div>' +
+            '<div style="font:700 12px monospace;color:#D1D5DB;">Fun\u00E7\u00E3o: ' + escHtml(resolveRoleMeta(ct.role).label) + (ct.vtr ? ' • ' + escHtml(ct.vtr) : '') + '</div>' +
             '<button type="button" id="azRedeCardOpenDmBtn" style="' + btnCss + 'width:100%;background:#C5A869;color:#0D0D0D;">MENSAGEM DIRETA</button>' +
             '<button type="button" id="azRedeCardSeeMapBtn" style="' + btnCss + 'width:100%;">VER NO MAPA</button>' +
             (ctCanKick ? ('<button type="button" data-rm-kick="' + escHtml(ct.uid + "|" + ct.qra) + '" style="' + btnCss + 'width:100%;border-color:#EF4444;color:#EF4444;">REMOVER DO GRUPO</button>') : '') +
@@ -2723,7 +2739,7 @@
             '</div>' +
             '<div style="background:#0D0D0D;border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
               '<div>' +
-                '<div style="font:500 11.5px system-ui,sans-serif;color:#8E8E93;">C\u00F3digo fixo do perfil</div>' +
+                '<div style="font:500 12px system-ui,sans-serif;color:#8E8E93;">C\u00F3digo fixo do perfil</div>' +
                 '<div class="az-rede-code-mono" style="font-size:18px;font-weight:800;color:#C5A869;">' + escHtml(myCode) + '</div>' +
               '</div>' +
               '<span style="font:600 12px system-ui,sans-serif;color:' + (connOk ? '#C5A869' : '#8E8E93') + ';">' + (connOk ? 'Conectado' : 'Offline') + '</span>' +
@@ -2756,9 +2772,9 @@
             '<div style="display:flex;flex-direction:column;gap:4px;">' +
               targetConvs.map(function (tc) {
                 const subLbl = isGroupConversation(tc) ? "Grupo" : "Conversa direta";
-                return '<button type="button" data-rm-fwd-target="' + escHtml(tc.id) + '" style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid #262629;background:#141416;color:#F5F5F5;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
+                return '<button type="button" data-rm-fwd-target="' + escHtml(tc.id) + '" style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#161616;color:#F5F5F5;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
                   '<span style="font:600 13.5px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(tc.title || tc.id) + '</span>' +
-                  '<span style="font:500 11px system-ui,sans-serif;color:#C5A869;flex-shrink:0;">' + subLbl + '</span>' +
+                  '<span style="font:500 12px system-ui,sans-serif;color:#C5A869;flex-shrink:0;">' + subLbl + '</span>' +
                 '</button>';
               }).join("") +
             '</div>' +
@@ -2905,7 +2921,7 @@
         ov.innerHTML =
           '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0D0D0D;border:1px solid #C5A869;border-radius:10px 10px 0 0;">' +
             '<span style="font:800 12px system-ui,sans-serif;color:#C5A869;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(doc.title || doc.fileName) + '</span>' +
-            '<button type="button" id="azClosePdfViewerBtn" style="padding:5px 10px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 11px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
+            '<button type="button" id="azClosePdfViewerBtn" style="padding:5px 10px;border-radius:6px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 12px system-ui,sans-serif;cursor:pointer;">Fechar</button>' +
           '</div>' +
           '<iframe src="' + escHtml(doc.dataUrl) + '" style="flex:1;width:100%;border:1px solid #C5A869;border-top:none;border-radius:0 0 10px 10px;background:#161616;"></iframe>';
         ov.style.display = "flex";
@@ -3587,6 +3603,21 @@
       inpEl.onchange = function () {
         const f = inpEl.files && inpEl.files[0]; if (!f) return;
         ui.plusMenuOpen = false;
+        const isVideo = (f.type && f.type.indexOf("video/") === 0) || /\.(mp4|webm|mov|m4v|3gp)$/i.test(String(f.name || ""));
+        if (isVideo) {
+          if (f.size > 15 * 1024 * 1024) {
+            const Az = getAz(); if (Az && Az.showToast) Az.showToast("Vídeo excede o limite de 15 MB.", 2600);
+            inpEl.value = "";
+            return;
+          }
+          const vReader = new FileReader();
+          vReader.onload = function () {
+            sendMessage({ type: "video", videoData: String(vReader.result || ""), videoMime: f.type || "video/mp4", text: f.name || "Vídeo" });
+          };
+          vReader.readAsDataURL(f);
+          inpEl.value = "";
+          return;
+        }
         const reader = new FileReader();
         reader.onload = function () {
           const img = new Image();
@@ -3873,12 +3904,12 @@
               '<div style="display:flex;justify-content:center;">' +
                 '<canvas id="azCropPreviewCanvas" width="180" height="180" style="width:180px;height:180px;border-radius:50%;border:2px solid #C5A869;background:#161616;touch-action:none;cursor:grab;"></canvas>' +
               '</div>' +
-              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Zoom (<span id="azCropZoomLbl">1.0x</span>)<input id="azCropZoomSlider" type="range" min="1" max="3" step="0.05" value="1" style="width:100%;accent-color:#C5A869;" /></label>' +
-              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Horizontal (X)<input id="azCropXSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
-              '<label style="font:700 10.5px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Vertical (Y)<input id="azCropYSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<label style="font:700 12px system-ui,sans-serif;color:#D1D5DB;">Zoom (<span id="azCropZoomLbl">1.0x</span>)<input id="azCropZoomSlider" type="range" min="1" max="3" step="0.05" value="1" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<label style="font:700 12px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Horizontal (X)<input id="azCropXSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
+              '<label style="font:700 12px system-ui,sans-serif;color:#D1D5DB;">Posi\u00E7\u00E3o Vertical (Y)<input id="azCropYSlider" type="range" min="-100" max="100" step="1" value="0" style="width:100%;accent-color:#C5A869;" /></label>' +
               '<div style="display:flex;gap:8px;margin-top:4px;">' +
-                '<button type="button" id="azCropCancelBtn" style="flex:1;padding:9px;border-radius:8px;border:1px solid #2A2A2A;background:#161616;color:#D1D5DB;font:800 11px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
-                '<button type="button" id="azCropSaveBtn" style="flex:1;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11px system-ui,sans-serif;cursor:pointer;">Salvar Foto</button>' +
+                '<button type="button" id="azCropCancelBtn" style="flex:1;padding:9px;border-radius:8px;border:1px solid #2A2A2A;background:#161616;color:#D1D5DB;font:800 12px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
+                '<button type="button" id="azCropSaveBtn" style="flex:1;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 12px system-ui,sans-serif;cursor:pointer;">Salvar Foto</button>' +
               '</div>' +
             '</div>';
           ov.style.display = "flex";
@@ -4827,33 +4858,33 @@
       '<div style="width:100%;max-width:420px;background:#0D0D0D;border:1px solid #C5A869;border-radius:12px;padding:14px;color:#F5F5F5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:10px;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;">' +
           '<span style="font:800 13px monospace;color:#C5A869;letter-spacing:.06em;">ENLACE APRS K1</span>' +
-          '<button type="button" id="azAprsCloseBtn" style="width:28px;height:28px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#9CA3AF;font-weight:700;cursor:pointer;">X</button>' +
+          '<button type="button" id="azAprsCloseBtn" style="width:28px;height:28px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#9CA3AF;font-weight:700;cursor:pointer;">X</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">' +
-          '<label style="font-size:11px;color:#9CA3AF;">Indicativo<input id="azAprsCallInp" value="' + escHtml(cfg.callsign) + '" maxlength="6" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;text-transform:uppercase;"></label>' +
-          '<label style="font-size:11px;color:#9CA3AF;">SSID (0-15)<input id="azAprsSsidInp" type="number" min="0" max="15" value="' + String(cfg.ssid) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;"></label>' +
+          '<label style="font-size:12px;color:#9CA3AF;">Indicativo<input id="azAprsCallInp" value="' + escHtml(cfg.callsign) + '" maxlength="6" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;text-transform:uppercase;"></label>' +
+          '<label style="font-size:12px;color:#9CA3AF;">SSID (0-15)<input id="azAprsSsidInp" type="number" min="0" max="15" value="' + String(cfg.ssid) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-          '<label style="font-size:11px;color:#9CA3AF;">Modo de Envio<select id="azAprsModeSel" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font-size:12px;">' +
+          '<label style="font-size:12px;color:#9CA3AF;">Modo de Envio<select id="azAprsModeSel" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font-size:12px;">' +
             '<option value="auto"' + (cfg.mode === "auto" ? " selected" : "") + '>Auto Failover</option>' +
             '<option value="manual"' + (cfg.mode === "manual" ? " selected" : "") + '>Manual</option>' +
           '</select></label>' +
-          '<label style="font-size:11px;color:#9CA3AF;">Preâmbulo VOX (ms)<input id="azAprsPreInp" type="number" min="100" max="1500" step="50" value="' + String(cfg.preambleMs) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 12px monospace;"></label>' +
+          '<label style="font-size:12px;color:#9CA3AF;">Preâmbulo VOX (ms)<input id="azAprsPreInp" type="number" min="100" max="1500" step="50" value="' + String(cfg.preambleMs) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
         '</div>' +
-        '<label style="font-size:11px;color:#9CA3AF;">Ganho TX: <strong id="azAprsGainLbl" style="color:#C5A869;">' + Math.round(cfg.gain * 100) + '%</strong>' +
+        '<label style="font-size:12px;color:#9CA3AF;">Ganho TX: <strong id="azAprsGainLbl" style="color:#C5A869;">' + Math.round(cfg.gain * 100) + '%</strong>' +
           '<input id="azAprsGainInp" type="range" min="10" max="95" value="' + Math.round(cfg.gain * 100) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;">' +
         '</label>' +
-        '<div style="padding:8px 10px;border-radius:8px;background:#161618;border:1px solid #2A2A2E;display:flex;align-items:center;justify-content:space-between;font:600 11px monospace;">' +
+        '<div style="padding:8px 10px;border-radius:8px;background:#161616;border:1px solid #2A2A2E;display:flex;align-items:center;justify-content:space-between;font:600 12px monospace;">' +
           '<span id="azAprsRxLvlTxt" style="color:#C5A869;">RX Nível: 0%</span>' +
           '<span style="color:#9CA3AF;">TX:' + stats.txCount + ' • RX:' + stats.rxCount + ' • ACK:' + stats.ackRx + '</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-          '<button type="button" id="azAprsToggleBtn" style="height:36px;border-radius:8px;border:1px solid #C5A869;background:' + (active ? 'rgba(197,168,105,0.2)' : '#C5A869') + ';color:' + (active ? '#C5A869' : '#0D0D0D') + ';font:800 11.5px monospace;cursor:pointer;">' + (active ? 'DESARMAR K1' : 'ARMAR K1') + '</button>' +
-          '<button type="button" id="azAprsToneBtn" style="height:36px;border-radius:8px;border:1px solid #2A2A2E;background:#161618;color:#F5F5F5;font:700 11.5px monospace;cursor:pointer;">TOM VOX (1200 Hz)</button>' +
+          '<button type="button" id="azAprsToggleBtn" style="height:36px;border-radius:8px;border:1px solid #C5A869;background:' + (active ? 'rgba(197,168,105,0.2)' : '#C5A869') + ';color:' + (active ? '#C5A869' : '#0D0D0D') + ';font:800 12px monospace;cursor:pointer;">' + (active ? 'DESARMAR K1' : 'ARMAR K1') + '</button>' +
+          '<button type="button" id="azAprsToneBtn" style="height:36px;border-radius:8px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;cursor:pointer;">TOM VOX (1200 Hz)</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-          '<button type="button" id="azAprsTestPktBtn" style="height:34px;border-radius:8px;border:1px solid #2A2A2E;background:#161618;color:#C5A869;font:700 11px monospace;cursor:pointer;">ENVIAR PACOTE TESTE</button>' +
-          '<button type="button" id="azAprsSaveBtn" style="height:34px;border-radius:8px;border:1px solid rgba(197,168,105,0.5);background:#161618;color:#F5F5F5;font:700 11px monospace;cursor:pointer;">SALVAR</button>' +
+          '<button type="button" id="azAprsTestPktBtn" style="height:34px;border-radius:8px;border:1px solid #2A2A2E;background:#161616;color:#C5A869;font:700 12px monospace;cursor:pointer;">ENVIAR PACOTE TESTE</button>' +
+          '<button type="button" id="azAprsSaveBtn" style="height:34px;border-radius:8px;border:1px solid rgba(197,168,105,0.5);background:#161616;color:#F5F5F5;font:700 12px monospace;cursor:pointer;">SALVAR</button>' +
         '</div>' +
       '</div>';
 

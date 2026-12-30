@@ -1113,43 +1113,43 @@
       modal.innerHTML = [
         '<div id="azBigQthTopBanner" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">',
           '<div>',
-            '<div id="azBigQthModeTag" style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.6px;text-transform:uppercase;">LEITURA DE ENDERECO ATUAL (QTH)</div>',
-            '<div id="azBigQthMetaLine" style="font-size:11px;color:#D1D5DB;margin-top:2px;">--</div>',
+            '<div id="azBigQthModeTag" style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.6px;text-transform:uppercase;">LEITURA DE ENDERECO ATUAL (QTH)</div>',
+            '<div id="azBigQthMetaLine" style="font-size:12px;color:#D1D5DB;margin-top:2px;">--</div>',
           '</div>',
           '<button type="button" id="azBigQthCloseBtn" style="min-width:44px;min-height:44px;padding:0 12px;border-radius:10px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">Fechar</button>',
         '</div>',
         '<div id="azBigQthCardBody" style="background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:18px 16px;flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;">',
-          '<div style="font-size:11px;font-weight:900;color:#C5A869;text-transform:uppercase;letter-spacing:0.8px;">ENDERECO ATUAL EM ALTO CONTRASTE</div>',
+          '<div style="font-size:12px;font-weight:900;color:#C5A869;text-transform:uppercase;letter-spacing:0.8px;">ENDERECO ATUAL EM ALTO CONTRASTE</div>',
           '<div id="azBigQthStreetText" style="font-size:clamp(26px,6.8vw,44px);font-weight:900;line-height:1.15;color:#FFFFFF;word-break:break-word;">Sincronizando endereco...</div>',
           '<div id="azBigQthCornerText" style="display:none;font-size:clamp(16px,4vw,24px);font-weight:800;line-height:1.25;color:#F2F0EA;word-break:break-word;">--</div>',
           '<div id="azBigQthSuburbText" style="font-size:clamp(16px,4vw,24px);font-weight:800;color:#C5A869;word-break:break-word;">Bairro • Municipio</div>',
           '<div id="azBigQthCourseText" style="display:none;font-size:clamp(15px,3.8vw,22px);font-weight:900;color:#C5A869;word-break:break-word;"></div>',
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;padding-top:10px;border-top:1px solid #2A2820;">',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
-              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">COORDENADAS GPS</div>',
+              '<div style="font-size:12px;color:#C5A869;font-weight:800;">COORDENADAS GPS</div>',
               '<div id="azBigQthCoordsText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
-              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">UNIDADE / BPM / CIA</div>',
+              '<div style="font-size:12px;color:#C5A869;font-weight:800;">UNIDADE / BPM / CIA</div>',
               '<div id="azBigQthBpmText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
-              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">HOSPITAL / UPA PROXIMO</div>',
+              '<div style="font-size:12px;color:#C5A869;font-weight:800;">HOSPITAL / UPA PROXIMO</div>',
               '<div id="azBigQthHospText" style="font-size:13px;font-weight:900;color:#FFFFFF;margin-top:2px;">--</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;">',
-              '<div style="font-size:9.5px;color:#C5A869;font-weight:800;">BATERIA & ESTADO</div>',
+              '<div style="font-size:12px;color:#C5A869;font-weight:800;">BATERIA & ESTADO</div>',
               '<div id="azBigQthBatText" style="font-size:13px;font-weight:900;color:#4ADE80;margin-top:2px;">--</div>',
             '</div>',
           '</div>',
           '<div id="azBigQthEmergLinkBox" style="display:none;background:#161616;border:1px solid #EF4444;border-radius:10px;padding:10px;gap:6px;flex-direction:column;">',
-            '<div style="font-size:10px;font-weight:900;color:#FCA5A5;">LINK AZIMUTE WEB / ACOMPANHAMENTO & SMS</div>',
-            '<div id="azBigQthWebInfo" style="font-size:11px;color:#F2F0EA;word-break:break-all;">--</div>',
+            '<div style="font-size:12px;font-weight:900;color:#FCA5A5;">LINK AZIMUTE WEB / ACOMPANHAMENTO & SMS</div>',
+            '<div id="azBigQthWebInfo" style="font-size:12px;color:#F2F0EA;word-break:break-all;">--</div>',
           '</div>',
         '</div>',
         '<div style="display:flex;flex-wrap:wrap;gap:8px;">',
           '<button type="button" id="azBigQthCallSamuBtn" style="flex:1;min-width:155px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:2px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Ligar SAMU 192</button>',
-          '<button type="button" id="azBigQthSpeakerToggleBtn" style="min-height:48px;padding:0 12px;border-radius:10px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Viva-voz: ATIVO</button>',
+          '<button type="button" id="azBigQthSpeakerToggleBtn" style="min-height:48px;padding:0 12px;border-radius:10px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Viva-voz: ATIVO</button>',
           '<button type="button" id="azBigQthCopyBtn" style="flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Copiar Endereco</button>',
           '<button type="button" id="azBigQthCopyLinkBtn" style="display:none;flex:1;min-width:140px;min-height:48px;padding:0 14px;border-radius:10px;background:#161616;border:1.5px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Copiar Link SOS</button>',
           '<button type="button" id="azBigQthStopEmergBtn" style="display:none;flex:1;min-width:160px;min-height:48px;padding:0 14px;border-radius:10px;background:#EF4444;border:1.5px solid #EF4444;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">Encerrar Emergencia</button>',
@@ -1378,36 +1378,36 @@
       panel.innerHTML = [
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #3A2020;padding-bottom:6px;">',
           '<div>',
-            '<div style="font-size:10px;font-weight:900;color:#EF4444;text-transform:uppercase;">ACOMPANHAMENTO EM TEMPO REAL (SOS)</div>',
+            '<div style="font-size:12px;font-weight:900;color:#EF4444;text-transform:uppercase;">ACOMPANHAMENTO EM TEMPO REAL (SOS)</div>',
             '<div id="azCompTargetTitle" style="font-size:13px;font-weight:900;color:#FFFFFF;">--</div>',
           '</div>',
           '<div style="display:flex;gap:6px;">',
-            '<button type="button" id="azCompCenterBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#EF4444;border:1px solid #EF4444;color:#FFFFFF;font-size:10.5px;font-weight:900;cursor:pointer;">Centralizar</button>',
+            '<button type="button" id="azCompCenterBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#EF4444;border:1px solid #EF4444;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">Centralizar</button>',
             '<button type="button" id="azCompCloseBtn" style="min-width:44px;min-height:44px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#D1D5DB;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
         '</div>',
         '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">',
           '<div style="min-width:0;">',
-            '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">LOCALIZACAO ATUAL</div>',
+            '<div style="font-size:12px;font-weight:800;color:#C5A869;">LOCALIZACAO ATUAL</div>',
             '<div id="azCompLocText" style="font-size:12px;font-weight:800;color:#FFFFFF;word-break:break-word;">--</div>',
-            '<div id="azCompCoordsText" style="font-size:10px;color:#9CA3AF;">--</div>',
+            '<div id="azCompCoordsText" style="font-size:12px;color:#9CA3AF;">--</div>',
           '</div>',
           '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:6px 10px;text-align:center;">',
-            '<div style="font-size:9px;color:#C5A869;font-weight:800;">BATERIA</div>',
+            '<div style="font-size:12px;color:#C5A869;font-weight:800;">BATERIA</div>',
             '<div id="azCompBatVal" style="font-size:14px;font-weight:900;color:#4ADE80;">--%</div>',
           '</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
-          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">CARACTERISTICAS DO LOCAL, SENTIDO &amp; UNIDADE</div>',
-          '<div id="azCompFeaturesText" style="font-size:10.5px;color:#E5E7EB;margin-top:2px;">--</div>',
+          '<div style="font-size:12px;font-weight:800;color:#C5A869;">CARACTERISTICAS DO LOCAL, SENTIDO &amp; UNIDADE</div>',
+          '<div id="azCompFeaturesText" style="font-size:12px;color:#E5E7EB;margin-top:2px;">--</div>',
         '</div>',
         '<div id="azCompMedBox" style="background:#161616;border:1px solid #EF4444;border-radius:8px;padding:7px 9px;">',
-          '<div style="font-size:9.5px;font-weight:900;color:#FCA5A5;">RESUMO MEDICO CRITICO (LIBERADO POR EMERGENCIA)</div>',
-          '<div id="azCompMedText" style="font-size:10.5px;color:#FFFFFF;margin-top:2px;">--</div>',
+          '<div style="font-size:12px;font-weight:900;color:#FCA5A5;">RESUMO MEDICO CRITICO (LIBERADO POR EMERGENCIA)</div>',
+          '<div id="azCompMedText" style="font-size:12px;color:#FFFFFF;margin-top:2px;">--</div>',
         '</div>',
         '<div style="background:#161616;border:1px solid #2A2820;border-radius:8px;padding:7px 9px;">',
-          '<div style="font-size:9.5px;font-weight:800;color:#C5A869;">RASTRO DOS ULTIMOS PASSOS</div>',
-          '<div id="azCompTrailText" style="font-size:10.5px;color:#D6D3C9;margin-top:2px;max-height:56px;overflow-y:auto;">--</div>',
+          '<div style="font-size:12px;font-weight:800;color:#C5A869;">RASTRO DOS ULTIMOS PASSOS</div>',
+          '<div id="azCompTrailText" style="font-size:12px;color:#D6D3C9;margin-top:2px;max-height:56px;overflow-y:auto;">--</div>',
         '</div>'
       ].join("");
       doc.body.appendChild(panel);
@@ -1721,11 +1721,11 @@
       ban.id = "azWatchCountdownBanner";
       ban.style.cssText = "position:fixed;top:calc(12px + var(--az-safe-top,0px));left:calc(12px + var(--az-safe-left,0px));right:calc(12px + var(--az-safe-right,0px));max-width:520px;margin:0 auto;z-index:var(--az-z-modal-high,100095);background:#7F1D1D;border:2px solid #EF4444;border-radius:12px;padding:12px;color:#FFFFFF;font-family:'JetBrains Mono',monospace;display:none;flex-direction:column;gap:8px;box-shadow:0 12px 28px rgba(0,0,0,0.9);";
       ban.innerHTML = [
-        '<div style="font-size:11px;font-weight:900;color:#FCA5A5;">ALERTA RELOGIO: QUEDA / IMOBILIZACAO DETECTADA</div>',
+        '<div style="font-size:12px;font-weight:900;color:#FCA5A5;">ALERTA RELOGIO: QUEDA / IMOBILIZACAO DETECTADA</div>',
         '<div id="azWatchCountdownMsg" style="font-size:12px;font-weight:900;">Acionando PRIORIDADE em --s...</div>',
         '<div style="display:flex;gap:8px;">',
-          '<button type="button" id="azWatchConfirmNowBtn" style="flex:1;min-height:44px;border-radius:8px;background:#EF4444;border:1px solid #FFFFFF;color:#FFFFFF;font-size:11px;font-weight:900;cursor:pointer;">Acionar Socorro Agora</button>',
-          '<button type="button" id="azWatchCancelBtn" style="flex:1;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Cancelar (Estou Bem)</button>',
+          '<button type="button" id="azWatchConfirmNowBtn" style="flex:1;min-height:44px;border-radius:8px;background:#EF4444;border:1px solid #FFFFFF;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">Acionar Socorro Agora</button>',
+          '<button type="button" id="azWatchCancelBtn" style="flex:1;min-height:44px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Cancelar (Estou Bem)</button>',
         '</div>'
       ].join("");
       doc.body.appendChild(ban);
@@ -1798,7 +1798,7 @@
     const items = await loadAllStealthRecords();
     if (body) {
       body.innerHTML = items.length === 0
-        ? '<div style="padding:14px;text-align:center;color:#9CA3AF;font-size:11px;">Nenhum registro de gravacao salvo ainda.</div>'
+        ? '<div style="padding:14px;text-align:center;color:#9CA3AF;font-size:12px;">Nenhum registro de gravacao salvo ainda.</div>'
         : items.map(function (it) {
             const hasMedia = typeof it.mediaDataUrl === "string" && /^data:(video|audio)\//i.test(it.mediaDataUrl);
             const mediaHtml = hasMedia
@@ -1806,17 +1806,17 @@
                    (/^data:video\//i.test(it.mediaDataUrl)
                      ? '<video controls preload="metadata" src="' + it.mediaDataUrl + '" style="width:100%;max-height:140px;background:#010101;border:1px solid #3A362C;border-radius:6px;"></video>'
                      : '<audio controls preload="metadata" src="' + it.mediaDataUrl + '" style="flex:1;min-width:180px;"></audio>') +
-                   '<a href="' + it.mediaDataUrl + '" download="azimute_' + escapeHtml(it.id || "rec") + '.webm" style="min-height:36px;padding:6px 10px;border-radius:6px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;text-decoration:none;">Baixar</a>' +
+                   '<a href="' + it.mediaDataUrl + '" download="azimute_' + escapeHtml(it.id || "rec") + '.webm" style="min-height:36px;padding:6px 10px;border-radius:6px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;text-decoration:none;">Baixar</a>' +
                  '</div>')
               : "";
             return (
               '<div style="background:#0D0D0D;border:1px solid #C5A869;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:4px;">' +
-                '<div style="display:flex;justify-content:space-between;font-size:11px;font-weight:900;color:#C5A869;">' +
+                '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:900;color:#C5A869;">' +
                   '<span>' + escapeHtml(it.dateStr + " • " + it.timeStr) + '</span>' +
                   '<span>' + escapeHtml(it.triggerKeyword || "MANUAL") + '</span>' +
                 '</div>' +
-                '<div style="font-size:11px;color:#FFFFFF;">' + escapeHtml(it.qth || "--") + '</div>' +
-                '<div style="font-size:10px;color:#9CA3AF;">GPS: ' + escapeHtml((it.lat !== null && it.lng !== null) ? (it.lat + ", " + it.lng) : "--") + ' | DND: ' + (it.dndApplied ? "Ativo" : "N/A") + (it.durationSec ? (" | " + it.durationSec + "s") : "") + '</div>' +
+                '<div style="font-size:12px;color:#FFFFFF;">' + escapeHtml(it.qth || "--") + '</div>' +
+                '<div style="font-size:12px;color:#9CA3AF;">GPS: ' + escapeHtml((it.lat !== null && it.lng !== null) ? (it.lat + ", " + it.lng) : "--") + ' | DND: ' + (it.dndApplied ? "Ativo" : "N/A") + (it.durationSec ? (" | " + it.durationSec + "s") : "") + '</div>' +
                 mediaHtml +
               '</div>'
             );

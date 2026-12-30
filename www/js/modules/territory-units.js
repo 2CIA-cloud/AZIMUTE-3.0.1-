@@ -398,27 +398,27 @@
                 bindStatusBarGpsButtonGestures();
                 ind.textContent = 'GPS';
                 if (level === 'green') {
-                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/70 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[12px] uppercase tracking-wider border bg-[#0D0D0D] text-[#4ADE80] border-[#4ADE80]/70 shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
                     ind.title = 'GPS Bom • Toque: Telemetria GPS | Segure: Conectividade';
                 } else if (level === 'yellow') {
-                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#0D0D0D] text-[#FACC15] border-[#C5A869] shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[12px] uppercase tracking-wider border bg-[#0D0D0D] text-[#FACC15] border-[#C5A869] shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
                     ind.title = 'GPS Moderado • Toque: Telemetria GPS | Segure: Conectividade';
                 } else {
-                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[11px] uppercase tracking-wider border bg-[#1C0C0C] text-[#F87171] border-red-500/80 animate-pulse shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
+                    ind.className = 'min-h-[44px] min-w-[44px] px-2.5 py-2 rounded-lg font-mono font-extrabold text-[12px] uppercase tracking-wider border bg-[#1C0C0C] text-[#F87171] border-red-500/80 animate-pulse shrink-0 transition-all cursor-pointer inline-flex items-center justify-center';
                     ind.title = 'GPS Sem Sinal / Offline • Toque: Telemetria GPS | Segure: Conectividade';
                 }
             }
             if (gBadge && gDot && gTxt) {
                 if (level === 'green') {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/60 flex items-center gap-1';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[12px] uppercase bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/60 flex items-center gap-1';
                     gDot.className = 'w-2 h-2 rounded-full bg-[#4ADE80] inline-block';
                     gTxt.textContent = 'GPS BOM';
                 } else if (level === 'yellow') {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] flex items-center gap-1';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[12px] uppercase bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869] flex items-center gap-1';
                     gDot.className = 'w-2 h-2 rounded-full bg-[#C5A869] inline-block';
                     gTxt.textContent = 'GPS MOD';
                 } else {
-                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[10px] uppercase bg-[#1C0C0C] text-red-400 border border-red-500/70 animate-pulse flex items-center gap-1';
+                    gBadge.className = 'px-2 py-0.5 rounded font-mono font-extrabold text-[12px] uppercase bg-[#1C0C0C] text-red-400 border border-red-500/70 animate-pulse flex items-center gap-1';
                     gDot.className = 'w-2 h-2 rounded-full bg-red-400 inline-block';
                     gTxt.textContent = 'SEM SINAL';
                 }
@@ -437,7 +437,7 @@
                 if (badge) badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/50';
                 if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shadow-[0_0_8px_#34d399]';
                 if (txt) txt.textContent = customLabel || 'GPS';
-                if (hBadge) hBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/50';
+                if (hBadge) hBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/50';
                 if (hDot) hDot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block shadow-[0_0_6px_#34d399]';
                 if (hTxt) hTxt.textContent = 'GPS';
 
@@ -450,7 +450,7 @@
                 if (badge) badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold uppercase bg-amber-950 text-amber-300 border border-amber-500/50';
                 if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 inline-block';
                 if (txt) txt.textContent = customLabel || 'GPS Offline (Cache Local)';
-                if (hBadge) hBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-950 text-amber-300 border border-amber-500/50';
+                if (hBadge) hBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-extrabold uppercase bg-amber-950 text-amber-300 border border-amber-500/50';
                 if (hDot) hDot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
                 if (hTxt) hTxt.textContent = 'GPS Offline';
                 setStatusBarGpsSignal('red');
@@ -708,13 +708,13 @@
                         <div class="bg-[#0D0D0D] p-3.5 rounded-xl flex flex-col justify-between gap-3 font-sans">
                             <div class="flex items-start justify-between gap-2.5">
                                 <div class="min-w-0 flex-1 space-y-0.5">
-                                    <span class="text-[11px] font-semibold text-[#C5A869] block">${idx + 1}º • ${h.selo || 'Referência Regional'}</span>
+                                    <span class="text-[12px] font-semibold text-[#C5A869] block">${idx + 1}º • ${h.selo || 'Referência Regional'}</span>
                                     <h4 class="text-sm font-bold text-white leading-snug">${h.nome}</h4>
                                     <p class="text-xs text-gray-400 leading-snug">${cleanAddr}</p>
                                 </div>
-                                <span class="text-xs font-bold text-[#C5A869] bg-[#161618] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">~${h.roadKmStr} km • ~${h.mins} min</span>
+                                <span class="text-xs font-bold text-[#C5A869] bg-[#161616] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">~${h.roadKmStr} km • ~${h.mins} min</span>
                             </div>
-                            <div class="pt-2 border-t border-[#1E1E22] flex items-center justify-between gap-2 text-xs">
+                            <div class="pt-2 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between gap-2 text-xs">
                                 ${telClean ? `<a href="tel:0${telClean}" class="px-3 py-1.5 rounded-lg bg-[#1C1C1F] text-gray-200 font-semibold inline-flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5 text-[#C5A869]"></i><span>${h.telefone}</span></a>` : '<span></span>'}
                                 <a href="${h.routeUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-[#1C1C1F] text-[#C5A869] rounded-lg font-semibold inline-flex items-center gap-1.5">
                                     <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
@@ -963,8 +963,8 @@
             if (hpTypeLbl) {
                 hpTypeLbl.textContent = isClosestBsc ? 'Base / BSC Mais Próxima' : 'Unidade Policial Mais Próxima';
                 hpTypeLbl.className = isClosestBsc
-                    ? 'text-[10px] font-extrabold uppercase text-[#C5A869]'
-                    : 'text-[10px] font-bold uppercase text-pmmg-khaki';
+                    ? 'text-[12px] font-extrabold uppercase text-[#C5A869]'
+                    : 'text-[12px] font-bold uppercase text-pmmg-khaki';
             }
             if (hpName) hpName.textContent = closestPolice.nome;
             if (hpAddr) hpAddr.textContent = closestPolice.endereco;
@@ -1018,7 +1018,7 @@
             if (gClosestAddr) gClosestAddr.textContent = closestPolice.endereco;
             if (gTypeBadge) {
                 gTypeBadge.textContent = isClosestBsc ? 'BASE / BSC (14H ÀS 23H)' : 'UNIDADE POLICIAL';
-                gTypeBadge.className = 'px-2 py-0.5 rounded bg-[#161616] text-pmmg-khaki border border-[#C5A869]/60 font-mono font-extrabold text-[9px] uppercase';
+                gTypeBadge.className = 'px-2 py-0.5 rounded bg-[#161616] text-pmmg-khaki border border-[#C5A869]/60 font-mono font-extrabold text-[12px] uppercase';
             }
             if (gDistBadge) gDistBadge.textContent = '~' + policeDrive.roadKm + 'km • ~' + policeDrive.mins + 'min';
             if (gRouteBtn) gRouteBtn.href = policeUrl;
@@ -1028,7 +1028,7 @@
             }
             if (gBscStatus) {
                 gBscStatus.textContent = bscOpenNow ? 'BSC Ativa (14:00-23:00)' : 'BSC Ignorada (23:01-13:59)';
-                gBscStatus.className = 'font-mono text-[9.5px] text-pmmg-khaki font-bold shrink-0';
+                gBscStatus.className = 'font-mono text-[12px] text-pmmg-khaki font-bold shrink-0';
             }
 
             // b) Ponto de Abastecimento mais próximo
@@ -2156,8 +2156,8 @@
                             <strong class="text-pmmg-khaki text-sm">${unitData.nome} — ${unitData.cidade}</strong>
                             <span class="font-mono text-xs text-pmmg-gold font-bold">SOU: ${unitData.telefone_sou || '(31) 2191-6110'}</span>
                         </div>
-                        <p class="text-[11px] text-gray-300"><strong>Sede:</strong> ${unitData.endereco_sede || ''}</p>
-                        <p class="text-[11px] text-gray-400"><strong>Área Atual Detectada:</strong> ${unitLabel}</p>
+                        <p class="text-[12px] text-gray-300"><strong>Sede:</strong> ${unitData.endereco_sede || ''}</p>
+                        <p class="text-[12px] text-gray-400"><strong>Área Atual Detectada:</strong> ${unitLabel}</p>
                     </div>
                     <div class="space-y-2.5">
                         <h4 class="text-xs font-extrabold uppercase text-pmmg-khaki tracking-wider">Companhias, Bairros e Vias (${unitData.nome}):</h4>
@@ -2165,11 +2165,11 @@
                             <div class="bg-pmmg-dark p-3 rounded-xl border border-pmmg-border space-y-1.5">
                                 <div class="flex justify-between items-center border-b border-pmmg-border pb-1">
                                     <strong class="text-white font-bold text-xs">${c.nome} • ${c.setor || ''}</strong>
-                                    <span class="font-mono text-[11px] text-pmmg-khaki">${c.telefone || ''}</span>
+                                    <span class="font-mono text-[12px] text-pmmg-khaki">${c.telefone || ''}</span>
                                 </div>
-                                <p class="text-[11px] text-gray-300"><strong>Sede:</strong> ${c.endereco || ''}</p>
-                                <p class="text-[11px] text-gray-300"><strong>Bairros:</strong> ${(c.bairros || []).join(', ')}</p>
-                                <p class="text-[11px] text-gray-400"><strong>Principais Vias:</strong> ${(c.vias || []).join(', ')}</p>
+                                <p class="text-[12px] text-gray-300"><strong>Sede:</strong> ${c.endereco || ''}</p>
+                                <p class="text-[12px] text-gray-300"><strong>Bairros:</strong> ${(c.bairros || []).join(', ')}</p>
+                                <p class="text-[12px] text-gray-400"><strong>Principais Vias:</strong> ${(c.vias || []).join(', ')}</p>
                             </div>
                         `).join('')}
                     </div>
@@ -3080,9 +3080,8 @@
                 saude_delegacias: [
                     { tipo: "Saúde / Trauma", nome: "Hospital João XXIII (FHEMIG)", endereco: "Av. Professor Alfredo Balena, 400 - Santa Efigênia, BH", telefone: "(31) 3239-9200" },
                     { tipo: "Saúde / Referência", nome: "Hospital Mater Dei Santo Agostinho", endereco: "Rua Mato Grosso, 1100 - Santo Agostinho, BH", telefone: "(31) 3339-9000" },
-                    { tipo: "Condução / Plantão 24h (125ª Cia)", nome: "DEPLAN 3 (CEFLAN III) — Barreiro", endereco: "Av. Sinfrônio Brochado, 940 - Barreiro, BH", telefone: "(31) 3389-4200" },
-                    { tipo: "Condução / Plantão 24h (124ª e 127ª Cias)", nome: "DEPLAN 2 (CEFLAN II) — Centro-Sul / Leste", endereco: "Rua Conselheiro Rocha, 321 - Floresta, BH", telefone: "(31) 3214-1931" },
-                    { tipo: "Condução / Plantão 24h (128ª Cia)", nome: "DEPLAN 1 (CEFLAN I) — Leste / Centro-Sul", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
+                    { tipo: "Condução / Plantão 24h (124ª e 125ª Cias)", nome: "DEPLAN 3 (CEFLAN III) — Barreiro", endereco: "Av. Sinfrônio Brochado, 940 - Barreiro, BH", telefone: "(31) 3389-4200" },
+                    { tipo: "Condução / Plantão 24h (127ª e 128ª Cias)", nome: "DEPLAN 1 (CEFLAN I) — Leste / Centro-Sul", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
                     { tipo: "Condução / Plantão 24h (DEAM — Mulher)", nome: "Delegacia Especializada de Atendimento à Mulher (DEAM)", endereco: "Rua Rio Grande do Sul, 661 - Barro Preto, BH", telefone: "(31) 3330-5752" },
                     { tipo: "Condução / Plantão 24h (Adolescente)", nome: "DOPCAD / CIA-BH", endereco: "Av. Afonso Pena, 2.300 - Funcionários, BH", telefone: "(31) 3277-4689" }
                 ],
@@ -3254,7 +3253,7 @@
                 ],
                 divisas: "5º BPM (Oeste/Sudoeste) • 16º BPM (Nordeste/Leste) • 22º BPM (Sul/Sudeste) • 34º BPM (Noroeste)",
                 saude_delegacias: [
-                    { tipo: "DEPLAN 1 (CEFLAN 1)", nome: "Central de Flagrantes 1", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
+                    { tipo: "DEPLAN 2 (CEFLAN 2)", nome: "Central de Flagrantes 2", endereco: "Rua Conselheiro Rocha, 321 - Floresta, BH", telefone: "(31) 3214-1931" },
                     { tipo: "DEAM (Plantão 24h)", nome: "Delegacia de Atendimento à Mulher", endereco: "Av. Barbacena, 288 - Barro Preto, BH", telefone: "(31) 3330-5752" },
                     { tipo: "DOPCAD / CIA-BH", nome: "Adolescente Infrator", endereco: "Av. Afonso Pena, 2.300 - Funcionários, BH", telefone: "(31) 3277-4689" },
                     { tipo: "Trauma 24h", nome: "Hospital João XXIII (HPS)", endereco: "Av. Prof. Alfredo Balena, 400 - Santa Efigênia", telefone: "(31) 3239-9300" },
@@ -3274,7 +3273,7 @@
                     { setor: "5ª Cia PM (Linha 2)", telefone: "(31) 3295-6080" },
                     { setor: "6ª Cia PM (Hipercentro)", telefone: "(31) 3201-8988" },
                     { setor: "6ª Cia PM (Linha 2)", telefone: "(31) 3271-8166" },
-                    { setor: "DEPLAN 1 — Central de Flagrantes 1", telefone: "(31) 3429-9300" },
+                    { setor: "DEPLAN 2 — Central de Flagrantes 2", telefone: "(31) 3214-1931" },
                     { setor: "DEAM — Plantão 24h", telefone: "(31) 3330-5752" },
                     { setor: "DOPCAD / CIA-BH", telefone: "(31) 3277-4689" },
                     { setor: "1º Batalhão de Bombeiros — Abastecimento", telefone: "(31) 3289-8069" },
@@ -3358,8 +3357,7 @@
                 apoio_abastecimento: [{ nome: "Sede 16º BPM", endereco: "Rua Tenente Vitorino, 71 - Santa Tereza, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Rua+Tenente+Vitorino+71+Santa+Tereza+BH" }],
                 divisas: "1º BPM (Centro) • 22º BPM (Centro-Sul) • 13º BPM (Norte) • 61º BPM (Sabará)",
                 saude_delegacias: [
-                    { tipo: "Condução / Plantão 24h (20ª e 23ª Cias)", nome: "DEPLAN 1 (CEFLAN I) — Floresta", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
-                    { tipo: "Condução / Plantão 24h (22ª e 24ª Cias)", nome: "DEPLAN 2 (CEFLAN II) — Floresta", endereco: "Rua Conselheiro Rocha, 321 - Floresta, BH", telefone: "(31) 3214-1931" },
+                    { tipo: "Condução / Plantão 24h (Todas as Cias — 16º BPM)", nome: "DEPLAN 1 (CEFLAN I) — Floresta", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
                     { tipo: "Condução / Plantão 24h (DEAM — Mulher)", nome: "Delegacia Especializada de Atendimento à Mulher (DEAM)", endereco: "Rua Rio Grande do Sul, 661 - Barro Preto, BH", telefone: "(31) 3330-5752" },
                     { tipo: "Saúde / UPA", nome: "UPA Leste", endereco: "Av. dos Andradas, 7180 - Vera Cruz", telefone: "192" }
                 ],
@@ -3442,7 +3440,7 @@
                 apoio_abastecimento: [{ nome: "Sede 13º BPM", endereco: "Av. Dr. Cristiano Guimarães, 2300 - Planalto, BH", maps_url: "https://www.google.com/maps/search/?api=1&query=Avenida+Cristiano+Guimaraes+2300+Planalto+BH" }],
                 divisas: "16º BPM (Leste) • 34º BPM (Pampulha) • 49º BPM (Venda Nova) • 35º BPM (Santa Luzia)",
                 saude_delegacias: [
-                    { tipo: "Condução / Plantão 24h (CEFLAN IV)", nome: "DEPLAN 4 — Central de Flagrantes Noroeste / Norte", endereco: "Av. João XXIII, 287 - Alípio de Melo, BH", telefone: "(31) 3479-5300" },
+                    { tipo: "Condução / Plantão 24h (CEFLAN I)", nome: "DEPLAN 1 (CEFLAN I) — Floresta", endereco: "Rua Pouso Alegre, 417 - Floresta, BH", telefone: "(31) 3429-9300" },
                     { tipo: "Delegacia Física (Expediente — Não recebe flagrante 24h)", nome: "4ª Delegacia de Polícia Civil de Venda Nova", endereco: "Av. Joaquim Clemente, 478 - Floramar, BH", telefone: "(31) 3257-7116" },
                     { tipo: "Saúde / Hospital", nome: "Hospital Risoleta Tolentino Neves", endereco: "Rua das Gabirobas, 1 - Vila Clóris, BH", telefone: "(31) 3459-3200" }
                 ],
@@ -3735,7 +3733,7 @@
                 if (cias.length === 0) {
                     container.innerHTML = `
                         <div class="bg-pmmg-card p-5 rounded-xl tactical-border space-y-2">
-                            <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase">Nenhuma unidade cadastrada ainda</span>
+                            <span class="text-[12px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase">Nenhuma unidade cadastrada ainda</span>
                             <h4 class="text-lg font-bold text-white">Companhias do ${currentDrawerUnit.nome}</h4>
                             <p class="text-xs text-gray-400">Nenhuma unidade cadastrada ainda de Companhias, Bairros e Vias do <strong>${currentDrawerUnit.nome}</strong> via <code>dados.json</code>.</p>
                         </div>`;
@@ -3752,7 +3750,7 @@
                             <div onclick="toggleDrawerCiaAccordion('${dId}')" id="drawerCiaHdr-${dId}" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
                                 <div class="min-w-0">
                                     <h4 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none">${c.nome}${c.setor ? ' • ' + c.setor : ''}</h4>
-                                    ${c.endereco ? `<p class="text-[11px] text-gray-400 mt-1 truncate">${c.endereco}</p>` : ''}
+                                    ${c.endereco ? `<p class="text-[12px] text-gray-400 mt-1 truncate">${c.endereco}</p>` : ''}
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
                                     ${telClean ? `<a href="tel:${telClean}" class="px-2 py-1 bg-pmmg-dark border border-pmmg-gold/40 rounded-lg text-xs font-mono font-bold text-pmmg-gold hover:bg-pmmg-border min-h-[36px] inline-flex items-center">${c.telefone}</a>` : ''}
@@ -3762,19 +3760,19 @@
                             <div id="drawerCiaBody-${dId}" class="az-drawer-cia-acc-body hidden space-y-2.5 pt-3 mt-2.5 border-t border-pmmg-border">
                                 <p class="text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
                                     <span><strong>Endereço:</strong> ${c.endereco || ''}</span>
-                                    ${c.endereco ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco + ' ' + currentDrawerUnit.cidade)}" target="_blank" class="text-[10px] font-bold text-pmmg-khaki underline shrink-0">Abrir no Maps</a>` : ''}
+                                    ${c.endereco ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco + ' ' + currentDrawerUnit.cidade)}" target="_blank" class="text-[12px] font-bold text-pmmg-khaki underline shrink-0">Abrir no Maps</a>` : ''}
                                 </p>
-                                <div class="text-[11px] space-y-1.5">
+                                <div class="text-[12px] space-y-1.5">
                                     <div class="flex items-center justify-between">
                                         <strong class="text-pmmg-khaki">Principais Bairros:</strong>
-                                        ${restB.length > 0 ? `<button type="button" onclick="toggleCiaMoreBairros('${dId}')" id="btnMoreBairros-${dId}" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/40 text-[10px] font-bold cursor-pointer">Ver mais (${restB.length})</button>` : ''}
+                                        ${restB.length > 0 ? `<button type="button" onclick="toggleCiaMoreBairros('${dId}')" id="btnMoreBairros-${dId}" class="px-2 py-0.5 rounded bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/40 text-[12px] font-bold cursor-pointer">Ver mais (${restB.length})</button>` : ''}
                                     </div>
                                     <div class="flex flex-wrap gap-1">
                                         ${primB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-200 inline-flex items-center gap-1">${b}</span>`).join('')}
                                     </div>
                                     ${restB.length > 0 ? `<div id="moreBairros-${dId}" class="hidden flex-wrap gap-1 pt-1 border-t border-pmmg-border/60">${restB.map(b => `<span class="px-2 py-0.5 bg-pmmg-dark border border-pmmg-border rounded text-gray-300 inline-flex items-center gap-1">${b}</span>`).join('')}</div>` : ''}
                                 </div>
-                                ${allV.length > 0 ? `<div class="bg-pmmg-dark border border-pmmg-border rounded-lg p-2.5 space-y-1.5 text-[11px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-pmmg-card border border-pmmg-border rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
+                                ${allV.length > 0 ? `<div class="bg-pmmg-dark border border-pmmg-border rounded-lg p-2.5 space-y-1.5 text-[12px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-pmmg-card border border-pmmg-border rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
                             </div>
                         </div>`;
                     }).join('');
@@ -3799,7 +3797,7 @@
             } else if (tab === 'divisas') {
                 container.innerHTML = `
                     <div class="bg-pmmg-card p-5 rounded-xl tactical-border space-y-2">
-                        <span class="text-[10px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2.5 py-0.5 rounded uppercase">Mapeamento Territorial</span>
+                        <span class="text-[12px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2.5 py-0.5 rounded uppercase">Mapeamento Territorial</span>
                         <h4 class="text-lg font-bold text-white">Divisas & Pontos de Cerco do ${currentDrawerUnit.nome}</h4>
                         <p class="text-xs text-gray-200 leading-relaxed">${currentDrawerUnit.divisas || 'Em alimentação.'}</p>
                     </div>`;
@@ -3809,7 +3807,7 @@
                 const orgaos = currentDrawerUnit.saude_delegacias || [];
                 container.innerHTML = orgaos.length ? orgaos.map(o => `
                     <div class="bg-pmmg-card p-4 rounded-xl tactical-border">
-                        <span class="text-[10px] text-pmmg-khaki font-bold uppercase">${o.tipo}</span>
+                        <span class="text-[12px] text-pmmg-khaki font-bold uppercase">${o.tipo}</span>
                         <h4 class="text-base font-bold text-white">${o.nome}</h4>
                         <p class="text-xs text-gray-300">${o.endereco} • Tel: ${o.telefone || '--'}</p>
                     </div>`).join('') : `
@@ -3828,10 +3826,10 @@
                     const setorEsc = esc(ct.setor);
                     const actionsHtml = telDigits
                         ? `<div class="flex items-center justify-end gap-1.5"><a href="${telHref}" class="p-1.5 bg-[#1C1C1F] text-[#C5A869] rounded-lg" title="Ligar"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('${telEsc}')" class="p-1.5 bg-[#1C1C1F] text-gray-300 rounded-lg" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div>`
-                        : `<span class="text-[11px] text-gray-500">—</span>`;
-                    return `<tr class="hover:bg-[#1A1A1E] border-b border-[#262629]"><td class="p-2.5 sm:p-3 font-sans font-medium text-white break-words">${setorEsc}</td><td class="p-2.5 sm:p-3 text-[#C5A869] font-mono font-bold break-words sm:whitespace-nowrap">${telEsc}</td><td class="p-2.5 sm:p-3 text-right w-px whitespace-nowrap">${actionsHtml}</td></tr>`;
+                        : `<span class="text-[12px] text-gray-500">—</span>`;
+                    return `<tr class="hover:bg-[#1A1A1E] border-b border-[rgba(255,255,255,0.08)]"><td class="p-2.5 sm:p-3 font-sans font-medium text-white break-words">${setorEsc}</td><td class="p-2.5 sm:p-3 text-[#C5A869] font-mono font-bold break-words sm:whitespace-nowrap">${telEsc}</td><td class="p-2.5 sm:p-3 text-right w-px whitespace-nowrap">${actionsHtml}</td></tr>`;
                 }).join('');
-                container.innerHTML = `<div class="font-sans"><div class="bg-[#141416] rounded-xl overflow-hidden"><table class="az-contacts-table w-full text-left text-xs"><thead class="bg-[#0D0D0D] text-[#C5A869]"><tr class="border-b border-[#262629]"><th class="p-2.5 sm:p-3 font-semibold">Local</th><th class="p-2.5 sm:p-3 font-semibold">Telefone</th><th class="p-2.5 sm:p-3 font-semibold text-right">Ações</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
+                container.innerHTML = `<div class="font-sans"><div class="bg-[#161616] rounded-xl overflow-hidden"><table class="az-contacts-table w-full text-left text-xs"><thead class="bg-[#0D0D0D] text-[#C5A869]"><tr class="border-b border-[rgba(255,255,255,0.08)]"><th class="p-2.5 sm:p-3 font-semibold">Local</th><th class="p-2.5 sm:p-3 font-semibold">Telefone</th><th class="p-2.5 sm:p-3 font-semibold text-right">Ações</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
@@ -4169,17 +4167,17 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         const cardsHtml = items.length ? items.map(p => {
             const telDigits = String(p.telefone || '').replace(/\D/g, '');
             const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
-            const ciaBadge = p._cia ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#1C1C1F] text-gray-200 border border-[#2E2E33]">${azPrimeEsc(p._cia)}</span>` : '';
+            const ciaBadge = p._cia ? `<span class="text-[12px] font-bold px-1.5 py-0.5 rounded bg-[#1C1C1F] text-gray-200 border border-[#2E2E33]">${azPrimeEsc(p._cia)}</span>` : '';
             return `
-            <div class="bg-[#141416] p-3.5 rounded-xl border border-[#262629] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="bg-[#161616] p-3.5 rounded-xl border border-[rgba(255,255,255,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <strong class="text-sm font-bold text-[#F5F5F5] break-words">${azPrimeEsc(p.nomeFantasia || p.razaoSocial)}</strong>
-                        <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40">${azPrimeEsc(p.bandeira || 'PRIME')}</span>
+                        <span class="text-[12px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40">${azPrimeEsc(p.bandeira || 'PRIME')}</span>
                         ${ciaBadge}
                     </div>
                     <p class="text-xs text-gray-300 break-words">${azPrimeEsc(p.enderecoCompleto)} — ${azPrimeEsc(p.bairro)}${p.cidade ? ' • ' + azPrimeEsc(p.cidade) : ''}</p>
-                    <p class="text-[11px] text-gray-400 break-words">
+                    <p class="text-[12px] text-gray-400 break-words">
                         ${telHref ? `<a href="${telHref}" class="text-[#C5A869] font-mono font-semibold underline">${azPrimeEsc(p.telefone)}</a>` : `<span>${azPrimeEsc(p.telefone || 'Tel: --')}</span>`}
                         ${p.horarioFuncionamento ? ` • Horário: ${azPrimeEsc(p.horarioFuncionamento)}` : ''}
                     </p>
@@ -4192,12 +4190,12 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
 
         return `
         <div class="bg-[#0D0D0D] border border-[#C5A869]/40 rounded-xl p-4 space-y-3 mt-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#262629] pb-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.08)] pb-2.5">
                 <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#C5A869] block">Rede Credenciada SEPLAG-MG</span>
+                    <span class="text-[12px] font-bold uppercase tracking-wider text-[#C5A869] block">Rede Credenciada SEPLAG-MG</span>
                     <h4 class="text-base font-bold text-[#F5F5F5]">Abastecimento (PRIME) — ${azPrimeEsc(unitLabel)}</h4>
                 </div>
-                <span class="text-[11px] font-mono text-[#C5A869]">${azPrimeEsc(subtitle)}</span>
+                <span class="text-[12px] font-mono text-[#C5A869]">${azPrimeEsc(subtitle)}</span>
             </div>
             <div class="space-y-2.5">${cardsHtml}</div>
         </div>`;
@@ -4334,7 +4332,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         }
 
         if (!filteredGroups.length) {
-            listEl.innerHTML = `<div class="bg-[#141416] border border-[#262629] rounded-xl p-5 text-center text-xs text-gray-400">Nenhum posto PRIME encontrado para essa busca.</div>`;
+            listEl.innerHTML = `<div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-5 text-center text-xs text-gray-400">Nenhum posto PRIME encontrado para essa busca.</div>`;
             return;
         }
 
@@ -4352,18 +4350,18 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                 return (a.bairro || '').localeCompare(b.bairro || '', 'pt-BR') || (a.nomeFantasia || '').localeCompare(b.nomeFantasia || '', 'pt-BR');
             });
 
-            const cardsHtml = isOpen ? `<div class="p-3 pt-0 space-y-2 border-t border-[#262629]">${sortedItems.map(p => {
+            const cardsHtml = isOpen ? `<div class="p-3 pt-0 space-y-2 border-t border-[rgba(255,255,255,0.08)]">${sortedItems.map(p => {
                 const telDigits = String(p.telefone || '').replace(/\D/g, '');
                 const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
                 return `
-                <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#262629] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2">
+                <div class="bg-[#0D0D0D] p-3 rounded-xl border border-[rgba(255,255,255,0.08)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2">
                     <div class="min-w-0 flex-1 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <strong class="text-xs sm:text-sm font-bold text-[#F5F5F5] break-words">${azPrimeEsc(p.nomeFantasia || p.razaoSocial)}</strong>
-                            <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40">${azPrimeEsc(p.bandeira || 'PRIME')}</span>
+                            <span class="text-[12px] font-semibold uppercase px-1.5 py-0.5 rounded bg-[#1C1C1F] text-[#C5A869] border border-[#C5A869]/40">${azPrimeEsc(p.bandeira || 'PRIME')}</span>
                         </div>
                         <p class="text-xs text-gray-300 break-words">${azPrimeEsc(p.enderecoCompleto)} — ${azPrimeEsc(p.bairro)}</p>
-                        <p class="text-[11px] text-gray-400 break-words">
+                        <p class="text-[12px] text-gray-400 break-words">
                             ${telHref ? `<a href="${telHref}" class="text-[#C5A869] font-mono font-semibold underline">${azPrimeEsc(p.telefone)}</a>` : `<span>${azPrimeEsc(p.telefone || 'Tel: --')}</span>`}
                             ${p.horarioFuncionamento ? ` • ${azPrimeEsc(p.horarioFuncionamento)}` : ''}
                         </p>
@@ -4373,11 +4371,11 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             }).join('')}</div>` : '';
 
             return `
-            <div class="bg-[#141416] border ${isCurCity ? 'border-[#C5A869]/60' : 'border-[#262629]'} rounded-xl overflow-hidden">
+            <div class="bg-[#161616] border ${isCurCity ? 'border-[#C5A869]/60' : 'border-[rgba(255,255,255,0.08)]'} rounded-xl overflow-hidden">
                 <button type="button" onclick="window.azTogglePrimeDirCity('${azPrimeEsc(g.key)}')" class="w-full min-h-[50px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#1A1A1E] transition-colors">
                     <div class="min-w-0 flex items-center gap-2">
                         <span class="text-sm font-bold ${isCurCity ? 'text-[#C5A869]' : 'text-[#F5F5F5]'} truncate">${azPrimeEsc(g.label)}</span>
-                        ${isCurCity ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#C5A869]/15 text-[#C5A869] border border-[#C5A869]/40 shrink-0">Atual</span>` : ''}
+                        ${isCurCity ? `<span class="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#C5A869]/15 text-[#C5A869] border border-[#C5A869]/40 shrink-0">Atual</span>` : ''}
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <span class="text-xs font-mono text-[#C5A869]">${g.items.length}</span>
@@ -4407,12 +4405,12 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         if (btnProx) {
             btnProx.className = azPrimeDirSortMode === 'proximidade'
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
-                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer';
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#161616] text-gray-300 border border-[rgba(255,255,255,0.08)] cursor-pointer';
         }
         if (btnAz) {
             btnAz.className = azPrimeDirSortMode === 'az'
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
-                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer';
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#161616] text-gray-300 border border-[rgba(255,255,255,0.08)] cursor-pointer';
         }
         azRenderPrimeDirectoryList();
     }
@@ -4430,16 +4428,16 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                         <div>
                             <h2 class="text-lg sm:text-xl font-bold text-[#C5A869]">Postos PRIME</h2>
                         </div>
-                        <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[#141416] border border-[#262629] text-gray-300 hover:text-[#C5A869] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
+                        <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-300 hover:text-[#C5A869] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
                     </div>
                     <div class="space-y-2">
-                        <input id="azPrimeDirSearch" type="text" autocomplete="off" placeholder="Buscar por cidade, bairro, nome do posto ou bandeira..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#262629] text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A869]">
+                        <input id="azPrimeDirSearch" type="text" autocomplete="off" placeholder="Buscar por cidade, bairro, nome do posto ou bandeira..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#161616] border border-[rgba(255,255,255,0.08)] text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#C5A869]">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-1.5">
                                 <button type="button" id="azPrimeSortProxBtn" onclick="window.azSetPrimeDirSort('proximidade')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer">Proximidade</button>
-                                <button type="button" id="azPrimeSortAzBtn" onclick="window.azSetPrimeDirSort('az')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#141416] text-gray-300 border border-[#262629] cursor-pointer">Ordem Alfabética (A–Z)</button>
+                                <button type="button" id="azPrimeSortAzBtn" onclick="window.azSetPrimeDirSort('az')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#161616] text-gray-300 border border-[rgba(255,255,255,0.08)] cursor-pointer">Ordem Alfabética (A–Z)</button>
                             </div>
-                            <span id="azPrimeDirCount" class="text-[11px] font-mono text-[#C5A869]">--</span>
+                            <span id="azPrimeDirCount" class="text-[12px] font-mono text-[#C5A869]">--</span>
                         </div>
                     </div>
                     <div id="azPrimeDirList" class="flex-1 overflow-y-auto space-y-2 pb-6"></div>
@@ -4508,8 +4506,8 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             const telDigits = telRaw.replace(/\D/g, '');
             const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
             const badgeCls = isPlantao
-                ? 'text-[10px] bg-pmmg-khakiBadge text-[#C5A869] font-bold px-2 py-0.5 rounded uppercase border border-[#C5A869]/40'
-                : 'text-[10px] bg-[#1C1C1F] text-gray-300 font-bold px-2 py-0.5 rounded uppercase';
+                ? 'text-[12px] bg-pmmg-khakiBadge text-[#C5A869] font-bold px-2 py-0.5 rounded uppercase border border-[#C5A869]/40'
+                : 'text-[12px] bg-[#1C1C1F] text-gray-300 font-bold px-2 py-0.5 rounded uppercase';
             const cardCls = isPlantao
                 ? 'bg-pmmg-card p-4 rounded-xl border border-[#C5A869]/60 flex justify-between items-start gap-3'
                 : 'bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-start gap-3';
@@ -4552,5 +4550,5 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
 window.clear16NotepadContent=function(){const t=document.getElementById('notepad16');if(t){t.value='';localStorage.removeItem('pmmg_16bpm_notepad');}};
 function azInfoModal(){let m=document.getElementById('azQuickTelemetryQthModal');if(!m){m=document.createElement('div');m.id='azQuickTelemetryQthModal';m.className='hidden fixed inset-0 z-[100090] bg-black/80 flex items-center justify-center p-3';m.innerHTML='<div class="bg-[#121212] border-2 border-[#C5A869] rounded-2xl max-w-md w-full p-4 space-y-3 text-white font-mono"><div class="flex justify-between items-center border-b border-[#C5A869]/40 pb-2"><h3 id="azQuickModalTitle" class="text-sm font-extrabold text-[#C5A869]"></h3><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\')" class="w-9 h-9 rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-bold">X</button></div><div id="azQuickModalBody" class="space-y-2 text-xs"></div></div>';document.body.appendChild(m);}return m;}
 window.azRefreshGpsTelemetryNow=function(){if(typeof navigator==='undefined'||!navigator.geolocation||typeof navigator.geolocation.getCurrentPosition!=='function')return;navigator.geolocation.getCurrentPosition(function(pos){if(!pos||!pos.coords)return;const c=pos.coords;const snap={lat:c.latitude,lon:c.longitude,lng:c.longitude,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,altitude:c.altitude,speed:c.speed,heading:c.heading,ts:Date.now()};window.lastKnownPosition=snap;if(window.AzRuntime&&window.AzRuntime.telemetry){window.AzRuntime.telemetry.gps=snap;}if(typeof window.azimuteHandleGpsPosition==='function'){try{window.azimuteHandleGpsPosition(pos);}catch(_){}}else if(typeof window.updateQthDisplay==='function'){try{window.updateQthDisplay(c.latitude,c.longitude,c.accuracy);}catch(_){}}const m=document.getElementById('azQuickTelemetryQthModal');if(m&&!m.classList.contains('hidden')&&typeof window.openGpsTelemetryModal==='function'){window.openGpsTelemetryModal(true);}},function(){},{enableHighAccuracy:true,timeout:8000,maximumAge:0});};
-window.openGpsTelemetryModal=function(skipRefresh){if(!skipRefresh&&typeof window.azRefreshGpsTelemetryNow==='function'){window.azRefreshGpsTelemetryNow();}const m=azInfoModal(),p=(window.AzRuntime&&window.AzRuntime.telemetry&&window.AzRuntime.telemetry.gps)||window.lastKnownPosition||{};const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.lng??p.longitude);const cs=Number.isFinite(lat)&&Number.isFinite(lon)?lat.toFixed(6)+', '+lon.toFixed(6):'Aguardando GPS...';document.getElementById('azQuickModalTitle').textContent='TELEMETRIA GPS';document.getElementById('azQuickModalBody').innerHTML='<div class="grid grid-cols-2 gap-2"><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">PRECISÃO</span><strong class="text-[#4ADE80]">'+(p.accuracy!=null?Math.round(p.accuracy)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">VELOCIDADE</span><strong>'+(p.speed!=null?(p.speed*3.6).toFixed(1)+' km/h':'0 km/h')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">ALTITUDE</span><strong>'+(p.altitude!=null?Math.round(p.altitude)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">RUMO</span><strong class="text-[#C5A869]">'+(p.heading!=null?Math.round(p.heading)+'°':'--')+'</strong></div></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[10px] text-gray-400 block">COORDENADAS</span><strong>'+cs+'</strong></div><div class="flex gap-2"><button type="button" onclick="window.azRefreshGpsTelemetryNow&&window.azRefreshGpsTelemetryNow()" class="flex-1 py-2.5 rounded-xl bg-[#141416] border border-[#C5A869] text-[#C5A869] font-extrabold">ATUALIZAR GPS</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'gps\')" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">ABRIR MAPA</button></div>';m.classList.remove('hidden');};
-window.openCurrentQthDetailsModal=function(){const m=azInfoModal();const q=(document.getElementById('statusBarQth')&&document.getElementById('statusBarQth').textContent||'').trim();const r=(document.getElementById('statusBarRedeText')&&document.getElementById('statusBarRedeText').textContent||'').trim();const n=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let rpm='1ª RPM',bpm=r||'16º BPM',cia='Consultar Cia',dep='DEPLAN / CEFLAN da área';if(['santa tereza','floresta','sagrada familia','horto','lagoinha','concordia','cachoeirinha','renascenca'].some(b=>n.includes(b))){bpm='16º BPM';cia='20ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao paulo','santa cruz','ipiranga','goiania','uniao','palmares','ouro minas'].some(b=>n.includes(b))){bpm='16º BPM';cia='22ª Cia PM';dep='DEPLAN 2 (R. Conselheiro Rocha, 321)';}else if(['santa ines','cidade nova','boa vista','sao geraldo','nova vista','vera cruz','mariano de abreu'].some(b=>n.includes(b))){bpm='16º BPM';cia='23ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao gabriel','nazare','jardim vitoria','ribeiro de abreu','paulo vi','capitao eduardo','belmonte'].some(b=>n.includes(b))){bpm='16º BPM';cia='24ª Cia PM';dep='DEPLAN 2 (R. Conselheiro Rocha, 321)';}document.getElementById('azQuickModalTitle').textContent='DADOS DO QTH ATUAL';document.getElementById('azQuickModalBody').innerHTML='<div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/50 space-y-1"><div>RPM: <strong class="text-[#C5A869]">'+rpm+'</strong></div><div>BPM: <strong>'+bpm+'</strong></div><div>CIA: <strong class="text-[#4ADE80]">'+cia+'</strong></div><div>QTH: <strong>'+(q||'--')+'</strong></div><div>DEPLAN: <strong class="text-[#C5A869]">'+dep+'</strong></div></div><div class="flex gap-2"><button type="button" onclick="window.copyCurrentQth&&window.copyCurrentQth()" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">COPIAR QTH</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'16bpm\')" class="flex-1 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-bold">16º BPM</button></div>';m.classList.remove('hidden');};
+window.openGpsTelemetryModal=function(skipRefresh){if(!skipRefresh&&typeof window.azRefreshGpsTelemetryNow==='function'){window.azRefreshGpsTelemetryNow();}const m=azInfoModal(),p=(window.AzRuntime&&window.AzRuntime.telemetry&&window.AzRuntime.telemetry.gps)||window.lastKnownPosition||{};const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.lng??p.longitude);const cs=Number.isFinite(lat)&&Number.isFinite(lon)?lat.toFixed(6)+', '+lon.toFixed(6):'Aguardando GPS...';document.getElementById('azQuickModalTitle').textContent='TELEMETRIA GPS';document.getElementById('azQuickModalBody').innerHTML='<div class="grid grid-cols-2 gap-2"><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[12px] text-gray-400 block">PRECISÃO</span><strong class="text-[#4ADE80]">'+(p.accuracy!=null?Math.round(p.accuracy)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[12px] text-gray-400 block">VELOCIDADE</span><strong>'+(p.speed!=null?(p.speed*3.6).toFixed(1)+' km/h':'0 km/h')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[12px] text-gray-400 block">ALTITUDE</span><strong>'+(p.altitude!=null?Math.round(p.altitude)+' m':'--')+'</strong></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[12px] text-gray-400 block">RUMO</span><strong class="text-[#C5A869]">'+(p.heading!=null?Math.round(p.heading)+'°':'--')+'</strong></div></div><div class="bg-[#0D0D0D] p-2.5 rounded-xl border border-pmmg-border"><span class="text-[12px] text-gray-400 block">COORDENADAS</span><strong>'+cs+'</strong></div><div class="flex gap-2"><button type="button" onclick="window.azRefreshGpsTelemetryNow&&window.azRefreshGpsTelemetryNow()" class="flex-1 py-2.5 rounded-xl bg-[#161616] border border-[#C5A869] text-[#C5A869] font-extrabold">ATUALIZAR GPS</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'gps\')" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">ABRIR MAPA</button></div>';m.classList.remove('hidden');};
+window.openCurrentQthDetailsModal=function(){const m=azInfoModal();const q=(document.getElementById('statusBarQth')&&document.getElementById('statusBarQth').textContent||'').trim();const r=(document.getElementById('statusBarRedeText')&&document.getElementById('statusBarRedeText').textContent||'').trim();const n=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let rpm='1ª RPM',bpm=r||'16º BPM',cia='Consultar Cia',dep='DEPLAN / CEFLAN da área';if(['santa tereza','floresta','sagrada familia','horto','lagoinha','concordia','cachoeirinha','renascenca'].some(b=>n.includes(b))){bpm='16º BPM';cia='20ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao paulo','santa cruz','ipiranga','goiania','uniao','palmares','ouro minas'].some(b=>n.includes(b))){bpm='16º BPM';cia='22ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['santa ines','cidade nova','boa vista','sao geraldo','nova vista','vera cruz','mariano de abreu'].some(b=>n.includes(b))){bpm='16º BPM';cia='23ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao gabriel','nazare','jardim vitoria','ribeiro de abreu','paulo vi','capitao eduardo','belmonte'].some(b=>n.includes(b))){bpm='16º BPM';cia='24ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}document.getElementById('azQuickModalTitle').textContent='DADOS DO QTH ATUAL';document.getElementById('azQuickModalBody').innerHTML='<div class="bg-[#0D0D0D] p-3 rounded-xl border border-[#C5A869]/50 space-y-1"><div>RPM: <strong class="text-[#C5A869]">'+rpm+'</strong></div><div>BPM: <strong>'+bpm+'</strong></div><div>CIA: <strong class="text-[#4ADE80]">'+cia+'</strong></div><div>QTH: <strong>'+(q||'--')+'</strong></div><div>DEPLAN: <strong class="text-[#C5A869]">'+dep+'</strong></div></div><div class="flex gap-2"><button type="button" onclick="window.copyCurrentQth&&window.copyCurrentQth()" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">COPIAR QTH</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'16bpm\')" class="flex-1 py-2.5 rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] font-bold">16º BPM</button></div>';m.classList.remove('hidden');};

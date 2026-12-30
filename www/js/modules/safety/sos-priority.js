@@ -122,8 +122,8 @@
           '<div style="font-size:12px;font-weight:900;color:#EF4444;">CONFIRMACAO DE SOCORRO AUTOMATICO</div>' +
           '<div id="azPreSosSub" style="font-size:12px;color:#D1D5DB;margin-top:6px;">Enviando alerta em <strong id="azPreSosSecs" style="color:#C5A869;">5</strong>s...</div>' +
           '<div style="display:flex;gap:8px;margin-top:12px;">' +
-            '<button type="button" id="azPreSosCancelBtn" style="flex:1;min-height:42px;border-radius:9px;border:1px solid #C5A869;background:#161616;color:#C5A869;font-weight:900;font-size:11px;cursor:pointer;">CANCELAR (FALSO ALARME)</button>' +
-            '<button type="button" id="azPreSosNowBtn" style="min-height:42px;padding:0 12px;border-radius:9px;border:1px solid #D32F2F;background:#B71C1C;color:#FFF;font-weight:900;font-size:11px;cursor:pointer;">ENVIAR AGORA</button>' +
+            '<button type="button" id="azPreSosCancelBtn" style="flex:1;min-height:42px;border-radius:9px;border:1px solid #C5A869;background:#161616;color:#C5A869;font-weight:900;font-size:12px;cursor:pointer;">CANCELAR (FALSO ALARME)</button>' +
+            '<button type="button" id="azPreSosNowBtn" style="min-height:42px;padding:0 12px;border-radius:9px;border:1px solid #D32F2F;background:#B71C1C;color:#FFF;font-weight:900;font-size:12px;cursor:pointer;">ENVIAR AGORA</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(modal);
@@ -215,9 +215,9 @@
       el.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99997;width:calc(100% - 24px);max-width:420px;background:#1A0B0B;border:2px solid #D32F2F;border-radius:12px;padding:10px 12px;color:#F5F5F5;font-family:system-ui,sans-serif;display:none;box-shadow:0 12px 32px rgba(0,0,0,0.8);";
       el.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-          '<div><div style="font-size:11px;font-weight:900;color:#EF4444;">MODO DE SOCORRO ATIVO</div>' +
-          '<div id="azSosSelfSub" style="font-size:10px;color:#D1D5DB;">Transmitindo pacote completo para a sala</div></div>' +
-          '<button type="button" id="azSosDeactivateHoldBtn" style="min-height:38px;padding:0 12px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;user-select:none;">Segure 2s Encerrar</button>' +
+          '<div><div style="font-size:12px;font-weight:900;color:#EF4444;">MODO DE SOCORRO ATIVO</div>' +
+          '<div id="azSosSelfSub" style="font-size:12px;color:#D1D5DB;">Transmitindo pacote completo para a sala</div></div>' +
+          '<button type="button" id="azSosDeactivateHoldBtn" style="min-height:38px;padding:0 12px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;user-select:none;">Segure 2s Encerrar</button>' +
         '</div>';
       document.body.appendChild(el);
       var holdBtn = document.getElementById("azSosDeactivateHoldBtn");
@@ -320,10 +320,10 @@
       el.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;width:calc(100% - 20px);max-width:440px;background:#1A0909;border:2px solid #D32F2F;border-radius:14px;padding:12px 14px;color:#FFFFFF;font-family:system-ui,sans-serif;display:none;box-shadow:0 14px 40px rgba(0,0,0,0.85);";
       el.innerHTML =
         '<div id="azSosRecTitle" style="font-size:12px;font-weight:900;color:#EF4444;letter-spacing:0.5px;">MODO DE SOCORRO ATIVO</div>' +
-        '<div id="azSosRecBody" style="font-size:11px;color:#F5F5F5;margin-top:4px;line-height:1.4;"></div>' +
+        '<div id="azSosRecBody" style="font-size:12px;color:#F5F5F5;margin-top:4px;line-height:1.4;"></div>' +
         '<div style="display:flex;gap:8px;margin-top:10px;">' +
-          '<button type="button" id="azSosRecRouteBtn" style="flex:1;min-height:40px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">ROTA ATÉ INTEGRANTE</button>' +
-          '<button type="button" id="azSosRecAckBtn" style="flex:1;min-height:40px;border-radius:8px;border:1px solid #D32F2F;background:#B71C1C;color:#FFFFFF;font-size:11px;font-weight:900;cursor:pointer;">CIENTE — SILENCIAR</button>' +
+          '<button type="button" id="azSosRecRouteBtn" style="flex:1;min-height:40px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">ROTA ATÉ INTEGRANTE</button>' +
+          '<button type="button" id="azSosRecAckBtn" style="flex:1;min-height:40px;border-radius:8px;border:1px solid #D32F2F;background:#B71C1C;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;">CIENTE — SILENCIAR</button>' +
         '</div>';
       document.body.appendChild(el);
       document.getElementById("azSosRecAckBtn").onclick = function () {

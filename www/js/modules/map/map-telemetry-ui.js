@@ -364,13 +364,13 @@ function renderK9DiscreetPill(ctx, creatorName, targetName, distText, colorHex, 
   if (!pill) {
     pill = document.createElement("div");
     pill.id = "azK9DiscreetPill";
-    pill.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9600;background:#0D0D0D;border:1px solid " + col + ";border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#F3F4F6;box-shadow:0 4px 14px rgba(0,0,0,0.65);max-width:92vw;white-space:nowrap;";
+    pill.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9600;background:#0D0D0D;border:1px solid " + col + ";border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#F3F4F6;box-shadow:0 4px 14px rgba(0,0,0,0.65);max-width:92vw;white-space:nowrap;";
     document.body.appendChild(pill);
   } else {
     pill.style.borderColor = col;
   }
   const stopBtn = canStop
-    ? '<button type="button" id="azK9PillStopBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font-size:10px;font-weight:800;cursor:pointer;">Encerrar</button>'
+    ? '<button type="button" id="azK9PillStopBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;cursor:pointer;">Encerrar</button>'
     : '';
   pill.innerHTML = '<span style="width:8px;height:8px;border-radius:50%;background:' + col + ';display:inline-block;"></span>' +
     '<span>K9 &bull; ' + String(creatorName || "EQUIPE").replace(/</g, "&lt;") + ' &rarr; ' + String(targetName || "ALVO").replace(/</g, "&lt;") + ' &bull; ' + String(distText || "--") + '</span>' +

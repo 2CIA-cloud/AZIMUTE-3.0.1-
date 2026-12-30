@@ -512,14 +512,14 @@
         const gestureCfgHtml =
           '<div style="background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<span style="font:700 11px system-ui,sans-serif;color:#E5DEC9;">Ao Segurar no Mapa:</span>' +
-              '<select id="azCfgLongPressActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 10.5px system-ui,sans-serif;max-width:190px;">' +
+              '<span style="font:700 12px system-ui,sans-serif;color:#E5DEC9;">Ao Segurar no Mapa:</span>' +
+              '<select id="azCfgLongPressActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 12px system-ui,sans-serif;max-width:190px;">' +
                 '<option value="radial" selected>Menu Radial (com anel de Pins)</option>' +
               '</select>' +
             '</div>' +
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<span style="font:700 11px system-ui,sans-serif;color:#E5DEC9;">Bot\u00E3o Direito no Mapa:</span>' +
-              '<select id="azCfgRightClickActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 10.5px system-ui,sans-serif;max-width:190px;">' +
+              '<span style="font:700 12px system-ui,sans-serif;color:#E5DEC9;">Bot\u00E3o Direito no Mapa:</span>' +
+              '<select id="azCfgRightClickActionSel" style="background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 6px;font:700 12px system-ui,sans-serif;max-width:190px;">' +
                 '<option value="radial" selected>Abrir Menu Radial</option>' +
                 '<option value="destino"' + (rcVal === "destino" ? " selected" : "") + '>Definir Destino</option>' +
               '</select>' +
@@ -533,12 +533,12 @@
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#161616;border:1px solid #28271F;border-radius:8px;">' +
             '<div style="flex:1;min-width:0;display:flex;align-items:center;gap:10px;">' +
               iconHtml +
-              '<span style="font:700 11.5px system-ui,sans-serif;color:#E5DEC9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.label + '</span>' +
+              '<span style="font:700 12px system-ui,sans-serif;color:#E5DEC9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + t.label + '</span>' +
             '</div>' +
             '<div style="flex-shrink:0;display:flex;align-items:center;gap:6px;">' +
-              '<button type="button" data-rad-mv="' + idx + ':-1" style="width:30px;height:30px;background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:6px;font:900 10px sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">\u25B2</button>' +
-              '<button type="button" data-rad-mv="' + idx + ':1" style="width:30px;height:30px;background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:6px;font:900 10px sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">\u25BC</button>' +
-              '<select data-radial-page-sel="' + t.id + '" style="width:96px;height:30px;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:2px 6px;font:700 10.5px system-ui,sans-serif;">' +
+              '<button type="button" data-rad-mv="' + idx + ':-1" style="width:30px;height:30px;background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:6px;font:900 12px sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">\u25B2</button>' +
+              '<button type="button" data-rad-mv="' + idx + ':1" style="width:30px;height:30px;background:#0D0D0D;border:1px solid #2A2A2A;color:#C5A869;border-radius:6px;font:900 12px sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">\u25BC</button>' +
+              '<select data-radial-page-sel="' + t.id + '" style="width:96px;height:30px;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:2px 6px;font:700 12px system-ui,sans-serif;">' +
                 '<option value="p1"' + (curP === "p1" ? " selected" : "") + '>Menu 1</option>' +
                 '<option value="p2"' + (curP === "p2" ? " selected" : "") + '>Menu 2</option>' +
                 '<option value="p3"' + (curP === "p3" ? " selected" : "") + '>Menu 3</option>' +
@@ -616,7 +616,7 @@
           const b360 = document.createElement("button");
           b360.type = "button";
           b360.setAttribute("data-rad-360", "1");
-          b360.style.cssText = "position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:4px 12px;font:900 10px system-ui,sans-serif;cursor:pointer;white-space:nowrap;";
+          b360.style.cssText = "position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;border-radius:999px;padding:4px 12px;font:900 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap;";
           b360.textContent = "360\u00B0";
           b360.onclick = function (ev) {
             ev.stopPropagation();
@@ -654,7 +654,7 @@
           const y = Math.round(Math.sin(angle) * radius);
           return '<button type="button" data-az-rad-tool="' + def.id + '" title="' + def.label + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:68px;height:48px;background:transparent;border:none;color:#E5DEC9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;cursor:pointer;z-index:3;">' +
             '<span style="width:20px;height:20px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + def.svg.replace("<svg ", '<svg width="19" height="19" fill="none" stroke="#C5A869" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ') + '</span>' +
-            '<span style="font:700 10px/1.1 monospace;color:#E5DEC9;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + def.label + '</span>' +
+            '<span style="font:700 12px/1.1 monospace;color:#E5DEC9;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + def.label + '</span>' +
           '</button>';
         }).join("");
 
@@ -675,12 +675,12 @@
             '<button type="button" id="azRadialCenterConfigBtn" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;border-radius:50%;background:#141414;border:1px solid rgba(197,168,105,0.5);color:#C5A869;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;cursor:pointer;z-index:5;box-shadow:0 4px 18px rgba(0,0,0,0.9);">' +
               '<svg width="92" height="92" viewBox="0 0 92 92" style="position:absolute;inset:0;pointer-events:none;"><path d="M 2.5 46 A 43.5 43.5 0 0 1 53.5 3.1" fill="none" stroke="#C5A869" stroke-width="3.5" stroke-linecap="round"/></svg>' +
               '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>' +
-              '<span style="font:900 10px monospace;color:#C5A869;letter-spacing:0.6px;">CONFIG</span>' +
+              '<span style="font:900 12px monospace;color:#C5A869;letter-spacing:0.6px;">CONFIG</span>' +
             '</button>' +
           '</div>' +
           '<div id="azRadialPagerBar" style="position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:30;display:inline-flex;align-items:center;gap:10px;background:#0D0D0D;border:1px solid rgba(197,168,105,0.55);border-radius:999px;padding:4px 12px;box-shadow:0 4px 14px rgba(0,0,0,0.85);white-space:nowrap;">' +
             '<button type="button" id="azRadialPrevPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&lt;</button>' +
-            '<span style="font:800 10px monospace;color:#E5DEC9;">' + (currentRadialPage + 1) + ' / ' + totalPages + '</span>' +
+            '<span style="font:800 12px monospace;color:#E5DEC9;">' + (currentRadialPage + 1) + ' / ' + totalPages + '</span>' +
             '<button type="button" id="azRadialNextPageBtn" style="background:none;border:none;color:#C5A869;font:900 13px sans-serif;cursor:pointer;padding:0 4px;">&gt;</button>' +
           '</div>';
 
@@ -795,7 +795,7 @@
         const y = Math.round(Math.sin(ang) * rOut);
         return '<div data-outer-pin="' + pt.id + '" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px));width:66px;height:48px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#E5DEC9;">' +
           '<span style="width:18px;height:18px;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;">' + pt.svg.replace("<svg ", '<svg width="17" height="17" fill="none" stroke="#C5A869" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ') + '</span>' +
-          '<span style="font:700 9px/1 monospace;color:#E5DEC9;white-space:nowrap;">' + pt.label + '</span>' +
+          '<span style="font:700 12px/1 monospace;color:#E5DEC9;white-space:nowrap;">' + pt.label + '</span>' +
         '</div>';
       }).join("");
       disc.appendChild(ring);

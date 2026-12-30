@@ -239,16 +239,16 @@
                         <div class="bg-emerald-950/30 border-2 border-emerald-500 rounded-xl p-3.5 space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
-                                    <span class="text-[10px] font-mono font-bold text-emerald-300 uppercase">Prefixo ${rpa.prefixo}</span>
+                                    <span class="text-[12px] font-mono font-bold text-emerald-300 uppercase">Prefixo ${rpa.prefixo}</span>
                                     <h5 class="text-base font-military text-white uppercase tracking-wide leading-none mt-0.5">${rpa.modelo}</h5>
                                 </div>
-                                <span class="px-2 py-0.5 rounded bg-emerald-600 text-pmmg-black font-extrabold text-[10px] uppercase shrink-0">APTA PARA VOO</span>
+                                <span class="px-2 py-0.5 rounded bg-emerald-600 text-pmmg-black font-extrabold text-[12px] uppercase shrink-0">APTA PARA VOO</span>
                             </div>
-                            <p class="text-[11px] text-emerald-200 leading-relaxed">
+                            <p class="text-[12px] text-emerald-200 leading-relaxed">
                                 Clima local dentro dos limites técnicos deste modelo (Vento máx: ${rpa.limits.maxWindKmh} km/h).
                             </p>
                             <div class="flex justify-end pt-1">
-                                <button type="button" onclick="selectRpasAircraftFromFleet('${rpa.id}', true)" class="px-3 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-emerald-300 border border-emerald-500/60 text-[10.5px] font-extrabold uppercase cursor-pointer">
+                                <button type="button" onclick="selectRpasAircraftFromFleet('${rpa.id}', true)" class="px-3 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-cardHover text-emerald-300 border border-emerald-500/60 text-[12px] font-extrabold uppercase cursor-pointer">
                                     Selecionar Esta Aeronave
                                 </button>
                             </div>
@@ -259,12 +259,12 @@
                         <div class="bg-red-950/35 border-2 border-red-500 rounded-xl p-3.5 space-y-2">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
-                                    <span class="text-[10px] font-mono font-bold text-red-300 uppercase">Prefixo ${rpa.prefixo}</span>
+                                    <span class="text-[12px] font-mono font-bold text-red-300 uppercase">Prefixo ${rpa.prefixo}</span>
                                     <h5 class="text-base font-military text-white uppercase tracking-wide leading-none mt-0.5">${rpa.modelo}</h5>
                                 </div>
-                                <span class="px-2 py-0.5 rounded bg-red-600 text-white font-extrabold text-[10px] uppercase shrink-0">NÃO APTA</span>
+                                <span class="px-2 py-0.5 rounded bg-red-600 text-white font-extrabold text-[12px] uppercase shrink-0">NÃO APTA</span>
                             </div>
-                            <ul class="list-disc pl-4 space-y-1 text-[11px] text-gray-200">
+                            <ul class="list-disc pl-4 space-y-1 text-[12px] text-gray-200">
                                 ${evalRes.reasons.map(r => `<li>${r}</li>`).join('')}
                             </ul>
                         </div>
@@ -408,8 +408,8 @@
             if (icon) icon.setAttribute('data-lucide', azimuteRpasAudioMuted ? 'volume-x' : 'volume-2');
             if (btn) {
                 btn.className = azimuteRpasAudioMuted
-                    ? 'px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-gray-400 border border-pmmg-border text-[11px] font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer'
-                    : 'px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 text-[11px] font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer';
+                    ? 'px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-gray-400 border border-pmmg-border text-[12px] font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer'
+                    : 'px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] hover:bg-pmmg-border text-pmmg-gold border border-pmmg-gold/60 text-[12px] font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer';
             }
             if (!azimuteRpasAudioMuted) {
                 getAzimuteAudioContext();
@@ -622,8 +622,8 @@
             if (gpsBadge) {
                 gpsBadge.textContent = snapshot.isLiveGps ? 'GPS SATÉLITE' : 'GPS CACHE';
                 gpsBadge.className = snapshot.isLiveGps
-                    ? 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/50'
-                    : 'px-1.5 py-0.5 rounded text-[9px] font-mono font-extrabold bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]';
+                    ? 'px-1.5 py-0.5 rounded text-[12px] font-mono font-extrabold bg-[#0D0D0D] text-[#4ADE80] border border-[#4ADE80]/50'
+                    : 'px-1.5 py-0.5 rounded text-[12px] font-mono font-extrabold bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]';
             }
             if (coordsEl) coordsEl.textContent = `${snapshot.lat.toFixed(5)}, ${snapshot.lon.toFixed(5)}`;
             if (altEl) altEl.textContent = `Altitude local: ${snapshot.elevation !== null ? Math.round(snapshot.elevation) + 'm' : '-- m'}`;
@@ -650,13 +650,13 @@
                 if (cardWind) cardWind.className = 'bg-red-950/40 p-3 rounded-xl border-2 border-red-500 space-y-1';
                 if (statusWind) {
                     statusWind.textContent = 'LIMITE DE VENTO EXCEDIDO';
-                    statusWind.className = 'text-[10px] font-mono text-red-400 font-extrabold block';
+                    statusWind.className = 'text-[12px] font-mono text-red-400 font-extrabold block';
                 }
             } else {
                 if (cardWind) cardWind.className = 'bg-[#161616] p-3 rounded-xl border border-emerald-500/40 space-y-1';
                 if (statusWind) {
                     statusWind.textContent = `Margem: ${(limits.maxWindKmh - maxMeasuredWind).toFixed(1)} km/h`;
-                    statusWind.className = 'text-[10px] font-mono text-emerald-400 font-bold block';
+                    statusWind.className = 'text-[12px] font-mono text-emerald-400 font-bold block';
                 }
             }
 
@@ -666,13 +666,13 @@
                 if (cardTemp) cardTemp.className = 'bg-red-950/40 p-3 rounded-xl border-2 border-red-500 space-y-1';
                 if (statusTemp) {
                     statusTemp.textContent = 'FORA DA FAIXA TÉRMICA';
-                    statusTemp.className = 'text-[10px] font-mono text-red-400 font-extrabold block';
+                    statusTemp.className = 'text-[12px] font-mono text-red-400 font-extrabold block';
                 }
             } else {
                 if (cardTemp) cardTemp.className = 'bg-[#161616] p-3 rounded-xl border border-emerald-500/40 space-y-1';
                 if (statusTemp) {
                     statusTemp.textContent = 'Faixa térmica segura';
-                    statusTemp.className = 'text-[10px] font-mono text-emerald-400 font-bold block';
+                    statusTemp.className = 'text-[12px] font-mono text-emerald-400 font-bold block';
                 }
             }
 
@@ -692,13 +692,13 @@
                 if (cardVis) cardVis.className = 'bg-red-950/40 p-3 rounded-xl border-2 border-red-500 space-y-1';
                 if (statusVis) {
                     statusVis.textContent = 'VISIBILIDADE BAIXA';
-                    statusVis.className = 'text-[10px] font-mono text-red-400 font-extrabold block';
+                    statusVis.className = 'text-[12px] font-mono text-red-400 font-extrabold block';
                 }
             } else {
                 if (cardVis) cardVis.className = 'bg-[#161616] p-3 rounded-xl border border-emerald-500/40 space-y-1';
                 if (statusVis) {
                     statusVis.textContent = 'VLOS adequado';
-                    statusVis.className = 'text-[10px] font-mono text-emerald-400 font-bold block';
+                    statusVis.className = 'text-[12px] font-mono text-emerald-400 font-bold block';
                 }
             }
 
@@ -726,7 +726,7 @@
                 }
                 if (reasonsBox) {
                     reasonsBox.innerHTML = `
-                        <div class="text-red-300 font-extrabold uppercase text-[11px] mb-1">Aeronave: ${rpaLabel} • Motivo(s) Técnico(s) de Restrição:</div>
+                        <div class="text-red-300 font-extrabold uppercase text-[12px] mb-1">Aeronave: ${rpaLabel} • Motivo(s) Técnico(s) de Restrição:</div>
                         <ul class="list-disc pl-5 space-y-1 text-xs text-gray-100">
                             ${exceededReasons.map(r => `<li>${r}</li>`).join('')}
                         </ul>
@@ -746,13 +746,13 @@
                 }
                 if (reasonsBox) {
                     reasonsBox.innerHTML = `
-                        <div class="text-[#C5A869] font-extrabold uppercase text-[11px] mb-1">
+                        <div class="text-[#C5A869] font-extrabold uppercase text-[12px] mb-1">
                             Aeronave: ${rpaLabel} • Clima Favorável, mas Área de Atenção de Tráfego Aéreo / Heliponto Detectada:
                         </div>
                         <ul class="list-disc pl-5 space-y-1 text-xs text-gray-100 mb-2">
                             ${airspaceCautionReasons.map(r => `<li>${r}</li>`).join('')}
                         </ul>
-                        <p class="text-[11px] text-pmmg-khaki font-semibold">
+                        <p class="text-[12px] text-pmmg-khaki font-semibold">
                             Meteorologia local dentro dos limites (Vento 10m: ${snapshot.windKmh} km/h, Vento 80m: ${snapshot.wind80mKmh ?? '--'} km/h, Rajadas: ${snapshot.gustsKmh} km/h, Temp: ${snapshot.tempC}°C, Chuva: ${snapshot.precipMm} mm, Visib.: ${snapshot.visibilityKm ? snapshot.visibilityKm.toFixed(1) + ' km' : '--'}). Exige autorização SARPAS (DECEA) ativa e vigilância constante de aeronaves tripuladas.
                         </p>
                     `;
@@ -1044,7 +1044,7 @@
                 if (perm === 'granted') {
                     lockScreenNotifyEnabled = true;
                     document.getElementById('lblLockNotify').textContent = 'Tela Bloq. ATIVA';
-                    document.getElementById('btnLockScreenNotify').className = 'py-2 px-2.5 rounded-xl bg-emerald-950 text-emerald-400 border border-emerald-500/60 font-bold text-[11px] flex items-center justify-center gap-1.5 shadow transition-all';
+                    document.getElementById('btnLockScreenNotify').className = 'py-2 px-2.5 rounded-xl bg-emerald-950 text-emerald-400 border border-emerald-500/60 font-bold text-[12px] flex items-center justify-center gap-1.5 shadow transition-all';
                     sendStreetLockNotification();
                     if (typeof showToast === 'function') showToast('Nome da rua aparecerá na tela de bloqueio!');
                 } else {
@@ -1053,7 +1053,7 @@
             } else {
                 lockScreenNotifyEnabled = false;
                 document.getElementById('lblLockNotify').textContent = 'Rua na Tela Bloq.';
-                document.getElementById('btnLockScreenNotify').className = 'py-2 px-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-khaki/40 font-bold text-[11px] flex items-center justify-center gap-1.5 shadow transition-all';
+                document.getElementById('btnLockScreenNotify').className = 'py-2 px-2.5 rounded-xl bg-pmmg-dark hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-khaki/40 font-bold text-[12px] flex items-center justify-center gap-1.5 shadow transition-all';
             }
         }
 
@@ -1110,7 +1110,7 @@
                 ];
 
                 list.innerHTML = `<strong class="text-[#C5A869] block mt-1">Vias Críticas para Evitar em Chuva Forte:</strong>` +
-                    zonas.map(z => `<div class="bg-pmmg-dark p-2 rounded border border-red-500/30 text-[11px]">
+                    zonas.map(z => `<div class="bg-pmmg-dark p-2 rounded border border-red-500/30 text-[12px]">
                         <strong class="text-red-400">${z.via} (${z.risco}):</strong> <span class="text-gray-300">${z.alternativa}</span>
                     </div>`).join('');
             } catch (e) {
@@ -1703,7 +1703,7 @@
       const isAdded = activeIdx >= 0;
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;background:#111318;";
-      row.innerHTML = `<span style="font-size:11px;font-weight:700;color:#E2E8F0;">${item.label}</span><div style="display:flex;gap:4px;"></div>`;
+      row.innerHTML = `<span style="font-size:12px;font-weight:700;color:#E2E8F0;">${item.label}</span><div style="display:flex;gap:4px;"></div>`;
       const actions = row.lastElementChild;
       if (isAdded) {
         const upBtn = document.createElement("button");
@@ -1760,7 +1760,7 @@
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid rgba(255,255,255,0.1);border-radius:8px;background:#111318;";
       const nameSpan = document.createElement("span");
-      nameSpan.style.cssText = "font-size:11px;font-weight:700;color:#E2E8F0;";
+      nameSpan.style.cssText = "font-size:12px;font-weight:700;color:#E2E8F0;";
       nameSpan.textContent = ent.qra;
       const btn = document.createElement("button");
       btn.type = "button";
@@ -4067,12 +4067,12 @@
       if (tgtBox) {
         if (state.matchedTargets.length > 0) {
           tgtBox.style.display = "block";
-          tgtBox.innerHTML = `<div style="font-size:9.5px;font-weight:900;color:#4ADE80;margin-bottom:4px;">ALVO(S) LOCALIZADO(S)</div>`;
+          tgtBox.innerHTML = `<div style="font-size:12px;font-weight:900;color:#4ADE80;margin-bottom:4px;">ALVO(S) LOCALIZADO(S)</div>`;
           state.matchedTargets.forEach(function (mt) {
             const r = document.createElement("div");
             r.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;";
             const sp = document.createElement("span");
-            sp.style.cssText = "font-size:10.5px;font-weight:800;color:#FACC15;";
+            sp.style.cssText = "font-size:12px;font-weight:800;color:#FACC15;";
             sp.textContent = mt.name;
             const btns = document.createElement("div");
             btns.style.cssText = "display:flex;gap:4px;";
@@ -4150,7 +4150,7 @@
       const items = a[state.activeTab] || [];
       listEl.innerHTML = "";
       if (!items.length) {
-        listEl.innerHTML = `<div style="font-size:10px;color:#94A3B8;padding:8px;">Nenhum registro nesta aba para o setor atual.</div>`;
+        listEl.innerHTML = `<div style="font-size:12px;color:#94A3B8;padding:8px;">Nenhum registro nesta aba para o setor atual.</div>`;
         return;
       }
       const frag = document.createDocumentFragment();
@@ -4158,7 +4158,7 @@
         const row = document.createElement("div");
         row.className = "az-sector-item";
         const title = document.createElement("span");
-        title.style.cssText = "font-size:10.5px;font-weight:700;color:#E2E8F0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        title.style.cssText = "font-size:12px;font-weight:700;color:#E2E8F0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
         const brTag = item.bairro ? ` • ${item.bairro}` : "";
         const lenTag = item.lengthM ? ` • ${item.lengthM}m` : "";
         const opTag = (typeof item.distOpM === "number") ? ` • ${item.distOpM}m (${item.azimuteOp || 0}°)` : "";
@@ -5197,8 +5197,8 @@
               const sub = it.subtitle || "";
               const btn = document.createElement("button");
               btn.type = "button";
-              btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 8px;background:#0D0D0D;color:#FFFFFF;border:none;border-bottom:1px solid #262626;font-size:11px;cursor:pointer;";
-              btn.innerHTML = `<strong style="color:#C5A869;">${String(title).replace(/</g,"&lt;")}</strong>` + (sub ? ` <span style="color:#9CA3AF;font-size:10px;">(${String(sub).replace(/</g,"&lt;")})</span>` : "");
+              btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 8px;background:#0D0D0D;color:#FFFFFF;border:none;border-bottom:1px solid #262626;font-size:12px;cursor:pointer;";
+              btn.innerHTML = `<strong style="color:#C5A869;">${String(title).replace(/</g,"&lt;")}</strong>` + (sub ? ` <span style="color:#9CA3AF;font-size:12px;">(${String(sub).replace(/</g,"&lt;")})</span>` : "");
               btn.addEventListener("click", function () {
                 inp.value = title;
                 box.style.display = "none";
@@ -5893,9 +5893,9 @@
       const photoCards = allPhotos.map(function (ph, idx) {
         const imgTag = ph.dataUrl ? `<img src="${ph.dataUrl}" alt="M3E ${idx + 1}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;border:1px solid #333;" />` : "";
         const cStr = (Number.isFinite(ph.lat) && Number.isFinite(ph.lng)) ? `${ph.lat.toFixed(5)}, ${ph.lng.toFixed(5)}` : coordTxt;
-        return `<div style="border:1px solid #444;border-radius:8px;padding:8px;background:#141414;">${imgTag}<div style="font-size:11px;margin-top:6px;color:#e5e7eb;"><b>${esc(ph.name)}</b> ${ph.poiLabel ? "(" + esc(ph.poiLabel) + ")" : ""}<br>Data/Hora: ${esc(ph.capturedAt || ctx.dataHoraBr)}<br>Coord: ${esc(cStr)} | Alt: ${Number.isFinite(ph.altM) ? Math.round(ph.altM) + "m" : altTxt}</div></div>`;
+        return `<div style="border:1px solid #444;border-radius:8px;padding:8px;background:#141414;">${imgTag}<div style="font-size:12px;margin-top:6px;color:#e5e7eb;"><b>${esc(ph.name)}</b> ${ph.poiLabel ? "(" + esc(ph.poiLabel) + ")" : ""}<br>Data/Hora: ${esc(ph.capturedAt || ctx.dataHoraBr)}<br>Coord: ${esc(cStr)} | Alt: ${Number.isFinite(ph.altM) ? Math.round(ph.altM) + "m" : altTxt}</div></div>`;
       }).join("");
-      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio Operacional AZIMUTE M3E - ${esc(bairro)}</title><style>body{font-family:Segoe UI,Arial,sans-serif;background:#0b0b0b;color:#f3f4f6;margin:20px;}h1,h2{color:#c5a869;border-bottom:1px solid #333;padding-bottom:6px;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}th,td{border:1px solid #333;padding:6px;text-align:left;}th{background:#18181b;color:#c5a869;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}.card{background:#141414;border:1px solid #333;border-radius:8px;padding:10px;}</style></head><body><h1>AZIMUTE TACTICAL • RELATORIO OPERACIONAL DJI M3E</h1><div class="grid"><div class="card"><b>Data/Hora:</b> ${esc(ctx.dataHoraBr)}<br><b>QTH:</b> ${esc(ctx.qth)}<br><b>Setor:</b> ${esc(bairro)}</div><div class="card"><b>Coordenadas:</b> ${esc(coordTxt)}<br><b>Altitude:</b> ${esc(altTxt)}<br><b>Area Varrida:</b> ${esc(getSectorAreaKm2().toFixed(2))} km2</div></div><h2>Observacoes Operacionais</h2><div class="card">${esc(obsTxt)}</div><h2>POIs e Pontos de Inspecao (${qms.length})</h2><table><thead><tr><th>Cod</th><th>POI / Criterio</th><th>Status</th><th>Coordenadas</th><th>Altitude</th><th>QTH</th></tr></thead><tbody>${poiRows || "<tr><td colspan='6'>Nenhum POI registrado.</td></tr>"}</tbody></table><h2>Registros Fotograficos DJI M3E (${allPhotos.length})</h2><div class="grid">${photoCards || "<div class='card'>Sem imagens anexadas.</div>"}</div><h2>Malha Viaria Identificada</h2><div class="card">Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Pontos de Cerco: ${(a.pontosBloqueio || []).length}</div></body></html>`;
+      return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatorio Operacional AZIMUTE M3E - ${esc(bairro)}</title><style>body{font-family:Segoe UI,Arial,sans-serif;background:#0b0b0b;color:#f3f4f6;margin:20px;}h1,h2{color:#c5a869;border-bottom:1px solid #333;padding-bottom:6px;}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px;}th,td{border:1px solid #333;padding:6px;text-align:left;}th{background:#161616;color:#c5a869;}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}.card{background:#141414;border:1px solid #333;border-radius:8px;padding:10px;}</style></head><body><h1>AZIMUTE TACTICAL • RELATORIO OPERACIONAL DJI M3E</h1><div class="grid"><div class="card"><b>Data/Hora:</b> ${esc(ctx.dataHoraBr)}<br><b>QTH:</b> ${esc(ctx.qth)}<br><b>Setor:</b> ${esc(bairro)}</div><div class="card"><b>Coordenadas:</b> ${esc(coordTxt)}<br><b>Altitude:</b> ${esc(altTxt)}<br><b>Area Varrida:</b> ${esc(getSectorAreaKm2().toFixed(2))} km2</div></div><h2>Observacoes Operacionais</h2><div class="card">${esc(obsTxt)}</div><h2>POIs e Pontos de Inspecao (${qms.length})</h2><table><thead><tr><th>Cod</th><th>POI / Criterio</th><th>Status</th><th>Coordenadas</th><th>Altitude</th><th>QTH</th></tr></thead><tbody>${poiRows || "<tr><td colspan='6'>Nenhum POI registrado.</td></tr>"}</tbody></table><h2>Registros Fotograficos DJI M3E (${allPhotos.length})</h2><div class="grid">${photoCards || "<div class='card'>Sem imagens anexadas.</div>"}</div><h2>Malha Viaria Identificada</h2><div class="card">Avenidas: ${(a.avenidas || []).length} | Ruas: ${(a.ruas || []).length} | Becos: ${(a.becos || []).length} | Escadarias: ${(a.escadarias || []).length} | Pontos de Cerco: ${(a.pontosBloqueio || []).length}</div></body></html>`;
     }
 
     function triggerReconOperationalDownload() {

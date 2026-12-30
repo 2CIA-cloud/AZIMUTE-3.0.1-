@@ -289,7 +289,7 @@
       return `<button type="button" class="az-shape-opt-btn${act ? " is-active" : ""}" data-az-shape-pick="${esc(sh.id)}" title="${esc(sh.label)} = ${esc(sh.team)}">${svg}<span>${esc(sh.label.toUpperCase())} (${esc(sh.team)})</span></button>`;
     }).join("");
     const shapeInputsHtml = shapes.map(function (sh) {
-      return `<input type="text" class="az-team-input az-shape-name-inp" data-az-shape-name-inp="${esc(sh.id)}" value="${esc(sh.team)}" maxlength="18" placeholder="${esc(sh.label)}" title="Renomear equipe ${esc(sh.label)}" style="min-height:30px;font-size:10px;padding:2px 6px;">`;
+      return `<input type="text" class="az-team-input az-shape-name-inp" data-az-shape-name-inp="${esc(sh.id)}" value="${esc(sh.team)}" maxlength="18" placeholder="${esc(sh.label)}" title="Renomear equipe ${esc(sh.label)}" style="min-height:30px;font-size:12px;padding:2px 6px;">`;
     }).join("");
 
     mountEl.innerHTML =
@@ -947,22 +947,22 @@
       `<div class="az-summary-modal-hdr">` +
         `<div style="display:flex;align-items:center;gap:8px;min-width:0;">` +
           `<span style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.5px;">EFETIVO DA SALA</span>` +
-          `<span id="azTeamSummaryOnlineBadge" style="font-size:9.5px;font-weight:900;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 OPERADORES</span>` +
+          `<span id="azTeamSummaryOnlineBadge" style="font-size:12px;font-weight:900;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 OPERADORES</span>` +
         `</div>` +
         `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">` +
-          `<button type="button" id="azTeamSummaryRefreshBtn" class="az-atak-tool-btn" style="min-height:36px !important;padding:0 9px !important;font-size:9px !important;border-color:#C5A869 !important;color:#C5A869 !important;">SINCRONIZAR</button>` +
+          `<button type="button" id="azTeamSummaryRefreshBtn" class="az-atak-tool-btn" style="min-height:36px !important;padding:0 9px !important;font-size:12px !important;border-color:#C5A869 !important;color:#C5A869 !important;">SINCRONIZAR</button>` +
           `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">✕</button>` +
         `</div>` +
       `</div>` +
       `<div id="azTeamSummaryRoomBar" style="padding:8px 12px;background:#121212;border-bottom:1px solid #2A2A2A;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">` +
-        `<input id="azTeamSumQraInp" type="text" placeholder="Seu Nome/QRA" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
-        `<input id="azTeamSumRoomInp" type="text" placeholder="Sala (ex: PEL1)" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
-        `<input id="azTeamSumPassInp" type="password" placeholder="Senha" style="flex:1 1 72px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 11px monospace;" />` +
-        `<button type="button" id="azTeamSumJoinBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:900 10px system-ui,sans-serif;cursor:pointer;">ENTRAR</button>` +
-        `<button type="button" id="azTeamSumLeaveBtn" style="padding:6px 9px;border-radius:6px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:900 10px system-ui,sans-serif;cursor:pointer;">SAIR</button>` +
+        `<input id="azTeamSumQraInp" type="text" placeholder="Seu Nome/QRA" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
+        `<input id="azTeamSumRoomInp" type="text" placeholder="Sala (ex: PEL1)" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
+        `<input id="azTeamSumPassInp" type="password" placeholder="Senha" style="flex:1 1 72px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
+        `<button type="button" id="azTeamSumJoinBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:900 12px system-ui,sans-serif;cursor:pointer;">ENTRAR</button>` +
+        `<button type="button" id="azTeamSumLeaveBtn" style="padding:6px 9px;border-radius:6px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:900 12px system-ui,sans-serif;cursor:pointer;">SAIR</button>` +
       `</div>` +
       `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
-      `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid #2A2A2A;background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;"></div>`;
+      `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid #2A2A2A;background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;"></div>`;
     if (Az && typeof Az.onClick === "function") {
       Az.onClick("azCloseTeamSummaryBtn", closeSummaryModal);
       Az.onClick("azTeamSummaryRefreshBtn", function () {
@@ -1395,7 +1395,7 @@
           el.style.cssText = "position:relative;z-index:20;display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none;pointer-events:auto;";
           const shortName = String(p.name || p.type || "PONTO").slice(0, 18);
           el.innerHTML =
-            '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#F5F5F5;font:800 10px system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
+            '<div style="padding:2px 7px;border-radius:6px;background:#0D0D0D;border:1.5px solid #C5A869;color:#F5F5F5;font:800 12px system-ui,sans-serif;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
               escPinHtml(numStr + " • " + shortName) +
             '</div>' +
             '<div style="width:30px;height:30px;margin-top:2px;border-radius:50%;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,0.85);">' +
@@ -1439,9 +1439,9 @@
     }
 
     const detStyle = "background:#161616;border:1px solid #2A2A2A;border-radius:8px;padding:8px 10px;margin-top:8px;";
-    const sumStyle = "font:800 11px system-ui,sans-serif;color:#C5A869;cursor:pointer;list-style:none;";
-    const inpStyle = "width:100%;box-sizing:border-box;margin-top:4px;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;";
-    const lblStyle = "display:block;margin-top:6px;font:700 10px system-ui,sans-serif;color:#9CA3AF;";
+    const sumStyle = "font:800 12px system-ui,sans-serif;color:#C5A869;cursor:pointer;list-style:none;";
+    const inpStyle = "width:100%;box-sizing:border-box;margin-top:4px;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:600 12px system-ui,sans-serif;";
+    const lblStyle = "display:block;margin-top:6px;font:700 12px system-ui,sans-serif;color:#9CA3AF;";
     const abordados = Array.isArray(p.abordados) ? p.abordados : [];
 
     const dadosSection = p.type === "Olheiro"
@@ -1456,9 +1456,9 @@
           '</select></label>' +
           '<label style="' + lblStyle + '">Canal de R\u00E1dio<input id="azSpRadioInp" type="text" value="' + escPinHtml(p.radio || "") + '" style="' + inpStyle + '"/></label>' +
           '<label style="' + lblStyle + '">Batalh\u00E3o / Regi\u00E3o<input id="azSpRegionInp" type="text" value="' + escPinHtml(p.region || "") + '" style="' + inpStyle + '"/></label>' +
-          '<label style="' + lblStyle + '">Dire\u00E7\u00E3o do Cone (<span id="azSpConeVal">' + (Number(p.coneDeg) || 0) + '\u00B0</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpConeSlider" type="range" min="0" max="360" value="' + (Number(p.coneDeg) || 0) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpConeNum" type="number" min="0" max="360" value="' + (Number(p.coneDeg) || 0) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 11px monospace;"/></div></label>' +
-          '<label style="' + lblStyle + '">\u00C2ngulo de Abertura (<span id="azSpSpreadVal">' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '\u00B0</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpSpreadSlider" type="range" min="15" max="180" value="' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpSpreadNum" type="number" min="15" max="180" value="' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 11px monospace;"/></div></label>' +
-          '<label style="' + lblStyle + '">Alcance (<span id="azSpRangeVal">' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + ' m</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpRangeSlider" type="range" min="20" max="500" step="5" value="' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpRangeNum" type="number" min="20" max="500" step="5" value="' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 11px monospace;"/></div></label>' +
+          '<label style="' + lblStyle + '">Dire\u00E7\u00E3o do Cone (<span id="azSpConeVal">' + (Number(p.coneDeg) || 0) + '\u00B0</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpConeSlider" type="range" min="0" max="360" value="' + (Number(p.coneDeg) || 0) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpConeNum" type="number" min="0" max="360" value="' + (Number(p.coneDeg) || 0) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 12px monospace;"/></div></label>' +
+          '<label style="' + lblStyle + '">\u00C2ngulo de Abertura (<span id="azSpSpreadVal">' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '\u00B0</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpSpreadSlider" type="range" min="15" max="180" value="' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpSpreadNum" type="number" min="15" max="180" value="' + (Math.max(15, Math.min(180, Number(p.coneSpreadDeg) || 60))) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 12px monospace;"/></div></label>' +
+          '<label style="' + lblStyle + '">Alcance (<span id="azSpRangeVal">' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + ' m</span>)<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><input id="azSpRangeSlider" type="range" min="20" max="500" step="5" value="' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + '" style="flex:1;accent-color:#C5A869;"/><input id="azSpRangeNum" type="number" min="20" max="500" step="5" value="' + (Math.max(20, Math.min(500, Number(p.coneRangeM) || 120))) + '" style="width:58px;padding:3px 5px;border-radius:5px;border:1px solid #2E2B24;background:#0D0D0D;color:#C5A869;font:700 12px monospace;"/></div></label>' +
         '</details>')
       : ('<details style="' + detStyle + '">' +
           '<summary style="' + sumStyle + '">Dados do Ponto</summary>' +
@@ -1474,33 +1474,33 @@
     modal.innerHTML =
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid #262626;">' +
         '<div style="min-width:0;">' +
-          '<div style="font:900 10px monospace;color:#C5A869;">' + escPinHtml((p.seqNum || "#01") + " • " + (p.type || "PONTO").toUpperCase()) + '</div>' +
+          '<div style="font:900 12px monospace;color:#C5A869;">' + escPinHtml((p.seqNum || "#01") + " • " + (p.type || "PONTO").toUpperCase()) + '</div>' +
           '<div style="font:800 13px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(p.name || p.type) + '</div>' +
         '</div>' +
         '<div style="display:flex;gap:5px;flex-shrink:0;">' +
-          '<button type="button" id="azSp360Btn" style="padding:5px 9px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 10.5px system-ui,sans-serif;cursor:pointer;">360\u00B0</button>' +
-          '<button type="button" id="azSpDelBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
+          '<button type="button" id="azSp360Btn" style="padding:5px 9px;border-radius:7px;border:1px solid #C5A869;background:#161616;color:#C5A869;font:800 12px system-ui,sans-serif;cursor:pointer;">360\u00B0</button>' +
+          '<button type="button" id="azSpDelBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:800 12px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
           '<button type="button" id="azSpCloseBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #2A2A2A;background:#161616;color:#C5A869;font:900 12px sans-serif;cursor:pointer;">\u00D7</button>' +
         '</div>' +
       '</div>' +
       dadosSection +
       '<details style="' + detStyle + '">' +
         '<summary style="' + sumStyle + '">Abordados / Presos Vinculados (' + abordados.length + ')</summary>' +
-        '<div id="azSpAbordList" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:11px;color:#D1D5DB;">' +
+        '<div id="azSpAbordList" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#D1D5DB;">' +
           (abordados.length ? abordados.map(function (ab, i) {
             return '<div style="display:flex;justify-content:space-between;background:#0D0D0D;padding:4px 7px;border-radius:5px;"><span>' + escPinHtml(ab) + '</span><button type="button" data-sp-rm-ab="' + i + '" style="background:none;border:none;color:#EF4444;font-weight:900;cursor:pointer;">\u00D7</button></div>';
           }).join("") : '<span style="color:#8E8E93;">Nenhum registro vinculado.</span>') +
         '</div>' +
         '<div style="display:flex;gap:5px;margin-top:6px;">' +
           '<input id="azSpAbordAddInp" type="text" placeholder="Nome / CPF / ocorr\u00EAncia..." style="' + inpStyle + 'margin-top:0;flex:1;" />' +
-          '<button type="button" id="azSpAbordAddBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 10.5px system-ui,sans-serif;cursor:pointer;">+</button>' +
+          '<button type="button" id="azSpAbordAddBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 12px system-ui,sans-serif;cursor:pointer;">+</button>' +
         '</div>' +
       '</details>' +
       '<details style="' + detStyle + '">' +
         '<summary style="' + sumStyle + '">Descri\u00E7\u00E3o</summary>' +
         '<textarea id="azSpDescInp" rows="3" placeholder="Relate o que observam, pontos cegos, hor\u00E1rios, funcion\u00E1rios e rotas de fuga..." style="' + inpStyle + 'resize:vertical;">' + escPinHtml(p.description || "") + '</textarea>' +
       '</details>' +
-      '<button type="button" id="azSpSaveBtn" style="margin-top:10px;width:100%;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 11.5px system-ui,sans-serif;cursor:pointer;">Salvar Altera\u00E7\u00F5es</button>';
+      '<button type="button" id="azSpSaveBtn" style="margin-top:10px;width:100%;padding:9px;border-radius:8px;border:none;background:#C5A869;color:#0D0D0D;font:900 12px system-ui,sans-serif;cursor:pointer;">Salvar Altera\u00E7\u00F5es</button>';
 
     modal.style.display = "block";
     document.getElementById("azSpCloseBtn").onclick = function () { modal.style.display = "none"; };
@@ -1791,10 +1791,10 @@
       document.body.appendChild(bar);
     }
     bar.innerHTML =
-      '<span style="font:700 11px system-ui,sans-serif;color:#F5F5F5;">Teia: <strong style="color:#C5A869;">' + _webState.selectedPins.length + '</strong> pins</span>' +
-      '<button type="button" id="azWebBarListBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Lista</button>' +
-      '<button type="button" id="azWebBarDoneBtn" style="padding:5px 10px;border-radius:7px;border:none;background:#C5A869;color:#0D0D0D;font:800 10.5px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
-      '<button type="button" id="azWebBarClearBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#1C0C0C;color:#FCA5A5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>';
+      '<span style="font:700 12px system-ui,sans-serif;color:#F5F5F5;">Teia: <strong style="color:#C5A869;">' + _webState.selectedPins.length + '</strong> pins</span>' +
+      '<button type="button" id="azWebBarListBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 12px system-ui,sans-serif;cursor:pointer;">Lista</button>' +
+      '<button type="button" id="azWebBarDoneBtn" style="padding:5px 10px;border-radius:7px;border:none;background:#C5A869;color:#0D0D0D;font:800 12px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
+      '<button type="button" id="azWebBarClearBtn" style="padding:5px 9px;border-radius:7px;border:1px solid #EF4444;background:#1C0C0C;color:#FCA5A5;font:700 12px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>';
     document.getElementById("azWebBarListBtn").onclick = function () {
       const modal = document.getElementById("azPinsSummaryModal");
       if (modal) { renderPinsSummaryModal(); modal.style.display = "flex"; }
@@ -1842,10 +1842,10 @@
     const existingName = (document.getElementById("azAreaDraftNameInp") && document.getElementById("azAreaDraftNameInp").value) || "";
     bar.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
-        '<span style="font:800 11px system-ui,sans-serif;color:#C5A869;">DESENHAR ÁREA (' + _areaDraftPoints.length + ' vértices)</span>' +
-        '<span style="font:500 10px system-ui,sans-serif;color:#9CA3AF;">Toque no mapa</span>' +
+        '<span style="font:800 12px system-ui,sans-serif;color:#C5A869;">DESENHAR ÁREA (' + _areaDraftPoints.length + ' vértices)</span>' +
+        '<span style="font:500 12px system-ui,sans-serif;color:#9CA3AF;">Toque no mapa</span>' +
       '</div>' +
-      '<input type="text" id="azAreaDraftNameInp" value="' + escPinHtml(existingName) + '" placeholder="Nome curto da área..." maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+      '<input type="text" id="azAreaDraftNameInp" value="' + escPinHtml(existingName) + '" placeholder="Nome curto da área..." maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:600 12px system-ui,sans-serif;" />' +
       '<div style="display:flex;align-items:center;gap:6px;">' +
         AREA_COLORS.map(function (c) {
           const act = c.toUpperCase() === _areaDraftColor.toUpperCase();
@@ -1853,9 +1853,9 @@
         }).join("") +
       '</div>' +
       '<div style="display:flex;gap:6px;">' +
-        '<button type="button" id="azAreaUndoBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Desfazer</button>' +
-        '<button type="button" id="azAreaFinishBtn" style="flex:1;padding:6px 10px;border-radius:8px;border:none;background:' + (_areaDraftPoints.length >= 3 ? '#C5A869' : '#262629') + ';color:' + (_areaDraftPoints.length >= 3 ? '#0D0D0D' : '#6B7280') + ';font:800 10.5px system-ui,sans-serif;cursor:pointer;">Fechar Área</button>' +
-        '<button type="button" id="azAreaCancelBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#9CA3AF;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
+        '<button type="button" id="azAreaUndoBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:700 12px system-ui,sans-serif;cursor:pointer;">Desfazer</button>' +
+        '<button type="button" id="azAreaFinishBtn" style="flex:1;padding:6px 10px;border-radius:8px;border:none;background:' + (_areaDraftPoints.length >= 3 ? '#C5A869' : '#262629') + ';color:' + (_areaDraftPoints.length >= 3 ? '#0D0D0D' : '#6B7280') + ';font:800 12px system-ui,sans-serif;cursor:pointer;">Fechar Área</button>' +
+        '<button type="button" id="azAreaCancelBtn" style="padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#9CA3AF;font:700 12px system-ui,sans-serif;cursor:pointer;">Cancelar</button>' +
       '</div>';
 
     bar.querySelectorAll("[data-area-col]").forEach(function (b) {
@@ -1946,7 +1946,7 @@
     const filterBarHtml = '<div style="display:flex;flex-wrap:wrap;gap:5px;">' +
       baseTypes.map(function (tp) {
         const act = String(tp).trim().toLowerCase() === normFilter;
-        return '<button type="button" data-pins-ftype="' + escPinHtml(tp) + '" style="padding:4px 10px;border-radius:999px;border:1px solid ' + (act ? '#C5A869' : '#262629') + ';background:' + (act ? '#C5A869' : '#141416') + ';color:' + (act ? '#0D0D0D' : '#D1D5DB') + ';font:700 10.5px system-ui,sans-serif;cursor:pointer;">' + escPinHtml(tp) + '</button>';
+        return '<button type="button" data-pins-ftype="' + escPinHtml(tp) + '" style="padding:4px 10px;border-radius:999px;border:1px solid ' + (act ? '#C5A869' : '#262629') + ';background:' + (act ? '#C5A869' : '#141416') + ';color:' + (act ? '#0D0D0D' : '#D1D5DB') + ';font:700 12px system-ui,sans-serif;cursor:pointer;">' + escPinHtml(tp) + '</button>';
       }).join("") +
     '</div>';
 
@@ -1956,11 +1956,11 @@
       const borderStyle = isSel ? '1.5px solid #C5A869' : '1px solid #262629';
       return '<button type="button" data-pins-jump="' + escPinHtml(p.id) + '" style="width:100%;text-align:left;background:#141416;border:' + borderStyle + ';border-radius:10px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:#F5F5F5;box-sizing:border-box;">' +
         '<div style="min-width:0;flex:1;">' +
-          '<div style="font:700 10px monospace;color:#C5A869;">' + escPinHtml((isSel ? ("#" + (selIdx + 1) + " • ") : "") + String(p.type || "Pin").toUpperCase() + (p.region ? (" • " + p.region) : "")) + '</div>' +
+          '<div style="font:700 12px monospace;color:#C5A869;">' + escPinHtml((isSel ? ("#" + (selIdx + 1) + " • ") : "") + String(p.type || "Pin").toUpperCase() + (p.region ? (" • " + p.region) : "")) + '</div>' +
           '<div style="font:700 12.5px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(String(p.name || "").replace(/^\[FOTO\]\s*/i, "")) + '</div>' +
-          '<div style="font:500 10px monospace;color:#9CA3AF;">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '</div>' +
+          '<div style="font:500 12px monospace;color:#9CA3AF;">' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '</div>' +
         '</div>' +
-        '<span style="font:700 10px system-ui,sans-serif;color:' + (isSel ? '#0D0D0D' : '#C5A869') + ';background:' + (isSel ? '#C5A869' : 'transparent') + ';border:1px solid #C5A869;border-radius:6px;padding:4px 8px;flex-shrink:0;">' + (_webState.active ? (isSel ? 'Selecionado' : 'Selecionar') : 'Ver') + '</span>' +
+        '<span style="font:700 12px system-ui,sans-serif;color:' + (isSel ? '#0D0D0D' : '#C5A869') + ';background:' + (isSel ? '#C5A869' : 'transparent') + ';border:1px solid #C5A869;border-radius:6px;padding:4px 8px;flex-shrink:0;">' + (_webState.active ? (isSel ? 'Selecionado' : 'Selecionar') : 'Ver') + '</span>' +
       '</button>';
     }).join("");
 
@@ -1968,13 +1968,13 @@
       const isEditingThis = _editingAreaId === a.id;
       if (isEditingThis) {
         return '<div style="background:#141416;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">' +
-          '<input type="text" id="azAreaEditNameInp" value="' + escPinHtml(a.name || "") + '" maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:600 11.5px system-ui,sans-serif;" />' +
+          '<input type="text" id="azAreaEditNameInp" value="' + escPinHtml(a.name || "") + '" maxlength="28" style="width:100%;box-sizing:border-box;padding:6px 8px;border-radius:7px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:600 12px system-ui,sans-serif;" />' +
           '<div style="display:flex;align-items:center;gap:5px;">' +
             AREA_COLORS.map(function (c) {
               const act = c.toUpperCase() === String(a.color || "#C5A869").toUpperCase();
               return '<button type="button" data-area-edit-col="' + c + '" style="width:18px;height:18px;border-radius:50%;background:' + c + ';border:' + (act ? '2px solid #FFFFFF' : '1px solid #262629') + ';cursor:pointer;"></button>';
             }).join("") +
-            '<button type="button" id="azAreaEditSaveBtn" style="margin-left:auto;padding:4px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 10px system-ui,sans-serif;cursor:pointer;">Salvar</button>' +
+            '<button type="button" id="azAreaEditSaveBtn" style="margin-left:auto;padding:4px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:800 12px system-ui,sans-serif;cursor:pointer;">Salvar</button>' +
           '</div>' +
         '</div>';
       }
@@ -1983,12 +1983,12 @@
           '<span style="width:12px;height:12px;border-radius:3px;background:' + escPinHtml(a.color || "#C5A869") + ';border:1px solid #262629;flex-shrink:0;"></span>' +
           '<div style="min-width:0;">' +
             '<div style="font:700 12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escPinHtml(a.name || "Área") + '</div>' +
-            '<div style="font:500 10px monospace;color:#9CA3AF;">Área • ' + a.coords.length + ' vértices</div>' +
+            '<div style="font:500 12px monospace;color:#9CA3AF;">Área • ' + a.coords.length + ' vértices</div>' +
           '</div>' +
         '</button>' +
         '<div style="display:flex;gap:4px;flex-shrink:0;">' +
-          '<button type="button" data-area-edit="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10px system-ui,sans-serif;cursor:pointer;">Editar</button>' +
-          '<button type="button" data-area-del="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#EF4444;font:700 10px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
+          '<button type="button" data-area-edit="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 12px system-ui,sans-serif;cursor:pointer;">Editar</button>' +
+          '<button type="button" data-area-del="' + escPinHtml(a.id) + '" style="padding:4px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#EF4444;font:700 12px system-ui,sans-serif;cursor:pointer;">Excluir</button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -1998,25 +1998,25 @@
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:#141416;border-bottom:1px solid #262629;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span style="font:800 12.5px system-ui,sans-serif;color:#C5A869;letter-spacing:.4px;">PINS &amp; ÁREAS</span>' +
-          '<span style="font:800 10px monospace;color:#C5A869;background:#0D0D0D;border:1px solid #262629;border-radius:999px;padding:2px 8px;">' + (allPins.length + _customAreas.length) + '</span>' +
+          '<span style="font:800 12px monospace;color:#C5A869;background:#0D0D0D;border:1px solid #262629;border-radius:999px;padding:2px 8px;">' + (allPins.length + _customAreas.length) + '</span>' +
         '</div>' +
         '<button type="button" id="azClosePinsSummaryBtn" style="min-width:34px;min-height:34px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:800 14px sans-serif;cursor:pointer;">\u00D7</button>' +
       '</div>' +
       '<div style="padding:8px 12px;background:#0D0D0D;border-bottom:1px solid #262629;display:flex;flex-direction:column;gap:6px;">' +
         filterBarHtml +
-        '<input id="azPinsRegionFilterInp" type="text" value="' + escPinHtml(_pinsFilterRegion) + '" placeholder="Filtrar por nome, região ou área..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:500 11.5px system-ui,sans-serif;" />' +
+        '<input id="azPinsRegionFilterInp" type="text" value="' + escPinHtml(_pinsFilterRegion) + '" placeholder="Filtrar por nome, região ou área..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font:500 12px system-ui,sans-serif;" />' +
       '</div>' +
       '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:7px;">' +
-        ((pinsHtml || areasHtml) ? (pinsHtml + areasHtml) : '<div style="padding:20px;text-align:center;color:#9CA3AF;font-size:11.5px;">Nenhum item encontrado.</div>') +
+        ((pinsHtml || areasHtml) ? (pinsHtml + areasHtml) : '<div style="padding:20px;text-align:center;color:#9CA3AF;font-size:12px;">Nenhum item encontrado.</div>') +
       '</div>' +
       '<div style="padding:10px 12px;background:#141416;border-top:1px solid #262629;display:flex;flex-direction:column;gap:6px;">' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
-          '<button type="button" id="azPinsWebStartBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:none;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Gerar Teia entre Pins</button>' +
-          '<button type="button" id="azPinsDrawAreaBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:700 11px system-ui,sans-serif;cursor:pointer;">Desenhar Área (Polígono)</button>' +
+          '<button type="button" id="azPinsWebStartBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:none;background:#C5A869;color:#0D0D0D;font:800 12px system-ui,sans-serif;cursor:pointer;">Gerar Teia entre Pins</button>' +
+          '<button type="button" id="azPinsDrawAreaBtn" style="min-height:38px;padding:6px 8px;border-radius:9px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font:700 12px system-ui,sans-serif;cursor:pointer;">Desenhar Área (Polígono)</button>' +
         '</div>' +
         (hasWeb ? '<div style="display:flex;gap:6px;">' +
-          '<button type="button" id="azPinsWebDoneBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
-          '<button type="button" id="azPinsWebClearBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#FCA5A5;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>' +
+          '<button type="button" id="azPinsWebDoneBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font:700 12px system-ui,sans-serif;cursor:pointer;">Concluir Teia</button>' +
+          '<button type="button" id="azPinsWebClearBtn" style="flex:1;min-height:32px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#FCA5A5;font:700 12px system-ui,sans-serif;cursor:pointer;">Limpar Teia</button>' +
         '</div>' : '') +
       '</div>';
 

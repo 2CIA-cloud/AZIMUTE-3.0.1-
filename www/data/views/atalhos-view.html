@@ -6,7 +6,7 @@
 
     <!-- SEÇÃO 1: TURNO E RÁDIO -->
     <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Turno e Rádio</div>
+        <div class="px-1 pb-1 text-[12px] font-semibold uppercase tracking-wider text-gray-400">Turno e Rádio</div>
         <div class="az-flat-list">
             <!-- Alvos do turno -->
             <div id="azFuncoesAlvosHighlightCard">
@@ -20,20 +20,20 @@
                     </div>
                     <i data-lucide="chevron-right" id="icoAtalhosAlvos" class="w-4 h-4 text-gray-400 shrink-0 transition-transform"></i>
                 </button>
-                <div id="boxAtalhosAlvosBody" class="hidden bg-[#141416] rounded-xl p-3.5 mb-3 space-y-2.5">
+                <div id="boxAtalhosAlvosBody" class="hidden bg-[#161616] rounded-xl p-3.5 mb-3 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs text-gray-300">Informe o nome do alvo e o endereço (ou deixe vazio para usar seu GPS atual).</span>
+                        <span class="text-xs text-gray-300">Nome do alvo e endereço</span>
                         <button type="button" id="azFuncoesAlvosBtn" onclick="if (typeof window.azOpenAlvosView === 'function') window.azOpenAlvosView(); else if (typeof window.showView === 'function') window.showView('alvos');" class="px-3 py-1.5 rounded-lg bg-[#1C1C1F] text-[#C5A869] text-xs font-semibold shrink-0 cursor-pointer">Painel completo</button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do alvo ou ponto" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-white focus:outline-none focus:border-[#C5A869]">
-                        <select id="azFuncoesQuickTargetType" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-semibold text-white cursor-pointer">
+                        <input type="text" id="azFuncoesQuickTargetName" placeholder="Nome do alvo ou ponto" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <select id="azFuncoesQuickTargetType" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs font-semibold text-white cursor-pointer">
                             <option value="principal">Alvo / Mandado</option>
                             <option value="trabalho">Ponto de Patrulha</option>
                             <option value="familiar">Referência / Familiar</option>
                             <option value="expedicao">Cerco / Vistoria</option>
                         </select>
-                        <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio para GPS atual)" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-white focus:outline-none focus:border-[#C5A869]">
+                        <input type="text" id="azFuncoesQuickTargetAddr" placeholder="Endereço (ou vazio para GPS atual)" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-white focus:outline-none focus:border-[#C5A869]">
                     </div>
                     <button type="button" id="azFuncoesQuickTargetCreateBtn" class="w-full min-h-[42px] rounded-lg bg-[#C5A869] text-[#0D0D0D] font-bold text-xs cursor-pointer">+ Criar alvo e ver no mapa</button>
                 </div>
@@ -67,14 +67,14 @@
 
     <!-- SEÇÃO 2: CONSULTA E CAMPO -->
     <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Consulta e Campo</div>
+        <div class="px-1 pb-1 text-[12px] font-semibold uppercase tracking-wider text-gray-400">Consulta e Campo</div>
         <div class="az-flat-list">
             <!-- Scanner OCR -->
             <button type="button" id="azFuncoesPhotoNumbersBtn" onclick="if (typeof window.azOpenPhotoNumbersModal === 'function') window.azOpenPhotoNumbersModal();" class="w-full min-h-[60px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
                 <div class="flex items-center gap-3.5 min-w-0">
                     <i data-lucide="scan-line" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
                     <div class="min-w-0">
-                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Scanner OCR</div>
+                        <div class="text-sm font-semibold text-[#F5F5F5] leading-snug">Leitor de Placas e Docs</div>
                         <div class="text-xs text-gray-400 truncate mt-0.5">Leitura de placas, documentos e chassis</div>
                     </div>
                 </div>
@@ -121,7 +121,7 @@
 
     <!-- SEÇÃO 3: SEGURANÇA -->
     <div class="space-y-1">
-        <div class="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">Segurança</div>
+        <div class="px-1 pb-1 text-[12px] font-semibold uppercase tracking-wider text-gray-400">Segurança</div>
         <div class="az-flat-list">
             <!-- Emergência e gravação -->
             <div id="atalhosSafetyModuleCard">
@@ -137,21 +137,21 @@
                 </button>
                 <div id="boxAtalhosSafetyBody" class="hidden pb-3 pt-1 space-y-2.5">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div class="bg-[#141416] rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                        <div class="bg-[#161616] rounded-xl p-3.5 flex flex-col justify-between gap-3">
                             <div>
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-sm font-bold text-white">Emergência (Prioridade)</h4>
-                                    <span class="text-[10px] font-bold text-[#EF4444]">SOS + SMS</span>
+                                    <span class="text-[12px] font-bold text-[#EF4444]">SOS + SMS</span>
                                 </div>
                                 <p class="text-xs text-gray-400 mt-1">Alerta equipe no mapa, envia QTH/GPS por SMS e inicia backup sigiloso.</p>
                             </div>
                             <button type="button" id="azManualEmergencyBtn" onclick="window.AzSafety && (window.AzSafety.isEmergencyActive() ? window.AzSafety.stopEmergency() : window.AzSafety.triggerEmergency({ source: 'atalhos' }))" class="w-full min-h-[42px] px-3 py-2 rounded-lg bg-[#EF4444] text-white text-xs font-bold cursor-pointer">Acionar emergência</button>
                         </div>
-                        <div class="bg-[#141416] rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                        <div class="bg-[#161616] rounded-xl p-3.5 flex flex-col justify-between gap-3">
                             <div>
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-sm font-bold text-white">Gravação discreta</h4>
-                                    <span id="azManualStealthRecStatus" class="text-[10px] font-bold text-[#C5A869]">AGUARDANDO</span>
+                                    <span id="azManualStealthRecStatus" class="text-[12px] font-bold text-[#C5A869]">AGUARDANDO</span>
                                 </div>
                                 <p class="text-xs text-gray-400 mt-1">Sem som, sem flash e salva com QTH automaticamente.</p>
                             </div>
@@ -163,30 +163,30 @@
                     </div>
 
                     <!-- SENSORES DE CAMPO: VOZ, DISPAROS E CORRIDA -->
-                    <div id="aphFieldSensorsPanel" class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3 font-sans">
+                    <div id="aphFieldSensorsPanel" class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-3.5 space-y-3 font-sans">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-bold uppercase tracking-wider text-[#C5A869]">Sensores de Campo e Alerta</span>
                             <div class="flex items-center gap-2">
-                                <span id="aphFieldSensorStatusPill" class="text-[10.5px] font-mono text-gray-400">Inativo</span>
-                                <button type="button" id="btnFieldSensorsDiag" onclick="window.AzFieldSensors && window.AzFieldSensors.openDiagnosticsModal()" class="px-2 py-0.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[10px] font-bold text-[#C5A869] cursor-pointer">Diagnóstico</button>
+                                <span id="aphFieldSensorStatusPill" class="text-[12px] font-mono text-gray-400">Inativo</span>
+                                <button type="button" id="btnFieldSensorsDiag" onclick="window.AzFieldSensors && window.AzFieldSensors.openDiagnosticsModal()" class="px-2 py-0.5 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[12px] font-bold text-[#C5A869] cursor-pointer">Diagnóstico</button>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <button type="button" id="btnFieldVoiceToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleVoice()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                            <button type="button" id="btnFieldVoiceToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleVoice()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-left flex items-center justify-between gap-2 cursor-pointer">
                                 <span class="text-xs font-semibold text-[#F5F5F5]">Palavras-chave de Voz</span>
-                                <span id="lblFieldVoiceState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                                <span id="lblFieldVoiceState" class="text-[12px] font-mono font-bold text-gray-400">OFF</span>
                             </button>
-                            <button type="button" id="btnFieldGunshotToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleGunshot()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                            <button type="button" id="btnFieldGunshotToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleGunshot()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-left flex items-center justify-between gap-2 cursor-pointer">
                                 <span class="text-xs font-semibold text-[#F5F5F5]">Detector de Disparos</span>
-                                <span id="lblFieldGunshotState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                                <span id="lblFieldGunshotState" class="text-[12px] font-mono font-bold text-gray-400">OFF</span>
                             </button>
-                            <button type="button" id="btnFieldRunToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleRun()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[#262629] text-left flex items-center justify-between gap-2 cursor-pointer">
+                            <button type="button" id="btnFieldRunToggle" onclick="window.AzFieldSensors && window.AzFieldSensors.toggleRun()" class="min-h-[42px] px-3 py-2 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-left flex items-center justify-between gap-2 cursor-pointer">
                                 <span class="text-xs font-semibold text-[#F5F5F5]">Alerta de Corrida</span>
-                                <span id="lblFieldRunState" class="text-[10px] font-mono font-bold text-gray-400">OFF</span>
+                                <span id="lblFieldRunState" class="text-[12px] font-mono font-bold text-gray-400">OFF</span>
                             </button>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="text" id="aphFieldVoiceKeywordsInput" placeholder="Palavras-chave: socorro, ajuda, emergencia, disparo" onchange="window.AzFieldSensors && window.AzFieldSensors.saveKeywords(this.value)" class="flex-1 min-h-[36px] px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                            <input type="text" id="aphFieldVoiceKeywordsInput" placeholder="Palavras-chave: socorro, ajuda, emergencia, disparo" onchange="window.AzFieldSensors && window.AzFieldSensors.saveKeywords(this.value)" class="flex-1 min-h-[36px] px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
                         </div>
                         <div id="aphFieldSensorAlertBox" class="hidden bg-[#B71C1C]/20 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2">
                             <span id="aphFieldSensorAlertText" class="text-xs font-semibold text-red-200">--</span>
@@ -210,14 +210,14 @@
                 </button>
                 <div id="boxAtalhosAccountBody" class="hidden pb-3 pt-1">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#141416] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
+                        <button type="button" id="azOpenAccountProfileBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" class="w-full min-h-[44px] bg-[#161616] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
                             <div class="min-w-0">
                                 <div class="text-sm font-semibold text-white">Cadastro único (Primário / Secundário)</div>
                                 <div class="text-xs text-gray-400 mt-0.5">Login offline, papel do aparelho e contatos SOS.</div>
                             </div>
                             <i data-lucide="chevron-right" class="w-4 h-4 text-[#C5A869] shrink-0"></i>
                         </button>
-                        <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#141416] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
+                        <button type="button" id="azOpenGuarnicaoBtn" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openGuarnicaoRosterModal()" class="w-full min-h-[44px] bg-[#161616] hover:bg-[#1C1C1F] rounded-xl p-3.5 flex items-center justify-between gap-3 text-left cursor-pointer">
                             <div class="min-w-0">
                                 <div class="text-sm font-semibold text-white">Guarnição e recorrentes (APH)</div>
                                 <div class="text-xs text-gray-400 mt-0.5">Fichas ABO/Rh, alergias e privacidade em SOS.</div>
@@ -241,21 +241,17 @@
                     <i data-lucide="chevron-right" id="icoAtalhosWebAccessChevron" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
                 </button>
                 <div id="boxAtalhosWebAccessBody" class="hidden pb-3 pt-1">
-                    <div class="bg-[#141416] border border-[#262629] rounded-xl p-3.5 space-y-3">
+                    <div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-3.5 space-y-3">
                         <div class="space-y-1.5">
-                            <label for="azFuncoesPublicUrlInput" class="text-[10.5px] font-bold uppercase tracking-wider text-[#C5A869] block">Link público do AZIMUTE</label>
-                            <input type="text" id="azFuncoesPublicUrlInput" readonly value="https://2cia-cloud.github.io/AZIMUTE-3.0.1-/" class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[#262629] text-xs font-mono text-white select-all" />
+                            <label for="azFuncoesPublicUrlInput" class="text-[12px] font-bold uppercase tracking-wider text-[#C5A869] block">Link público do AZIMUTE</label>
+                            <input type="text" id="azFuncoesPublicUrlInput" readonly value="https://2cia-cloud.github.io/AZIMUTE-3.0.1-/" class="w-full min-h-[40px] px-3 py-2 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs font-mono text-white select-all" />
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" id="azFuncoesCopyPublicUrlBtn" onclick="window.AzMapOffline && window.AzMapOffline.copyPublicAccessUrl(this)" class="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#C5A869] text-[#0D0D0D] font-bold text-xs cursor-pointer">Copiar link</button>
                             <a id="azFuncoesOpenPublicUrlBtn" href="https://2cia-cloud.github.io/AZIMUTE-3.0.1-/" target="_blank" rel="noopener noreferrer" class="flex-1 min-h-[42px] px-3 py-2 rounded-lg bg-[#0D0D0D] text-[#C5A869] border border-[#C5A869]/50 font-bold text-xs flex items-center justify-center cursor-pointer">Abrir no navegador</a>
                         </div>
-                        <div class="flex flex-col sm:flex-row items-center gap-3 pt-1 border-t border-[#262629]">
+                        <div class="flex items-center justify-center pt-1 border-t border-[rgba(255,255,255,0.08)]">
                             <div id="azFuncoesPublicQrBox" class="bg-[#C5A869] p-2 rounded-xl shrink-0"></div>
-                            <div class="text-xs text-gray-300 leading-relaxed bg-[#0D0D0D] border border-[#262629] rounded-lg p-2.5 flex-1">
-                                <span class="text-[#C5A869] font-bold block mb-0.5">No iPhone (Safari):</span>
-                                Abra o link, toque no botão <strong>Compartilhar</strong> e selecione <strong>"Adicionar à Tela de Início"</strong>.
-                            </div>
                         </div>
                     </div>
                 </div>

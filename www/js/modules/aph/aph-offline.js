@@ -499,7 +499,7 @@
                 });
                 if (led._dimTimer) clearTimeout(led._dimTimer);
                 led._dimTimer = setTimeout(() => {
-                    led.style.backgroundColor = '#262629';
+                    led.style.backgroundColor = 'rgba(255,255,255,0.08)';
                     led.style.borderColor = '#3A3A40';
                     led.style.boxShadow = 'none';
                     led.style.transform = 'scale(1)';
@@ -627,7 +627,7 @@
             const led = document.getElementById('rcpBeatLed-' + type);
             if (led) {
                 if (led._dimTimer) clearTimeout(led._dimTimer);
-                led.style.backgroundColor = '#262629';
+                led.style.backgroundColor = 'rgba(255,255,255,0.08)';
                 led.style.borderColor = '#3A3A40';
                 led.style.boxShadow = 'none';
                 led.style.transform = 'scale(1)';
@@ -652,7 +652,7 @@
             const led = document.getElementById('rcpBeatLed-' + type);
             if (led) {
                 if (led._dimTimer) clearTimeout(led._dimTimer);
-                led.style.backgroundColor = '#262629';
+                led.style.backgroundColor = 'rgba(255,255,255,0.08)';
                 led.style.borderColor = '#3A3A40';
                 led.style.boxShadow = 'none';
                 led.style.transform = 'scale(1)';
@@ -668,7 +668,7 @@
             if (st.running) {
                 if (stateLbl) {
                     stateLbl.textContent = 'ATIVO';
-                    stateLbl.className = 'text-[10px] font-mono font-bold uppercase text-emerald-400 animate-pulse';
+                    stateLbl.className = 'text-[12px] font-mono font-bold uppercase text-emerald-400 animate-pulse';
                 }
                 if (btn) {
                     btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#C5A869] text-[#0D0D0D] text-xs font-bold cursor-pointer';
@@ -679,10 +679,10 @@
             } else {
                 if (stateLbl) {
                     stateLbl.textContent = 'PARADO';
-                    stateLbl.className = 'text-[10px] font-mono font-bold uppercase text-gray-400';
+                    stateLbl.className = 'text-[12px] font-mono font-bold uppercase text-gray-400';
                 }
                 if (btn) {
-                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#262629] text-white text-xs font-semibold cursor-pointer';
+                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-white text-xs font-semibold cursor-pointer';
                 }
                 if (txt) {
                     txt.textContent = 'Iniciar';
@@ -743,7 +743,7 @@
                 });
                 if (led._dimTimer) clearTimeout(led._dimTimer);
                 led._dimTimer = setTimeout(() => {
-                    led.style.backgroundColor = '#262629';
+                    led.style.backgroundColor = 'rgba(255,255,255,0.08)';
                     led.style.borderColor = '#3A3A40';
                     led.style.boxShadow = 'none';
                     led.style.transform = 'scale(1)';
@@ -771,11 +771,11 @@
 
             if (b15 && b30) {
                 if (st.targetRatio === 15) {
-                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
-                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
+                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[12px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
+                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[12px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
                 } else {
-                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
-                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[11px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
+                    b30.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[12px] font-mono font-extrabold bg-pmmg-dark text-pmmg-khaki border border-pmmg-gold';
+                    b15.className = 'min-h-[44px] min-w-[44px] px-3 rounded text-[12px] font-mono font-bold bg-pmmg-card text-gray-300 border border-pmmg-border hover:text-white';
                 }
             }
             if (beatCounter) beatCounter.textContent = '0/' + st.targetRatio;
@@ -888,7 +888,7 @@ window.azStopAllAphMetronomes = function() {
         MARCH_STEPS.forEach((s) => {
             const btn = document.getElementById('btnAphMarchStep-' + s.code);
             if (!btn) return;
-            btn.className = 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer';
+            btn.className = 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-sm font-bold cursor-pointer';
         });
     }
 
@@ -926,7 +926,7 @@ window.azStopAllAphMetronomes = function() {
             const active = i === idx;
             btn.className = active
                 ? 'min-h-[42px] rounded-xl bg-[#2A1414] border border-red-500/70 text-white text-sm font-extrabold cursor-pointer'
-                : 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-sm font-bold cursor-pointer';
+                : 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-sm font-bold cursor-pointer';
         });
         if (o.speak) {
             if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
@@ -1118,7 +1118,7 @@ window.azStopAllAphMetronomes = function() {
 
         if (listEl) {
             if (!tourniquetsList.length) {
-                listEl.innerHTML = '<div class="rounded-xl border border-[#262629] bg-[#0D0D0D] px-3 py-2.5 text-xs text-gray-400">Nenhum torniquete aplicado. Use + Adicionar Torniquete ou toque no mapa anatômico.</div>';
+                listEl.innerHTML = '<div class="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0D0D0D] px-3 py-2.5 text-xs text-gray-400">Nenhum torniquete aplicado. Use + Adicionar Torniquete ou toque no mapa anatômico.</div>';
             } else {
                 listEl.innerHTML = tourniquetsList.map((it, idx) => {
                 const itSec = getItemElapsedSec(it);
@@ -1147,14 +1147,14 @@ window.azStopAllAphMetronomes = function() {
                     statusLbl = 'Hora de conferir e reapertar';
                     timerCls = 'text-[#C5A869]';
                 } else if (!it.running && itSec === 0) {
-                    cardStyle = 'border-[#262629] bg-[#0D0D0D]';
+                    cardStyle = 'border-[rgba(255,255,255,0.08)] bg-[#0D0D0D]';
                     statusLbl = 'Pronto';
                     timerCls = 'text-[#F5F5F5]';
                 }
 
                 const regionPills = TQ_REGIONS.map(reg => {
                     const active = (it.region || 'MSD') === reg;
-                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#141416] text-gray-300 border-[#262629]'}">${reg}</button>`;
+                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-0.5 rounded-md text-[12px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#161616] text-gray-300 border-[rgba(255,255,255,0.08)]'}">${reg}</button>`;
                 }).join('');
 
                 const tqCode = 'TQ-' + String(idx + 1).padStart(2, '0');
@@ -1163,24 +1163,24 @@ window.azStopAllAphMetronomes = function() {
                 return `
                 <div class="rounded-xl border p-2.5 space-y-1.5 transition-colors ${cardStyle}">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-[10px] font-black text-[#C5A869] shrink-0">${tqCode}</span>
-                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[#262629] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
-                        <span class="text-[10px] font-mono text-gray-300 tabular-nums shrink-0">${hhmm}</span>
+                        <span class="text-[12px] font-black text-[#C5A869] shrink-0">${tqCode}</span>
+                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[rgba(255,255,255,0.08)] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                        <span class="text-[12px] font-mono text-gray-300 tabular-nums shrink-0">${hhmm}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1">${regionPills}</div>
                     <div class="flex items-center gap-1.5">
-                        <span class="text-[10px] text-gray-400 shrink-0">Ferimento:</span>
-                        <input type="text" value="${escHtml(woundAreaVal)}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetWoundArea('${escHtml(it.id)}', this.value)" placeholder="Área do ferimento" class="flex-1 min-w-0 h-7 px-2 rounded bg-[#0D0D0D]/70 border border-[#262629] text-[11px] text-gray-200 focus:outline-none focus:border-[#C5A869]" />
+                        <span class="text-[12px] text-gray-400 shrink-0">Ferimento:</span>
+                        <input type="text" value="${escHtml(woundAreaVal)}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetWoundArea('${escHtml(it.id)}', this.value)" placeholder="Área do ferimento" class="flex-1 min-w-0 h-7 px-2 rounded bg-[#0D0D0D]/70 border border-[rgba(255,255,255,0.08)] text-[12px] text-gray-200 focus:outline-none focus:border-[#C5A869]" />
                     </div>
                     <div class="flex items-center justify-between gap-2 pt-0.5">
                         <div>
                             <span class="text-base font-mono font-extrabold tabular-nums ${timerCls}">${formatElapsedTourniquet(itSec)}</span>
-                            <span class="text-[10px] text-gray-300 block">${statusLbl}</span>
+                            <span class="text-[12px] text-gray-300 block">${statusLbl}</span>
                         </div>
                         <div class="flex items-center gap-1">
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recheckTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[10px] font-bold cursor-pointer">Conferir/Reapertar</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2.5 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-[10.5px] font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 hover:text-red-400 text-[10px] font-bold cursor-pointer">Remover</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recheckTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[12px] font-bold cursor-pointer">Conferir/Reapertar</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2.5 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-[12px] font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 hover:text-red-400 text-[12px] font-bold cursor-pointer">Remover</button>
                         </div>
                     </div>
                 </div>`;
@@ -1425,7 +1425,7 @@ window.azStopAllAphMetronomes = function() {
         if (cntEl) cntEl.textContent = `${aphCaseRecords.length} registro(s) salvo(s) localmente`;
         if (!listEl) return;
         if (!aphCaseRecords.length) {
-            listEl.innerHTML = '<div class="text-[11px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>';
+            listEl.innerHTML = '<div class="text-[12px] text-gray-400">Nenhuma foto ou nota registrada nesta ocorrencia ainda.</div>';
             return;
         }
         listEl.innerHTML = aphCaseRecords.map((rec, idx) => {
@@ -1437,12 +1437,12 @@ window.azStopAllAphMetronomes = function() {
                 '<div class="bg-[#0D0D0D] border border-[#3A362C] rounded-xl p-2.5 flex items-start gap-2.5">',
                     imgHtml,
                     '<div class="flex-1 min-w-0 space-y-1">',
-                        `<div class="text-[10px] font-extrabold text-[#C5A869]">${escHtml(rec.dateStr)} • ${escHtml(rec.timeStr)} • Etapa ${escHtml(rec.marchStep || 'M')}${trqTxt}</div>`,
-                        `<div class="text-[11px] font-bold text-white break-words">${escHtml(rec.qth)}${rec.lat ? ` (${escHtml(rec.lat)}, ${escHtml(rec.lng)})` : ''}</div>`,
-                        rec.note ? `<div class="text-[11px] text-gray-200 bg-[#161616] px-2 py-1 rounded border border-[#2A2820]">Nota: ${escHtml(rec.note)}</div>` : '',
+                        `<div class="text-[12px] font-extrabold text-[#C5A869]">${escHtml(rec.dateStr)} • ${escHtml(rec.timeStr)} • Etapa ${escHtml(rec.marchStep || 'M')}${trqTxt}</div>`,
+                        `<div class="text-[12px] font-bold text-white break-words">${escHtml(rec.qth)}${rec.lat ? ` (${escHtml(rec.lat)}, ${escHtml(rec.lng)})` : ''}</div>`,
+                        rec.note ? `<div class="text-[12px] text-gray-200 bg-[#161616] px-2 py-1 rounded border border-[#2A2820]">Nota: ${escHtml(rec.note)}</div>` : '',
                         '<div class="flex flex-wrap gap-1.5 pt-1">',
-                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote('${escHtml(rec.id)}')" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[10px] font-extrabold uppercase cursor-pointer">Adicionar Voz</button>`,
-                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCaseRecord(${idx})" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#3A362C] text-gray-300 text-[10px] font-bold uppercase cursor-pointer">Excluir</button>`,
+                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recordVoiceCaseNote('${escHtml(rec.id)}')" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#C5A869] text-[#C5A869] text-[12px] font-extrabold uppercase cursor-pointer">Adicionar Voz</button>`,
+                            `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCaseRecord(${idx})" class="min-h-[36px] px-2.5 rounded bg-[#161616] border border-[#3A362C] text-gray-300 text-[12px] font-bold uppercase cursor-pointer">Excluir</button>`,
                         '</div>',
                     '</div>',
                 '</div>'
@@ -1863,12 +1863,12 @@ window.azStopAllAphMetronomes = function() {
         }
         if (!row) return;
         if (!victimsList.length) {
-            row.innerHTML = '<span class="text-[11px] text-gray-400">Nenhuma vítima cadastrada. Toque no corpo ou em + Vítima.</span>';
+            row.innerHTML = '<span class="text-[12px] text-gray-400">Nenhuma vítima cadastrada. Toque no corpo ou em + Vítima.</span>';
             return;
         }
         row.innerHTML = victimsList.map(v => {
             const act = v.id === activeVictimId;
-            return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#141416] border-[#262629] text-gray-300'}">${escHtml(v.name)}</button>`;
+            return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[12px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#161616] border-[rgba(255,255,255,0.08)] text-gray-300'}">${escHtml(v.name)}</button>`;
         }).join('');
     }
 
@@ -1886,8 +1886,8 @@ window.azStopAllAphMetronomes = function() {
         }
         const fBtn = document.getElementById('btnAphManViewFront');
         const bBtn = document.getElementById('btnAphManViewBack');
-        if (fBtn) fBtn.className = v.side === 'front' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer';
-        if (bBtn) bBtn.className = v.side === 'back' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[10px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[10px] font-semibold cursor-pointer';
+        if (fBtn) fBtn.className = v.side === 'front' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
+        if (bBtn) bBtn.className = v.side === 'back' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
         renderMannequin();
     }
 
@@ -2506,21 +2506,21 @@ window.azStopAllAphMetronomes = function() {
         if (frameEl) {
             let borderCls = 'border-[#2E7D32]';
             let statusTxt = 'Estável';
-            let statusTxtCls = 'text-[10px] font-bold text-[#4ADE80]';
+            let statusTxtCls = 'text-[12px] font-bold text-[#4ADE80]';
             if (worstRank === 3) {
                 borderCls = 'border-[#B71C1C]';
                 statusTxt = 'Crítico';
-                statusTxtCls = 'text-[10px] font-bold text-red-400';
+                statusTxtCls = 'text-[12px] font-bold text-red-400';
             } else if (worstRank === 2) {
                 borderCls = 'border-[#C5A869]';
                 statusTxt = 'Atenção / Limite';
-                statusTxtCls = 'text-[10px] font-bold text-[#C5A869]';
+                statusTxtCls = 'text-[12px] font-bold text-[#C5A869]';
             } else if (worstRank === 1) {
                 borderCls = 'border-[#C5A869]';
                 statusTxt = frameBlink === 'az-aph-blink-yellow' ? 'Conferir TQ' : 'Atenção';
-                statusTxtCls = 'text-[10px] font-bold text-[#C5A869]';
+                statusTxtCls = 'text-[12px] font-bold text-[#C5A869]';
             }
-            frameEl.className = `bg-[#141416] border-2 ${borderCls} ${frameBlink} rounded-xl p-2.5 flex flex-col gap-2 transition-colors`;
+            frameEl.className = `bg-[#161616] border-2 ${borderCls} ${frameBlink} rounded-xl p-2.5 flex flex-col gap-2 transition-colors`;
             if (frameStatusEl) {
                 frameStatusEl.textContent = statusTxt;
                 frameStatusEl.className = statusTxtCls;
@@ -2547,7 +2547,7 @@ window.azStopAllAphMetronomes = function() {
                 const pharmaReady = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) > 0);
                 const pharmaZero = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) <= 0);
                 const pharmaHtml = (pharmaReady.length || pharmaZero.length)
-                    ? `<div class="pt-1 border-t border-[#262629] text-[10px] flex flex-wrap gap-1.5 items-center"><span class="text-gray-400">Farmácia:</span>` +
+                    ? `<div class="pt-1 border-t border-[rgba(255,255,255,0.08)] text-[12px] flex flex-wrap gap-1.5 items-center"><span class="text-gray-400">Farmácia:</span>` +
                         pharmaReady.slice(0, 3).map(p => `<span class="text-[#C5A869]">${escHtml(p.label)} (${Number(p.qty || 0)})</span>`).join(' ') +
                         pharmaZero.slice(0, 2).map(p => `<span class="text-red-400 font-bold">${escHtml(p.label)} (0)</span>`).join(' ') +
                       `</div>`
@@ -2555,14 +2555,14 @@ window.azStopAllAphMetronomes = function() {
                 const selWound = selectedWoundId && v && Array.isArray(v.wounds) ? v.wounds.find(w => w.id === selectedWoundId) : null;
                 const selTq = selectedTqId ? tourniquetsList.find(t => t.id === selectedTqId) : null;
                 const removeBtnHtml = selWound
-                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeWoundMarker('${escHtml(selWound.id)}')" class="px-2 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 text-[10px] font-bold cursor-pointer">Remover Ferimento (×)</button>`
+                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeWoundMarker('${escHtml(selWound.id)}')" class="px-2 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 text-[12px] font-bold cursor-pointer">Remover Ferimento (×)</button>`
                     : (selTq
-                        ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(selTq.id)}')" class="px-2 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 text-[10px] font-bold cursor-pointer">Remover TQ (×)</button>`
+                        ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(selTq.id)}')" class="px-2 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 text-[12px] font-bold cursor-pointer">Remover TQ (×)</button>`
                         : '');
                 adviceEl.innerHTML =
                     `<div class="flex items-center justify-between gap-2"><span class="font-bold text-[#C5A869]">${escHtml(k.title)}</span>${removeBtnHtml}</div>` +
                     `<div class="text-gray-200"><strong class="text-[#F5F5F5]">Conduta / Uso:</strong> ${escHtml(k.action)}</div>` +
-                    `<div class="flex flex-wrap gap-1 pt-0.5 text-[10px]">${itemsHtml}</div>` +
+                    `<div class="flex flex-wrap gap-1 pt-0.5 text-[12px]">${itemsHtml}</div>` +
                     pharmaHtml;
                 adviceEl.classList.remove('hidden');
             }
@@ -2590,8 +2590,8 @@ window.azStopAllAphMetronomes = function() {
             if (pEl) pEl.classList.toggle('hidden', !isAct);
             if (tEl) {
                 tEl.className = isAct
-                    ? 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[11px] font-bold cursor-pointer'
-                    : 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#262629] text-gray-300 text-[11px] font-semibold cursor-pointer';
+                    ? 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[12px] font-bold cursor-pointer'
+                    : 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-[12px] font-semibold cursor-pointer';
             }
         });
     }
@@ -2857,16 +2857,16 @@ window.azStopAllAphMetronomes = function() {
                     const qty = Math.max(0, Number(it.qty || 0));
                     const has = qty > 0;
                     return `
-                    <div class="${has ? 'bg-[#141416] border-[#262629]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.08)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
-                            <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Comigo' : 'Zerado (0)'}</span>
+                            <span class="text-[12px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Comigo' : 'Zerado (0)'}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
                             <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir">✕</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir">✕</button>
                         </div>
                     </div>`;
                 }).join('');
@@ -2901,18 +2901,18 @@ window.azStopAllAphMetronomes = function() {
                 const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
                 const has = qty > 0;
                 const delBtn = it.isCustom
-                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#141416] border border-[#262629] text-gray-400 hover:text-red-400 text-[10px] font-bold cursor-pointer" title="Excluir item">✕</button>`
+                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir item">✕</button>`
                     : '';
                 return `
-                <div class="${has ? 'bg-[#141416] border-[#262629]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.08)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
-                        <span class="text-[10px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
+                        <span class="text-[12px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
                         <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[#262629] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
                         ${delBtn}
                     </div>
                 </div>`;
@@ -2930,7 +2930,7 @@ window.azStopAllAphMetronomes = function() {
             chipsEl.innerHTML = cat.map(it => {
                 const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
                 const cls = qty > 0
-                    ? 'bg-[#0D0D0D] border-[#262629] text-[#F5F5F5]'
+                    ? 'bg-[#0D0D0D] border-[rgba(255,255,255,0.08)] text-[#F5F5F5]'
                     : 'bg-[#1A0B0B] border-[#B71C1C]/70 text-red-300';
                 return `<span class="px-2 py-1 rounded-lg border ${cls} font-semibold">${escHtml(it.label)} (${qty})</span>`;
             }).join('');
@@ -2939,7 +2939,7 @@ window.azStopAllAphMetronomes = function() {
             const missing = cat.filter(it => Number(ifakInventory[it.id] || 0) <= 0);
             if (!missing.length) {
                 netEl.textContent = 'IFAK completo. Todos os itens essenciais disponíveis.';
-                netEl.className = 'text-[10.5px] text-[#4ADE80] font-semibold';
+                netEl.className = 'text-[12px] text-[#4ADE80] font-semibold';
             } else {
                 const allies = missing.map(it => {
                     const ally = findTeamMemberWithIfakItem(it.id);
@@ -2948,7 +2948,7 @@ window.azStopAllAphMetronomes = function() {
                 netEl.textContent = allies.length
                     ? (`REDE DE APOIO: ${allies.join(' • ')}`)
                     : (`Em falta no seu IFAK: ${missing.map(m => m.label).join(', ')}`);
-                netEl.className = 'text-[10.5px] text-[#C5A869] font-semibold';
+                netEl.className = 'text-[12px] text-[#C5A869] font-semibold';
             }
         }
     }
@@ -2961,7 +2961,7 @@ window.azStopAllAphMetronomes = function() {
             if (uBtn) {
                 uBtn.className = triageSigns.inconsciente
                     ? 'bg-[#B71C1C]/25 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left'
-                    : 'bg-[#141416] border border-[#262629] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left';
+                    : 'bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left';
             }
             if (uLbl) {
                 uLbl.textContent = triageSigns.inconsciente ? 'INCONSCIENTE' : 'Consciente';
@@ -2971,8 +2971,8 @@ window.azStopAllAphMetronomes = function() {
             const btn = document.querySelector(`[data-aph-sign="${signKey}"]`);
             if (btn) {
                 btn.className = triageSigns[signKey]
-                    ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[11px] font-bold text-[#0D0D0D] cursor-pointer'
-                    : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#141416] border border-[#262629] text-[11px] font-semibold text-gray-300 cursor-pointer';
+                    ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[12px] font-bold text-[#0D0D0D] cursor-pointer'
+                    : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-[12px] font-semibold text-gray-300 cursor-pointer';
             }
         }
         evaluateTriage();
@@ -3003,7 +3003,7 @@ window.azStopAllAphMetronomes = function() {
             else if (spo2 >= 90 && spo2 <= 92) spo2Cls += 'border-[#F97316] text-[#FB923C]';
             else if (spo2 >= 93 && spo2 <= 94) spo2Cls += 'border-[#EAB308] text-[#FACC15]';
             else if (spo2 >= 95) spo2Cls += 'border-[#2E7D32] text-[#4ADE80]';
-            else spo2Cls += 'border-[#262629] text-[#F5F5F5]';
+            else spo2Cls += 'border-[rgba(255,255,255,0.08)] text-[#F5F5F5]';
             spo2El.className = spo2Cls;
         }
         const hr = Number((document.getElementById('aphTriageHr') || {}).value || 0);
@@ -3014,14 +3014,14 @@ window.azStopAllAphMetronomes = function() {
 
         if (!hasAnyVital) {
             badge.textContent = 'Aguardando dados';
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1C1C1F] border border-[#262629] text-gray-300';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-gray-300';
             conductEl.textContent = 'Informe sinais rápidos ou dados vitais para gerar conduta M.A.R.C.H. imediata.';
             if (ifakBox) ifakBox.classList.add('hidden');
             return;
         }
 
         let level = 'Estável / Normal';
-        let badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]';
+        let badgeCls = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]';
         const actions = [];
         const neededIds = new Set();
 
@@ -3067,9 +3067,9 @@ window.azStopAllAphMetronomes = function() {
         }
 
         if (level === 'Crítico') {
-            badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#B71C1C]/30 border border-[#B71C1C] text-red-200';
+            badgeCls = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#B71C1C]/30 border border-[#B71C1C] text-red-200';
         } else if (level === 'Atenção') {
-            badgeCls = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#D4A017]/25 border border-[#D4A017] text-[#FDE047]';
+            badgeCls = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#D4A017]/25 border border-[#D4A017] text-[#FDE047]';
         }
         badge.textContent = level;
         badge.className = badgeCls;
@@ -3085,15 +3085,15 @@ window.azStopAllAphMetronomes = function() {
                     const label = cat ? cat.label : id;
                     const myQty = Number(ifakInventory[id] || 0);
                     if (myQty > 0) {
-                        return `<div class="text-[11px] text-[#4ADE80]">• Seu IFAK: ${escHtml(label)} disponível (${myQty})</div>`;
+                        return `<div class="text-[12px] text-[#4ADE80]">• Seu IFAK: ${escHtml(label)} disponível (${myQty})</div>`;
                     }
                     const ally = findTeamMemberWithIfakItem(id);
                     if (ally) {
-                        return `<div class="text-[11px] text-[#C5A869]">• Seu IFAK sem ${escHtml(label)} — disponível com ${escHtml(ally)}</div>`;
+                        return `<div class="text-[12px] text-[#C5A869]">• Seu IFAK sem ${escHtml(label)} — disponível com ${escHtml(ally)}</div>`;
                     }
-                    return `<div class="text-[11px] text-red-300">• Seu IFAK sem ${escHtml(label)} (nenhum integrante próximo informou estoque)</div>`;
+                    return `<div class="text-[12px] text-red-300">• Seu IFAK sem ${escHtml(label)} (nenhum integrante próximo informou estoque)</div>`;
                 });
-                ifakBox.innerHTML = `<div class="text-[10px] font-bold uppercase text-[#C5A869]">Materiais M.A.R.C.H. / IFAK</div>` + lines.join('');
+                ifakBox.innerHTML = `<div class="text-[12px] font-bold uppercase text-[#C5A869]">Materiais M.A.R.C.H. / IFAK</div>` + lines.join('');
                 ifakBox.classList.remove('hidden');
             }
         }

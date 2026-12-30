@@ -89,7 +89,7 @@
   }
 
   function generatePreviewSvg(pack) {
-    var w = 132, h = 62, pad = 6;
+    var w = 320, h = 96, pad = 10;
     var fc = pack && pack.features && Array.isArray(pack.features.features) ? pack.features.features : [];
     var bbox = Array.isArray(pack && pack.bbox) && pack.bbox.length === 4 ? pack.bbox : null;
     if (!bbox || !fc.length) return '';
@@ -109,17 +109,17 @@
       var color = (f.properties && f.properties.color) || '#C5A869';
       if (g.type === 'Point') {
         var pt = proj(g.coordinates);
-        shapes.push('<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="2.5" fill="' + escapeHtml(color) + '" stroke="#0D0D0D" stroke-width="0.8"/>');
+        shapes.push('<circle cx="' + pt[0] + '" cy="' + pt[1] + '" r="3.2" fill="' + escapeHtml(color) + '" stroke="#0D0D0D" stroke-width="1"/>');
       } else if (g.type === 'LineString') {
         var pts = g.coordinates.map(function (c) { return proj(c).join(','); }).join(' ');
-        shapes.push('<polyline points="' + pts + '" fill="none" stroke="' + escapeHtml(color) + '" stroke-width="1.5" stroke-linecap="round"/>');
+        shapes.push('<polyline points="' + pts + '" fill="none" stroke="' + escapeHtml(color) + '" stroke-width="2" stroke-linecap="round"/>');
       } else if (g.type === 'Polygon' && Array.isArray(g.coordinates[0])) {
         var ring = g.coordinates[0].map(function (c) { return proj(c).join(','); }).join(' ');
-        shapes.push('<polygon points="' + ring + '" fill="' + escapeHtml(color) + '" fill-opacity="0.22" stroke="' + escapeHtml(color) + '" stroke-width="1.2"/>');
+        shapes.push('<polygon points="' + ring + '" fill="' + escapeHtml(color) + '" fill-opacity="0.22" stroke="' + escapeHtml(color) + '" stroke-width="1.5"/>');
       }
     });
 
-    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="background:#0D0D0D;border-radius:6px;border:1px solid #262629;display:block;flex-shrink:0;">' +
+    return '<svg width="100%" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="xMidYMid meet" style="background:#0D0D0D;border-radius:8px;border:1px solid rgba(255,255,255,0.08);display:block;width:100%;">' +
       shapes.join('') +
       '</svg>';
   }
@@ -166,20 +166,26 @@
     var p = raw.pack && raw.pack.features ? raw.pack : null;
     var nowIso = new Date().toISOString();
     var hasCoords = Number.isFinite(Number(raw.lat)) && Number.isFinite(Number(raw.lng));
-    if (!p && !sanitizeText(raw.note || raw.title || '', 10) && !hasCoords) return null;
+    var mediaData = typeof raw.mediaData === 'string' && raw.mediaData.indexOf('data:') === 0 ? raw.mediaData : '';
+    var mediaType = mediaData ? (raw.mediaType === 'video' ? 'video' : 'image') : '';
+    var mediaMime = mediaData ? sanitizeText(raw.mediaMime || '', 48) : '';
+    if (!p && !mediaData && !sanitizeText(raw.note || raw.title || '', 10) && !hasCoords) return null;
     var sizeBytes = p ? (p.sizeBytes || new TextEncoder().encode(JSON.stringify(p)).length) : 0;
     return {
       postId: sanitizeText(raw.postId || ('post-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)), 64),
       title: sanitizeText(raw.title || (p && p.title) || '', 64),
       author: sanitizeText(raw.author || (p && p.author) || 'AZIMUTE', 48),
       unit: sanitizeText(raw.unit || (p && p.unit) || '', 40),
-      category: sanitizeText(raw.category || (p ? 'Mapa' : 'Aviso'), 28),
+      category: sanitizeText(raw.category || (p ? 'Mapa' : (mediaType === 'video' ? 'Vídeo' : 'Aviso')), 28),
       note: sanitizeText(raw.note || (p && p.note) || '', 300),
       version: sanitizeText(raw.version || (p && p.version) || '1.0', 16),
       updatedAt: raw.updatedAt || (p && p.updatedAt) || nowIso,
       syncState: raw.syncState === 'synced' ? 'synced' : 'local',
       lat: hasCoords ? Number(raw.lat) : null,
       lng: hasCoords ? Number(raw.lng) : null,
+      mediaType: mediaType,
+      mediaMime: mediaMime,
+      mediaData: mediaData,
       comments: Array.isArray(raw.comments) ? raw.comments.map(function (c) {
         return {
           id: sanitizeText(c.id || ('c-' + Date.now()), 32),
@@ -315,6 +321,9 @@
     var lng = (att && Number.isFinite(Number(att.lng))) ? Number(att.lng) : null;
 
     var cat = category || (pack ? 'Mapa' : (lat != null ? 'Acesso/Cerca' : 'Aviso'));
+    var mediaType = (att && att.kind === 'media') ? att.mediaType : '';
+    var mediaMime = (att && att.kind === 'media') ? att.mediaMime : '';
+    var mediaData = (att && att.kind === 'media') ? att.mediaData : '';
     var post = normalizePost({
       postId: 'post-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
       title: title || (pack ? pack.title : (att && att.label) || ''),
@@ -327,6 +336,9 @@
       syncState: 'local',
       lat: lat,
       lng: lng,
+      mediaType: mediaType,
+      mediaMime: mediaMime,
+      mediaData: mediaData,
       comments: [],
       pack: pack
     });
@@ -441,9 +453,11 @@
     if (_pendingAttachment) {
       var attLabel = _pendingAttachment.kind === 'pack'
         ? ('Pacote: ' + _pendingAttachment.pack.title)
-        : ('Ponto: ' + Number(_pendingAttachment.lat).toFixed(4) + ', ' + Number(_pendingAttachment.lng).toFixed(4));
+        : (_pendingAttachment.kind === 'media'
+          ? ((_pendingAttachment.mediaType === 'video' ? 'Vídeo: ' : 'Imagem: ') + (_pendingAttachment.label || 'anexo'))
+          : ('Ponto: ' + Number(_pendingAttachment.lat).toFixed(4) + ', ' + Number(_pendingAttachment.lng).toFixed(4)));
       attBadge =
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:6px;background:#141416;border:1px solid rgba(197,168,105,0.45);font-size:10.5px;color:#C5A869;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:6px;background:#161616;border:1px solid rgba(197,168,105,0.45);font-size:12px;color:#C5A869;">' +
           '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(attLabel) + '</span>' +
           '<button type="button" id="azMuralClearAttBtn" style="background:transparent;border:0;color:#9CA3AF;font-weight:800;cursor:pointer;">X</button>' +
         '</div>';
@@ -451,17 +465,17 @@
 
     var cardsHtml = '';
     if (!posts.length) {
-      cardsHtml = '<div style="padding:14px 4px;text-align:center;font-size:12px;color:#8E8E93;">Nenhuma publicação ainda.</div>';
+      cardsHtml = '<div style="padding:20px 4px;text-align:center;font-size:15px;color:#A8A8A8;">Nenhuma publicação ainda.</div>';
     } else {
       cardsHtml = posts.map(function (post) {
         var colcha = getColchaStatusForPost(post);
         var packActionHtml = '';
         if (colcha.state === 'new') {
-          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Importar pacote</button>';
+          packActionHtml = '<button type="button" data-mact="install" style="min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:#C5A869;color:#0D0D0D;font:600 14px system-ui,sans-serif;cursor:pointer;">Importar pacote</button>';
         } else if (colcha.state === 'update') {
-          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Atualizar (v' + escapeHtml(post.version) + ')</button>';
+          packActionHtml = '<button type="button" data-mact="install" style="min-height:44px;padding:8px 14px;border-radius:8px;border:0;background:#C5A869;color:#0D0D0D;font:600 14px system-ui,sans-serif;cursor:pointer;">Atualizar (v' + escapeHtml(post.version) + ')</button>';
         } else if (colcha.state === 'installed') {
-          packActionHtml = '<button type="button" data-mact="install" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(197,168,105,0.5);background:#141416;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Abrir pacote</button>';
+          packActionHtml = '<button type="button" data-mact="install" style="min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 14px system-ui,sans-serif;cursor:pointer;">Abrir pacote</button>';
         }
 
         var hasGeo = Boolean(post.pack || (Number.isFinite(Number(post.lat)) && Number.isFinite(Number(post.lng))));
@@ -469,37 +483,36 @@
         var statusTxt = post.syncState === 'synced' ? 'Sincronizado' : 'Local';
         var threadOpen = Boolean(_expandedThreads[post.postId]);
         var commentsHtml = post.comments.map(function (c) {
-          return '<div style="padding:5px 7px;border-radius:6px;background:#141416;border:1px solid #262629;font-size:10.5px;">' +
-            '<div style="display:flex;justify-content:space-between;color:#C5A869;"><strong>' + escapeHtml(c.author) + '</strong><span>' + escapeHtml(formatRelativeTime(c.createdAt)) + '</span></div>' +
-            '<div style="color:#E5E7EB;margin-top:2px;">' + escapeHtml(c.text) + '</div>' +
+          return '<div style="padding:10px 12px;border-radius:8px;background:#1F1F1F;font-size:14px;line-height:1.45;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:13px;color:#A8A8A8;"><strong style="color:#F2F2F2;">' + escapeHtml(c.author) + '</strong><span>' + escapeHtml(formatRelativeTime(c.createdAt)) + '</span></div>' +
+            '<div style="color:#F2F2F2;margin-top:4px;">' + escapeHtml(c.text) + '</div>' +
           '</div>';
         }).join('');
 
         return (
-          '<article data-post-id="' + escapeHtml(post.postId) + '" style="background:#141416;border:1px solid #262629;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px;">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#9CA3AF;">' +
-              '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:#F5F5F5;">' + escapeHtml(post.author) + '</strong>' + (post.unit ? ' • ' + escapeHtml(post.unit) : '') + '</span>' +
-              '<span style="flex-shrink:0;font-size:10px;">' + escapeHtml(formatRelativeTime(post.updatedAt)) + ' • ' + statusTxt + '</span>' +
+          '<article data-post-id="' + escapeHtml(post.postId) + '" style="background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;">' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#A8A8A8;">' +
+              '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong style="color:#F2F2F2;font-weight:600;">' + escapeHtml(post.author) + '</strong>' + (post.unit ? ' • ' + escapeHtml(post.unit) : '') + '</span>' +
+              '<span style="flex-shrink:0;color:#8A8A8A;">' + escapeHtml(formatRelativeTime(post.updatedAt)) + ' • ' + statusTxt + '</span>' +
             '</div>' +
-            '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">' +
-              '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">' +
-                (post.title ? '<div style="font:700 12.5px system-ui,sans-serif;color:#F5F5F5;">' + escapeHtml(post.title) + '</div>' : '') +
-                (post.note ? '<div style="font-size:12px;color:#D1D5DB;line-height:1.35;">' + escapeHtml(post.note) + '</div>' : '') +
-              '</div>' +
-              svgHtml +
-            '</div>' +
-            '<div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;">' +
-              (hasGeo ? '<button type="button" data-mact="map" style="padding:4px 9px;border-radius:6px;border:1px solid rgba(197,168,105,0.5);background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Ver no mapa</button>' : '') +
+            (post.title ? '<div style="font:600 16px/1.35 system-ui,sans-serif;color:#F2F2F2;">' + escapeHtml(post.title) + '</div>' : '') +
+            (post.note ? '<div style="font-size:15px;color:#F2F2F2;line-height:1.45;">' + escapeHtml(post.note) + '</div>' : '') +
+            (post.mediaData ? (post.mediaType === 'video'
+              ? ('<video controls playsinline preload="metadata" src="' + escapeHtml(post.mediaData) + '" style="width:100%;max-height:260px;border-radius:10px;background:#0D0D0D;border:1px solid rgba(255,255,255,0.08);display:block;"></video>')
+              : ('<img src="' + escapeHtml(post.mediaData) + '" alt="Mídia" style="width:100%;max-height:260px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,0.08);display:block;" />')) : '') +
+            svgHtml +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:4px;">' +
+              (hasGeo ? '<button type="button" data-mact="map" style="min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#C5A869;font:600 14px system-ui,sans-serif;cursor:pointer;">Ver no mapa</button>' : '') +
               packActionHtml +
-              '<button type="button" data-mact="chat" style="padding:4px 9px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#D1D5DB;font:600 10.5px system-ui,sans-serif;cursor:pointer;">Compartilhar</button>' +
-              '<button type="button" data-mact="thread" style="padding:4px 9px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:600 10.5px system-ui,sans-serif;cursor:pointer;">Comentários (' + post.comments.length + ')</button>' +
+              '<button type="button" data-mact="chat" style="min-height:44px;padding:8px 12px;border-radius:8px;border:none;background:transparent;color:#A8A8A8;font:600 14px system-ui,sans-serif;cursor:pointer;">Compartilhar</button>' +
+              '<button type="button" data-mact="thread" style="min-height:44px;padding:8px 12px;border-radius:8px;border:none;background:transparent;color:#A8A8A8;font:600 14px system-ui,sans-serif;cursor:pointer;">Comentários (' + post.comments.length + ')</button>' +
             '</div>' +
             (threadOpen ? (
-              '<div style="border-top:1px solid #262629;padding-top:7px;display:flex;flex-direction:column;gap:5px;">' +
+              '<div style="border-top:1px solid rgba(255,255,255,0.08);padding-top:12px;display:flex;flex-direction:column;gap:8px;">' +
                 commentsHtml +
-                '<div style="display:flex;gap:5px;">' +
-                  '<input type="text" data-mfield="comment" maxlength="220" placeholder="Comentar..." style="flex:1;min-width:0;padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11.5px;">' +
-                  '<button type="button" data-mact="send-comment" style="padding:5px 10px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 11px system-ui,sans-serif;cursor:pointer;">Enviar</button>' +
+                '<div style="display:flex;gap:8px;">' +
+                  '<input type="text" data-mfield="comment" maxlength="220" placeholder="Comentar..." style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font-size:15px;">' +
+                  '<button type="button" data-mact="send-comment" style="min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:#C5A869;color:#0D0D0D;font:600 14px system-ui,sans-serif;cursor:pointer;">Enviar</button>' +
                 '</div>' +
               '</div>'
             ) : '') +
@@ -509,7 +522,7 @@
     }
 
     var pillCss = function (active) {
-      return 'padding:4px 9px;border-radius:99px;border:1px solid ' + (active ? '#C5A869' : '#262629') + ';background:' + (active ? '#141416' : '#0D0D0D') + ';color:' + (active ? '#C5A869' : '#9CA3AF') + ';font:700 10.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
+      return 'min-height:38px;padding:6px 14px;border-radius:99px;border:1px solid ' + (active ? '#C5A869' : 'rgba(255,255,255,0.12)') + ';background:' + (active ? '#1F1F1F' : '#161616') + ';color:' + (active ? '#C5A869' : '#A8A8A8') + ';font:600 13px system-ui,sans-serif;cursor:pointer;white-space:nowrap;';
     };
 
     var catPillsHtml = cats.length
@@ -520,40 +533,38 @@
       : '';
 
     root.innerHTML =
-      '<div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:#0D0D0D;">' +
-        '<!-- Compositor compacto -->' +
-        '<div style="background:#141416;border:1px solid #262629;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
-            '<span style="font:800 11px system-ui,sans-serif;color:#C5A869;">Publicar no Mural</span>' +
-            '<button type="button" id="azMuralSourceToggleBtn" title="Fonte do Feed" style="padding:3px 7px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#9CA3AF;font:700 10px system-ui,sans-serif;cursor:pointer;">Fonte</button>' +
+      '<div style="display:flex;flex-direction:column;gap:12px;padding:12px;background:#0D0D0D;">' +
+        '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<span style="font:600 15px system-ui,sans-serif;color:#F2F2F2;">Publicar no Mural</span>' +
+            '<button type="button" id="azMuralSourceToggleBtn" title="Fonte do Feed" style="min-height:36px;padding:6px 10px;border-radius:8px;border:none;background:transparent;color:#A8A8A8;font:600 13px system-ui,sans-serif;cursor:pointer;">Fonte</button>' +
           '</div>' +
-          '<textarea id="azMuralQuickNoteInp" rows="2" maxlength="300" placeholder="Publicar aviso, ponto ou atualização da área..." style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:12px;resize:none;outline:none;"></textarea>' +
+          '<textarea id="azMuralQuickNoteInp" rows="2" maxlength="300" placeholder="Publicar aviso, ponto ou atualização da área..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font-size:15px;line-height:1.45;resize:none;outline:none;"></textarea>' +
           attBadge +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">' +
-            '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
-              '<label style="padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">+ Arquivo<input id="azMuralAttachFileInp" type="file" accept=".json,.azmap,.kml,.kmz" hidden></label>' +
-              '<button type="button" id="azMuralAttachGpsBtn" style="padding:5px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">+ Ponto atual</button>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<label style="min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 13px system-ui,sans-serif;display:inline-flex;align-items:center;cursor:pointer;">+ Mídia<input id="azMuralAttachMediaInp" type="file" accept="video/*,image/*" hidden></label>' +
+              '<label style="min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 13px system-ui,sans-serif;display:inline-flex;align-items:center;cursor:pointer;">+ Arquivo<input id="azMuralAttachFileInp" type="file" accept=".json,.azmap,.kml,.kmz" hidden></label>' +
+              '<button type="button" id="azMuralAttachGpsBtn" style="min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 13px system-ui,sans-serif;cursor:pointer;">+ Ponto atual</button>' +
             '</div>' +
-            '<button type="button" id="azMuralPublishBtn" style="padding:6px 12px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:800 11px system-ui,sans-serif;cursor:pointer;">Publicar</button>' +
+            '<button type="button" id="azMuralPublishBtn" style="min-height:44px;padding:10px 18px;border-radius:10px;border:0;background:#C5A869;color:#0D0D0D;font:600 15px system-ui,sans-serif;cursor:pointer;">Publicar</button>' +
           '</div>' +
-          '<div id="azMuralStatusMsg" style="font-size:10.5px;min-height:0;"></div>' +
+          '<div id="azMuralStatusMsg" style="font-size:13px;min-height:0;"></div>' +
         '</div>' +
 
-        '<!-- Drawer recolhido: Fonte do Feed -->' +
         (_sourceDrawerOpen ? (
-          '<div style="background:#141416;border:1px solid rgba(197,168,105,0.45);border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:6px;">' +
-            '<div style="font:800 10.5px system-ui,sans-serif;color:#C5A869;">Fonte do Feed (Privada)</div>' +
-            '<input id="azMuralCfgUrl" type="url" value="' + escapeHtml(_cfg.endpointUrl) + '" placeholder="URL privada do feed" style="padding:6px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11px;">' +
-            '<input id="azMuralCfgToken" type="password" value="' + escapeHtml(_cfg.authToken) + '" placeholder="Token / Header" style="padding:6px 8px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#F5F5F5;font-size:11px;">' +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-              '<button type="button" id="azMuralSyncPrivBtn" style="padding:5px 10px;border-radius:6px;border:0;background:#C5A869;color:#0D0D0D;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Sincronizar</button>' +
-              '<label style="padding:5px 10px;border-radius:6px;border:1px solid #262629;background:#0D0D0D;color:#C5A869;font:700 10.5px system-ui,sans-serif;cursor:pointer;">Importar feed<input id="azMuralImportFeedInp" type="file" accept=".json,.azpost,.azmap" hidden></label>' +
+          '<div style="background:#161616;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;">' +
+            '<div style="font:600 14px system-ui,sans-serif;color:#F2F2F2;">Fonte do Feed (Privada)</div>' +
+            '<input id="azMuralCfgUrl" type="url" value="' + escapeHtml(_cfg.endpointUrl) + '" placeholder="URL privada do feed" style="min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font-size:14px;">' +
+            '<input id="azMuralCfgToken" type="password" value="' + escapeHtml(_cfg.authToken) + '" placeholder="Token / Header" style="min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font-size:14px;">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" id="azMuralSyncPrivBtn" style="min-height:44px;padding:10px 14px;border-radius:10px;border:0;background:#C5A869;color:#0D0D0D;font:600 14px system-ui,sans-serif;cursor:pointer;">Sincronizar</button>' +
+              '<label style="min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 14px system-ui,sans-serif;display:inline-flex;align-items:center;cursor:pointer;">Importar feed<input id="azMuralImportFeedInp" type="file" accept=".json,.azpost,.azmap" hidden></label>' +
             '</div>' +
           '</div>'
         ) : '') +
 
-        '<!-- Filtros compactos -->' +
-        '<div style="display:flex;align-items:center;gap:5px;overflow-x:auto;padding-bottom:2px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px 0;">' +
           '<button type="button" data-mscope="all" style="' + pillCss(_filters.scope === 'all') + '">RMBH</button>' +
           '<button type="button" data-mscope="bpm" style="' + pillCss(_filters.scope === 'bpm') + '">Meu BPM</button>' +
           '<button type="button" data-mscope="cia" style="' + pillCss(_filters.scope === 'cia') + '">Minha Cia</button>' +
@@ -562,10 +573,10 @@
         '</div>' +
 
         (_searchOpen || _filters.query ? (
-          '<input id="azMuralSearchInp" type="search" value="' + escapeHtml(_filters.query) + '" placeholder="Filtrar por título, unidade ou texto..." style="width:100%;box-sizing:border-box;padding:6px 9px;border-radius:8px;border:1px solid #262629;background:#141416;color:#F5F5F5;font-size:11.5px;">'
+          '<input id="azMuralSearchInp" type="search" value="' + escapeHtml(_filters.query) + '" placeholder="Filtrar por título, unidade ou texto..." style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font-size:15px;">'
         ) : '') +
 
-        '<div id="azMuralFeedList" style="display:flex;flex-direction:column;gap:8px;">' + cardsHtml + '</div>' +
+        '<div id="azMuralFeedList" style="display:flex;flex-direction:column;gap:12px;">' + cardsHtml + '</div>' +
       '</div>';
 
     var srcBtn = document.getElementById('azMuralSourceToggleBtn');
@@ -573,6 +584,35 @@
 
     var clearAtt = document.getElementById('azMuralClearAttBtn');
     if (clearAtt) clearAtt.addEventListener('click', function () { _pendingAttachment = null; renderMural(); });
+
+    var attMedia = document.getElementById('azMuralAttachMediaInp');
+    if (attMedia) {
+      attMedia.addEventListener('change', function () {
+        var f = attMedia.files && attMedia.files[0];
+        if (!f) return;
+        var isVideo = (f.type && f.type.indexOf('video/') === 0) || /\.(mp4|webm|mov|m4v|3gp)$/i.test(String(f.name || ''));
+        var maxBytes = isVideo ? (20 * 1024 * 1024) : (8 * 1024 * 1024);
+        if (f.size > maxBytes) {
+          setMuralStatus(isVideo ? 'Vídeo excede o limite de 20 MB.' : 'Imagem excede o limite de 8 MB.', true);
+          attMedia.value = '';
+          return;
+        }
+        var rd = new FileReader();
+        rd.onload = function () {
+          _pendingAttachment = {
+            kind: 'media',
+            mediaType: isVideo ? 'video' : 'image',
+            mediaMime: f.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
+            mediaData: String(rd.result || ''),
+            label: f.name || (isVideo ? 'Vídeo' : 'Imagem')
+          };
+          renderMural();
+        };
+        rd.onerror = function () { setMuralStatus('Falha ao ler mídia selecionada.', true); };
+        rd.readAsDataURL(f);
+        attMedia.value = '';
+      });
+    }
 
     var attFile = document.getElementById('azMuralAttachFileInp');
     if (attFile) {

@@ -819,7 +819,7 @@
                 </div>
               `)
               .join("")
-          : `<div style="font-size:11px;color:#8E8A7E;padding:8px;">Nenhum local salvo ainda.</div>`
+          : `<div style="font-size:12px;color:#8E8A7E;padding:8px;">Nenhum local salvo ainda.</div>`
       }
     `;
 
@@ -876,7 +876,7 @@
                 </div>
               `)
               .join("")
-          : `<div style="font-size:11px;color:#8E8A7E;padding:8px;">Histórico vazio.</div>`
+          : `<div style="font-size:12px;color:#8E8A7E;padding:8px;">Histórico vazio.</div>`
       }
     `;
 

@@ -16,9 +16,11 @@
 }
 
 html {
-    background-color: var(--az-surface-void, #010101);
-    color: var(--az-text-strong, #E5E7EB);
-    font-family: var(--az-font-mono);
+    background-color: var(--az-bg, #0D0D0D);
+    color: var(--az-text, #F2F2F2);
+    font-family: var(--az-font-sans, system-ui, sans-serif);
+    font-size: 15px;
+    line-height: 1.45;
     min-height: 100%;
     width: 100%;
     margin: 0;
@@ -29,9 +31,11 @@ html {
 }
 
 body {
-    background-color: var(--az-surface-void, #010101);
-    color: var(--az-text-strong, #E5E7EB);
-    font-family: var(--az-font-mono);
+    background-color: var(--az-bg, #0D0D0D);
+    color: var(--az-text, #F2F2F2);
+    font-family: var(--az-font-sans, system-ui, sans-serif);
+    font-size: 15px;
+    line-height: 1.45;
     min-height: 100dvh;
     width: 100%;
     margin: 0;
@@ -54,8 +58,95 @@ body {
 
 html, body, .font-sans, .font-military, button, input, select, textarea,
 h1, h2, h3, h4, h5, p, span, strong, div, a, label, td, th, li, summary {
+    font-family: var(--az-font-sans, system-ui, sans-serif);
+}
+
+.font-mono, code, pre, .az-rede-code-mono {
     font-family: var(--az-font-mono) !important;
 }
+
+/* Padrao de 3 variantes de botao e piso minimo de leitura (12px) */
+.az-btn-primary {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: none;
+    background: var(--az-brand, #C5A869);
+    color: #0D0D0D;
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.az-btn-secondary {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--az-surface-2, #1F1F1F);
+    color: var(--az-text, #F2F2F2);
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.az-btn-ghost {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--az-text-sec, #A8A8A8);
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.az-btn-danger {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(201, 91, 91, 0.35);
+    background: transparent;
+    color: var(--az-danger, #C95B5B);
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+/* Piso minimo de tipografia e contraste em utilitarios */
+.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\] {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+}
+.text-xs {
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+}
+.text-sm {
+    font-size: 15px !important;
+    line-height: 1.45 !important;
+}
+.text-gray-400 { color: #A8A8A8 !important; }
+.text-gray-500 { color: #8A8A8A !important; }
+button.uppercase, a.uppercase { text-transform: none !important; }
 
 * {
     -webkit-tap-highlight-color: transparent;

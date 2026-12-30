@@ -137,7 +137,7 @@
     modal.style.cssText = "position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:rgba(0,0,0,0.85);display:none;align-items:flex-end;justify-content:center;padding:14px 14px calc(max(var(--az-bnav-h,68px),68px) + var(--az-safe-bottom,0px) + 18px) 14px;";
     modal.innerHTML =
       '<div style="width:100%;max-width:420px;max-height:82dvh;overflow-y:auto;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;padding:16px;color:#F5F5F5;font-family:system-ui,sans-serif;box-shadow:0 16px 40px rgba(0,0,0,0.75);">' +
-        '<div style="font-size:11px;font-weight:900;color:#C5A869;letter-spacing:0.6px;">CHECAGEM DE INTEGRIDADE</div>' +
+        '<div style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.6px;">CHECAGEM DE INTEGRIDADE</div>' +
         '<div id="azIntegrityPromptTitle" style="font-size:15px;font-weight:800;color:#FFFFFF;margin-top:4px;">Checagem de integridade — Confirmar status?</div>' +
         '<div id="azIntegrityPromptSub" style="font-size:12px;color:#D1D5DB;margin-top:4px;"></div>' +
         '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">' +

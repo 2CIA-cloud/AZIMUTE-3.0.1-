@@ -897,7 +897,7 @@
     if (!box) return;
     const obj = OBJECTIVES[objId] || OBJECTIVES.cidade;
     box.innerHTML = obj.modules.map((m) => (
-      '<span style="display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;background:#161616;border:1px solid rgba(197,168,105,0.45);color:#F2F0EA;font-size:10px;font-weight:700;">'
+      '<span style="display:inline-flex;align-items:center;padding:3px 7px;border-radius:6px;background:#161616;border:1px solid rgba(197,168,105,0.45);color:#F2F0EA;font-size:12px;font-weight:700;">'
       + escapeHtml(m) + "</span>"
     )).join("");
   }
@@ -922,15 +922,15 @@
       if (!arr.length) return "";
       const highlight = s.key === "pendentes" ? "#FBBF24" : "#C5A869";
       return '<div style="border-left:2px solid ' + highlight + ';padding-left:8px;margin-top:4px;">'
-        + '<div style="font-size:10px;font-weight:800;color:' + highlight + ';">' + escapeHtml(s.title.toUpperCase()) + "</div>"
-        + '<div style="font-size:11px;color:#F2F0EA;line-height:1.35;">' + arr.slice(0, 3).map(escapeHtml).join("<br>") + "</div>"
+        + '<div style="font-size:12px;font-weight:800;color:' + highlight + ';">' + escapeHtml(s.title.toUpperCase()) + "</div>"
+        + '<div style="font-size:12px;color:#F2F0EA;line-height:1.35;">' + arr.slice(0, 3).map(escapeHtml).join("<br>") + "</div>"
         + "</div>";
     }).filter(Boolean).join("");
 
     let compHtml = "";
     if (mission.comparison && mission.comparison.compared) {
       const c = mission.comparison;
-      compHtml = '<div style="margin-top:6px;padding:6px;background:#111111;border:1px solid #332E24;border-radius:6px;font-size:10.5px;">'
+      compHtml = '<div style="margin-top:6px;padding:6px;background:#111111;border:1px solid #332E24;border-radius:6px;font-size:12px;">'
         + '<strong style="color:#4ADE80;">CONSENSO:</strong> ' + escapeHtml((c.consensos || []).join(" | ") || "Estruturas alinhadas")
         + (c.divergencias && c.divergencias.length
           ? '<br><strong style="color:#FBBF24;">DIVERGENCIAS:</strong> ' + escapeHtml(c.divergencias.join(" | "))
@@ -941,15 +941,15 @@
     box.style.display = "flex";
     box.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">'
-      + '<strong style="color:#C5A869;font-size:11.5px;">' + escapeHtml(mission.city) + " • " + escapeHtml(mission.objectiveLabel.toUpperCase()) + "</strong>"
-      + '<span style="font-size:10px;color:#4ADE80;">SALVO EM MINHAS PESQUISAS</span>'
+      + '<strong style="color:#C5A869;font-size:12px;">' + escapeHtml(mission.city) + " • " + escapeHtml(mission.objectiveLabel.toUpperCase()) + "</strong>"
+      + '<span style="font-size:12px;color:#4ADE80;">SALVO EM MINHAS PESQUISAS</span>'
       + "</div>"
-      + '<div style="font-size:11px;color:#F2F0EA;">' + escapeHtml(mission.resumo) + "</div>"
+      + '<div style="font-size:12px;color:#F2F0EA;">' + escapeHtml(mission.resumo) + "</div>"
       + compHtml
-      + (rows || '<div style="font-size:10.5px;color:#B0ACA1;">Nenhuma secao estruturada detectada.</div>')
+      + (rows || '<div style="font-size:12px;color:#B0ACA1;">Nenhuma secao estruturada detectada.</div>')
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">'
-      + '<button type="button" id="azNexoWebPlotLastBtn" class="az-atak-tool-btn is-active" style="min-height:38px;font-size:10.5px;">Ver Pinos no Mapa</button>'
-      + '<button type="button" id="azNexoWebSendDeslocBtn" class="az-atak-tool-btn" style="min-height:38px;font-size:10.5px;">Ir p/ Deslocamento</button>'
+      + '<button type="button" id="azNexoWebPlotLastBtn" class="az-atak-tool-btn is-active" style="min-height:38px;font-size:12px;">Ver Pinos no Mapa</button>'
+      + '<button type="button" id="azNexoWebSendDeslocBtn" class="az-atak-tool-btn" style="min-height:38px;font-size:12px;">Ir p/ Deslocamento</button>'
       + "</div>";
 
     const plotBtn = doc.getElementById("azNexoWebPlotLastBtn");
@@ -966,21 +966,21 @@
     if (ownerLabelEl) ownerLabelEl.textContent = "SENHOR / QRA: " + getCurrentOperatorLabel().toUpperCase();
     const items = listMissions();
     if (!items.length) {
-      listEl.innerHTML = '<div style="font-size:11px;color:#B0ACA1;padding:10px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhuma pesquisa salva para este perfil ainda.</div>';
+      listEl.innerHTML = '<div style="font-size:12px;color:#B0ACA1;padding:10px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhuma pesquisa salva para este perfil ainda.</div>';
       return;
     }
     listEl.innerHTML = items.map((m) => (
       '<div style="background:#010101;border:1px solid #332E24;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:5px;">'
       + '<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">'
-      + '<strong style="color:#C5A869;font-size:11.5px;">' + escapeHtml(m.city) + '</strong>'
-      + '<span style="font-size:9.5px;color:#B0ACA1;">' + escapeHtml(m.objectiveLabel || m.objective) + " • " + new Date(m.createdAt || Date.now()).toLocaleDateString("pt-BR") + "</span>"
+      + '<strong style="color:#C5A869;font-size:12px;">' + escapeHtml(m.city) + '</strong>'
+      + '<span style="font-size:12px;color:#B0ACA1;">' + escapeHtml(m.objectiveLabel || m.objective) + " • " + new Date(m.createdAt || Date.now()).toLocaleDateString("pt-BR") + "</span>"
       + "</div>"
-      + '<div style="font-size:10.5px;color:#F2F0EA;line-height:1.3;">' + escapeHtml((m.resumo || "").slice(0, 140)) + "</div>"
+      + '<div style="font-size:12px;color:#F2F0EA;line-height:1.3;">' + escapeHtml((m.resumo || "").slice(0, 140)) + "</div>"
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
-      + '<button type="button" data-nexo-hist-open="' + escapeHtml(m.id) + '" class="az-atak-tool-btn is-active" style="min-height:34px;font-size:10px;padding:4px 8px;">Abrir</button>'
-      + '<button type="button" data-nexo-hist-map="' + escapeHtml(m.id) + '" class="az-atak-tool-btn" style="min-height:34px;font-size:10px;padding:4px 8px;">Mapa</button>'
-      + '<button type="button" data-nexo-hist-dsl="' + escapeHtml(m.id) + '" class="az-atak-tool-btn" style="min-height:34px;font-size:10px;padding:4px 8px;">Deslocamento</button>'
-      + '<button type="button" data-nexo-hist-del="' + escapeHtml(m.id) + '" class="az-atak-tool-btn is-danger" style="min-height:34px;font-size:10px;padding:4px 8px;">Excluir</button>'
+      + '<button type="button" data-nexo-hist-open="' + escapeHtml(m.id) + '" class="az-atak-tool-btn is-active" style="min-height:34px;font-size:12px;padding:4px 8px;">Abrir</button>'
+      + '<button type="button" data-nexo-hist-map="' + escapeHtml(m.id) + '" class="az-atak-tool-btn" style="min-height:34px;font-size:12px;padding:4px 8px;">Mapa</button>'
+      + '<button type="button" data-nexo-hist-dsl="' + escapeHtml(m.id) + '" class="az-atak-tool-btn" style="min-height:34px;font-size:12px;padding:4px 8px;">Deslocamento</button>'
+      + '<button type="button" data-nexo-hist-del="' + escapeHtml(m.id) + '" class="az-atak-tool-btn is-danger" style="min-height:34px;font-size:12px;padding:4px 8px;">Excluir</button>'
       + "</div>"
       + "</div>"
     )).join("");

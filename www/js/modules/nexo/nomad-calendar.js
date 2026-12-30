@@ -542,17 +542,17 @@
     const statusColor = st.status === "ferias" ? "#C084FC" : (st.status === "trabalho" ? "#4ADE80" : "#A1A1AA");
     const riskHtml = st.events.length
       ? st.events.map(function (ev) {
-        return `<div style="padding:7px 9px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);font-size:11.5px;color:#FCD34D;"><strong>Risco de Cassação de Folga:</strong> ${escapeHtml(ev.title)} — ${escapeHtml(ev.venue)} (${escapeHtml(ev.severity || "ALTO")})</div>`;
+        return `<div style="padding:7px 9px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);font-size:12px;color:#FCD34D;"><strong>Risco de Cassação de Folga:</strong> ${escapeHtml(ev.title)} — ${escapeHtml(ev.venue)} (${escapeHtml(ev.severity || "ALTO")})</div>`;
       }).join("")
-      : `<div style="font-size:11px;color:#9CA3AF;">Nenhum jogo de grande porte (Mineirão / Arena MRV) ou evento crítico cadastrado para esta data.</div>`;
+      : `<div style="font-size:12px;color:#9CA3AF;">Nenhum jogo de grande porte (Mineirão / Arena MRV) ou evento crítico cadastrado para esta data.</div>`;
 
     insp.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">` +
       `  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;">` +
-      `    <span style="font-size:11.5px;color:#D4D4D8;font-family:monospace;font-weight:700;">${escapeHtml(formatBrDate(st.date))}</span>` +
+      `    <span style="font-size:12px;color:#D4D4D8;font-family:monospace;font-weight:700;">${escapeHtml(formatBrDate(st.date))}</span>` +
       `    <strong style="font-size:12px;color:${statusColor};">${statusLabel}</strong>` +
       `  </div>` +
-      `  <button type="button" id="azCalQuickAlarmBtn" data-az-quick-alarm="${escapeHtml(st.date)}" style="min-height:38px;padding:6px 10px;border-radius:6px;border:1px solid #C5A869;background:rgba(197,168,105,0.16);color:#E2CE99;font-size:11px;font-weight:800;cursor:pointer;">+ Agendar Alarme neste Dia</button>` +
+      `  <button type="button" id="azCalQuickAlarmBtn" data-az-quick-alarm="${escapeHtml(st.date)}" style="min-height:38px;padding:6px 10px;border-radius:6px;border:1px solid #C5A869;background:rgba(197,168,105,0.16);color:#E2CE99;font-size:12px;font-weight:800;cursor:pointer;">+ Agendar Alarme neste Dia</button>` +
       `</div>` + riskHtml;
   }
 
@@ -608,7 +608,7 @@
         return `<button type="button" class="az-nomad-cal-day-cell" data-az-cal-date="${d.date}" title="${escapeHtml(formatBrDate(d.date) + " • " + d.status + (d.hasCassacaoRisk ? " • Risco de Cassação de Folga" : ""))}" style="background:${bg};border:${border};color:${color};"><span>${d.day}</span><span class="az-nomad-cal-day-indicators"><span class="az-nomad-cal-dot" style="background:${dotColor};"></span>${riskDot}</span></button>`;
       }).join("");
       const wHdr = WEEKDAYS_SHORT.map(function (w) {
-        return `<div style="text-align:center;font-size:10px;color:#9CA3AF;font-weight:800;padding:2px 0;">${w}</div>`;
+        return `<div style="text-align:center;font-size:12px;color:#9CA3AF;font-weight:800;padding:2px 0;">${w}</div>`;
       }).join("");
       return `<div class="az-nomad-cal-month-card">` +
         `<div style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">${m.name}</div>` +
@@ -618,16 +618,16 @@
     }).join("");
 
     const vacListHtml = (cfg.vacations || []).map(function (v) {
-      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(192,132,252,0.4);font-size:11px;color:#E9D5FF;">` +
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:6px;background:rgba(168,85,247,0.14);border:1px solid rgba(192,132,252,0.4);font-size:12px;color:#E9D5FF;">` +
         `<span><b>${escapeHtml(v.label)}</b>: ${escapeHtml(formatBrDate(v.startDate))} até ${escapeHtml(formatBrDate(v.endDate))}</span>` +
         `<button type="button" data-az-vac-del="${escapeHtml(v.id)}" style="background:none;border:none;color:#FCA5A5;font-weight:800;cursor:pointer;">Remover</button></div>`;
-    }).join("") || `<div style="font-size:11px;color:#9CA3AF;">Nenhum período de férias registrado.</div>`;
+    }).join("") || `<div style="font-size:12px;color:#9CA3AF;">Nenhum período de férias registrado.</div>`;
 
     const alarmsHtml = alarms.slice(0, 8).map(function (a) {
-      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:6px;background:#141416;border:1px solid #27272A;font-size:11px;">` +
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:6px;background:#141416;border:1px solid #27272A;font-size:12px;">` +
         `<span style="color:#E4E4E7;"><b>${escapeHtml(a.title)}</b> • ${escapeHtml(formatBrDate(a.dateStr))} ${escapeHtml(a.timeStr)}${a.fired ? (a.silencedByGroup ? " (Silenciado no Grupo)" : " (Disparado)") : ""}</span>` +
         `<button type="button" data-az-alm-del="${escapeHtml(a.id)}" style="background:none;border:none;color:#F87171;font-weight:700;cursor:pointer;">Excluir</button></div>`;
-    }).join("") || `<div style="font-size:11px;color:#9CA3AF;">Nenhum alarme ativo no momento.</div>`;
+    }).join("") || `<div style="font-size:12px;color:#9CA3AF;">Nenhum alarme ativo no momento.</div>`;
 
     mount.innerHTML =
       `<div class="az-nomad-cal-root">` +
@@ -655,33 +655,33 @@
       `      <span style="color:#C084FC;">Férias: <b>${vacCount}d</b></span>` +
       `      <span style="color:#FBBF24;">Jogos BH (Risco de Cassação): <b>${riskCount}d</b></span>` +
       `    </div>` +
-      `    <span id="azNomadCalGroupSilenceBadge" style="font-size:10.5px;font-weight:800;padding:4px 9px;border-radius:999px;${inGroup ? "background:rgba(59,130,246,0.2);color:#93C5FD;border:1px solid rgba(59,130,246,0.5);" : "background:rgba(34,197,94,0.16);color:#86EFAC;border:1px solid rgba(34,197,94,0.4);"}">${inGroup ? "SILENCIADO (Em Grupo Ativo)" : "ALARMES ARMADOS (Segundo Plano)"}</span>` +
+      `    <span id="azNomadCalGroupSilenceBadge" style="font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;${inGroup ? "background:rgba(59,130,246,0.2);color:#93C5FD;border:1px solid rgba(59,130,246,0.5);" : "background:rgba(34,197,94,0.16);color:#86EFAC;border:1px solid rgba(34,197,94,0.4);"}">${inGroup ? "SILENCIADO (Em Grupo Ativo)" : "ALARMES ARMADOS (Segundo Plano)"}</span>` +
       `  </div>` +
       `  <div id="azNomadCalInspector" class="az-nomad-cal-inspector"></div>` +
       `  <div class="az-nomad-cal-months-grid">${monthsHtml}</div>` +
       `  <div class="az-nomad-cal-panels">` +
       `    <div style="background:#18181B;border:1px solid #27272A;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0;">` +
-      `      <button type="button" id="azNomadVacToggleBtn" style="min-height:40px;width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:none;color:#C084FC;font-size:11.5px;font-weight:800;text-transform:uppercase;cursor:pointer;padding:0;">` +
+      `      <button type="button" id="azNomadVacToggleBtn" style="min-height:40px;width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:none;color:#C084FC;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;padding:0;">` +
       `        <span>Férias Anuais (${(cfg.vacations || []).length})</span>` +
-      `        <span style="font-size:10px;color:#E9D5FF;">${vacPanelOpen ? "Fechar" : "Abrir"}</span>` +
+      `        <span style="font-size:12px;color:#E9D5FF;">${vacPanelOpen ? "Fechar" : "Abrir"}</span>` +
       `      </button>` +
       `      <div id="azNomadVacBody" class="${vacPanelOpen ? "" : "hidden"}" style="display:${vacPanelOpen ? "flex" : "none"};flex-direction:column;gap:8px;">` +
       `        <div style="display:flex;gap:6px;flex-wrap:wrap;">` +
       `          <input id="azNomadVacStart" type="date" class="az-nomad-cal-input" style="flex:1 1 115px;" />` +
       `          <input id="azNomadVacEnd" type="date" class="az-nomad-cal-input" style="flex:1 1 115px;" />` +
       `          <input id="azNomadVacLabel" type="text" placeholder="Descrição (ex.: 1º Período)" class="az-nomad-cal-input" style="flex:1 1 140px;" />` +
-      `          <button type="button" id="azNomadVacAddBtn" style="min-height:40px;padding:6px 12px;border-radius:6px;background:rgba(168,85,247,0.28);border:1px solid #C084FC;color:#F3E8FF;font-size:11px;font-weight:800;cursor:pointer;">+ Férias</button>` +
+      `          <button type="button" id="azNomadVacAddBtn" style="min-height:40px;padding:6px 12px;border-radius:6px;background:rgba(168,85,247,0.28);border:1px solid #C084FC;color:#F3E8FF;font-size:12px;font-weight:800;cursor:pointer;">+ Férias</button>` +
       `        </div>` +
       `        <div style="display:flex;flex-direction:column;gap:4px;">${vacListHtml}</div>` +
       `      </div>` +
       `    </div>` +
       `    <div style="background:#18181B;border:1px solid #27272A;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0;">` +
-      `      <button type="button" id="azNomadAlarmsToggleBtn" style="min-height:40px;width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:none;color:#C5A869;font-size:11.5px;font-weight:800;text-transform:uppercase;cursor:pointer;padding:0;">` +
+      `      <button type="button" id="azNomadAlarmsToggleBtn" style="min-height:40px;width:100%;display:flex;align-items:center;justify-content:space-between;background:transparent;border:none;color:#C5A869;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;padding:0;">` +
       `        <span>Alarmes de Turno &amp; Eventos BH (${alarms.length})</span>` +
-      `        <span style="font-size:10px;color:#E2CE99;">${alarmsPanelOpen ? "Fechar" : "Abrir"}</span>` +
+      `        <span style="font-size:12px;color:#E2CE99;">${alarmsPanelOpen ? "Fechar" : "Abrir"}</span>` +
       `      </button>` +
       `      <div id="azNomadAlarmsBody" class="${alarmsPanelOpen ? "" : "hidden"}" style="display:${alarmsPanelOpen ? "flex" : "none"};flex-direction:column;gap:8px;">` +
-      `        <label style="font-size:11px;color:#D4D4D8;display:flex;align-items:center;gap:6px;"><input id="azNomadAutoAlarmToggle" type="checkbox" ${cfg.autoShiftAlarm ? "checked" : ""} /> Alarme Automático de Turno (45 min antes)</label>` +
+      `        <label style="font-size:12px;color:#D4D4D8;display:flex;align-items:center;gap:6px;"><input id="azNomadAutoAlarmToggle" type="checkbox" ${cfg.autoShiftAlarm ? "checked" : ""} /> Alarme Automático de Turno (45 min antes)</label>` +
       `        <div style="display:flex;flex-direction:column;gap:4px;">${alarmsHtml}</div>` +
       `      </div>` +
       `    </div>` +

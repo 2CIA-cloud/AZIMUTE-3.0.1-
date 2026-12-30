@@ -2287,11 +2287,11 @@
     const head = doc.createElement("div");
     head.className = "flex items-center justify-between gap-2";
     const label = doc.createElement("span");
-    label.className = "text-[10px] font-mono font-extrabold uppercase tracking-wider " + (entry.intent === "ai_error" ? "text-red-400" : "text-pmmg-khaki");
+    label.className = "text-[12px] font-mono font-extrabold uppercase tracking-wider " + (entry.intent === "ai_error" ? "text-red-400" : "text-pmmg-khaki");
     label.textContent = entry.providerLabel || entry.title || "NEXO";
     const speakBtn = doc.createElement("button");
     speakBtn.type = "button";
-    speakBtn.className = "px-3 py-2 min-h-[44px] min-w-[44px] rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[10px] font-mono font-bold uppercase cursor-pointer";
+    speakBtn.className = "px-3 py-2 min-h-[44px] min-w-[44px] rounded-lg bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[12px] font-mono font-bold uppercase cursor-pointer";
     speakBtn.textContent = "Ouvir";
     speakBtn.addEventListener("click", function () {
       const spoken = formatReplySpeechText(entry);
@@ -2315,7 +2315,7 @@
 
     if (entry.intent === "deslocamento" && Array.isArray(entry.confirmed) && entry.confirmed.length) {
       const dossierBox = doc.createElement("div");
-      dossierBox.className = "rounded-xl bg-pmmg-black border border-pmmg-border px-2.5 py-2 space-y-1 text-[11px] font-mono text-gray-300";
+      dossierBox.className = "rounded-xl bg-pmmg-black border border-pmmg-border px-2.5 py-2 space-y-1 text-[12px] font-mono text-gray-300";
       entry.confirmed.slice(0, 5).forEach(function (lineTxt) {
         const row = doc.createElement("div");
         row.className = "leading-snug";
@@ -2331,7 +2331,7 @@
       entry.actions.forEach(function (act) {
         const b = doc.createElement("button");
         b.type = "button";
-        b.className = "px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[11px] font-mono font-bold cursor-pointer";
+        b.className = "px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#0D0D0D] border border-[#C5A869] text-[#C5A869] text-[12px] font-mono font-bold cursor-pointer";
         b.textContent = act.label;
         b.addEventListener("click", function () { executeActionObj(act); });
         actWrap.appendChild(b);
@@ -2437,11 +2437,11 @@
     const ttlWrap = doc.createElement("div");
     ttlWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;";
     const ttl = doc.createElement("span");
-    ttl.style.cssText = "font-size:11px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
+    ttl.style.cssText = "font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
     ttl.textContent = entry.pendingReply ? "NOMAD • Processando..." : (entry.providerLabel || entry.title || "NOMAD");
     const voiceStateChip = doc.createElement("span");
     voiceStateChip.id = "azNexoHudVoiceState";
-    voiceStateChip.style.cssText = "font-size:9.5px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #3A362C;border-radius:6px;padding:2px 6px;";
+    voiceStateChip.style.cssText = "font-size:12px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #3A362C;border-radius:6px;padding:2px 6px;";
     voiceStateChip.textContent = (global.AzVoiceTactical && typeof global.AzVoiceTactical.getVoiceHudStatus === "function")
       ? global.AzVoiceTactical.getVoiceHudStatus()
       : "OFFLINE PRONTO";
@@ -2454,7 +2454,7 @@
     if (!entry.pendingReply) {
       const speakBtn = doc.createElement("button");
       speakBtn.type = "button";
-      speakBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;text-transform:uppercase;cursor:pointer;";
+      speakBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;";
       speakBtn.textContent = "Ouvir";
       speakBtn.addEventListener("click", function () {
         const spoken = formatReplySpeechText(entry);
@@ -2469,7 +2469,7 @@
         const stopVoiceBtn = doc.createElement("button");
         stopVoiceBtn.type = "button";
         stopVoiceBtn.id = "azNexoHudStopVoiceBtn";
-        stopVoiceBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;";
+        stopVoiceBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;text-transform:uppercase;cursor:pointer;";
         stopVoiceBtn.textContent = "SILENCIAR";
         stopVoiceBtn.addEventListener("click", function () {
           if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {
@@ -2484,7 +2484,7 @@
 
     const chatBtn = doc.createElement("button");
     chatBtn.type = "button";
-    chatBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:10.5px;font-weight:800;text-transform:uppercase;cursor:pointer;";
+    chatBtn.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:12px;font-weight:800;text-transform:uppercase;cursor:pointer;";
     chatBtn.textContent = "Chat NOMAD";
     chatBtn.addEventListener("click", function () {
       closeHeadlessHudCard();
@@ -2506,7 +2506,7 @@
 
     if (entry.query) {
       const qEl = doc.createElement("div");
-      qEl.style.cssText = "font-size:11px;color:#C5A869;background:#161616;border:1px solid #2E2B24;border-radius:8px;padding:6px 8px;margin-bottom:8px;word-break:break-word;";
+      qEl.style.cssText = "font-size:12px;color:#C5A869;background:#161616;border:1px solid #2E2B24;border-radius:8px;padding:6px 8px;margin-bottom:8px;word-break:break-word;";
       qEl.textContent = "> " + entry.query;
       hud.appendChild(qEl);
     }
@@ -2525,7 +2525,7 @@
       entry.actions.slice(0, 4).forEach(function (act) {
         const b = doc.createElement("button");
         b.type = "button";
-        b.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;";
+        b.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;";
         b.textContent = act.label;
         b.addEventListener("click", function () {
           closeHeadlessHudCard();
@@ -2927,7 +2927,7 @@
       const diagBox = doc.getElementById("azAiConnStatusBox");
       if (diagBox) {
         diagBox.classList.remove("hidden");
-        diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+        diagBox.className = "text-[12px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
         diagBox.textContent = "Chave removida do localStorage. Modo Offline Local ativo.";
       }
       if (typeof global.showToast === "function") global.showToast("Chave IA removida. Modo Offline Local ativo.");
@@ -2955,14 +2955,14 @@
         if (brainNow === "offline") {
           if (diagBox) {
             diagBox.classList.remove("hidden");
-            diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+            diagBox.className = "text-[12px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
             diagBox.textContent = "Nenhuma chave cadastrada. Cole sua chave Gemini acima para testar.";
           }
           return;
         }
         if (diagBox) {
           diagBox.classList.remove("hidden");
-          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
+          diagBox.className = "text-[12px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
           diagBox.textContent = "Testando conexao com a API...";
         }
         testConnBtn.disabled = true;
@@ -3028,7 +3028,7 @@
         if (activeBrain === "offline") {
           if (diagBox) {
             diagBox.classList.remove("hidden");
-            diagBox.className = "text-[11px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
+            diagBox.className = "text-[12px] font-mono text-[#C5A869] bg-[#161616] border border-pmmg-border rounded-xl p-2.5";
             diagBox.textContent = "Modo Offline Local ativo por padrao (nenhuma chave externa configurada).";
           }
           if (typeof global.showToast === "function") global.showToast("Modo Offline Local confirmado.");
@@ -3041,7 +3041,7 @@
         if (diagBox) {
           diagBox.classList.remove("hidden");
           diagBox.textContent = "Chave salva no aparelho. Validando conexao opcional...";
-          diagBox.className = "text-[11px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
+          diagBox.className = "text-[12px] font-mono text-pmmg-khaki bg-[#161616] border border-pmmg-border rounded-xl p-2.5 space-y-1";
         }
         saveAiBtn.disabled = true;
         saveAiBtn.textContent = "Salvando...";

@@ -1187,7 +1187,7 @@
       const sb = document.createElement("button");
       sb.type = "button";
       sb.id = "azNexoHudStopVoiceBtn";
-      sb.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;";
+      sb.style.cssText = "min-height:44px;min-width:44px;padding:0 10px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;text-transform:uppercase;cursor:pointer;";
       sb.textContent = "SILENCIAR";
       sb.addEventListener("click", function () {
         if (global.AzVoiceTactical && typeof global.AzVoiceTactical.stopSpeech === "function") {

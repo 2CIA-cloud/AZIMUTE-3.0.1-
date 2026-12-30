@@ -3380,7 +3380,7 @@
         bar.style.display = "flex";
         hints.forEach(function (h) {
           const pill = doc.createElement("span");
-          pill.style.cssText = "font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:#1A1010;border:1px solid #C5A869;color:#F2F0EA;";
+          pill.style.cssText = "font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;background:#1A1010;border:1px solid #C5A869;color:#F2F0EA;";
           pill.textContent = h;
           bar.appendChild(pill);
         });
@@ -3521,26 +3521,26 @@
       const bg = d.match ? "#0F291A" : "#2D1214";
       const bd = d.match ? "#22C55E" : (d.confusion ? "#F59E0B" : "#EF4444");
       const fg = d.match ? "#4ADE80" : (d.confusion ? "#FCD34D" : "#FCA5A5");
-      return '<div title="Pos ' + d.pos + ': Lido ' + escapeHtml(d.capturedChar) + ' vs Sist ' + escapeHtml(d.refChar) + '" style="display:flex;flex-direction:column;align-items:center;min-width:20px;padding:3px 4px;border-radius:6px;background:' + bg + ';border:1px solid ' + bd + ';font-family:monospace;font-size:11px;font-weight:900;color:' + fg + ';">' +
+      return '<div title="Pos ' + d.pos + ': Lido ' + escapeHtml(d.capturedChar) + ' vs Sist ' + escapeHtml(d.refChar) + '" style="display:flex;flex-direction:column;align-items:center;min-width:20px;padding:3px 4px;border-radius:6px;background:' + bg + ';border:1px solid ' + bd + ';font-family:monospace;font-size:12px;font-weight:900;color:' + fg + ';">' +
         '<span>' + escapeHtml(d.capturedChar) + '</span>' +
-        '<span style="font-size:9px;opacity:0.85;border-top:1px solid rgba(255,255,255,0.12);margin-top:1px;padding-top:1px;">' + escapeHtml(d.refChar) + '</span>' +
+        '<span style="font-size:12px;opacity:0.85;border-top:1px solid rgba(255,255,255,0.12);margin-top:1px;padding-top:1px;">' + escapeHtml(d.refChar) + '</span>' +
       '</div>';
     }).join("");
 
     const confHtml = cmp.confusionAlerts.length > 0
-      ? '<div style="font-size:10px;font-weight:800;color:#FCD34D;background:rgba(245,158,11,0.12);border:1px solid #F59E0B;border-radius:7px;padding:4px 8px;">ALERTA CONFUSÃO ÓPTICA (0/O, 1/I/L, 5/S, 8/B): ' +
+      ? '<div style="font-size:12px;font-weight:800;color:#FCD34D;background:rgba(245,158,11,0.12);border:1px solid #F59E0B;border-radius:7px;padding:4px 8px;">ALERTA CONFUSÃO ÓPTICA (0/O, 1/I/L, 5/S, 8/B): ' +
         cmp.confusionAlerts.map(function (a) { return 'Pos ' + a.pos + ' (' + escapeHtml(a.pair) + ')'; }).join(', ') +
         '</div>'
       : '';
 
     const lenWarn = cmp.lengthMismatch
-      ? '<div style="font-size:10px;color:#FCA5A5;">Comprimento distinto: Lido (' + cmp.captured.length + ') x Sistema (' + cmp.ref.length + ').</div>'
+      ? '<div style="font-size:12px;color:#FCA5A5;">Comprimento distinto: Lido (' + cmp.captured.length + ') x Sistema (' + cmp.ref.length + ').</div>'
       : '';
 
     resEl.innerHTML = [
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:' + statusBg + ';border:1.5px solid ' + statusBorder + ';">',
-        '<strong style="font-size:11.5px;color:' + statusColor + ';letter-spacing:0.04em;">' + escapeHtml(cmp.label) + '</strong>',
-        '<span style="font-size:10px;font-weight:800;color:' + statusColor + ';">' + (cmp.exactMatch ? 'SEM DIVERGÊNCIAS' : (cmp.mismatchCount + ' DIVERGÊNCIA(S)')) + '</span>',
+        '<strong style="font-size:12px;color:' + statusColor + ';letter-spacing:0.04em;">' + escapeHtml(cmp.label) + '</strong>',
+        '<span style="font-size:12px;font-weight:800;color:' + statusColor + ';">' + (cmp.exactMatch ? 'SEM DIVERGÊNCIAS' : (cmp.mismatchCount + ' DIVERGÊNCIA(S)')) + '</span>',
       '</div>',
       lenWarn,
       confHtml,
@@ -3590,7 +3590,7 @@
       }
       if (copyAllBtn) copyAllBtn.style.display = "none";
       if (sendQualifBtn) sendQualifBtn.style.display = "none";
-      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>';
+      listEl.innerHTML = '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:12px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>';
       updateScannerCompareUi();
       return;
     }
@@ -3619,13 +3619,13 @@
       headMeta.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
 
       const tagEl = doc.createElement("span");
-      tagEl.style.cssText = "font-size:9.5px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
+      tagEl.style.cssText = "font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;letter-spacing:0.4px;";
       tagEl.textContent = card.label || "CAMPO";
       headMeta.appendChild(tagEl);
 
       if (card.badge) {
         const bEl = doc.createElement("span");
-        bEl.style.cssText = "font-size:9px;font-weight:800;padding:1px 6px;border-radius:5px;border:1px solid " +
+        bEl.style.cssText = "font-size:12px;font-weight:800;padding:1px 6px;border-radius:5px;border:1px solid " +
           (card.valid === true ? "#4ADE80;color:#4ADE80;background:#0B1910;" : (card.valid === false ? "#EF4444;color:#FCA5A5;background:#1A1010;" : "#3A362C;color:#E0E0E0;background:#161616;"));
         bEl.textContent = card.badge;
         headMeta.appendChild(bEl);
@@ -3654,7 +3654,7 @@
       const copyBtn = doc.createElement("button");
       copyBtn.type = "button";
       copyBtn.className = "az-photo-num-copy-btn";
-      copyBtn.style.cssText = "min-height:44px;min-width:86px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;flex-shrink:0;";
+      copyBtn.style.cssText = "min-height:44px;min-width:86px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;flex-shrink:0;";
       copyBtn.textContent = "COPIAR";
       copyBtn.setAttribute("data-copy-val", card.meta && card.meta.digits ? card.meta.digits : card.value);
       copyBtn.addEventListener("click", function () {
@@ -3670,7 +3670,7 @@
         const portalBtn = doc.createElement("button");
         portalBtn.type = "button";
         portalBtn.className = "az-photo-imei-portal-btn";
-        portalBtn.style.cssText = "min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;flex-shrink:0;";
+        portalBtn.style.cssText = "min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;";
         portalBtn.textContent = "COPIAR + PORTAL";
         portalBtn.addEventListener("click", function () {
           const val = card.meta && card.meta.digits ? card.meta.digits : card.value;
@@ -3688,13 +3688,13 @@
         const sugRow = doc.createElement("div");
         sugRow.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #26231C;padding-top:6px;align-items:center;";
         const lbl = doc.createElement("span");
-        lbl.style.cssText = "font-size:9px;color:#B0ACA1;";
+        lbl.style.cssText = "font-size:12px;color:#B0ACA1;";
         lbl.textContent = "Sugestoes VIN:";
         sugRow.appendChild(lbl);
         card.meta.suggestions.slice(1).forEach(function (sug) {
           const sBtn = doc.createElement("button");
           sBtn.type = "button";
-          sBtn.style.cssText = "min-height:34px;padding:2px 8px;border-radius:6px;background:#161616;border:1px solid " + (sug.checkDigitValid ? "#4ADE80" : "#3A362C") + ";color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;";
+          sBtn.style.cssText = "min-height:34px;padding:2px 8px;border-radius:6px;background:#161616;border:1px solid " + (sug.checkDigitValid ? "#4ADE80" : "#3A362C") + ";color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;";
           sBtn.textContent = sug.vin + (sug.checkDigitValid ? " [ISO OK]" : "");
           sBtn.addEventListener("click", function () {
             copyNumberToClipboard(sug.vin, sBtn);
@@ -3711,7 +3711,7 @@
         fluxBar.className = "az-scanner-fluxo-c-bar";
         fluxBar.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #26231C;padding-top:6px;align-items:center;";
         const fLbl = doc.createElement("span");
-        fLbl.style.cssText = "font-size:9px;font-weight:800;color:#9A968B;text-transform:uppercase;margin-right:2px;";
+        fLbl.style.cssText = "font-size:12px;font-weight:800;color:#9A968B;text-transform:uppercase;margin-right:2px;";
         fLbl.textContent = "Copiar + Abrir:";
         fluxBar.appendChild(fLbl);
 
@@ -3720,7 +3720,7 @@
           fBtn.type = "button";
           fBtn.className = "az-fluxo-c-btn";
           fBtn.setAttribute("data-fluxo-target", kind);
-          fBtn.style.cssText = "min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;text-transform:uppercase;";
+          fBtn.style.cssText = "min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;text-transform:uppercase;";
           fBtn.textContent = kind === "imei" ? "IMEI (Luhn)" : (FLUXO_C_TARGETS[kind] ? FLUXO_C_TARGETS[kind].label : kind.toUpperCase());
           fBtn.addEventListener("click", function () {
             const copyVal = card.meta && card.meta.digits ? card.meta.digits : card.value;
@@ -3742,7 +3742,7 @@
     if (!box) return;
     box.innerHTML = "";
     if (!items || items.length === 0) {
-      box.innerHTML = '<div style="padding:14px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Nenhum registro salvo no histórico ainda.</div>';
+      box.innerHTML = '<div style="padding:14px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:12px;color:#9A968B;">Nenhum registro salvo no histórico ainda.</div>';
       return;
     }
 
@@ -3765,18 +3765,18 @@
       meta.style.cssText = "min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;";
       meta.innerHTML = [
         '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
-          '<strong style="font-size:11px;color:#C5A869;">' + (rec.docLabel ? (escapeHtml(rec.docLabel.toUpperCase()) + " • ") : "") + (rec.dateStr || "--") + " • " + (rec.timeStr || "--") + "</strong>",
-          '<span style="font-size:10px;font-weight:800;color:' + ((rec.certaintyPct || 0) >= 90 ? "#4ADE80" : "#C5A869") + ';">CERTEZA ' + (rec.certaintyPct || 0) + '%</span>',
+          '<strong style="font-size:12px;color:#C5A869;">' + (rec.docLabel ? (escapeHtml(rec.docLabel.toUpperCase()) + " • ") : "") + (rec.dateStr || "--") + " • " + (rec.timeStr || "--") + "</strong>",
+          '<span style="font-size:12px;font-weight:800;color:' + ((rec.certaintyPct || 0) >= 90 ? "#4ADE80" : "#C5A869") + ';">CERTEZA ' + (rec.certaintyPct || 0) + '%</span>',
         '</div>',
-        '<div style="font-size:10.5px;color:#F2F0EA;word-break:break-word;">' + escapeHtml(rec.qth || "--") + "</div>",
-        '<div style="font-size:9.5px;color:#9A968B;">GPS: ' + escapeHtml(rec.coordsText || "--") + "</div>"
+        '<div style="font-size:12px;color:#F2F0EA;word-break:break-word;">' + escapeHtml(rec.qth || "--") + "</div>",
+        '<div style="font-size:12px;color:#9A968B;">GPS: ' + escapeHtml(rec.coordsText || "--") + "</div>"
       ].join("");
       top.appendChild(meta);
       card.appendChild(top);
 
       if (rec.observations) {
         const obs = doc.createElement("div");
-        obs.style.cssText = "background:#161616;border:1px solid #2A2820;border-radius:7px;padding:6px 8px;font-size:10.5px;color:#D6D3C9;";
+        obs.style.cssText = "background:#161616;border:1px solid #2A2820;border-radius:7px;padding:6px 8px;font-size:12px;color:#D6D3C9;";
         obs.textContent = "Obs: " + rec.observations;
         card.appendChild(obs);
       }
@@ -3787,7 +3787,7 @@
       itemsToCopy.forEach(function (c) {
         const b = doc.createElement("button");
         b.type = "button";
-        b.style.cssText = "min-height:38px;padding:4px 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;";
+        b.style.cssText = "min-height:38px;padding:4px 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;";
         b.textContent = (c.label || "COD") + ": " + c.value + " [COPIAR]";
         b.addEventListener("click", function () { copyNumberToClipboard(c.value, b); });
         valsWrap.appendChild(b);
@@ -3798,7 +3798,7 @@
       foot.style.cssText = "display:flex;justify-content:flex-end;";
       const delBtn = doc.createElement("button");
       delBtn.type = "button";
-      delBtn.style.cssText = "min-height:38px;padding:0 10px;border-radius:7px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:10px;font-weight:800;cursor:pointer;";
+      delBtn.style.cssText = "min-height:38px;padding:0 10px;border-radius:7px;background:#1A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:800;cursor:pointer;";
       delBtn.textContent = "Excluir";
       delBtn.addEventListener("click", async function () {
         const nextList = await deleteHistoryRecord(rec.id);
@@ -4061,15 +4061,15 @@
         '<div style="width:100%;max-width:580px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 46px rgba(0,0,0,0.95);color:#F2F0EA;">',
           '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
             '<div style="min-width:0;">',
-              '<div style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Digitalização Offline • Documentos & Códigos</div>',
+              '<div style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;">Digitalização Offline • Documentos & Códigos</div>',
               '<h3 id="azPhotoNumModalTitle" style="margin:2px 0 0;font-size:15px;font-weight:900;color:#FFFFFF;">Scanner</h3>',
             '</div>',
             '<div style="display:flex;gap:6px;align-items:center;">',
-              '<button type="button" id="azScannerDocGuideBtn" style="min-height:44px;padding:0 9px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Guia Doc.</button>',
+              '<button type="button" id="azScannerDocGuideBtn" style="min-height:44px;padding:0 9px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Guia Doc.</button>',
               '<button type="button" id="azPhotoNumCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">✕</button>',
             '</div>',
           '</div>',
-          '<div id="azScannerDocGuideBox" style="display:none;background:#0D0D0D;border-bottom:1px solid #2A2820;padding:8px 12px;font-size:10.5px;color:#D6D3C9;line-height:1.45;">',
+          '<div id="azScannerDocGuideBox" style="display:none;background:#0D0D0D;border-bottom:1px solid #2A2820;padding:8px 12px;font-size:12px;color:#D6D3C9;line-height:1.45;">',
             '<strong style="color:#C5A869;">Guia Rapido de Identificacao:</strong><br>',
             '• <strong>RG (verde papel)</strong>: Titular em destaque no topo, filiacao abaixo e datas separadas (Nascimento x Expedicao). Se plastificado der reflexo, retire do plastico.<br>',
             '• <strong>CIN / CNH / CNH Digital</strong>: CPF, Registro CNH (11 digitos), Categoria e Validade. Na tela do celular evite reflexo direto no vidro.<br>',
@@ -4077,25 +4077,25 @@
             '• <strong>IMEI &amp; Chassi</strong>: IMEI 15 digitos (Luhn); Chassi VIN 17 caracteres sem I/O/Q.',
           '</div>',
           '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex-shrink:0;">',
-            '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
-            '<button type="button" id="azPhotoNumTabHist" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:11px;font-weight:800;cursor:pointer;">Histórico (0)</button>',
-            '<button type="button" id="azPhotoNumTabFace" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;font-size:11px;font-weight:900;cursor:pointer;">Facial 1:1</button>',
+            '<button type="button" id="azPhotoNumTabScan" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Leitura Atual</button>',
+            '<button type="button" id="azPhotoNumTabHist" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Histórico (0)</button>',
+            '<button type="button" id="azPhotoNumTabFace" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Facial 1:1</button>',
           '</div>',
           '<div id="azPhotoNumScanPane" style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;flex:1;">',
             '<input type="file" id="azPhotoNumCameraInput" accept="image/*" capture="environment" style="display:none;">',
             '<input type="file" id="azPhotoNumGalleryInput" accept="image/*" style="display:none;">',
             '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">',
-              '<button type="button" id="azPhotoNumLiveCamBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">Câmera ao Vivo</button>',
-              '<button type="button" id="azPhotoNumCameraBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:10.5px;font-weight:900;cursor:pointer;">Tirar Foto</button>',
-              '<button type="button" id="azPhotoNumGalleryBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:10.5px;font-weight:900;cursor:pointer;">Selecionar Foto</button>',
+              '<button type="button" id="azPhotoNumLiveCamBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Câmera ao Vivo</button>',
+              '<button type="button" id="azPhotoNumCameraBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:900;cursor:pointer;">Tirar Foto</button>',
+              '<button type="button" id="azPhotoNumGalleryBtn" style="min-height:44px;padding:0 6px;border-radius:10px;background:#0D0D0D;border:1.5px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:900;cursor:pointer;">Selecionar Foto</button>',
             '</div>',
             '<div id="azPhotoNumLiveWrap" style="display:none;background:#010101;border:1.5px solid #C5A869;border-radius:10px;padding:8px;flex-direction:column;gap:8px;">',
               '<video id="azPhotoNumLiveVideo" playsinline autoplay muted style="width:100%;max-height:200px;object-fit:cover;border-radius:8px;background:#000;"></video>',
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;">',
-                '<span id="azPhotoNumLiveCertBadge" style="font-size:11px;font-weight:900;padding:4px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;">CERTEZA --%</span>',
+                '<span id="azPhotoNumLiveCertBadge" style="font-size:12px;font-weight:900;padding:4px 8px;border-radius:6px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;">CERTEZA --%</span>',
                 '<div style="display:flex;gap:6px;">',
-                  '<button type="button" id="azPhotoNumLiveStopBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Parar</button>',
-                  '<button type="button" id="azPhotoNumLiveCaptureBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11px;font-weight:900;cursor:pointer;">Capturar</button>',
+                  '<button type="button" id="azPhotoNumLiveStopBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:12px;font-weight:800;cursor:pointer;">Parar</button>',
+                  '<button type="button" id="azPhotoNumLiveCaptureBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Capturar</button>',
                 '</div>',
               '</div>',
               '<div id="azPhotoNumLiveHintsBox" style="display:none;flex-wrap:wrap;gap:5px;margin-top:6px;"></div>',
@@ -4103,54 +4103,54 @@
             '<div id="azPhotoNumPreviewWrap" style="display:none;background:#010101;border:1px solid #2A2820;border-radius:10px;padding:6px;text-align:center;">',
               '<canvas id="azPhotoNumCanvas" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;margin:0 auto;"></canvas>',
               '<div id="azScannerEnhanceBar" style="margin-top:8px;background:#0D0D0D;border:1px solid #2A2820;border-radius:8px;padding:6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">',
-                '<label for="azScannerSharpRange" style="font-size:10px;font-weight:800;color:#C5A869;">NITIDEZ <span id="azScannerSharpVal">55%</span></label>',
+                '<label for="azScannerSharpRange" style="font-size:12px;font-weight:800;color:#C5A869;">NITIDEZ <span id="azScannerSharpVal">55%</span></label>',
                 '<input type="range" id="azScannerSharpRange" min="0" max="100" step="5" value="55" style="flex:1;min-width:90px;accent-color:#C5A869;cursor:pointer;">',
-                '<button type="button" id="azScannerSharpPlusBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:900;cursor:pointer;">Nitidez +</button>',
-                '<button type="button" id="azScannerContrastBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Contraste</button>',
+                '<button type="button" id="azScannerSharpPlusBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Nitidez +</button>',
+                '<button type="button" id="azScannerContrastBtn" style="min-height:44px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Contraste</button>',
               '</div>',
             '</div>',
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">',
               '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">',
-                '<span id="azPhotoNumCertBadge" style="font-size:11px;font-weight:900;padding:4px 9px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;">CERTEZA --%</span>',
-                '<span id="azPhotoNumStatus" style="font-size:10.5px;color:#B0ACA1;font-weight:700;">Tire ou selecione uma foto (CNH, RG, Placa, Chassi VIN, IMEI).</span>',
+                '<span id="azPhotoNumCertBadge" style="font-size:12px;font-weight:900;padding:4px 9px;border-radius:7px;background:#0D0D0D;border:1px solid #3A362C;color:#C5A869;">CERTEZA --%</span>',
+                '<span id="azPhotoNumStatus" style="font-size:12px;color:#B0ACA1;font-weight:700;">Tire ou selecione uma foto (CNH, RG, Placa, Chassi VIN, IMEI).</span>',
               '</div>',
               '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
-                '<button type="button" id="azPhotoNumCopyAllBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:10.5px;font-weight:800;cursor:pointer;align-items:center;">Copiar Todos</button>',
-                '<button type="button" id="azPhotoNumSendQualifBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:10.5px;font-weight:900;cursor:pointer;align-items:center;">Qualificar</button>',
-                '<button type="button" id="azPhotoNumClearBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Limpar</button>',
+                '<button type="button" id="azPhotoNumCopyAllBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;align-items:center;">Copiar Todos</button>',
+                '<button type="button" id="azPhotoNumSendQualifBtn" style="display:none;min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:12px;font-weight:900;cursor:pointer;align-items:center;">Qualificar</button>',
+                '<button type="button" id="azPhotoNumClearBtn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:12px;font-weight:800;cursor:pointer;">Limpar</button>',
               '</div>',
             '</div>',
             '<div id="azPhotoNumHintsBox" style="display:none;flex-wrap:wrap;gap:6px;"></div>',
             '<div id="azScannerDocTypeBar" style="display:none;background:#0D0D0D;border:1px solid #C5A869;border-radius:9px;padding:7px 10px;align-items:center;justify-content:space-between;gap:8px;">',
-              '<span style="font-size:10px;font-weight:800;color:#B0ACA1;text-transform:uppercase;">Identificado</span>',
+              '<span style="font-size:12px;font-weight:800;color:#B0ACA1;text-transform:uppercase;">Identificado</span>',
               '<strong id="azScannerDocTypeVal" style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.4px;">--</strong>',
             '</div>',
             '<div id="azPhotoNumList" style="display:flex;flex-direction:column;gap:8px;">',
-              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:11px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>',
+              '<div style="padding:12px;border:1px dashed #332E24;border-radius:10px;text-align:center;font-size:12px;color:#9A968B;">Aguardando captura legivel (RG, CIN, CNH, Placa, Chassi VIN ou IMEI).</div>',
             '</div>',
             '<div id="azScannerCompareBox" style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
-                '<label for="azScannerCompareInput" style="font-size:10px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;">CONFRONTAR COM SISTEMA (REDS / HÉLIOS / SENATRAN)</label>',
-                '<span id="azScannerCompareCaptured" style="font-size:9.5px;color:#B0ACA1;font-family:monospace;">LIDO: --</span>',
+                '<label for="azScannerCompareInput" style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.04em;text-transform:uppercase;">CONFRONTAR COM SISTEMA (REDS / HÉLIOS / SENATRAN)</label>',
+                '<span id="azScannerCompareCaptured" style="font-size:12px;color:#B0ACA1;font-family:monospace;">LIDO: --</span>',
               '</div>',
               '<div style="display:flex;gap:6px;align-items:center;">',
                 '<input type="text" id="azScannerCompareInput" autocomplete="off" spellcheck="false" placeholder="Digite ou cole placa, chassi VIN, IMEI ou RG do sistema..." style="flex:1;min-width:0;min-height:40px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-family:monospace;font-size:12px;text-transform:uppercase;">',
-                '<button type="button" id="azScannerCompareClearBtn" style="min-height:40px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:10px;font-weight:800;cursor:pointer;">Limpar</button>',
+                '<button type="button" id="azScannerCompareClearBtn" style="min-height:40px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:12px;font-weight:800;cursor:pointer;">Limpar</button>',
               '</div>',
               '<div id="azScannerCompareResult" style="display:none;flex-direction:column;gap:6px;"></div>',
             '</div>',
             '<div id="azPhotoNumRawWrap" style="display:none;background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:6px 8px;">',
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">',
-                '<button type="button" id="azPhotoNumRawToggleBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:10px;font-weight:800;cursor:pointer;">Ver texto lido (opcional)</button>',
-                '<button type="button" id="azPhotoNumReparseBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Reanalisar</button>',
+                '<button type="button" id="azPhotoNumRawToggleBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:12px;font-weight:800;cursor:pointer;">Ver texto lido (opcional)</button>',
+                '<button type="button" id="azPhotoNumReparseBtn" style="min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Reanalisar</button>',
               '</div>',
               '<div id="azPhotoNumRawBody" style="display:none;margin-top:6px;">',
-                '<textarea id="azPhotoNumRawTextEdit" rows="2" style="width:100%;background:#161616;opacity:1;color:#F2F0EA;border:1px solid #3A362C;border-radius:8px;padding:6px 8px;font-size:11px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+                '<textarea id="azPhotoNumRawTextEdit" rows="2" style="width:100%;background:#161616;opacity:1;color:#F2F0EA;border:1px solid #3A362C;border-radius:8px;padding:6px 8px;font-size:12px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
               '</div>',
             '</div>',
             '<div style="background:#0D0D0D;border:1px solid #2A2820;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
-              '<label for="azPhotoNumObsInput" style="font-size:10px;font-weight:800;color:#C5A869;text-transform:uppercase;">Observacoes</label>',
-              '<textarea id="azPhotoNumObsInput" rows="2" placeholder="Anotacoes da abordagem / conferência (chassi, placa, proprietario...)" style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;font-size:11.5px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
+              '<label for="azPhotoNumObsInput" style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;">Observacoes</label>',
+              '<textarea id="azPhotoNumObsInput" rows="2" placeholder="Anotacoes da abordagem / conferência (chassi, placa, proprietario...)" style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #C5A869;border-radius:8px;padding:7px 9px;font-size:12px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
               '<button type="button" id="azPhotoNumSaveBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Salvar</button>',
             '</div>',
           '</div>',
@@ -4158,54 +4158,54 @@
             '<div id="azPhotoNumHistoryList" style="display:flex;flex-direction:column;gap:8px;"></div>',
           '</div>',
           '<div id="azPhotoNumFacePane" style="display:none;padding:12px;overflow-y:auto;flex-direction:column;gap:10px;flex:1;">',
-            '<div id="azFaceHumanBanner" style="background:#1A1308;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;font-size:10.5px;color:#F2F0EA;line-height:1.4;">',
+            '<div id="azFaceHumanBanner" style="background:#1A1308;border:1px solid #C5A869;border-radius:10px;padding:8px 10px;font-size:12px;color:#F2F0EA;line-height:1.4;">',
               '<strong style="color:#C5A869;">CONFERENCIA HUMANA OBRIGATORIA:</strong> Comparacao facial 1:1 sob demanda (foto referencia x abordado). Use o dedo para arrastar o recorte do rosto ou clique em Auto Enquadrar.',
             '</div>',
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
               '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
-                '<span style="font-size:10px;font-weight:900;color:#C5A869;text-transform:uppercase;">Referencia (Procurado)</span>',
+                '<span style="font-size:12px;font-weight:900;color:#C5A869;text-transform:uppercase;">Referencia (Procurado)</span>',
                 '<input type="file" id="azFaceRefCamInput" accept="image/*" capture="environment" style="display:none;">',
                 '<input type="file" id="azFaceRefGalInput" accept="image/*" style="display:none;">',
                 '<canvas id="azFaceRefCanvas" width="240" height="180" style="width:100%;height:150px;object-fit:contain;background:#010101;border:1px solid #2A2820;border-radius:8px;touch-action:none;cursor:crosshair;"></canvas>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
-                  '<button type="button" id="azFaceRefCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Camera</button>',
-                  '<button type="button" id="azFaceRefGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;">Galeria</button>',
+                  '<button type="button" id="azFaceRefCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Camera</button>',
+                  '<button type="button" id="azFaceRefGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Galeria</button>',
                 '</div>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
-                  '<button type="button" id="azFaceRefAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:9.5px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
-                  '<button type="button" id="azFaceRefResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:9.5px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
+                  '<button type="button" id="azFaceRefAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
+                  '<button type="button" id="azFaceRefResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:12px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
                 '</div>',
               '</div>',
               '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
-                '<span style="font-size:10px;font-weight:900;color:#C5A869;text-transform:uppercase;">Abordado (Na Hora)</span>',
+                '<span style="font-size:12px;font-weight:900;color:#C5A869;text-transform:uppercase;">Abordado (Na Hora)</span>',
                 '<input type="file" id="azFaceProbeCamInput" accept="image/*" capture="user" style="display:none;">',
                 '<input type="file" id="azFaceProbeGalInput" accept="image/*" style="display:none;">',
                 '<canvas id="azFaceProbeCanvas" width="240" height="180" style="width:100%;height:150px;object-fit:contain;background:#010101;border:1px solid #2A2820;border-radius:8px;touch-action:none;cursor:crosshair;"></canvas>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
-                  '<button type="button" id="azFaceProbeCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:10px;font-weight:800;cursor:pointer;">Camera</button>',
-                  '<button type="button" id="azFaceProbeGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:10px;font-weight:800;cursor:pointer;">Galeria</button>',
+                  '<button type="button" id="azFaceProbeCamBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Camera</button>',
+                  '<button type="button" id="azFaceProbeGalBtn" style="min-height:38px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Galeria</button>',
                 '</div>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">',
-                  '<button type="button" id="azFaceProbeAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:9.5px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
-                  '<button type="button" id="azFaceProbeResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:9.5px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
+                  '<button type="button" id="azFaceProbeAutoCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Auto Enquadrar</button>',
+                  '<button type="button" id="azFaceProbeResetCropBtn" style="min-height:34px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#B0ACA1;font-size:12px;font-weight:700;cursor:pointer;">Resetar Crop</button>',
                 '</div>',
               '</div>',
             '</div>',
             '<div style="display:flex;gap:6px;flex-wrap:wrap;">',
-              '<button type="button" id="azFaceCompareBtn" style="flex:1;min-height:44px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:11.5px;font-weight:900;cursor:pointer;">Comparar Rostos 1:1</button>',
-              '<button type="button" id="azFaceSendQualifBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:10.5px;font-weight:800;cursor:pointer;">Qualificar</button>',
-              '<button type="button" id="azFaceClearBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:10.5px;font-weight:800;cursor:pointer;">Limpar</button>',
+              '<button type="button" id="azFaceCompareBtn" style="flex:1;min-height:44px;padding:0 12px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Comparar Rostos 1:1</button>',
+              '<button type="button" id="azFaceSendQualifBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;">Qualificar</button>',
+              '<button type="button" id="azFaceClearBtn" style="min-height:44px;padding:0 10px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#D1D5DB;font-size:12px;font-weight:800;cursor:pointer;">Limpar</button>',
             '</div>',
             '<div id="azFaceResultBox" style="display:none;background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:10px;flex-direction:column;gap:8px;">',
               '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">',
-                '<strong style="font-size:11px;color:#F2F0EA;text-transform:uppercase;">Resultado 1:1</strong>',
+                '<strong style="font-size:12px;color:#F2F0EA;text-transform:uppercase;">Resultado 1:1</strong>',
                 '<span id="azFaceScoreBadge" style="font-size:12px;font-weight:900;padding:4px 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;">--% SIMILARIDADE</span>',
               '</div>',
               '<div style="width:100%;height:8px;background:#161616;border-radius:999px;overflow:hidden;border:1px solid #2A2820;">',
                 '<div id="azFaceScoreBar" style="width:0%;height:100%;background:#C5A869;transition:width 0.25s ease;"></div>',
               '</div>',
-              '<div id="azFaceResultSummary" style="font-size:11px;color:#F2F0EA;font-weight:700;">Aguardando comparacao.</div>',
-              '<div id="azFaceHumanAlert" style="display:none;background:#1A1010;border:1px solid #EF4444;border-radius:8px;padding:7px 9px;font-size:10.5px;font-weight:800;color:#FCA5A5;">Conferencia humana obrigatoria.</div>',
+              '<div id="azFaceResultSummary" style="font-size:12px;color:#F2F0EA;font-weight:700;">Aguardando comparacao.</div>',
+              '<div id="azFaceHumanAlert" style="display:none;background:#1A1010;border:1px solid #EF4444;border-radius:8px;padding:7px 9px;font-size:12px;font-weight:800;color:#FCA5A5;">Conferencia humana obrigatoria.</div>',
             '</div>',
           '</div>',
         '</div>'

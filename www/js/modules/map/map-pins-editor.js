@@ -566,10 +566,10 @@
            </div>`
         : "";
       body.innerHTML = `
-        <div style="font-size:8.5px;color:#9E9A8F;font-weight:800;">COR DO MARCADOR:</div>
+        <div style="font-size:12px;color:#9E9A8F;font-weight:800;">COR DO MARCADOR:</div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">${swatches}</div>
         ${camHtml}
-        <button type="button" id="azFtOpenPinModalBtn" class="az-atak-tool-btn" style="width:100%;min-height:44px;font-size:9.5px;">TROCAR ÍCONE / RÓTULO</button>`;
+        <button type="button" id="azFtOpenPinModalBtn" class="az-atak-tool-btn" style="width:100%;min-height:44px;font-size:12px;">TROCAR ÍCONE / RÓTULO</button>`;
 
       body.querySelectorAll("[data-ft-pin-col]").forEach(function (sw) {
         sw.addEventListener("click", function () {

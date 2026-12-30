@@ -31,10 +31,10 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
             if (badge) {
                 if (angle !== 0) {
                     badge.textContent = 'Eixo: Rotação de Tela (+' + angle + '°)';
-                    badge.className = 'text-[10px] font-mono bg-pmmg-khakiBadge text-pmmg-gold px-2.5 py-1 rounded-lg border border-pmmg-gold/40';
+                    badge.className = 'text-[12px] font-mono bg-pmmg-khakiBadge text-pmmg-gold px-2.5 py-1 rounded-lg border border-pmmg-gold/40';
                 } else {
                     badge.textContent = 'Eixo: Vertical Padrão (0°)';
-                    badge.className = 'text-[10px] font-mono bg-pmmg-dark text-gray-300 px-2.5 py-1 rounded-lg border border-pmmg-border';
+                    badge.className = 'text-[12px] font-mono bg-pmmg-dark text-gray-300 px-2.5 py-1 rounded-lg border border-pmmg-border';
                 }
             }
             return angle;
@@ -50,7 +50,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
 
             if (stateBadge) {
                 stateBadge.textContent = 'SENSOR INDISPONÍVEL';
-                stateBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-red-950 text-red-400 border border-red-500/50';
+                stateBadge.className = 'px-2 py-0.5 rounded text-[12px] font-extrabold uppercase bg-red-950 text-red-400 border border-red-500/50';
             }
             if (unavailBox) unavailBox.classList.remove('hidden');
             if (activeBox) activeBox.classList.add('hidden');
@@ -78,7 +78,7 @@ window.AzOrbeConfig = { minTickMs: 65, rawDeadzoneDeg: 3, visualDeadzoneDeg: 0.8
 
             if (stateBadge) {
                 stateBadge.textContent = 'SENSOR ATIVO';
-                stateBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/50';
+                stateBadge.className = 'px-2 py-0.5 rounded text-[12px] font-extrabold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/50';
             }
             if (unavailBox) unavailBox.classList.add('hidden');
             if (activeBox) activeBox.classList.remove('hidden');

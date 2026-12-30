@@ -306,8 +306,8 @@
       const isAct = st.profileId === pid;
       btn.setAttribute("aria-pressed", isAct ? "true" : "false");
       btn.className = isAct
-        ? "min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border-2 border-[#C5A869] text-[11px] font-mono font-extrabold uppercase cursor-pointer transition-all"
-        : "min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border hover:border-[#C5A869]/60 text-[11px] font-mono font-bold uppercase cursor-pointer transition-all";
+        ? "min-h-[44px] px-2.5 py-2 rounded-xl bg-[#0D0D0D] text-[#C5A869] border-2 border-[#C5A869] text-[12px] font-mono font-extrabold uppercase cursor-pointer transition-all"
+        : "min-h-[44px] px-2.5 py-2 rounded-xl bg-[#161616] text-gray-300 border border-pmmg-border hover:border-[#C5A869]/60 text-[12px] font-mono font-bold uppercase cursor-pointer transition-all";
     });
     const gpsSel = document.getElementById("azModGpsFreqSelect");
     const ramSel = document.getElementById("azModRamScopeSelect");

@@ -38,14 +38,14 @@
     if (!layersInfo) return "";
     return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0;">' +
       '<div style="padding:6px 8px;background:#141414;border:1px solid ' + levelColor(layersInfo.link.level) + ';border-radius:7px;">' +
-        '<div style="font-size:9px;font-weight:900;color:#C5A869;">ENLACE</div>' +
-        '<div style="font-size:10.5px;font-weight:800;color:' + levelColor(layersInfo.link.level) + ';">' + escFn(layersInfo.link.label) + '</div>' +
-        '<div style="font-size:9px;color:#9CA3AF;">' + escFn(layersInfo.link.detail) + '</div>' +
+        '<div style="font-size:12px;font-weight:900;color:#C5A869;">ENLACE</div>' +
+        '<div style="font-size:12px;font-weight:800;color:' + levelColor(layersInfo.link.level) + ';">' + escFn(layersInfo.link.label) + '</div>' +
+        '<div style="font-size:12px;color:#9CA3AF;">' + escFn(layersInfo.link.detail) + '</div>' +
       '</div>' +
       '<div style="padding:6px 8px;background:#141414;border:1px solid ' + levelColor(layersInfo.integrity.level) + ';border-radius:7px;">' +
-        '<div style="font-size:9px;font-weight:900;color:#C5A869;">INTEGRIDADE</div>' +
-        '<div style="font-size:10.5px;font-weight:800;color:' + levelColor(layersInfo.integrity.level) + ';">' + escFn(layersInfo.integrity.label) + '</div>' +
-        '<div style="font-size:9px;color:#9CA3AF;">' + escFn(layersInfo.integrity.detail) + '</div>' +
+        '<div style="font-size:12px;font-weight:900;color:#C5A869;">INTEGRIDADE</div>' +
+        '<div style="font-size:12px;font-weight:800;color:' + levelColor(layersInfo.integrity.level) + ';">' + escFn(layersInfo.integrity.label) + '</div>' +
+        '<div style="font-size:12px;color:#9CA3AF;">' + escFn(layersInfo.integrity.detail) + '</div>' +
       '</div>' +
     '</div>';
   }
@@ -57,19 +57,19 @@
     var bioSpTxt = bio && Number.isFinite(bio.spo2) ? (Math.round(bio.spo2) + "%") : "--";
     var bioTmpTxt = bio && Number.isFinite(bio.temp) ? (bio.temp.toFixed(1) + "°C") : "--";
     var bioStTxt = bio && bio.status ? escFn(bio.status) : "Sem sensor";
-    return '<div style="margin:6px 0;padding:6px 8px;background:#141414;border:1px solid ' + (bio ? bioBorderCol : "#262629") + ';border-radius:7px;font-size:10.5px;">' +
+    return '<div style="margin:6px 0;padding:6px 8px;background:#141414;border:1px solid ' + (bio ? bioBorderCol : "#262629") + ';border-radius:7px;font-size:12px;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;"><strong style="color:#C5A869;">SINAIS VITAIS</strong><span style="color:' + (bio ? bioBorderCol : "#9CA3AF") + ';font-weight:800;">' + bioStTxt + '</span></div>' +
       '<div style="color:#F5F5F5;">FC: <strong>' + bioFcTxt + '</strong> • SpO2: <strong>' + bioSpTxt + '</strong> • Temp: <strong>' + bioTmpTxt + '</strong></div>' +
-      (bio && bio.reason && bio.severity !== "normal" ? ('<div style="color:' + bioBorderCol + ';font-size:10px;margin-top:2px;">' + escFn(bio.reason) + '</div>') : "") +
+      (bio && bio.reason && bio.severity !== "normal" ? ('<div style="color:' + bioBorderCol + ';font-size:12px;margin-top:2px;">' + escFn(bio.reason) + '</div>') : "") +
       '</div>';
   }
 
   function buildSosDetailHtml(mate, escFn) {
     if (!mate || !mate.emergency) return "";
-    return '<div style="margin:6px 0;padding:8px;background:#2A0B0B;border:1.5px solid #D32F2F;border-radius:7px;font-size:10.5px;">' +
+    return '<div style="margin:6px 0;padding:8px;background:#2A0B0B;border:1.5px solid #D32F2F;border-radius:7px;font-size:12px;">' +
       '<div style="font-weight:900;color:#EF4444;">MODO DE SOCORRO ATIVO' + (mate.sosOrigin ? (" (" + escFn(mate.sosOrigin) + ")") : "") + '</div>' +
       (mate.sosBundle && mate.sosBundle.qth ? ('<div style="color:#F5F5F5;margin-top:2px;">QTH: ' + escFn(mate.sosBundle.qth) + '</div>') : "") +
-      '<button type="button" id="azMateSosRouteBtn" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:10.5px;font-weight:900;cursor:pointer;">ROTA ATE INTEGRANTE</button>' +
+      '<button type="button" id="azMateSosRouteBtn" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;border:1px solid #C5A869;background:#0D0D0D;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">ROTA ATE INTEGRANTE</button>' +
       '</div>';
   }
 
@@ -94,7 +94,7 @@
   function buildRevokeDeviceBtnHtml(mate, roomCode, isAdmin, escFn) {
     if (!isAdmin || !mate || !mate.lastDeviceId) return "";
     var isDevRevoked = Boolean(global.AzCrypto && typeof global.AzCrypto.isDeviceRevoked === "function" && global.AzCrypto.isDeviceRevoked(roomCode, mate.lastDeviceId));
-    return '<div style="margin-top:6px;"><button type="button" id="azMateRevokeDeviceBtn" style="width:100%;padding:6px 10px;border-radius:7px;border:1px solid ' + (isDevRevoked ? "#C5A869" : "#B71C1C") + ';background:#141414;color:' + (isDevRevoked ? "#C5A869" : "#FCA5A5") + ';font:800 10px system-ui,sans-serif;cursor:pointer;">' + (isDevRevoked ? "Liberar Aparelho (" + escFn(mate.lastDeviceId) + ")" : "Revogar Aparelho (" + escFn(mate.lastDeviceId) + ")") + '</button></div>';
+    return '<div style="margin-top:6px;"><button type="button" id="azMateRevokeDeviceBtn" style="width:100%;padding:6px 10px;border-radius:7px;border:1px solid ' + (isDevRevoked ? "#C5A869" : "#B71C1C") + ';background:#141414;color:' + (isDevRevoked ? "#C5A869" : "#FCA5A5") + ';font:800 12px system-ui,sans-serif;cursor:pointer;">' + (isDevRevoked ? "Liberar Aparelho (" + escFn(mate.lastDeviceId) + ")" : "Revogar Aparelho (" + escFn(mate.lastDeviceId) + ")") + '</button></div>';
   }
 
   global.AzMateInspectorUi = {

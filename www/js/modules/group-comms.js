@@ -446,7 +446,7 @@ carregarUnidades1RPM();
     seenMsgIds.clear();
     const box = document.getElementById("azWaChatMessages");
     if (box) {
-      box.innerHTML = '<div style="text-align:center;font-size:11.5px;color:#D1D5DB;background:#161616;border:1px solid #28271F;padding:8px 12px;border-radius:10px;align-self:center;">Entre na sala com seu Nome e cor exclusiva para trocar mensagens, fotos, coordenadas e audio PTT com a equipe.</div>';
+      box.innerHTML = '<div style="text-align:center;font-size:12px;color:#D1D5DB;background:#161616;border:1px solid #28271F;padding:8px 12px;border-radius:10px;align-self:center;">Entre na sala com seu Nome e cor exclusiva para trocar mensagens, fotos, coordenadas e audio PTT com a equipe.</div>';
     }
     try {
       const raw = localStorage.getItem(chatStorageKey(norm));
@@ -471,11 +471,11 @@ carregarUnidades1RPM();
       ov.style.cssText = "display:none;position:fixed;inset:0;z-index:var(--az-z-modal-mid,100085);background:rgba(1,1,1,0.94);flex-direction:column;align-items:center;justify-content:center;padding:max(14px,var(--az-safe-top,0px)) max(14px,var(--az-safe-right,0px)) max(14px,var(--az-safe-bottom,0px)) max(14px,var(--az-safe-left,0px));gap:10px;";
       ov.innerHTML =
         '<div style="width:100%;max-width:640px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#161616;border:1px solid #C5A869;border-radius:10px;padding:8px 12px;">' +
-          '<span id="azChatLightboxTitle" style="font-size:11px;font-weight:900;color:#C5A869;font-family:var(--az-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">FOTO DO GRUPO</span>' +
+          '<span id="azChatLightboxTitle" style="font-size:12px;font-weight:900;color:#C5A869;font-family:var(--az-font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">FOTO DO GRUPO</span>' +
           '<button type="button" id="azChatLightboxCloseBtn" class="az-atak-tool-btn" style="min-height:40px;padding:0 12px;">FECHAR</button>' +
         '</div>' +
         '<img id="azChatLightboxImg" alt="Foto ampliada" style="max-width:100%;max-height:76dvh;border-radius:10px;border:1.5px solid #C5A869;object-fit:contain;background:#0D0D0D;">' +
-        '<div id="azChatLightboxCap" style="max-width:640px;font-size:11.5px;color:#F2F0EA;font-family:var(--az-font-mono);text-align:center;"></div>';
+        '<div id="azChatLightboxCap" style="max-width:640px;font-size:12px;color:#F2F0EA;font-family:var(--az-font-mono);text-align:center;"></div>';
       document.body.appendChild(ov);
       ov.querySelector("#azChatLightboxCloseBtn").addEventListener("click", function () { ov.style.display = "none"; });
       ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.style.display = "none"; });
@@ -741,7 +741,7 @@ carregarUnidades1RPM();
       const dotSize = Number(sizePx) || 22;
       const op = selected ? "1" : (lockedInRoom ? "0.18" : (taken ? "0.22" : "1"));
       return `<button type="button" data-op-color="${c.id}" ${disabled ? "disabled" : ""} title="${title}" style="width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;cursor:${disabled ? "not-allowed" : "pointer"};"><span style="width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${c.hex};border:${selected ? "2.5px solid #FFFFFF" : "1.5px solid rgba(255,255,255,0.42)"};box-shadow:${selected ? "0 0 0 2px #C5A869" : "none"};opacity:${op};pointer-events:none;display:block;"></span></button>`;
-    }).join("") + (lockedInRoom ? `<span class="az-color-lock-badge" style="display:inline-flex;align-items:center;gap:4px;font-size:8px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #C5A869;border-radius:5px;padding:2px 6px;margin-left:2px;">COR TRAVADA NA SALA</span>` : "");
+    }).join("") + (lockedInRoom ? `<span class="az-color-lock-badge" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:900;color:#C5A869;background:#161616;border:1px solid #C5A869;border-radius:5px;padding:2px 6px;margin-left:2px;">COR TRAVADA NA SALA</span>` : "");
 
     wrap.querySelectorAll("[data-op-color]").forEach(function (btn) {
       btn.addEventListener("click", function (ev) {
@@ -804,11 +804,11 @@ carregarUnidades1RPM();
     bubble.setAttribute("data-wa-msg-id", msgId);
     bubble.setAttribute("data-wa-subroom", normalized.subroomId || "geral");
     bubble.style.cssText = isMine
-      ? "align-self:flex-end;max-width:85%;background:#1C1A14;border:1px solid #C5A869;border-radius:12px 12px 2px 12px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);"
-      : `align-self:flex-start;max-width:85%;background:#161616;border:1px solid ${hex};border-radius:12px 12px 12px 2px;padding:7px 10px;font-size:11.5px;font-family:var(--az-font-mono);`;
+      ? "align-self:flex-end;max-width:85%;background:#1C1A14;border:1px solid #C5A869;border-radius:12px 12px 2px 12px;padding:7px 10px;font-size:12px;font-family:var(--az-font-mono);"
+      : `align-self:flex-start;max-width:85%;background:#161616;border:1px solid ${hex};border-radius:12px 12px 12px 2px;padding:7px 10px;font-size:12px;font-family:var(--az-font-mono);`;
 
     const coordLink = (typeof normalized.lat === "number" && typeof normalized.lng === "number")
-      ? `<button type="button" data-focus-lat="${normalized.lat}" data-focus-lng="${normalized.lng}" style="margin-top:5px;display:inline-block;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 8px;font-size:9.5px;font-weight:800;cursor:pointer;">VER NO MAPA (${normalized.lat.toFixed(4)}, ${normalized.lng.toFixed(4)})</button>`
+      ? `<button type="button" data-focus-lat="${normalized.lat}" data-focus-lng="${normalized.lng}" style="margin-top:5px;display:inline-block;background:#0D0D0D;color:#C5A869;border:1px solid #C5A869;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:800;cursor:pointer;">VER NO MAPA (${normalized.lat.toFixed(4)}, ${normalized.lng.toFixed(4)})</button>`
       : "";
 
     const photoHtml = normalized.dataUrl
@@ -816,16 +816,16 @@ carregarUnidades1RPM();
       : "";
 
     const ticksMeta = isMine
-      ? `<span data-wa-statuslbl-for="${msgId}" style="font-size:8.5px;color:#9E9A8F;">${statusLabelShort(normalized.status)}</span><span data-wa-ticks-for="${msgId}" style="display:inline-flex;align-items:center;">${renderWaStatusTicksSvg(normalized.status)}</span>`
+      ? `<span data-wa-statuslbl-for="${msgId}" style="font-size:12px;color:#9E9A8F;">${statusLabelShort(normalized.status)}</span><span data-wa-ticks-for="${msgId}" style="display:inline-flex;align-items:center;">${renderWaStatusTicksSvg(normalized.status)}</span>`
       : "";
     const scopeTag = normalized.scope === "subroom" && normalized.subroomName
-      ? `<span style="font-size:8px;color:#C5A869;background:#0D0D0D;border:1px solid #C5A869;border-radius:4px;padding:1px 4px;margin-left:4px;">${escapeChatHtml(normalized.subroomName)}</span>`
+      ? `<span style="font-size:12px;color:#C5A869;background:#0D0D0D;border:1px solid #C5A869;border-radius:4px;padding:1px 4px;margin-left:4px;">${escapeChatHtml(normalized.subroomName)}</span>`
       : "";
 
     bubble.innerHTML =
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px;">` +
-        `<strong style="font-size:10.5px;color:${isMine ? "#C5A869" : hex};">${escapeChatHtml(isMine ? (tac.myQra || "VOCE") : normalized.qra)}${scopeTag}</strong>` +
-        `<span style="display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:#9E9A8F;font-family:var(--az-font-mono);"><span>${timeStr}</span>${ticksMeta}</span>` +
+        `<strong style="font-size:12px;color:${isMine ? "#C5A869" : hex};">${escapeChatHtml(isMine ? (tac.myQra || "VOCE") : normalized.qra)}${scopeTag}</strong>` +
+        `<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#9E9A8F;font-family:var(--az-font-mono);"><span>${timeStr}</span>${ticksMeta}</span>` +
       `</div>` +
       (normalized.text ? `<div style="color:#F2F0EA;line-height:1.38;word-break:break-word;">${escapeChatHtml(normalized.text)}</div>` : "") +
       photoHtml +
@@ -882,7 +882,7 @@ carregarUnidades1RPM();
       const selfCol = tac.emergencyActive ? "#EF4444" : getColorHex(tac.myColorId);
       const selfSvg = shapeFn ? shapeFn(tac.myShape || "triangulo", selfCol, 12, 0, { emergency: Boolean(tac.emergencyActive) }) : "";
       const selfRoleTag = tac.myCrewRole ? ` [${tac.myCrewRole}]` : "";
-      const selfChipHtml = `<button type="button" id="azWaSelfRoleChip" title="Toque para escolher função (CMT, P1, P2, MOT)" style="display:inline-flex;align-items:center;gap:4px;background:#161616;border:1.5px solid ${selfCol};color:#C5A869;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:900;white-space:nowrap;cursor:pointer;">${selfSvg}<span>${escapeChatHtml((tac.myQra || "VOCÊ") + selfRoleTag)}</span></button>`;
+      const selfChipHtml = `<button type="button" id="azWaSelfRoleChip" title="Toque para escolher função (CMT, P1, P2, MOT)" style="display:inline-flex;align-items:center;gap:4px;background:#161616;border:1.5px solid ${selfCol};color:#C5A869;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer;">${selfSvg}<span>${escapeChatHtml((tac.myQra || "VOCÊ") + selfRoleTag)}</span></button>`;
       const matesChipsHtml = mates.map(function (m) {
         let dStr = "";
         if (tac.myPos) {
@@ -893,7 +893,7 @@ carregarUnidades1RPM();
         const sSvg = shapeFn ? shapeFn(m.shape || "triangulo", mCol, 12, 0, { emergency: Boolean(m.emergency) }) : "";
         const subBadge = (m.subroomName && m.subroomId !== "geral") ? ` [${m.subroomName}]` : "";
         const roleBadge = m.crewRole ? ` (${m.crewRole})` : "";
-        return `<button type="button" data-wa-mate="${m.uid}" style="display:inline-flex;align-items:center;gap:4px;background:#0D0D0D;border:1px solid ${mCol};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:9.5px;font-weight:800;white-space:nowrap;cursor:pointer;">${sSvg}<span>${escapeChatHtml(m.qra + roleBadge)}${escapeChatHtml(subBadge)}${escapeChatHtml(dStr)}</span></button>`;
+        return `<button type="button" data-wa-mate="${m.uid}" style="display:inline-flex;align-items:center;gap:4px;background:#0D0D0D;border:1px solid ${mCol};color:#F2F0EA;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;">${sSvg}<span>${escapeChatHtml(m.qra + roleBadge)}${escapeChatHtml(subBadge)}${escapeChatHtml(dStr)}</span></button>`;
       }).join("");
       chips.innerHTML = selfChipHtml + matesChipsHtml;
       const selfRoleChip = chips.querySelector("#azWaSelfRoleChip");
@@ -1946,7 +1946,7 @@ carregarUnidades1RPM();
       const shapeFn = window.AzTac && typeof window.AzTac.buildOperatorShapeSvg === "function" ? window.AzTac.buildOperatorShapeSvg : null;
       const mates = Object.values(tac.teammates || {});
       if (mates.length === 0) {
-        roster.innerHTML = `<div style="font-size:9px;color:#9E9A8F;background:#0D0D0D;border:1px solid #28271F;border-radius:7px;padding:8px;text-align:center;">${online ? "Você está na sala (1 online). Aguardando outros operadores." : "Entre em uma sala para gerenciar o canal de áudio da equipe."}</div>`;
+        roster.innerHTML = `<div style="font-size:12px;color:#9E9A8F;background:#0D0D0D;border:1px solid #28271F;border-radius:7px;padding:8px;text-align:center;">${online ? "Você está na sala (1 online). Aguardando outros operadores." : "Entre em uma sala para gerenciar o canal de áudio da equipe."}</div>`;
       } else {
         roster.innerHTML = mates.map(function (m) {
           const blk = tac.audioBlockedUids && tac.audioBlockedUids.has(m.uid);
@@ -1957,11 +1957,11 @@ carregarUnidades1RPM();
             <div style="display:flex;align-items:center;gap:6px;min-width:0;">
               ${sSvg}
               <div style="min-width:0;">
-                <div style="font-size:9.5px;font-weight:900;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(m.qra || "ALIADO").replace(/</g, "&lt;")}${subTxt ? `<span style="color:#C5A869;">${subTxt.replace(/</g, "&lt;")}</span>` : ""}</div>
-                <div style="font-size:7.5px;font-weight:800;color:${blk ? "#FCA5A5" : (m.emergency ? "#EF4444" : "#4ADE80")};">${blk ? "REMOVIDO DO ÁUDIO" : (m.emergency ? "PRIORIDADE SOCORRO" : "NO CANAL DE ÁUDIO")}</div>
+                <div style="font-size:12px;font-weight:900;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(m.qra || "ALIADO").replace(/</g, "&lt;")}${subTxt ? `<span style="color:#C5A869;">${subTxt.replace(/</g, "&lt;")}</span>` : ""}</div>
+                <div style="font-size:12px;font-weight:800;color:${blk ? "#FCA5A5" : (m.emergency ? "#EF4444" : "#4ADE80")};">${blk ? "REMOVIDO DO ÁUDIO" : (m.emergency ? "PRIORIDADE SOCORRO" : "NO CANAL DE ÁUDIO")}</div>
               </div>
             </div>
-            <button type="button" class="az-atak-tool-btn ${blk ? "is-active" : "is-danger"}" data-comms-audio-uid="${m.uid}" style="height:24px !important;padding:0 7px !important;font-size:8px !important;flex-shrink:0;">${blk ? "READMITIR" : "REMOVER ÁUDIO"}</button>
+            <button type="button" class="az-atak-tool-btn ${blk ? "is-active" : "is-danger"}" data-comms-audio-uid="${m.uid}" style="height:24px !important;padding:0 7px !important;font-size:12px !important;flex-shrink:0;">${blk ? "READMITIR" : "REMOVER ÁUDIO"}</button>
           </div>`;
         }).join("");
         roster.querySelectorAll("[data-comms-audio-uid]").forEach(function (btn) {
@@ -2086,12 +2086,12 @@ carregarUnidades1RPM();
     });
     const candidates = Array.from(combined.values()).slice(0, 10);
     picker.innerHTML =
-      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:900;color:#C5A869;">ADICIONAR / CONVIDAR MEMBRO</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;font-weight:900;color:#C5A869;">ADICIONAR / CONVIDAR MEMBRO</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
       `<div style="display:flex;gap:5px;"><input id="azWaAddPolInp" type="text" class="az-team-input" placeholder="Buscar N. de Policia ou Indicativo..." style="flex:1;"><button type="button" id="azWaAddInviteBtn" class="az-atak-tool-btn is-active">Convidar</button></div>` +
       `<div id="azWaAddCandidates" style="display:flex;flex-wrap:wrap;gap:4px;">` +
         (candidates.length ? candidates.map(function (c) {
           return `<button type="button" class="az-qra-chip" data-add-pol="${escapeChatHtml(c.policeNumber || c.indicativo)}">+ ${escapeChatHtml(c.indicativo || c.policeNumber)}</button>`;
-        }).join("") : `<span style="font-size:10px;color:#9CA3AF;">Nenhum perfil salvo. Use Enviar Convite ou busque pelo N. de Policia.</span>`) +
+        }).join("") : `<span style="font-size:12px;color:#9CA3AF;">Nenhum perfil salvo. Use Enviar Convite ou busque pelo N. de Policia.</span>`) +
       `</div>`;
     picker.querySelector("#azWaPickerCloseBtn")?.addEventListener("click", function () { picker.style.display = "none"; });
     const getActiveRoomPass = function () {
@@ -2144,10 +2144,10 @@ carregarUnidades1RPM();
     picker.style.display = "flex";
     const mates = Object.values(tac.teammates || {});
     picker.innerHTML =
-      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:10px;font-weight:900;color:#FCA5A5;">REMOVER MEMBRO DA SALA</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:12px;font-weight:900;color:#FCA5A5;">REMOVER MEMBRO DA SALA</span><button type="button" id="azWaPickerCloseBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">✕</button></div>` +
       (mates.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${mates.map(function (m) {
-        return `<button type="button" class="az-atak-tool-btn is-danger" data-rem-uid="${escapeChatHtml(m.uid)}" style="height:30px !important;padding:0 9px !important;font-size:9.5px !important;">Remover ${escapeChatHtml(m.qra || "Operador")}</button>`;
-      }).join("")}</div>` : `<span style="font-size:10px;color:#9CA3AF;">Nenhum outro membro conectado nesta sala no momento.</span>`);
+        return `<button type="button" class="az-atak-tool-btn is-danger" data-rem-uid="${escapeChatHtml(m.uid)}" style="height:30px !important;padding:0 9px !important;font-size:12px !important;">Remover ${escapeChatHtml(m.qra || "Operador")}</button>`;
+      }).join("")}</div>` : `<span style="font-size:12px;color:#9CA3AF;">Nenhum outro membro conectado nesta sala no momento.</span>`);
     picker.querySelector("#azWaPickerCloseBtn")?.addEventListener("click", function () { picker.style.display = "none"; });
     picker.querySelectorAll("[data-rem-uid]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -2706,13 +2706,13 @@ carregarUnidades1RPM();
       if (!pill) {
         pill = document.createElement("div");
         pill.id = "azK9DiscreetPill";
-        pill.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99960;background:#0D0D0D;border:1.5px solid " + col + ";border-radius:999px;padding:5px 12px;display:flex;align-items:center;gap:8px;font:700 11px system-ui,sans-serif;color:#F5F5F5;box-shadow:0 4px 14px rgba(0,0,0,0.72);max-width:92vw;white-space:nowrap;";
+        pill.style.cssText = "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:99960;background:#0D0D0D;border:1.5px solid " + col + ";border-radius:999px;padding:5px 12px;display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif;color:#F5F5F5;box-shadow:0 4px 14px rgba(0,0,0,0.72);max-width:92vw;white-space:nowrap;";
         document.body.appendChild(pill);
       } else {
         pill.style.borderColor = col;
       }
       const stopHtml = canStop
-        ? '<button type="button" id="azK9DiscreetStopBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font:800 10px system-ui,sans-serif;cursor:pointer;">Encerrar</button>'
+        ? '<button type="button" id="azK9DiscreetStopBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font:800 12px system-ui,sans-serif;cursor:pointer;">Encerrar</button>'
         : "";
       pill.innerHTML =
         '<span style="width:8px;height:8px;border-radius:50%;background:' + col + ';display:inline-block;flex-shrink:0;"></span>' +
@@ -2950,7 +2950,7 @@ carregarUnidades1RPM();
       if (!card) {
         card = document.createElement("div");
         card.id = "azReagruparStatusCard";
-        card.style.cssText = "position:fixed;top:106px;left:50%;transform:translateX(-50%);z-index:99962;background:#0D0D0D;border:1.5px solid " + col + ";border-radius:999px;padding:5px 12px;display:flex;align-items:center;gap:8px;font:800 11px system-ui,sans-serif;color:" + col + ";box-shadow:0 4px 16px rgba(0,0,0,0.75);max-width:92vw;white-space:nowrap;";
+        card.style.cssText = "position:fixed;top:106px;left:50%;transform:translateX(-50%);z-index:99962;background:#0D0D0D;border:1.5px solid " + col + ";border-radius:999px;padding:5px 12px;display:flex;align-items:center;gap:8px;font:800 12px system-ui,sans-serif;color:" + col + ";box-shadow:0 4px 16px rgba(0,0,0,0.75);max-width:92vw;white-space:nowrap;";
         document.body.appendChild(card);
       } else {
         card.style.borderColor = col;
@@ -2963,7 +2963,7 @@ carregarUnidades1RPM();
       card.innerHTML =
         '<span style="width:8px;height:8px;border-radius:50%;background:' + col + ';display:inline-block;"></span>' +
         '<span>REAGRUPAR \u2022 ' + escapeChatHtml(r.qra || "EQUIPE") + escapeChatHtml(dStr) + '</span>' +
-        '<button type="button" id="azReagruparEncerrarBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font:800 10px system-ui,sans-serif;cursor:pointer;">Encerrar</button>';
+        '<button type="button" id="azReagruparEncerrarBtn" style="background:' + col + ';color:#0D0D0D;border:none;border-radius:999px;padding:3px 9px;font:800 12px system-ui,sans-serif;cursor:pointer;">Encerrar</button>';
       const btn = document.getElementById("azReagruparEncerrarBtn");
       if (btn) {
         btn.onclick = function () {
@@ -3017,7 +3017,7 @@ carregarUnidades1RPM();
           el.className = "az-reagrupar-pin";
           el.style.cssText = "display:flex;flex-direction:column;align-items:center;cursor:pointer;";
           el.innerHTML =
-            '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid ' + col + ';color:' + col + ';font:900 10.5px system-ui,sans-serif;letter-spacing:.6px;box-shadow:0 3px 12px rgba(0,0,0,0.85);">REAGRUPAR</div>' +
+            '<div style="padding:3px 8px;border-radius:6px;background:#0D0D0D;border:1.5px solid ' + col + ';color:' + col + ';font:900 12px system-ui,sans-serif;letter-spacing:.6px;box-shadow:0 3px 12px rgba(0,0,0,0.85);">REAGRUPAR</div>' +
             '<div style="width:2px;height:8px;background:' + col + ';"></div>' +
             '<div style="position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;">' +
               '<svg width="30" height="30" viewBox="0 0 30 30" style="position:absolute;inset:0;animation:azReagruparSpin 2.4s linear infinite;">' +
@@ -3028,7 +3028,7 @@ carregarUnidades1RPM();
                 '<circle cx="10" cy="10" r="3.2" fill="' + col + '"/>' +
               '</svg>' +
             '</div>' +
-            '<div style="margin-top:2px;padding:1px 5px;border-radius:4px;background:#161616;border:1px solid ' + col + ';font:800 9px system-ui,sans-serif;color:' + col + ';">' + escapeChatHtml(r.qra || "EQUIPE") + '</div>';
+            '<div style="margin-top:2px;padding:1px 5px;border-radius:4px;background:#161616;border:1px solid ' + col + ';font:800 12px system-ui,sans-serif;color:' + col + ';">' + escapeChatHtml(r.qra || "EQUIPE") + '</div>';
           el.addEventListener("click", function (ev) {
             ev.stopPropagation();
             if (r.ownerUid === tac.myId) {

@@ -475,7 +475,7 @@
     const closeBtn = doc.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "az-tkb-key is-fn az-tkb-close";
-    closeBtn.style.cssText = "flex:0 0 auto;min-width:60px;min-height:26px;height:26px;max-height:26px;padding:0 8px;font-size:11px;";
+    closeBtn.style.cssText = "flex:0 0 auto;min-width:60px;min-height:26px;height:26px;max-height:26px;padding:0 8px;font-size:12px;";
     closeBtn.textContent = "Ocultar";
     closeBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
     closeBtn.addEventListener("click", function () { close(true); });
