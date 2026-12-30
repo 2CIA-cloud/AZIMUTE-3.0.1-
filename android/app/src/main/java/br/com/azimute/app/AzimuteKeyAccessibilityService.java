@@ -179,7 +179,7 @@ public class AzimuteKeyAccessibilityService extends AccessibilityService {
                     }
                 });
             }
-        } catch (SecurityException | Throwable ignored) {}
+        } catch (Throwable ignored) {}
     }
 
     private void dispatchWithCapture(String actionId, String source) {

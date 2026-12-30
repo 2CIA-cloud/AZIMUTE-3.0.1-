@@ -12,13 +12,10 @@
 
   const CFG_KEY = "az_nomad_calendar_cfg_v1";
   const ALARMS_KEY = "az_nomad_calendar_alarms_v1";
-  const DOBRADINHA_ANCHOR_DATE = "2026-12-08"; // Terça-feira, Dia 0 do ciclo de 14 dias
-  // Semana 1: Ter(T), Qua(F), Qui(T), Sex(T), Sáb(F), Dom(F), Seg(T)
-  // Semana 2: Ter(F), Qua(T), Qui(F), Sex(F), Sáb(T), Dom(T), Seg(F)
-  const DOBRADINHA_CYCLE = [
-    true, false, true, true, false, false, true,
-    false, true, false, false, true, true, false
-  ];
+  const DOBRADINHA_ANCHOR_DATE = "2026-12-29"; // Terça-feira 29/12/2026: Dia 0 do ciclo 2x2 (Dobradinha 2)
+  // Dobradinha 2: 29/12 e 30/12 Trabalho; 31/12 e 01/01 Folga; 02/01 e 03/01 Trabalho...
+  // Dobradinha 1: exatamente o inverso da Dobradinha 2
+  const DOBRADINHA_2_CYCLE = [true, true, false, false];
 
   const MONTHS_PT = [
     "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -27,7 +24,9 @@
   const WEEKDAYS_SHORT = ["D", "S", "T", "Q", "Q", "S", "S"];
 
   const SCALE_LABELS = {
-    dobradinha: "Escala Dobradinha",
+    dobradinha2: "Dobradinha 2",
+    dobradinha1: "Dobradinha 1",
+    dobradinha: "Dobradinha 2",
     "12x36": "12x36",
     "24x48": "24x48",
     "24x72": "24x72",
@@ -35,29 +34,10 @@
     custom: "Personalizada"
   };
 
-  const BH_MAJOR_MATCHES = [
-    { month: 1, day: 18, title: "Cruzeiro x Atlético-MG (Mineiro)", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 2, day: 8, title: "Atlético-MG x Cruzeiro (Clássico)", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 2, day: 14, title: "Desfiles e Blocos Oficiais de Carnaval BH", venue: "Centro / Pampulha", cassacaoRisk: true, severity: "ALTO" },
-    { month: 3, day: 8, title: "Final do Campeonato Mineiro — Jogo 1", venue: "Mineirão", cassacaoRisk: true, severity: "CRÍTICO" },
-    { month: 3, day: 15, title: "Final do Campeonato Mineiro — Jogo 2", venue: "Arena MRV", cassacaoRisk: true, severity: "CRÍTICO" },
-    { month: 4, day: 12, title: "Cruzeiro x Flamengo (Brasileirão)", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 4, day: 26, title: "Atlético-MG x Palmeiras (Brasileirão)", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 5, day: 10, title: "Cruzeiro x Atlético-MG (Brasileirão)", venue: "Mineirão", cassacaoRisk: true, severity: "CRÍTICO" },
-    { month: 5, day: 24, title: "Atlético-MG x Flamengo (Brasileirão)", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 6, day: 14, title: "Oitavas / Libertadores em BH", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 6, day: 28, title: "Copa do Brasil / Arraial de BH", venue: "Arena MRV / Mineirão", cassacaoRisk: true, severity: "MÉDIO" },
-    { month: 7, day: 19, title: "Cruzeiro x Palmeiras (Brasileirão)", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 8, day: 9, title: "Atlético-MG x Cruzeiro (Returno)", venue: "Arena MRV", cassacaoRisk: true, severity: "CRÍTICO" },
-    { month: 8, day: 23, title: "Quartas Libertadores / Copa do Brasil", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 9, day: 7, title: "Operação 7 de Setembro & Clássico Regional", venue: "Centro / Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 9, day: 20, title: "Atlético-MG x São Paulo (Brasileirão)", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 10, day: 11, title: "Cruzeiro x Corinthians (Brasileirão)", venue: "Mineirão", cassacaoRisk: true, severity: "ALTO" },
-    { month: 10, day: 25, title: "Semifinal Nacional / Mega Show Arena MRV", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 11, day: 15, title: "Final / Decisão Copa em Belo Horizonte", venue: "Mineirão", cassacaoRisk: true, severity: "CRÍTICO" },
-    { month: 11, day: 29, title: "Atlético-MG x Botafogo (Reta Final)", venue: "Arena MRV", cassacaoRisk: true, severity: "ALTO" },
-    { month: 12, day: 6, title: "Volta da Pampulha & Rodada Final Mineirão", venue: "Mineirão / Orla", cassacaoRisk: true, severity: "ALTO" },
-    { month: 12, day: 31, title: "Virada de Ano BH — Operação Réveillon", venue: "Pampulha / Praça da Liberdade", cassacaoRisk: true, severity: "ALTO" }
+  // Campeonato Mineiro 2027 (BH): sem datas inventadas; editar conforme tabela oficial FMF 2027
+  const MINEIRO_2027_EVENTS = [
+    // Exemplo de formato quando confirmado pela FMF 2027:
+    // { date: "2027-02-07", title: "Atlético-MG x Cruzeiro (Clássico - Mineiro 2027)", venue: "Arena MRV", isClassic: true, cassacaoRisk: true, severity: "ALTO" }
   ];
 
   let uiBound = false;
@@ -95,8 +75,8 @@
   function getDefaultConfig() {
     const now = new Date();
     return {
-      year: now.getFullYear(),
-      scaleType: "dobradinha",
+      year: Math.max(2027, now.getFullYear()),
+      scaleType: "dobradinha2",
       scaleUserSelected: false,
       anchorDate: DOBRADINHA_ANCHOR_DATE,
       customWorkDays: 1,
@@ -174,19 +154,16 @@
 
   function getBhEventsForDate(ymd, cfgOverride) {
     const cfg = cfgOverride || loadConfig();
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ""));
-    if (!m) return [];
-    const mon = Number(m[2]);
-    const day = Number(m[3]);
     const out = [];
-    BH_MAJOR_MATCHES.forEach(function (ev) {
-      if (ev.month === mon && ev.day === day) {
+    MINEIRO_2027_EVENTS.forEach(function (ev) {
+      if (ev && ev.date === ymd) {
         out.push(Object.assign({ date: ymd, isFixedBh: true }, ev));
       }
     });
     (cfg.customEvents || []).forEach(function (ce) {
       if (ce && ce.date === ymd) {
-        out.push(Object.assign({ cassacaoRisk: true, severity: "MÉDIO", venue: "BH / RMBH", isCustom: true }, ce));
+        const isClassic = Boolean(ce.isClassic || /classico|clássico|atletico\s*x\s*cruzeiro|cruzeiro\s*x\s*atletico/i.test(String(ce.title || "")));
+        out.push(Object.assign({ cassacaoRisk: true, isClassic: isClassic, severity: isClassic ? "ALTO" : "MÉDIO", venue: "BH / RMBH", isCustom: true }, ce));
       }
     });
     return out;
@@ -210,14 +187,13 @@
   function computeRawScaleWork(ymd, cfg) {
     const targetMs = parseYmdUtcMs(ymd);
     if (!Number.isFinite(targetMs)) return false;
-    const scale = String(cfg.scaleType || "dobradinha").toLowerCase();
-    if (scale === "dobradinha") {
-      const anchorStr = cfg.anchorDate || DOBRADINHA_ANCHOR_DATE;
-      const anchorMs = parseYmdUtcMs(anchorStr);
-      const baseMs = Number.isFinite(anchorMs) ? anchorMs : parseYmdUtcMs(DOBRADINHA_ANCHOR_DATE);
+    const scale = String(cfg.scaleType || "dobradinha2").toLowerCase();
+    if (scale === "dobradinha2" || scale === "dobradinha1" || scale === "dobradinha") {
+      const baseMs = parseYmdUtcMs(DOBRADINHA_ANCHOR_DATE);
       const diffDays = Math.round((targetMs - baseMs) / 86400000);
-      const pos14 = ((diffDays % 14) + 14) % 14;
-      return Boolean(DOBRADINHA_CYCLE[pos14]);
+      const pos4 = ((diffDays % 4) + 4) % 4;
+      const isWork2 = Boolean(DOBRADINHA_2_CYCLE[pos4]);
+      return scale === "dobradinha1" ? !isWork2 : isWork2;
     }
     if (scale === "expediente") {
       const dow = new Date(targetMs).getUTCDay();
@@ -244,6 +220,7 @@
     const vac = isDateInVacation(ymd, cfg.vacations);
     const events = getBhEventsForDate(ymd, cfg);
     const hasCassacaoRisk = events.some(function (ev) { return Boolean(ev.cassacaoRisk); });
+    const hasClassic = events.some(function (ev) { return Boolean(ev.isClassic); });
     const rawWork = computeRawScaleWork(ymd, cfg);
     const status = vac ? "ferias" : (rawWork ? "trabalho" : "folga");
     return {
@@ -254,7 +231,8 @@
       isVacation: Boolean(vac),
       vacationLabel: vac ? (vac.label || "Férias") : "",
       events: events,
-      hasCassacaoRisk: hasCassacaoRisk
+      hasCassacaoRisk: hasCassacaoRisk,
+      hasClassic: hasClassic
     };
   }
 
@@ -539,12 +517,13 @@
     const statusLabel = st.status === "ferias"
       ? "FÉRIAS (" + escapeHtml(st.vacationLabel) + ")"
       : (st.status === "trabalho" ? "DIA DE TRABALHO (" + escapeHtml(scaleLbl) + ")" : "FOLGA PREVISTA (" + escapeHtml(scaleLbl) + ")");
-    const statusColor = st.status === "ferias" ? "#C084FC" : (st.status === "trabalho" ? "#4ADE80" : "#A1A1AA");
+    const statusColor = st.status === "ferias" ? "#C084FC" : (st.status === "trabalho" ? "#F87171" : "#4ADE80");
     const riskHtml = st.events.length
       ? st.events.map(function (ev) {
-        return `<div style="padding:7px 9px;border-radius:6px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.55);font-size:12px;color:#FCD34D;"><strong>Risco de Cassação de Folga:</strong> ${escapeHtml(ev.title)} — ${escapeHtml(ev.venue)} (${escapeHtml(ev.severity || "ALTO")})</div>`;
+        const fullTag = ev.isClassic ? "Possível Escala Full (risco de cassação de folga)" : "Risco de Cassação de Folga";
+        return `<div style="padding:7px 9px;border-radius:6px;background:rgba(249,115,22,0.16);border:1px solid #F97316;font-size:12px;color:#FDBA74;"><strong>${fullTag}:</strong> ${escapeHtml(ev.title)} — ${escapeHtml(ev.venue)}</div>`;
       }).join("")
-      : `<div style="font-size:12px;color:#9CA3AF;">Nenhum jogo de grande porte (Mineirão / Arena MRV) ou evento crítico cadastrado para esta data.</div>`;
+      : `<div style="font-size:12px;color:#9CA3AF;">Campeonato Mineiro 2027: datas de clássicos a confirmar (FMF 2027) — adicione eventos abaixo quando publicados.</div>`;
 
     insp.innerHTML =
       `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">` +
@@ -581,31 +560,31 @@
     const monthsHtml = grid.months.map(function (m) {
       const blanks = Array(m.firstWeekday).fill(`<div aria-hidden="true"></div>`).join("");
       const cells = m.days.map(function (d) {
-        let bg = "#1F1F23";
-        let border = "1px solid #303036";
-        let color = "#A1A1AA";
-        let dotColor = "#52525B";
+        let bg = "rgba(34,197,94,0.20)";
+        let border = "1px solid rgba(74,222,128,0.55)";
+        let color = "#DCFCE7";
+        let dotColor = "#4ADE80";
         if (d.isVacation) {
           bg = "rgba(168,85,247,0.24)";
           border = "1px solid rgba(192,132,252,0.75)";
           color = "#F3E8FF";
           dotColor = "#C084FC";
         } else if (d.isWork) {
-          bg = "rgba(34,197,94,0.20)";
-          border = "1px solid rgba(74,222,128,0.6)";
-          color = "#DCFCE7";
-          dotColor = "#4ADE80";
+          bg = "rgba(201,91,91,0.26)";
+          border = "1px solid rgba(201,91,91,0.70)";
+          color = "#FEE2E2";
+          dotColor = "#EF4444";
         }
-        if (d.hasCassacaoRisk) {
-          border = "1.5px solid #F59E0B";
+        if (d.hasClassic) {
+          border = "2px solid #F97316";
         }
         if (d.date === selectedDateStr) {
           border = "2px solid #FFFFFF";
         }
-        const riskDot = d.hasCassacaoRisk
-          ? `<span class="az-nomad-cal-dot" style="background:#F59E0B;"></span>`
+        const riskDot = d.hasClassic
+          ? `<span class="az-nomad-cal-dot" style="background:#F97316;"></span>`
           : "";
-        return `<button type="button" class="az-nomad-cal-day-cell" data-az-cal-date="${d.date}" title="${escapeHtml(formatBrDate(d.date) + " • " + d.status + (d.hasCassacaoRisk ? " • Risco de Cassação de Folga" : ""))}" style="background:${bg};border:${border};color:${color};"><span>${d.day}</span><span class="az-nomad-cal-day-indicators"><span class="az-nomad-cal-dot" style="background:${dotColor};"></span>${riskDot}</span></button>`;
+        return `<button type="button" class="az-nomad-cal-day-cell" data-az-cal-date="${d.date}" title="${escapeHtml(formatBrDate(d.date) + " • " + d.status + (d.hasClassic ? " • Clássico / Escala Full" : ""))}" style="background:${bg};border:${border};color:${color};"><span>${d.day}</span><span class="az-nomad-cal-day-indicators"><span class="az-nomad-cal-dot" style="background:${dotColor};"></span>${riskDot}</span></button>`;
       }).join("");
       const wHdr = WEEKDAYS_SHORT.map(function (w) {
         return `<div style="text-align:center;font-size:12px;color:#9CA3AF;font-weight:800;padding:2px 0;">${w}</div>`;
@@ -634,7 +613,8 @@
       `  <div class="az-nomad-cal-toolbar">` +
       `    <label class="az-nomad-cal-field"><span>Ano</span><select id="azNomadCalYear" class="az-nomad-cal-input">${[2025, 2026, 2027, 2028].map(function (y) { return `<option value="${y}" ${cfg.year === y ? "selected" : ""}>${y}</option>`; }).join("")}</select></label>` +
       `    <label class="az-nomad-cal-field"><span>Escala</span><select id="azNomadCalScale" class="az-nomad-cal-input">` +
-      `      <option value="dobradinha" ${cfg.scaleType === "dobradinha" ? "selected" : ""}>Escala Dobradinha</option>` +
+      `      <option value="dobradinha2" ${(cfg.scaleType === "dobradinha2" || cfg.scaleType === "dobradinha") ? "selected" : ""}>Dobradinha 2</option>` +
+      `      <option value="dobradinha1" ${cfg.scaleType === "dobradinha1" ? "selected" : ""}>Dobradinha 1</option>` +
       `      <option value="12x36" ${cfg.scaleType === "12x36" ? "selected" : ""}>12x36</option>` +
       `      <option value="24x48" ${cfg.scaleType === "24x48" ? "selected" : ""}>24x48</option>` +
       `      <option value="24x72" ${cfg.scaleType === "24x72" ? "selected" : ""}>24x72</option>` +
@@ -650,10 +630,10 @@
       `  </div>` +
       `  <div class="az-nomad-cal-legend">` +
       `    <div class="az-nomad-cal-legend-items">` +
-      `      <span style="color:#4ADE80;">Trabalho: <b>${workCount}d</b></span>` +
-      `      <span style="color:#A1A1AA;">Folga: <b>${offCount}d</b></span>` +
+      `      <span style="color:#F87171;">Trabalho: <b>${workCount}d</b></span>` +
+      `      <span style="color:#4ADE80;">Folga: <b>${offCount}d</b></span>` +
       `      <span style="color:#C084FC;">Férias: <b>${vacCount}d</b></span>` +
-      `      <span style="color:#FBBF24;">Jogos BH (Risco de Cassação): <b>${riskCount}d</b></span>` +
+      `      <span style="color:#F97316;">Clássicos / Mineiro 2027 (a confirmar FMF): <b>${riskCount}d</b></span>` +
       `    </div>` +
       `    <span id="azNomadCalGroupSilenceBadge" style="font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;${inGroup ? "background:rgba(59,130,246,0.2);color:#93C5FD;border:1px solid rgba(59,130,246,0.5);" : "background:rgba(34,197,94,0.16);color:#86EFAC;border:1px solid rgba(34,197,94,0.4);"}">${inGroup ? "SILENCIADO (Em Grupo Ativo)" : "ALARMES ARMADOS (Segundo Plano)"}</span>` +
       `  </div>` +
@@ -698,9 +678,11 @@
         const cur = loadConfig();
         if (tgt.id === "azNomadCalYear") { cur.year = parseInt(tgt.value, 10) || cur.year; saveConfig(cur); renderCalendarUi(); }
         else if (tgt.id === "azNomadCalScale") {
-          cur.scaleType = tgt.value || "dobradinha";
+          cur.scaleType = tgt.value || "dobradinha2";
           cur.scaleUserSelected = true;
-          if (cur.scaleType === "dobradinha") cur.anchorDate = DOBRADINHA_ANCHOR_DATE;
+          if (cur.scaleType === "dobradinha2" || cur.scaleType === "dobradinha1" || cur.scaleType === "dobradinha") {
+            cur.anchorDate = DOBRADINHA_ANCHOR_DATE;
+          }
           saveConfig(cur);
           renderCalendarUi();
         }

@@ -4548,6 +4548,36 @@ assert(
   chgJson.versoes[0].correcoes.length > 0,
   'changelog.json deve conter novidades e correcoes estruturadas'
 );
+
+// Verificar Escala Dobradinha 1 e Dobradinha 2 (ciclo 2x2 ancorado em 29/12/2026)
+const calSandbox = vm.createContext({
+  console, Date, Math, Set, Map, JSON,
+  localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } },
+  setInterval: () => 0
+});
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/nexo/nomad-calendar.js'), 'utf8'), calSandbox);
+const dob2Days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'].map(
+  d => calSandbox.AzNomadCalendar.getDayScheduleStatus(d, { scaleType: 'dobradinha2', vacations: [], customEvents: [] }).status
+);
+assert(
+  dob2Days[0] === 'trabalho' &&
+  dob2Days[1] === 'folga' &&
+  dob2Days[2] === 'folga' &&
+  dob2Days[3] === 'trabalho' &&
+  dob2Days[4] === 'trabalho',
+  'Dobradinha 2 deve seguir ciclo 2x2: 30/12 T, 31/12 F, 01/01 F, 02/01 T, 03/01 T; obteve: ' + dob2Days.join(',')
+);
+const dob1Days = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'].map(
+  d => calSandbox.AzNomadCalendar.getDayScheduleStatus(d, { scaleType: 'dobradinha1', vacations: [], customEvents: [] }).status
+);
+assert(
+  dob1Days[0] === 'folga' &&
+  dob1Days[1] === 'trabalho' &&
+  dob1Days[2] === 'trabalho' &&
+  dob1Days[3] === 'folga' &&
+  dob1Days[4] === 'folga',
+  'Dobradinha 1 deve ser o inverso da Dobradinha 2; obteve: ' + dob1Days.join(',')
+);
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');
