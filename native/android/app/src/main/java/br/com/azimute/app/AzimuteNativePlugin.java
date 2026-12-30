@@ -4578,6 +4578,257 @@ public class AzimuteNativePlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private volatile boolean apkDownloadCancelled = false;
+    private volatile boolean apkDownloadRunning = false;
+
+    private long getInstalledVersionCodeLong() {
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return pi.getLongVersionCode();
+            }
+            return pi.versionCode;
+        } catch (Exception ignored) {
+            return 0L;
+        }
+    }
+
+    private boolean canInstallUnknownApps() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                return getContext().getPackageManager().canRequestPackageInstalls();
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @PluginMethod
+    public void getInstalledAppVersion(PluginCall call) {
+        try {
+            android.content.pm.PackageInfo pi = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            JSObject ret = new JSObject();
+            ret.put("versionName", pi.versionName != null ? pi.versionName : "1.0.0");
+            ret.put("versionCode", getInstalledVersionCodeLong());
+            ret.put("canInstallPackages", canInstallUnknownApps());
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("getInstalledAppVersion failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void openInstallUnknownAppsSettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("openInstallUnknownAppsSettings failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void cancelApkDownload(PluginCall call) {
+        apkDownloadCancelled = true;
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void installDownloadedApk(PluginCall call) {
+        File apkFile = new File(getContext().getCacheDir(), "azimute-update.apk");
+        if (!apkFile.exists() || apkFile.length() < 100_000L) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "not_found");
+            call.resolve(ret);
+            return;
+        }
+        if (!canInstallUnknownApps()) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("needsPermission", true);
+            call.resolve(ret);
+            return;
+        }
+        boolean launched = launchApkInstaller(apkFile);
+        JSObject ret = new JSObject();
+        ret.put("ok", launched);
+        call.resolve(ret);
+    }
+
+    private boolean launchApkInstaller(File apkFile) {
+        try {
+            Uri contentUri = androidx.core.content.FileProvider.getUriForFile(
+                getContext(),
+                getContext().getPackageName() + ".fileprovider",
+                apkFile
+            );
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(installIntent);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void emitApkProgress(long downloaded, long total, int percent, String status) {
+        JSObject ev = new JSObject();
+        ev.put("bytesDownloaded", downloaded);
+        ev.put("totalBytes", total);
+        ev.put("percent", percent);
+        ev.put("status", status);
+        notifyListeners("apkDownloadProgress", ev);
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        String urlStr = call.getString("url", "");
+        long expectedCode = call.getInt("expectedVersionCode", 0);
+        if (urlStr == null || !urlStr.startsWith("https://")) {
+            call.reject("URL HTTPS invalida");
+            return;
+        }
+        long installedCode = getInstalledVersionCodeLong();
+        if (expectedCode > 0 && installedCode >= expectedCode) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "already_installed");
+            ret.put("installedVersionCode", installedCode);
+            call.resolve(ret);
+            return;
+        }
+        if (apkDownloadRunning) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("reason", "already_downloading");
+            call.resolve(ret);
+            return;
+        }
+
+        apkDownloadCancelled = false;
+        apkDownloadRunning = true;
+
+        new Thread(() -> {
+            File partFile = new File(getContext().getCacheDir(), "azimute-update.apk.part");
+            File finalFile = new File(getContext().getCacheDir(), "azimute-update.apk");
+            HttpURLConnection conn = null;
+            try {
+                String curUrl = urlStr;
+                int code = 0;
+                for (int hop = 0; hop < 6; hop++) {
+                    if (apkDownloadCancelled) throw new InterruptedException("cancelled");
+                    conn = (HttpURLConnection) new java.net.URL(curUrl).openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(25000);
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setRequestProperty("User-Agent", "AzimuteUpdater/1.0");
+                    code = conn.getResponseCode();
+                    if (code >= 300 && code < 400) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || !loc.startsWith("https://")) {
+                            throw new IOException("Redirecionamento invalido");
+                        }
+                        curUrl = loc;
+                        continue;
+                    }
+                    break;
+                }
+                if (code != 200 || conn == null) {
+                    throw new IOException("HTTP " + code);
+                }
+                long totalBytes = conn.getContentLengthLong();
+                if (partFile.exists()) partFile.delete();
+                emitApkProgress(0L, totalBytes, 0, "downloading");
+
+                byte[] buf = new byte[16384];
+                long downloaded = 0L;
+                long lastEmitAt = 0L;
+                int lastPct = -1;
+                try (InputStream is = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(partFile)) {
+                    int n;
+                    while ((n = is.read(buf)) != -1) {
+                        if (apkDownloadCancelled) {
+                            throw new InterruptedException("cancelled");
+                        }
+                        fos.write(buf, 0, n);
+                        downloaded += n;
+                        int pct = totalBytes > 0 ? (int) Math.min(99L, (downloaded * 100L) / totalBytes) : 0;
+                        long now = System.currentTimeMillis();
+                        if (pct != lastPct || (now - lastEmitAt) >= 180L) {
+                            lastPct = pct;
+                            lastEmitAt = now;
+                            emitApkProgress(downloaded, totalBytes, pct, "downloading");
+                        }
+                    }
+                    fos.flush();
+                }
+
+                if (downloaded < 100_000L || (totalBytes > 0 && downloaded < totalBytes)) {
+                    throw new IOException("Download incompleto");
+                }
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(partFile)) {
+                    if (fis.read() != 'P' || fis.read() != 'K') {
+                        throw new IOException("Arquivo baixado nao e um APK valido");
+                    }
+                }
+                if (finalFile.exists()) finalFile.delete();
+                if (!partFile.renameTo(finalFile)) {
+                    throw new IOException("Falha ao finalizar arquivo APK");
+                }
+
+                emitApkProgress(downloaded, downloaded, 100, "downloaded");
+                if (!canInstallUnknownApps()) {
+                    emitApkProgress(downloaded, downloaded, 100, "needs_permission");
+                    JSObject ret = new JSObject();
+                    ret.put("ok", false);
+                    ret.put("needsPermission", true);
+                    ret.put("bytesDownloaded", downloaded);
+                    call.resolve(ret);
+                    return;
+                }
+
+                boolean launched = launchApkInstaller(finalFile);
+                JSObject ret = new JSObject();
+                ret.put("ok", launched);
+                ret.put("bytesDownloaded", downloaded);
+                if (!launched) ret.put("reason", "installer_launch_failed");
+                call.resolve(ret);
+            } catch (InterruptedException cancelled) {
+                try { if (partFile.exists()) partFile.delete(); } catch (Throwable ignored) {}
+                emitApkProgress(0L, 0L, 0, "cancelled");
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("cancelled", true);
+                call.resolve(ret);
+            } catch (Exception err) {
+                try { if (partFile.exists()) partFile.delete(); } catch (Throwable ignored) {}
+                emitApkProgress(0L, 0L, 0, "error");
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("reason", err.getMessage() != null ? err.getMessage() : "download_failed");
+                call.resolve(ret);
+            } finally {
+                apkDownloadRunning = false;
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Throwable ignored) {}
+                }
+            }
+        }, "AzApkUpdater").start();
+    }
+
     private void dispatchService(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), AzimuteQthService.class);
