@@ -112,8 +112,9 @@
   function close() {
     stopCamera();
     if (typeof document !== "undefined") {
-      const ov = document.getElementById(OVERLAY_ID);
-      if (ov) ov.remove();
+      document.querySelectorAll("#" + OVERLAY_ID).forEach(function (el) {
+        try { el.remove(); } catch (_) {}
+      });
     }
   }
 
@@ -232,20 +233,21 @@
     setStatusMessage("Codigo ou link invalido. Use AZ-XXXX ou azimute://...", true);
   }
 
-  async function startCameraScan() {
+  async function startCameraScan(fromUserClick) {
     const detector = getDetector();
-    if (!detector) {
-      setStatusMessage("Leitor nativo indisponivel neste navegador. Use a galeria ou digite o codigo.", true);
-      return;
-    }
-    if (!global.navigator || !global.navigator.mediaDevices || typeof global.navigator.mediaDevices.getUserMedia !== "function") {
-      setStatusMessage("Camera indisponivel. Use a galeria ou digite o codigo.", true);
-      return;
-    }
     const vid = document.getElementById("azQrVideoPreview");
+    const camFallbackInp = document.getElementById("azQrNativeCamInp");
+    if (!global.navigator || !global.navigator.mediaDevices || typeof global.navigator.mediaDevices.getUserMedia !== "function") {
+      if (fromUserClick && camFallbackInp) {
+        camFallbackInp.click();
+        return;
+      }
+      setStatusMessage("Toque em Abrir câmera para usar a câmera do aparelho ou digite o código.", false);
+      return;
+    }
     if (!vid) return;
     stopCamera();
-    setStatusMessage("Abrindo camera...", false);
+    setStatusMessage("Abrindo câmera...", false);
     try {
       _stream = await global.navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } },
@@ -254,27 +256,38 @@
       vid.srcObject = _stream;
       vid.style.display = "block";
       await vid.play();
-      setStatusMessage("Aponte a camera para o QR Code.", false);
+      setStatusMessage(
+        detector
+          ? "Aponte a câmera para o QR Code."
+          : "Câmera ativa. Aponte para o QR Code ou digite o código abaixo.",
+        false
+      );
 
-      const tick = async function () {
-        if (!_stream || !vid || vid.readyState < 2) {
-          if (_stream) _scanTimer = setTimeout(tick, 220);
-          return;
-        }
-        try {
-          const codes = await detector.detect(vid);
-          if (Array.isArray(codes) && codes.length && codes[0].rawValue) {
-            stopCamera();
-            showConfirmation(codes[0].rawValue);
+      if (detector) {
+        const tick = async function () {
+          if (!_stream || !vid || vid.readyState < 2) {
+            if (_stream) _scanTimer = setTimeout(tick, 220);
             return;
           }
-        } catch (_) {}
-        if (_stream) _scanTimer = setTimeout(tick, 220);
-      };
-      _scanTimer = setTimeout(tick, 220);
+          try {
+            const codes = await detector.detect(vid);
+            if (Array.isArray(codes) && codes.length && codes[0].rawValue) {
+              stopCamera();
+              showConfirmation(codes[0].rawValue);
+              return;
+            }
+          } catch (_) {}
+          if (_stream) _scanTimer = setTimeout(tick, 220);
+        };
+        _scanTimer = setTimeout(tick, 220);
+      }
     } catch (_) {
       stopCamera();
-      setStatusMessage("Permissao de camera negada. Use a galeria ou digite o codigo.", true);
+      if (fromUserClick && camFallbackInp) {
+        camFallbackInp.click();
+        return;
+      }
+      setStatusMessage("Toque em Abrir câmera ou digite o código abaixo.", false);
     }
   }
 
@@ -365,34 +378,37 @@
           '</div>';
       } else {
         panelHtml =
-          '<video id="azQrVideoPreview" playsinline muted autoplay style="display:none;width:100%;max-height:210px;border-radius:10px;background:#0D0D0D;object-fit:cover;"></video>' +
-          '<div id="azQrStatusMsg" style="font:400 12px/1.4 system-ui,sans-serif;color:#9CA3AF;">' +
-            (hasDetector ? 'Aponte a c\u00E2mera, escolha uma imagem ou digite o c\u00F3digo.' : 'Leitor de c\u00E2mera indispon\u00EDvel. Use a galeria ou digite o c\u00F3digo.') +
-          '</div>' +
+          '<video id="azQrVideoPreview" playsinline muted autoplay style="display:none;width:100%;max-height:220px;border-radius:10px;background:#0D0D0D;object-fit:cover;"></video>' +
+          '<div id="azQrStatusMsg" style="font:400 13px/1.4 var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Abrindo c\u00E2mera...</div>' +
           '<div style="display:flex;gap:8px;">' +
             '<button type="button" id="azQrOpenCamBtn" class="az-btn-primary" style="flex:1;">Abrir c\u00E2mera</button>' +
-            '<button type="button" id="azQrGalleryBtn" class="az-btn-secondary" style="flex:1;">Galeria</button>' +
-            '<input type="file" id="azQrGalleryInp" accept="image/*" style="display:none;" />' +
+            '<input type="file" id="azQrNativeCamInp" accept="image/*" capture="environment" style="display:none;" />' +
           '</div>' +
           '<div style="display:flex;gap:8px;">' +
-            '<input id="azQrManualInp" type="text" placeholder="C\u00F3digo AZ-XXXX ou link" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
+            '<input id="azQrManualInp" type="text" placeholder="C\u00F3digo AZ-XXXX ou link" style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 14px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
             '<button type="button" id="azQrManualSubmitBtn" class="az-btn-primary" style="flex-shrink:0;">Validar</button>' +
           '</div>' +
           '<div id="azQrConfirmBox" style="display:none;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:#0D0D0D;"></div>';
       }
 
       ov.innerHTML =
-        '<div style="width:min(380px,100%);background:#161618;border:1px solid rgba(197,168,105,0.3);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;color:#F5F5F5;box-shadow:0 16px 36px rgba(0,0,0,0.75);box-sizing:border-box;">' +
+        '<div style="width:min(380px,100%);background:#161616;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;color:#F2F2F2;box-shadow:0 16px 36px rgba(0,0,0,0.75);box-sizing:border-box;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">Conectar</span>' +
-            '<button type="button" id="azQrCloseBtn" aria-label="Fechar" class="az-btn-secondary" style="padding:6px 10px;font-size:12px;">Fechar</button>' +
+            '<span style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Conectar</span>' +
+            '<button type="button" id="azQrCloseBtn" aria-label="Fechar" style="min-height:44px;min-width:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 13px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Fechar</button>' +
           '</div>' +
           tabsRow +
           panelHtml +
         '</div>';
 
-      const closeBtn = document.getElementById("azQrCloseBtn");
-      if (closeBtn) closeBtn.onclick = close;
+      const closeBtn = ov.querySelector("#azQrCloseBtn");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          close();
+        });
+      }
 
       ov.querySelectorAll("[data-azqr-tab]").forEach(function (b) {
         b.onclick = function () {
@@ -402,9 +418,9 @@
         };
       });
 
-      const myCopyBtn = document.getElementById("azQrMyCopyBtn");
+      const myCopyBtn = ov.querySelector("#azQrMyCopyBtn");
       if (myCopyBtn) myCopyBtn.onclick = function () { copyText(myCode); };
-      const myShareBtn = document.getElementById("azQrMyShareBtn");
+      const myShareBtn = ov.querySelector("#azQrMyShareBtn");
       if (myShareBtn) {
         myShareBtn.onclick = function () {
           const url = "azimute://u/" + myCode;
@@ -416,17 +432,17 @@
         };
       }
 
-      const camBtn = document.getElementById("azQrOpenCamBtn");
-      if (camBtn) camBtn.onclick = function () { startCameraScan(); };
-
-      const galBtn = document.getElementById("azQrGalleryBtn");
-      const galInp = document.getElementById("azQrGalleryInp");
-      if (galBtn && galInp) {
-        galBtn.onclick = function () { galInp.click(); };
-        galInp.onchange = function () {
-          const f = galInp.files && galInp.files[0];
+      const camBtn = ov.querySelector("#azQrOpenCamBtn");
+      const nativeCamInp = ov.querySelector("#azQrNativeCamInp");
+      if (camBtn) camBtn.onclick = function () { startCameraScan(true); };
+      if (nativeCamInp) {
+        nativeCamInp.onchange = function () {
+          const f = nativeCamInp.files && nativeCamInp.files[0];
           if (f) scanGalleryFile(f);
         };
+      }
+      if (currentTab === "scan") {
+        setTimeout(function () { startCameraScan(false); }, 40);
       }
 
       const manualInp = document.getElementById("azQrManualInp");

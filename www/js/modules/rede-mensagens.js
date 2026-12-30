@@ -2209,64 +2209,80 @@
     const recHtml = recList.length
       ? recList.map(function (inv) {
           const invCode = inv.fromUid || "";
-          return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          return '<div style="padding:12px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
             '<div style="min-width:0;">' +
-              '<div style="font:600 13.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
-              (invCode ? '<div class="az-rede-code-mono" style="font-size:12px;color:#C5A869;">' + escHtml(invCode) + '</div>' : '') +
+              '<div style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
+              (invCode ? '<div class="az-rede-code-mono" style="font-size:13px;color:#C5A869;">' + escHtml(invCode) + '</div>' : '') +
             '</div>' +
-            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
-              '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="padding:6px 12px;font-size:12px;">Aceitar</button>' +
-              '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" class="az-btn-secondary" style="padding:6px 10px;font-size:12px;">Recusar</button>' +
+            '<div style="display:flex;gap:8px;flex-shrink:0;">' +
+              '<button type="button" data-rm-inv-accept="' + escHtml(inv.id) + '" class="az-btn-primary" style="min-height:44px;padding:8px 14px;font-size:13px;">Aceitar</button>' +
+              '<button type="button" data-rm-inv-reject="' + escHtml(inv.id) + '" class="az-btn-secondary" style="min-height:44px;padding:8px 12px;font-size:13px;">Recusar</button>' +
             '</div>' +
           '</div>';
         }).join("")
-      : '<div style="font:400 12.5px system-ui,sans-serif;color:#8E8E93;padding:8px 0;">Nenhum convite recebido.</div>';
+      : '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#8A8A8A;padding:8px 2px;">Nenhum convite recebido.</div>';
 
     const friendsHtml = friendsList.length
       ? friendsList.map(function (fr) {
+          const frName = String(fr.qra || "Contato");
+          const frInit = frName.trim().slice(0, 2).toUpperCase() || "AZ";
           const frCode = (fr.uid && fr.uid.indexOf("num_") !== 0) ? fr.uid : "";
-          return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<div style="min-width:0;">' +
-              '<div style="font:600 13.5px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(fr.qra || "Contato") + '</div>' +
-              (frCode ? '<div class="az-rede-code-mono" style="font-size:12px;color:#8E8E93;">' + escHtml(frCode) + '</div>' : '') +
-            '</div>' +
-            '<div style="display:flex;gap:6px;flex-shrink:0;">' +
-              '<button type="button" data-rm-friend-dm="' + escHtml(fr.userNumber || fr.uid) + '" class="az-btn-primary" style="padding:6px 10px;font-size:12px;">Conversar</button>' +
-              '<button type="button" data-rm-unfriend="' + escHtml(fr.userNumber || fr.uid) + '" class="az-btn-secondary" style="padding:6px 10px;font-size:12px;color:#EF4444;">Remover</button>' +
-            '</div>' +
+          const frKey = escHtml(fr.userNumber || fr.uid);
+          return '<div style="padding:10px 2px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:12px;">' +
+            '<button type="button" data-rm-friend-dm="' + frKey + '" style="flex:1;min-width:0;min-height:44px;background:none;border:none;padding:0;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;">' +
+              '<span style="width:42px;height:42px;border-radius:50%;background:#1F1F1F;border:1px solid rgba(197,168,105,0.35);color:#C5A869;font:700 13px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + escHtml(frInit) + '</span>' +
+              '<span style="min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+                '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(frName) + '</span>' +
+                (frCode ? '<span class="az-rede-code-mono" style="font-size:13px;color:#A8A8A8;">' + escHtml(frCode) + '</span>' : '') +
+              '</span>' +
+            '</button>' +
+            '<button type="button" data-rm-unfriend="' + frKey + '" class="az-btn-ghost" style="min-height:44px;padding:8px 10px;font-size:13px;color:#C95B5B;flex-shrink:0;">Remover</button>' +
           '</div>';
         }).join("")
-      : '<div style="font:400 12.5px system-ui,sans-serif;color:#8E8E93;padding:8px 0;">Nenhum contato adicionado.</div>';
+      : '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#8A8A8A;padding:10px 2px;">Nenhum contato adicionado ainda.</div>';
 
-    return '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:16px;background:#0D0D0D;">' +
-      '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-          '<div>' +
-            '<div style="font:600 12px system-ui,sans-serif;color:#8E8E93;">Seu c\u00F3digo fixo</div>' +
-            '<div class="az-rede-code-mono" style="font-size:20px;font-weight:800;color:#C5A869;margin-top:2px;">' + escHtml(myCode) + '</div>' +
+    const actionRow = function (id, title, subtitle, svgInner, rightHtml) {
+      return '<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.08);">' +
+        '<button type="button" id="' + id + '" style="flex:1;min-width:0;min-height:44px;background:none;border:none;padding:0;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;">' +
+          '<span style="width:42px;height:42px;border-radius:50%;background:#C5A869;color:#0D0D0D;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+            '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + svgInner + '</svg>' +
+          '</span>' +
+          '<span style="min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+            '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">' + escHtml(title) + '</span>' +
+            '<span style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(subtitle) + '</span>' +
+          '</span>' +
+        '</button>' +
+        (rightHtml || '') +
+      '</div>';
+    };
+
+    return '<div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
+      '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px 82px;display:flex;flex-direction:column;gap:16px;">' +
+        '<div style="background:#161616;border-radius:12px;overflow:hidden;">' +
+          actionRow("azRedeAddNewGroupRow", "Novo grupo", "Criar ou entrar em sala por c\u00F3digo", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
+          actionRow("azRedeAddQrBtn", "Novo contato por QR Code", "Abrir c\u00E2mera para escanear", '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>') +
+          actionRow("azRedeAddMyQrRow", "Meu c\u00F3digo", myCode, '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/>', '<button type="button" id="azRedeCopyProfileCodeBtn" class="az-btn-secondary" style="min-height:40px;padding:6px 12px;font-size:13px;flex-shrink:0;">Copiar</button>') +
+        '</div>' +
+        '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+          '<div style="font:600 14px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Adicionar por c\u00F3digo</div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite o c\u00F3digo AZ-XXXX" style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+            '<button type="button" id="azRedeSendFriendInvBtn" class="az-btn-primary" style="flex-shrink:0;">Enviar</button>' +
           '</div>' +
-          '<div style="display:flex;gap:6px;">' +
-            '<button type="button" id="azRedeCopyProfileCodeBtn" class="az-btn-primary" style="padding:8px 12px;font-size:12px;">Copiar</button>' +
-            '<button type="button" id="azRedeAddQrBtn" class="az-btn-secondary az-btn-secondary--gold" style="padding:8px 12px;font-size:12px;">QR Code</button>' +
-          '</div>' +
+          (sentList.length ? ('<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || "Pendente"); }).join(', ') + '</div>') : '') +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Convites recebidos (' + recList.length + ')</div>' +
+          recHtml +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Contatos na Rede (' + friendsList.length + ')</div>' +
+          friendsHtml +
         '</div>' +
       '</div>' +
-      '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
-        '<div style="font:700 13px system-ui,sans-serif;color:#F5F5F5;">Adicionar por c\u00F3digo</div>' +
-        '<div style="display:flex;gap:8px;">' +
-          '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite o c\u00F3digo AZ-XXXX" style="flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:600 13px system-ui,sans-serif;outline:none;" />' +
-          '<button type="button" id="azRedeSendFriendInvBtn" class="az-btn-primary" style="flex-shrink:0;">Enviar</button>' +
-        '</div>' +
-        (sentList.length ? ('<div style="font:500 12px system-ui,sans-serif;color:#8E8E93;">Pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || "Pendente"); }).join(', ') + '</div>') : '') +
-      '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:4px;">' +
-        '<div style="font:700 13px system-ui,sans-serif;color:#C5A869;">Convites recebidos (' + recList.length + ')</div>' +
-        recHtml +
-      '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:4px;">' +
-        '<div style="font:700 13px system-ui,sans-serif;color:#C5A869;">Contatos (' + friendsList.length + ')</div>' +
-        friendsHtml +
-      '</div>' +
+      '<button type="button" id="azRedeFabAddBtn" class="az-rede-fab" aria-label="Adicionar contato ou escanear QR" title="Adicionar contato ou escanear QR">' +
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
+      '</button>' +
     '</div>';
   }
 
@@ -2400,9 +2416,6 @@
       '<div class="az-rede-conv-list">' +
         inboxRowsHtml +
       '</div>' +
-      '<button type="button" id="azRedeFabAddBtn" class="az-rede-fab" aria-label="Nova conversa ou grupo" title="Adicionar contato ou sala">' +
-        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
-      '</button>' +
     '</div>';
   }
   function renderSalaSubView(inpCss, btnCss) { return renderGrupoSubView(inpCss, btnCss); }
@@ -3162,6 +3175,10 @@
     if (profQrBtn) profQrBtn.onclick = function () { openRedeQrModal("mycode"); };
     const addQrBtn = byId("azRedeAddQrBtn");
     if (addQrBtn) addQrBtn.onclick = function () { openRedeQrModal("scan"); };
+    const addNewGroupRow = byId("azRedeAddNewGroupRow");
+    if (addNewGroupRow) addNewGroupRow.onclick = function () { openRedeQrModal("room"); };
+    const addMyQrRow = byId("azRedeAddMyQrRow");
+    if (addMyQrRow) addMyQrRow.onclick = function () { openRedeQrModal("mycode"); };
     const convClearBtn = byId("azRedeConvClearBtn");
     if (convClearBtn) {
       convClearBtn.onclick = function () {
