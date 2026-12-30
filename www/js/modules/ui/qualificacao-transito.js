@@ -18,25 +18,27 @@
   };
 
   const CTB_CATALOG = [
-    { art: "Art. 162 I", desc: "Dirigir veiculo sem possuir CNH, PPD ou ACC", grav: "Gravissima (3x)", medida: "Retencao do veiculo ate apresentacao de condutor habilitado", keywords: ["cnh", "habilitacao", "sem carteira", "inabilitado", "ppd"] },
-    { art: "Art. 162 V", desc: "Dirigir com CNH ou PPD vencida ha mais de 30 dias", grav: "Gravissima", medida: "Retencao do veiculo ate apresentacao de condutor habilitado", keywords: ["vencida", "cnh vencida", "validade"] },
-    { art: "Art. 165", desc: "Dirigir sob influencia de alcool ou substancia psicoativa", grav: "Gravissima (10x)", medida: "Recolhimento da CNH e retencao do veiculo", keywords: ["alcool", "embriaguez", "bafometro", "etilometro"] },
-    { art: "Art. 165-A", desc: "Recusar-se a ser submetido a teste de alcoolemia", grav: "Gravissima (10x)", medida: "Recolhimento da CNH e retencao do veiculo", keywords: ["recusa", "etilometro", "bafometro"] },
-    { art: "Art. 175", desc: "Utilizar veiculo para demonstrar ou exibir manobra perigosa (arrancada, derrapagem)", grav: "Gravissima (10x)", medida: "Recolhimento do documento e remocao do veiculo", keywords: ["manobra", "racha", "borrachao", "grau", "empinar"] },
-    { art: "Art. 230 I", desc: "Conduzir veiculo com lacre, inscricao do chassi ou placa violado/falsificado", grav: "Gravissima", medida: "Remocao do veiculo (verificar crime Art. 311 CP)", keywords: ["lacre", "adulterado", "chassi", "placa adulterada", "clonado"] },
-    { art: "Art. 230 IV", desc: "Conduzir veiculo sem qualquer uma das placas de identificacao", grav: "Gravissima", medida: "Remocao do veiculo", keywords: ["sem placa", "faltando placa", "placa ausente"] },
-    { art: "Art. 230 V", desc: "Conduzir veiculo nao registrado ou nao devidamente licenciado (CRLV vencido)", grav: "Gravissima", medida: "Remocao do veiculo", keywords: ["licenciamento", "crlv", "documento atrasado", "nao licenciado", "atrasado"] },
-    { art: "Art. 230 VI", desc: "Conduzir veiculo com placas ilegíveis ou sem condicoes de visibilidade", grav: "Gravissima", medida: "Remocao do veiculo", keywords: ["ilegivel", "suja", "dobrada", "raspada", "visibilidade", "apagada"] },
-    { art: "Art. 230 VII", desc: "Conduzir veiculo com cor ou caracteristica alterada sem autorizacao", grav: "Grave", medida: "Retencao do veiculo para regularizacao", keywords: ["cor alterada", "rebaixado", "suspensao", "envelopado", "xenon", "led", "alterada"] },
-    { art: "Art. 230 IX", desc: "Conduzir veiculo sem equipamento obrigatorio ou ineficiente/inoperante", grav: "Grave", medida: "Retencao do veiculo para regularizacao", keywords: ["retrovisor", "cinto", "estepe", "seta", "luz de freio", "equipamento", "silencioso"] },
-    { art: "Art. 230 XI", desc: "Conduzir veiculo com descarga livre ou silenciador defeituoso", grav: "Grave", medida: "Retencao do veiculo para regularizacao", keywords: ["escapamento", "descarga livre", "barulho", "cano aberto", "kadron"] },
-    { art: "Art. 230 XVI", desc: "Conduzir veiculo com vidros cobertos por pelicula em desacordo (insulfilm)", grav: "Grave", medida: "Retencao do veiculo para regularizacao", keywords: ["insulfilm", "pelicula", "vidro escuro", "parabrisa"] },
-    { art: "Art. 230 XVIII", desc: "Conduzir veiculo em mau estado de conservacao comprometendo seguranca (pneu careca)", grav: "Grave", medida: "Retencao do veiculo para regularizacao", keywords: ["pneu", "careca", "liso", "trincado", "parabrisa trincado", "conservacao", "freio"] },
-    { art: "Art. 230 XXII", desc: "Conduzir veiculo com defeito no sistema de iluminacao/sinalizacao ou lampada queimada", grav: "Media", medida: "Autuacao (atentar para risco noturno / retencao se aplicavel)", keywords: ["farol", "lanterna", "queimado", "apagado", "iluminacao", "luz"] },
-    { art: "Art. 244 I", desc: "Conduzir motocicleta sem capacete de seguranca ou viseira/oculos", grav: "Gravissima", medida: "Recolhimento da CNH / retencao ou remocao conforme situacao", keywords: ["capacete", "moto", "motocicleta", "viseira"] },
-    { art: "Art. 244 II", desc: "Conduzir motocicleta transportando passageiro sem capacete", grav: "Gravissima", medida: "Recolhimento da CNH / retencao", keywords: ["garupa", "passageiro", "capacete", "moto"] },
-    { art: "Art. 252 PU", desc: "Dirigir segurando ou manuseando telefone celular", grav: "Gravissima", medida: "Autuacao direta em campo", keywords: ["celular", "telefone", "digitando", "manuseando"] },
-    { art: "Art. 309 CTB", desc: "Dirigir sem CNH ou cassado gerando perigo de dano (Crime de Transito)", grav: "Crime (Detencao)", medida: "Conducao / TCO ou Flagrante conforme dinamica + Art. 162 I", keywords: ["crime", "perigo", "fuga", "colisao", "sem cnh"] }
+    { art: "Art. 162 I", desc: "Dirigir veiculo sem possuir CNH, PPD ou ACC", grav: "Gravissima (3x)", valorMulta: "R$ 880,41", competencia: "Estadual / Federal", medida: "Retencao do veiculo ate apresentacao de condutor habilitado", keywords: ["cnh", "habilitacao", "sem carteira", "inabilitado", "ppd"] },
+    { art: "Art. 162 V", desc: "Dirigir com CNH ou PPD vencida ha mais de 30 dias", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual / Federal", medida: "Retencao do veiculo ate apresentacao de condutor habilitado", keywords: ["vencida", "cnh vencida", "validade"] },
+    { art: "Art. 165", desc: "Dirigir sob influencia de alcool ou substancia psicoativa", grav: "Gravissima (10x)", valorMulta: "R$ 2.934,70", competencia: "Estadual / Federal", medida: "Recolhimento da CNH e retencao do veiculo", keywords: ["alcool", "embriaguez", "bafometro", "etilometro"] },
+    { art: "Art. 165-A", desc: "Recusar-se a ser submetido a teste de alcoolemia", grav: "Gravissima (10x)", valorMulta: "R$ 2.934,70", competencia: "Estadual / Federal", medida: "Recolhimento da CNH e retencao do veiculo", keywords: ["recusa", "etilometro", "bafometro"] },
+    { art: "Art. 175", desc: "Utilizar veiculo para demonstrar ou exibir manobra perigosa (arrancada, derrapagem)", grav: "Gravissima (10x)", valorMulta: "R$ 2.934,70", competencia: "Estadual", medida: "Recolhimento do documento e remocao do veiculo", keywords: ["manobra", "racha", "borrachao", "grau", "empinar"] },
+    { art: "Art. 209", desc: "Transpor bloqueio viario policial ou evadir-se para nao efetuar pagamento de pedagio", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Federal / Estadual", medida: "Autuacao direta (Art. 209-A: R$ 195,23 pedagio)", keywords: ["bloqueio", "pedagio", "evasao", "rodovia", "prf"] },
+    { art: "Art. 230 I", desc: "Conduzir veiculo com lacre, inscricao do chassi ou placa violado/falsificado", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Remocao do veiculo (verificar crime Art. 311 CP)", keywords: ["lacre", "adulterado", "chassi", "placa adulterada", "clonado"] },
+    { art: "Art. 230 IV", desc: "Conduzir veiculo sem qualquer uma das placas de identificacao", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Remocao do veiculo", keywords: ["sem placa", "faltando placa", "placa ausente"] },
+    { art: "Art. 230 V", desc: "Conduzir veiculo nao registrado ou nao devidamente licenciado (CRLV vencido)", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Remocao do veiculo", keywords: ["licenciamento", "crlv", "documento atrasado", "nao licenciado", "atrasado"] },
+    { art: "Art. 230 VI", desc: "Conduzir veiculo com placas ilegíveis ou sem condicoes de visibilidade", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Remocao do veiculo", keywords: ["ilegivel", "suja", "dobrada", "raspada", "visibilidade", "apagada"] },
+    { art: "Art. 230 VII", desc: "Conduzir veiculo com cor ou caracteristica alterada sem autorizacao", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Estadual", medida: "Retencao do veiculo para regularizacao", keywords: ["cor alterada", "rebaixado", "suspensao", "envelopado", "xenon", "led", "alterada"] },
+    { art: "Art. 230 IX", desc: "Conduzir veiculo sem equipamento obrigatorio ou ineficiente/inoperante", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Estadual", medida: "Retencao do veiculo para regularizacao", keywords: ["retrovisor", "cinto", "estepe", "seta", "luz de freio", "equipamento", "silencioso"] },
+    { art: "Art. 230 XI", desc: "Conduzir veiculo com descarga livre ou silenciador defeituoso", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Estadual", medida: "Retencao do veiculo para regularizacao", keywords: ["escapamento", "descarga livre", "barulho", "cano aberto", "kadron"] },
+    { art: "Art. 230 XVI", desc: "Conduzir veiculo com vidros cobertos por pelicula em desacordo (insulfilm)", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Estadual", medida: "Retencao do veiculo para regularizacao", keywords: ["insulfilm", "pelicula", "vidro escuro", "parabrisa"] },
+    { art: "Art. 230 XVIII", desc: "Conduzir veiculo em mau estado de conservacao comprometendo seguranca (pneu careca)", grav: "Grave", valorMulta: "R$ 195,23", competencia: "Estadual", medida: "Retencao do veiculo para regularizacao", keywords: ["pneu", "careca", "liso", "trincado", "parabrisa trincado", "conservacao", "freio"] },
+    { art: "Art. 230 XXII", desc: "Conduzir veiculo com defeito no sistema de iluminacao/sinalizacao ou lampada queimada", grav: "Media", valorMulta: "R$ 130,16", competencia: "Estadual", medida: "Autuacao (atentar para risco noturno / retencao se aplicavel)", keywords: ["farol", "lanterna", "queimado", "apagado", "iluminacao", "luz"] },
+    { art: "Art. 231 V", desc: "Transitar com excesso de peso ou dimensoes sem autorizacao em rodovia", grav: "Media (+ acrescimo)", valorMulta: "R$ 130,16+", competencia: "Federal", medida: "Retencao do veiculo e transbordo da carga excedente", keywords: ["excesso peso", "balanca", "caminhao", "carga", "rodovia", "federal", "prf"] },
+    { art: "Art. 244 I", desc: "Conduzir motocicleta sem capacete de seguranca ou viseira/oculos", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Recolhimento da CNH / retencao ou remocao conforme situacao", keywords: ["capacete", "moto", "motocicleta", "viseira"] },
+    { art: "Art. 244 II", desc: "Conduzir motocicleta transportando passageiro sem capacete", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Recolhimento da CNH / retencao", keywords: ["garupa", "passageiro", "capacete", "moto"] },
+    { art: "Art. 252 PU", desc: "Dirigir segurando ou manuseando telefone celular", grav: "Gravissima", valorMulta: "R$ 293,47", competencia: "Estadual", medida: "Autuacao direta em campo", keywords: ["celular", "telefone", "digitando", "manuseando"] },
+    { art: "Art. 309 CTB", desc: "Dirigir sem CNH ou cassado gerando perigo de dano (Crime de Transito)", grav: "Crime (Detencao)", valorMulta: "Judicial / Detencao", competencia: "Estadual / Federal", medida: "Conducao / TCO ou Flagrante conforme dinamica + Art. 162 I", keywords: ["crime", "perigo", "fuga", "colisao", "sem cnh"] }
   ];
 
   const DEFAULT_PATIOS = [
@@ -892,6 +894,10 @@
     let rows = searchCtbArticles(inp ? inp.value : "");
     if (ctbFilterMode === "favorites") {
       rows = rows.filter(function (item) { return favSet.has(item.art); });
+    } else if (ctbFilterMode === "estadual") {
+      rows = rows.filter(function (item) { return String(item.competencia || "").toLowerCase().includes("estadual"); });
+    } else if (ctbFilterMode === "federal") {
+      rows = rows.filter(function (item) { return String(item.competencia || "").toLowerCase().includes("federal"); });
     }
     rows.sort(function (a, b) {
       const af = favSet.has(a.art) ? 0 : 1;
@@ -901,16 +907,21 @@
 
     box.innerHTML = "";
     const bar = doc.createElement("div");
-    bar.style.cssText = "display:flex;gap:6px;margin-bottom:6px;";
-    ["all", "favorites"].forEach(function (mode) {
-      const active = ctbFilterMode === mode;
+    bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;";
+    [
+      { id: "all", label: "Todas" },
+      { id: "estadual", label: "Estadual" },
+      { id: "federal", label: "Federal" },
+      { id: "favorites", label: "Favoritas (" + favs.length + ")" }
+    ].forEach(function (modeObj) {
+      const active = ctbFilterMode === modeObj.id;
       const b = doc.createElement("button");
       b.type = "button";
-      b.textContent = mode === "favorites" ? ("Favoritas (" + favs.length + ")") : "Todas";
+      b.textContent = modeObj.label;
       b.style.cssText = "min-height:34px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;"
         + (active ? "background:#C5A869;color:#0D0D0D;border:1px solid #C5A869;" : "background:#161616;color:#A8A8A8;border:1px solid rgba(255,255,255,0.08);");
       b.addEventListener("click", function () {
-        ctbFilterMode = mode;
+        ctbFilterMode = modeObj.id;
         renderCtbList();
       });
       bar.appendChild(b);
@@ -931,9 +942,9 @@
       el.style.cssText = "background:#0D0D0D;border:1px solid " + (isFav ? "#C5A869" : "#3A362C") + ";border-radius:8px;padding:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
       el.innerHTML =
         '<div style="min-width:0;flex:1;">' +
-          '<div style="font-size:12px;font-weight:900;color:#C5A869;">' + escapeHtml(item.art) + ' • <span style="color:#F2F0EA;">' + escapeHtml(item.grav) + '</span></div>' +
+          '<div style="font-size:12px;font-weight:900;color:#C5A869;">' + escapeHtml(item.art) + ' • <span style="color:#F2F0EA;">' + escapeHtml(item.grav) + '</span>' + (item.valorMulta ? ' • <span style="color:#4ADE80;">' + escapeHtml(item.valorMulta) + '</span>' : '') + '</div>' +
           '<div style="font-size:12px;color:#F2F0EA;margin-top:2px;">' + escapeHtml(item.desc) + '</div>' +
-          '<div style="font-size:12px;color:#9A968B;margin-top:2px;">Medida: ' + escapeHtml(item.medida) + '</div>' +
+          '<div style="font-size:12px;color:#9A968B;margin-top:2px;">Competencia: ' + escapeHtml(item.competencia || "Estadual") + ' • Medida: ' + escapeHtml(item.medida) + '</div>' +
         '</div>';
       const actionsWrap = doc.createElement("div");
       actionsWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-shrink:0;";
@@ -1005,31 +1016,38 @@
     });
   }
 
-  function switchModalTab(tab) {
+  function toggleTransitoSection(sectionKey, forceOpen) {
+    if (!doc) return;
+    const map = {
+      ai: { body: "azTransitoAiCardBody", arrow: "azTransitoAiCardArrow" },
+      ctb: { body: "azTransitoCtbCardBody", arrow: "azTransitoCtbCardArrow" },
+      patios: { body: "azTransitoPatiosCardBody", arrow: "azTransitoPatiosCardArrow" }
+    };
+    const cfg = map[sectionKey];
+    if (!cfg) return;
+    const bodyEl = doc.getElementById(cfg.body);
+    const arrowEl = doc.getElementById(cfg.arrow);
+    if (!bodyEl) return;
+    const isClosed = bodyEl.style.display === "none";
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : isClosed;
+    bodyEl.style.display = willOpen ? "flex" : "none";
+    if (arrowEl) arrowEl.textContent = willOpen ? "Fechar" : "Abrir";
+  }
+
+  function collapseAllTransitoSections() {
+    toggleTransitoSection("ai", false);
+    toggleTransitoSection("ctb", false);
+    toggleTransitoSection("patios", false);
+  }
+
+  function switchModalTab() {
     if (!doc) return;
     const pD = doc.getElementById("azQualifDossiePane");
     const pT = doc.getElementById("azQualifTransitoPane");
-    const bD = doc.getElementById("azQualifTabDossie");
-    const bT = doc.getElementById("azQualifTabTransito");
-    const isTrans = tab === "transito";
-    if (pD) pD.style.display = isTrans ? "none" : "flex";
-    if (pT) pT.style.display = isTrans ? "flex" : "none";
-    if (bD) {
-      bD.style.background = isTrans ? "#0D0D0D" : "#C5A869";
-      bD.style.color = isTrans ? "#F2F0EA" : "#010101";
-    }
-    if (bT) {
-      bT.style.background = isTrans ? "#C5A869" : "#0D0D0D";
-      bT.style.color = isTrans ? "#010101" : "#F2F0EA";
-    }
-    if (isTrans) {
-      renderCtbList();
-      renderPatiosList();
-    } else {
-      renderDraftUi();
-      renderSavedDossiersList();
-      renderAlarmsList();
-    }
+    if (pD) pD.style.display = "none";
+    if (pT) pT.style.display = "flex";
+    renderCtbList();
+    renderPatiosList();
   }
 
   function ensureModalDom() {
@@ -1048,17 +1066,13 @@
       '<div style="width:100%;max-width:620px;max-height:92dvh;background:#161616;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#F2F0EA;">',
         '<div style="background:#0D0D0D;border-bottom:1px solid #C5A869;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">',
           '<div>',
-            '<div style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;">Abordagem • Registro Posterior &amp; CTB</div>',
-            '<h3 style="margin:2px 0 0;font-size:15px;font-weight:900;color:#FFFFFF;">Qualificacao &amp; Transito</h3>',
+            '<div style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;">CTB • Legislacao, Competencia &amp; Patios</div>',
+            '<h3 style="margin:2px 0 0;font-size:15px;font-weight:900;color:#FFFFFF;">Transito &amp; CTB</h3>',
           '</div>',
           '<button type="button" id="azQualifCloseBtn" aria-label="Fechar" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#E5E7EB;font-weight:900;cursor:pointer;">X</button>',
         '</div>',
-        '<div style="background:#0D0D0D;border-bottom:1px solid #2A2820;padding:6px 12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0;">',
-          '<button type="button" id="azQualifTabDossie" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Modo Qualificacao</button>',
-          '<button type="button" id="azQualifTabTransito" style="min-height:44px;border-radius:9px;background:#0D0D0D;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:900;cursor:pointer;">Inteligencia de Transito</button>',
-        '</div>',
 
-        '<div id="azQualifDossiePane" style="padding:12px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;flex:1;">',
+        '<div id="azQualifDossiePane" style="display:none;">',
           '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">',
               '<span id="azQualifDateTimeBadge" style="font-size:12px;font-weight:900;color:#C5A869;">--/--/---- • --:--:--</span>',
@@ -1142,35 +1156,50 @@
           '</div>',
         '</div>',
 
-        '<div id="azQualifTransitoPane" style="display:none;padding:12px;overflow-y:auto;overscroll-behavior:contain;flex-direction:column;gap:10px;flex:1;">',
-          '<div style="background:#0D0D0D;border:1.5px solid #C5A869;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
-            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">',
+        '<div id="azQualifTransitoPane" style="display:flex;padding:12px;overflow-y:auto;overscroll-behavior:contain;flex-direction:column;gap:10px;flex:1;">',
+          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
+            '<button type="button" id="azTransitoAiToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
               '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Analise Visual de Veiculo (Apoio IA)</strong>',
-              '<button type="button" id="azTransitoOpenEmentarioBtn" style="min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Abrir Ementario PMMG</button>',
-            '</div>',
-            '<div style="font-size:12px;color:#FCA5A5;background:#1A1010;border:1px solid #EF4444;border-radius:7px;padding:6px 8px;">Apoio ao militar: sugestoes de enquadramento exigem conferencia fisica e documental pelo policial.</div>',
-            '<input type="file" id="azTransitoPhotoInput" accept="image/*" style="display:none;">',
-            '<img id="azTransitoPhotoPreview" alt="Veiculo" style="display:none;max-width:100%;max-height:170px;object-fit:contain;border-radius:8px;background:#010101;border:1px solid #3A362C;">',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<button type="button" id="azTransitoPickPhotoBtn" style="min-height:42px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Selecionar Foto Veiculo</button>',
-              '<button type="button" id="azTransitoAnalyzeBtn" style="min-height:42px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Analisar Enquadramentos</button>',
-            '</div>',
-            '<input id="azTransitoNotesInput" type="text" placeholder="Indicios observados (ex.: pneu careca, farol queimado, escapamento)" style="' + inputCss + '">',
-            '<div id="azTransitoAiResultBox" style="display:none;background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;flex-direction:column;gap:6px;">',
-              '<pre id="azTransitoAiResultText" style="margin:0;white-space:pre-wrap;font-size:12px;color:#F2F0EA;font-family:\'JetBrains Mono\',monospace;"></pre>',
+              '<span id="azTransitoAiCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+            '</button>',
+            '<div id="azTransitoAiCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
+              '<div style="display:flex;justify-content:flex-end;">',
+                '<button type="button" id="azTransitoOpenEmentarioBtn" style="min-height:36px;padding:0 9px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Abrir Ementario PMMG</button>',
+              '</div>',
+              '<div style="font-size:12px;color:#FCA5A5;background:#1A1010;border:1px solid #EF4444;border-radius:7px;padding:6px 8px;">Apoio ao militar: sugestoes de enquadramento exigem conferencia fisica e documental pelo policial.</div>',
+              '<input type="file" id="azTransitoPhotoInput" accept="image/*" style="display:none;">',
+              '<img id="azTransitoPhotoPreview" alt="Veiculo" style="display:none;max-width:100%;max-height:170px;object-fit:contain;border-radius:8px;background:#010101;border:1px solid #3A362C;">',
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+                '<button type="button" id="azTransitoPickPhotoBtn" style="min-height:42px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Selecionar Foto Veiculo</button>',
+                '<button type="button" id="azTransitoAnalyzeBtn" style="min-height:42px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Analisar Enquadramentos</button>',
+              '</div>',
+              '<input id="azTransitoNotesInput" type="text" placeholder="Indicios observados (ex.: pneu careca, farol queimado, escapamento)" style="' + inputCss + '">',
+              '<div id="azTransitoAiResultBox" style="display:none;background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;flex-direction:column;gap:6px;">',
+                '<pre id="azTransitoAiResultText" style="margin:0;white-space:pre-wrap;font-size:12px;color:#F2F0EA;font-family:\'JetBrains Mono\',monospace;"></pre>',
+              '</div>',
             '</div>',
           '</div>',
 
           '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">CTB Rapido Offline</strong>',
-            '<input id="azTransitoCtbSearch" type="search" placeholder="Filtrar CTB por artigo ou termo (pneu, capacete, crlv, alcool)..." style="' + inputCss + '">',
-            '<div id="azTransitoCtbList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>',
+            '<button type="button" id="azTransitoCtbToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
+              '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">CTB Rapido Offline</strong>',
+              '<span id="azTransitoCtbCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+            '</button>',
+            '<div id="azTransitoCtbCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
+              '<input id="azTransitoCtbSearch" type="search" placeholder="Filtrar CTB por artigo ou termo (pneu, capacete, crlv, alcool)..." style="' + inputCss + '">',
+              '<div id="azTransitoCtbList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>',
+            '</div>',
           '</div>',
 
           '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Patios de Plantao (Offline)</strong>',
-            '<input id="azTransitoPatioSearch" type="search" placeholder="Buscar patio por cidade, regiao ou BPM..." style="' + inputCss + '">',
-            '<div id="azTransitoPatiosList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+            '<button type="button" id="azTransitoPatiosToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
+              '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Patios de Plantao (Offline)</strong>',
+              '<span id="azTransitoPatiosCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+            '</button>',
+            '<div id="azTransitoPatiosCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
+              '<input id="azTransitoPatioSearch" type="search" placeholder="Buscar patio por cidade, regiao ou BPM..." style="' + inputCss + '">',
+              '<div id="azTransitoPatiosList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+            '</div>',
           '</div>',
         '</div>',
       '</div>'
@@ -1179,8 +1208,12 @@
 
     doc.getElementById("azQualifCloseBtn").addEventListener("click", closeModal);
     modal.addEventListener("click", function (ev) { if (ev.target === modal) closeModal(); });
-    doc.getElementById("azQualifTabDossie").addEventListener("click", function () { switchModalTab("dossie"); });
-    doc.getElementById("azQualifTabTransito").addEventListener("click", function () { switchModalTab("transito"); });
+    const aiTog = doc.getElementById("azTransitoAiToggleBtn");
+    const ctbTog = doc.getElementById("azTransitoCtbToggleBtn");
+    const patTog = doc.getElementById("azTransitoPatiosToggleBtn");
+    if (aiTog) aiTog.addEventListener("click", function () { toggleTransitoSection("ai"); });
+    if (ctbTog) ctbTog.addEventListener("click", function () { toggleTransitoSection("ctb"); });
+    if (patTog) patTog.addEventListener("click", function () { toggleTransitoSection("patios"); });
     doc.getElementById("azQualifImportScannerBtn").addEventListener("click", function () { importFromScanner(); });
     doc.getElementById("azQualifRefreshQthBtn").addEventListener("click", function () {
       const geo = captureQthSnapshot();
@@ -1247,12 +1280,13 @@
     return modal;
   }
 
-  function openModal(initialTab) {
+  function openModal() {
     if (!doc) return null;
     const modal = ensureModalDom();
     modal.style.display = "flex";
     modal.classList.add("is-open");
-    switchModalTab(initialTab === "transito" ? "transito" : "dossie");
+    collapseAllTransitoSections();
+    switchModalTab();
     startAlarmWatcher();
     return modal;
   }

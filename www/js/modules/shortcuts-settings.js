@@ -147,33 +147,47 @@
       ].join("");
     }
 
-    root.innerHTML = [
-      '<div class="space-y-4">',
-      '  <div class="space-y-2">',
-      '    <div class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">1. Status de Permissões</div>',
-      '    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
+    function accSection(id, title, subtitle, innerHtml) {
+      return [
+        '<div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">',
+        '  <button type="button" data-az-sc-acc="' + escapeHtml(id) + '" class="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer">',
+        '    <div class="min-w-0">',
+        '      <div class="text-xs font-bold text-[#C5A869]">' + escapeHtml(title) + '</div>',
+        '      <div class="text-xs text-[#A8A8A8] truncate">' + escapeHtml(subtitle) + '</div>',
+        '    </div>',
+        '    <span data-az-sc-arr="' + escapeHtml(id) + '" class="text-xs font-semibold text-[#A8A8A8] shrink-0">Abrir</span>',
+        '  </button>',
+        '  <div id="' + escapeHtml(id) + '" class="hidden px-3 pb-3 pt-2 border-t border-[rgba(255,255,255,0.08)] space-y-2.5">',
+        innerHtml,
+        '  </div>',
+        '</div>'
+      ].join("");
+    }
+
+    const activePermsCount = [perms.accessibilityEnabled, perms.micGranted, perms.notifGranted, perms.bgLocGranted].filter(Boolean).length;
+    const permsHtml = [
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
       permBadge(perms.accessibilityEnabled, "Serviço de Acessibilidade", "azPermAccBtn", "Configurar"),
       permBadge(perms.micGranted, "Microfone (ANOTE)", "azPermMicBtn", "Configurar"),
       permBadge(perms.notifGranted, "Notificações", "azPermNotifBtn", "Configurar"),
       permBadge(perms.bgLocGranted, "Localização em 2º Plano", "azPermLocBtn", "Configurar"),
-      '    </div>',
-      '    <div class="text-xs text-[#A8A8A8] bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-2.5">Recomendação: desative o atalho padrão de acessibilidade nas teclas de volume do Android para evitar conflito com Volume + e −.</div>',
-      '  </div>',
+      '</div>',
+      '<div class="text-xs text-[#A8A8A8] bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] rounded-lg p-2">Desative o atalho padrão de acessibilidade nas teclas de volume do Android para evitar conflito com Volume + e −.</div>'
+    ].join("");
 
-      '  <div class="space-y-2">',
-      '    <div class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">2. Perfis e Mapa de Gatilhos</div>',
-      '    <div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-3 space-y-2">',
-      '      <div class="flex items-center justify-between gap-2">',
-      '        <span class="text-xs font-bold text-[#F2F2F2]">Perfil Ativo</span>',
-      '        <button type="button" id="azNewProfileBtn" class="min-h-[34px] px-3 py-1 rounded-lg bg-[#1F1F1F] text-[#C5A869] text-xs font-bold cursor-pointer">+ Novo Perfil</button>',
-      '      </div>',
-      '      <select id="azProfileSelect" class="w-full min-h-[40px] px-3 py-2 bg-[#0D0D0D] text-[#F2F2F2] text-xs font-semibold rounded-lg border border-[rgba(255,255,255,0.08)] cursor-pointer">',
+    const triggersHtml = [
+      '<div class="bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] rounded-xl p-2.5 space-y-2">',
+      '  <div class="flex items-center justify-between gap-2">',
+      '    <span class="text-xs font-bold text-[#F2F2F2]">Perfil Ativo</span>',
+      '    <button type="button" id="azNewProfileBtn" class="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#1F1F1F] text-[#C5A869] text-xs font-bold cursor-pointer">+ Novo Perfil</button>',
+      '  </div>',
+      '  <select id="azProfileSelect" class="w-full min-h-[38px] px-2.5 py-1.5 bg-[#161616] text-[#F2F2F2] text-xs font-semibold rounded-lg border border-[rgba(255,255,255,0.08)] cursor-pointer">',
       global.AzActionsCatalog.getAllProfiles().map(function (pr) {
         return '<option value="' + escapeHtml(pr.id) + '"' + (pr.id === cfg.active_profile ? ' selected' : '') + '>' + escapeHtml(pr.name) + '</option>';
       }).join(""),
-      '      </select>',
-      '    </div>',
-      '    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
+      '  </select>',
+      '</div>',
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
       renderTriggerRow(cfg, "lock_btn_1", "lock_btn_1_enabled", "Botão 1 (Tela de Bloqueio)"),
       renderTriggerRow(cfg, "lock_btn_2", "lock_btn_2_enabled", "Botão 2 (Tela de Bloqueio)"),
       renderTriggerRow(cfg, "lock_btn_3", "lock_btn_3_enabled", "Botão 3 (Tela de Bloqueio)"),
@@ -182,72 +196,65 @@
       renderTriggerRow(cfg, "vol_2_pulsos", "vol_2_pulsos_enabled", "Volume + e − · 2 pulsos curtos"),
       renderTriggerRow(cfg, "vol_segurar", "vol_segurar_enabled", "Volume + e − · Segurar"),
       renderTriggerRow(cfg, "balancar_3x", "balancar_3x_enabled", "Balançar 3x (Acelerômetro)"),
-      '    </div>',
-      '  </div>',
+      '</div>'
+    ].join("");
 
-      '  <div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl">',
-      '    <button type="button" id="azFineTuneToggleBtn" class="w-full min-h-[44px] px-3 py-2.5 flex items-center justify-between text-left text-xs font-extrabold uppercase tracking-wider text-[#C5A869] cursor-pointer">',
-      '      <span>3. Ajustes Finos</span>',
-      '      <span id="azFineTuneArrow" class="text-[#A8A8A8]">Abrir</span>',
-      '    </button>',
-      '    <div id="azFineTuneBody" class="hidden px-3 pb-3 space-y-3">',
-      '      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">',
-      '        <div>',
-      '          <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Proteção do card na tela de bloqueio</label>',
-      '          <select id="azCfgLockProt" class="w-full min-h-[40px] px-3 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
-      '            <option value="dois_toques"' + (cfg.lock_protecao === "dois_toques" ? " selected" : "") + '>Confirmação em 2 toques (Padrão)</option>',
-      '            <option value="painel_segurar"' + (cfg.lock_protecao === "painel_segurar" ? " selected" : "") + '>Painel rápido segurar (sobre bloqueio)</option>',
-      '          </select>',
-      '        </div>',
-      '        <div>',
-      '          <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Janela do 2º pulso</label>',
-      '          <select id="azCfgDoubleMs" class="w-full min-h-[40px] px-3 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
-      '            <option value="320"' + (cfg.duplo_pulso_ms === 320 ? " selected" : "") + '>320 ms</option>',
-      '            <option value="350"' + (cfg.duplo_pulso_ms === 350 ? " selected" : "") + '>350 ms (Padrão)</option>',
-      '            <option value="400"' + (cfg.duplo_pulso_ms === 400 ? " selected" : "") + '>400 ms</option>',
-      '          </select>',
-      '        </div>',
-      '        <div>',
-      '          <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Tempo para acionar segurar</label>',
-      '          <select id="azCfgHoldMs" class="w-full min-h-[40px] px-3 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
-      '            <option value="900"' + (cfg.segurar_ms === 900 ? " selected" : "") + '>900 ms (Padrão)</option>',
-      '            <option value="1100"' + (cfg.segurar_ms === 1100 ? " selected" : "") + '>1,1 s</option>',
-      '            <option value="1300"' + (cfg.segurar_ms === 1300 ? " selected" : "") + '>1,3 s</option>',
-      '          </select>',
-      '        </div>',
-      '        <div>',
-      '          <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Encerrar ANOTE por silêncio</label>',
-      '          <select id="azCfgAnoteSil" class="w-full min-h-[40px] px-3 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
-      '            <option value="2500"' + (cfg.anote_silencio_ms === 2500 ? " selected" : "") + '>2,5 s (Padrão)</option>',
-      '            <option value="3000"' + (cfg.anote_silencio_ms === 3000 ? " selected" : "") + '>3,0 s</option>',
-      '            <option value="0"' + (cfg.anote_silencio_ms === 0 ? " selected" : "") + '>Desligado</option>',
-      '          </select>',
-      '        </div>',
-      '        <div>',
-      '          <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Sensibilidade Balançar 3x</label>',
-      '          <select id="azCfgShakeSens" class="w-full min-h-[40px] px-3 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
-      '            <option value="baixa"' + (cfg.balancar_sensibilidade === "baixa" ? " selected" : "") + '>Baixa</option>',
-      '            <option value="media"' + (cfg.balancar_sensibilidade === "media" ? " selected" : "") + '>Média (Padrão)</option>',
-      '            <option value="alta"' + (cfg.balancar_sensibilidade === "alta" ? " selected" : "") + '>Alta</option>',
-      '          </select>',
-      '        </div>',
-      '      </div>',
-      '      <div class="space-y-1.5">',
-      '        <div class="text-xs font-semibold text-[#A8A8A8]">Testar vibração</div>',
-      '        <div class="flex flex-wrap gap-1.5">',
-      '          <button type="button" data-vib-test="quick_pin" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Pin Rápido</button>',
-      '          <button type="button" data-vib-test="mapper_toggle" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Mapeador</button>',
-      '          <button type="button" data-vib-test="anote" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">ANOTE</button>',
-      '          <button type="button" data-vib-test="flashlight" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Lanterna</button>',
-      '          <button type="button" data-vib-test="hospital_route" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Rota Hospital</button>',
-      '        </div>',
-      '      </div>',
-      '    </div>',
+    const fineTuneHtml = [
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
+      '  <div>',
+      '    <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Proteção do card na tela de bloqueio</label>',
+      '    <select id="azCfgLockProt" class="w-full min-h-[38px] px-2.5 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
+      '      <option value="dois_toques"' + (cfg.lock_protecao === "dois_toques" ? " selected" : "") + '>Confirmação em 2 toques (Padrão)</option>',
+      '      <option value="painel_segurar"' + (cfg.lock_protecao === "painel_segurar" ? " selected" : "") + '>Painel rápido segurar (sobre bloqueio)</option>',
+      '    </select>',
       '  </div>',
+      '  <div>',
+      '    <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Janela do 2º pulso</label>',
+      '    <select id="azCfgDoubleMs" class="w-full min-h-[38px] px-2.5 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
+      '      <option value="320"' + (cfg.duplo_pulso_ms === 320 ? " selected" : "") + '>320 ms</option>',
+      '      <option value="350"' + (cfg.duplo_pulso_ms === 350 ? " selected" : "") + '>350 ms (Padrão)</option>',
+      '      <option value="400"' + (cfg.duplo_pulso_ms === 400 ? " selected" : "") + '>400 ms</option>',
+      '    </select>',
+      '  </div>',
+      '  <div>',
+      '    <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Tempo para acionar segurar</label>',
+      '    <select id="azCfgHoldMs" class="w-full min-h-[38px] px-2.5 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
+      '      <option value="900"' + (cfg.segurar_ms === 900 ? " selected" : "") + '>900 ms (Padrão)</option>',
+      '      <option value="1100"' + (cfg.segurar_ms === 1100 ? " selected" : "") + '>1,1 s</option>',
+      '      <option value="1300"' + (cfg.segurar_ms === 1300 ? " selected" : "") + '>1,3 s</option>',
+      '    </select>',
+      '  </div>',
+      '  <div>',
+      '    <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Encerrar ANOTE por silêncio</label>',
+      '    <select id="azCfgAnoteSil" class="w-full min-h-[38px] px-2.5 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
+      '      <option value="2500"' + (cfg.anote_silencio_ms === 2500 ? " selected" : "") + '>2,5 s (Padrão)</option>',
+      '      <option value="3000"' + (cfg.anote_silencio_ms === 3000 ? " selected" : "") + '>3,0 s</option>',
+      '      <option value="0"' + (cfg.anote_silencio_ms === 0 ? " selected" : "") + '>Desligado</option>',
+      '    </select>',
+      '  </div>',
+      '  <div>',
+      '    <label class="text-xs font-semibold text-[#A8A8A8] block mb-1">Sensibilidade Balançar 3x</label>',
+      '    <select id="azCfgShakeSens" class="w-full min-h-[38px] px-2.5 bg-[#0D0D0D] text-[#F2F2F2] text-xs rounded-lg border border-[rgba(255,255,255,0.08)]">',
+      '      <option value="baixa"' + (cfg.balancar_sensibilidade === "baixa" ? " selected" : "") + '>Baixa</option>',
+      '      <option value="media"' + (cfg.balancar_sensibilidade === "media" ? " selected" : "") + '>Média (Padrão)</option>',
+      '      <option value="alta"' + (cfg.balancar_sensibilidade === "alta" ? " selected" : "") + '>Alta</option>',
+      '    </select>',
+      '  </div>',
+      '</div>',
+      '<div class="space-y-1.5">',
+      '  <div class="text-xs font-semibold text-[#A8A8A8]">Testar vibração</div>',
+      '  <div class="flex flex-wrap gap-1.5">',
+      '    <button type="button" data-vib-test="quick_pin" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Pin Rápido</button>',
+      '    <button type="button" data-vib-test="mapper_toggle" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Mapeador</button>',
+      '    <button type="button" data-vib-test="anote" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">ANOTE</button>',
+      '    <button type="button" data-vib-test="flashlight" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Lanterna</button>',
+      '    <button type="button" data-vib-test="hospital_route" class="px-2.5 py-1.5 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#F2F2F2] cursor-pointer">Rota Hospital</button>',
+      '  </div>',
+      '</div>'
+    ].join("");
 
-      '  <div class="space-y-2">',
-      '    <div class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">4. Sensores do Aparelho (Em breve)</div>',
-      '    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">',
+    const sensorsHtml = [
+      '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">',
       [
         ["Giroscópio", sensors.gyroscope],
         ["Magnetômetro", sensors.magnetometer],
@@ -255,20 +262,39 @@
         ["Luz Ambiente", sensors.light],
         ["Barômetro", sensors.barometer]
       ].map(function (it) {
-        return '<div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl px-3 py-2 flex items-center justify-between text-xs"><span class="text-[#F2F2F2]">' + it[0] + '</span><span class="' + (it[1] ? 'text-[#C5A869]' : 'text-[#8A8A8A]') + '">' + (it[1] ? 'Suportado' : 'Indisponível') + '</span></div>';
+        return '<div class="bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] rounded-lg px-2.5 py-2 flex items-center justify-between text-xs"><span class="text-[#F2F2F2]">' + it[0] + '</span><span class="' + (it[1] ? 'text-[#C5A869]' : 'text-[#8A8A8A]') + '">' + (it[1] ? 'Ativo' : 'Indisponível') + '</span></div>';
       }).join(""),
-      '    </div>',
-      '  </div>',
-
-      '  <div class="space-y-2">',
-      '    <div class="flex items-center justify-between">',
-      '      <span class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">5. Notas ANOTE</span>',
-      '      <button type="button" id="azAnoteRefreshBtn" class="px-2.5 py-1 rounded-lg bg-[#161616] text-xs text-[#A8A8A8] cursor-pointer">Atualizar</button>',
-      '    </div>',
-      '    <div id="azAnoteNotesListBox" class="space-y-2"></div>',
-      '  </div>',
       '</div>'
     ].join("");
+
+    const anoteHtml = [
+      '<div class="flex items-center justify-between">',
+      '  <span class="text-xs text-[#A8A8A8]">Registros locais de voz/texto</span>',
+      '  <button type="button" id="azAnoteRefreshBtn" class="px-2.5 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-xs text-[#C5A869] cursor-pointer">Atualizar</button>',
+      '</div>',
+      '<div id="azAnoteNotesListBox" class="space-y-2"></div>'
+    ].join("");
+
+    root.innerHTML = [
+      '<div class="space-y-2">',
+      accSection("azPermAccBody", "Permissões e Sistema", activePermsCount + "/4 ativas", permsHtml),
+      accSection("azProfilesAccBody", "Perfis e Gatilhos", "Tela de bloqueio, Volume +/− e Balançar 3x", triggersHtml),
+      accSection("azFineTuneBody", "Ajustes Finos e Vibração", "Tempos de pulso, proteção e teste háptico", fineTuneHtml),
+      accSection("azSensorsAccBody", "Sensores do Aparelho", "Giroscópio, magnetômetro, proximidade, luz e barômetro", sensorsHtml),
+      accSection("azAnoteAccBody", "Notas ANOTE", "Registros salvos offline", anoteHtml),
+      '</div>'
+    ].join("");
+
+    root.querySelectorAll("button[data-az-sc-acc]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const targetId = btn.getAttribute("data-az-sc-acc");
+        const body = document.getElementById(targetId);
+        const arr = root.querySelector('[data-az-sc-arr="' + targetId + '"]');
+        if (!body) return;
+        const hidden = body.classList.toggle("hidden");
+        if (arr) arr.textContent = hidden ? "Abrir" : "Fechar";
+      });
+    });
 
     // Bindings
     const bindNav = function (id, fn) {
