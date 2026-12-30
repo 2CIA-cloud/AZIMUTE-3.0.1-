@@ -2021,6 +2021,7 @@
               lastDroneGeoJsonTs = now;
               window.updateDroneCraftOnMap(nextLng, nextLat, bearing, true);
             }
+            updateDroneUnderReadout(nextLat, nextLng, m);
           } catch (_) {}
         }
       }
@@ -2082,8 +2083,157 @@
     }
     startDroneRotorHum();
     syncDroneUi();
+    bindDroneLayersAndReadout();
+    if (typeof m.getCenter === "function") {
+      const mc0 = m.getCenter();
+      updateDroneUnderReadout(mc0.lat, mc0.lng, m, true);
+    }
     if (tac.droneFreeFlight) stepDroneFlightLoop();
     showToast(tac.droneFreeFlight ? `Modo Drone: Voo Livre (Modo 0${droneCfg.flightMode}).` : `Modo Drone (${tac.droneType.toUpperCase()}).`);
+  }
+
+  const droneLayerVisibility = { dem: true, roads: true, pins: true, mapeador: true, barriers: true };
+  let lastDroneUnderReadoutTs = 0;
+  let lastDroneDemSampleTs = 0;
+  let lastDroneDemElevM = null;
+
+  function applyDroneLayerVisibility(layerKey) {
+    const m = getActiveMap();
+    if (!m || typeof m.getStyle !== "function") return;
+    const visible = droneLayerVisibility[layerKey] !== false;
+    const visVal = visible ? "visible" : "none";
+    try {
+      const style = m.getStyle();
+      const layers = (style && Array.isArray(style.layers)) ? style.layers : [];
+      layers.forEach(function (l) {
+        if (!l || !l.id) return;
+        const id = String(l.id).toLowerCase();
+        const srcL = String(l["source-layer"] || "").toLowerCase();
+        if (layerKey === "dem" && (id.includes("hillshade") || id.includes("dem") || id.includes("contour") || l.type === "hillshade")) {
+          try { m.setLayoutProperty(l.id, "visibility", visVal); } catch (_) {}
+        } else if (layerKey === "roads" && (srcL.includes("transportation") || id.includes("road") || id.includes("highway") || id.includes("street"))) {
+          try { m.setLayoutProperty(l.id, "visibility", visVal); } catch (_) {}
+        } else if (layerKey === "pins" && (id.includes("pin") || id.includes("custom-pin"))) {
+          try { m.setLayoutProperty(l.id, "visibility", visVal); } catch (_) {}
+        } else if (layerKey === "mapeador" && (id.includes("terrain-trace") || id.includes("mapeador"))) {
+          try { m.setLayoutProperty(l.id, "visibility", visVal); } catch (_) {}
+        } else if (layerKey === "barriers" && (id.includes("barrier") || id.includes("obstac") || id.includes("block"))) {
+          try { m.setLayoutProperty(l.id, "visibility", visVal); } catch (_) {}
+        }
+      });
+    } catch (_) {}
+  }
+
+  function bindDroneLayersAndReadout() {
+    const bar = document.getElementById("azDroneLayersBar");
+    if (!bar) return;
+    bar.querySelectorAll("button[data-drone-layer]").forEach(function (btn) {
+      if (btn._azBound) return;
+      btn._azBound = true;
+      btn.addEventListener("click", function () {
+        const key = btn.getAttribute("data-drone-layer");
+        if (!key) return;
+        droneLayerVisibility[key] = !droneLayerVisibility[key];
+        btn.classList.toggle("is-active", droneLayerVisibility[key]);
+        applyDroneLayerVisibility(key);
+      });
+    });
+  }
+
+  function haversineDroneM(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function updateDroneUnderReadout(lat, lng, map, force) {
+    const now = Date.now();
+    if (!force && (now - lastDroneUnderReadoutTs) < 350) return;
+    lastDroneUnderReadoutTs = now;
+
+    const wayEl = document.getElementById("azDroneUnderWay");
+    const demEl = document.getElementById("azDroneUnderDem");
+    const alertEl = document.getElementById("azDroneUnderAlert");
+    if (!wayEl || !demEl || !alertEl) return;
+
+    let wayText = "Via: área aberta";
+    let alertParts = [];
+
+    // 1. Verificar trilhas do Mapeador proximas (< 35m)
+    if (window.AzMapeador && typeof window.AzMapeador.getTracksGeoJson === "function") {
+      try {
+        const fc = window.AzMapeador.getTracksGeoJson();
+        const feats = fc && Array.isArray(fc.features) ? fc.features : [];
+        let bestDist = 35;
+        let bestProps = null;
+        feats.forEach(function (f) {
+          const coords = f && f.geometry && Array.isArray(f.geometry.coordinates) ? f.geometry.coordinates : [];
+          for (let i = 0; i < coords.length; i++) {
+            const d = haversineDroneM(lat, lng, coords[i][1], coords[i][0]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestProps = f.properties || {};
+            }
+          }
+        });
+        if (bestProps) {
+          const incl = bestProps.inclinacao || "nivel";
+          wayText = "Trecho: " + (bestProps.kind || "beco") + " (" + incl + ")";
+          if (String(bestProps.name || "").includes("Sem saída")) {
+            alertParts.push("Sem saída (" + Math.round(bestDist) + " m)");
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Fallback para nome de via renderizada no MapLibre
+    if (wayText === "Via: área aberta" && map && typeof map.queryRenderedFeatures === "function" && typeof map.project === "function") {
+      try {
+        const pt = map.project([lng, lat]);
+        const feats = map.queryRenderedFeatures([[pt.x - 16, pt.y - 16], [pt.x + 16, pt.y + 16]]);
+        for (let i = 0; i < feats.length; i++) {
+          const p = feats[i] && feats[i].properties;
+          const nm = p && (p.name || p.name_pt || p["name:pt"]);
+          if (nm) {
+            wayText = "Via: " + String(nm);
+            break;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. Verificar barreiras/obstaculos nos pins locais (< 45m)
+    if (tac && Array.isArray(tac.pins)) {
+      tac.pins.forEach(function (pin) {
+        if (!pin || !Number.isFinite(Number(pin.lat)) || !Number.isFinite(Number(pin.lng))) return;
+        const txt = (String(pin.type || "") + " " + String(pin.name || "") + " " + String(pin.note || "")).toLowerCase();
+        if (txt.includes("barreira") || txt.includes("obstac") || txt.includes("bloqueio") || txt.includes("alert")) {
+          const d = haversineDroneM(lat, lng, Number(pin.lat), Number(pin.lng));
+          if (d <= 45) {
+            alertParts.push((pin.name || "Barreira") + " (" + Math.round(d) + " m)");
+          }
+        }
+      });
+    }
+
+    // 4. Amostragem DEM offline (throttled ~550ms)
+    if ((now - lastDroneDemSampleTs) >= 550 && window.AzDemSampler && typeof window.AzDemSampler.samplePoints === "function") {
+      lastDroneDemSampleTs = now;
+      window.AzDemSampler.samplePoints([{ lat: lat, lng: lng }]).then(function (vals) {
+        if (vals && typeof vals[0] === "number") {
+          lastDroneDemElevM = vals[0];
+          const dEl = document.getElementById("azDroneUnderDem");
+          if (dEl) dEl.textContent = "DEM: " + lastDroneDemElevM.toFixed(0) + " m";
+        }
+      }).catch(function () {});
+    }
+
+    wayEl.textContent = wayText;
+    demEl.textContent = typeof lastDroneDemElevM === "number" ? ("DEM: " + lastDroneDemElevM.toFixed(0) + " m") : "DEM: -- m";
+    alertEl.textContent = alertParts.length ? ("Alerta: " + alertParts.slice(0, 2).join(" • ")) : "";
   }
 
   function closeDroneMode(restorePitch) {

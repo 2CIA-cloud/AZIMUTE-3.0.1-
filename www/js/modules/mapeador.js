@@ -154,13 +154,17 @@
           : [];
         if (pts.length < 2) return null;
         const tipo = (s.tipo === "escada" || s.tipo === "corredor_interno") ? s.tipo : "beco";
-        const incl = (s.inclinacao === "subida" || s.inclinacao === "descida") ? s.inclinacao : "plano";
+        const incl = (s.inclinacao === "subida" || s.inclinacao === "descida" || s.inclinacao === "nivel")
+          ? s.inclinacao
+          : (s.inclinacao === "plano" ? "nivel" : "nivel");
         const larg = Number.isFinite(Number(s.larguraM)) ? Math.max(0.5, Math.min(8, Number(s.larguraM))) : 1.5;
         return {
           id: String(s.id || ("seg_" + (idx + 1))),
           tipo: tipo,
           larguraM: Number(larg.toFixed(1)),
           inclinacao: incl,
+          inclinacaoPct: Number.isFinite(Number(s.inclinacaoPct)) ? Number(Number(s.inclinacaoPct).toFixed(1)) : null,
+          inclinacaoManual: Boolean(s.inclinacaoManual),
           pontos: pts
         };
       }).filter(Boolean);
@@ -334,6 +338,68 @@
     syncToMap();
   }
 
+  const SLOPE_WINDOW_HALF_M = 6.0; // janela movel de ~12 m
+  const SLOPE_DEADBAND_PCT = 3.5;  // zona morta de ~3% a 4% -> nivel
+
+  async function calibrateSegmentSlopes(segList) {
+    if (!Array.isArray(segList) || !segList.length) return segList;
+    const sampler = global.AzDemSampler && typeof global.AzDemSampler.samplePoints === "function"
+      ? global.AzDemSampler.samplePoints
+      : null;
+
+    for (let sIdx = 0; sIdx < segList.length; sIdx++) {
+      const seg = segList[sIdx];
+      const pts = seg && Array.isArray(seg.pontos) ? seg.pontos : [];
+      if (pts.length < 2) continue;
+
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) {
+        cum.push(cum[i - 1] + haversineM(pts[i - 1][1], pts[i - 1][0], pts[i][1], pts[i][0]));
+      }
+      const totalM = cum[cum.length - 1];
+      if (totalM < 2) continue;
+
+      let elevs = null;
+      if (sampler) {
+        try {
+          elevs = await sampler(pts.map(function (c) { return { lat: c[1], lng: c[0] }; }));
+        } catch (_) { elevs = null; }
+      }
+      if (!elevs) {
+        const hasAlt = pts.some(function (c) { return c.length >= 3 && Number.isFinite(Number(c[2])); });
+        if (hasAlt) elevs = pts.map(function (c) { return c.length >= 3 && Number.isFinite(Number(c[2])) ? Number(c[2]) : null; });
+      }
+      if (!elevs) continue;
+
+      const smoothed = elevs.map(function (_, idx) {
+        let sum = 0, cnt = 0;
+        for (let j = 0; j < pts.length; j++) {
+          if (typeof elevs[j] === "number" && Math.abs(cum[j] - cum[idx]) <= SLOPE_WINDOW_HALF_M) {
+            sum += elevs[j];
+            cnt++;
+          }
+        }
+        return cnt > 0 ? (sum / cnt) : elevs[idx];
+      });
+
+      const firstE = smoothed.find(function (v) { return typeof v === "number"; });
+      let lastE = null;
+      for (let k = smoothed.length - 1; k >= 0; k--) {
+        if (typeof smoothed[k] === "number") { lastE = smoothed[k]; break; }
+      }
+      if (typeof firstE !== "number" || typeof lastE !== "number") continue;
+
+      const pct = ((lastE - firstE) / Math.max(4, totalM)) * 100;
+      seg.inclinacaoPct = Number(pct.toFixed(1));
+      if (!seg.inclinacaoManual) {
+        if (Math.abs(pct) <= SLOPE_DEADBAND_PCT) seg.inclinacao = "nivel";
+        else if (pct > SLOPE_DEADBAND_PCT) seg.inclinacao = "subida";
+        else seg.inclinacao = "descida";
+      }
+    }
+    return segList;
+  }
+
   function syncSlopeArrowsOnMaps() {
     const maps = global.AzTac && Array.isArray(global.AzTac.maps) ? global.AzTac.maps : [];
     if (!maps.length) return;
@@ -347,11 +413,12 @@
         const a = seg.pontos[Math.max(0, midIdx - 1)];
         const b = seg.pontos[Math.min(seg.pontos.length - 1, midIdx)];
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const sym = seg.inclinacao === "subida" ? "▲" : "▼";
+        const rawBrg = bearingDeg(a[1], a[0], b[1], b[0]);
+        const arrowBrg = seg.inclinacao === "descida" ? ((rawBrg + 180) % 360) : rawBrg;
         pts.push({
           type: "Feature",
           geometry: { type: "Point", coordinates: mid },
-          properties: { sym: sym, inclinacao: seg.inclinacao }
+          properties: { sym: "▲", bearing: arrowBrg, inclinacao: seg.inclinacao }
         });
       });
     });
@@ -370,14 +437,16 @@
             source: "az-mapeador-arrows-src",
             layout: {
               "text-field": ["get", "sym"],
-              "text-size": 12,
+              "text-size": 13,
+              "text-rotate": ["get", "bearing"],
+              "text-rotation-alignment": "map",
               "text-allow-overlap": true,
               "text-ignore-placement": true
             },
             paint: {
               "text-color": "#C5A869",
               "text-halo-color": "#0D0D0D",
-              "text-halo-width": 1.5
+              "text-halo-width": 1.6
             }
           });
         }
@@ -591,6 +660,18 @@
     const finalName = rawName || defaultName;
 
     const simplifiedCoords = douglasPeucker(rec.coords.slice(), 2.2);
+    const segs = [
+      {
+        id: "seg_1",
+        tipo: "beco",
+        larguraM: 1.5,
+        inclinacao: "nivel",
+        inclinacaoPct: null,
+        inclinacaoManual: false,
+        pontos: simplifiedCoords
+      }
+    ];
+    await calibrateSegmentSlopes(segs);
     const feature = {
       type: "Feature",
       geometry: {
@@ -607,15 +688,7 @@
         kind: "beco",
         status: "finalizado",
         temSaida: true,
-        segmentos: [
-          {
-            id: "seg_1",
-            tipo: "beco",
-            larguraM: 1.5,
-            inclinacao: "plano",
-            pontos: simplifiedCoords
-          }
-        ],
+        segmentos: segs,
         source: "mapeador"
       }
     };
@@ -967,7 +1040,10 @@
       return '<button type="button" data-seg-sel="' + escapeHtml(s.id) + '" style="padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;' + st + '">Seg ' + (idx + 1) + ' (' + escapeHtml(s.tipo) + ')</button>';
     }).join("");
     const tipoSel = activeSeg ? activeSeg.tipo : "beco";
-    const inclSel = activeSeg ? activeSeg.inclinacao : "plano";
+    const inclSel = activeSeg ? (activeSeg.inclinacao === "plano" ? "nivel" : activeSeg.inclinacao) : "nivel";
+    const pctTxt = activeSeg && typeof activeSeg.inclinacaoPct === "number"
+      ? (" (" + (activeSeg.inclinacaoPct > 0 ? "+" : "") + activeSeg.inclinacaoPct.toFixed(1) + "%" + (activeSeg.inclinacaoManual ? " • manual" : "") + ")")
+      : "";
     const largVal = activeSeg ? Number(activeSeg.larguraM || 1.5).toFixed(1) : "1.5";
     const canCut = activeSeg && Array.isArray(activeSeg.pontos) && activeSeg.pontos.length >= 3;
     return [
@@ -993,12 +1069,13 @@
         '    <button type="button" data-seg-act="wplus" class="az-map-btn-sm">+ 0,5 m</button>',
         '  </div>',
         '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
-        '    <span style="font-size:12px;color:#A8A8A8;">Direção:</span>',
-        ['plano', 'subida', 'descida'].map(function (inc) {
+        '    <span style="font-size:12px;color:#A8A8A8;">Inclinação' + escapeHtml(pctTxt) + ':</span>',
+        ['nivel', 'subida', 'descida'].map(function (inc) {
           const act = inclSel === inc;
-          const lbl = inc === "subida" ? "Subida ▲" : (inc === "descida" ? "Descida ▼" : "Plano");
+          const lbl = inc === "subida" ? "Subida ▲" : (inc === "descida" ? "Declive ▼" : "Nível");
           return '<button type="button" data-seg-inc="' + inc + '" style="padding:5px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;' + (act ? 'background:#C5A869;color:#0D0D0D;border:1px solid #C5A869;' : 'background:#161616;color:#F2F2F2;border:1px solid rgba(255,255,255,0.08);') + '">' + lbl + '</button>';
         }).join(""),
+        '    <button type="button" data-seg-act="recal_dem" class="az-map-btn-sm" style="color:#C5A869;">Calibrar DEM</button>',
         '  </div>',
         '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
         canCut ? '<button type="button" data-seg-act="split" class="az-map-btn-sm" style="color:#C5A869;">Cortar aqui</button>' : '',
@@ -1082,7 +1159,8 @@
         listEl.querySelectorAll("button[data-seg-inc]").forEach(function (b) {
           b.addEventListener("click", async function () {
             if (!activeSeg) return;
-            activeSeg.inclinacao = b.getAttribute("data-seg-inc") || "plano";
+            activeSeg.inclinacao = b.getAttribute("data-seg-inc") || "nivel";
+            activeSeg.inclinacaoManual = true;
             await saveTracks();
             renderTrackList();
           });
@@ -1104,6 +1182,9 @@
               feat.properties.temSaida = feat.properties.temSaida === false;
             } else if (act === "finalize") {
               feat.properties.status = "finalizado";
+            } else if (act === "recal_dem" && activeSeg) {
+              activeSeg.inclinacaoManual = false;
+              await calibrateSegmentSlopes([activeSeg]);
             } else if (act === "split" && activeSeg && activeSeg.pontos.length >= 3) {
               const mid = Math.floor(activeSeg.pontos.length / 2);
               const leftPts = activeSeg.pontos.slice(0, mid + 1);
@@ -1161,6 +1242,7 @@
     getTracksGeoJson: function () { return buildFeatureCollection(savedTracks); },
     importGeoJsonText: importGeoJsonText,
     importNativeDrafts: importNativeDrafts,
+    calibrateSegmentSlopes: calibrateSegmentSlopes,
     startRecording: startRecording,
     togglePause: togglePause,
     discardRecording: discardRecording

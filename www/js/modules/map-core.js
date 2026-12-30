@@ -6188,6 +6188,10 @@ function initAzimuteGeo() {
     return out.some((v) => typeof v === "number") ? out : null;
   }
 
+  window.AzDemSampler = {
+    samplePoints: sampleLocalDemElevations
+  };
+
   async function enrichStreetsAndGridElevation(centerLat, centerLng, streetsList) {
     const sample = streetsList.slice(0, 8);
     const allPts = [

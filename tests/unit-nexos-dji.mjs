@@ -4456,6 +4456,25 @@ assert(
 await anoteSandbox.AzActionsCatalog.saveCustomProfile('Patrulha Teste');
 const customList = anoteSandbox.AzActionsCatalog.getAllProfiles();
 assert(customList.some(p => p.name === 'Patrulha Teste'), 'saveCustomProfile deve registrar novo perfil');
+
+// Verificar Calibracao Aclive/Declive/Nivel (janela 12m + zona morta 3.5% + override manual)
+const slopeSandbox = vm.createContext({
+  console, Date, Math, Set, Map, JSON,
+  AzDemSampler: {
+    samplePoints: async (pts) => pts.map((_, idx) => {
+      if (idx === 0) return 800.0;
+      if (idx === 1) return 800.3; // ~1.0% -> nivel
+      return 800.4;
+    })
+  }
+});
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/mapeador.js'), 'utf8'), slopeSandbox);
+const segNivel = [{ id: 's1', tipo: 'beco', larguraM: 1.5, inclinacao: 'subida', inclinacaoManual: false, pontos: [[-43.9380, -19.9190], [-43.9378, -19.9190], [-43.9376, -19.9190]] }];
+await slopeSandbox.AzMapeador.calibrateSegmentSlopes(segNivel);
+assert(segNivel[0].inclinacao === 'nivel', 'Zona morta 3.5% deve classificar trecho plano como nivel, obteve: ' + segNivel[0].inclinacao);
+const segManual = [{ id: 's2', tipo: 'escada', larguraM: 1.2, inclinacao: 'descida', inclinacaoManual: true, pontos: [[-43.9380, -19.9190], [-43.9376, -19.9190]] }];
+await slopeSandbox.AzMapeador.calibrateSegmentSlopes(segManual);
+assert(segManual[0].inclinacao === 'descida', 'Escolha manual deve ser preservada');
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');

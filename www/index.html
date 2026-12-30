@@ -3594,6 +3594,18 @@
       </div>
     </div>
   </div>
+  <div id="azDroneLayersBar" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px 0;">
+    <button type="button" class="az-drone-pill-btn is-active" data-drone-layer="dem">Relevo/DEM</button>
+    <button type="button" class="az-drone-pill-btn is-active" data-drone-layer="roads">Vias</button>
+    <button type="button" class="az-drone-pill-btn is-active" data-drone-layer="pins">Pins</button>
+    <button type="button" class="az-drone-pill-btn is-active" data-drone-layer="mapeador">Mapeador</button>
+    <button type="button" class="az-drone-pill-btn is-active" data-drone-layer="barriers">Barreiras</button>
+  </div>
+  <div id="azDroneUnderReadout" style="font-size:12px;color:#F2F2F2;background:#0D0D0D;border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:5px 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+    <span id="azDroneUnderWay" style="color:#C5A869;font-weight:700;">Via: --</span>
+    <span id="azDroneUnderDem" style="color:#A8A8A8;">DEM: -- m</span>
+    <span id="azDroneUnderAlert" style="color:#C95B5B;font-weight:700;"></span>
+  </div>
   <div class="az-drone-act-row" id="azDroneMainToolsRow">
     <button type="button" class="az-drone-pill-btn" id="azDroneRedDotBtn" title="Marcar ponto vermelho tático na mira central">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#EF4444" stroke="#FFFFFF" stroke-width="2"/></svg>
