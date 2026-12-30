@@ -13,9 +13,11 @@ public final class AzimuteShortcutsConfig {
     public String lockBtn1 = "quick_pin";
     public String lockBtn2 = "anote";
     public String lockBtn3 = "flashlight";
+    public String lockBtn4 = "empty";
     public boolean lockBtn1Enabled = true;
     public boolean lockBtn2Enabled = true;
     public boolean lockBtn3Enabled = true;
+    public boolean lockBtn4Enabled = true;
     public String lockProtecao = "dois_toques";
 
     public String vol1Pulso = "quick_pin";
@@ -44,9 +46,11 @@ public final class AzimuteShortcutsConfig {
                 cfg.lockBtn1 = optAction(o, "lock_btn_1", cfg.lockBtn1);
                 cfg.lockBtn2 = optAction(o, "lock_btn_2", cfg.lockBtn2);
                 cfg.lockBtn3 = optAction(o, "lock_btn_3", cfg.lockBtn3);
+                cfg.lockBtn4 = optAction(o, "lock_btn_4", cfg.lockBtn4);
                 cfg.lockBtn1Enabled = o.optBoolean("lock_btn_1_enabled", true);
                 cfg.lockBtn2Enabled = o.optBoolean("lock_btn_2_enabled", true);
                 cfg.lockBtn3Enabled = o.optBoolean("lock_btn_3_enabled", true);
+                cfg.lockBtn4Enabled = o.optBoolean("lock_btn_4_enabled", true);
                 cfg.lockProtecao = "painel_segurar".equals(o.optString("lock_protecao")) ? "painel_segurar" : "dois_toques";
                 cfg.vol1Pulso = optAction(o, "vol_1_pulso", cfg.vol1Pulso);
                 cfg.vol2Pulsos = optAction(o, "vol_2_pulsos", cfg.vol2Pulsos);
@@ -89,7 +93,7 @@ public final class AzimuteShortcutsConfig {
     private static String optAction(JSONObject o, String key, String def) {
         String v = o.optString(key, def);
         if ("quick_pin".equals(v) || "mapper_toggle".equals(v) || "anote".equals(v)
-            || "flashlight".equals(v) || "hospital_route".equals(v) || "none".equals(v)) {
+            || "flashlight".equals(v) || "hospital_route".equals(v) || "none".equals(v) || "empty".equals(v)) {
             return v;
         }
         return def;
@@ -101,6 +105,7 @@ public final class AzimuteShortcutsConfig {
         if ("anote".equals(actionId)) return "ANOTE";
         if ("flashlight".equals(actionId)) return "Lanterna";
         if ("hospital_route".equals(actionId)) return "Rota Hosp.";
+        if ("empty".equals(actionId)) return "Vazio";
         return "Desativado";
     }
 

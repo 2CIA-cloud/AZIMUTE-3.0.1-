@@ -161,11 +161,23 @@
       '  </div>',
 
       '  <div class="space-y-2">',
-      '    <div class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">2. Mapa de Gatilhos</div>',
+      '    <div class="text-xs font-extrabold uppercase tracking-wider text-[#C5A869]">2. Perfis e Mapa de Gatilhos</div>',
+      '    <div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-3 space-y-2">',
+      '      <div class="flex items-center justify-between gap-2">',
+      '        <span class="text-xs font-bold text-[#F2F2F2]">Perfil Ativo</span>',
+      '        <button type="button" id="azNewProfileBtn" class="min-h-[34px] px-3 py-1 rounded-lg bg-[#1F1F1F] text-[#C5A869] text-xs font-bold cursor-pointer">+ Novo Perfil</button>',
+      '      </div>',
+      '      <select id="azProfileSelect" class="w-full min-h-[40px] px-3 py-2 bg-[#0D0D0D] text-[#F2F2F2] text-xs font-semibold rounded-lg border border-[rgba(255,255,255,0.08)] cursor-pointer">',
+      global.AzActionsCatalog.getAllProfiles().map(function (pr) {
+        return '<option value="' + escapeHtml(pr.id) + '"' + (pr.id === cfg.active_profile ? ' selected' : '') + '>' + escapeHtml(pr.name) + '</option>';
+      }).join(""),
+      '      </select>',
+      '    </div>',
       '    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">',
       renderTriggerRow(cfg, "lock_btn_1", "lock_btn_1_enabled", "Botão 1 (Tela de Bloqueio)"),
       renderTriggerRow(cfg, "lock_btn_2", "lock_btn_2_enabled", "Botão 2 (Tela de Bloqueio)"),
       renderTriggerRow(cfg, "lock_btn_3", "lock_btn_3_enabled", "Botão 3 (Tela de Bloqueio)"),
+      renderTriggerRow(cfg, "lock_btn_4", "lock_btn_4_enabled", "Botão 4 (Tela de Bloqueio)"),
       renderTriggerRow(cfg, "vol_1_pulso", "vol_1_pulso_enabled", "Volume + e − · 1 pulso curto"),
       renderTriggerRow(cfg, "vol_2_pulsos", "vol_2_pulsos_enabled", "Volume + e − · 2 pulsos curtos"),
       renderTriggerRow(cfg, "vol_segurar", "vol_segurar_enabled", "Volume + e − · Segurar"),
@@ -282,6 +294,23 @@
     bindNav("azPermLocBtn", function () {
       if (plug && typeof plug.openBatteryOptimizationSettings === "function") plug.openBatteryOptimizationSettings();
     });
+
+    const profSel = document.getElementById("azProfileSelect");
+    if (profSel) {
+      profSel.addEventListener("change", async function () {
+        await global.AzActionsCatalog.applyProfile(profSel.value);
+        renderShortcutsSettings();
+      });
+    }
+    const newProfBtn = document.getElementById("azNewProfileBtn");
+    if (newProfBtn) {
+      newProfBtn.addEventListener("click", async function () {
+        const name = typeof global.prompt === "function" ? global.prompt("Nome do novo perfil:") : "";
+        if (!name || !name.trim()) return;
+        await global.AzActionsCatalog.saveCustomProfile(name.trim());
+        renderShortcutsSettings();
+      });
+    }
 
     root.querySelectorAll("select[data-trig-act]").forEach(function (sel) {
       sel.addEventListener("change", function () {

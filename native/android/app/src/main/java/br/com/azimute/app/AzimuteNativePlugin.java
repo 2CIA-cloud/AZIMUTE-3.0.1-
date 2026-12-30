@@ -4488,6 +4488,7 @@ public class AzimuteNativePlugin extends Plugin {
                 ref.setAction(AzimuteBgMqttService.ACTION_REFRESH_COMMANDS_CARD);
                 getContext().startService(ref);
             }
+            AzimuteWidgetsUpdater.updateAll(getContext());
             JSObject ret = new JSObject();
             ret.put("ok", true);
             call.resolve(ret);

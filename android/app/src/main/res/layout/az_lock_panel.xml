@@ -77,7 +77,7 @@
         android:orientation="vertical"
         android:background="#161616"
         android:padding="14dp"
-        android:layout_marginBottom="22dp">
+        android:layout_marginBottom="12dp">
         <TextView
             android:id="@+id/azPanelLbl3"
             android:layout_width="wrap_content"
@@ -88,6 +88,33 @@
             android:textStyle="bold" />
         <ProgressBar
             android:id="@+id/azPanelProg3"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:max="100"
+            android:progress="0"
+            android:progressTint="#C5A869"
+            android:layout_marginTop="8dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/azPanelSlot4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#161616"
+        android:padding="14dp"
+        android:layout_marginBottom="22dp">
+        <TextView
+            android:id="@+id/azPanelLbl4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Vazio"
+            android:textColor="#F2F2F2"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <ProgressBar
+            android:id="@+id/azPanelProg4"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="6dp"

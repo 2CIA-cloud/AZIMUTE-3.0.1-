@@ -4437,12 +4437,25 @@ vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/anote-parser.js'
 const defCfg = anoteSandbox.AzActionsCatalog.loadConfig();
 assert(
   defCfg.lock_btn_1 === 'quick_pin' &&
+  defCfg.lock_btn_4 === 'empty' &&
+  defCfg.active_profile === 'padrao' &&
   defCfg.vol_segurar === 'anote' &&
   defCfg.duplo_pulso_ms === 350 &&
   defCfg.segurar_ms === 900 &&
   defCfg.anote_silencio_ms === 2500,
   'AzActionsCatalog defaults devem corresponder ao contrato'
 );
+await anoteSandbox.AzActionsCatalog.applyProfile('becos');
+const becosCfg = anoteSandbox.AzActionsCatalog.loadConfig();
+assert(
+  becosCfg.active_profile === 'becos' &&
+  becosCfg.lock_btn_1 === 'mapper_toggle' &&
+  becosCfg.lock_btn_4 === 'anote',
+  'applyProfile(becos) deve atualizar slots e perfil ativo'
+);
+await anoteSandbox.AzActionsCatalog.saveCustomProfile('Patrulha Teste');
+const customList = anoteSandbox.AzActionsCatalog.getAllProfiles();
+assert(customList.some(p => p.name === 'Patrulha Teste'), 'saveCustomProfile deve registrar novo perfil');
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');

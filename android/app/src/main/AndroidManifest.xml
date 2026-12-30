@@ -92,6 +92,30 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <receiver
+            android:name="br.com.azimute.app.AzimuteQuickPanelWidgetProvider"
+            android:exported="false"
+            android:label="AZIMUTE • Acesso Rápido">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/az_widget_quick_panel_info" />
+        </receiver>
+
+        <receiver
+            android:name="br.com.azimute.app.AzimuteFeedWidgetProvider"
+            android:exported="false"
+            android:label="AZIMUTE • Anotações e Pins">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/az_widget_feed_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

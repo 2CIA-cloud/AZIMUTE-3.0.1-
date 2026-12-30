@@ -49,7 +49,13 @@ public class AzimuteLockPanelActivity extends Activity {
             findViewById(R.id.azPanelSlot3),
             findViewById(R.id.azPanelLbl3),
             findViewById(R.id.azPanelProg3),
-            cfg.lockBtn3Enabled ? cfg.lockBtn3 : "none"
+            cfg.lockBtn3Enabled ? cfg.lockBtn3 : "empty"
+        );
+        bindHoldSlot(
+            findViewById(R.id.azPanelSlot4),
+            findViewById(R.id.azPanelLbl4),
+            findViewById(R.id.azPanelProg4),
+            cfg.lockBtn4Enabled ? cfg.lockBtn4 : "empty"
         );
 
         Button closeBtn = findViewById(R.id.azPanelCloseBtn);
@@ -60,6 +66,11 @@ public class AzimuteLockPanelActivity extends Activity {
 
     private void bindHoldSlot(LinearLayout slot, TextView lbl, ProgressBar prog, final String actionId) {
         if (slot == null || lbl == null || prog == null) return;
+        if ("empty".equals(actionId)) {
+            slot.setVisibility(View.GONE);
+            return;
+        }
+        slot.setVisibility(View.VISIBLE);
         lbl.setText(AzimuteShortcutsConfig.actionLabel(actionId));
         if ("none".equals(actionId)) {
             slot.setAlpha(0.4f);

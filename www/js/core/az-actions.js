@@ -14,16 +14,78 @@
     { id: "anote", label: "ANOTE (Voz para Texto)" },
     { id: "flashlight", label: "Lanterna (Flash)" },
     { id: "hospital_route", label: "Rota Hospital" },
-    { id: "none", label: "Desativado / Nada" }
+    { id: "none", label: "Desativado / Nada" },
+    { id: "empty", label: "Vazio (Ocultar botão)" }
   ];
 
+  const BUILTIN_PROFILES = {
+    padrao: {
+      id: "padrao",
+      name: "Padrão",
+      builtin: true,
+      lock_btn_1: "quick_pin",
+      lock_btn_2: "anote",
+      lock_btn_3: "flashlight",
+      lock_btn_4: "empty",
+      lock_btn_1_enabled: true,
+      lock_btn_2_enabled: true,
+      lock_btn_3_enabled: true,
+      lock_btn_4_enabled: true,
+      lock_protecao: "dois_toques",
+      vol_1_pulso: "quick_pin",
+      vol_2_pulsos: "mapper_toggle",
+      vol_segurar: "anote",
+      balancar_3x: "hospital_route"
+    },
+    becos: {
+      id: "becos",
+      name: "Becos",
+      builtin: true,
+      lock_btn_1: "mapper_toggle",
+      lock_btn_2: "quick_pin",
+      lock_btn_3: "flashlight",
+      lock_btn_4: "anote",
+      lock_btn_1_enabled: true,
+      lock_btn_2_enabled: true,
+      lock_btn_3_enabled: true,
+      lock_btn_4_enabled: true,
+      lock_protecao: "dois_toques",
+      vol_1_pulso: "quick_pin",
+      vol_2_pulsos: "mapper_toggle",
+      vol_segurar: "anote",
+      balancar_3x: "hospital_route"
+    },
+    noturno: {
+      id: "noturno",
+      name: "Noturno",
+      builtin: true,
+      lock_btn_1: "flashlight",
+      lock_btn_2: "quick_pin",
+      lock_btn_3: "anote",
+      lock_btn_4: "hospital_route",
+      lock_btn_1_enabled: true,
+      lock_btn_2_enabled: true,
+      lock_btn_3_enabled: true,
+      lock_btn_4_enabled: true,
+      lock_protecao: "painel_segurar",
+      vol_1_pulso: "flashlight",
+      vol_2_pulsos: "quick_pin",
+      vol_segurar: "anote",
+      balancar_3x: "hospital_route"
+    }
+  };
+
   const DEFAULT_CONFIG = {
+    active_profile: "padrao",
+    custom_profiles: {},
     lock_btn_1: "quick_pin",
     lock_btn_2: "anote",
     lock_btn_3: "flashlight",
+    lock_btn_4: "empty",
     lock_btn_1_enabled: true,
     lock_btn_2_enabled: true,
     lock_btn_3_enabled: true,
+    lock_btn_4_enabled: true,
     lock_protecao: "dois_toques",
     vol_1_pulso: "quick_pin",
     vol_1_pulso_enabled: true,
@@ -48,12 +110,16 @@
   function sanitizeConfig(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     const cfg = Object.assign({}, DEFAULT_CONFIG);
+    cfg.active_profile = typeof src.active_profile === "string" && src.active_profile ? src.active_profile : "padrao";
+    cfg.custom_profiles = src.custom_profiles && typeof src.custom_profiles === "object" ? src.custom_profiles : {};
     cfg.lock_btn_1 = sanitizeActionId(src.lock_btn_1, DEFAULT_CONFIG.lock_btn_1);
     cfg.lock_btn_2 = sanitizeActionId(src.lock_btn_2, DEFAULT_CONFIG.lock_btn_2);
     cfg.lock_btn_3 = sanitizeActionId(src.lock_btn_3, DEFAULT_CONFIG.lock_btn_3);
+    cfg.lock_btn_4 = sanitizeActionId(src.lock_btn_4, DEFAULT_CONFIG.lock_btn_4);
     cfg.lock_btn_1_enabled = src.lock_btn_1_enabled !== false;
     cfg.lock_btn_2_enabled = src.lock_btn_2_enabled !== false;
     cfg.lock_btn_3_enabled = src.lock_btn_3_enabled !== false;
+    cfg.lock_btn_4_enabled = src.lock_btn_4_enabled !== false;
     cfg.lock_protecao = src.lock_protecao === "painel_segurar" ? "painel_segurar" : "dois_toques";
     cfg.vol_1_pulso = sanitizeActionId(src.vol_1_pulso, DEFAULT_CONFIG.vol_1_pulso);
     cfg.vol_2_pulsos = sanitizeActionId(src.vol_2_pulsos, DEFAULT_CONFIG.vol_2_pulsos);
@@ -178,14 +244,78 @@
     return { ok: false };
   }
 
+  function getAllProfiles() {
+    const cfg = loadConfig();
+    const list = Object.keys(BUILTIN_PROFILES).map(function (k) { return BUILTIN_PROFILES[k]; });
+    const custom = cfg.custom_profiles || {};
+    Object.keys(custom).forEach(function (k) {
+      if (custom[k] && custom[k].name) list.push(custom[k]);
+    });
+    return list;
+  }
+
+  async function applyProfile(profileId) {
+    const cfg = loadConfig();
+    const preset = BUILTIN_PROFILES[profileId] || (cfg.custom_profiles && cfg.custom_profiles[profileId]);
+    if (!preset) return cfg;
+    return await saveConfig({
+      active_profile: profileId,
+      lock_btn_1: preset.lock_btn_1,
+      lock_btn_2: preset.lock_btn_2,
+      lock_btn_3: preset.lock_btn_3,
+      lock_btn_4: preset.lock_btn_4 || "empty",
+      lock_btn_1_enabled: preset.lock_btn_1_enabled !== false,
+      lock_btn_2_enabled: preset.lock_btn_2_enabled !== false,
+      lock_btn_3_enabled: preset.lock_btn_3_enabled !== false,
+      lock_btn_4_enabled: preset.lock_btn_4_enabled !== false,
+      lock_protecao: preset.lock_protecao || "dois_toques",
+      vol_1_pulso: preset.vol_1_pulso,
+      vol_2_pulsos: preset.vol_2_pulsos,
+      vol_segurar: preset.vol_segurar,
+      balancar_3x: preset.balancar_3x
+    });
+  }
+
+  async function saveCustomProfile(name) {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return null;
+    const cfg = loadConfig();
+    const id = "custom_" + Date.now().toString(36);
+    const custom = Object.assign({}, cfg.custom_profiles || {});
+    custom[id] = {
+      id: id,
+      name: cleanName,
+      builtin: false,
+      lock_btn_1: cfg.lock_btn_1,
+      lock_btn_2: cfg.lock_btn_2,
+      lock_btn_3: cfg.lock_btn_3,
+      lock_btn_4: cfg.lock_btn_4,
+      lock_btn_1_enabled: cfg.lock_btn_1_enabled,
+      lock_btn_2_enabled: cfg.lock_btn_2_enabled,
+      lock_btn_3_enabled: cfg.lock_btn_3_enabled,
+      lock_btn_4_enabled: cfg.lock_btn_4_enabled,
+      lock_protecao: cfg.lock_protecao,
+      vol_1_pulso: cfg.vol_1_pulso,
+      vol_2_pulsos: cfg.vol_2_pulsos,
+      vol_segurar: cfg.vol_segurar,
+      balancar_3x: cfg.balancar_3x
+    };
+    await saveConfig({ active_profile: id, custom_profiles: custom });
+    return custom[id];
+  }
+
   global.AzActionsCatalog = {
     STORAGE_KEY: STORAGE_KEY,
     ACTIONS_CATALOG: ACTIONS_CATALOG,
+    BUILTIN_PROFILES: BUILTIN_PROFILES,
     DEFAULT_CONFIG: DEFAULT_CONFIG,
     sanitizeConfig: sanitizeConfig,
     loadConfig: loadConfig,
     saveConfig: saveConfig,
     hydrateFromNative: hydrateFromNative,
+    getAllProfiles: getAllProfiles,
+    applyProfile: applyProfile,
+    saveCustomProfile: saveCustomProfile,
     vibrateForAction: vibrateForAction,
     executeAction: executeAction
   };

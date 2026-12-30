@@ -1393,16 +1393,16 @@ public class AzimuteBgMqttService extends Service {
 
         AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(this);
         RemoteViews rv = new RemoteViews(getPackageName(), R.layout.az_notif_commands_card);
-        rv.setTextViewText(R.id.azCmdHeaderTitle, titleText);
-        rv.setTextViewText(R.id.azCmdHeaderSub, offlineNow ? "Sem rede" : "Conectado");
+        rv.setTextViewText(R.id.azCmdHeaderSub, offlineNow ? ("GPS ativo • sem rede • " + hora) : ("GPS ativo • conectado • " + hora));
 
         long nowMs = System.currentTimeMillis();
         if (confirmSlotPending != 0 && nowMs > confirmSlotExpiresAt) {
             confirmSlotPending = 0;
         }
-        setupLockCmdBtn(rv, R.id.azCmdBtn1, 1, cfg.lockBtn1Enabled ? cfg.lockBtn1 : "none", piFlags);
-        setupLockCmdBtn(rv, R.id.azCmdBtn2, 2, cfg.lockBtn2Enabled ? cfg.lockBtn2 : "none", piFlags);
-        setupLockCmdBtn(rv, R.id.azCmdBtn3, 3, cfg.lockBtn3Enabled ? cfg.lockBtn3 : "none", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn1, 1, cfg.lockBtn1Enabled ? cfg.lockBtn1 : "empty", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn2, 2, cfg.lockBtn2Enabled ? cfg.lockBtn2 : "empty", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn3, 3, cfg.lockBtn3Enabled ? cfg.lockBtn3 : "empty", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn4, 4, cfg.lockBtn4Enabled ? cfg.lockBtn4 : "empty", piFlags);
 
         return new NotificationCompat.Builder(this, CHANNEL_BG_SVC)
             .setSmallIcon(R.drawable.ic_stat_azimute)
@@ -1422,6 +1422,11 @@ public class AzimuteBgMqttService extends Service {
     }
 
     private void setupLockCmdBtn(RemoteViews rv, int viewId, int slot, String actionId, int piFlags) {
+        if ("empty".equals(actionId)) {
+            rv.setViewVisibility(viewId, android.view.View.GONE);
+            return;
+        }
+        rv.setViewVisibility(viewId, android.view.View.VISIBLE);
         boolean confirming = (confirmSlotPending == slot && System.currentTimeMillis() <= confirmSlotExpiresAt);
         String label = confirming ? "Confirmar?" : AzimuteShortcutsConfig.actionLabel(actionId);
         rv.setTextViewText(viewId, label);
@@ -1440,15 +1445,17 @@ public class AzimuteBgMqttService extends Service {
             NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (mgr != null && running) mgr.notify(NOTIF_ID_BG_SVC, buildForegroundStatusNotification());
         } catch (Throwable ignored) {}
+        AzimuteWidgetsUpdater.updateAll(this);
     }
 
     private void handleLockButtonClick(int slot) {
-        if (slot < 1 || slot > 3) return;
+        if (slot < 1 || slot > 4) return;
         AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(this);
         String actionId = slot == 1
-            ? (cfg.lockBtn1Enabled ? cfg.lockBtn1 : "none")
-            : (slot == 2 ? (cfg.lockBtn2Enabled ? cfg.lockBtn2 : "none") : (cfg.lockBtn3Enabled ? cfg.lockBtn3 : "none"));
-        if ("none".equals(actionId)) return;
+            ? (cfg.lockBtn1Enabled ? cfg.lockBtn1 : "empty")
+            : (slot == 2 ? (cfg.lockBtn2Enabled ? cfg.lockBtn2 : "empty")
+            : (slot == 3 ? (cfg.lockBtn3Enabled ? cfg.lockBtn3 : "empty") : (cfg.lockBtn4Enabled ? cfg.lockBtn4 : "empty")));
+        if ("none".equals(actionId) || "empty".equals(actionId)) return;
 
         if ("painel_segurar".equals(cfg.lockProtecao)) {
             try {
