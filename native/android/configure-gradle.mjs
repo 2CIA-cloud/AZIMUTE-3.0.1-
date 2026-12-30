@@ -202,8 +202,18 @@ export function configureAndroidProject({ rootDir = defaultRootDir, syncNative =
 
   const capCfgPath = path.join(rootDir, 'capacitor.config.json');
   const capCfg = fs.existsSync(capCfgPath) ? JSON.parse(fs.readFileSync(capCfgPath, 'utf8')) : {};
+  const versionJsonPath = path.join(rootDir, 'www', 'data', 'version.json');
   const versionPropsPath = path.join(rootDir, 'native', 'android', 'version.properties');
-  const rawProps = parsePropertiesFile(fs.readFileSync(versionPropsPath, 'utf8'));
+  let rawProps = fs.existsSync(versionPropsPath)
+    ? parsePropertiesFile(fs.readFileSync(versionPropsPath, 'utf8'))
+    : {};
+  if (fs.existsSync(versionJsonPath)) {
+    try {
+      const vj = JSON.parse(fs.readFileSync(versionJsonPath, 'utf8'));
+      if (vj && vj.versionCode) rawProps.VERSION_CODE = String(vj.versionCode);
+      if (vj && vj.versionName) rawProps.VERSION_NAME = String(vj.versionName);
+    } catch (_) {}
+  }
   const versionCfg = validateVersionConfig(rawProps, capCfg.appId || 'br.com.azimute.app');
 
   const updatedGradle = patchAppBuildGradle(fs.readFileSync(gradlePath, 'utf8'), versionCfg);

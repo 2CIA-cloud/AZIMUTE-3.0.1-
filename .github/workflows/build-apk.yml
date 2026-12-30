@@ -242,3 +242,25 @@ jobs:
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Generate Release Notes from changelog.json
+        run: |
+          node -e '
+          const fs = require("fs");
+          const chg = JSON.parse(fs.readFileSync("www/data/changelog.json", "utf8"));
+          const latest = (chg.versoes && chg.versoes[0]) || {};
+          const lines = [
+            `## AZIMUTE ${latest.versionName || ""} (build ${latest.versionCode || ""})`,
+            "",
+            "### Novidades",
+            ...(latest.novidades || []).map(x => `- ${x}`),
+            "",
+            "### Correcoes",
+            ...(latest.correcoes || []).map(x => `- ${x}`)
+          ];
+          const md = lines.join("\n");
+          fs.writeFileSync("release-notes.md", md);
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+          }
+          '

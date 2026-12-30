@@ -1,7 +1,18 @@
 {
-  "versionName": "3.1.0",
-  "versionCode": 3,
-  "releaseDate": "2026-12-21",
+  "versionName": "v3.2.0",
+  "versionCode": 4,
+  "releaseDate": "2026-12-30",
+  "swCache": "azimute-app-shell-v7.99-78",
   "apkUrl": "https://github.com/2CIA-cloud/AZIMUTE-3.0.1-/releases/latest/download/app-release.apk",
-  "notes": "Mapeador offline de caminhos por GPS, melhorias visuais em Unidades e Rede."
+  "notes": "Conversor de Anúncio NOMAD, Comparador Mapa A vs B, Atalhos Volume +/- e ANOTE OTAN.",
+  "novidades": [
+    "Conversor de Anúncio (Escala PDF/Print) no NOMAD com trava anti-alucinação",
+    "Comparador de Conflitos Mapa A vs Mapa B antes de mesclar no Mapeador",
+    "Atalhos físicos de Volume +/−, ANOTE (OTAN), card modular na tela de bloqueio e Widgets"
+  ],
+  "correcoes": [
+    "Calibração de aclive, declive e nível com média móvel de 12 m e zona morta de 3,5%",
+    "Correção de ruas piscando no MapLibre e suavização do ORBE",
+    "Download e instalação interna de APK com barra de progresso e cancelamento"
+  ]
 }

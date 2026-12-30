@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-77';
+const CACHE_NAME = 'azimute-app-shell-v7.99-78';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -24,6 +24,7 @@ const ASSETS = [
   './data/shards/unidades-rmbh.json',
   './data/prime-postos.js',
   './data/version.json',
+  './data/changelog.json',
   './data/views/estadios-view.html',
   './data/views/atalhos-view.html',
   './data/views/regioes-view.html',

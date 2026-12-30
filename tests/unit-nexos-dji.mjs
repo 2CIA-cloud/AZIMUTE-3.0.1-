@@ -4531,6 +4531,23 @@ assert(reordered[0].nome === 'Setor Norte' && reordered[1].nome === 'Setor Sul',
 assert(reordered[1].integrantes[0].nome === 'Sgt Silva' && reordered[1].integrantes[1].nome === 'Sd João', 'Deve ordenar integrantes por antiguidade');
 const finalAnuncio = anuncioSandbox.AzNomadAnuncio.formatAnuncioText(reordered, 'ANÚNCIO');
 assert(finalAnuncio.includes('Setor Norte (VP-101)') && finalAnuncio.includes('[Pendente de revisão]'), 'Texto final deve incluir prefixo editado e marcador Pendente de revisão');
+
+// Verificar Versionamento Numerico e Changelog (Bloco 6)
+const updSandbox = vm.createContext({ console, Date, Math, JSON });
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/app-updater.js'), 'utf8'), updSandbox);
+assert(updSandbox.AzAppUpdater.compareSemver('v3.1.9', 'v3.1.10') < 0, 'Comparacao numerica deve garantir v3.1.9 < v3.1.10');
+assert(updSandbox.AzAppUpdater.compareSemver('v3.2.0', 'v3.1.10') > 0, 'Comparacao numerica deve garantir v3.2.0 > v3.1.10');
+assert(updSandbox.AzAppUpdater.compareSemver('v3.2.0', '3.2.0') === 0, 'Comparacao numerica deve ignorar prefixo v');
+const chgJson = JSON.parse(fs.readFileSync(path.join(root, 'www/data/changelog.json'), 'utf8'));
+assert(
+  Array.isArray(chgJson.versoes) &&
+  chgJson.versoes.length >= 1 &&
+  Array.isArray(chgJson.versoes[0].novidades) &&
+  chgJson.versoes[0].novidades.length > 0 &&
+  Array.isArray(chgJson.versoes[0].correcoes) &&
+  chgJson.versoes[0].correcoes.length > 0,
+  'changelog.json deve conter novidades e correcoes estruturadas'
+);
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');
