@@ -4298,29 +4298,21 @@ await (async () => {
   secSandbox.AzTeamPanel.setShapeTeamName('triangulo', 'Alfa-Norte');
   assert.strictEqual(secSandbox.AzTeamPanel.getShapeTeamNames().triangulo, 'Alfa-Norte');
 
-  // 21c) NOMAD Dynamic Annual Calendar (Escala Dobradinha default 14d cycle, other scales, vacations, BH matches, Cassacao spelling, group silence)
+  // 21c) NOMAD Dynamic Annual Calendar (Dobradinha 2 default 2x2 cycle, other scales, vacations, Mineiro 2027, Cassacao spelling, group silence)
   const cal = secSandbox.AzNomadCalendar;
-  assert.strictEqual(cal.loadConfig().scaleType, 'dobradinha', 'Default calendar scale must be Escala Dobradinha');
+  assert.strictEqual(cal.loadConfig().scaleType, 'dobradinha2', 'Default calendar scale must be Dobradinha 2');
   const dobExpected = [
-    ['2026-12-08', 'trabalho'], // Dia 0 Ter
-    ['2026-12-09', 'folga'],    // Dia 1 Qua
-    ['2026-12-10', 'trabalho'], // Dia 2 Qui
-    ['2026-12-11', 'trabalho'], // Dia 3 Sex
-    ['2026-12-12', 'folga'],    // Dia 4 Sab
-    ['2026-12-13', 'folga'],    // Dia 5 Dom
-    ['2026-12-14', 'trabalho'], // Dia 6 Seg
-    ['2026-12-15', 'folga'],    // Dia 7 Ter
-    ['2026-12-16', 'trabalho'], // Dia 8 Qua
-    ['2026-12-17', 'folga'],    // Dia 9 Qui
-    ['2026-12-18', 'folga'],    // Dia 10 Sex
-    ['2026-12-19', 'trabalho'], // Dia 11 Sab
-    ['2026-12-20', 'trabalho'], // Dia 12 Dom
-    ['2026-12-21', 'folga'],    // Dia 13 Seg
-    ['2026-12-22', 'trabalho'], // Ciclo repete Dia 0 Ter
-    ['2026-12-23', 'folga']     // Ciclo repete Dia 1 Qua
+    ['2026-12-29', 'trabalho'], // Ter
+    ['2026-12-30', 'trabalho'], // Qua
+    ['2026-12-31', 'folga'],    // Qui
+    ['2027-01-01', 'folga'],    // Sex
+    ['2027-01-02', 'trabalho'], // Sab
+    ['2027-01-03', 'trabalho'], // Dom
+    ['2027-01-04', 'folga'],    // Seg
+    ['2027-01-05', 'folga']     // Ter
   ];
   for (const [dtStr, expSt] of dobExpected) {
-    assert.strictEqual(cal.getDayScheduleStatus(dtStr).status, expSt, `Dobradinha mismatch on ${dtStr}`);
+    assert.strictEqual(cal.getDayScheduleStatus(dtStr).status, expSt, `Dobradinha 2 mismatch on ${dtStr}`);
   }
   const calSrc21 = fs.readFileSync(path.join(wwwDir, 'js/modules/nexo/nomad-calendar.js'), 'utf8');
   assert(calSrc21.includes('Risco de Cassação de Folga') && !calSrc21.includes('Risco de Cassacao'), 'Calendar UI must spell Cassacao with cedilla and tilde (Cassação)');
