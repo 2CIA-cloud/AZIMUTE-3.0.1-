@@ -4332,6 +4332,251 @@ public class AzimuteNativePlugin extends Plugin {
         }
     }
 
+    private boolean isAccessibilityServiceActive() {
+        try {
+            String enabled = Settings.Secure.getString(
+                getContext().getContentResolver(),
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            );
+            if (enabled == null || enabled.isEmpty()) return false;
+            String target = getContext().getPackageName() + "/" + AzimuteKeyAccessibilityService.class.getName();
+            String shortTarget = getContext().getPackageName() + "/.AzimuteKeyAccessibilityService";
+            for (String part : enabled.split(":")) {
+                if (target.equalsIgnoreCase(part) || shortTarget.equalsIgnoreCase(part) || part.endsWith("AzimuteKeyAccessibilityService")) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    @PluginMethod
+    public void getShortcutConfig(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(
+                AzimuteKeyAccessibilityService.PREFS_KEY_SHORTCUT, Context.MODE_PRIVATE
+            );
+            String mode = prefs.getString("mode", "default");
+            JSObject ret = new JSObject();
+            ret.put("mode", mode);
+            ret.put("accessibilityEnabled", isAccessibilityServiceActive());
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("getShortcutConfig failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setShortcutConfig(PluginCall call) {
+        try {
+            String mode = call.getString("mode", "default");
+            if (!"torch".equals(mode) && !"disabled".equals(mode)) {
+                mode = "default";
+            }
+            SharedPreferences prefs = getContext().getSharedPreferences(
+                AzimuteKeyAccessibilityService.PREFS_KEY_SHORTCUT, Context.MODE_PRIVATE
+            );
+            prefs.edit().putString("mode", mode).apply();
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("mode", mode);
+            ret.put("accessibilityEnabled", isAccessibilityServiceActive());
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("setShortcutConfig failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void isAccessibilityShortcutEnabled(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("enabled", isAccessibilityServiceActive());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openAccessibilitySettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("opened", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("opened", false);
+            ret.put("reason", err.getMessage());
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void consumePendingQuickPins(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(
+                AzimuteBgMqttService.PREFS_QUICK_PINS, Context.MODE_PRIVATE
+            );
+            String itemsJson = prefs.getString("items", "[]");
+            prefs.edit().remove("items").apply();
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", itemsJson != null && !itemsJson.isEmpty() ? itemsJson : "[]");
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", "[]");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void consumePendingEditQuickPinId(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("id", MainActivity.consumePendingEditQuickPinId());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumePendingMapperDrafts(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(
+                AzimuteBgMqttService.PREFS_MAPPER_DRAFTS, Context.MODE_PRIVATE
+            );
+            String itemsJson = prefs.getString("items", "[]");
+            prefs.edit().remove("items").apply();
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", itemsJson != null && !itemsJson.isEmpty() ? itemsJson : "[]");
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", "[]");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void getShortcutsConfig(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            String json = AzimuteShortcutsConfig.getJson(ctx);
+            boolean micGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean notifGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+            boolean fineLoc = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+            boolean bgLoc = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                ? fineLoc
+                : (fineLoc && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED);
+
+            JSObject ret = new JSObject();
+            ret.put("configJson", json);
+            ret.put("accessibilityEnabled", isAccessibilityServiceActive());
+            ret.put("micGranted", micGranted);
+            ret.put("notifGranted", notifGranted);
+            ret.put("bgLocGranted", bgLoc);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("getShortcutsConfig failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setShortcutsConfig(PluginCall call) {
+        try {
+            String configJson = call.getString("configJson", "{}");
+            AzimuteShortcutsConfig.saveJson(getContext(), configJson);
+            if (AzimuteBgMqttService.isRunning()) {
+                Intent ref = new Intent(getContext(), AzimuteBgMqttService.class);
+                ref.setAction(AzimuteBgMqttService.ACTION_REFRESH_COMMANDS_CARD);
+                getContext().startService(ref);
+            }
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception err) {
+            call.reject("setShortcutsConfig failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void triggerCatalogAction(PluginCall call) {
+        String action = call.getString("action", "none");
+        String source = call.getString("source", "js");
+        AzimuteShortcutsConfig.dispatchAction(getContext(), action, source);
+        JSObject ret = new JSObject();
+        ret.put("ok", !"none".equals(action));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumePendingAnoteNotes(PluginCall call) {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(
+                AzimuteBgMqttService.PREFS_ANOTE_NOTES, Context.MODE_PRIVATE
+            );
+            String itemsJson = prefs.getString("items", "[]");
+            prefs.edit().remove("items").apply();
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", itemsJson != null && !itemsJson.isEmpty() ? itemsJson : "[]");
+            call.resolve(ret);
+        } catch (Exception err) {
+            JSObject ret = new JSObject();
+            ret.put("itemsJson", "[]");
+            call.resolve(ret);
+        }
+    }
+
+    @PluginMethod
+    public void readAnoteAudioBase64(PluginCall call) {
+        String path = call.getString("path", "");
+        if (path == null || path.isEmpty()) {
+            call.reject("Caminho vazio");
+            return;
+        }
+        try {
+            File baseDir = new File(getContext().getFilesDir(), "anote").getCanonicalFile();
+            File f = new File(path).getCanonicalFile();
+            if (!f.getPath().startsWith(baseDir.getPath() + File.separator) || !f.exists()) {
+                call.reject("Arquivo invalido");
+                return;
+            }
+            byte[] bytes = new byte[(int) Math.min(f.length(), 4L * 1024L * 1024L)];
+            try (java.io.FileInputStream fis = new java.io.FileInputStream(f)) {
+                int read = fis.read(bytes);
+                if (read <= 0) {
+                    call.reject("Audio vazio");
+                    return;
+                }
+                String b64 = android.util.Base64.encodeToString(bytes, 0, read, android.util.Base64.NO_WRAP);
+                JSObject ret = new JSObject();
+                ret.put("mime", "audio/wav");
+                ret.put("base64", b64);
+                call.resolve(ret);
+            }
+        } catch (Exception err) {
+            call.reject("readAnoteAudioBase64 failed: " + err.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getDeviceSensorsSupport(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+            ret.put("gyroscope", sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null);
+            ret.put("magnetometer", sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD) != null);
+            ret.put("proximity", sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) != null);
+            ret.put("light", sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null);
+            ret.put("barometer", sm != null && sm.getDefaultSensor(android.hardware.Sensor.TYPE_PRESSURE) != null);
+        } catch (Exception ignored) {}
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumePendingTriggerAction(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("action", MainActivity.consumePendingTriggerAction());
+        call.resolve(ret);
+    }
+
     private void dispatchService(PluginCall call, String action) {
         try {
             Intent intent = new Intent(getContext(), AzimuteQthService.class);

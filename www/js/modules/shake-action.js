@@ -102,7 +102,11 @@
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       try { navigator.vibrate([70, 50, 120]); } catch (_) {}
     }
-    if (typeof document !== "undefined") {
+    if (global.AzShakeAction) {
+    global.AzShakeAction.executeHospitalRoute = executeHospitalRoute;
+  }
+
+  if (typeof document !== "undefined") {
       const stEl = document.getElementById("azShakeStatusBadge");
       if (stEl) {
         stEl.textContent = msg;
@@ -173,26 +177,42 @@
     }
   }
 
+  async function executeHospitalRoute(sourceTag) {
+    const coords = getCoords();
+    if (typeof global.azOpenHospitalQuickRoute === "function") {
+      const ext = global.azOpenHospitalQuickRoute(sourceTag || "shake");
+      if (ext && ext.ok) {
+        return { ok: true, executed: true, mode: "hospital", target: ext.target, eta: ext.etaText, source: sourceTag || "motion" };
+      }
+    }
+    const hosp = await resolveNearestHospital(coords.lat, coords.lon);
+    const nome = hosp && hosp.nome ? hosp.nome : "HPS Joao XXIII";
+    routeToCoords(hosp.lat, hosp.lon, nome);
+    if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openExternalNavigation === "function") {
+      try { global.AzNexos.native.openExternalNavigation(hosp.lat, hosp.lon, nome); } catch (_) {}
+    }
+    notifyOperator("Gesto 3x: Rota ao hospital " + nome);
+    return { ok: true, executed: true, mode: "hospital", target: nome, source: sourceTag || "motion" };
+  }
+
   async function executeConfiguredAction(sourceTag) {
+    if (global.AzActionsCatalog && typeof global.AzActionsCatalog.loadConfig === "function") {
+      const catCfg = global.AzActionsCatalog.loadConfig();
+      if (catCfg && catCfg.balancar_3x_enabled === false) {
+        return { ok: false, executed: false, reason: "disabled_by_catalog" };
+      }
+      if (catCfg && catCfg.balancar_3x && catCfg.balancar_3x !== "hospital_route") {
+        if (catCfg.balancar_3x === "none") return { ok: false, executed: false, reason: "none" };
+        const res = await global.AzActionsCatalog.executeAction(catCfg.balancar_3x, sourceTag || "balancar_3x");
+        return { ok: Boolean(res && res.ok !== false), executed: true, mode: catCfg.balancar_3x, source: sourceTag || "balancar_3x" };
+      }
+    }
     if (!config.enabled || config.mode === "off") {
       return { ok: false, executed: false, reason: "disabled" };
     }
     const coords = getCoords();
     if (config.mode === "hospital") {
-      if (typeof global.azOpenHospitalQuickRoute === "function") {
-        const ext = global.azOpenHospitalQuickRoute(sourceTag || "shake");
-        if (ext && ext.ok) {
-          return { ok: true, executed: true, mode: "hospital", target: ext.target, eta: ext.etaText, source: sourceTag || "motion" };
-        }
-      }
-      const hosp = await resolveNearestHospital(coords.lat, coords.lon);
-      const nome = hosp && hosp.nome ? hosp.nome : "HPS Joao XXIII";
-      routeToCoords(hosp.lat, hosp.lon, nome);
-      if (global.AzNexos && global.AzNexos.native && typeof global.AzNexos.native.openExternalNavigation === "function") {
-        try { global.AzNexos.native.openExternalNavigation(hosp.lat, hosp.lon, nome); } catch (_) {}
-      }
-      notifyOperator("Gesto 3x: Rota ao hospital " + nome);
-      return { ok: true, executed: true, mode: "hospital", target: nome, source: sourceTag || "motion" };
+      return await executeHospitalRoute(sourceTag);
     }
     if (config.mode === "unit") {
       const unit = await resolveNearestUnit(coords.lat, coords.lon);
@@ -360,6 +380,37 @@
       badge.textContent = config.enabled ? ("ATIVO (" + config.mode.toUpperCase() + ")") : "DESATIVADO";
       badge.style.color = config.enabled ? "#4ADE80" : "#9CA3AF";
     }
+    syncVolumeShortcutUi();
+  }
+
+  function syncVolumeShortcutUi() {
+    if (typeof document === "undefined") return;
+    const volSel = document.getElementById("azVolShortcutModeSelect");
+    const accBadge = document.getElementById("azVolShortcutAccBadge");
+    if (!volSel && !accBadge) return;
+    let localMode = "default";
+    try {
+      const saved = global.localStorage && global.localStorage.getItem("az_key_shortcut_v1");
+      if (saved === "torch" || saved === "disabled" || saved === "default") localMode = saved;
+    } catch (_) {}
+    if (volSel) volSel.value = localMode;
+    const nativePlugin = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+    if (nativePlugin && typeof nativePlugin.getShortcutConfig === "function") {
+      nativePlugin.getShortcutConfig().then(function (res) {
+        if (!res) return;
+        const m = (res.mode === "torch" || res.mode === "disabled") ? res.mode : "default";
+        if (volSel) volSel.value = m;
+        try { if (global.localStorage) global.localStorage.setItem("az_key_shortcut_v1", m); } catch (_) {}
+        if (accBadge) {
+          const on = Boolean(res.accessibilityEnabled);
+          accBadge.textContent = on ? "Acessibilidade: Ativa" : "Acessibilidade: Inativa";
+          accBadge.style.color = on ? "#C5A869" : "#A8A8A8";
+        }
+      }).catch(function () {});
+    } else if (accBadge) {
+      accBadge.textContent = "Acessibilidade: Somente APK";
+      accBadge.style.color = "#8A8A8A";
+    }
   }
 
   function bindSettingsUi() {
@@ -398,6 +449,32 @@
         try { global.localStorage.setItem(HOSP_PREF_KEY, hospSel.value || "auto"); } catch (_) {}
         if (typeof global.azRefreshProximityFromLastFix === "function") {
           try { global.azRefreshProximityFromLastFix(); } catch (_) {}
+        }
+      });
+    }
+    const volSel = document.getElementById("azVolShortcutModeSelect");
+    const accBtn = document.getElementById("azVolShortcutOpenAccBtn");
+    if (volSel && !volSel._azBound) {
+      volSel._azBound = true;
+      volSel.addEventListener("change", function () {
+        const mode = (volSel.value === "torch" || volSel.value === "disabled") ? volSel.value : "default";
+        try { if (global.localStorage) global.localStorage.setItem("az_key_shortcut_v1", mode); } catch (_) {}
+        const nativePlugin = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+        if (nativePlugin && typeof nativePlugin.setShortcutConfig === "function") {
+          nativePlugin.setShortcutConfig({ mode: mode }).then(function () {
+            syncVolumeShortcutUi();
+          }).catch(function () {});
+        }
+      });
+    }
+    if (accBtn && !accBtn._azBound) {
+      accBtn._azBound = true;
+      accBtn.addEventListener("click", function () {
+        const nativePlugin = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.AzimuteNative;
+        if (nativePlugin && typeof nativePlugin.openAccessibilitySettings === "function") {
+          nativePlugin.openAccessibilitySettings().catch(function () {});
+        } else if (typeof global.showToast === "function") {
+          global.showToast("Serviço de Acessibilidade disponível no APK Android.");
         }
       });
     }
@@ -460,6 +537,10 @@
         executeConfiguredAction("android_background_service_cold");
       }
     }
+  }
+
+  if (global.AzShakeAction) {
+    global.AzShakeAction.executeHospitalRoute = executeHospitalRoute;
   }
 
   if (typeof document !== "undefined") {

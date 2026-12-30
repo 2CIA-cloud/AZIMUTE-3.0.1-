@@ -2914,9 +2914,9 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v3h-3"/><path d="M14 20h7"/></svg>
       <span>QR Code</span>
     </button>
-    <button type="button" class="az-pin-action-btn is-primary" id="azConfirmPinSaveBtn" style="min-height:40px;">
+    <button type="button" class="az-pin-action-btn is-primary" id="azConfirmPinSaveBtn" style="min-height:40px;white-space:nowrap;">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      <span>Salvar Alterações</span>
+      <span id="azConfirmPinSaveLabel" style="white-space:nowrap;">Salvar</span>
     </button>
   </div>
   <div style="display:flex;gap:6px;">
@@ -4396,6 +4396,9 @@
     <script defer src="./vendor/jsQR.min.js"></script>
     <script defer src="./js/modules/az-qr-modal.js"></script>
     <script defer src="./js/modules/rede-mensagens.js"></script>
+    <script defer src="./js/core/az-actions.js"></script>
+    <script defer src="./js/modules/anote-parser.js"></script>
+    <script defer src="./js/modules/shortcuts-settings.js"></script>
     <script defer src="./js/modules/shake-action.js"></script>
     <script defer src="./js/modules/ui/tactical-landscape-kb.js"></script>
     <script defer src="./js/modules/safety/operator-account.js"></script>

@@ -27,6 +27,11 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,7 +39,14 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.util.Base64;
+import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 import androidx.core.content.ContextCompat;
@@ -78,6 +90,7 @@ import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -98,6 +111,77 @@ public class AzimuteBgMqttService extends Service {
     public static final String ACTION_APRS_BG_START = "br.com.azimute.app.ACTION_APRS_BG_START";
     public static final String ACTION_APRS_BG_STOP = "br.com.azimute.app.ACTION_APRS_BG_STOP";
     public static final String ACTION_APRS_RX_PACKET = "br.com.azimute.app.APRS_RX_PACKET";
+    public static final String ACTION_QUICK_PIN = "br.com.azimute.app.ACTION_QUICK_PIN";
+    public static final String ACTION_MAPPER_TOGGLE = "br.com.azimute.app.ACTION_MAPPER_TOGGLE";
+    public static final String ACTION_MAPPER_PAUSE_RESUME = "br.com.azimute.app.ACTION_MAPPER_PAUSE_RESUME";
+    public static final String ACTION_MAPPER_STOP = "br.com.azimute.app.ACTION_MAPPER_STOP";
+    public static final String ACTION_TRIGGER_CATALOG_ACTION = "br.com.azimute.app.ACTION_TRIGGER_CATALOG_ACTION";
+    public static final String ACTION_LOCK_BTN_CLICK = "br.com.azimute.app.ACTION_LOCK_BTN_CLICK";
+    public static final String ACTION_ANOTE_TOGGLE = "br.com.azimute.app.ACTION_ANOTE_TOGGLE";
+    public static final String ACTION_ANOTE_STOP = "br.com.azimute.app.ACTION_ANOTE_STOP";
+    public static final String ACTION_REFRESH_COMMANDS_CARD = "br.com.azimute.app.ACTION_REFRESH_COMMANDS_CARD";
+    public static final String CHANNEL_QUICK_PIN = "azimute_quick_pin_ch_v1";
+    public static final String CHANNEL_MAPPER_CARD = "azimute_mapper_card_ch_v1";
+    public static final String CHANNEL_ANOTE_CARD = "azimute_anote_card_ch_v1";
+    public static final int NOTIF_ID_QUICK_PIN = 30111;
+    public static final int NOTIF_ID_MAPPER_CARD = 30112;
+    public static final int NOTIF_ID_ANOTE_CARD = 30113;
+    public static final int NOTIF_ID_ANOTE_SAVED = 30114;
+    public static final String PREFS_QUICK_PINS = "az_pending_quick_pins_v1";
+    public static final String PREFS_MAPPER_DRAFTS = "az_pending_mapper_drafts_v1";
+    public static final String PREFS_ANOTE_NOTES = "az_pending_anote_notes_v1";
+
+    private volatile int confirmSlotPending = 0;
+    private volatile long confirmSlotExpiresAt = 0L;
+    private volatile boolean torchOn = false;
+    private static volatile boolean anoteListeningStatic = false;
+    private volatile boolean anoteListening = false;
+    private long anoteStartMs = 0L;
+    private volatile long anoteLastSpeechMs = 0L;
+    private File anoteAudioFile = null;
+    private volatile String anoteTranscript = "";
+    private Thread anoteRecThread = null;
+    private SpeechRecognizer anoteSpeechRecognizer = null;
+    private final Runnable anoteTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!anoteListening) return;
+            updateAnoteCardNotification();
+            AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(getApplicationContext());
+            long now = System.currentTimeMillis();
+            if (cfg.anoteSilencioMs > 0
+                && (now - anoteStartMs) > 1800L
+                && (now - anoteLastSpeechMs) >= cfg.anoteSilencioMs) {
+                stopAnoteRecording();
+                return;
+            }
+            if ((now - anoteStartMs) >= 60_000L) {
+                stopAnoteRecording();
+                return;
+            }
+            mainHandler.postDelayed(this, 400L);
+        }
+    };
+
+    public static boolean isAnoteListening() {
+        return anoteListeningStatic;
+    }
+
+    private volatile boolean mapperRecording = false;
+    private volatile boolean mapperPaused = false;
+    private long mapperStartMs = 0L;
+    private long mapperPausedAccumMs = 0L;
+    private long mapperPauseAtMs = 0L;
+    private double mapperDistM = 0.0;
+    private final java.util.List<double[]> mapperPoints = new java.util.ArrayList<>();
+    private final Runnable mapperTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!mapperRecording) return;
+            updateMapperCardNotification();
+            mainHandler.postDelayed(this, 1000L);
+        }
+    };
     private volatile AzimuteAprsAudioBridge bgAprsBridge;
     private static final int WATCHDOG_REQ_CODE = 30119;
     private static final String PREFS_BG_SESSION = "az_bg_session_state";
@@ -317,6 +401,70 @@ public class AzimuteBgMqttService extends Service {
 
         if (ACTION_APRS_BG_STOP.equals(action)) {
             stopBgAprsK1();
+            return START_STICKY;
+        }
+
+        if (ACTION_QUICK_PIN.equals(action)) {
+            ensureBgChannel();
+            if (!running) {
+                startForegroundSafe(buildForegroundStatusNotification(), true);
+            }
+            handleQuickPinAction(intent);
+            return START_STICKY;
+        }
+
+        if (ACTION_MAPPER_TOGGLE.equals(action)) {
+            ensureBgChannel();
+            if (!running) {
+                startForegroundSafe(buildForegroundStatusNotification(), true);
+            }
+            handleMapperToggle();
+            return START_STICKY;
+        }
+
+        if (ACTION_MAPPER_PAUSE_RESUME.equals(action)) {
+            handleMapperPauseResume();
+            return START_STICKY;
+        }
+
+        if (ACTION_MAPPER_STOP.equals(action)) {
+            handleMapperStop();
+            return START_STICKY;
+        }
+
+        if (ACTION_TRIGGER_CATALOG_ACTION.equals(action)) {
+            ensureBgChannel();
+            if (!running) {
+                startForegroundSafe(buildForegroundStatusNotification(), true);
+            }
+            String catAct = intent != null ? intent.getStringExtra("action") : "";
+            executeCatalogAction(catAct, intent);
+            return START_STICKY;
+        }
+
+        if (ACTION_LOCK_BTN_CLICK.equals(action)) {
+            int slot = intent != null ? intent.getIntExtra("slot", 0) : 0;
+            handleLockButtonClick(slot);
+            return START_STICKY;
+        }
+
+        if (ACTION_ANOTE_TOGGLE.equals(action)) {
+            ensureBgChannel();
+            if (!running) {
+                startForegroundSafe(buildForegroundStatusNotification(), true);
+            }
+            if (anoteListening) stopAnoteRecording();
+            else startAnoteRecording(intent);
+            return START_STICKY;
+        }
+
+        if (ACTION_ANOTE_STOP.equals(action)) {
+            stopAnoteRecording();
+            return START_STICKY;
+        }
+
+        if (ACTION_REFRESH_COMMANDS_CARD.equals(action)) {
+            refreshCommandsCardNow();
             return START_STICKY;
         }
 
@@ -654,6 +802,7 @@ public class AzimuteBgMqttService extends Service {
         if (shouldPublishNativelyNow() && (now - lastBgPosPublishMs >= 2000L)) {
             publishNativeBackgroundPos(lastBgLat, lastBgLng, lastBgAcc, speed, bearing, provider, fixTs);
         }
+        recordMapperPointIfActive(lastBgLat, lastBgLng, lastBgAcc);
     }
 
     private void startDirectGpsProviderFallback() {
@@ -1238,17 +1387,649 @@ public class AzimuteBgMqttService extends Service {
                 ? ("GPS ativo • conectado (" + pendingCount + " na fila)")
                 : ("GPS ativo • conectado • " + hora);
         }
+        Intent quickPinIntent = new Intent(this, AzimuteBgMqttService.class);
+        quickPinIntent.setAction(ACTION_QUICK_PIN);
+        PendingIntent quickPinPi = PendingIntent.getService(this, 9406, quickPinIntent, piFlags);
+
+        AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(this);
+        RemoteViews rv = new RemoteViews(getPackageName(), R.layout.az_notif_commands_card);
+        rv.setTextViewText(R.id.azCmdHeaderTitle, titleText);
+        rv.setTextViewText(R.id.azCmdHeaderSub, offlineNow ? "Sem rede" : "Conectado");
+
+        long nowMs = System.currentTimeMillis();
+        if (confirmSlotPending != 0 && nowMs > confirmSlotExpiresAt) {
+            confirmSlotPending = 0;
+        }
+        setupLockCmdBtn(rv, R.id.azCmdBtn1, 1, cfg.lockBtn1Enabled ? cfg.lockBtn1 : "none", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn2, 2, cfg.lockBtn2Enabled ? cfg.lockBtn2 : "none", piFlags);
+        setupLockCmdBtn(rv, R.id.azCmdBtn3, 3, cfg.lockBtn3Enabled ? cfg.lockBtn3 : "none", piFlags);
+
         return new NotificationCompat.Builder(this, CHANNEL_BG_SVC)
             .setSmallIcon(R.drawable.ic_stat_azimute)
             .setColor(0xFFC5A869)
             .setContentTitle(titleText)
             .setContentText(routeText)
+            .setCustomContentView(rv)
+            .setCustomBigContentView(rv)
+            .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pi)
+            .addAction(R.drawable.ic_stat_azimute, "Marcar Pin", quickPinPi)
             .build();
+    }
+
+    private void setupLockCmdBtn(RemoteViews rv, int viewId, int slot, String actionId, int piFlags) {
+        boolean confirming = (confirmSlotPending == slot && System.currentTimeMillis() <= confirmSlotExpiresAt);
+        String label = confirming ? "Confirmar?" : AzimuteShortcutsConfig.actionLabel(actionId);
+        rv.setTextViewText(viewId, label);
+        rv.setTextColor(viewId, confirming ? 0xFF0D0D0D : ("none".equals(actionId) ? 0xFF6B7280 : 0xFFF2F2F2));
+        rv.setInt(viewId, "setBackgroundColor", confirming ? 0xFFC5A869 : 0xFF161616);
+
+        Intent clkIntent = new Intent(this, AzimuteBgMqttService.class);
+        clkIntent.setAction(ACTION_LOCK_BTN_CLICK);
+        clkIntent.putExtra("slot", slot);
+        PendingIntent clkPi = PendingIntent.getService(this, 9450 + slot, clkIntent, piFlags);
+        rv.setOnClickPendingIntent(viewId, clkPi);
+    }
+
+    private void refreshCommandsCardNow() {
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null && running) mgr.notify(NOTIF_ID_BG_SVC, buildForegroundStatusNotification());
+        } catch (Throwable ignored) {}
+    }
+
+    private void handleLockButtonClick(int slot) {
+        if (slot < 1 || slot > 3) return;
+        AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(this);
+        String actionId = slot == 1
+            ? (cfg.lockBtn1Enabled ? cfg.lockBtn1 : "none")
+            : (slot == 2 ? (cfg.lockBtn2Enabled ? cfg.lockBtn2 : "none") : (cfg.lockBtn3Enabled ? cfg.lockBtn3 : "none"));
+        if ("none".equals(actionId)) return;
+
+        if ("painel_segurar".equals(cfg.lockProtecao)) {
+            try {
+                Intent panel = new Intent(this, AzimuteLockPanelActivity.class);
+                panel.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(panel);
+            } catch (Throwable ignored) {}
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (confirmSlotPending == slot && now <= confirmSlotExpiresAt) {
+            confirmSlotPending = 0;
+            confirmSlotExpiresAt = 0L;
+            refreshCommandsCardNow();
+            executeCatalogAction(actionId, null);
+        } else {
+            confirmSlotPending = slot;
+            confirmSlotExpiresAt = now + 2500L;
+            refreshCommandsCardNow();
+            mainHandler.postDelayed(() -> {
+                if (confirmSlotPending == slot && System.currentTimeMillis() >= confirmSlotExpiresAt) {
+                    confirmSlotPending = 0;
+                    refreshCommandsCardNow();
+                }
+            }, 2600L);
+        }
+    }
+
+    private void executeCatalogAction(String actionId, Intent srcIntent) {
+        if (actionId == null || "none".equals(actionId)) return;
+        if ("quick_pin".equals(actionId)) {
+            handleQuickPinAction(srcIntent);
+        } else if ("mapper_toggle".equals(actionId)) {
+            handleMapperToggle();
+        } else if ("anote".equals(actionId)) {
+            if (anoteListening) stopAnoteRecording();
+            else startAnoteRecording(srcIntent);
+        } else if ("flashlight".equals(actionId)) {
+            toggleTorchNative();
+        } else if ("hospital_route".equals(actionId)) {
+            try {
+                Intent hosp = new Intent(this, MainActivity.class);
+                hosp.setAction("br.com.azimute.app.TRIGGER_CATALOG_ACTION");
+                hosp.putExtra("az_trigger_action", "hospital_route");
+                hosp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                startActivity(hosp);
+                vibratePatternNative(new long[]{0L, 120L, 70L, 120L});
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void toggleTorchNative() {
+        try {
+            CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
+            if (cm == null) return;
+            for (String camId : cm.getCameraIdList()) {
+                CameraCharacteristics cc = cm.getCameraCharacteristics(camId);
+                Boolean hasFlash = cc.get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
+                if (Boolean.TRUE.equals(hasFlash) && facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    torchOn = !torchOn;
+                    cm.setTorchMode(camId, torchOn);
+                    vibratePatternNative(new long[]{0L, 60L});
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private synchronized void startAnoteRecording(Intent srcIntent) {
+        if (anoteListening) return;
+        ensureQuickPinAndMapperChannels();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (mgr != null && mgr.getNotificationChannel(CHANNEL_ANOTE_CARD) == null) {
+                    NotificationChannel ch = new NotificationChannel(CHANNEL_ANOTE_CARD, "ANOTE Gravacao", NotificationManager.IMPORTANCE_LOW);
+                    ch.setSound(null, null);
+                    mgr.createNotificationChannel(ch);
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        anoteListening = true;
+        anoteListeningStatic = true;
+        anoteStartMs = System.currentTimeMillis();
+        anoteLastSpeechMs = anoteStartMs;
+        anoteTranscript = "";
+        vibratePatternNative(new long[]{0L, 75L});
+
+        try {
+            File dir = new File(getFilesDir(), "anote");
+            if (!dir.exists()) dir.mkdirs();
+            anoteAudioFile = new File(dir, "anote_" + anoteStartMs + ".wav");
+        } catch (Throwable ignored) {
+            anoteAudioFile = null;
+        }
+
+        final File targetWav = anoteAudioFile;
+        anoteRecThread = new Thread(() -> {
+            AudioRecord ar = null;
+            java.io.RandomAccessFile raf = null;
+            try {
+                int sampleRate = 16000;
+                int bufSize = Math.max(4096, AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT));
+                ar = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize);
+                if (ar.getState() != AudioRecord.STATE_INITIALIZED) return;
+                if (targetWav != null) {
+                    raf = new java.io.RandomAccessFile(targetWav, "rw");
+                    raf.setLength(0);
+                    raf.write(new byte[44]); // placeholder WAV header
+                }
+                ar.startRecording();
+                byte[] buf = new byte[bufSize];
+                long totalAudioBytes = 0L;
+                while (anoteListening) {
+                    int n = ar.read(buf, 0, buf.length);
+                    if (n > 0) {
+                        if (raf != null) {
+                            raf.write(buf, 0, n);
+                            totalAudioBytes += n;
+                        }
+                        double sumSq = 0.0;
+                        for (int i = 0; i + 1 < n; i += 2) {
+                            short sample = (short) ((buf[i] & 0xFF) | (buf[i + 1] << 8));
+                            sumSq += (double) sample * (double) sample;
+                        }
+                        double rms = Math.sqrt(sumSq / Math.max(1, n / 2));
+                        if (rms > 650.0) {
+                            anoteLastSpeechMs = System.currentTimeMillis();
+                        }
+                    }
+                }
+                if (raf != null) {
+                    writeWavHeader(raf, totalAudioBytes, sampleRate, 1, 16);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (ar != null) { ar.stop(); ar.release(); } } catch (Throwable ignored) {}
+                try { if (raf != null) raf.close(); } catch (Throwable ignored) {}
+            }
+        }, "AzAnoteAudio");
+        anoteRecThread.start();
+
+        mainHandler.post(() -> {
+            try {
+                if (SpeechRecognizer.isRecognitionAvailable(getApplicationContext())) {
+                    if (anoteSpeechRecognizer != null) {
+                        try { anoteSpeechRecognizer.destroy(); } catch (Throwable ignored) {}
+                    }
+                    anoteSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(getApplicationContext());
+                    anoteSpeechRecognizer.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(Bundle params) {}
+                        @Override public void onBeginningOfSpeech() { anoteLastSpeechMs = System.currentTimeMillis(); }
+                        @Override public void onRmsChanged(float rmsdB) {
+                            if (rmsdB > 4.0f) anoteLastSpeechMs = System.currentTimeMillis();
+                        }
+                        @Override public void onBufferReceived(byte[] buffer) {}
+                        @Override public void onEndOfSpeech() {}
+                        @Override public void onError(int error) {}
+                        @Override public void onResults(Bundle results) {
+                            ArrayList<String> list = results != null ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
+                            if (list != null && !list.isEmpty()) anoteTranscript = list.get(0);
+                        }
+                        @Override public void onPartialResults(Bundle partialResults) {
+                            ArrayList<String> list = partialResults != null ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION) : null;
+                            if (list != null && !list.isEmpty()) anoteTranscript = list.get(0);
+                        }
+                        @Override public void onEvent(int eventType, Bundle params) {}
+                    });
+                    Intent recInt = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    recInt.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    recInt.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                    recInt.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                    recInt.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+                    anoteSpeechRecognizer.startListening(recInt);
+                }
+            } catch (Throwable ignored) {}
+        });
+
+        mainHandler.removeCallbacks(anoteTickRunnable);
+        mainHandler.post(anoteTickRunnable);
+    }
+
+    private synchronized void stopAnoteRecording() {
+        if (!anoteListening) return;
+        anoteListening = false;
+        anoteListeningStatic = false;
+        mainHandler.removeCallbacks(anoteTickRunnable);
+
+        mainHandler.post(() -> {
+            try {
+                if (anoteSpeechRecognizer != null) {
+                    anoteSpeechRecognizer.stopListening();
+                }
+            } catch (Throwable ignored) {}
+        });
+
+        try {
+            if (anoteRecThread != null) {
+                anoteRecThread.join(600L);
+                anoteRecThread = null;
+            }
+        } catch (Throwable ignored) {}
+
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.cancel(NOTIF_ID_ANOTE_CARD);
+        } catch (Throwable ignored) {}
+
+        vibratePatternNative(new long[]{0L, 70L, 80L, 70L}); // 2 curtas ao salvar nota
+
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_ANOTE_NOTES, Context.MODE_PRIVATE);
+            JSONArray arr = new JSONArray(sp.getString("items", "[]"));
+            JSONObject obj = new JSONObject();
+            obj.put("id", "anote_" + System.currentTimeMillis());
+            obj.put("rawText", anoteTranscript != null ? anoteTranscript : "");
+            obj.put("audioPath", anoteAudioFile != null && anoteAudioFile.exists() ? anoteAudioFile.getAbsolutePath() : "");
+            if (!Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
+                obj.put("lat", lastBgLat);
+                obj.put("lng", lastBgLng);
+                obj.put("precisao", Math.round(lastBgAcc));
+            }
+            obj.put("ts", System.currentTimeMillis());
+            arr.put(obj);
+            sp.edit().putString("items", arr.toString()).apply();
+
+            String hora = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) {
+                Notification savedNotif = new NotificationCompat.Builder(this, CHANNEL_QUICK_PIN)
+                    .setSmallIcon(R.drawable.ic_stat_azimute)
+                    .setColor(0xFFC5A869)
+                    .setContentTitle("ANOTE salvo em " + hora)
+                    .setContentText(anoteTranscript != null && !anoteTranscript.isEmpty() ? anoteTranscript : "Áudio bruto salvo para revisão.")
+                    .setAutoCancel(true)
+                    .setSilent(true)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .build();
+                mgr.notify(NOTIF_ID_ANOTE_SAVED, savedNotif);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void updateAnoteCardNotification() {
+        try {
+            long sec = Math.max(0L, (System.currentTimeMillis() - anoteStartMs) / 1000L);
+            String timer = String.format(Locale.US, "%02d:%02d · ANOTE", sec / 60L, sec % 60L);
+            RemoteViews rv = new RemoteViews(getPackageName(), R.layout.az_notif_anote_card);
+            rv.setTextViewText(R.id.azAnoteNotifTitle, "Ouvindo...");
+            rv.setTextViewText(R.id.azAnoteNotifTimer, timer);
+
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            Intent stopInt = new Intent(this, AzimuteBgMqttService.class);
+            stopInt.setAction(ACTION_ANOTE_STOP);
+            PendingIntent stopPi = PendingIntent.getService(this, 9421, stopInt, piFlags);
+            rv.setOnClickPendingIntent(R.id.azAnoteStopBtn, stopPi);
+
+            Notification notif = new NotificationCompat.Builder(this, CHANNEL_ANOTE_CARD)
+                .setSmallIcon(R.drawable.ic_stat_azimute)
+                .setColor(0xFFC5A869)
+                .setCustomContentView(rv)
+                .setCustomBigContentView(rv)
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setOngoing(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .build();
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.notify(NOTIF_ID_ANOTE_CARD, notif);
+        } catch (Throwable ignored) {}
+    }
+
+    private static void writeWavHeader(java.io.RandomAccessFile raf, long totalAudioLen, long sampleRate, int channels, int bitsPerSample) throws IOException {
+        long totalDataLen = totalAudioLen + 36;
+        long byteRate = sampleRate * channels * bitsPerSample / 8;
+        byte[] header = new byte[44];
+        header[0] = 'R'; header[1] = 'I'; header[2] = 'F'; header[3] = 'F';
+        header[4] = (byte) (totalDataLen & 0xff);
+        header[5] = (byte) ((totalDataLen >> 8) & 0xff);
+        header[6] = (byte) ((totalDataLen >> 16) & 0xff);
+        header[7] = (byte) ((totalDataLen >> 24) & 0xff);
+        header[8] = 'W'; header[9] = 'A'; header[10] = 'V'; header[11] = 'E';
+        header[12] = 'f'; header[13] = 'm'; header[14] = 't'; header[15] = ' ';
+        header[16] = 16; header[17] = 0; header[18] = 0; header[19] = 0;
+        header[20] = 1; header[21] = 0;
+        header[22] = (byte) channels; header[23] = 0;
+        header[24] = (byte) (sampleRate & 0xff);
+        header[25] = (byte) ((sampleRate >> 8) & 0xff);
+        header[26] = (byte) ((sampleRate >> 16) & 0xff);
+        header[27] = (byte) ((sampleRate >> 24) & 0xff);
+        header[28] = (byte) (byteRate & 0xff);
+        header[29] = (byte) ((byteRate >> 8) & 0xff);
+        header[30] = (byte) ((byteRate >> 16) & 0xff);
+        header[31] = (byte) ((byteRate >> 24) & 0xff);
+        header[32] = (byte) (channels * bitsPerSample / 8); header[33] = 0;
+        header[34] = (byte) bitsPerSample; header[35] = 0;
+        header[36] = 'd'; header[37] = 'a'; header[38] = 't'; header[39] = 'a';
+        header[40] = (byte) (totalAudioLen & 0xff);
+        header[41] = (byte) ((totalAudioLen >> 8) & 0xff);
+        header[42] = (byte) ((totalAudioLen >> 16) & 0xff);
+        header[43] = (byte) ((totalAudioLen >> 24) & 0xff);
+        raf.seek(0);
+        raf.write(header, 0, 44);
+    }
+
+    private void vibratePatternNative(long[] pattern) {
+        try {
+            Vibrator v = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) v = vm.getDefaultVibrator();
+            } else {
+                v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (v == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createWaveform(pattern, -1));
+            } else {
+                v.vibrate(pattern, -1);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void ensureQuickPinAndMapperChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr == null) return;
+            NotificationChannel qCh = new NotificationChannel(CHANNEL_QUICK_PIN, "Pin Rápido", NotificationManager.IMPORTANCE_DEFAULT);
+            qCh.setDescription("Confirmação discreta de marcação rápida de ponto.");
+            qCh.setSound(null, null);
+            mgr.createNotificationChannel(qCh);
+
+            NotificationChannel mCh = new NotificationChannel(CHANNEL_MAPPER_CARD, "Mapeador na Tela de Bloqueio", NotificationManager.IMPORTANCE_LOW);
+            mCh.setDescription("Controles do Mapeador com a tela bloqueada.");
+            mCh.setSound(null, null);
+            mgr.createNotificationChannel(mCh);
+        } catch (Throwable ignored) {}
+    }
+
+    private void handleQuickPinAction(Intent intent) {
+        ensureQuickPinAndMapperChannels();
+        double lat = intent != null ? intent.getDoubleExtra("lat", Double.NaN) : Double.NaN;
+        double lng = intent != null ? intent.getDoubleExtra("lng", Double.NaN) : Double.NaN;
+        float acc = intent != null ? intent.getFloatExtra("acc", 999f) : 999f;
+        long ts = intent != null ? intent.getLongExtra("ts", 0L) : 0L;
+
+        if (Double.isNaN(lat) || Double.isNaN(lng)) {
+            if (!Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
+                lat = lastBgLat; lng = lastBgLng; acc = lastBgAcc; ts = latestFixTs;
+            } else {
+                try {
+                    SharedPreferences sp = getSharedPreferences(PREFS_LAST_FIX, Context.MODE_PRIVATE);
+                    lat = Double.longBitsToDouble(sp.getLong("lat", Double.doubleToRawLongBits(Double.NaN)));
+                    lng = Double.longBitsToDouble(sp.getLong("lng", Double.doubleToRawLongBits(Double.NaN)));
+                    acc = sp.getFloat("acc", 999f);
+                    ts = sp.getLong("ts", System.currentTimeMillis());
+                } catch (Throwable ignored) {}
+            }
+        }
+        if (Double.isNaN(lat) || Double.isNaN(lng)) {
+            vibratePatternNative(new long[]{0L, 180L});
+            return;
+        }
+        if (ts <= 0L) ts = System.currentTimeMillis();
+        String pinId = "qpin_" + ts;
+
+        try {
+            SharedPreferences spPins = getSharedPreferences(PREFS_QUICK_PINS, Context.MODE_PRIVATE);
+            JSONArray arr = new JSONArray(spPins.getString("items", "[]"));
+            JSONObject obj = new JSONObject();
+            obj.put("id", pinId);
+            obj.put("lat", lat);
+            obj.put("lng", lng);
+            obj.put("ts", ts);
+            obj.put("precisao", Math.round(acc));
+            obj.put("nome", "Pin rápido");
+            obj.put("pendenteEdicao", true);
+            arr.put(obj);
+            spPins.edit().putString("items", arr.toString()).apply();
+        } catch (Throwable ignored) {}
+
+        // Publica via MQTT se conectado
+        try {
+            if (roomCode != null && !roomCode.isEmpty() && !isOfflineState()) {
+                JSONObject pinObj = new JSONObject();
+                pinObj.put("id", pinId);
+                pinObj.put("type", "custom");
+                pinObj.put("label", "Pin rápido");
+                pinObj.put("rawTitle", "Pin rápido");
+                pinObj.put("colorHex", "#C5A869");
+                pinObj.put("iconId", "padrao");
+                pinObj.put("pendenteEdicao", true);
+                pinObj.put("lat", lat);
+                pinObj.put("lng", lng);
+                JSONObject env = new JSONObject();
+                env.put("kind", "pin");
+                env.put("uid", selfUid);
+                env.put("pin", pinObj);
+                enqueueOrSendEnvelope(env);
+            }
+        } catch (Throwable ignored) {}
+
+        // 2 vibracoes curtas e secas
+        vibratePatternNative(new long[]{0L, 55L, 65L, 55L});
+
+        try {
+            String hora = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(ts));
+            String coordStr = String.format(Locale.US, "%.5f, %.5f · precisao ~%d m", lat, lng, Math.max(1, Math.round(acc)));
+            Intent editIntent = new Intent(this, MainActivity.class);
+            editIntent.setAction("br.com.azimute.app.EDIT_QUICK_PIN");
+            editIntent.putExtra("az_edit_quick_pin_id", pinId);
+            editIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent editPi = PendingIntent.getActivity(this, 9411, editIntent, piFlags);
+
+            Notification notif = new NotificationCompat.Builder(this, CHANNEL_QUICK_PIN)
+                .setSmallIcon(R.drawable.ic_stat_azimute)
+                .setColor(0xFFC5A869)
+                .setContentTitle("Pin rápido marcado em " + hora)
+                .setContentText(coordStr)
+                .setAutoCancel(true)
+                .setSilent(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(editPi)
+                .addAction(R.drawable.ic_stat_azimute, "Editar", editPi)
+                .build();
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.notify(NOTIF_ID_QUICK_PIN, notif);
+        } catch (Throwable ignored) {}
+    }
+
+    private void handleMapperToggle() {
+        if (!mapperRecording) {
+            ensureQuickPinAndMapperChannels();
+            mapperRecording = true;
+            mapperPaused = false;
+            mapperStartMs = System.currentTimeMillis();
+            mapperPausedAccumMs = 0L;
+            mapperPauseAtMs = 0L;
+            mapperDistM = 0.0;
+            synchronized (mapperPoints) {
+                mapperPoints.clear();
+                if (!Double.isNaN(lastBgLat) && !Double.isNaN(lastBgLng)) {
+                    mapperPoints.add(new double[]{lastBgLat, lastBgLng, lastBgAcc});
+                }
+            }
+            vibratePatternNative(new long[]{0L, 320L}); // 1 longa
+            mainHandler.removeCallbacks(mapperTickRunnable);
+            mainHandler.post(mapperTickRunnable);
+        } else {
+            handleMapperStop();
+        }
+    }
+
+    private void handleMapperPauseResume() {
+        if (!mapperRecording) return;
+        long now = System.currentTimeMillis();
+        if (!mapperPaused) {
+            mapperPaused = true;
+            mapperPauseAtMs = now;
+        } else {
+            mapperPaused = false;
+            if (mapperPauseAtMs > 0L) mapperPausedAccumMs += (now - mapperPauseAtMs);
+            mapperPauseAtMs = 0L;
+        }
+        updateMapperCardNotification();
+    }
+
+    private void handleMapperStop() {
+        if (!mapperRecording) return;
+        mapperRecording = false;
+        mapperPaused = false;
+        mainHandler.removeCallbacks(mapperTickRunnable);
+        vibratePatternNative(new long[]{0L, 320L, 85L, 70L}); // 1 longa + 1 curta
+
+        try {
+            synchronized (mapperPoints) {
+                if (mapperPoints.size() >= 2) {
+                    SharedPreferences spDrafts = getSharedPreferences(PREFS_MAPPER_DRAFTS, Context.MODE_PRIVATE);
+                    JSONArray drafts = new JSONArray(spDrafts.getString("items", "[]"));
+                    JSONArray ptsArr = new JSONArray();
+                    for (double[] pt : mapperPoints) {
+                        JSONArray p = new JSONArray();
+                        p.put(pt[1]); // lng
+                        p.put(pt[0]); // lat
+                        ptsArr.put(p);
+                    }
+                    JSONObject tr = new JSONObject();
+                    tr.put("id", "trilha_bg_" + System.currentTimeMillis());
+                    tr.put("status", "rascunho");
+                    tr.put("createdAt", System.currentTimeMillis());
+                    tr.put("distM", Math.round(mapperDistM));
+                    tr.put("pontos", ptsArr);
+                    drafts.put(tr);
+                    spDrafts.edit().putString("items", drafts.toString()).apply();
+                }
+                mapperPoints.clear();
+            }
+        } catch (Throwable ignored) {}
+
+        try {
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.cancel(NOTIF_ID_MAPPER_CARD);
+        } catch (Throwable ignored) {}
+    }
+
+    private void recordMapperPointIfActive(double lat, double lng, float acc) {
+        if (!mapperRecording || mapperPaused || Double.isNaN(lat) || Double.isNaN(lng)) return;
+        synchronized (mapperPoints) {
+            if (mapperPoints.isEmpty()) {
+                mapperPoints.add(new double[]{lat, lng, acc});
+                return;
+            }
+            double[] last = mapperPoints.get(mapperPoints.size() - 1);
+            float[] res = new float[1];
+            Location.distanceBetween(last[0], last[1], lat, lng, res);
+            double dM = res[0];
+            double minStepM = Math.max(2.5, Math.min(18.0, acc * 0.7));
+            if (dM >= minStepM) {
+                mapperPoints.add(new double[]{lat, lng, acc});
+                mapperDistM += dM;
+            }
+        }
+    }
+
+    private void updateMapperCardNotification() {
+        if (!mapperRecording) return;
+        try {
+            ensureQuickPinAndMapperChannels();
+            long now = System.currentTimeMillis();
+            long elapsedMs = (mapperPaused && mapperPauseAtMs > 0L ? mapperPauseAtMs : now) - mapperStartMs - mapperPausedAccumMs;
+            long sec = Math.max(0L, elapsedMs / 1000L);
+            String timerStr = String.format(Locale.US, "%02d:%02d", sec / 60L, sec % 60L);
+            String distStr = Math.round(mapperDistM) + " m";
+
+            int piFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            Intent pauseInt = new Intent(this, AzimuteBgMqttService.class);
+            pauseInt.setAction(ACTION_MAPPER_PAUSE_RESUME);
+            PendingIntent pausePi = PendingIntent.getService(this, 9413, pauseInt, piFlags);
+
+            Intent stopInt = new Intent(this, AzimuteBgMqttService.class);
+            stopInt.setAction(ACTION_MAPPER_STOP);
+            PendingIntent stopPi = PendingIntent.getService(this, 9414, stopInt, piFlags);
+
+            RemoteViews rv = new RemoteViews(getPackageName(), R.layout.az_notif_mapper_card);
+            rv.setTextViewText(R.id.azMapperNotifState, mapperPaused ? "|| PAUSADO" : "● GRAVANDO GPS");
+            rv.setTextViewText(R.id.azMapperNotifTimer, timerStr);
+            rv.setTextViewText(R.id.azMapperNotifDist, distStr);
+            rv.setTextViewText(R.id.azMapperNotifPauseBtn, mapperPaused ? "▶" : "II");
+            rv.setOnClickPendingIntent(R.id.azMapperNotifPauseBtn, pausePi);
+            rv.setOnClickPendingIntent(R.id.azMapperNotifStopBtn, stopPi);
+
+            Notification notif = new NotificationCompat.Builder(this, CHANNEL_MAPPER_CARD)
+                .setSmallIcon(R.drawable.ic_stat_azimute)
+                .setColor(0xFFC5A869)
+                .setCustomContentView(rv)
+                .setCustomBigContentView(rv)
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setOngoing(true)
+                .setSilent(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .build();
+            NotificationManager mgr = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) mgr.notify(NOTIF_ID_MAPPER_CARD, notif);
+        } catch (Throwable ignored) {}
     }
 
     private void stopMqttWorker() {

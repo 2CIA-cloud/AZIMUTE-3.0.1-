@@ -4427,6 +4427,33 @@ await (async () => {
   assert.strictEqual(nativeWebViewUrl, redsUrl21);
 })();
 
+// Verificar Catálogo de Ações e Parser OTAN (ANOTE)
+const anoteSandbox = vm.createContext({
+  console, Date, Math, Set, Map, JSON,
+  localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } }
+});
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/core/az-actions.js'), 'utf8'), anoteSandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/anote-parser.js'), 'utf8'), anoteSandbox);
+const defCfg = anoteSandbox.AzActionsCatalog.loadConfig();
+assert(
+  defCfg.lock_btn_1 === 'quick_pin' &&
+  defCfg.vol_segurar === 'anote' &&
+  defCfg.duplo_pulso_ms === 350 &&
+  defCfg.segurar_ms === 900 &&
+  defCfg.anote_silencio_ms === 2500,
+  'AzActionsCatalog defaults devem corresponder ao contrato'
+);
+const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
+assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
+const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');
+assert(pMerc.extracted === 'ABC1D23' && pMerc.kind === 'placa_mercosul', 'OTAN placa Mercosul falhou: ' + pMerc.extracted);
+const pInc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um dois tres');
+assert(pInc.extracted === 'ABC 123' && pInc.kind === 'placa_incompleta' && pInc.warning === 'Placa incompleta', 'OTAN placa incompleta falhou');
+const pTel = anoteSandbox.AzAnoteParser.normalizeAnoteText('tres um nove nove oito oito sete sete seis seis cinco');
+assert(pTel.extracted === '(31) 99887-7665' && pTel.kind === 'telefone', 'OTAN telefone falhou: ' + pTel.extracted);
+const pComp = anoteSandbox.AzAnoteParser.normalizeAnoteText('cento e vinte e tres');
+assert(pComp.extracted === '123', 'OTAN numero composto falhou: ' + pComp.extracted);
+
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
   azTransportCentralizationUnit: 'PASS',
@@ -4477,5 +4504,6 @@ console.log(JSON.stringify({
   androidReleaseSigningAndVersioningUnit: 'PASS',
   etapa7SecurityAndNavUnit: 'PASS',
   v32NomadCalendarRemoteSecurityAndTvUnit: 'PASS',
+  anoteOtanAndActionsCatalogUnit: 'PASS',
   status: 'PASS'
 }, null, 2));

@@ -62,6 +62,119 @@
     return Math.round(total);
   }
 
+  function bearingDeg(lat1, lon1, lat2, lon2) {
+    const toRad = function (v) { return (v * Math.PI) / 180; };
+    const toDeg = function (v) { return (v * 180) / Math.PI; };
+    const dLon = toRad(lon2 - lon1);
+    const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+    const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  function angleDiffDeg(a, b) {
+    let d = Math.abs(a - b) % 360;
+    if (d > 180) d = 360 - d;
+    return d;
+  }
+
+  function projectPointToSegmentM(pLon, pLat, aLon, aLat, bLon, bLat) {
+    const cosLat = Math.cos((pLat * Math.PI) / 180);
+    const mPerDegLat = 111320;
+    const mPerDegLon = 111320 * Math.max(0.2, cosLat);
+    const ax = aLon * mPerDegLon, ay = aLat * mPerDegLat;
+    const bx = bLon * mPerDegLon, by = bLat * mPerDegLat;
+    const px = pLon * mPerDegLon, py = pLat * mPerDegLat;
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = 0;
+    if (len2 > 1e-6) {
+      t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+    }
+    const projX = ax + t * dx;
+    const projY = ay + t * dy;
+    const distM = Math.hypot(px - projX, py - projY);
+    return {
+      lon: Number((projX / mPerDegLon).toFixed(6)),
+      lat: Number((projY / mPerDegLat).toFixed(6)),
+      distM: distM
+    };
+  }
+
+  function applyAntiEmbolado(coords, outLon, outLat, acc) {
+    if (!Array.isArray(coords) || coords.length < 4) return { lon: outLon, lat: outLat, snapped: false };
+    const prev = coords[coords.length - 1];
+    const curBrg = bearingDeg(prev[1], prev[0], outLat, outLon);
+    const snapMaxM = Math.max(4, Math.min(8, 4 + (Number(acc) || 10) * 0.15));
+    let best = null;
+    for (let i = 0; i < coords.length - 3; i++) {
+      const a = coords[i];
+      const b = coords[i + 1];
+      const proj = projectPointToSegmentM(outLon, outLat, a[0], a[1], b[0], b[1]);
+      if (proj.distM <= snapMaxM) {
+        const segBrg = bearingDeg(a[1], a[0], b[1], b[0]);
+        const diff = angleDiffDeg(curBrg, segBrg);
+        if (diff >= 145 && (!best || proj.distM < best.distM)) {
+          best = proj;
+        }
+      }
+    }
+    if (best) return { lon: best.lon, lat: best.lat, snapped: true };
+    return { lon: outLon, lat: outLat, snapped: false };
+  }
+
+  function douglasPeucker(coords, toleranceM) {
+    if (!Array.isArray(coords) || coords.length <= 2) return Array.isArray(coords) ? coords.slice() : [];
+    const tol = Number.isFinite(toleranceM) ? toleranceM : 2.2;
+    let maxDist = 0;
+    let maxIdx = 0;
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    for (let i = 1; i < coords.length - 1; i++) {
+      const p = projectPointToSegmentM(coords[i][0], coords[i][1], first[0], first[1], last[0], last[1]);
+      if (p.distM > maxDist) {
+        maxDist = p.distM;
+        maxIdx = i;
+      }
+    }
+    if (maxDist > tol) {
+      const left = douglasPeucker(coords.slice(0, maxIdx + 1), tol);
+      const right = douglasPeucker(coords.slice(maxIdx), tol);
+      return left.slice(0, -1).concat(right);
+    }
+    return [first, last];
+  }
+
+  function normalizeSegments(rawSegs, fallbackCoords, fallbackTipo) {
+    if (Array.isArray(rawSegs) && rawSegs.length) {
+      const out = rawSegs.map(function (s, idx) {
+        const pts = Array.isArray(s && s.pontos)
+          ? s.pontos.filter(function (c) {
+            return Array.isArray(c) && c.length >= 2 && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1]));
+          }).map(function (c) { return [Number(c[0]), Number(c[1])]; })
+          : [];
+        if (pts.length < 2) return null;
+        const tipo = (s.tipo === "escada" || s.tipo === "corredor_interno") ? s.tipo : "beco";
+        const incl = (s.inclinacao === "subida" || s.inclinacao === "descida") ? s.inclinacao : "plano";
+        const larg = Number.isFinite(Number(s.larguraM)) ? Math.max(0.5, Math.min(8, Number(s.larguraM))) : 1.5;
+        return {
+          id: String(s.id || ("seg_" + (idx + 1))),
+          tipo: tipo,
+          larguraM: Number(larg.toFixed(1)),
+          inclinacao: incl,
+          pontos: pts
+        };
+      }).filter(Boolean);
+      if (out.length) return out;
+    }
+    return [{
+      id: "seg_1",
+      tipo: (fallbackTipo === "escada" || fallbackTipo === "corredor_interno") ? fallbackTipo : "beco",
+      larguraM: 1.5,
+      inclinacao: "plano",
+      pontos: fallbackCoords.slice()
+    }];
+  }
+
   function formatDuration(sec) {
     const s = Math.max(0, Math.floor(sec || 0));
     const h = Math.floor(s / 3600);
@@ -103,6 +216,7 @@
     const p = f.properties && typeof f.properties === "object" ? f.properties : {};
     const id = String(p.id || ("map_" + Date.now().toString(36) + "_" + (idxFallback || 0)));
     const dist = Number.isFinite(Number(p.distanceM)) ? Math.round(Number(p.distanceM)) : calcLineDistanceM(coords);
+    const segmentos = normalizeSegments(p.segmentos, coords, p.kind);
     return {
       type: "Feature",
       geometry: {
@@ -116,16 +230,53 @@
         distanceM: dist,
         pointCount: Number.isFinite(Number(p.pointCount)) ? Number(p.pointCount) : coords.length,
         durationSec: Number.isFinite(Number(p.durationSec)) ? Number(p.durationSec) : 0,
-        kind: String(p.kind || "beco"),
+        kind: String(p.kind || segmentos[0].tipo || "beco"),
+        status: p.status === "rascunho" ? "rascunho" : "finalizado",
+        temSaida: p.temSaida !== false,
+        segmentos: segmentos,
         source: "mapeador"
       }
     };
   }
 
   function buildFeatureCollection(list) {
+    const src = Array.isArray(list) ? list : savedTracks;
+    const expanded = [];
+    src.forEach(function (feat) {
+      if (!feat || !feat.properties) return;
+      const p = feat.properties;
+      const segs = Array.isArray(p.segmentos) && p.segmentos.length
+        ? p.segmentos
+        : normalizeSegments(null, feat.geometry.coordinates, p.kind);
+      segs.forEach(function (seg, idx) {
+        if (!seg || !Array.isArray(seg.pontos) || seg.pontos.length < 2) return;
+        const isLast = idx === segs.length - 1;
+        let color = "#C5A869";
+        if (p.status === "rascunho") color = "#D97706";
+        if (isLast && p.temSaida === false) color = "#C95B5B";
+        const slopeTag = seg.inclinacao === "subida" ? " ↑" : (seg.inclinacao === "descida" ? " ↓" : "");
+        const exitTag = (isLast && p.temSaida === false) ? " • Sem saída" : "";
+        expanded.push({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: seg.pontos },
+          properties: {
+            id: p.id + "__" + seg.id,
+            trackId: p.id,
+            segmentId: seg.id,
+            name: p.name + " [" + seg.tipo + " " + seg.larguraM + "m" + slopeTag + exitTag + "]",
+            kind: seg.tipo,
+            inclinacao: seg.inclinacao,
+            larguraM: seg.larguraM,
+            width: Math.max(3, Math.min(14, Math.round((Number(seg.larguraM) || 1.5) * 2.6))),
+            color: color,
+            source: "mapeador"
+          }
+        });
+      });
+    });
     return {
       type: "FeatureCollection",
-      features: (Array.isArray(list) ? list : savedTracks).slice()
+      features: expanded
     };
   }
 
@@ -183,6 +334,57 @@
     syncToMap();
   }
 
+  function syncSlopeArrowsOnMaps() {
+    const maps = global.AzTac && Array.isArray(global.AzTac.maps) ? global.AzTac.maps : [];
+    if (!maps.length) return;
+    const pts = [];
+    savedTracks.forEach(function (feat) {
+      const segs = feat && feat.properties && Array.isArray(feat.properties.segmentos) ? feat.properties.segmentos : [];
+      segs.forEach(function (seg) {
+        if (!seg || !Array.isArray(seg.pontos) || seg.pontos.length < 2) return;
+        if (seg.inclinacao !== "subida" && seg.inclinacao !== "descida") return;
+        const midIdx = Math.floor(seg.pontos.length / 2);
+        const a = seg.pontos[Math.max(0, midIdx - 1)];
+        const b = seg.pontos[Math.min(seg.pontos.length - 1, midIdx)];
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const sym = seg.inclinacao === "subida" ? "▲" : "▼";
+        pts.push({
+          type: "Feature",
+          geometry: { type: "Point", coordinates: mid },
+          properties: { sym: sym, inclinacao: seg.inclinacao }
+        });
+      });
+    });
+    const fcArrows = { type: "FeatureCollection", features: pts };
+    maps.forEach(function (map) {
+      if (!map || typeof map.getSource !== "function") return;
+      try {
+        const src = map.getSource("az-mapeador-arrows-src");
+        if (src) {
+          src.setData(fcArrows);
+        } else if (typeof map.addSource === "function" && typeof map.addLayer === "function") {
+          map.addSource("az-mapeador-arrows-src", { type: "geojson", data: fcArrows });
+          map.addLayer({
+            id: "az-mapeador-arrows-layer",
+            type: "symbol",
+            source: "az-mapeador-arrows-src",
+            layout: {
+              "text-field": ["get", "sym"],
+              "text-size": 12,
+              "text-allow-overlap": true,
+              "text-ignore-placement": true
+            },
+            paint: {
+              "text-color": "#C5A869",
+              "text-halo-color": "#0D0D0D",
+              "text-halo-width": 1.5
+            }
+          });
+        }
+      } catch (_) {}
+    });
+  }
+
   function syncToMap() {
     const fc = buildFeatureCollection(savedTracks);
     if (global.AzTerrainGeoJson && typeof global.AzTerrainGeoJson.syncMapeadorTracks === "function") {
@@ -190,6 +392,7 @@
     } else if (global.AzTerrainGeoJson && typeof global.AzTerrainGeoJson.importGeoJson === "function") {
       global.AzTerrainGeoJson.importGeoJson(fc);
     }
+    syncSlopeArrowsOnMaps();
   }
 
   function updateLivePreviewOnMap() {
@@ -267,11 +470,15 @@
     if (rec.coords.length > 0) {
       const prev = rec.coords[rec.coords.length - 1];
       const stepM = haversineM(prev[1], prev[0], outLat, outLon);
-      if (stepM < 2.5) {
+      const minDriftM = Math.max(2.5, Math.min(8, acc * 0.7));
+      if (stepM < minDriftM) {
         updateRecordingStatsUi();
         return;
       }
-      rec.distanceM += stepM;
+      const snapped = applyAntiEmbolado(rec.coords, outLon, outLat, acc);
+      outLon = snapped.lon;
+      outLat = snapped.lat;
+      rec.distanceM += haversineM(prev[1], prev[0], outLat, outLon);
     }
 
     rec.coords.push([Number(outLon.toFixed(6)), Number(outLat.toFixed(6))]);
@@ -383,20 +590,32 @@
     const defaultName = "Caminho " + formatDateShort(new Date().toISOString());
     const finalName = rawName || defaultName;
 
+    const simplifiedCoords = douglasPeucker(rec.coords.slice(), 2.2);
     const feature = {
       type: "Feature",
       geometry: {
         type: "LineString",
-        coordinates: rec.coords.slice()
+        coordinates: simplifiedCoords
       },
       properties: {
         id: "map_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
         name: finalName,
         createdAt: new Date().toISOString(),
         distanceM: Math.round(rec.distanceM),
-        pointCount: rec.coords.length,
+        pointCount: simplifiedCoords.length,
         durationSec: getElapsedSec(),
         kind: "beco",
+        status: "finalizado",
+        temSaida: true,
+        segmentos: [
+          {
+            id: "seg_1",
+            tipo: "beco",
+            larguraM: 1.5,
+            inclinacao: "plano",
+            pontos: simplifiedCoords
+          }
+        ],
         source: "mapeador"
       }
     };
@@ -693,6 +912,104 @@
     }
   }
 
+  let editingTrackId = "";
+  let editingSegId = "";
+
+  async function importNativeDrafts(drafts) {
+    if (!Array.isArray(drafts) || !drafts.length) return 0;
+    if (!tracksLoaded) await loadTracks();
+    let count = 0;
+    drafts.forEach(function (d) {
+      if (!d || !Array.isArray(d.pontos) || d.pontos.length < 2) return;
+      const pid = String(d.id || ("map_draft_" + Date.now().toString(36)));
+      if (savedTracks.some(function (t) { return t && t.properties && t.properties.id === pid; })) return;
+      const pts = douglasPeucker(
+        d.pontos.filter(function (c) { return Array.isArray(c) && c.length >= 2; }).map(function (c) { return [Number(c[0]), Number(c[1])]; }),
+        2.2
+      );
+      if (pts.length < 2) return;
+      const created = d.createdAt ? new Date(Number(d.createdAt)).toISOString() : new Date().toISOString();
+      savedTracks.unshift({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: pts },
+        properties: {
+          id: pid,
+          name: "Rascunho " + formatDateShort(created),
+          createdAt: created,
+          distanceM: Number.isFinite(Number(d.distM)) ? Math.round(Number(d.distM)) : calcLineDistanceM(pts),
+          pointCount: pts.length,
+          durationSec: 0,
+          kind: "beco",
+          status: "rascunho",
+          temSaida: true,
+          segmentos: [{ id: "seg_1", tipo: "beco", larguraM: 1.5, inclinacao: "plano", pontos: pts }],
+          source: "mapeador"
+        }
+      });
+      count++;
+    });
+    if (count > 0) {
+      await saveTracks();
+      renderSheetUi();
+      showToast(count + " rascunho(s) do Mapeador importado(s).");
+    }
+    return count;
+  }
+
+  function renderSegmentEditorHtml(feat) {
+    const p = feat.properties;
+    const segs = Array.isArray(p.segmentos) ? p.segmentos : [];
+    const activeSeg = segs.find(function (s) { return s.id === editingSegId; }) || segs[0] || null;
+    if (activeSeg) editingSegId = activeSeg.id;
+    const segBtns = segs.map(function (s, idx) {
+      const sel = activeSeg && s.id === activeSeg.id;
+      const st = sel ? "border:1px solid #C5A869;color:#C5A869;background:#1F1F1F;" : "border:1px solid rgba(255,255,255,0.08);color:#A8A8A8;background:#161616;";
+      return '<button type="button" data-seg-sel="' + escapeHtml(s.id) + '" style="padding:6px 10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;' + st + '">Seg ' + (idx + 1) + ' (' + escapeHtml(s.tipo) + ')</button>';
+    }).join("");
+    const tipoSel = activeSeg ? activeSeg.tipo : "beco";
+    const inclSel = activeSeg ? activeSeg.inclinacao : "plano";
+    const largVal = activeSeg ? Number(activeSeg.larguraM || 1.5).toFixed(1) : "1.5";
+    const canCut = activeSeg && Array.isArray(activeSeg.pontos) && activeSeg.pontos.length >= 3;
+    return [
+      '<div style="margin-top:10px;padding:10px;border-radius:10px;background:#0D0D0D;border:1px solid #C5A869;display:flex;flex-direction:column;gap:8px;">',
+      '  <div style="display:flex;justify-content:space-between;align-items:center;">',
+      '    <span style="font-size:12px;font-weight:800;color:#C5A869;text-transform:uppercase;">Editor de Segmentos</span>',
+      '    <button type="button" data-seg-act="close" class="az-map-btn-sm">Fechar</button>',
+      '  </div>',
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;">' + segBtns + '</div>',
+      activeSeg ? [
+        '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+        '    <span style="font-size:12px;color:#A8A8A8;">Tipo:</span>',
+        ['beco', 'escada', 'corredor_interno'].map(function (tp) {
+          const act = tipoSel === tp;
+          const lbl = tp === "corredor_interno" ? "Corredor interno" : (tp === "escada" ? "Escada" : "Beco");
+          return '<button type="button" data-seg-tipo="' + tp + '" style="padding:5px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;' + (act ? 'background:#C5A869;color:#0D0D0D;border:1px solid #C5A869;' : 'background:#161616;color:#F2F2F2;border:1px solid rgba(255,255,255,0.08);') + '">' + lbl + '</button>';
+        }).join(""),
+        '  </div>',
+        '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">',
+        '    <span style="font-size:12px;color:#A8A8A8;">Largura:</span>',
+        '    <button type="button" data-seg-act="wminus" class="az-map-btn-sm">- 0,5 m</button>',
+        '    <span style="font-size:13px;font-weight:800;color:#F2F2F2;">' + largVal + ' m</span>',
+        '    <button type="button" data-seg-act="wplus" class="az-map-btn-sm">+ 0,5 m</button>',
+        '  </div>',
+        '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+        '    <span style="font-size:12px;color:#A8A8A8;">Direção:</span>',
+        ['plano', 'subida', 'descida'].map(function (inc) {
+          const act = inclSel === inc;
+          const lbl = inc === "subida" ? "Subida ▲" : (inc === "descida" ? "Descida ▼" : "Plano");
+          return '<button type="button" data-seg-inc="' + inc + '" style="padding:5px 9px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;' + (act ? 'background:#C5A869;color:#0D0D0D;border:1px solid #C5A869;' : 'background:#161616;color:#F2F2F2;border:1px solid rgba(255,255,255,0.08);') + '">' + lbl + '</button>';
+        }).join(""),
+        '  </div>',
+        '  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">',
+        canCut ? '<button type="button" data-seg-act="split" class="az-map-btn-sm" style="color:#C5A869;">Cortar aqui</button>' : '',
+        '    <button type="button" data-seg-act="toggle_exit" class="az-map-btn-sm" style="color:' + (p.temSaida === false ? '#C95B5B' : '#4ADE80') + ';">' + (p.temSaida === false ? 'Sem saída' : 'Com saída') + '</button>',
+        p.status === "rascunho" ? '<button type="button" data-seg-act="finalize" class="az-map-btn-sm" style="color:#C5A869;">Finalizar rascunho</button>' : '',
+        '  </div>'
+      ].join("") : '',
+      '</div>'
+    ].join("");
+  }
+
   function renderTrackList() {
     const listEl = document.getElementById("azMapeadorList");
     if (!listEl) return;
@@ -705,18 +1022,25 @@
       const p = feat.properties;
       const dt = formatDateShort(p.createdAt);
       const pts = p.pointCount || feat.geometry.coordinates.length;
-      const meta = [dt, (p.distanceM || 0) + " m", pts + " pts"].filter(Boolean).join(" • ");
+      const segCount = Array.isArray(p.segmentos) ? p.segmentos.length : 1;
+      const statusTag = p.status === "rascunho" ? "Rascunho" : (p.temSaida === false ? "Sem saída" : "Finalizado");
+      const meta = [dt, (p.distanceM || 0) + " m", pts + " pts", segCount + " seg(s)", statusTag].filter(Boolean).join(" • ");
+      const isEditing = editingTrackId === p.id;
       return [
-        '<div class="az-map-row" data-track-id="' + escapeHtml(p.id) + '">',
-        '  <div>',
-        '    <div style="font-size:14px;font-weight:600;color:#F5F5F5;">' + escapeHtml(p.name) + '</div>',
-        '    <div style="font-size:12px;color:#9CA3AF;margin-top:2px;">' + escapeHtml(meta) + '</div>',
+        '<div class="az-map-row" data-track-id="' + escapeHtml(p.id) + '" style="flex-direction:column;align-items:stretch;">',
+        '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
+        '    <div>',
+        '      <div style="font-size:14px;font-weight:600;color:#F5F5F5;">' + escapeHtml(p.name) + '</div>',
+        '      <div style="font-size:12px;color:#9CA3AF;margin-top:2px;">' + escapeHtml(meta) + '</div>',
+        '    </div>',
+        '    <div style="display:flex;flex-wrap:wrap;gap:6px;">',
+        '      <button type="button" class="az-map-btn-sm" data-map-act="view" data-track-id="' + escapeHtml(p.id) + '" style="color:#C5A869;">Ver no mapa</button>',
+        '      <button type="button" class="az-map-btn-sm" data-map-act="editseg" data-track-id="' + escapeHtml(p.id) + '">Editar</button>',
+        '      <button type="button" class="az-map-btn-sm" data-map-act="share" data-track-id="' + escapeHtml(p.id) + '">Compartilhar</button>',
+        '      <button type="button" class="az-map-btn-danger" data-map-act="delete" data-track-id="' + escapeHtml(p.id) + '">Apagar</button>',
+        '    </div>',
         '  </div>',
-        '  <div style="display:flex;flex-wrap:wrap;gap:6px;">',
-        '    <button type="button" class="az-map-btn-sm" data-map-act="view" data-track-id="' + escapeHtml(p.id) + '" style="color:#C5A869;">Ver no mapa</button>',
-        '    <button type="button" class="az-map-btn-sm" data-map-act="share" data-track-id="' + escapeHtml(p.id) + '">Compartilhar</button>',
-        '    <button type="button" class="az-map-btn-danger" data-map-act="delete" data-track-id="' + escapeHtml(p.id) + '">Apagar</button>',
-        '  </div>',
+        isEditing ? renderSegmentEditorHtml(feat) : '',
         '</div>'
       ].join("");
     }).join("");
@@ -726,10 +1050,82 @@
         const act = btn.getAttribute("data-map-act");
         const tid = btn.getAttribute("data-track-id");
         if (act === "view") viewTrackOnMap(tid);
+        else if (act === "editseg") {
+          editingTrackId = editingTrackId === tid ? "" : tid;
+          editingSegId = "";
+          renderTrackList();
+        }
         else if (act === "share") shareOrExportTrack(tid);
         else if (act === "delete") deleteTrack(tid);
       });
     });
+
+    if (editingTrackId) {
+      const feat = savedTracks.find(function (f) { return f.properties.id === editingTrackId; });
+      if (feat && feat.properties && Array.isArray(feat.properties.segmentos)) {
+        const segs = feat.properties.segmentos;
+        const activeSeg = segs.find(function (s) { return s.id === editingSegId; }) || segs[0];
+        listEl.querySelectorAll("button[data-seg-sel]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            editingSegId = b.getAttribute("data-seg-sel") || "";
+            renderTrackList();
+          });
+        });
+        listEl.querySelectorAll("button[data-seg-tipo]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            if (!activeSeg) return;
+            activeSeg.tipo = b.getAttribute("data-seg-tipo") || "beco";
+            await saveTracks();
+            renderTrackList();
+          });
+        });
+        listEl.querySelectorAll("button[data-seg-inc]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            if (!activeSeg) return;
+            activeSeg.inclinacao = b.getAttribute("data-seg-inc") || "plano";
+            await saveTracks();
+            renderTrackList();
+          });
+        });
+        listEl.querySelectorAll("button[data-seg-act]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            const act = b.getAttribute("data-seg-act");
+            if (act === "close") {
+              editingTrackId = "";
+              editingSegId = "";
+              renderTrackList();
+              return;
+            }
+            if (act === "wminus" && activeSeg) {
+              activeSeg.larguraM = Number(Math.max(0.5, (Number(activeSeg.larguraM) || 1.5) - 0.5).toFixed(1));
+            } else if (act === "wplus" && activeSeg) {
+              activeSeg.larguraM = Number(Math.min(8.0, (Number(activeSeg.larguraM) || 1.5) + 0.5).toFixed(1));
+            } else if (act === "toggle_exit") {
+              feat.properties.temSaida = feat.properties.temSaida === false;
+            } else if (act === "finalize") {
+              feat.properties.status = "finalizado";
+            } else if (act === "split" && activeSeg && activeSeg.pontos.length >= 3) {
+              const mid = Math.floor(activeSeg.pontos.length / 2);
+              const leftPts = activeSeg.pontos.slice(0, mid + 1);
+              const rightPts = activeSeg.pontos.slice(mid);
+              const idx = segs.indexOf(activeSeg);
+              activeSeg.pontos = leftPts;
+              const newSeg = {
+                id: "seg_" + Date.now().toString(36).slice(-4),
+                tipo: activeSeg.tipo,
+                larguraM: activeSeg.larguraM,
+                inclinacao: activeSeg.inclinacao,
+                pontos: rightPts
+              };
+              segs.splice(idx + 1, 0, newSeg);
+              editingSegId = newSeg.id;
+            }
+            await saveTracks();
+            renderTrackList();
+          });
+        });
+      }
+    }
   }
 
   function renderSheetUi() {
@@ -764,6 +1160,7 @@
     syncToMap: syncToMap,
     getTracksGeoJson: function () { return buildFeatureCollection(savedTracks); },
     importGeoJsonText: importGeoJsonText,
+    importNativeDrafts: importNativeDrafts,
     startRecording: startRecording,
     togglePause: togglePause,
     discardRecording: discardRecording

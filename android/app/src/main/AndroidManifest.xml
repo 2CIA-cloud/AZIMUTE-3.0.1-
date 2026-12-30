@@ -73,6 +73,25 @@
             android:name="br.com.azimute.app.AzimuteBgWatchdogReceiver"
             android:enabled="true"
             android:exported="false" />
+        <service
+            android:name="br.com.azimute.app.AzimuteKeyAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/azimute_accessibility_service" />
+        </service>
+        <activity
+            android:name="br.com.azimute.app.AzimuteLockPanelActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 
     <!-- Permissions -->

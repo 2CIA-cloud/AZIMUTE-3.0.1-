@@ -109,6 +109,23 @@
             </div>
         </div>
 
+        <!-- 1B. Atalhos e Sensores -->
+        <div>
+            <button type="button" onclick="(function(){ var b=document.getElementById('boxAjustesSec-atalhos'), i=document.getElementById('icoAjustesSec-atalhos'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; if(!h && window.AzShortcutsSettings) window.AzShortcutsSettings.render(); })()" id="btnToggleAjustesSec-atalhos" class="w-full min-h-[62px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                    <i data-lucide="sliders" class="w-5 h-5 text-[#C5A869] shrink-0"></i>
+                    <div class="min-w-0">
+                        <div class="text-sm font-medium text-[#F5F5F5]">Atalhos e Sensores</div>
+                        <div class="text-xs text-gray-400 truncate mt-0.5">Tela de bloqueio, Volume +/−, ANOTE e sensores</div>
+                    </div>
+                </div>
+                <i data-lucide="chevron-right" id="icoAjustesSec-atalhos" class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"></i>
+            </button>
+            <div id="boxAjustesSec-atalhos" class="hidden pb-4 pt-1">
+                <div id="azShortcutsSensorsHost"></div>
+            </div>
+        </div>
+
         <!-- 2. Notificações -->
         <div>
             <button type="button" onclick="(function(){ var b=document.getElementById('boxAjustesSec-notificacoes'), i=document.getElementById('icoAjustesSec-notificacoes'); if(!b)return; var h=b.classList.toggle('hidden'); if(i) i.style.transform=h?'rotate(0deg)':'rotate(90deg)'; })()" id="btnToggleAjustesSec-notificacoes" class="w-full min-h-[62px] py-3 px-1 flex items-center justify-between gap-3 text-left cursor-pointer az-flat-row transition-colors">
@@ -229,6 +246,25 @@
                             <div id="azShakeRuntimeBoundaryBox" class="bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] rounded-xl p-3 text-[12px] text-gray-300 leading-relaxed space-y-1 ">
                                 <div class="text-[#C5A869] font-extrabold uppercase">Funcionamento fora do app / tela bloqueada</div>
                                 <p>No navegador/PWA comum, o sistema pausa o acelerometro (<span class="text-white font-bold">DeviceMotionEvent</span>) quando a tela bloqueia ou o app sai de foco. Para detectar 3 golpes com filtro anti-caminhada/corrida fora do app e abrir a rota automaticamente, utilize o APK Android com o <span class="text-white font-bold">Servico QTH em Segundo Plano (Foreground Service)</span> ativo.</p>
+                            </div>
+
+                            <!-- C. ATALHO FISICO (VOLUME + E -) -->
+                            <div class="border-t border-[rgba(255,255,255,0.08)] pt-3 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[12px] font-extrabold uppercase tracking-wider text-pmmg-gold">C. Atalho Físico (Volume + e −)</span>
+                                    <span id="azVolShortcutAccBadge" class="text-[12px] font-bold text-[#A8A8A8]">Acessibilidade: --</span>
+                                </div>
+                                <div class="space-y-1.5">
+                                    <label for="azVolShortcutModeSelect" class="text-[12px] font-bold uppercase text-pmmg-khaki block">Ação ao apertar Volume + e − juntos</label>
+                                    <select id="azVolShortcutModeSelect" class="w-full min-h-[44px] px-3 py-2.5 bg-[#161616] text-white text-xs font-bold rounded-xl border border-[rgba(255,255,255,0.08)] focus:outline-none cursor-pointer">
+                                        <option value="default">1 pulso: Pin Rápido • 2 pulsos: Mapeador (Padrão)</option>
+                                        <option value="torch">Lanterna (Alternar Flash)</option>
+                                        <option value="disabled">Desativado</option>
+                                    </select>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <button type="button" id="azVolShortcutOpenAccBtn" class="min-h-[44px] px-4 py-2 rounded-lg bg-[#161616] hover:bg-pmmg-cardHover text-[#C5A869] border border-[rgba(255,255,255,0.08)] text-xs font-extrabold uppercase tracking-wider cursor-pointer">Ativar Serviço de Acessibilidade</button>
+                                </div>
                             </div>
 
                             <!-- PROTOCOLO DE EMERGENCIA (PRIORIDADE / SOCORRO) -->

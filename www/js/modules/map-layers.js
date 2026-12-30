@@ -4005,7 +4005,7 @@
     { id: "moto", cat: "veiculos", label: "Moto", svg: '<circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M9 16.5l3-6h4l2 6"/><path d="M12 10.5l-2-3.5H8"/>' },
     { id: "utilitario", cat: "veiculos", label: "Caminhão", svg: '<rect x="2" y="7" width="13" height="9" rx="1"/><path d="M15 10h4l3 3v3h-7z"/><circle cx="6.5" cy="17.5" r="1.5"/><circle cx="18.5" cy="17.5" r="1.5"/>' },
     { id: "camera", cat: "vigilancia", label: "Câmera", svg: '<path d="M3 9h11l5-3v10l-5-3H3z"/><circle cx="8" cy="11" r="1.5"/><path d="M8 15v4"/>' },
-    { id: "cao", cat: "vigilancia", label: "Cão/Alerta", svg: '<path d="M5 18v-5l-2-2 2-4 3 1 3-3 2 3h4l2 3-2 2v5"/><line x1="9" y1="18" x2="9" y2="14"/><line x1="15" y1="18" x2="15" y2="14"/>' },
+    { id: "cao", cat: "vigilancia", label: "Cão/Alerta", svg: '<circle cx="7" cy="8.5" r="1.7"/><circle cx="12" cy="6.5" r="1.7"/><circle cx="17" cy="8.5" r="1.7"/><path d="M12 11.5c-2.7 0-4.8 2-4.8 4.4 0 1.5 1.1 2.7 2.6 2.7.9 0 1.5-.4 2.2-.4s1.3.4 2.2.4c1.5 0 2.6-1.2 2.6-2.7 0-2.4-2.1-4.4-4.8-4.4z"/>' },
     { id: "olheiro", cat: "vigilancia", label: "Olheiro", svg: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/>' },
     { id: "escuro", cat: "vigilancia", label: "Ponto Escuro", svg: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M8 14a5 5 0 1 1 8 0c-.6.7-1 1.5-1 2.2H9c0-.7-.4-1.5-1-2.2z"/><line x1="3" y1="3" x2="21" y2="21"/>' },
     { id: "eletrico", cat: "vigilancia", label: "Risco Elétr.", svg: '<polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/>' },
@@ -8019,51 +8019,56 @@
       if (tp === "gpe") return name.startsWith("[PRIO]") ? name : `[PRIO] ${name}`;
       return name;
     };
-    if (tac.editingPinObj) {
-      const ed = tac.editingPinObj;
-      const prevSnap = {
-        id: ed.id, type: ed.type, label: ed.label, rawTitle: ed.rawTitle, observacao: ed.observacao || "",
-        colorHex: ed.colorHex, iconId: ed.iconId || "padrao", camAngleDeg: ed.camAngleDeg || 0,
-        photoUrl: ed.photoUrl || "", photoUrls: getPinPhotos(ed), lng: ed.lng, lat: ed.lat
-      };
-      const nextSnap = {
-        id: ed.id,
-        type: chosenType,
-        label: fmtLabel(chosenType, txt),
-        rawTitle: txt,
-        observacao: obsTxt,
-        colorHex: chosenCol,
-        iconId: chosenIcon,
-        camAngleDeg: chosenCamAng,
-        photoUrl: chosenPhoto,
-        photoUrls: chosenPhotos,
-        lng: ed.lng,
-        lat: ed.lat
-      };
-      pushUndoAction({ type: "pin_edit", id: ed.id, prev: prevSnap, next: nextSnap });
-      upsertTacticalPin(nextSnap, false, true);
-      tac.editingPinObj = null;
-      tac.pendingPinCoords = null;
-    } else if (tac.pendingPinCoords) {
-      const tp = chosenType || tac.pendingPinType || "custom";
-      upsertTacticalPin({
-        id: (tp === "vtr" ? "vtr_" : (tp === "gpe" ? "gpe_" : (tp === "photo_pin" ? "photo_" : "pin_"))) + Date.now(),
-        type: tp,
-        label: fmtLabel(tp, txt),
-        rawTitle: txt,
-        observacao: obsTxt,
-        colorHex: chosenCol,
-        iconId: chosenIcon,
-        camAngleDeg: chosenCamAng,
-        photoUrl: chosenPhoto,
-        photoUrls: chosenPhotos,
-        lng: tac.pendingPinCoords.lng,
-        lat: tac.pendingPinCoords.lat
-      }, false);
-      tac.pendingPinCoords = null;
+    try {
+      if (tac.editingPinObj) {
+        const ed = tac.editingPinObj;
+        const prevSnap = {
+          id: ed.id, type: ed.type, label: ed.label, rawTitle: ed.rawTitle, observacao: ed.observacao || "",
+          colorHex: ed.colorHex, iconId: ed.iconId || "padrao", camAngleDeg: ed.camAngleDeg || 0,
+          photoUrl: ed.photoUrl || "", photoUrls: getPinPhotos(ed), lng: ed.lng, lat: ed.lat
+        };
+        const nextSnap = {
+          id: ed.id,
+          type: chosenType,
+          label: fmtLabel(chosenType, txt),
+          rawTitle: txt,
+          observacao: obsTxt,
+          colorHex: chosenCol,
+          iconId: chosenIcon,
+          camAngleDeg: chosenCamAng,
+          photoUrl: chosenPhoto,
+          photoUrls: chosenPhotos,
+          pendenteEdicao: false,
+          lng: ed.lng,
+          lat: ed.lat
+        };
+        pushUndoAction({ type: "pin_edit", id: ed.id, prev: prevSnap, next: nextSnap });
+        upsertTacticalPin(nextSnap, false, true);
+        tac.editingPinObj = null;
+        tac.pendingPinCoords = null;
+      } else if (tac.pendingPinCoords) {
+        const tp = chosenType || tac.pendingPinType || "custom";
+        upsertTacticalPin({
+          id: (tp === "vtr" ? "vtr_" : (tp === "gpe" ? "gpe_" : (tp === "photo_pin" ? "photo_" : "pin_"))) + Date.now(),
+          type: tp,
+          label: fmtLabel(tp, txt),
+          rawTitle: txt,
+          observacao: obsTxt,
+          colorHex: chosenCol,
+          iconId: chosenIcon,
+          camAngleDeg: chosenCamAng,
+          photoUrl: chosenPhoto,
+          photoUrls: chosenPhotos,
+          lng: tac.pendingPinCoords.lng,
+          lat: tac.pendingPinCoords.lat
+        }, false);
+        tac.pendingPinCoords = null;
+      }
+    } finally {
+      const mEl = document.getElementById("azPinEditorModal");
+      if (mEl) mEl.classList.remove("is-open");
+      if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();
     }
-    document.getElementById("azPinEditorModal").classList.remove("is-open");
-    if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly();
   });
 
   // Modal Foto + Caneta
@@ -9591,9 +9596,106 @@ if (!document.getElementById('azReagruparSpinStyle') && document.head) { documen
           monitorGps();
         }
         syncLocalNetworkOfflineState();
+        syncNativeQuickPinsAndDrafts();
       }
     });
   }
+  async function syncNativeQuickPinsAndDrafts(forceEditId) {
+    try {
+      var plug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AzimuteNative;
+      if (!plug) return;
+      if (typeof plug.consumePendingQuickPins === "function") {
+        var resPins = await plug.consumePendingQuickPins();
+        var raw = resPins && resPins.itemsJson ? resPins.itemsJson : "[]";
+        var arr = [];
+        try { arr = JSON.parse(raw); } catch (_) { arr = []; }
+        if (Array.isArray(arr) && arr.length) {
+          var added = false;
+          arr.forEach(function (it) {
+            if (!it || !Number.isFinite(Number(it.lat)) || !Number.isFinite(Number(it.lng))) return;
+            var pid = String(it.id || ("qpin_" + Date.now()));
+            var exists = tac.pins.some(function (p) { return p && String(p.id) === pid; });
+            if (exists) return;
+            var pinObj = {
+              id: pid,
+              name: String(it.nome || "Pin rápido"),
+              type: "custom",
+              note: it.precisao ? ("Precisão: ±" + Math.round(Number(it.precisao)) + " m") : "",
+              lat: Number(it.lat),
+              lng: Number(it.lng),
+              ts: Number(it.ts || Date.now()),
+              pendenteEdicao: it.pendenteEdicao !== false,
+              showRange: false,
+              rangeMeters: 0
+            };
+            tac.pins.push(pinObj);
+            added = true;
+            if (typeof publishPinUpdate === "function") {
+              try { publishPinUpdate(pinObj, "pin_upsert"); } catch (_) {}
+            }
+          });
+          if (added) {
+            savePinsToStorage();
+            renderPinsOnMaps();
+            updatePinsCounter();
+          }
+        }
+      }
+      var editId = forceEditId ? String(forceEditId) : "";
+      if (!editId && typeof plug.consumePendingEditQuickPinId === "function") {
+        var resEdit = await plug.consumePendingEditQuickPinId();
+        if (resEdit && resEdit.id) editId = String(resEdit.id);
+      }
+      if (editId) {
+        var targetPin = tac.pins.find(function (p) { return p && String(p.id) === editId; });
+        if (targetPin) {
+          if (typeof window.openMainTab === "function") {
+            try { window.openMainTab("mapa"); } catch (_) {}
+          }
+          setTimeout(function () {
+            openPinEditorModal(targetPin, { lng: targetPin.lng, lat: targetPin.lat }, targetPin.type || "custom");
+          }, 180);
+        }
+      }
+      if (typeof plug.consumePendingMapperDrafts === "function") {
+        var resDrafts = await plug.consumePendingMapperDrafts();
+        var rawDrafts = resDrafts && resDrafts.itemsJson ? resDrafts.itemsJson : "[]";
+        var drafts = [];
+        try { drafts = JSON.parse(rawDrafts); } catch (_) { drafts = []; }
+        if (Array.isArray(drafts) && drafts.length && window.AzMapeador && typeof window.AzMapeador.importNativeDrafts === "function") {
+          window.AzMapeador.importNativeDrafts(drafts);
+        }
+      }
+      if (typeof plug.consumePendingAnoteNotes === "function") {
+        var resAnote = await plug.consumePendingAnoteNotes();
+        var rawAnote = resAnote && resAnote.itemsJson ? resAnote.itemsJson : "[]";
+        var notesArr = [];
+        try { notesArr = JSON.parse(rawAnote); } catch (_) { notesArr = []; }
+        if (Array.isArray(notesArr) && notesArr.length && window.AzAnoteParser && typeof window.AzAnoteParser.addNoteFromNative === "function") {
+          notesArr.forEach(function (it) { window.AzAnoteParser.addNoteFromNative(it); });
+          if (window.AzShortcutsSettings && typeof window.AzShortcutsSettings.renderAnoteNotesList === "function") {
+            window.AzShortcutsSettings.renderAnoteNotesList();
+          }
+        }
+      }
+      if (typeof plug.consumePendingTriggerAction === "function") {
+        var resTrig = await plug.consumePendingTriggerAction();
+        if (resTrig && resTrig.action && window.AzActionsCatalog && typeof window.AzActionsCatalog.executeAction === "function") {
+          window.AzActionsCatalog.executeAction(String(resTrig.action), "native_resume");
+        }
+      }
+    } catch (_) {}
+  }
+  window.addEventListener("az:trigger-catalog-action", function (ev) {
+    var act = ev && ev.detail && ev.detail.action ? String(ev.detail.action) : "";
+    if (act && window.AzActionsCatalog && typeof window.AzActionsCatalog.executeAction === "function") {
+      window.AzActionsCatalog.executeAction(act, "native_intent");
+    }
+  });
+  window.addEventListener("az:edit-quick-pin", function (ev) {
+    var id = ev && ev.detail && ev.detail.id ? String(ev.detail.id) : "";
+    syncNativeQuickPinsAndDrafts(id);
+  });
   setInterval(function () {
     if (document.hidden) return;
     readLocalBattery();
@@ -9602,4 +9704,5 @@ if (!document.getElementById('azReagruparSpinStyle') && document.head) { documen
   updatePinsCounter();
   setTimeout(updatePinsCounter, 1200);
   setTimeout(updatePinsCounter, 3200);
+  setTimeout(syncNativeQuickPinsAndDrafts, 950);
 })();

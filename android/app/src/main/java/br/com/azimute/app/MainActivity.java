@@ -57,11 +57,25 @@ public class MainActivity extends BridgeActivity {
 
     private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
     private static volatile String pendingIncomingPackUri = "";
+    private static volatile String pendingEditQuickPinId = "";
+    private static volatile String pendingTriggerAction = "";
 
     public static String consumePendingIncomingPackUri() {
         String uri = pendingIncomingPackUri;
         pendingIncomingPackUri = "";
         return uri != null ? uri : "";
+    }
+
+    public static String consumePendingEditQuickPinId() {
+        String id = pendingEditQuickPinId;
+        pendingEditQuickPinId = "";
+        return id != null ? id : "";
+    }
+
+    public static String consumePendingTriggerAction() {
+        String act = pendingTriggerAction;
+        pendingTriggerAction = "";
+        return act != null ? act : "";
     }
     private MediaSession pttMediaSession;
     private AudioManager pttAudioManager;
@@ -1335,6 +1349,40 @@ public class MainActivity extends BridgeActivity {
             try { intent.removeExtra("az_p2_keycode"); } catch (Exception ignored) {}
             if (isP2PttKeyCode(p2Code)) {
                 dispatchHardwarePttToJs(p2Action == KeyEvent.ACTION_UP ? "up" : "down", p2Code);
+            }
+        }
+        if ("br.com.azimute.app.TRIGGER_CATALOG_ACTION".equals(intent.getAction()) || intent.hasExtra("az_trigger_action")) {
+            final String trigAct = intent.getStringExtra("az_trigger_action");
+            try { intent.removeExtra("az_trigger_action"); } catch (Exception ignored) {}
+            if (trigAct != null && !trigAct.trim().isEmpty()) {
+                pendingTriggerAction = trigAct.trim();
+                runOnUiThread(() -> {
+                    try {
+                        if (getBridge() == null) return;
+                        WebView webView = getBridge().getWebView();
+                        if (webView == null) return;
+                        String quoted = org.json.JSONObject.quote(trigAct.trim());
+                        String js = "window.dispatchEvent(new CustomEvent('az:trigger-catalog-action',{detail:{action:" + quoted + "}}));";
+                        webView.evaluateJavascript(js, null);
+                    } catch (Exception ignored) {}
+                });
+            }
+        }
+        if ("br.com.azimute.app.EDIT_QUICK_PIN".equals(intent.getAction()) || intent.hasExtra("az_edit_quick_pin_id")) {
+            final String pinId = intent.getStringExtra("az_edit_quick_pin_id");
+            try { intent.removeExtra("az_edit_quick_pin_id"); } catch (Exception ignored) {}
+            if (pinId != null && !pinId.trim().isEmpty()) {
+                pendingEditQuickPinId = pinId.trim();
+                runOnUiThread(() -> {
+                    try {
+                        if (getBridge() == null) return;
+                        WebView webView = getBridge().getWebView();
+                        if (webView == null) return;
+                        String quoted = org.json.JSONObject.quote(pinId.trim());
+                        String js = "window.dispatchEvent(new CustomEvent('az:edit-quick-pin',{detail:{id:" + quoted + "}}));";
+                        webView.evaluateJavascript(js, null);
+                    } catch (Exception ignored) {}
+                });
             }
         }
         if ("br.com.azimute.app.OPEN_GROUP_CHAT".equals(intent.getAction()) || intent.getBooleanExtra("az_open_group_chat", false)) {

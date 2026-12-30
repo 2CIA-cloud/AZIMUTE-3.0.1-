@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-69';
+const CACHE_NAME = 'azimute-app-shell-v7.99-71';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -116,6 +116,9 @@ const ASSETS = [
   './vendor/jsQR.min.js',
   './js/modules/az-qr-modal.js',
   './js/modules/rede-mensagens.js',
+  './js/core/az-actions.js',
+  './js/modules/anote-parser.js',
+  './js/modules/shortcuts-settings.js',
   './js/modules/shake-action.js',
   './js/modules/ui/tactical-landscape-kb.js',
   './js/modules/ui/external-web-viewer.js',

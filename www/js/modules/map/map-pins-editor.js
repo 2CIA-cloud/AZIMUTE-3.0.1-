@@ -234,6 +234,51 @@
       });
     }
     renderPinIconPickerGrid();
+    const saveBtn = document.getElementById("azConfirmPinSaveBtn");
+    const saveLbl = document.getElementById("azConfirmPinSaveLabel");
+    const snapshotPinModalState = function () {
+      return JSON.stringify({
+        name: String((inp && inp.value) || "").trim(),
+        obs: String((obsInp && obsInp.value) || "").trim(),
+        type: String((typeSel && typeSel.value) || "custom"),
+        col: String(tac.editingPinColorHex || "").toUpperCase(),
+        icon: String(tac.editingPinIconId || "padrao"),
+        ang: Number(tac.editingPinCamAngle || 0),
+        photos: Array.isArray(tac.editingPinPhotoUrls) ? tac.editingPinPhotoUrls.slice() : []
+      });
+    };
+    tac._pinInitialSnap = editObj ? snapshotPinModalState() : "";
+    const syncSaveBtnState = function () {
+      if (!saveBtn) return;
+      if (!tac.editingPinObj) {
+        if (saveLbl) saveLbl.textContent = "Salvar";
+        saveBtn.style.display = "inline-flex";
+        saveBtn.disabled = false;
+        return;
+      }
+      if (saveLbl) saveLbl.textContent = "Salvar Alterações";
+      const dirty = snapshotPinModalState() !== tac._pinInitialSnap;
+      saveBtn.style.display = dirty ? "inline-flex" : "none";
+      saveBtn.disabled = !dirty;
+    };
+    global.azSyncPinSaveBtnState = syncSaveBtnState;
+    if (!tac._pinDirtyListenersBound) {
+      tac._pinDirtyListenersBound = true;
+      [inp, obsInp, typeSel].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener("input", function () { if (typeof global.azSyncPinSaveBtnState === "function") global.azSyncPinSaveBtnState(); });
+        el.addEventListener("change", function () { if (typeof global.azSyncPinSaveBtnState === "function") global.azSyncPinSaveBtnState(); });
+      });
+      const sliderEl = document.getElementById("azPinCamAngleSlider");
+      if (sliderEl) sliderEl.addEventListener("input", function () { if (typeof global.azSyncPinSaveBtnState === "function") global.azSyncPinSaveBtnState(); });
+      const modalEl = document.getElementById("azPinEditorModal");
+      if (modalEl) {
+        modalEl.addEventListener("click", function () {
+          setTimeout(function () { if (typeof global.azSyncPinSaveBtnState === "function") global.azSyncPinSaveBtnState(); }, 20);
+        });
+      }
+    }
+    syncSaveBtnState();
     document.getElementById("azPinEditorModal").classList.add("is-open");
     if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly(ctx);
   }
@@ -465,14 +510,21 @@
 
   function upsertTacticalPin(ctx, data, fromSync, skipHistory) {
     var tac = ctx.tac, clearMapTextMarkers = ctx.clearMapTextMarkers, resolveSmartDisplayColor = ctx.resolveSmartDisplayColor, openMapTextComposer = ctx.openMapTextComposer, pushUndoAction = ctx.pushUndoAction, saveMapTextsToStorage = ctx.saveMapTextsToStorage, broadcastPacket = ctx.broadcastPacket, refreshLeftControls = ctx.refreshLeftControls, canDrawOnMap = ctx.canDrawOnMap, scheduleStyleRehydrate = ctx.scheduleStyleRehydrate, getColorHex = ctx.getColorHex, closeDock = ctx.closeDock, disarmAllTacticalTools = ctx.disarmAllTacticalTools, getActiveMap = ctx.getActiveMap, renderPinIconPickerGrid = ctx.renderPinIconPickerGrid, syncPinEditorPhotoUi = ctx.syncPinEditorPhotoUi, getPinPhotos = ctx.getPinPhotos, buildPinCircleIconHtml = ctx.buildPinCircleIconHtml, buildPinVisualHtml = ctx.buildPinVisualHtml, getPinIconDef = ctx.getPinIconDef, escapeHtmlTac = ctx.escapeHtmlTac, calcDistAndBearing = ctx.calcDistAndBearing, formatEtaMinText = ctx.formatEtaMinText, openRemoteFineTune = ctx.openRemoteFineTune, savePinsToStorage = ctx.savePinsToStorage, markTacItemDeleted = ctx.markTacItemDeleted, scheduleRoomPersist = ctx.scheduleRoomPersist, cloneTacData = ctx.cloneTacData, showToast = ctx.showToast;
-    scanAndCaptureExistingMaps();
+    var scanMapsFn = ctx.scanAndCaptureExistingMaps || global.scanAndCaptureExistingMaps;
+    if (typeof scanMapsFn === "function") scanMapsFn();
     if (tac.maps.length === 0 || !window.maplibregl) return;
+    var getLumFn = ctx.getRelativeLuminance || function (hex) {
+      var c = String(hex || "").replace("#", "");
+      if (c.length !== 6) return 0.5;
+      var r = parseInt(c.slice(0, 2), 16) / 255, g = parseInt(c.slice(2, 4), 16) / 255, b = parseInt(c.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
     const ex = tac.pins.find(function (p) { return p.id === data.id; });
     if (ex) {
       Object.assign(ex, data);
-      const smartCol = resolveSmartDisplayColor(ex.colorHex || "#C5A869", "pin");
-      const smartTxtCol = getRelativeLuminance(smartCol) > 0.42 ? "#0D0D0D" : "#FFFFFF";
-      ex.markers.forEach(function (i) {
+      const smartCol = typeof resolveSmartDisplayColor === "function" ? resolveSmartDisplayColor(ex.colorHex || "#C5A869", "pin") : (ex.colorHex || "#C5A869");
+      const smartTxtCol = getLumFn(smartCol) > 0.42 ? "#0D0D0D" : "#FFFFFF";
+      (ex.markers || []).forEach(function (i) {
         i.marker.setLngLat([data.lng, data.lat]);
         if (i.el) {
           i.el.className = "az-tac-pin" + (ex.type === "gpe" ? " is-gpe" : ex.type === "photo_pin" ? " is-photo-pin" : "") + (ex.isGhost ? " is-ghost" : "");
@@ -485,11 +537,11 @@
       const obj = Object.assign({}, data, { markers: [] });
       tac.maps.forEach(function (m) { attachPinToMap(ctx, obj, m); });
       tac.pins.push(obj);
-      if (!data.isGhost && !fromSync && !skipHistory) pushUndoAction({ type: "pin", pinId: data.id });
+      if (!data.isGhost && !fromSync && !skipHistory && typeof pushUndoAction === "function") pushUndoAction({ type: "pin", pinId: data.id });
     }
-    savePinsToStorage();
+    if (typeof savePinsToStorage === "function") savePinsToStorage();
     if (typeof updateCameraConesGeoJsonOnly === "function") updateCameraConesGeoJsonOnly(ctx);
-    refreshLeftControls();
+    if (typeof refreshLeftControls === "function") refreshLeftControls();
     if (Array.isArray(tac.bloodhoundList)) {
       const bhItem = tac.bloodhoundList.find(function (t) { return t.id === data.id; });
       if (bhItem) {
@@ -499,16 +551,16 @@
       }
     }
     if (tac.bloodhoundTarget && tac.bloodhoundTarget.type === "pin" && tac.bloodhoundTarget.id === data.id) {
-      updateBloodhoundVector();
+      if (typeof ctx.updateBloodhoundVector === "function") ctx.updateBloodhoundVector();
     }
-    renderEdgeIndicators();
+    if (typeof ctx.renderEdgeIndicators === "function") ctx.renderEdgeIndicators();
     if (fromSync) {
-      vibratePattern([180, 90, 180]);
-      showToast(`PONTO: ${data.label}`, 3400, data.type === "gpe");
+      if (typeof ctx.vibratePattern === "function") ctx.vibratePattern([180, 90, 180]);
+      if (typeof showToast === "function") showToast(`PONTO: ${data.label}`, 3400, data.type === "gpe");
     } else {
-      vibratePattern(35);
-      broadcastPacket({ kind: "pin", pin: { id: data.id, type: data.type, label: data.label, rawTitle: data.rawTitle, colorHex: data.colorHex, iconId: data.iconId || "padrao", camAngleDeg: data.camAngleDeg || 0, photoUrl: data.photoUrl || "", lng: data.lng, lat: data.lat } });
-      showToast(`Marcado: ${data.label}`);
+      if (typeof ctx.vibratePattern === "function") ctx.vibratePattern(35);
+      if (typeof broadcastPacket === "function") broadcastPacket({ kind: "pin", pin: { id: data.id, type: data.type, label: data.label, rawTitle: data.rawTitle, observacao: data.observacao || "", colorHex: data.colorHex, iconId: data.iconId || "padrao", camAngleDeg: data.camAngleDeg || 0, photoUrl: data.photoUrl || "", lng: data.lng, lat: data.lat } });
+      if (typeof showToast === "function") showToast(`Marcado: ${data.label}`);
     }
   }
 
