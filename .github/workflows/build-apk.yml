@@ -129,7 +129,8 @@ jobs:
             "android.permission.CAMERA",
             "android.permission.SEND_SMS",
             "android.permission.CALL_PHONE",
-            "android.permission.VIBRATE"
+            "android.permission.VIBRATE",
+            "android.permission.REQUEST_INSTALL_PACKAGES"
           ];
           const add = perms.filter(perm => !xml.includes(perm))
             .map(perm => `    <uses-permission android:name="${perm}" />`).join("\n");
@@ -160,6 +161,22 @@ jobs:
           if (!xml.includes("AzimuteBgWatchdogReceiver")) {
             const wdRecv = "\n        <receiver\n            android:name=\"br.com.azimute.app.AzimuteBgWatchdogReceiver\"\n            android:enabled=\"true\"\n            android:exported=\"false\" />\n";
             xml = xml.replace("</application>", wdRecv + "    </application>");
+          }
+          if (!xml.includes("AzimuteKeyAccessibilityService")) {
+            const accSvc = "\n        <service\n            android:name=\"br.com.azimute.app.AzimuteKeyAccessibilityService\"\n            android:permission=\"android.permission.BIND_ACCESSIBILITY_SERVICE\"\n            android:exported=\"true\">\n            <intent-filter>\n                <action android:name=\"android.accessibilityservice.AccessibilityService\" />\n            </intent-filter>\n            <meta-data\n                android:name=\"android.accessibilityservice\"\n                android:resource=\"@xml/azimute_accessibility_service\" />\n        </service>\n";
+            xml = xml.replace("</application>", accSvc + "    </application>");
+          }
+          if (!xml.includes("AzimuteLockPanelActivity")) {
+            const lpAct = "\n        <activity\n            android:name=\"br.com.azimute.app.AzimuteLockPanelActivity\"\n            android:exported=\"false\"\n            android:excludeFromRecents=\"true\"\n            android:launchMode=\"singleTop\"\n            android:showWhenLocked=\"true\"\n            android:turnScreenOn=\"true\"\n            android:theme=\"@android:style/Theme.Black.NoTitleBar.Fullscreen\" />\n";
+            xml = xml.replace("</application>", lpAct + "    </application>");
+          }
+          if (!xml.includes("AzimuteQuickPanelWidgetProvider")) {
+            const qpWdg = "\n        <receiver\n            android:name=\"br.com.azimute.app.AzimuteQuickPanelWidgetProvider\"\n            android:exported=\"false\"\n            android:label=\"AZIMUTE Acesso Rapido\">\n            <intent-filter>\n                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />\n            </intent-filter>\n            <meta-data\n                android:name=\"android.appwidget.provider\"\n                android:resource=\"@xml/az_widget_quick_panel_info\" />\n        </receiver>\n";
+            xml = xml.replace("</application>", qpWdg + "    </application>");
+          }
+          if (!xml.includes("AzimuteFeedWidgetProvider")) {
+            const fdWdg = "\n        <receiver\n            android:name=\"br.com.azimute.app.AzimuteFeedWidgetProvider\"\n            android:exported=\"false\"\n            android:label=\"AZIMUTE Anotacoes e Pins\">\n            <intent-filter>\n                <action android:name=\"android.appwidget.action.APPWIDGET_UPDATE\" />\n            </intent-filter>\n            <meta-data\n                android:name=\"android.appwidget.provider\"\n                android:resource=\"@xml/az_widget_feed_info\" />\n        </receiver>\n";
+            xml = xml.replace("</application>", fdWdg + "    </application>");
           }
           xml = xml.replace(/android:allowBackup="true"/g, "android:allowBackup=\"false\"");
           if (!xml.includes("usesCleartextTraffic")) {
