@@ -1153,32 +1153,37 @@
     modal.innerHTML =
       `<div class="az-summary-modal-hdr">` +
         `<div style="display:flex;align-items:center;gap:8px;min-width:0;">` +
-          `<span style="font-size:12px;font-weight:700;color:#C5A869;letter-spacing:0.5px;">EFETIVO DA CHAMADA</span>` +
-          `<span id="azTeamSummaryOnlineBadge" style="font-size:12px;font-weight:700;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 INTEGRANTES</span>` +
+          `<span style="font-size:13px;font-weight:700;color:#C5A869;letter-spacing:0.5px;">EFETIVO</span>` +
+          `<span id="azTeamSummaryOnlineBadge" style="font-size:12px;font-weight:700;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 INTEGRANTE</span>` +
         `</div>` +
         `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">` +
           `<button type="button" id="azTeamSummaryRefreshBtn" class="az-atak-tool-btn" style="min-height:36px !important;padding:0 9px !important;font-size:12px !important;border-color:#C5A869 !important;color:#C5A869 !important;">SINCRONIZAR</button>` +
           `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">✕</button>` +
         `</div>` +
       `</div>` +
-      `<div id="azTeamSummaryRoomBar" style="padding:8px 12px;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">` +
-        `<span id="azTeamSumCallStatusTxt" style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Chamada ativa via Rede</span>` +
-        `<div style="display:flex;gap:6px;align-items:center;">` +
-          `<button type="button" id="azTeamSumGoRedeBtn" style="min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Grupos na Rede</button>` +
-          `<button type="button" id="azTeamSumLeaveBtn" style="min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid #C95B5B;background:#161616;color:#C95B5B;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Sair</button>` +
-        `</div>` +
+      `<div id="azTeamSummaryRoomBar" style="display:none;padding:6px 12px;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">` +
+        `<span id="azTeamSumCallStatusTxt" style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;"></span>` +
+        `<button type="button" id="azTeamSumLeaveBtn" style="min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid #C95B5B;background:#161616;color:#C95B5B;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Sair</button>` +
       `</div>` +
-      `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
+      `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row" style="position:relative;"></div>` +
       `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid rgba(255,255,255,0.08);background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;"></div>`;
     if (Az && typeof Az.onClick === "function") {
       Az.onClick("azCloseTeamSummaryBtn", closeSummaryModal);
       Az.onClick("azTeamSummaryRefreshBtn", function () {
         renderSummary();
         requestRoomStateSync("force");
-      });
-      Az.onClick("azTeamSumGoRedeBtn", function () {
-        closeSummaryModal();
-        if (typeof global.showView === "function") global.showView("rede");
+        const t = getTac();
+        if (t && t.teammates && typeof Az.triggerAutoEnlaceCheckForMate === "function") {
+          Object.values(t.teammates).forEach(function (m) {
+            if (m && m.uid) {
+              try { Az.triggerAutoEnlaceCheckForMate(m, "manual_sync"); } catch (_) {}
+            }
+          });
+        }
+        if (typeof Az.runAutoStaticEnlaceSweep === "function") {
+          try { Az.runAutoStaticEnlaceSweep(); } catch (_) {}
+        }
+        if (typeof Az.showToast === "function") Az.showToast("Sincronizando e testando enlace...", 1800);
       });
       Az.onClick("azTeamSumLeaveBtn", function () {
         if (typeof Az.leaveRoom === "function") Az.leaveRoom();
@@ -1219,18 +1224,16 @@
     const allOps = buildOperatorSummaryList();
     const countBadge = document.getElementById("azTeamSummaryOnlineBadge");
     if (countBadge) countBadge.textContent = `${allOps.length} INTEGRANTE${allOps.length === 1 ? "" : "S"}`;
+    const roomBarEl = document.getElementById("azTeamSummaryRoomBar");
     const callTxtEl = document.getElementById("azTeamSumCallStatusTxt");
-    if (callTxtEl) {
-      callTxtEl.textContent = tac.roomCode
-        ? ("Chamada ativa: " + String(tac.roomCode).toUpperCase())
-        : "Sem chamada ativa — entre pelo grupo na Rede";
+    if (roomBarEl) {
+      roomBarEl.style.display = tac.roomCode ? "flex" : "none";
     }
-    const leaveBtnEl = document.getElementById("azTeamSumLeaveBtn");
-    if (leaveBtnEl) {
-      leaveBtnEl.style.display = tac.roomCode ? "inline-flex" : "none";
+    if (callTxtEl && tac.roomCode) {
+      callTxtEl.textContent = "Grupo ativo: " + String(tac.roomCode).toUpperCase();
     }
 
-    // Build cascading filter + dual sort controls
+    // Build single Explorer-style cascading menu button ("Filtros e Ordem")
     const filterWrap = document.getElementById("azTeamSummaryFilterRow");
     const subrooms = ensureSubroomsState(tac).slice();
     allOps.forEach(function (op) {
@@ -1242,73 +1245,125 @@
       activeSummaryFilter = "ALL";
     }
     if (filterWrap) {
-      const sortOpts = [
-        ["padrao", "Ordenar: Padrão"],
-        ["antiguidade", "Antiguidade"],
-        ["funcao", "Função"],
-        ["equipe", "Equipe"],
-        ["perto", "Mais perto"],
-        ["longe", "Mais longe"],
-        ["sinal", "Sinal / Enlace"],
-        ["altitude_desc", "Mais altos"],
-        ["altitude_asc", "Mais baixos"]
-      ];
-      const sort2Opts = [
-        ["alfa", "2º: Alfabética"],
-        ["longe", "2º: Mais distantes"],
-        ["perto", "2º: Mais perto"],
-        ["altitude_desc", "2º: Mais altos"],
-        ["altitude_asc", "2º: Mais baixos"],
-        ["antiguidade", "2º: Antiguidade"],
-        ["funcao", "2º: Função"],
-        ["sinal", "2º: Sinal"]
-      ];
-      const dimOpts = [
-        ["all", "Filtrar: Todos"],
-        ["funcao", "Por Função ▸"],
-        ["equipe", "Por Equipe ▸"],
-        ["sinal", "Por Sinal ▸"],
-        ["aprs", "Com Cabo APRS K1"],
-        ["556", "Com 556"],
-        ["drone", "Com Drone"]
-      ];
-      let subOpts = [];
-      if (activeDimFilter === "funcao") {
-        subOpts = [
-          ["ALL", "Todas as funções"],
-          ["CMT", "01 · CMT"],
-          ["MOT", "02 · MOT"],
-          ["P1", "03 · P1"],
-          ["P2", "04 · P2"],
-          ["DRONE", "Drone"],
-          ["K9", "K9"],
-          ["INTEGRANTE", "Integrante"]
-        ];
-      } else if (activeDimFilter === "equipe") {
-        subOpts = [["ALL", "Todas as equipes"]].concat(subrooms.map(function (s) { return [s.id, s.name]; }));
-      } else if (activeDimFilter === "sinal") {
-        subOpts = [["ALL", "Todos os sinais"], ["online", "Online / Ao Vivo"], ["offline", "Sem sinal / Offline"]];
-      }
-      const selCss = "min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);background:#161616;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;";
-      const subHtml = subOpts.length
-        ? `<select id="azTeamSummarySubFilterSelect" aria-label="Subfiltro" style="${selCss}border-color:rgba(255,255,255,0.2);color:#F2F2F2;">` +
-            subOpts.map(function (o) { return `<option value="${esc(o[0])}"${activeDimSubValue === o[0] ? " selected" : ""}>${esc(o[1])}</option>`; }).join("") +
-          `</select>`
-        : "";
-      filterWrap.innerHTML =
-        `<select id="azTeamSummaryDimFilterSelect" aria-label="Filtrar efetivo" style="${selCss}">${dimOpts.map(function (o) { return `<option value="${o[0]}"${activeDimFilter === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>` +
-        subHtml +
-        `<select id="azTeamSummarySortSelect" aria-label="Ordenar efetivo" style="${selCss}">${sortOpts.map(function (o) { return `<option value="${o[0]}"${activeSummarySort === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>` +
-        `<select id="azTeamSummarySort2Select" aria-label="Desempate da ordenação" style="${selCss}border-color:rgba(255,255,255,0.16);color:#A8A8A8;">${sort2Opts.map(function (o) { return `<option value="${o[0]}"${activeSummarySort2 === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>`;
+      const sortLabels = {
+        padrao: "Padrão", antiguidade: "Antiguidade", funcao: "Função", equipe: "Equipe",
+        perto: "Mais perto", longe: "Mais longe", sinal: "Sinal", altitude_desc: "Mais altos", altitude_asc: "Mais baixos"
+      };
+      const activeParts = [];
+      if (activeDimFilter === "funcao" && activeDimSubValue !== "ALL") activeParts.push(activeDimSubValue);
+      else if (activeDimFilter === "equipe" && activeDimSubValue !== "ALL") {
+        const tmObj = subrooms.find(function (s) { return s.id === activeDimSubValue; });
+        activeParts.push(tmObj ? tmObj.name : activeDimSubValue);
+      } else if (activeDimFilter === "sinal" && activeDimSubValue !== "ALL") activeParts.push(activeDimSubValue === "offline" ? "Sem sinal" : "Online");
+      else if (activeDimFilter === "aprs") activeParts.push("APRS K1");
+      else if (activeDimFilter === "556") activeParts.push("556");
+      else if (activeDimFilter === "drone") activeParts.push("Drone");
+      if (activeSummarySort !== "padrao") activeParts.push(sortLabels[activeSummarySort] || activeSummarySort);
+      if (activeSummarySort2 !== "alfa") activeParts.push(sortLabels[activeSummarySort2] || activeSummarySort2);
+      const isCustomized = activeParts.length > 0;
+      const btnLabel = isCustomized ? ("Filtros: " + activeParts.join(" + ")) : "Filtros e Ordem";
 
-      const dimSel = filterWrap.querySelector("#azTeamSummaryDimFilterSelect");
-      if (dimSel) dimSel.addEventListener("change", function () { activeDimFilter = dimSel.value || "all"; activeDimSubValue = "ALL"; renderSummary(); });
-      const subSel = filterWrap.querySelector("#azTeamSummarySubFilterSelect");
-      if (subSel) subSel.addEventListener("change", function () { activeDimSubValue = subSel.value || "ALL"; renderSummary(); });
-      const sortSel = filterWrap.querySelector("#azTeamSummarySortSelect");
-      if (sortSel) sortSel.addEventListener("change", function () { activeSummarySort = sortSel.value || "padrao"; renderSummary(); });
-      const sort2Sel = filterWrap.querySelector("#azTeamSummarySort2Select");
-      if (sort2Sel) sort2Sel.addEventListener("change", function () { activeSummarySort2 = sort2Sel.value || "alfa"; renderSummary(); });
+      filterWrap.innerHTML =
+        `<button type="button" id="azTeamCascadeTriggerBtn" style="min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid ${isCustomized ? "#C5A869" : "rgba(255,255,255,0.14)"};background:#161616;color:${isCustomized ? "#C5A869" : "#F2F2F2"};font:600 12px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">` +
+          `<span>${esc(btnLabel)}</span><span style="opacity:0.8;">▾</span>` +
+        `</button>` +
+        (isCustomized ? `<button type="button" id="azTeamCascadeClearBtn" style="min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:#1F1F1F;color:#A8A8A8;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Limpar</button>` : "");
+
+      const clearBtn = filterWrap.querySelector("#azTeamCascadeClearBtn");
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function () {
+          activeDimFilter = "all"; activeDimSubValue = "ALL"; activeSummarySort = "padrao"; activeSummarySort2 = "alfa";
+          const oldM = document.getElementById("azTeamCascadeMenu"); if (oldM) oldM.remove();
+          renderSummary();
+        });
+      }
+
+      const trigBtn = filterWrap.querySelector("#azTeamCascadeTriggerBtn");
+      if (trigBtn) {
+        trigBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          const existing = document.getElementById("azTeamCascadeMenu");
+          if (existing) { existing.remove(); return; }
+          const rect = trigBtn.getBoundingClientRect();
+          const menuWrap = document.createElement("div");
+          menuWrap.id = "azTeamCascadeMenu";
+          menuWrap.style.cssText = `position:fixed;top:${Math.min(window.innerHeight - 280, rect.bottom + 6)}px;left:${Math.max(10, Math.min(window.innerWidth - 220, rect.left))}px;z-index:100230;display:flex;align-items:flex-start;gap:4px;`;
+
+          const mainPanel = document.createElement("div");
+          mainPanel.style.cssText = "width:196px;background:#161616;border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:4px;box-shadow:0 12px 30px rgba(0,0,0,0.75);display:flex;flex-direction:column;gap:2px;";
+          const subPanel = document.createElement("div");
+          subPanel.style.cssText = "display:none;width:176px;max-height:260px;overflow-y:auto;background:#1F1F1F;border:1px solid rgba(197,168,105,0.35);border-radius:10px;padding:4px;box-shadow:0 12px 30px rgba(0,0,0,0.8);flex-direction:column;gap:2px;";
+
+          const itemCss = "width:100%;text-align:left;min-height:36px;padding:6px 10px;border-radius:7px;border:none;background:transparent;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;";
+          const closeMenu = function () { menuWrap.remove(); };
+
+          const openSub = function (items, onPick, activeVal) {
+            subPanel.innerHTML = items.map(function (it) {
+              const on = activeVal === it[0];
+              return `<button type="button" data-sub-val="${esc(it[0])}" style="${itemCss}background:${on ? "rgba(197,168,105,0.18)" : "transparent"};color:${on ? "#C5A869" : "#F2F2F2"};"><span>${esc(it[1])}</span>${on ? "<span>✓</span>" : ""}</button>`;
+            }).join("");
+            subPanel.style.display = "flex";
+            const spaceRight = window.innerWidth - (mainPanel.getBoundingClientRect().right + 184);
+            if (spaceRight < 8) {
+              menuWrap.style.left = Math.max(8, window.innerWidth - 384) + "px";
+            }
+            subPanel.querySelectorAll("[data-sub-val]").forEach(function (sb) {
+              sb.addEventListener("click", function (e2) {
+                e2.stopPropagation();
+                onPick(sb.getAttribute("data-sub-val"));
+                closeMenu();
+                renderSummary();
+              });
+            });
+          };
+
+          const mainItems = [
+            { id: "all", lbl: "Todos", action: function () { activeDimFilter = "all"; activeDimSubValue = "ALL"; closeMenu(); renderSummary(); } },
+            { id: "funcao", lbl: "Por Função", arrow: true, sub: [["ALL", "Todas"], ["CMT", "01 · CMT"], ["MOT", "02 · MOT"], ["P1", "03 · P1"], ["P2", "04 · P2"], ["DRONE", "Drone"], ["K9", "K9"], ["INTEGRANTE", "Integrante"]], pick: function (v) { activeDimFilter = "funcao"; activeDimSubValue = v; }, cur: activeDimFilter === "funcao" ? activeDimSubValue : "" },
+            { id: "equipe", lbl: "Por Equipe", arrow: true, sub: [["ALL", "Todas"]].concat(subrooms.map(function (s) { return [s.id, s.name]; })), pick: function (v) { activeDimFilter = "equipe"; activeDimSubValue = v; }, cur: activeDimFilter === "equipe" ? activeDimSubValue : "" },
+            { id: "sinal", lbl: "Por Sinal", arrow: true, sub: [["ALL", "Todos"], ["online", "Online / Ao Vivo"], ["offline", "Sem sinal / Offline"]], pick: function (v) { activeDimFilter = "sinal"; activeDimSubValue = v; }, cur: activeDimFilter === "sinal" ? activeDimSubValue : "" },
+            { id: "aprs", lbl: "Com Cabo APRS K1", action: function () { activeDimFilter = "aprs"; activeDimSubValue = "ALL"; closeMenu(); renderSummary(); } },
+            { id: "556", lbl: "Com 556", action: function () { activeDimFilter = "556"; activeDimSubValue = "ALL"; closeMenu(); renderSummary(); } },
+            { id: "drone", lbl: "Com Drone", action: function () { activeDimFilter = "drone"; activeDimSubValue = "ALL"; closeMenu(); renderSummary(); } },
+            { sep: true },
+            { id: "sort1", lbl: "Ordenar (1º)", arrow: true, sub: [["padrao", "Padrão"], ["antiguidade", "Antiguidade"], ["funcao", "Função"], ["equipe", "Equipe"], ["perto", "Mais perto"], ["longe", "Mais longe"], ["sinal", "Sinal / Enlace"], ["altitude_desc", "Pontos mais altos"], ["altitude_asc", "Pontos mais baixos"]], pick: function (v) { activeSummarySort = v; }, cur: activeSummarySort },
+            { id: "sort2", lbl: "Desempate (2º)", arrow: true, sub: [["alfa", "Alfabética"], ["longe", "Mais distantes"], ["perto", "Mais perto"], ["altitude_desc", "Pontos mais altos"], ["altitude_asc", "Pontos mais baixos"], ["antiguidade", "Antiguidade"], ["funcao", "Função"], ["sinal", "Sinal"]], pick: function (v) { activeSummarySort2 = v; }, cur: activeSummarySort2 }
+          ];
+
+          mainPanel.innerHTML = mainItems.map(function (it, idx) {
+            if (it.sep) return `<div style="height:1px;background:rgba(255,255,255,0.08);margin:2px 4px;"></div>`;
+            const isAct = activeDimFilter === it.id;
+            return `<button type="button" data-main-idx="${idx}" style="${itemCss}color:${isAct ? "#C5A869" : "#F2F2F2"};"><span>${esc(it.lbl)}</span>${it.arrow ? '<span style="color:#A8A8A8;">›</span>' : ""}</button>`;
+          }).join("");
+
+          mainPanel.querySelectorAll("[data-main-idx]").forEach(function (mb) {
+            const idx = Number(mb.getAttribute("data-main-idx"));
+            const it = mainItems[idx];
+            if (!it) return;
+            mb.addEventListener("click", function (e1) {
+              e1.stopPropagation();
+              mainPanel.querySelectorAll("[data-main-idx]").forEach(function (x) { x.style.background = "transparent"; });
+              mb.style.background = "rgba(255,255,255,0.08)";
+              if (it.arrow && it.sub) {
+                openSub(it.sub, it.pick, it.cur);
+              } else if (it.action) {
+                it.action();
+              }
+            });
+          });
+
+          menuWrap.appendChild(mainPanel);
+          menuWrap.appendChild(subPanel);
+          document.body.appendChild(menuWrap);
+          const onDocClick = function (evDoc) {
+            if (!menuWrap.contains(evDoc.target)) {
+              closeMenu();
+              document.removeEventListener("click", onDocClick);
+            }
+          };
+          setTimeout(function () { document.addEventListener("click", onDocClick); }, 10);
+        });
+      }
     }
 
     const filteredOps = allOps.filter(function (o) {
