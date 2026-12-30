@@ -799,6 +799,7 @@ public class MainActivity extends BridgeActivity {
                 wv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
                 wv.getSettings().setDomStorageEnabled(true);
                 wv.getSettings().setDatabaseEnabled(true);
+                wv.getSettings().setTextZoom(100);
             } catch (Exception ignored) {}
             getBridge().setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override

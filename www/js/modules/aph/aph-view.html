@@ -219,12 +219,16 @@
                             </div>
                         </div>
 
-                        <!-- COLUNA DIREITA: MAPA ANATÔMICO INTERATIVO (FUNDO BRANCO #FFFFFF, CORPO CINZA ESCURO) -->
-                        <div id="aphMannequinFrame" class="bg-[#161616] border-2 border-[#2E7D32] rounded-xl p-2.5 flex flex-col gap-2 transition-colors">
+                        <!-- COLUNA DIREITA: MAPA ANATÔMICO INTERATIVO (FUNDO ESCURO #0D0D0D) -->
+                        <div id="aphMannequinFrame" class="bg-[#161616] border-2 border-[rgba(255,255,255,0.14)] rounded-xl p-2.5 flex flex-col gap-2 transition-colors">
                             <div class="w-full flex flex-wrap items-center justify-between gap-1.5">
                                 <div class="flex items-center gap-1.5 min-w-0">
-                                    <span id="aphMannequinVictimLabel" class="text-[12px] font-bold text-[#C5A869] truncate">Vítima 01</span>
-                                    <span id="aphMannequinFrameStatus" class="text-[12px] font-bold text-[#4ADE80]">Estável</span>
+                                    <button type="button" id="aphMannequinVictimLabel" onclick="window.AzAphAssist && window.AzAphAssist.startInlineVictimNameEdit()" title="Tocar para editar nome da vítima" class="inline-flex items-center gap-1 text-[12px] font-bold text-[#C5A869] truncate cursor-pointer bg-transparent border-0 p-0">
+                                        <span id="aphMannequinVictimLabelText">Vítima 01</span>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-3 h-3 opacity-80 shrink-0" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    </button>
+                                    <input type="text" id="aphMannequinVictimInlineInput" maxlength="40" placeholder="Nome da vítima" class="hidden h-7 w-32 px-2 rounded-md bg-[#0D0D0D] border border-[#C5A869] text-[12px] font-bold text-[#F5F5F5] focus:outline-none" />
+                                    <span id="aphMannequinFrameStatus" class="text-[12px] font-bold text-gray-300">A avaliar</span>
                                 </div>
                                 <div class="flex items-center gap-1">
                                     <div class="inline-flex rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] p-0.5">
@@ -235,13 +239,28 @@
                                 </div>
                             </div>
 
-                            <!-- Barra de Inserção Direta no Mapa Anatômico -->
-                            <div class="w-full flex items-center justify-between gap-1.5 text-[12px]">
-                                <div class="inline-flex rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] p-0.5 gap-0.5">
+                            <!-- Barra de Inserção Direta no Mapa Anatômico + Caixa Outdoor de Vitais -->
+                            <div class="w-full flex flex-wrap items-center justify-between gap-1.5 text-[12px]">
+                                <div class="inline-flex rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] p-0.5 gap-0.5 shrink-0">
                                     <button type="button" id="btnAphModeWound" onclick="window.AzAphAssist && window.AzAphAssist.setAnatomyTapMode('wound')" class="px-2 py-1 rounded-md bg-[#B71C1C] text-white font-bold cursor-pointer">+ Ferimento</button>
                                     <button type="button" id="btnAphModeTq" onclick="window.AzAphAssist && window.AzAphAssist.setAnatomyTapMode('tq')" class="px-2 py-1 rounded-md text-gray-300 font-semibold cursor-pointer">+ Torniquete</button>
                                 </div>
-                                <button type="button" id="btnAphManClearAll" onclick="window.AzAphAssist && window.AzAphAssist.clearAllAnatomyMarkers()" class="px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 font-semibold cursor-pointer">Limpar Mapa</button>
+                                <div id="aphOutdoorVitalsBox" class="relative flex-1 min-w-[110px]">
+                                    <button type="button" id="btnAphOutdoorVitalsDisplay" onclick="window.AzAphAssist && window.AzAphAssist.openOutdoorVitalsEditor()" title="Toque para informar SpO2 / FC ou acompanhar relógio" class="w-full min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/45 text-[12px] font-mono text-[#F5F5F5] flex items-center justify-between gap-1.5 cursor-pointer transition-opacity">
+                                        <span class="flex items-center gap-1.5 min-w-0 truncate">
+                                            <span id="aphOutdoorWatchDot" class="w-2 h-2 rounded-full bg-gray-500 shrink-0" aria-hidden="true"></span>
+                                            <span id="aphOutdoorVitalsText" class="truncate tabular-nums">SpO2: --%</span>
+                                        </span>
+                                        <span class="text-[12px] text-[#C5A869] font-sans font-semibold shrink-0">Editar</span>
+                                    </button>
+                                    <div id="aphOutdoorVitalsEditor" class="hidden mt-1 p-2 rounded-lg bg-[#0D0D0D] border border-[#C5A869] flex flex-wrap items-center gap-1.5 z-20">
+                                        <input type="number" id="aphOutdoorSpo2Input" inputmode="numeric" min="40" max="100" placeholder="SpO2 %" aria-label="SpO2 (%)" class="w-16 h-7 px-1.5 rounded bg-[#161616] border border-[rgba(255,255,255,0.12)] text-[12px] font-mono text-[#F5F5F5] tabular-nums" />
+                                        <input type="number" id="aphOutdoorHrInput" inputmode="numeric" min="20" max="240" placeholder="FC bpm" aria-label="FC (bpm)" class="w-16 h-7 px-1.5 rounded bg-[#161616] border border-[rgba(255,255,255,0.12)] text-[12px] font-mono text-[#F5F5F5] tabular-nums" />
+                                        <button type="button" id="btnAphOutdoorVitalsSave" onclick="window.AzAphAssist && window.AzAphAssist.saveOutdoorVitals()" class="h-7 px-2 rounded bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer">OK</button>
+                                        <button type="button" id="btnAphOutdoorVitalsCancel" onclick="window.AzAphAssist && window.AzAphAssist.cancelOutdoorVitalsEditor()" class="h-7 px-2 rounded bg-[#161616] border border-[rgba(255,255,255,0.12)] text-gray-300 text-[12px] cursor-pointer">X</button>
+                                    </div>
+                                </div>
+                                <button type="button" id="btnAphManClearAll" onclick="window.AzAphAssist && window.AzAphAssist.clearAllAnatomyMarkers()" class="px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 font-semibold cursor-pointer shrink-0">Limpar Mapa</button>
                             </div>
 
                             <!-- Viewport Escuro (#0D0D0D) com Pinch-to-Zoom e Overlay x%/y% -->
@@ -255,7 +274,7 @@
                             <!-- Painel de Detalhes da Região / Marcador Selecionado -->
                             <div id="aphMannequinZonePanel" class="w-full bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] rounded-lg p-2 space-y-1.5">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span id="aphMannequinZoneTitle" class="text-[12px] font-bold text-[#F5F5F5]">Toque no corpo para marcar ferimento ou TQ</span>
+                                    <span id="aphMannequinZoneTitle" class="text-[12px] font-bold text-[#F5F5F5]">Selecione uma região no mapa corporal</span>
                                     <span id="aphMannequinZoneBadge" class="text-[12px] text-gray-400">--</span>
                                 </div>
                                 <div id="aphMannequinAdviceBox" class="hidden pt-1.5 border-t border-[rgba(255,255,255,0.08)] text-[12px] text-gray-200 leading-snug space-y-1"></div>

@@ -571,22 +571,27 @@
             border: 1px solid var(--az-border-subtle, #25221B) !important;
             box-shadow: none;
             min-width: 0 !important;
-            padding: 4px 1px !important;
+            padding: 3px 2px !important;
+            min-height: 40px !important;
         }
         @media (max-width: 440px) {
             #mobileBottomNavGrid {
                 gap: 2px !important;
             }
             #mobileBottomNav button span {
-                font-size:12px !important;
+                font-size: 10.5px !important;
                 line-height: 1.05 !important;
                 max-width: 100%;
+                white-space: nowrap !important;
             }
         }
         #mobileBottomNav button i,
         #mobileBottomNav button svg {
             color: var(--az-text-muted, #9A968B) !important;
             stroke-width: 1.75;
+            width: 15px !important;
+            height: 15px !important;
+            margin-bottom: 1px !important;
         }
         #mobileBottomNav button:hover:not(.bnav-active) {
             background: var(--az-surface-elevated, #141418) !important;
@@ -3434,8 +3439,8 @@ main#mainContainer > section#view-rede.azimute-active-view {
 }
 
 .az-profile-ring {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 9999px;
   border: 2px solid #C5A869 !important;
   display: flex;
@@ -3443,4 +3448,67 @@ main#mainContainer > section#view-rede.azimute-active-view {
   justify-content: center;
   color: #C5A869 !important;
   flex-shrink: 0;
+}
+
+/* ==========================================================================
+   COMPACTAÇÃO MOBILE ANDROID (360px - 412px)
+   ========================================================================== */
+@media (max-width: 640px) {
+  :root {
+    --az-bnav-h: 48px;
+  }
+  #mobileBottomNav {
+    padding: 3px 4px !important;
+  }
+  #mobileBottomNav button span {
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+  }
+  /* Início: QTH, Acesso Rápido e Proximidade */
+  #homeQuickAccessSection > div:first-child span,
+  #view-home .text-pmmg-khaki.uppercase {
+    font-size: 11px !important;
+  }
+  #homeQuickAccessSection button {
+    font-size: 11.5px !important;
+    padding: 7px 9px !important;
+    min-height: 36px !important;
+  }
+  #view-home .az-route-btn {
+    font-size: 11px !important;
+    padding: 4px 10px !important;
+    min-height: 30px !important;
+  }
+  #view-home [id*="Prox"] h4,
+  #view-home [id*="Prox"] strong {
+    font-size: 12.5px !important;
+  }
+  #view-home [id*="Prox"] p,
+  #view-home [id*="Prox"] span {
+    font-size: 11px !important;
+  }
+  /* Mapa e painéis flutuantes */
+  .az-geo-btn,
+  .az-atak-tool-btn,
+  .az-geo-layer-chip {
+    font-size: 11px !important;
+    padding: 5px 8px !important;
+    min-height: 32px !important;
+  }
+  .az-map-packs-popover {
+    font-size: 11.5px !important;
+    padding: 10px !important;
+  }
+  #azFocusQuickList button,
+  #azFocusCatTabs button {
+    font-size: 11px !important;
+    padding: 4px 8px !important;
+    min-height: 30px !important;
+  }
+  #azGeoSearchInput,
+  #azFocusSearchInp {
+    font-size: 12px !important;
+    min-height: 34px !important;
+    padding: 6px 10px !important;
+  }
 }

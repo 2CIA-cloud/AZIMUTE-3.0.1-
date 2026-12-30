@@ -1853,7 +1853,8 @@ window.azStopAllAphMetronomes = function() {
 
     function renderVictimsTabs() {
         const row = document.getElementById('aphVictimsTabsRow');
-        const lbl = document.getElementById('aphMannequinVictimLabel');
+        const lblText = document.getElementById('aphMannequinVictimLabelText');
+        const lbl = lblText || document.getElementById('aphMannequinVictimLabel');
         const sub = document.getElementById('aphAtendimentoSummarySub');
         const activeV = getActiveVictim();
         if (lbl) lbl.textContent = activeV ? activeV.name : 'Sem vítima';
@@ -1872,6 +1873,59 @@ window.azStopAllAphMetronomes = function() {
         }).join('');
     }
 
+    function startInlineVictimNameEdit() {
+        const btn = document.getElementById('aphMannequinVictimLabel');
+        const inp = document.getElementById('aphMannequinVictimInlineInput');
+        const v = getActiveVictim();
+        if (!inp) {
+            toggleVictimEditor(true);
+            return;
+        }
+        if (!inp._azInlineBound) {
+            inp._azInlineBound = true;
+            inp.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    commitInlineVictimNameEdit();
+                } else if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                    cancelInlineVictimNameEdit();
+                }
+            });
+            inp.addEventListener('blur', function () {
+                commitInlineVictimNameEdit();
+            });
+        }
+        inp.value = (v && v.name) ? v.name : 'Vítima 01';
+        if (btn) btn.classList.add('hidden');
+        inp.classList.remove('hidden');
+        if (typeof inp.focus === 'function') inp.focus();
+        if (typeof inp.select === 'function') inp.select();
+    }
+
+    function cancelInlineVictimNameEdit() {
+        const btn = document.getElementById('aphMannequinVictimLabel');
+        const inp = document.getElementById('aphMannequinVictimInlineInput');
+        if (inp) inp.classList.add('hidden');
+        if (btn) btn.classList.remove('hidden');
+    }
+
+    function commitInlineVictimNameEdit(explicitValue) {
+        const btn = document.getElementById('aphMannequinVictimLabel');
+        const inp = document.getElementById('aphMannequinVictimInlineInput');
+        const rawVal = explicitValue !== undefined ? explicitValue : (inp ? inp.value : '');
+        const clean = String(rawVal || '').trim();
+        if (inp) inp.classList.add('hidden');
+        if (btn) btn.classList.remove('hidden');
+        if (!clean) return;
+        const v = ensureActiveVictimForEdit();
+        if (!v) return;
+        v.name = clean;
+        saveVictimsList();
+        renderVictimsTabs();
+        renderMannequin();
+    }
+
     function setMannequinSide(side) {
         const nextSide = side === 'back' ? 'back' : 'front';
         _mannequinPreviewSide = nextSide;
@@ -1886,8 +1940,8 @@ window.azStopAllAphMetronomes = function() {
         }
         const fBtn = document.getElementById('btnAphManViewFront');
         const bBtn = document.getElementById('btnAphManViewBack');
-        if (fBtn) fBtn.className = v.side === 'front' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
-        if (bBtn) bBtn.className = v.side === 'back' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
+        if (fBtn) fBtn.className = nextSide === 'front' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
+        if (bBtn) bBtn.className = nextSide === 'back' ? 'px-2.5 py-0.5 rounded-md bg-[#C5A869] text-[#0D0D0D] text-[12px] font-bold cursor-pointer' : 'px-2.5 py-0.5 rounded-md text-gray-300 text-[12px] font-semibold cursor-pointer';
         renderMannequin();
     }
 
@@ -2066,19 +2120,55 @@ window.azStopAllAphMetronomes = function() {
         return xPct < 50 ? (side === 'back' ? 'MIE' : 'MID') : (side === 'back' ? 'MID' : 'MIE');
     }
 
+    function clampAnatomyPan() {
+        if (anatomyView.zoom <= 1) {
+            anatomyView.panX = 0;
+            anatomyView.panY = 0;
+            return;
+        }
+        const vp = document.getElementById('aphAnatomyViewport');
+        const layer = document.getElementById('aphAnatomyTransformLayer');
+        const vpW = vp && vp.clientWidth ? vp.clientWidth : 320;
+        const vpH = vp && vp.clientHeight ? vp.clientHeight : 450;
+        const layerW = layer && layer.offsetWidth ? layer.offsetWidth : 270;
+        const layerH = layer && layer.offsetHeight ? layer.offsetHeight : 420;
+        const maxPanX = Math.max(0, (layerW * anatomyView.zoom - vpW) / 2 + 28);
+        const maxPanY = Math.max(0, (layerH * anatomyView.zoom - vpH) / 2 + 28);
+        anatomyView.panX = Math.max(-maxPanX, Math.min(maxPanX, anatomyView.panX));
+        anatomyView.panY = Math.max(-maxPanY, Math.min(maxPanY, anatomyView.panY));
+    }
+
     function applyAnatomyTransform() {
+        clampAnatomyPan();
         const layer = document.getElementById('aphAnatomyTransformLayer');
         if (layer) {
-            layer.style.transform = `translate(${anatomyView.panX}px, ${anatomyView.panY}px) scale(${anatomyView.zoom})`;
+            layer.style.transformOrigin = 'center center';
+            layer.style.transform = `translate(${anatomyView.panX.toFixed(1)}px, ${anatomyView.panY.toFixed(1)}px) scale(${anatomyView.zoom})`;
         }
     }
 
-    function zoomAnatomy(delta) {
-        anatomyView.zoom = Math.max(1, Math.min(3, Number((anatomyView.zoom + delta).toFixed(2))));
-        if (anatomyView.zoom === 1) {
+    function zoomAnatomy(delta, clientX, clientY) {
+        const oldZoom = anatomyView.zoom || 1;
+        const newZoom = Math.max(1, Math.min(4, Number((oldZoom + delta).toFixed(2))));
+        if (newZoom <= 1) {
+            anatomyView.zoom = 1;
             anatomyView.panX = 0;
             anatomyView.panY = 0;
+            applyAnatomyTransform();
+            return;
         }
+        const vp = document.getElementById('aphAnatomyViewport');
+        if (vp && Number.isFinite(clientX) && Number.isFinite(clientY) && typeof vp.getBoundingClientRect === 'function') {
+            const vpRect = vp.getBoundingClientRect();
+            const vpCx = vpRect.left + vpRect.width / 2;
+            const vpCy = vpRect.top + vpRect.height / 2;
+            const fx = clientX - vpCx;
+            const fy = clientY - vpCy;
+            const scaleRatio = newZoom / oldZoom;
+            anatomyView.panX = fx - scaleRatio * (fx - anatomyView.panX);
+            anatomyView.panY = fy - scaleRatio * (fy - anatomyView.panY);
+        }
+        anatomyView.zoom = newZoom;
         applyAnatomyTransform();
     }
 
@@ -2218,12 +2308,25 @@ window.azStopAllAphMetronomes = function() {
         let dragTarget = null; // { kind: 'pan'|'wound'|'tq', id, startX, startY, origPanX, origPanY, moved }
         let pinchDist0 = 0;
         let pinchZoom0 = 1;
+        let pinchPanX0 = 0;
+        let pinchPanY0 = 0;
+        let pinchMid0X = 0;
+        let pinchMid0Y = 0;
         let wasPinching = false;
 
         vp.addEventListener('wheel', function (ev) {
             ev.preventDefault();
-            zoomAnatomy(ev.deltaY < 0 ? 0.2 : -0.2);
+            zoomAnatomy(ev.deltaY < 0 ? 0.25 : -0.25, ev.clientX, ev.clientY);
         }, { passive: false });
+
+        vp.addEventListener('dblclick', function (ev) {
+            ev.preventDefault();
+            if (anatomyView.zoom > 1.05) {
+                resetAnatomyView();
+            } else {
+                zoomAnatomy(1.2, ev.clientX, ev.clientY);
+            }
+        });
 
         vp.addEventListener('touchstart', function (ev) {
             if (ev.touches && ev.touches.length === 2) {
@@ -2231,7 +2334,11 @@ window.azStopAllAphMetronomes = function() {
                 const dx = ev.touches[0].clientX - ev.touches[1].clientX;
                 const dy = ev.touches[0].clientY - ev.touches[1].clientY;
                 pinchDist0 = Math.hypot(dx, dy);
-                pinchZoom0 = anatomyView.zoom;
+                pinchZoom0 = anatomyView.zoom || 1;
+                pinchPanX0 = anatomyView.panX || 0;
+                pinchPanY0 = anatomyView.panY || 0;
+                pinchMid0X = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+                pinchMid0Y = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
                 wasPinching = true;
                 dragTarget = null;
             }
@@ -2243,10 +2350,22 @@ window.azStopAllAphMetronomes = function() {
                 const dx = ev.touches[0].clientX - ev.touches[1].clientX;
                 const dy = ev.touches[0].clientY - ev.touches[1].clientY;
                 const ratio = Math.hypot(dx, dy) / pinchDist0;
-                anatomyView.zoom = Math.max(1, Math.min(4, Number((pinchZoom0 * ratio).toFixed(2))));
-                if (anatomyView.zoom === 1) {
+                const newZoom = Math.max(1, Math.min(4, Number((pinchZoom0 * ratio).toFixed(2))));
+                if (newZoom <= 1) {
+                    anatomyView.zoom = 1;
                     anatomyView.panX = 0;
                     anatomyView.panY = 0;
+                } else {
+                    const vpRect = vp.getBoundingClientRect();
+                    const vpCx = vpRect.left + vpRect.width / 2;
+                    const vpCy = vpRect.top + vpRect.height / 2;
+                    const midNowX = (ev.touches[0].clientX + ev.touches[1].clientX) / 2;
+                    const midNowY = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+                    const lx = (pinchMid0X - vpCx - pinchPanX0) / pinchZoom0;
+                    const ly = (pinchMid0Y - vpCy - pinchPanY0) / pinchZoom0;
+                    anatomyView.zoom = newZoom;
+                    anatomyView.panX = (midNowX - vpCx) - newZoom * lx;
+                    anatomyView.panY = (midNowY - vpCy) - newZoom * ly;
                 }
                 applyAnatomyTransform();
             }
@@ -2415,8 +2534,151 @@ window.azStopAllAphMetronomes = function() {
         });
     }
 
+    const outdoorVitalsState = {
+        slideIdx: 0,
+        editing: false,
+        timerId: null,
+        manualSpo2: null,
+        manualHr: null
+    };
+
+    function getOutdoorVitalsSlides() {
+        const spo2InputVal = Number((document.getElementById('aphTriageSpo2') || {}).value || 0);
+        const hrInputVal = Number((document.getElementById('aphTriageHr') || {}).value || 0);
+        const bio = (window.AzBiometrics && typeof window.AzBiometrics.getSnapshot === 'function')
+            ? window.AzBiometrics.getSnapshot()
+            : null;
+        const bioConnected = Boolean(bio && bio.status === 'Conectado');
+        const spo2Val = spo2InputVal > 0 ? spo2InputVal
+            : (outdoorVitalsState.manualSpo2 > 0 ? outdoorVitalsState.manualSpo2
+            : (bio && Number.isFinite(Number(bio.spo2)) && Number(bio.spo2) > 0 ? Math.round(Number(bio.spo2)) : null));
+        const hrVal = hrInputVal > 0 ? hrInputVal
+            : (outdoorVitalsState.manualHr > 0 ? outdoorVitalsState.manualHr
+            : (bio && Number.isFinite(Number(bio.fc)) && Number(bio.fc) > 0 ? Math.round(Number(bio.fc)) : null));
+
+        const slides = [
+            { key: 'spo2', label: spo2Val ? `SpO2: ${spo2Val}%` : 'SpO2: --%' },
+            { key: 'fc', label: hrVal ? `FC: ${hrVal} bpm` : 'FC: -- bpm' }
+        ];
+        if (bio && Number.isFinite(Number(bio.temp)) && Number(bio.temp) > 0) {
+            slides.push({ key: 'temp', label: `Temp: ${Number(bio.temp).toFixed(1)}°C` });
+        }
+        if (bioConnected) {
+            const batTxt = Number.isFinite(Number(bio.batteryPct)) ? `${Math.round(Number(bio.batteryPct))}%` : 'Ativo';
+            slides.push({ key: 'watch', label: `Relógio: ${batTxt}` });
+        }
+        return { slides, bioConnected, spo2Val, hrVal };
+    }
+
+    function renderOutdoorVitalsBox() {
+        const textEl = document.getElementById('aphOutdoorVitalsText');
+        const dotEl = document.getElementById('aphOutdoorWatchDot');
+        const info = getOutdoorVitalsSlides();
+        const slides = info.slides;
+        const idx = slides.length ? (outdoorVitalsState.slideIdx % slides.length) : 0;
+        const cur = slides[idx] || { label: 'SpO2: --%' };
+        if (textEl) textEl.textContent = cur.label;
+        if (dotEl) {
+            dotEl.style.backgroundColor = info.bioConnected
+                ? '#4ADE80'
+                : ((info.spo2Val || info.hrVal) ? '#C5A869' : '#6B7280');
+        }
+        return cur;
+    }
+
+    function stepOutdoorVitalsSlide() {
+        if (outdoorVitalsState.editing) return false;
+        const info = getOutdoorVitalsSlides();
+        if (info.slides.length > 1) {
+            outdoorVitalsState.slideIdx = (outdoorVitalsState.slideIdx + 1) % info.slides.length;
+        }
+        renderOutdoorVitalsBox();
+        return true;
+    }
+
+    function ensureOutdoorVitalsCarousel() {
+        if (outdoorVitalsState.timerId) return;
+        outdoorVitalsState.timerId = setInterval(function () {
+            stepOutdoorVitalsSlide();
+        }, 2800);
+    }
+
+    function openOutdoorVitalsEditor() {
+        outdoorVitalsState.editing = true;
+        const ed = document.getElementById('aphOutdoorVitalsEditor');
+        const spInp = document.getElementById('aphOutdoorSpo2Input');
+        const hrInp = document.getElementById('aphOutdoorHrInput');
+        const info = getOutdoorVitalsSlides();
+        if (spInp) spInp.value = info.spo2Val ? String(info.spo2Val) : '';
+        if (hrInp) hrInp.value = info.hrVal ? String(info.hrVal) : '';
+        if (ed) ed.classList.remove('hidden');
+        if (spInp && typeof spInp.focus === 'function') spInp.focus();
+    }
+
+    function cancelOutdoorVitalsEditor() {
+        outdoorVitalsState.editing = false;
+        const ed = document.getElementById('aphOutdoorVitalsEditor');
+        if (ed) ed.classList.add('hidden');
+        renderOutdoorVitalsBox();
+    }
+
+    function saveOutdoorVitals(explicitSpo2, explicitHr) {
+        const spInp = document.getElementById('aphOutdoorSpo2Input');
+        const hrInp = document.getElementById('aphOutdoorHrInput');
+        const rawSpo2 = explicitSpo2 !== undefined ? explicitSpo2 : (spInp ? spInp.value : '');
+        const rawHr = explicitHr !== undefined ? explicitHr : (hrInp ? hrInp.value : '');
+        const spo2Num = Number(rawSpo2);
+        const hrNum = Number(rawHr);
+        outdoorVitalsState.manualSpo2 = (Number.isFinite(spo2Num) && spo2Num > 0) ? Math.min(100, Math.max(40, Math.round(spo2Num))) : null;
+        outdoorVitalsState.manualHr = (Number.isFinite(hrNum) && hrNum > 0) ? Math.min(240, Math.max(20, Math.round(hrNum))) : null;
+
+        const triSpo2 = document.getElementById('aphTriageSpo2');
+        const triHr = document.getElementById('aphTriageHr');
+        if (triSpo2) triSpo2.value = outdoorVitalsState.manualSpo2 ? String(outdoorVitalsState.manualSpo2) : '';
+        if (triHr) triHr.value = outdoorVitalsState.manualHr ? String(outdoorVitalsState.manualHr) : '';
+
+        const v = getActiveVictim();
+        if (v) {
+            v.spo2 = outdoorVitalsState.manualSpo2 || '';
+            v.bpm = outdoorVitalsState.manualHr || '';
+            saveVictimsList();
+        }
+        outdoorVitalsState.editing = false;
+        const ed = document.getElementById('aphOutdoorVitalsEditor');
+        if (ed) ed.classList.add('hidden');
+        if (typeof evaluateTriage === 'function') evaluateTriage();
+        renderOutdoorVitalsBox();
+        renderMannequin();
+        return getOutdoorVitalsState();
+    }
+
+    function getOutdoorVitalsState() {
+        const info = getOutdoorVitalsSlides();
+        return {
+            editing: outdoorVitalsState.editing,
+            slideIdx: outdoorVitalsState.slideIdx,
+            slides: info.slides.slice(),
+            spo2: info.spo2Val,
+            hr: info.hrVal,
+            bioConnected: info.bioConnected
+        };
+    }
+
+    function buildTourniquetSvg(color, widthPx, heightPx, isSelected) {
+        const shadow = isSelected ? 'filter:drop-shadow(0 0 3px #C5A869);' : 'filter:drop-shadow(0 1px 2px rgba(0,0,0,0.85));';
+        return `<svg viewBox="0 0 40 18" width="${widthPx}" height="${heightPx}" xmlns="http://www.w3.org/2000/svg" style="display:block;background:transparent;overflow:visible;${shadow}" aria-hidden="true">` +
+            `<rect x="1.5" y="5" width="37" height="8" rx="2" fill="#161616" stroke="#0D0D0D" stroke-width="1.2"/>` +
+            `<rect x="3" y="6.3" width="34" height="5.4" rx="1.2" fill="${color}"/>` +
+            `<rect x="4.5" y="4" width="5.5" height="10" rx="1.2" fill="#0D0D0D" stroke="${color}" stroke-width="1"/>` +
+            `<rect x="16.5" y="3.5" width="7" height="11" rx="1.4" fill="#0D0D0D" stroke="${color}" stroke-width="1"/>` +
+            `<line x1="12" y1="2.2" x2="28" y2="15.8" stroke="#E5E5E5" stroke-width="2" stroke-linecap="round"/>` +
+            `<circle cx="20" cy="9" r="1.7" fill="${color}"/>` +
+        `</svg>`;
+    }
+
     function renderMannequin() {
         bindAnatomyViewportEvents();
+        ensureOutdoorVitalsCarousel();
         setAnatomyTapMode(anatomyView.tapMode);
         const v = getActiveVictim();
         const curSide = v ? (v.side || 'front') : (_mannequinPreviewSide || 'front');
@@ -2432,11 +2694,11 @@ window.azStopAllAphMetronomes = function() {
 
         const titleEl = document.getElementById('aphMannequinZoneTitle');
         const badgeEl = document.getElementById('aphMannequinZoneBadge');
-        if (titleEl) titleEl.textContent = selectedMannequinZone ? ('Região: ' + selectedMannequinZone) : 'Toque no corpo para marcar ferimento ou TQ';
+        if (titleEl) titleEl.textContent = selectedMannequinZone ? ('Região: ' + selectedMannequinZone) : 'Selecione uma região no mapa corporal';
         if (badgeEl) badgeEl.textContent = anatomyView.tapMode === 'tq' ? 'Modo: + Torniquete' : 'Modo: + Ferimento';
 
         const intervalMin = Math.max(15, Number(tourniquetState.alertIntervalMin) || 15);
-        let worstRank = 0; // 0: Bom, 1: Atenção, 2: Limite, 3: Crítico
+        let worstRank = 0; // 0: Neutro/Estável, 1: Atenção, 2: Limite, 3: Crítico
         let frameBlink = '';
 
         const overlayEl = document.getElementById('aphAnatomyOverlay');
@@ -2477,12 +2739,13 @@ window.azStopAllAphMetronomes = function() {
                 const yPct = Number.isFinite(Number(it.yPct)) ? Number(it.yPct) : def.yPct;
                 const tqShort = 'TQ-' + String(idx + 1);
                 const isSelTq = selectedTqId === it.id;
-                const strapWidth = (it.region === 'MID' || it.region === 'MIE') ? 32 : 24;
+                const isLeg = it.region === 'MID' || it.region === 'MIE';
+                const isArm = it.region === 'MSD' || it.region === 'MSE';
+                const strapW = isLeg ? 34 : (isArm ? 24 : 30);
+                const strapH = isLeg ? 15 : (isArm ? 12 : 14);
                 overlayItems.push(
-                    `<div data-marker-kind="tq" data-marker-id="${escHtml(it.id)}" title="${escHtml(tqShort + ' • ' + (it.region || 'MSD') + ' • ' + formatElapsedTourniquet(sec))}" style="position:absolute;left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:12;pointer-events:auto;padding:4px;" class="flex items-center justify-center">` +
-                        `<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:${strapWidth}px;height:5px;border-radius:2px;background:${col};border:1px solid #0D0D0D;box-shadow:${isSelTq ? '0 0 0 2px #F5F5F5' : '0 1px 4px rgba(0,0,0,0.75)'};">` +
-                            `<span style="width:8px;height:8px;border-radius:9999px;background:#0D0D0D;border:1.5px solid ${col};"></span>` +
-                        `</span>` +
+                    `<div data-marker-kind="tq" data-marker-id="${escHtml(it.id)}" title="${escHtml(tqShort + ' • ' + (it.region || 'MSD') + ' • ' + formatElapsedTourniquet(sec))}" style="position:absolute;left:${xPct.toFixed(1)}%;top:${yPct.toFixed(1)}%;transform:translate(-50%,-50%);cursor:grab;z-index:12;pointer-events:auto;padding:2px;background:transparent;" class="flex items-center justify-center">` +
+                        buildTourniquetSvg(col, strapW, strapH, isSelTq) +
                     `</div>`
                 );
             }
@@ -2490,9 +2753,12 @@ window.azStopAllAphMetronomes = function() {
 
         if (overlayEl) overlayEl.innerHTML = overlayItems.join('');
 
-        const spo2Val = Number((document.getElementById('aphTriageSpo2') || {}).value || 0);
+        const outdoorInfo = getOutdoorVitalsSlides();
+        const spo2Val = Number(outdoorInfo.spo2Val || 0);
+        const hrVal = Number(outdoorInfo.hrVal || 0);
         const pasVal = Number((document.getElementById('aphTriagePas') || {}).value || 0);
-        if ((spo2Val > 0 && spo2Val < 90) || (pasVal > 0 && pasVal < 90) || triageSigns.inconsciente || triageSigns.pulso_ausente) {
+        const hasRealVitals = spo2Val > 0 || hrVal > 0 || pasVal > 0;
+        if ((spo2Val > 0 && spo2Val < 90) || (pasVal > 0 && pasVal < 90) || hrVal >= 120 || triageSigns.inconsciente || triageSigns.pulso_ausente) {
             worstRank = 3;
             frameBlink = 'az-aph-blink-red';
         } else if (spo2Val >= 90 && spo2Val <= 94) {
@@ -2504,9 +2770,9 @@ window.azStopAllAphMetronomes = function() {
         const frameEl = document.getElementById('aphMannequinFrame');
         const frameStatusEl = document.getElementById('aphMannequinFrameStatus');
         if (frameEl) {
-            let borderCls = 'border-[#2E7D32]';
-            let statusTxt = 'Estável';
-            let statusTxtCls = 'text-[12px] font-bold text-[#4ADE80]';
+            let borderCls = hasRealVitals ? 'border-[#2E7D32]' : 'border-[rgba(255,255,255,0.14)]';
+            let statusTxt = hasRealVitals ? 'Estável' : 'A avaliar';
+            let statusTxtCls = hasRealVitals ? 'text-[12px] font-bold text-[#4ADE80]' : 'text-[12px] font-bold text-gray-300';
             if (worstRank === 3) {
                 borderCls = 'border-[#B71C1C]';
                 statusTxt = 'Crítico';
@@ -2544,14 +2810,6 @@ window.azStopAllAphMetronomes = function() {
                         ? `<span class="px-1.5 py-0.5 rounded bg-[#1F1809] border border-[#C5A869]/60 text-[#C5A869]">${escHtml(lbl)} (c/ ${escHtml(ally)})</span>`
                         : `<span class="px-1.5 py-0.5 rounded bg-[#2A1010] border border-[#B71C1C] text-red-300 font-bold">${escHtml(lbl)} (0)</span>`;
                 }).join(' ');
-                const pharmaReady = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) > 0);
-                const pharmaZero = (Array.isArray(pharmacyItems) ? pharmacyItems : []).filter(p => Number(p.qty || 0) <= 0);
-                const pharmaHtml = (pharmaReady.length || pharmaZero.length)
-                    ? `<div class="pt-1 border-t border-[rgba(255,255,255,0.08)] text-[12px] flex flex-wrap gap-1.5 items-center"><span class="text-gray-400">Farmácia:</span>` +
-                        pharmaReady.slice(0, 3).map(p => `<span class="text-[#C5A869]">${escHtml(p.label)} (${Number(p.qty || 0)})</span>`).join(' ') +
-                        pharmaZero.slice(0, 2).map(p => `<span class="text-red-400 font-bold">${escHtml(p.label)} (0)</span>`).join(' ') +
-                      `</div>`
-                    : '';
                 const selWound = selectedWoundId && v && Array.isArray(v.wounds) ? v.wounds.find(w => w.id === selectedWoundId) : null;
                 const selTq = selectedTqId ? tourniquetsList.find(t => t.id === selectedTqId) : null;
                 const removeBtnHtml = selWound
@@ -2562,11 +2820,11 @@ window.azStopAllAphMetronomes = function() {
                 adviceEl.innerHTML =
                     `<div class="flex items-center justify-between gap-2"><span class="font-bold text-[#C5A869]">${escHtml(k.title)}</span>${removeBtnHtml}</div>` +
                     `<div class="text-gray-200"><strong class="text-[#F5F5F5]">Conduta / Uso:</strong> ${escHtml(k.action)}</div>` +
-                    `<div class="flex flex-wrap gap-1 pt-0.5 text-[12px]">${itemsHtml}</div>` +
-                    pharmaHtml;
+                    `<div class="flex flex-wrap gap-1 pt-0.5 text-[12px]">${itemsHtml}</div>`;
                 adviceEl.classList.remove('hidden');
             }
         }
+        renderOutdoorVitalsBox();
         if (typeof updateAphNavBadge === 'function') updateAphNavBadge();
     }
 
@@ -3010,18 +3268,21 @@ window.azStopAllAphMetronomes = function() {
         const pas = Number((document.getElementById('aphTriagePas') || {}).value || 0);
         const blood = String((document.getElementById('aphTriageBloodSelect') || {}).value || 'NI');
         const allergy = String((document.getElementById('aphTriageAllergyInput') || {}).value || '').trim();
-        const hasAnyVital = spo2 > 0 || hr > 0 || pas > 0 || blood !== 'NI' || allergy.length > 0 || Object.values(triageSigns).some(Boolean);
+        const hasVitalNumber = spo2 > 0 || hr > 0 || pas > 0;
+        const hasAnyVital = hasVitalNumber || blood !== 'NI' || allergy.length > 0 || Object.values(triageSigns).some(Boolean);
 
         if (!hasAnyVital) {
-            badge.textContent = 'Aguardando dados';
+            badge.textContent = 'A avaliar';
             badge.className = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-gray-300';
             conductEl.textContent = 'Informe sinais rápidos ou dados vitais para gerar conduta M.A.R.C.H. imediata.';
             if (ifakBox) ifakBox.classList.add('hidden');
             return;
         }
 
-        let level = 'Estável / Normal';
-        let badgeCls = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]';
+        let level = hasVitalNumber ? 'Estável / Normal' : 'A avaliar';
+        let badgeCls = hasVitalNumber
+            ? 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]'
+            : 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-gray-300';
         const actions = [];
         const neededIds = new Set();
 
@@ -3122,6 +3383,13 @@ window.azStopAllAphMetronomes = function() {
     renderPharmacyGrid();
     renderMannequin();
     updateAphNavBadge();
+    if (window.AzBiometrics && typeof window.AzBiometrics.subscribe === 'function' && !window._azAphBioSubscribed) {
+        window._azAphBioSubscribed = true;
+        window.AzBiometrics.subscribe(function () {
+            renderOutdoorVitalsBox();
+            renderMannequin();
+        });
+    }
     if (window.AzIdb && typeof window.AzIdb.loadState === 'function') {
         window.AzIdb.loadState(VICTIMS_KEY, VICTIMS_KEY).then(function (vSaved) {
             if (!_victimsMutated && Array.isArray(vSaved) && vSaved.length > 0 && victimsList.length === 0) {
@@ -3185,6 +3453,9 @@ window.azStopAllAphMetronomes = function() {
         addVictimProfile: addVictimProfile,
         selectVictimProfile: selectVictimProfile,
         toggleVictimEditor: toggleVictimEditor,
+        startInlineVictimNameEdit: startInlineVictimNameEdit,
+        commitInlineVictimNameEdit: commitInlineVictimNameEdit,
+        cancelInlineVictimNameEdit: cancelInlineVictimNameEdit,
         updateActiveVictimName: updateActiveVictimName,
         pullVictimFromRoster: pullVictimFromRoster,
         attendOperator: attendOperator,
@@ -3193,10 +3464,17 @@ window.azStopAllAphMetronomes = function() {
         markMannequinZone: markMannequinZone,
         zoomAnatomy: zoomAnatomy,
         resetAnatomyView: resetAnatomyView,
+        getAnatomyViewState: function () { return Object.assign({}, anatomyView); },
         setAnatomyTapMode: setAnatomyTapMode,
         clearAllAnatomyMarkers: clearAllAnatomyMarkers,
         removeWoundMarker: removeWoundMarker,
         renderMannequin: renderMannequin,
+        openOutdoorVitalsEditor: openOutdoorVitalsEditor,
+        saveOutdoorVitals: saveOutdoorVitals,
+        cancelOutdoorVitalsEditor: cancelOutdoorVitalsEditor,
+        stepOutdoorVitalsSlide: stepOutdoorVitalsSlide,
+        getOutdoorVitalsState: getOutdoorVitalsState,
+        buildTourniquetSvg: buildTourniquetSvg,
         selectAtendimentoStage: selectAtendimentoStage,
         toggleRescueTimer: toggleRescueTimer,
         resetRescueTimer: resetRescueTimer,

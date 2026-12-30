@@ -4579,7 +4579,107 @@ assert(pInc.extracted === 'ABC 123' && pInc.kind === 'placa_incompleta' && pInc.
 const pTel = anoteSandbox.AzAnoteParser.normalizeAnoteText('tres um nove nove oito oito sete sete seis seis cinco');
 assert(pTel.extracted === '(31) 99887-7665' && pTel.kind === 'telefone', 'OTAN telefone falhou: ' + pTel.extracted);
 const pComp = anoteSandbox.AzAnoteParser.normalizeAnoteText('cento e vinte e tres');
-assert(pComp.extracted === '123', 'OTAN numero composto falhou: ' + pComp.extracted);
+assert.strictEqual(pComp.extracted === '123', true, 'OTAN numero composto falhou: ' + pComp.extracted);
+
+// APH / Mapa Corporal: caixa de conduta vazia sem regiao, sem Farmacia, nome editavel, status neutro, outdoor e zoom focal
+const aphEls = new Map();
+function mkAphEl(id, extra) {
+  const cls = new Set();
+  const el = Object.assign({
+    id,
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    className: '',
+    style: {},
+    attributes: {},
+    clientWidth: 320,
+    clientHeight: 450,
+    offsetWidth: 270,
+    offsetHeight: 420,
+    classList: {
+      add: (...a) => a.forEach(x => cls.add(x)),
+      remove: (...a) => a.forEach(x => cls.delete(x)),
+      toggle: (x, f) => { if (f === undefined) { if (cls.has(x)) cls.delete(x); else cls.add(x); } else if (f) cls.add(x); else cls.delete(x); },
+      contains: x => cls.has(x)
+    },
+    setAttribute: (k, v) => { el.attributes[k] = String(v); },
+    getAttribute: k => (k in el.attributes ? el.attributes[k] : null),
+    addEventListener: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 450, right: 320, bottom: 450 }),
+    focus: () => {},
+    select: () => {}
+  }, extra || {});
+  aphEls.set(id, el);
+  return el;
+}
+[
+  'aphMannequinFrame', 'aphMannequinFrameStatus', 'aphMannequinVictimLabel', 'aphMannequinVictimLabelText',
+  'aphMannequinVictimInlineInput', 'aphMannequinZoneTitle', 'aphMannequinZoneBadge', 'aphMannequinAdviceBox',
+  'aphAnatomyViewport', 'aphAnatomyTransformLayer', 'aphAnatomyImg', 'aphAnatomyOverlay',
+  'aphOutdoorVitalsText', 'aphOutdoorWatchDot', 'aphOutdoorVitalsEditor', 'aphOutdoorSpo2Input', 'aphOutdoorHrInput',
+  'aphTriageSpo2', 'aphTriageHr', 'aphTriagePas', 'aphTriageStatusBadge', 'aphTriageConductText',
+  'aphVictimsTabsRow', 'aphAtendimentoSummarySub'
+].forEach(id => mkAphEl(id));
+
+const aphStore = makeStorage();
+aphStore.setItem('az_aph_pharmacy_v1', JSON.stringify([{ id: 'dipirona', label: 'DIPIRONA 500', qty: 8 }]));
+const aphSandbox = {
+  console, Date, Math, Number, String, Array, Object, Map, Set, JSON, Error, RegExp,
+  setTimeout, clearTimeout, setInterval, clearInterval,
+  navigator: { onLine: true },
+  localStorage: aphStore,
+  document: {
+    readyState: 'complete',
+    getElementById: id => aphEls.get(id) || null,
+    addEventListener: () => {},
+    querySelector: () => null,
+    querySelectorAll: () => []
+  }
+};
+aphSandbox.window = aphSandbox;
+vm.createContext(aphSandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/safety/biometric-telemetry.js'), 'utf8'), aphSandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/aph/aph-offline.js'), 'utf8'), aphSandbox);
+
+assert.strictEqual(aphEls.get('aphMannequinZoneTitle').textContent, 'Selecione uma região no mapa corporal');
+assert.strictEqual(aphEls.get('aphMannequinAdviceBox').classList.contains('hidden'), true, 'Caixa de conduta deve iniciar oculta sem regiao selecionada');
+assert.strictEqual(aphEls.get('aphMannequinAdviceBox').innerHTML, '', 'Caixa de conduta deve iniciar vazia');
+assert.strictEqual(aphEls.get('aphMannequinFrameStatus').textContent, 'A avaliar', 'Sem leitura vital, status inicial deve ser A avaliar');
+
+aphSandbox.AzAphAssist.selectMannequinZone('MSE');
+assert.strictEqual(aphEls.get('aphMannequinAdviceBox').classList.contains('hidden'), false, 'Ao selecionar MSE, conduta deve aparecer');
+assert.strictEqual(aphEls.get('aphMannequinAdviceBox').innerHTML.includes('Farmácia:'), false, 'Linha Farmacia nao deve aparecer na caixa de conduta');
+
+aphSandbox.AzAphAssist.commitInlineVictimNameEdit('Cabo Silva');
+assert.strictEqual(aphEls.get('aphMannequinVictimLabelText').textContent, 'Cabo Silva', 'Nome da vitima deve atualizar inline');
+assert(JSON.parse(aphStore.getItem('az_aph_victims_v1')).some(v => v.name === 'Cabo Silva'), 'Nome editado deve persistir em localStorage');
+
+const bioBeforeSlide = aphSandbox.AzAphAssist.getOutdoorVitalsState();
+assert.strictEqual(bioBeforeSlide.editing, false);
+aphSandbox.AzAphAssist.openOutdoorVitalsEditor();
+assert.strictEqual(aphSandbox.AzAphAssist.getOutdoorVitalsState().editing, true, 'Abrir editor deve pausar rotacao outdoor');
+assert.strictEqual(aphSandbox.AzAphAssist.stepOutdoorVitalsSlide(), false, 'Rotacao outdoor deve permanecer pausada durante edicao');
+aphSandbox.AzAphAssist.saveOutdoorVitals(97, 82);
+assert.strictEqual(aphSandbox.AzAphAssist.getOutdoorVitalsState().editing, false, 'Salvar deve retomar rotacao outdoor');
+assert.strictEqual(aphEls.get('aphMannequinFrameStatus').textContent, 'Estável', 'Com SpO2 97 e FC 82, status deve atualizar para Estavel');
+assert.strictEqual(aphSandbox.AzAphAssist.stepOutdoorVitalsSlide(), true, 'Apos salvar, outdoor deve voltar a alternar');
+
+aphSandbox.AzBiometrics.updateReadings({ fc: 115, spo2: 91, temp: 36.7 });
+const outdoorAfterWatch = aphSandbox.AzAphAssist.getOutdoorVitalsState();
+assert(outdoorAfterWatch.slides.some(s => s.key === 'temp' && s.label.includes('36.7')), 'Outdoor deve exibir dados do relogio');
+
+aphSandbox.AzAphAssist.zoomAnatomy(1, 260, 120);
+const zoomState = aphSandbox.AzAphAssist.getAnatomyViewState();
+assert(zoomState.zoom === 2 && zoomState.panX < 0 && zoomState.panY > 0, 'Zoom fora do centro deve deslocar pan para o ponto tocado');
+aphSandbox.AzAphAssist.resetAnatomyView();
+const resetState = aphSandbox.AzAphAssist.getAnatomyViewState();
+assert.strictEqual(resetState.zoom, 1);
+assert.strictEqual(resetState.panX, 0);
+assert.strictEqual(resetState.panY, 0);
+
+const tqSvg = aphSandbox.AzAphAssist.buildTourniquetSvg('#C5A869', 34, 15, false);
+assert(tqSvg.includes('<svg') && tqSvg.includes('background:transparent'), 'Torniquete deve usar SVG vetorial transparente');
 
 console.log(JSON.stringify({
   runtimeBus: 'PASS',
