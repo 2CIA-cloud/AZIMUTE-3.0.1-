@@ -2031,6 +2031,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                             <button type="button" onclick="window.azOpenDeslocamentoModal && window.azOpenDeslocamentoModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-white text-xs font-bold text-left cursor-pointer">Planejador de Viagem &amp; Deslocamento</button>
                             <button type="button" onclick="window.AzNexoOrchestrator && window.AzNexoOrchestrator.openNomadTab && window.AzNexoOrchestrator.openNomadTab('calendario')" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-xs font-bold text-left cursor-pointer">Escala, Férias &amp; Jogos em BH</button>
+                            <button type="button" id="azNomadAnuncioOpenBtn" onclick="window.AzNomadAnuncio && window.AzNomadAnuncio.openModal()" class="min-h-[44px] px-3 py-2 rounded-xl bg-[#161616] border border-[#C5A869]/50 text-[#C5A869] text-xs font-bold text-left cursor-pointer">Conversor de Anúncio (Escala)</button>
                         </div>
                     </div>
                 </div>
@@ -4403,6 +4404,7 @@
     <script defer src="./js/modules/nexo/nexo-ai-provider.js"></script>
     <script defer src="./js/modules/nexo/nexo-orchestrator.js"></script>
     <script defer src="./js/modules/nexo/nomad-calendar.js"></script>
+    <script defer src="./js/modules/nexo/nomad-anuncio.js"></script>
     <script defer src="./js/modules/perf-ui.js"></script>
     <script defer src="./js/modules/group-comms.js"></script>
     <script defer src="./vendor/jsQR.min.js"></script>

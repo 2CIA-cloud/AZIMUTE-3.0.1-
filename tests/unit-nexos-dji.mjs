@@ -4504,6 +4504,33 @@ const useBRes = confSandbox.AzMapConflictMerge.resolveConflicts(mapA, detConf.co
 assert(useBRes.mergedTracks[0].properties.segmentos[0].tipo === 'escada' && useBRes.mergedTracks[0].properties.temSaida === true, 'Escolha Usar B deve aplicar escada e com saida');
 const revRes = confSandbox.AzMapConflictMerge.resolveConflicts(mapA, detConf.conflicts, { [cid]: 'mark_review' }, detConf.nonConflictingB);
 assert(revRes.pendingReviewCount === 1 && revRes.mergedTracks[0].properties.conferenciaPendente === true, 'Escolha Marcar para conferencia deve sinalizar pendencia');
+
+// Verificar NOMAD Conversor de Anúncio (Bloco 5)
+const anuncioSandbox = vm.createContext({
+  console, Date, Math, Set, Map, JSON,
+  localStorage: { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } }
+});
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/nexo/nomad-anuncio.js'), 'utf8'), anuncioSandbox);
+anuncioSandbox.AzNomadAnuncio.parseAndSaveSeniorityInput('Sgt Silva\nCb Costa\nSd João');
+anuncioSandbox.AzNomadAnuncio.learnNameCorrection('SD JOAOO', 'Sd João');
+const parsedTeams = anuncioSandbox.AzNomadAnuncio.parseScheduleText(
+  'Equipe Alfa (PFX 101)\n- SD JOAOO\n- Sgt Silva\n- Cb Desconhecido\nEquipe Bravo\n- Cb Costa'
+);
+assert(parsedTeams.length === 2, 'Deve extrair 2 equipes');
+const unknownMember = parsedTeams[0].integrantes.find(m => m.rawLido === 'Cb Desconhecido');
+assert(unknownMember && unknownMember.pendenteRevisao === true, 'Item desconhecido deve ficar Pendente de revisão');
+const learnedMember = parsedTeams[0].integrantes.find(m => m.rawLido === 'SD JOAOO');
+assert(learnedMember && learnedMember.nome === 'Sd João' && learnedMember.pendenteRevisao === false, 'Aprendizado de correcao deve resolver SD JOAOO -> Sd João');
+const reordered = anuncioSandbox.AzNomadAnuncio.applyTeamsAndSeniority(parsedTeams, {
+  teamRules: [
+    { from: 'Equipe Alfa', to: 'Setor Sul', prefixo: 'VP-202', order: 1 },
+    { from: 'Equipe Bravo', to: 'Setor Norte', prefixo: 'VP-101', order: 0 }
+  ]
+});
+assert(reordered[0].nome === 'Setor Norte' && reordered[1].nome === 'Setor Sul', 'Deve reordenar e renomear equipes');
+assert(reordered[1].integrantes[0].nome === 'Sgt Silva' && reordered[1].integrantes[1].nome === 'Sd João', 'Deve ordenar integrantes por antiguidade');
+const finalAnuncio = anuncioSandbox.AzNomadAnuncio.formatAnuncioText(reordered, 'ANÚNCIO');
+assert(finalAnuncio.includes('Setor Norte (VP-101)') && finalAnuncio.includes('[Pendente de revisão]'), 'Texto final deve incluir prefixo editado e marcador Pendente de revisão');
 const pAntiga = anoteSandbox.AzAnoteParser.normalizeAnoteText('eh placa alfa bravo xarli um dois tres quatro');
 assert(pAntiga.extracted === 'ABC-1234' && pAntiga.kind === 'placa_antiga', 'OTAN placa antiga falhou: ' + pAntiga.extracted);
 const pMerc = anoteSandbox.AzAnoteParser.normalizeAnoteText('alfa bravo charli um delta dois tres');

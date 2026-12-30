@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-76';
+const CACHE_NAME = 'azimute-app-shell-v7.99-77';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -95,6 +95,7 @@ const ASSETS = [
   './js/modules/nexo/nexo-ai-provider.js',
   './js/modules/nexo/nexo-orchestrator.js',
   './js/modules/nexo/nomad-calendar.js',
+  './js/modules/nexo/nomad-anuncio.js',
   './js/modules/deslocamento/deslocamento-engine.js',
   './js/modules/tac/tac-planta-ui.js',
   './js/modules/tac/tac-dock-menu.js',
