@@ -913,6 +913,22 @@
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
   let activeSummarySort = "padrao";
+  let activeSummarySort2 = "alfa";
+  let activeDimFilter = "all";
+  let activeDimSubValue = "ALL";
+
+  function compareByCriterion(a, b, mode) {
+    if (mode === "funcao") return getRoleWeight(a.crewRole) - getRoleWeight(b.crewRole);
+    if (mode === "equipe") return String(a.subroomName || a.colorHex).localeCompare(String(b.subroomName || b.colorHex));
+    if (mode === "perto") return (a.distM != null ? a.distM : 9e9) - (b.distM != null ? b.distM : 9e9);
+    if (mode === "longe") return (b.distM != null ? b.distM : -1) - (a.distM != null ? a.distM : -1);
+    if (mode === "sinal") return b.sigRank - a.sigRank;
+    if (mode === "antiguidade") return getRankWeight(a.rank) - getRankWeight(b.rank);
+    if (mode === "altitude_desc") return (b.altM != null ? b.altM : -9e9) - (a.altM != null ? a.altM : -9e9);
+    if (mode === "altitude_asc") return (a.altM != null ? a.altM : 9e9) - (b.altM != null ? b.altM : 9e9);
+    if (mode === "padrao") return (a.isSelf !== b.isSelf) ? (a.isSelf ? -1 : 1) : 0;
+    return 0;
+  }
 
   function openMemberProfileSummaryModal(op) {
     if (typeof document === "undefined" || !op) return;
@@ -1117,35 +1133,11 @@
 
     list.sort(function (a, b) {
       if (a.emergency !== b.emergency) return a.emergency ? -1 : 1;
-      if (activeSummarySort === "funcao") {
-        const d = getRoleWeight(a.crewRole) - getRoleWeight(b.crewRole);
-        if (d !== 0) return d;
-      } else if (activeSummarySort === "equipe") {
-        const d = String(a.subroomName || a.colorHex).localeCompare(String(b.subroomName || b.colorHex));
-        if (d !== 0) return d;
-      } else if (activeSummarySort === "perto") {
-        const da = a.distM != null ? a.distM : 9e9;
-        const db = b.distM != null ? b.distM : 9e9;
-        if (da !== db) return da - db;
-      } else if (activeSummarySort === "longe") {
-        const da = a.distM != null ? a.distM : -1;
-        const db = b.distM != null ? b.distM : -1;
-        if (da !== db) return db - da;
-      } else if (activeSummarySort === "sinal") {
-        if (a.sigRank !== b.sigRank) return b.sigRank - a.sigRank;
-      } else if (activeSummarySort === "antiguidade") {
-        const d = getRankWeight(a.rank) - getRankWeight(b.rank);
-        if (d !== 0) return d;
-      } else if (activeSummarySort === "altitude_desc") {
-        const aa = a.altM != null ? a.altM : -9e9;
-        const ab = b.altM != null ? b.altM : -9e9;
-        if (aa !== ab) return ab - aa;
-      } else if (activeSummarySort === "altitude_asc") {
-        const aa = a.altM != null ? a.altM : 9e9;
-        const ab = b.altM != null ? b.altM : 9e9;
-        if (aa !== ab) return aa - ab;
-      } else {
-        if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+      const d1 = compareByCriterion(a, b, activeSummarySort);
+      if (d1 !== 0) return d1;
+      if (activeSummarySort2 && activeSummarySort2 !== "alfa" && activeSummarySort2 !== activeSummarySort) {
+        const d2 = compareByCriterion(a, b, activeSummarySort2);
+        if (d2 !== 0) return d2;
       }
       return String(a.qra).localeCompare(String(b.qra));
     });
@@ -1233,8 +1225,12 @@
         ? ("Chamada ativa: " + String(tac.roomCode).toUpperCase())
         : "Sem chamada ativa — entre pelo grupo na Rede";
     }
+    const leaveBtnEl = document.getElementById("azTeamSumLeaveBtn");
+    if (leaveBtnEl) {
+      leaveBtnEl.style.display = tac.roomCode ? "inline-flex" : "none";
+    }
 
-    // Build filter pills by subroom + Ordenar selector
+    // Build cascading filter + dual sort controls
     const filterWrap = document.getElementById("azTeamSummaryFilterRow");
     const subrooms = ensureSubroomsState(tac).slice();
     allOps.forEach(function (op) {
@@ -1246,47 +1242,101 @@
       activeSummaryFilter = "ALL";
     }
     if (filterWrap) {
-      const showSubChips = subrooms.length > 1 || (subrooms[0] && subrooms[0].id !== "geral");
       const sortOpts = [
         ["padrao", "Ordenar: Padrão"],
-        ["funcao", "Por Função"],
-        ["equipe", "Por Equipe"],
+        ["antiguidade", "Antiguidade"],
+        ["funcao", "Função"],
+        ["equipe", "Equipe"],
         ["perto", "Mais perto"],
         ["longe", "Mais longe"],
         ["sinal", "Sinal / Enlace"],
-        ["antiguidade", "Antiguidade"],
-        ["altitude_desc", "Pontos mais altos"],
-        ["altitude_asc", "Pontos mais baixos"]
+        ["altitude_desc", "Mais altos"],
+        ["altitude_asc", "Mais baixos"]
       ];
-      const sortHtml = `<select id="azTeamSummarySortSelect" aria-label="Ordenar efetivo" style="min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);background:#161616;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">` +
-        sortOpts.map(function (o) {
-          return `<option value="${o[0]}"${activeSummarySort === o[0] ? " selected" : ""}>${o[1]}</option>`;
-        }).join("") +
-        `</select>`;
-      filterWrap.innerHTML = sortHtml +
-        `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === "ALL" ? " is-active" : ""}" data-sum-filter="ALL">TODOS (${allOps.length})</button>` +
-        (showSubChips ? subrooms.map(function (s) {
-          const n = allOps.filter(function (o) { return o.subroomId === s.id; }).length;
-          return `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === s.id ? " is-active" : ""}" data-sum-filter="${esc(s.id)}">${esc(s.name)} (${n})</button>`;
-        }).join("") : "");
-      const sortSel = filterWrap.querySelector("#azTeamSummarySortSelect");
-      if (sortSel) {
-        sortSel.addEventListener("change", function () {
-          activeSummarySort = sortSel.value || "padrao";
-          renderSummary();
-        });
+      const sort2Opts = [
+        ["alfa", "2º: Alfabética"],
+        ["longe", "2º: Mais distantes"],
+        ["perto", "2º: Mais perto"],
+        ["altitude_desc", "2º: Mais altos"],
+        ["altitude_asc", "2º: Mais baixos"],
+        ["antiguidade", "2º: Antiguidade"],
+        ["funcao", "2º: Função"],
+        ["sinal", "2º: Sinal"]
+      ];
+      const dimOpts = [
+        ["all", "Filtrar: Todos"],
+        ["funcao", "Por Função ▸"],
+        ["equipe", "Por Equipe ▸"],
+        ["sinal", "Por Sinal ▸"],
+        ["aprs", "Com Cabo APRS K1"],
+        ["556", "Com 556"],
+        ["drone", "Com Drone"]
+      ];
+      let subOpts = [];
+      if (activeDimFilter === "funcao") {
+        subOpts = [
+          ["ALL", "Todas as funções"],
+          ["CMT", "01 · CMT"],
+          ["MOT", "02 · MOT"],
+          ["P1", "03 · P1"],
+          ["P2", "04 · P2"],
+          ["DRONE", "Drone"],
+          ["K9", "K9"],
+          ["INTEGRANTE", "Integrante"]
+        ];
+      } else if (activeDimFilter === "equipe") {
+        subOpts = [["ALL", "Todas as equipes"]].concat(subrooms.map(function (s) { return [s.id, s.name]; }));
+      } else if (activeDimFilter === "sinal") {
+        subOpts = [["ALL", "Todos os sinais"], ["online", "Online / Ao Vivo"], ["offline", "Sem sinal / Offline"]];
       }
-      filterWrap.querySelectorAll("[data-sum-filter]").forEach(function (b) {
-        b.addEventListener("click", function () {
-          activeSummaryFilter = b.getAttribute("data-sum-filter") || "ALL";
-          renderSummary();
-        });
-      });
+      const selCss = "min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);background:#161616;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;";
+      const subHtml = subOpts.length
+        ? `<select id="azTeamSummarySubFilterSelect" aria-label="Subfiltro" style="${selCss}border-color:rgba(255,255,255,0.2);color:#F2F2F2;">` +
+            subOpts.map(function (o) { return `<option value="${esc(o[0])}"${activeDimSubValue === o[0] ? " selected" : ""}>${esc(o[1])}</option>`; }).join("") +
+          `</select>`
+        : "";
+      filterWrap.innerHTML =
+        `<select id="azTeamSummaryDimFilterSelect" aria-label="Filtrar efetivo" style="${selCss}">${dimOpts.map(function (o) { return `<option value="${o[0]}"${activeDimFilter === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>` +
+        subHtml +
+        `<select id="azTeamSummarySortSelect" aria-label="Ordenar efetivo" style="${selCss}">${sortOpts.map(function (o) { return `<option value="${o[0]}"${activeSummarySort === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>` +
+        `<select id="azTeamSummarySort2Select" aria-label="Desempate da ordenação" style="${selCss}border-color:rgba(255,255,255,0.16);color:#A8A8A8;">${sort2Opts.map(function (o) { return `<option value="${o[0]}"${activeSummarySort2 === o[0] ? " selected" : ""}>${o[1]}</option>`; }).join("")}</select>`;
+
+      const dimSel = filterWrap.querySelector("#azTeamSummaryDimFilterSelect");
+      if (dimSel) dimSel.addEventListener("change", function () { activeDimFilter = dimSel.value || "all"; activeDimSubValue = "ALL"; renderSummary(); });
+      const subSel = filterWrap.querySelector("#azTeamSummarySubFilterSelect");
+      if (subSel) subSel.addEventListener("change", function () { activeDimSubValue = subSel.value || "ALL"; renderSummary(); });
+      const sortSel = filterWrap.querySelector("#azTeamSummarySortSelect");
+      if (sortSel) sortSel.addEventListener("change", function () { activeSummarySort = sortSel.value || "padrao"; renderSummary(); });
+      const sort2Sel = filterWrap.querySelector("#azTeamSummarySort2Select");
+      if (sort2Sel) sort2Sel.addEventListener("change", function () { activeSummarySort2 = sort2Sel.value || "alfa"; renderSummary(); });
     }
 
-    const filteredOps = activeSummaryFilter === "ALL"
-      ? allOps
-      : allOps.filter(function (o) { return o.subroomId === activeSummaryFilter; });
+    const filteredOps = allOps.filter(function (o) {
+      if (activeSummaryFilter !== "ALL" && o.subroomId !== activeSummaryFilter) return false;
+      if (activeDimFilter === "funcao" && activeDimSubValue !== "ALL") {
+        const r = String(o.crewRole || "").toUpperCase();
+        if (activeDimSubValue === "CMT") return r.indexOf("CMT") >= 0 || r.indexOf("ADM") >= 0 || r.indexOf("01") === 0;
+        if (activeDimSubValue === "MOT") return r.indexOf("MOT") >= 0 || r.indexOf("MPT") >= 0 || r.indexOf("02") === 0;
+        if (activeDimSubValue === "P1") return r.indexOf("P1") >= 0 || r.indexOf("03") === 0;
+        if (activeDimSubValue === "P2") return r.indexOf("P2") >= 0 || r.indexOf("04") === 0;
+        if (activeDimSubValue === "DRONE") return r.indexOf("DRONE") >= 0;
+        if (activeDimSubValue === "K9") return r.indexOf("K9") >= 0;
+        return r.indexOf("INTEGRANTE") >= 0 || !r;
+      }
+      if (activeDimFilter === "equipe" && activeDimSubValue !== "ALL") {
+        return o.subroomId === activeDimSubValue;
+      }
+      if (activeDimFilter === "sinal" && activeDimSubValue !== "ALL") {
+        return activeDimSubValue === "offline" ? Boolean(o.offline) : !o.offline;
+      }
+      if (activeDimFilter === "aprs") return Boolean(o.aprsK1);
+      if (activeDimFilter === "556") return Array.isArray(o.equipments) && o.equipments.indexOf("556") >= 0;
+      if (activeDimFilter === "drone") {
+        const r = String(o.crewRole || "").toUpperCase();
+        return r.indexOf("DRONE") >= 0 || (Array.isArray(o.equipments) && o.equipments.indexOf("Drone") >= 0) || (Array.isArray(o.skills) && o.skills.indexOf("Piloto de Drone") >= 0);
+      }
+      return true;
+    });
 
     if (!filteredOps.length) {
       listWrap.innerHTML = `<div class="az-summary-empty">Nenhum operador nesta subsala.</div>`;

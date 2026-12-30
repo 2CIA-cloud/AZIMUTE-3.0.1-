@@ -2178,7 +2178,22 @@
         ) : '') +
       '</div>';
 
+    const myRosterEntry = (isGroupConv && mapCallState && mapCallState.roster) ? mapCallState.roster[myProfile.uid] : null;
+    const mySubTeam = myRosterEntry
+      ? (mapCallState.teams.find(function (t) { return t.id === myRosterEntry.teamId; }) || { id: myRosterEntry.teamId, name: myRosterEntry.teamName || "Minha Equipe", hex: myRosterEntry.hex || "#C5A869" })
+      : null;
+    const subGroupBarHtml = (isGroupConv && mySubTeam)
+      ? ('<div style="flex-shrink:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0D0D0D;border-bottom:1px solid rgba(255,255,255,0.08);overflow-x:auto;">' +
+          '<button type="button" data-rm-topic="geral" style="min-height:34px;padding:4px 12px;border-radius:99px;border:1px solid ' + (ui.activeTopic === "geral" ? '#C5A869' : 'rgba(255,255,255,0.12)') + ';background:' + (ui.activeTopic === "geral" ? '#1F1F1F' : '#161616') + ';color:' + (ui.activeTopic === "geral" ? '#F2F2F2' : '#A8A8A8') + ';font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Geral</button>' +
+          '<button type="button" data-rm-topic="team_' + escHtml(mySubTeam.id) + '" style="min-height:34px;padding:4px 12px;border-radius:99px;border:1px solid ' + (ui.activeTopic === ("team_" + mySubTeam.id) ? '#C5A869' : 'rgba(255,255,255,0.12)') + ';background:' + (ui.activeTopic === ("team_" + mySubTeam.id) ? '#1F1F1F' : '#161616') + ';color:' + (ui.activeTopic === ("team_" + mySubTeam.id) ? '#F2F2F2' : '#A8A8A8') + ';font:600 12px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">' +
+            '<span style="width:10px;height:10px;border-radius:50%;background:' + escHtml(mySubTeam.hex) + ';border:1px solid rgba(255,255,255,0.35);"></span>' +
+            '<span>Subgrupo: ' + escHtml(mySubTeam.name) + '</span>' +
+          '</button>' +
+        '</div>')
+      : '';
+
     return roomHeaderHtml +
+      subGroupBarHtml +
       (pinnedBarHtml ? ('<div style="flex-shrink:0;padding:4px 8px;background:#0D0D0D;border-bottom:1px solid #1C1C1C;">' + pinnedBarHtml + '</div>') : '') +
       '<div id="azRedeMessagesWrap">' +
         '<div id="azRedeMessagesScroller">' +
@@ -3666,6 +3681,8 @@
           tac.myCrewRole = roleMeta.id;
           tac.myShape = roleMeta.shape;
           tac.myColorHex = tm.hex;
+          tac.mySubroomId = tm.id;
+          tac.mySubroomName = tm.name;
         }
         if (Az && typeof Az.setCrewRole === "function") {
           try { Az.setCrewRole(roleMeta.id); } catch (_) {}
@@ -3910,7 +3927,18 @@
     });
     host.querySelectorAll("[data-rm-qfilter]").forEach(function (b) { b.onclick = function () { ui.quickFilter = b.getAttribute("data-rm-qfilter") || "todos"; ui.topDrawerOpen = false; renderView(); }; });
     host.querySelectorAll("[data-rm-conv]").forEach(function (b) { b.onclick = function () { ui.activeConvId = b.getAttribute("data-rm-conv") || "__GUARNICAO__"; ui.topDrawerOpen = false; markConversationMessagesRead(ui.activeConvId); renderView(); }; });
-    host.querySelectorAll("[data-rm-topic]").forEach(function (b) { b.onclick = function () { ui.activeTopic = b.getAttribute("data-rm-topic") || "geral"; ui.topDrawerOpen = false; renderView(); }; });
+    host.querySelectorAll("[data-rm-topic]").forEach(function (b) {
+      b.onclick = function () {
+        const nextTopic = b.getAttribute("data-rm-topic") || "geral";
+        ui.activeTopic = nextTopic;
+        ui.topDrawerOpen = false;
+        const tac = getTac();
+        if (tac) {
+          tac.commsScope = nextTopic.indexOf("team_") === 0 ? "subroom" : "all";
+        }
+        renderView();
+      };
+    });
     host.querySelectorAll("[data-rm-unpin]").forEach(function (b) { b.onclick = function () { togglePinMessageInConv(ui.activeConvId, b.getAttribute("data-rm-unpin")); }; });
     host.querySelectorAll("[data-rm-msgmenu-btn]").forEach(function (b) {
       b.onclick = function (ev) {
