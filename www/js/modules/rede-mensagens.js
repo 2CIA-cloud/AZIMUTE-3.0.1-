@@ -662,8 +662,63 @@
     activeMsgMenuId: null,
     forwardMsgDraft: null,
     convActionTarget: null,
-    composerDraft: ""
+    composerDraft: "",
+    newGroupStep: 0,
+    newGroupSearch: "",
+    newGroupSelected: {},
+    newGroupName: "",
+    newGroupPhoto: "",
+    mapCallOpen: false,
+    mapCallTeamId: "",
+    mapCallRoleId: "",
+    mapCallEditOpen: false,
+    activeMapCallConvId: (typeof localStorage !== "undefined" && localStorage.getItem("az_active_map_call_conv_v1")) || ""
   };
+
+  const EXT_PROFILE_KEY = "az_member_ext_profile_v1";
+  const RANK_OPTIONS = ["", "Sd 2\u00AA Cl", "Sd", "Cb", "3\u00BA Sgt", "2\u00BA Sgt", "1\u00BA Sgt", "Subten", "Asp", "2\u00BA Ten", "1\u00BA Ten", "Cap", "Maj", "Ten Cel", "Cel"];
+  const SKILL_PRESETS = ["EBOCD", "Piloto de Drone", "CNH A/B", "CNH D/E", "APH", "K9"];
+  const SYSTEM_PRESETS = ["REDS", "BNMP", "SIGOP", "C\u00F3rtex", "Helios"];
+  const SHIFT_EQUIP_PRESETS = ["556", "12", "Bin\u00F3culo", "Drone", "Cabo APRS K1", "IFAK", "Spark"];
+
+  function getExtendedProfile() {
+    try {
+      const raw = typeof localStorage !== "undefined" ? localStorage.getItem(EXT_PROFILE_KEY) : "";
+      const p = raw ? JSON.parse(raw) : {};
+      return {
+        rank: String(p.rank || ""),
+        secondaryRole: String(p.secondaryRole || ""),
+        radioModel: String(p.radioModel || ""),
+        radioNet: String(p.radioNet || ""),
+        aprsK1: Boolean(p.aprsK1),
+        skills: Array.isArray(p.skills) ? p.skills : [],
+        systems: Array.isArray(p.systems) ? p.systems : [],
+        equipments: Array.isArray(p.equipments) ? p.equipments : []
+      };
+    } catch (_) {
+      return { rank: "", secondaryRole: "", radioModel: "", radioNet: "", aprsK1: false, skills: [], systems: [], equipments: [] };
+    }
+  }
+
+  function saveExtendedProfile(next) {
+    const cur = getExtendedProfile();
+    const merged = Object.assign({}, cur, next || {});
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(EXT_PROFILE_KEY, JSON.stringify(merged));
+    } catch (_) {}
+    const tac = getTac();
+    if (tac) {
+      tac.myRank = merged.rank || "";
+      tac.mySecondaryRole = merged.secondaryRole || "";
+      tac.myRadioModel = merged.radioModel || "";
+      tac.myRadioNet = merged.radioNet || "";
+      tac.myAprsK1 = Boolean(merged.aprsK1);
+      tac.mySkills = merged.skills || [];
+      tac.mySystems = merged.systems || [];
+      tac.myEquipments = merged.equipments || [];
+    }
+    return merged;
+  }
 
   function upsertUsuario(u) {
     if (!u || !u.id) return null;
@@ -2032,19 +2087,85 @@
           '<span style="font:800 12px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">' + escHtml(activeConv.title || "Conversa") + '</span>' +
           '<span style="font:700 12px monospace;color:#C5A869;">' + tipoBadgeLabel + '</span>' +
         '</div>');
+    const mapCallState = isGroupConv ? ensureMapCallState(activeConv) : null;
+    const isMapCallActiveHere = Boolean(isGroupConv && ui.activeMapCallConvId === activeConv.id);
+    const selTeamId = (ui.mapCallTeamId && mapCallState && mapCallState.teams.some(function (t) { return t.id === ui.mapCallTeamId; }))
+      ? ui.mapCallTeamId
+      : (mapCallState && mapCallState.teams[0] ? mapCallState.teams[0].id : "eq1");
+    const selTeamObj = (mapCallState && mapCallState.teams.find(function (t) { return t.id === selTeamId; })) || { id: "eq1", name: "Equipe 1", hex: "#3B82F6" };
+    const selRoleId = ui.mapCallRoleId || resolveRoleMeta(myProfile.funcao).id;
+    const mapCallDrawerHtml = (isGroupConv && ui.mapCallOpen && mapCallState)
+      ? ('<div style="background:#0D0D0D;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;max-height:380px;overflow-y:auto;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<div>' +
+              '<div style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Chamada no Mapa</div>' +
+              '<div style="font:400 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + (isMapCallActiveHere ? 'Ativa neste grupo (1 grupo por vez)' : 'Escolha equipe e fun\u00E7\u00E3o para entrar no mapa') + '</div>' +
+            '</div>' +
+            '<button type="button" id="azRedeMapCallEditToggleBtn" class="az-btn-secondary" style="min-height:38px;padding:6px 10px;font-size:12px;">' + (ui.mapCallEditOpen ? 'Pronto' : 'Equipes') + '</button>' +
+          '</div>' +
+          (ui.mapCallEditOpen ? (
+            '<div style="background:#161616;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
+              mapCallState.teams.map(function (tm, idx) {
+                return '<div style="display:flex;align-items:center;gap:8px;">' +
+                  '<span style="width:14px;height:14px;border-radius:50%;background:' + escHtml(tm.hex) + ';border:1.5px solid ' + escHtml(tm.stroke || 'rgba(255,255,255,0.2)') + ';flex-shrink:0;"></span>' +
+                  '<input type="text" data-rm-mc-tname="' + escHtml(tm.id) + '" value="' + escHtml(tm.name) + '" maxlength="20" style="flex:1;min-width:0;min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);" />' +
+                  '<select data-rm-mc-tcolor="' + escHtml(tm.id) + '" style="min-height:38px;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 12px var(--az-font-sans,system-ui,sans-serif);">' +
+                    MAP_CALL_TEAM_COLORS.map(function (c) {
+                      return '<option value="' + c.id + '"' + (tm.colorId === c.id ? ' selected' : '') + '>' + c.label + '</option>';
+                    }).join("") +
+                  '</select>' +
+                '</div>';
+              }).join("") +
+              '<button type="button" id="azRedeMapCallAddTeamBtn" class="az-btn-secondary" style="min-height:38px;font-size:13px;">+ Adicionar equipe</button>' +
+            '</div>'
+          ) : '') +
+          '<div>' +
+            '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;margin-bottom:6px;">1. Sua equipe</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+              mapCallState.teams.map(function (tm) {
+                const on = tm.id === selTeamObj.id;
+                const borderCol = on ? '#C5A869' : (tm.stroke || 'rgba(255,255,255,0.12)');
+                return '<button type="button" data-rm-mc-team="' + escHtml(tm.id) + '" style="min-height:42px;padding:8px 12px;border-radius:10px;border:2px solid ' + borderCol + ';background:' + (on ? '#1F1F1F' : '#161616') + ';color:#F2F2F2;font:600 13px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;gap:8px;cursor:pointer;">' +
+                  '<span style="width:12px;height:12px;border-radius:50%;background:' + escHtml(tm.hex) + ';border:1.5px solid ' + escHtml(tm.stroke || 'rgba(255,255,255,0.25)') + ';flex-shrink:0;"></span>' +
+                  '<span>' + escHtml(tm.name) + '</span>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;margin-bottom:6px;">2. Sua fun\u00E7\u00E3o (formato no mapa)</div>' +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+              FUNCTION_ROLES.map(function (fr) {
+                const on = fr.id === selRoleId;
+                return '<button type="button" data-rm-mc-role="' + escHtml(fr.id) + '" style="min-height:42px;padding:8px 12px;border-radius:10px;border:1.5px solid ' + (on ? '#C5A869' : 'rgba(255,255,255,0.12)') + ';background:' + (on ? '#1F1F1F' : '#161616') + ';color:' + (on ? '#F2F2F2' : '#A8A8A8') + ';font:600 13px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;gap:6px;cursor:pointer;">' +
+                  renderRoleGeometrySvg(fr.id, selTeamObj.stroke || selTeamObj.hex, 14) +
+                  '<span>' + escHtml(fr.label) + '</span>' +
+                '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="azRedeMapCallJoinBtn" class="az-btn-primary" style="flex:1;">' + (isMapCallActiveHere ? 'Atualizar e ir para o Mapa' : 'Entrar no Mapa') + '</button>' +
+            (isMapCallActiveHere ? '<button type="button" id="azRedeMapCallLeaveBtn" class="az-btn-secondary" style="flex-shrink:0;color:#C95B5B;">Sair</button>' : '') +
+          '</div>' +
+        '</div>')
+      : '';
     const roomHeaderHtml =
-      '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid #222222;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+      '<div id="azRedeRoomHeaderBar" style="flex-shrink:0;display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">' +
           '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
-            '<button type="button" id="azRedeBackToInboxBtn" aria-label="Voltar para Caixa de Entrada" title="Voltar para Mensagens" style="width:30px;height:30px;border-radius:8px;border:1px solid #2A2A2A;background:#0D0D0D;color:#C5A869;font:900 15px/1 sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">←</button>' +
-            '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:32px;height:32px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
+            '<button type="button" id="azRedeBackToInboxBtn" aria-label="Voltar para Caixa de Entrada" title="Voltar para Mensagens" style="width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#C5A869;font:700 16px/1 sans-serif;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">←</button>' +
+            '<button type="button" id="azRedeRoomAvatarBtn" title="Foto da sala" aria-label="Foto da sala" style="width:36px;height:36px;border-radius:50%;border:1.5px solid #C5A869;background:#0D0D0D;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;">' + roomAvatarInner + '</button>' +
             roomTitleHeaderHtml +
           '</div>' +
-          (activeTipo === "individual" ? '<button type="button" id="azRedeAttendAphBtn" style="' + btnCss + 'padding:4px 8px;font-size:12px;border-color:#B71C1C;background:#2A1111;color:#FCA5A5;flex-shrink:0;">APH</button>' : '') +
-          '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:4px 8px;font-size:12px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
+          (activeTipo === "individual" ? '<button type="button" id="azRedeAttendAphBtn" style="' + btnCss + 'padding:6px 10px;font-size:12px;border-color:#B71C1C;background:#2A1111;color:#FCA5A5;flex-shrink:0;">APH</button>' : '') +
+          (isGroupConv ? ('<button type="button" id="azRedeGroupMapCallBtn" style="' + btnCss + 'padding:6px 10px;font-size:12px;flex-shrink:0;' + (isMapCallActiveHere ? 'background:#C5A869;color:#0D0D0D;border-color:#C5A869;' : 'border-color:rgba(197,168,105,0.45);color:#C5A869;') + '">' + (isMapCallActiveHere ? 'No Mapa' : 'Mapa') + '</button>') : '') +
+          (isGroupConv ? '<button type="button" id="azRedeGroupQrQuickBtn" title="QR do grupo" aria-label="QR do grupo" style="width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/></svg></button>' : '') +
+          '<button type="button" id="azRedeConvInfoToggleBtn" style="' + btnCss + 'padding:6px 10px;font-size:12px;flex-shrink:0;">INFO (' + convAnexos.length + ')</button>' +
           '<input type="file" id="azRedeRoomPhotoInp" accept="image/*" style="display:none;" />' +
         '</div>' +
         convInfoDrawerHtml +
+        mapCallDrawerHtml +
         '<div id="azRedeRoomPhotoMenu" style="display:none;gap:6px;align-items:center;padding:4px 0;">' +
           '<button type="button" id="azRedeViewRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;">Ver foto da sala</button>' +
           '<button type="button" id="azRedeEditRoomPhotoBtn" style="' + btnCss + 'padding:4px 9px;background:#C5A869;color:#0D0D0D;">Alterar foto da sala</button>' +
@@ -2200,10 +2321,108 @@
     '</div>';
   }
 
+  const MAP_CALL_TEAM_COLORS = [
+    { id: "azul", label: "Azul", hex: "#3B82F6" },
+    { id: "amarelo", label: "Amarelo", hex: "#EAB308" },
+    { id: "verde", label: "Verde", hex: "#22C55E" },
+    { id: "preto", label: "Preto", hex: "#1A1A1A", stroke: "#F2F2F2" },
+    { id: "laranja", label: "Laranja", hex: "#F97316" },
+    { id: "ciano", label: "Ciano", hex: "#06B6D4" },
+    { id: "roxo", label: "Roxo", hex: "#A855F7" }
+  ];
+
+  function ensureMapCallState(conv) {
+    if (!conv) return null;
+    if (!conv.mapCall || !Array.isArray(conv.mapCall.teams) || !conv.mapCall.teams.length) {
+      conv.mapCall = {
+        teams: [
+          { id: "eq1", name: "Equipe 1", colorId: "azul", hex: "#3B82F6" },
+          { id: "eq2", name: "Equipe 2", colorId: "amarelo", hex: "#EAB308" },
+          { id: "eq3", name: "Equipe 3", colorId: "verde", hex: "#22C55E" },
+          { id: "eq4", name: "Equipe 4", colorId: "preto", hex: "#1A1A1A", stroke: "#F2F2F2" },
+          { id: "eq5", name: "Equipe 5", colorId: "laranja", hex: "#F97316" }
+        ],
+        roster: {}
+      };
+    }
+    if (!conv.mapCall.roster || typeof conv.mapCall.roster !== "object") conv.mapCall.roster = {};
+    return conv.mapCall;
+  }
+
   function renderAddSubView(inpCss, btnCss) {
+    const friendsList = Array.isArray(state.friends) ? state.friends : [];
+
+    if (ui.newGroupStep === 1) {
+      const q = String(ui.newGroupSearch || "").trim().toLowerCase();
+      const selMap = ui.newGroupSelected || {};
+      const selCount = Object.keys(selMap).filter(function (k) { return Boolean(selMap[k]); }).length;
+      const filtered = friendsList.filter(function (fr) {
+        if (!q) return true;
+        return (String(fr.qra || "") + " " + String(fr.uid || "")).toLowerCase().indexOf(q) >= 0;
+      });
+      const pickRowsHtml = filtered.length
+        ? filtered.map(function (fr) {
+            const key = String(fr.uid || fr.userNumber || "");
+            const checked = Boolean(selMap[key]);
+            const frName = String(fr.qra || "Contato");
+            const frInit = frName.trim().slice(0, 2).toUpperCase() || "AZ";
+            const frCode = (fr.uid && fr.uid.indexOf("num_") !== 0) ? fr.uid : "";
+            return '<label style="padding:10px 4px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:12px;cursor:pointer;">' +
+              '<input type="checkbox" data-rm-ng-pick="' + escHtml(key) + '" ' + (checked ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#C5A869;flex-shrink:0;" />' +
+              '<span style="width:40px;height:40px;border-radius:50%;background:#1F1F1F;border:1px solid rgba(197,168,105,0.35);color:#C5A869;font:700 13px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + escHtml(frInit) + '</span>' +
+              '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+                '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(frName) + '</span>' +
+                (frCode ? '<span class="az-rede-code-mono" style="font-size:13px;color:#A8A8A8;">' + escHtml(frCode) + '</span>' : '') +
+              '</span>' +
+            '</label>';
+          }).join("")
+        : '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#8A8A8A;padding:16px 4px;text-align:center;">Nenhum contato encontrado. Você pode avançar e enviar o QR Code do grupo depois.</div>';
+
+      return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
+        '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:#161616;">' +
+          '<button type="button" id="azRedeNgBackBtn" style="min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:700 16px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">←</button>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Novo grupo</div>' +
+            '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + selCount + ' selecionado(s)</div>' +
+          '</div>' +
+          '<button type="button" id="azRedeNgNextBtn" class="az-btn-primary">Avançar</button>' +
+        '</div>' +
+        '<div style="padding:10px 14px;">' +
+          '<input id="azRedeNgSearchInp" type="search" value="' + escHtml(ui.newGroupSearch || "") + '" placeholder="Buscar contatos..." style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:400 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+        '</div>' +
+        '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 14px 20px;">' + pickRowsHtml + '</div>' +
+      '</div>';
+    }
+
+    if (ui.newGroupStep === 2) {
+      const selMap = ui.newGroupSelected || {};
+      const selCount = Object.keys(selMap).filter(function (k) { return Boolean(selMap[k]); }).length;
+      const hasNgPhoto = Boolean(ui.newGroupPhoto && /^data:image\//i.test(ui.newGroupPhoto));
+      return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
+        '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:#161616;">' +
+          '<button type="button" id="azRedeNgBackBtn" style="min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:700 16px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">←</button>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Dados do grupo</div>' +
+            '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + selCount + ' participante(s)</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="padding:18px 14px;display:flex;flex-direction:column;gap:16px;">' +
+          '<div style="display:flex;align-items:center;gap:14px;background:#161616;border-radius:12px;padding:14px;">' +
+            '<label style="width:56px;height:56px;border-radius:50%;background:#1F1F1F;border:1.5px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;flex-shrink:0;">' +
+              (hasNgPhoto
+                ? ('<img src="' + escHtml(ui.newGroupPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+                : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>') +
+              '<input id="azRedeNgPhotoInp" type="file" accept="image/*" style="display:none;" />' +
+            '</label>' +
+            '<input id="azRedeNgNameInp" type="text" maxlength="36" value="' + escHtml(ui.newGroupName || "") + '" placeholder="Nome do grupo (ex.: Turno Manhã)" style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+          '</div>' +
+          '<button type="button" id="azRedeNgCreateBtn" class="az-btn-primary" style="width:100%;">Criar grupo e gerar QR</button>' +
+        '</div>' +
+      '</div>';
+    }
+
     const myCode = getMyUserCode();
     const recList = Array.isArray(state.receivedInvites) ? state.receivedInvites : [];
-    const friendsList = Array.isArray(state.friends) ? state.friends : [];
     const sentList = Array.isArray(state.sentInvites) ? state.sentInvites : [];
 
     const recHtml = recList.length
@@ -2667,32 +2886,88 @@
       const parts = rawInd.split(/\s*-\s*/);
       const codinomeVal = ui._draftProfQra !== undefined ? ui._draftProfQra : (parts[0] || rawInd);
       const pelVal = myProfile.pel || (typeof localStorage !== "undefined" ? (localStorage.getItem("az_prof_pel") || "") : "");
+      const extProf = ui._draftExtProf || getExtendedProfile();
+      if (!ui._draftExtProf) ui._draftExtProf = Object.assign({}, extProf);
+      const toggleListChips = function (list, presets, attrName) {
+        return presets.map(function (it) {
+          const on = Array.isArray(list) && list.indexOf(it) >= 0;
+          return '<button type="button" ' + attrName + '="' + escHtml(it) + '" class="az-rede-chip' + (on ? ' is-active' : '') + '">' + escHtml(it) + '</button>';
+        }).join("");
+      };
       settingsSheetHtml =
         '<div id="azRedeSettingsSheet" class="az-rede-sheet-backdrop">' +
-          '<div class="az-rede-sheet">' +
+          '<div class="az-rede-sheet" style="max-height:88dvh;overflow-y:auto;">' +
             '<div style="display:flex;align-items:center;justify-content:space-between;">' +
-              '<span style="font:700 16px system-ui,sans-serif;color:#F5F5F5;">Perfil e Identidade</span>' +
+              '<span style="font:700 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Perfil e Recursos</span>' +
               '<button type="button" id="azRedeSheetCloseBtn" class="az-btn-secondary" style="padding:6px 12px;font-size:12px;">Fechar</button>' +
             '</div>' +
             '<div style="display:flex;gap:8px;">' +
               '<button type="button" id="azRedeViewOwnPhotoBtn" class="az-btn-secondary" style="flex:1;">Ver foto</button>' +
               '<button type="button" id="azRedeProfPhotoBtn" class="az-btn-secondary az-btn-secondary--gold" style="flex:1;">Alterar foto</button>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-              '<label style="font:600 12px system-ui,sans-serif;color:#9CA3AF;">Nome ou codinome</label>' +
-              '<input id="azRedeProfQra" type="text" value="' + escHtml(codinomeVal) + '" placeholder="Digite seu nome ou codinome" autocorrect="on" spellcheck="true" data-native-kb="1" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:500 14px system-ui,sans-serif;outline:none;" />' +
+            '<div style="display:grid;grid-template-columns:1fr 120px;gap:8px;">' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Nome / QRA</label>' +
+                '<input id="azRedeProfQra" type="text" value="' + escHtml(codinomeVal) + '" placeholder="Nome ou QRA" autocorrect="on" spellcheck="true" data-native-kb="1" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 14px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Antiguidade</label>' +
+                '<select id="azRedeProfRank" style="width:100%;min-height:44px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);">' +
+                  RANK_OPTIONS.map(function (rk) {
+                    return '<option value="' + escHtml(rk) + '"' + (extProf.rank === rk ? ' selected' : '') + '>' + escHtml(rk || "Opcional") + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
             '</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<label style="font:600 12px system-ui,sans-serif;color:#9CA3AF;">Fun\u00E7\u00E3o na equipe</label>' +
+              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Fun\u00E7\u00E3o principal na equipe</label>' +
               '<div class="az-rede-chip-group">' +
                 FUNCTION_ROLES.map(function (r) {
                   return '<button type="button" data-rm-role-pick="' + escHtml(r.id) + '" class="az-rede-chip' + (activeRoleId === r.id ? ' is-active' : '') + '">' + escHtml(r.label) + '</button>';
                 }).join("") +
               '</div>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:4px;">' +
-              '<label style="font:600 12px system-ui,sans-serif;color:#9CA3AF;">Equipe / Setor (opcional)</label>' +
-              '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="Ex: 1\u00BA Setor" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:500 14px system-ui,sans-serif;outline:none;" />' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Fun\u00E7\u00E3o secund\u00E1ria</label>' +
+                '<select id="azRedeProfSecRole" style="width:100%;min-height:44px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);">' +
+                  '<option value="">Nenhuma</option>' +
+                  FUNCTION_ROLES.map(function (r) {
+                    return '<option value="' + escHtml(r.label) + '"' + (extProf.secondaryRole === r.label ? ' selected' : '') + '>' + escHtml(r.label) + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Equipe / Setor</label>' +
+                '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="Ex: 1\u00BA Setor" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 14px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Rede copiando</label>' +
+                '<input id="azRedeProfRadioNet" type="text" value="' + escHtml(extProf.radioNet || "") + '" placeholder="Ex: 16\u00BA BPM A / COPOM" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">R\u00E1dio adicional</label>' +
+                '<input id="azRedeProfRadioModel" type="text" value="' + escHtml(extProf.radioModel || "") + '" placeholder="Ex: Baofeng / Motorola" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '</div>' +
+            '</div>' +
+            '<label style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0D0D0D;border:1px solid rgba(255,255,255,0.08);font:500 13px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;cursor:pointer;">' +
+              '<input type="checkbox" id="azRedeProfAprsK1"' + (extProf.aprsK1 ? ' checked' : '') + ' style="accent-color:#C5A869;width:18px;height:18px;" />' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2"><path d="M4 10v4a2 2 0 0 0 2 2h2l3 3V5L8 8H6a2 2 0 0 0-2 2z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg>' +
+              '<span>Possui cabo APRS K1 (enlace por r\u00E1dio)</span>' +
+            '</label>' +
+            '<div style="display:flex;flex-direction:column;gap:6px;">' +
+              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Equipamentos do turno</label>' +
+              '<div class="az-rede-chip-group">' + toggleListChips(extProf.equipments, SHIFT_EQUIP_PRESETS, "data-rm-ext-equip") + '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:6px;">' +
+              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Capacita\u00E7\u00F5es fixas</label>' +
+              '<div class="az-rede-chip-group">' + toggleListChips(extProf.skills, SKILL_PRESETS, "data-rm-ext-skill") + '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:6px;">' +
+              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Sistemas com acesso</label>' +
+              '<div class="az-rede-chip-group">' + toggleListChips(extProf.systems, SYSTEM_PRESETS, "data-rm-ext-sys") + '</div>' +
             '</div>' +
             '<button type="button" id="azRedeProfSaveBtn" class="az-btn-primary" style="width:100%;padding:11px;">Salvar perfil</button>' +
           '</div>' +
@@ -3041,15 +3316,24 @@
         renderView();
       };
     }
-    const openRedeQrModal = function (initialTab) {
+    const openRedeQrModal = function (initialTab, mode) {
       if (!global.AzQrModal || typeof global.AzQrModal.open !== "function") return;
       const myCode = getMyUserCode();
       const tac = getTac();
       global.AzQrModal.open({
         initialTab: initialTab || "scan",
+        mode: mode || "tabs",
         myCode: myCode,
         qrSvg: myCode ? buildLocalQrSvg("azimute://u/" + myCode, 160) : "",
         currentRoomCode: normalizeRoomCodeRede(tac && tac.roomCode),
+        resolveProfile: function (code) {
+          const norm = String(code || "").trim().toUpperCase();
+          const fr = (state.friends || []).find(function (f) { return f && String(f.uid || "").toUpperCase() === norm; });
+          if (fr) return { qra: fr.qra || norm, photoUrl: fr.photoUrl || "", role: fr.funcRole || "" };
+          const dbU = state.db && state.db.usuarios ? Object.values(state.db.usuarios).find(function (u) { return u && String(u.id || "").toUpperCase() === norm; }) : null;
+          if (dbU) return { qra: dbU.nome || norm, photoUrl: dbU.foto || "", role: dbU.posto_graduacao || "" };
+          return null;
+        },
         onCopy: function (txt) {
           const Az = getAz();
           if (Az && typeof Az.showToast === "function") Az.showToast("Copiado: " + txt, 2000);
@@ -3166,19 +3450,250 @@
     const headerAprsBtn = byId("azRedeHeaderAprsBtn");
     if (headerAprsBtn) headerAprsBtn.onclick = function () { openAprsK1Modal(); };
     const headerQrBtn = byId("azRedeHeaderQrBtn");
-    if (headerQrBtn) headerQrBtn.onclick = function () { openRedeQrModal("scan"); };
+    if (headerQrBtn) headerQrBtn.onclick = function () { openRedeQrModal("scan", "scan_only"); };
     const fabAddBtn = byId("azRedeFabAddBtn");
-    if (fabAddBtn) fabAddBtn.onclick = function () { openRedeQrModal("scan"); };
+    if (fabAddBtn) fabAddBtn.onclick = function () { openRedeQrModal("scan", "scan_only"); };
     const roomBadgeBtn = byId("azRedeRoomBadgeBtn");
     if (roomBadgeBtn) roomBadgeBtn.onclick = function () { openRedeQrModal("room"); };
     const profQrBtn = byId("azRedeProfQrBtn");
-    if (profQrBtn) profQrBtn.onclick = function () { openRedeQrModal("mycode"); };
+    if (profQrBtn) profQrBtn.onclick = function () { openRedeQrModal("mycode", "mycode_only"); };
     const addQrBtn = byId("azRedeAddQrBtn");
-    if (addQrBtn) addQrBtn.onclick = function () { openRedeQrModal("scan"); };
+    if (addQrBtn) addQrBtn.onclick = function () { openRedeQrModal("scan", "scan_only"); };
     const addNewGroupRow = byId("azRedeAddNewGroupRow");
-    if (addNewGroupRow) addNewGroupRow.onclick = function () { openRedeQrModal("room"); };
+    if (addNewGroupRow) {
+      addNewGroupRow.onclick = function () {
+        ui.newGroupStep = 1;
+        ui.newGroupSearch = "";
+        ui.newGroupSelected = {};
+        ui.newGroupName = "";
+        ui.newGroupPhoto = "";
+        renderView();
+      };
+    }
     const addMyQrRow = byId("azRedeAddMyQrRow");
-    if (addMyQrRow) addMyQrRow.onclick = function () { openRedeQrModal("mycode"); };
+    if (addMyQrRow) addMyQrRow.onclick = function () { openRedeQrModal("mycode", "mycode_only"); };
+
+    // Novo grupo em 2 passos (estilo WhatsApp)
+    const ngBackBtn = byId("azRedeNgBackBtn");
+    if (ngBackBtn) {
+      ngBackBtn.onclick = function () {
+        ui.newGroupStep = ui.newGroupStep === 2 ? 1 : 0;
+        renderView();
+      };
+    }
+    const ngNextBtn = byId("azRedeNgNextBtn");
+    if (ngNextBtn) ngNextBtn.onclick = function () { ui.newGroupStep = 2; renderView(); };
+    const ngSearchInp = byId("azRedeNgSearchInp");
+    if (ngSearchInp) {
+      ngSearchInp.oninput = function () {
+        ui.newGroupSearch = ngSearchInp.value;
+        renderView();
+        const el = byId("azRedeNgSearchInp");
+        if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} }
+      };
+    }
+    host.querySelectorAll("[data-rm-ng-pick]").forEach(function (cb) {
+      cb.onchange = function () {
+        const k = cb.getAttribute("data-rm-ng-pick");
+        if (!k) return;
+        ui.newGroupSelected = ui.newGroupSelected || {};
+        ui.newGroupSelected[k] = Boolean(cb.checked);
+        renderView();
+      };
+    });
+    const ngPhotoInp = byId("azRedeNgPhotoInp");
+    if (ngPhotoInp) {
+      ngPhotoInp.onchange = function () {
+        const f = ngPhotoInp.files && ngPhotoInp.files[0];
+        if (!f) return;
+        const rd = new FileReader();
+        rd.onload = function () {
+          const img = new Image();
+          img.onload = function () {
+            const cv = document.createElement("canvas");
+            cv.width = 160; cv.height = 160;
+            cv.getContext("2d").drawImage(img, 0, 0, 160, 160);
+            ui.newGroupPhoto = cv.toDataURL("image/jpeg", 0.72);
+            renderView();
+          };
+          img.src = String(rd.result || "");
+        };
+        rd.readAsDataURL(f);
+      };
+    }
+    const ngNameInp = byId("azRedeNgNameInp");
+    if (ngNameInp) ngNameInp.oninput = function () { ui.newGroupName = ngNameInp.value; };
+    const ngCreateBtn = byId("azRedeNgCreateBtn");
+    if (ngCreateBtn) {
+      ngCreateBtn.onclick = function () {
+        const rawName = String((ngNameInp ? ngNameInp.value : ui.newGroupName) || "").trim() || ("Grupo " + String(Date.now()).slice(-4));
+        const gid = "grp_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 5);
+        const roomCode = ("GRP" + gid.slice(-5)).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+        const conv = {
+          id: gid,
+          kind: "garrison",
+          tipo: "grupo",
+          title: rawName.slice(0, 36),
+          roomCode: roomCode,
+          unread: 0,
+          pinnedMsgIds: [],
+          messages: []
+        };
+        state.conversations[gid] = conv;
+        ensureGroupInviteState(conv, true);
+        ensureMapCallState(conv);
+        if (ui.newGroupPhoto) setRoomAvatarUrl(gid, ui.newGroupPhoto);
+        const selKeys = Object.keys(ui.newGroupSelected || {}).filter(function (k) { return Boolean(ui.newGroupSelected[k]); });
+        selKeys.forEach(function (k) {
+          const fr = (state.friends || []).find(function (f) { return f && String(f.uid || f.userNumber) === k; });
+          if (fr) {
+            upsertUsuario({ id: fr.uid || k, userNumber: fr.userNumber || "", nome: fr.qra || k, posto_graduacao: fr.funcRole || "" });
+            upsertParticipante(gid, fr.uid || k, "membro");
+          }
+        });
+        ui.newGroupStep = 0;
+        ui.newGroupSelected = {};
+        ui.newGroupName = "";
+        ui.newGroupPhoto = "";
+        ui.subView = "grupo";
+        ui.convScreen = "chat";
+        ui.activeConvId = gid;
+        ui.convInfoOpen = false;
+        ui.mapCallOpen = false;
+        persistState();
+        renderView();
+      };
+    }
+
+    // Chamada no Mapa (1 grupo ativo por vez)
+    const mapCallBtn = byId("azRedeGroupMapCallBtn");
+    if (mapCallBtn) {
+      mapCallBtn.onclick = function () {
+        ui.mapCallOpen = !ui.mapCallOpen;
+        if (ui.mapCallOpen) ui.convInfoOpen = false;
+        renderView();
+      };
+    }
+    const grpQrQuickBtn = byId("azRedeGroupQrQuickBtn");
+    if (grpQrQuickBtn) {
+      grpQrQuickBtn.onclick = function () {
+        ui.convInfoOpen = true;
+        ui.mapCallOpen = false;
+        renderView();
+      };
+    }
+    const mcEditToggle = byId("azRedeMapCallEditToggleBtn");
+    if (mcEditToggle) {
+      mcEditToggle.onclick = function () {
+        ui.mapCallEditOpen = !ui.mapCallEditOpen;
+        renderView();
+      };
+    }
+    host.querySelectorAll("[data-rm-mc-tname]").forEach(function (inp) {
+      inp.onchange = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const mc = ensureMapCallState(conv);
+        const tid = inp.getAttribute("data-rm-mc-tname");
+        const tm = mc && mc.teams.find(function (t) { return t.id === tid; });
+        if (tm) { tm.name = String(inp.value || tm.name).trim().slice(0, 20) || tm.name; persistState(); }
+      };
+    });
+    host.querySelectorAll("[data-rm-mc-tcolor]").forEach(function (sel) {
+      sel.onchange = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const mc = ensureMapCallState(conv);
+        const tid = sel.getAttribute("data-rm-mc-tcolor");
+        const tm = mc && mc.teams.find(function (t) { return t.id === tid; });
+        const colObj = MAP_CALL_TEAM_COLORS.find(function (c) { return c.id === sel.value; });
+        if (tm && colObj) {
+          tm.colorId = colObj.id;
+          tm.hex = colObj.hex;
+          tm.stroke = colObj.stroke || "";
+          persistState();
+          renderView();
+        }
+      };
+    });
+    const mcAddTeamBtn = byId("azRedeMapCallAddTeamBtn");
+    if (mcAddTeamBtn) {
+      mcAddTeamBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const mc = ensureMapCallState(conv);
+        if (!mc) return;
+        const idx = mc.teams.length;
+        const colObj = MAP_CALL_TEAM_COLORS[idx % MAP_CALL_TEAM_COLORS.length];
+        mc.teams.push({
+          id: "eq" + (idx + 1) + "_" + Date.now().toString(36),
+          name: "Equipe " + (idx + 1),
+          colorId: colObj.id,
+          hex: colObj.hex,
+          stroke: colObj.stroke || ""
+        });
+        persistState();
+        renderView();
+      };
+    }
+    host.querySelectorAll("[data-rm-mc-team]").forEach(function (b) {
+      b.onclick = function () {
+        ui.mapCallTeamId = b.getAttribute("data-rm-mc-team") || "";
+        renderView();
+      };
+    });
+    host.querySelectorAll("[data-rm-mc-role]").forEach(function (b) {
+      b.onclick = function () {
+        ui.mapCallRoleId = b.getAttribute("data-rm-mc-role") || "";
+        renderView();
+      };
+    });
+    const mcJoinBtn = byId("azRedeMapCallJoinBtn");
+    if (mcJoinBtn) {
+      mcJoinBtn.onclick = function () {
+        const conv = state.conversations[ui.activeConvId];
+        const mc = ensureMapCallState(conv);
+        if (!conv || !mc) return;
+        const tm = mc.teams.find(function (t) { return t.id === ui.mapCallTeamId; }) || mc.teams[0];
+        const roleMeta = resolveRoleMeta(ui.mapCallRoleId || myProfile.funcao);
+        const Az = getAz();
+        const tac = getTac();
+        myProfile.funcao = roleMeta.id;
+        try {
+          localStorage.setItem("az_tac_crew_role_v1", roleMeta.id);
+          localStorage.setItem("az_tac_my_shape", roleMeta.shape);
+          localStorage.setItem("az_tac_my_color_hex", tm.hex);
+          localStorage.setItem("az_active_map_call_conv_v1", conv.id);
+        } catch (_) {}
+        if (tac) {
+          tac.myCrewRole = roleMeta.id;
+          tac.myShape = roleMeta.shape;
+          tac.myColorHex = tm.hex;
+        }
+        if (Az && typeof Az.setCrewRole === "function") {
+          try { Az.setCrewRole(roleMeta.id); } catch (_) {}
+        }
+        const roomCode = normalizeRoomCodeRede(conv.roomCode || conv.id);
+        if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
+          try { global.AzTransport.joinRoomChannel(roomCode); } catch (_) {}
+        }
+        ui.activeMapCallConvId = conv.id;
+        ui.mapCallOpen = false;
+        mc.roster[myProfile.uid] = { qra: myProfile.indicativo, teamId: tm.id, teamName: tm.name, hex: tm.hex, role: roleMeta.id, ts: Date.now() };
+        sendMessage({ text: "Entrou na Chamada no Mapa • " + tm.name + " (" + roleMeta.label + ")" });
+        persistState();
+        if (typeof global.showView === "function") global.showView("gps");
+        if (Az && typeof Az.showToast === "function") Az.showToast("Chamada ativa: " + conv.title + " • " + tm.name, 2400);
+      };
+    }
+    const mcLeaveBtn = byId("azRedeMapCallLeaveBtn");
+    if (mcLeaveBtn) {
+      mcLeaveBtn.onclick = function () {
+        ui.activeMapCallConvId = "";
+        ui.mapCallOpen = false;
+        try { localStorage.removeItem("az_active_map_call_conv_v1"); } catch (_) {}
+        const Az = getAz();
+        if (Az && typeof Az.showToast === "function") Az.showToast("Saiu da Chamada no Mapa.", 1800);
+        renderView();
+      };
+    }
     const convClearBtn = byId("azRedeConvClearBtn");
     if (convClearBtn) {
       convClearBtn.onclick = function () {
@@ -3836,6 +4351,23 @@
     if (profRoleSel) {
       profRoleSel.onchange = function () { ui._draftProfRole = profRoleSel.value; };
     }
+    const bindExtToggle = function (attrName, fieldName) {
+      host.querySelectorAll("[" + attrName + "]").forEach(function (b) {
+        b.onclick = function () {
+          const val = b.getAttribute(attrName);
+          if (!val) return;
+          if (!ui._draftExtProf) ui._draftExtProf = Object.assign({}, getExtendedProfile());
+          const arr = Array.isArray(ui._draftExtProf[fieldName]) ? ui._draftExtProf[fieldName].slice() : [];
+          const idx = arr.indexOf(val);
+          if (idx >= 0) arr.splice(idx, 1); else arr.push(val);
+          ui._draftExtProf[fieldName] = arr;
+          renderView();
+        };
+      });
+    };
+    bindExtToggle("data-rm-ext-equip", "equipments");
+    bindExtToggle("data-rm-ext-skill", "skills");
+    bindExtToggle("data-rm-ext-sys", "systems");
     const saveProfBtn = byId("azRedeProfSaveBtn");
     if (saveProfBtn) {
       saveProfBtn.onclick = function () {
@@ -3844,9 +4376,18 @@
         const roleLbl = resolveRoleMeta(roleVal).label.replace(/^\d+\s+/, "");
         const formattedInd = rawCod + " - " + roleLbl;
         const pelVal = String(byId("azRedeProfPel")?.value || "").trim();
+        const draftExt = Object.assign({}, ui._draftExtProf || getExtendedProfile(), {
+          rank: String(byId("azRedeProfRank")?.value || ""),
+          secondaryRole: String(byId("azRedeProfSecRole")?.value || ""),
+          radioNet: String(byId("azRedeProfRadioNet")?.value || "").trim(),
+          radioModel: String(byId("azRedeProfRadioModel")?.value || "").trim(),
+          aprsK1: Boolean(byId("azRedeProfAprsK1")?.checked)
+        });
+        saveExtendedProfile(draftExt);
         myProfile.pel = pelVal;
         ui._draftProfQra = undefined;
         ui._draftProfRole = undefined;
+        ui._draftExtProf = undefined;
         ui.settingsSheet = "";
         try { if (typeof localStorage !== "undefined") localStorage.setItem("az_prof_pel", pelVal); } catch (_) {}
         saveUnifiedOperatorProfile({ indicativo: formattedInd, funcao: roleVal });
@@ -4483,6 +5024,13 @@
     openInvitePrompt: function (inv) { ui.activeInvite = inv; ui.subView = "ajustes"; if (typeof global.showView === "function") global.showView("rede"); else renderView(); },
     saveProfile: saveUnifiedOperatorProfile,
     getProfile: function () { return Object.assign({}, myProfile); },
+    getExtendedProfile: getExtendedProfile,
+    saveExtendedProfile: saveExtendedProfile,
+    openProfileSettings: function () {
+      ui.subView = "ajustes";
+      ui.settingsSheet = "profile";
+      if (typeof global.showView === "function") global.showView("rede"); else renderView();
+    },
     sendMessage: sendMessage,
     togglePinMessage: togglePinMessageInConv,
     saveToVault: saveMessageToVault,

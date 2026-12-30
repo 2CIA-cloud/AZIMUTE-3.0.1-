@@ -5687,7 +5687,11 @@
     if (!mapInst || !window.maplibregl) return;
     removeGhostForUid(mate.uid);
     bindMapRotateMateSync(mapInst);
-    const hex = mate.emergency ? "#EF4444" : getColorHex(mate.colorId);
+    let hex = mate.emergency ? "#EF4444" : getColorHex(mate.colorId);
+    if (!mate.emergency && mate.colorHex && /^#[0-9a-f]{6}$/i.test(String(mate.colorHex).trim())) {
+      hex = String(mate.colorHex).trim().toUpperCase();
+    }
+    const isDarkTeam = !mate.emergency && (hex === "#1A1A1A" || hex === "#161616" || hex === "#0D0D0D" || hex === "#000000");
     const heading = typeof mate.heading === "number" ? mate.heading : 0;
     const relHeading = computeRelativeMateHeading(heading, mapInst);
     const sig = getSignalVisuals(mate);
@@ -5700,7 +5704,7 @@
     const rawEffStatus = isLatLngInGrgHome(mate.lat, mate.lng) && !mate.emergency ? "DENTRO DO LOCAL" : baseStatus;
     const effStatus = sig.offline && !mate.emergency ? (rawEffStatus === "EM PATRULHA" ? "SEM SINAL" : (rawEffStatus + " • OFF")) : rawEffStatus;
     const showPill = Boolean(mate.emergency || sig.offline || (rawEffStatus && rawEffStatus !== "EM PATRULHA"));
-    const shapeSvgHtml = buildOperatorShapeSvg(shapeId, hex, 28, 0, { emergency: Boolean(mate.emergency) });
+    const shapeSvgHtml = buildOperatorShapeSvg(shapeId, hex, 28, 0, { emergency: Boolean(mate.emergency), strokeColor: isDarkTeam ? "#F2F2F2" : "#0D0D0D" });
     const visualSig = [
       hex, Math.round(heading), sig.color, sig.opacity, sig.speed,
       effStatus, showPill ? 1 : 0, subTag, isK9 ? 1 : 0,
@@ -5708,15 +5712,12 @@
     ].join("|");
     let ex = mate.markers.find(function (i) { return i.map === mapInst; });
     const formatMateLabel = function (mt) {
-      const rawQ = String((mt && mt.qra) || "OPERADOR").replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
+      const rawQ = String((mt && mt.qra) || "INTEGRANTE").replace(/_/g, " - ").replace(/\s*-\s*/g, " - ").trim().toUpperCase();
       if (rawQ.indexOf(" - ") >= 0) return rawQ;
       const roleStr = String((mt && (mt.funcRole || mt.crewRole)) || "").replace(/_/g, " ").trim().toUpperCase();
       return roleStr ? (rawQ + " - " + roleStr) : rawQ;
     };
     const mateLabelText = formatMateLabel(mate);
-    if (mate.colorHex && /^#[0-9a-f]{6}$/i.test(String(mate.colorHex).trim())) {
-      hex = String(mate.colorHex).trim().toUpperCase();
-    }
     if (ex) {
       ex._absHeading = heading;
       if (ex._lastLat !== mate.lat || ex._lastLng !== mate.lng) {

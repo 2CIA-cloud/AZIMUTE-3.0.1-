@@ -866,13 +866,170 @@
     return "Localizando QTH...";
   }
 
+  const RANK_ORDER = [
+    "CEL", "TEN CEL", "MAJ", "CAP", "1º TEN", "1 TEN", "2º TEN", "2 TEN",
+    "ASP", "SUBTEN", "ST", "1º SGT", "1 SGT", "2º SGT", "2 SGT", "3º SGT", "3 SGT",
+    "CB", "SD", "SD 2ª CL", "SD 2 CL", "SD 2A CL"
+  ];
+  function getRankWeight(rankStr) {
+    const r = String(rankStr || "").trim().toUpperCase();
+    if (!r) return 999;
+    const exact = RANK_ORDER.indexOf(r);
+    if (exact >= 0) return exact;
+    if (r.indexOf("2ª CL") >= 0 || r.indexOf("2 CL") >= 0) return RANK_ORDER.indexOf("SD 2ª CL");
+    if (r.indexOf("SD") >= 0) return RANK_ORDER.indexOf("SD");
+    if (r.indexOf("CB") >= 0) return RANK_ORDER.indexOf("CB");
+    if (r.indexOf("3") >= 0 && r.indexOf("SGT") >= 0) return RANK_ORDER.indexOf("3º SGT");
+    if (r.indexOf("2") >= 0 && r.indexOf("SGT") >= 0) return RANK_ORDER.indexOf("2º SGT");
+    if (r.indexOf("1") >= 0 && r.indexOf("SGT") >= 0) return RANK_ORDER.indexOf("1º SGT");
+    if (r.indexOf("SUB") >= 0) return RANK_ORDER.indexOf("SUBTEN");
+    if (r.indexOf("ASP") >= 0) return RANK_ORDER.indexOf("ASP");
+    if (r.indexOf("2") >= 0 && r.indexOf("TEN") >= 0) return RANK_ORDER.indexOf("2º TEN");
+    if (r.indexOf("1") >= 0 && r.indexOf("TEN") >= 0) return RANK_ORDER.indexOf("1º TEN");
+    if (r.indexOf("CAP") >= 0) return RANK_ORDER.indexOf("CAP");
+    if (r.indexOf("MAJ") >= 0) return RANK_ORDER.indexOf("MAJ");
+    if (r.indexOf("TEN CEL") >= 0) return RANK_ORDER.indexOf("TEN CEL");
+    if (r.indexOf("CEL") >= 0) return RANK_ORDER.indexOf("CEL");
+    return 999;
+  }
+  function getRoleWeight(roleStr) {
+    const r = String(roleStr || "").trim().toUpperCase();
+    if (r.indexOf("CMT") >= 0 || r.indexOf("ADM") >= 0 || r.indexOf("01") === 0) return 0;
+    if (r.indexOf("MOT") >= 0 || r.indexOf("MPT") >= 0 || r.indexOf("02") === 0) return 1;
+    if (r.indexOf("P1") >= 0 || r.indexOf("03") === 0) return 2;
+    if (r.indexOf("P2") >= 0 || r.indexOf("04") === 0) return 3;
+    if (r.indexOf("DRONE") >= 0) return 4;
+    if (r.indexOf("K9") >= 0) return 5;
+    return 6;
+  }
+  function haversineDistM(lat1, lng1, lat2, lng2) {
+    if (![lat1, lng1, lat2, lng2].every(Number.isFinite)) return null;
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  let activeSummarySort = "padrao";
+
+  function openMemberProfileSummaryModal(op) {
+    if (typeof document === "undefined" || !op) return;
+    const old = document.getElementById("azMemberProfileSummaryOverlay");
+    if (old) old.remove();
+    const ov = document.createElement("div");
+    ov.id = "azMemberProfileSummaryOverlay";
+    ov.style.cssText = "position:fixed;inset:0;z-index:100220;background:rgba(13,13,13,0.88);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;";
+    const photoUrl = String(op.photoUrl || "").trim();
+    const initTxt = String(op.qra || "AZ").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "AZ";
+    const avatarHtml = (photoUrl && /^data:image\/|^https?:\/\//i.test(photoUrl))
+      ? `<img src="${esc(photoUrl)}" alt="" style="width:58px;height:58px;border-radius:50%;object-fit:cover;border:2px solid ${esc(op.colorHex || "#C5A869")};flex-shrink:0;" />`
+      : `<div style="width:58px;height:58px;border-radius:50%;background:#1F1F1F;border:2px solid ${esc(op.colorHex || "#C5A869")};color:#C5A869;font:700 18px var(--az-font-sans,system-ui,sans-serif);display:flex;align-items:center;justify-content:center;flex-shrink:0;">${esc(initTxt)}</div>`;
+    const chipsHtml = function (arr, emptyTxt) {
+      if (!Array.isArray(arr) || !arr.length) return `<span style="color:#8A8A8A;font-size:13px;">${emptyTxt}</span>`;
+      return arr.map(function (it) {
+        return `<span style="padding:4px 10px;border-radius:99px;background:#1F1F1F;border:1px solid rgba(255,255,255,0.1);color:#F2F2F2;font:600 12px var(--az-font-sans,system-ui,sans-serif);">${esc(it)}</span>`;
+      }).join("");
+    };
+    const aprsSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${op.aprsK1 ? "#C5A869" : "#8A8A8A"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a2 2 0 0 0 2 2h2l3 3V5L8 8H6a2 2 0 0 0-2 2z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg>`;
+    ov.innerHTML =
+      `<div style="width:min(410px,100%);max-height:88vh;overflow-y:auto;background:#161616;border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px;color:#F2F2F2;box-shadow:0 18px 40px rgba(0,0,0,0.75);box-sizing:border-box;">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">` +
+          `<div style="display:flex;align-items:center;gap:12px;min-width:0;">` +
+            avatarHtml +
+            `<div style="min-width:0;">` +
+              `<div style="font:700 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(op.qra)}</div>` +
+              `<div style="font:500 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">${esc([op.rank, op.crewRole, op.subroomName].filter(Boolean).join(" • ") || "Integrante")}</div>` +
+              (op.secondaryRole ? `<div style="font:400 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Fun\u00E7\u00E3o secund\u00E1ria: ${esc(op.secondaryRole)}</div>` : "") +
+            `</div>` +
+          `</div>` +
+          `<button type="button" id="azCloseMemberProfBtn" class="az-btn-secondary" style="min-height:40px;padding:6px 12px;font-size:13px;">Fechar</button>` +
+        `</div>` +
+        `<div style="background:#0D0D0D;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">` +
+          `<div style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">COMUNICA\u00C7\u00D5ES E R\u00C1DIO</div>` +
+          `<div style="font-size:14px;color:#F2F2F2;">Rede copiando: <strong>${esc(op.radioNet || "N\u00E3o informada")}</strong></div>` +
+          `<div style="font-size:14px;color:#F2F2F2;">R\u00E1dio adicional: <strong>${esc(op.radioModel || "Nenhum / Padr\u00E3o")}</strong></div>` +
+          `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#161616;border:1px solid ${op.aprsK1 ? "rgba(197,168,105,0.45)" : "rgba(255,255,255,0.08)"};">` +
+            aprsSvg +
+            `<div style="font-size:13px;color:${op.aprsK1 ? "#F2F2F2" : "#8A8A8A"};">${op.aprsK1 ? "Cabo APRS K1 dispon\u00EDvel (enlace via r\u00E1dio pronto)" : "Sem cabo APRS K1 informado"}</div>` +
+          `</div>` +
+        `</div>` +
+        `<div style="display:flex;flex-direction:column;gap:6px;">` +
+          `<div style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">EQUIPAMENTOS DO TURNO</div>` +
+          `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml(op.equipments, "Nenhum equipamento marcado")}</div>` +
+        `</div>` +
+        `<div style="display:flex;flex-direction:column;gap:6px;">` +
+          `<div style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">CAPACITA\u00C7\u00D5ES E HABILITA\u00C7\u00D5ES</div>` +
+          `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml(op.skills, "Nenhuma informada")}</div>` +
+        `</div>` +
+        `<div style="display:flex;flex-direction:column;gap:6px;">` +
+          `<div style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">SISTEMAS COM ACESSO</div>` +
+          `<div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml(op.systems, "Nenhum informado")}</div>` +
+        `</div>` +
+        `<div style="display:flex;gap:8px;padding-top:4px;">` +
+          `<button type="button" id="azMemberProfLocBtn" class="az-btn-primary" style="flex:1;">Ver no Mapa</button>` +
+          (op.isSelf
+            ? `<button type="button" id="azMemberProfEditBtn" class="az-btn-secondary" style="flex:1;">Editar Perfil</button>`
+            : `<button type="button" id="azMemberProfInspBtn" class="az-btn-secondary" style="flex:1;">Detalhes / Enlace</button>`) +
+        `</div>` +
+      `</div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener("click", function (ev) { if (ev.target === ov) ov.remove(); });
+    const closeBtn = ov.querySelector("#azCloseMemberProfBtn");
+    if (closeBtn) closeBtn.addEventListener("click", function () { ov.remove(); });
+    const locBtn = ov.querySelector("#azMemberProfLocBtn");
+    if (locBtn) {
+      locBtn.addEventListener("click", function () {
+        ov.remove();
+        const modal = document.getElementById("azTeamSummaryModal");
+        if (modal) modal.classList.remove("is-open");
+        const Az = getAz();
+        const m = Az && Az.getActiveMap && Az.getActiveMap();
+        if (m && typeof op.lat === "number" && typeof op.lng === "number") {
+          m.flyTo({ center: [op.lng, op.lat], zoom: Math.max(m.getZoom(), 17), essential: true });
+        }
+      });
+    }
+    const editBtn = ov.querySelector("#azMemberProfEditBtn");
+    if (editBtn) {
+      editBtn.addEventListener("click", function () {
+        ov.remove();
+        const modal = document.getElementById("azTeamSummaryModal");
+        if (modal) modal.classList.remove("is-open");
+        if (global.AzRedeMensagens && typeof global.AzRedeMensagens.openProfileSettings === "function") {
+          global.AzRedeMensagens.openProfileSettings();
+        } else if (typeof global.showView === "function") {
+          global.showView("rede");
+        }
+      });
+    }
+    const inspBtn = ov.querySelector("#azMemberProfInspBtn");
+    if (inspBtn) {
+      inspBtn.addEventListener("click", function () {
+        ov.remove();
+        const Az = getAz();
+        const modal = document.getElementById("azTeamSummaryModal");
+        if (modal) modal.classList.remove("is-open");
+        if (op.mateRef && Az && typeof Az.openMateInspector === "function") Az.openMateInspector(op.mateRef);
+      });
+    }
+  }
+
   function buildOperatorSummaryList() {
     const Az = getAz();
     const tac = getTac();
     if (!Az || !tac) return [];
+    const extSelf = (global.AzRedeMensagens && typeof global.AzRedeMensagens.getExtendedProfile === "function")
+      ? (global.AzRedeMensagens.getExtendedProfile() || {})
+      : {};
+    const selfPhoto = (global.AzRedeMensagens && typeof global.AzRedeMensagens.getProfilePhoto === "function")
+      ? global.AzRedeMensagens.getProfilePhoto()
+      : "";
     const list = [];
     const selfShape = typeof Az.normalizeOperatorShape === "function" ? Az.normalizeOperatorShape(tac.myShape) : (tac.myShape || "triangulo");
-    const selfColorHex = tac.emergencyActive ? "#EF4444" : Az.getColorHex(tac.myColorId);
+    const selfColorHex = tac.emergencyActive ? "#EF4444" : (tac.myColorHex || Az.getColorHex(tac.myColorId));
+    const selfAlt = (tac.myPos && Number.isFinite(Number(tac.myPos.alt))) ? Number(tac.myPos.alt) : (Number.isFinite(Number(tac.myAlt)) ? Number(tac.myAlt) : null);
     list.push({
       isSelf: true,
       uid: tac.myId || "self",
@@ -886,6 +1043,18 @@
       status: tac.emergencyActive ? "PRIORIDADE SOCORRO" : (typeof Az.getEffectiveMyStatus === "function" ? Az.getEffectiveMyStatus() : "EM PATRULHA"),
       qth: getSelfLiveQthText(),
       distText: "0 m",
+      distM: 0,
+      altM: selfAlt,
+      sigRank: (Az.isLocalOnlineInRoom && Az.isLocalOnlineInRoom()) ? 3 : 1,
+      rank: extSelf.rank || tac.myRank || "",
+      secondaryRole: extSelf.secondaryRole || "",
+      radioModel: extSelf.radioModel || "",
+      radioNet: extSelf.radioNet || "",
+      aprsK1: Boolean(extSelf.aprsK1),
+      equipments: Array.isArray(extSelf.equipments) ? extSelf.equipments : [],
+      skills: Array.isArray(extSelf.skills) ? extSelf.skills : [],
+      systems: Array.isArray(extSelf.systems) ? extSelf.systems : [],
+      photoUrl: selfPhoto || "",
       batteryPct: typeof tac.myBatteryPct === "number" ? tac.myBatteryPct : null,
       sigLabel: Az.isMqttRadioEnabled && !Az.isMqttRadioEnabled() ? "RÁDIO OFF" : (Az.isLocalOnlineInRoom && Az.isLocalOnlineInRoom() ? "AO VIVO" : "LOCAL"),
       sigColor: tac.emergencyActive ? "#EF4444" : (Az.isLocalOnlineInRoom && Az.isLocalOnlineInRoom() ? "#4ADE80" : "#F59E0B"),
@@ -900,15 +1069,20 @@
       const sig = typeof Az.getSignalVisuals === "function" ? Az.getSignalVisuals(m) : { label: "ONLINE", color: "#4ADE80", offline: false };
       const prox = tac.myPos && typeof Az.formatMateProximity === "function" ? Az.formatMateProximity(m) : null;
       const distText = prox ? prox.fullText : (typeof m.lat === "number" ? "GPS ativo" : "--");
-      const mCol = m.emergency ? "#EF4444" : Az.getColorHex(m.colorId);
+      const distM = (tac.myPos && typeof m.lat === "number" && typeof m.lng === "number")
+        ? haversineDistM(tac.myPos.lat, tac.myPos.lng, m.lat, m.lng)
+        : null;
+      const mCol = m.emergency ? "#EF4444" : (m.colorHex || Az.getColorHex(m.colorId));
       const qthParts = [m.qth, m.sentidoVia, m.suburb].filter(Boolean);
       const qthStr = (prox && prox.sameWifiQth)
         ? ("Mesmo QTH (Wi-Fi PC)" + (m.qth ? (" • " + m.qth) : ""))
         : (qthParts.length ? qthParts[0] : (typeof m.lat === "number" ? `${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : "Sem coordenadas"));
+      const ageSec = sig.ageSec != null ? sig.ageSec : 0;
+      const sigRank = sig.offline ? 0 : (ageSec < 15 ? 3 : (ageSec < 45 ? 2 : 1));
       list.push({
         isSelf: false,
         uid: m.uid,
-        qra: m.qra || "OPERADOR",
+        qra: m.qra || "INTEGRANTE",
         crewRole: m.crewRole || "",
         colorHex: mCol,
         shape: typeof Az.normalizeOperatorShape === "function" ? Az.normalizeOperatorShape(m.shape) : (m.shape || "triangulo"),
@@ -918,6 +1092,18 @@
         status: m.emergency ? "PRIORIDADE SOCORRO" : (m.status || "EM PATRULHA"),
         qth: qthStr,
         distText: distText,
+        distM: distM,
+        altM: Number.isFinite(Number(m.alt)) ? Number(m.alt) : null,
+        sigRank: sigRank,
+        rank: m.rank || "",
+        secondaryRole: m.secondaryRole || "",
+        radioModel: m.radioModel || "",
+        radioNet: m.radioNet || "",
+        aprsK1: Boolean(m.aprsK1),
+        equipments: Array.isArray(m.equipments) ? m.equipments : [],
+        skills: Array.isArray(m.skills) ? m.skills : [],
+        systems: Array.isArray(m.systems) ? m.systems : [],
+        photoUrl: m.photoUrl || "",
         batteryPct: typeof m.batteryPct === "number" ? m.batteryPct : null,
         sigLabel: m.emergency ? "SOCORRO" : sig.label,
         sigColor: m.emergency ? "#EF4444" : sig.color,
@@ -931,7 +1117,36 @@
 
     list.sort(function (a, b) {
       if (a.emergency !== b.emergency) return a.emergency ? -1 : 1;
-      if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+      if (activeSummarySort === "funcao") {
+        const d = getRoleWeight(a.crewRole) - getRoleWeight(b.crewRole);
+        if (d !== 0) return d;
+      } else if (activeSummarySort === "equipe") {
+        const d = String(a.subroomName || a.colorHex).localeCompare(String(b.subroomName || b.colorHex));
+        if (d !== 0) return d;
+      } else if (activeSummarySort === "perto") {
+        const da = a.distM != null ? a.distM : 9e9;
+        const db = b.distM != null ? b.distM : 9e9;
+        if (da !== db) return da - db;
+      } else if (activeSummarySort === "longe") {
+        const da = a.distM != null ? a.distM : -1;
+        const db = b.distM != null ? b.distM : -1;
+        if (da !== db) return db - da;
+      } else if (activeSummarySort === "sinal") {
+        if (a.sigRank !== b.sigRank) return b.sigRank - a.sigRank;
+      } else if (activeSummarySort === "antiguidade") {
+        const d = getRankWeight(a.rank) - getRankWeight(b.rank);
+        if (d !== 0) return d;
+      } else if (activeSummarySort === "altitude_desc") {
+        const aa = a.altM != null ? a.altM : -9e9;
+        const ab = b.altM != null ? b.altM : -9e9;
+        if (aa !== ab) return ab - aa;
+      } else if (activeSummarySort === "altitude_asc") {
+        const aa = a.altM != null ? a.altM : 9e9;
+        const ab = b.altM != null ? b.altM : 9e9;
+        if (aa !== ab) return aa - ab;
+      } else {
+        if (a.isSelf !== b.isSelf) return a.isSelf ? -1 : 1;
+      }
       return String(a.qra).localeCompare(String(b.qra));
     });
     return list;
@@ -946,55 +1161,39 @@
     modal.innerHTML =
       `<div class="az-summary-modal-hdr">` +
         `<div style="display:flex;align-items:center;gap:8px;min-width:0;">` +
-          `<span style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.5px;">EFETIVO DA SALA</span>` +
-          `<span id="azTeamSummaryOnlineBadge" style="font-size:12px;font-weight:900;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 OPERADORES</span>` +
+          `<span style="font-size:12px;font-weight:700;color:#C5A869;letter-spacing:0.5px;">EFETIVO DA CHAMADA</span>` +
+          `<span id="azTeamSummaryOnlineBadge" style="font-size:12px;font-weight:700;color:#4ADE80;background:#0D0D0D;border:1px solid #C5A869;border-radius:999px;padding:2px 8px;">1 INTEGRANTES</span>` +
         `</div>` +
         `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">` +
           `<button type="button" id="azTeamSummaryRefreshBtn" class="az-atak-tool-btn" style="min-height:36px !important;padding:0 9px !important;font-size:12px !important;border-color:#C5A869 !important;color:#C5A869 !important;">SINCRONIZAR</button>` +
           `<button type="button" id="azCloseTeamSummaryBtn" class="az-atak-tool-btn" style="min-height:36px !important;min-width:36px !important;padding:0 10px !important;" aria-label="Fechar resumo da equipe">✕</button>` +
         `</div>` +
       `</div>` +
-      `<div id="azTeamSummaryRoomBar" style="padding:8px 12px;background:#121212;border-bottom:1px solid #2A2A2A;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">` +
-        `<input id="azTeamSumQraInp" type="text" placeholder="Seu Nome/QRA" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
-        `<input id="azTeamSumRoomInp" type="text" placeholder="Sala (ex: PEL1)" style="flex:1 1 88px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
-        `<input id="azTeamSumPassInp" type="password" placeholder="Senha" style="flex:1 1 72px;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid #2E2B24;background:#0D0D0D;color:#F5F5F5;font:700 12px monospace;" />` +
-        `<button type="button" id="azTeamSumJoinBtn" style="padding:6px 10px;border-radius:6px;border:none;background:#C5A869;color:#0D0D0D;font:900 12px system-ui,sans-serif;cursor:pointer;">ENTRAR</button>` +
-        `<button type="button" id="azTeamSumLeaveBtn" style="padding:6px 9px;border-radius:6px;border:1px solid #EF4444;background:#161616;color:#EF4444;font:900 12px system-ui,sans-serif;cursor:pointer;">SAIR</button>` +
+      `<div id="azTeamSummaryRoomBar" style="padding:8px 12px;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">` +
+        `<span id="azTeamSumCallStatusTxt" style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Chamada ativa via Rede</span>` +
+        `<div style="display:flex;gap:6px;align-items:center;">` +
+          `<button type="button" id="azTeamSumGoRedeBtn" style="min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Grupos na Rede</button>` +
+          `<button type="button" id="azTeamSumLeaveBtn" style="min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid #C95B5B;background:#161616;color:#C95B5B;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Sair</button>` +
+        `</div>` +
       `</div>` +
       `<div id="azTeamSummaryFilterRow" class="az-summary-filter-row"></div>` +
-      `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid #2A2A2A;background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;"></div>`;
+      `<div id="azTeamSummaryBody" class="az-summary-body"></div>` + `<div id="azTeamSummaryLastPosBox" style="padding:8px 12px;border-top:1px solid rgba(255,255,255,0.08);background:#0D0D0D;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;"></div>`;
     if (Az && typeof Az.onClick === "function") {
       Az.onClick("azCloseTeamSummaryBtn", closeSummaryModal);
       Az.onClick("azTeamSummaryRefreshBtn", function () {
         renderSummary();
         requestRoomStateSync("force");
       });
-      Az.onClick("azTeamSumJoinBtn", function () {
-        const t = getTac();
-        const qInp = document.getElementById("azTeamSumQraInp");
-        const rInp = document.getElementById("azTeamSumRoomInp");
-        const pInp = document.getElementById("azTeamSumPassInp");
-        const qra = String((qInp && qInp.value) || (t && t.myQra) || "OPERADOR").trim().toUpperCase();
-        const room = String((rInp && rInp.value) || (t && t.roomCode) || "").trim().toUpperCase();
-        const pass = String((pInp && pInp.value) || (t && t.roomPassword) || room).trim();
-        if (!room) {
-          if (typeof Az.showToast === "function") Az.showToast("Informe o código da sala.", 2200, true);
-          return;
-        }
-        if (typeof Az.verifyAndJoinRoom === "function") {
-          const res = Az.verifyAndJoinRoom({ qra: qra, room: room, password: pass });
-          if (res && res.ok === false) return;
-        }
-        if (global.AzTransport && typeof global.AzTransport.joinRoomChannel === "function") {
-          global.AzTransport.joinRoomChannel(room);
-        }
-        renderSummary();
+      Az.onClick("azTeamSumGoRedeBtn", function () {
+        closeSummaryModal();
+        if (typeof global.showView === "function") global.showView("rede");
       });
       Az.onClick("azTeamSumLeaveBtn", function () {
         if (typeof Az.leaveRoom === "function") Az.leaveRoom();
         if (global.AzTransport && typeof global.AzTransport.leaveRoomChannel === "function") {
           global.AzTransport.leaveRoomChannel();
         }
+        try { localStorage.removeItem("az_active_map_call_conv_v1"); } catch (_) {}
         renderSummary();
       });
     }
@@ -1027,9 +1226,15 @@
 
     const allOps = buildOperatorSummaryList();
     const countBadge = document.getElementById("azTeamSummaryOnlineBadge");
-    if (countBadge) countBadge.textContent = `${allOps.length} OPERADORES`;
+    if (countBadge) countBadge.textContent = `${allOps.length} INTEGRANTE${allOps.length === 1 ? "" : "S"}`;
+    const callTxtEl = document.getElementById("azTeamSumCallStatusTxt");
+    if (callTxtEl) {
+      callTxtEl.textContent = tac.roomCode
+        ? ("Chamada ativa: " + String(tac.roomCode).toUpperCase())
+        : "Sem chamada ativa — entre pelo grupo na Rede";
+    }
 
-    // Build filter pills by subroom
+    // Build filter pills by subroom + Ordenar selector
     const filterWrap = document.getElementById("azTeamSummaryFilterRow");
     const subrooms = ensureSubroomsState(tac).slice();
     allOps.forEach(function (op) {
@@ -1042,11 +1247,35 @@
     }
     if (filterWrap) {
       const showSubChips = subrooms.length > 1 || (subrooms[0] && subrooms[0].id !== "geral");
-      filterWrap.innerHTML = `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === "ALL" ? " is-active" : ""}" data-sum-filter="ALL">TODOS (${allOps.length})</button>` +
+      const sortOpts = [
+        ["padrao", "Ordenar: Padrão"],
+        ["funcao", "Por Função"],
+        ["equipe", "Por Equipe"],
+        ["perto", "Mais perto"],
+        ["longe", "Mais longe"],
+        ["sinal", "Sinal / Enlace"],
+        ["antiguidade", "Antiguidade"],
+        ["altitude_desc", "Pontos mais altos"],
+        ["altitude_asc", "Pontos mais baixos"]
+      ];
+      const sortHtml = `<select id="azTeamSummarySortSelect" aria-label="Ordenar efetivo" style="min-height:34px;padding:4px 8px;border-radius:8px;border:1px solid rgba(197,168,105,0.45);background:#161616;color:#C5A869;font:600 12px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">` +
+        sortOpts.map(function (o) {
+          return `<option value="${o[0]}"${activeSummarySort === o[0] ? " selected" : ""}>${o[1]}</option>`;
+        }).join("") +
+        `</select>`;
+      filterWrap.innerHTML = sortHtml +
+        `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === "ALL" ? " is-active" : ""}" data-sum-filter="ALL">TODOS (${allOps.length})</button>` +
         (showSubChips ? subrooms.map(function (s) {
           const n = allOps.filter(function (o) { return o.subroomId === s.id; }).length;
           return `<button type="button" class="az-summary-filter-chip${activeSummaryFilter === s.id ? " is-active" : ""}" data-sum-filter="${esc(s.id)}">${esc(s.name)} (${n})</button>`;
         }).join("") : "");
+      const sortSel = filterWrap.querySelector("#azTeamSummarySortSelect");
+      if (sortSel) {
+        sortSel.addEventListener("change", function () {
+          activeSummarySort = sortSel.value || "padrao";
+          renderSummary();
+        });
+      }
       filterWrap.querySelectorAll("[data-sum-filter]").forEach(function (b) {
         b.addEventListener("click", function () {
           activeSummaryFilter = b.getAttribute("data-sum-filter") || "ALL";
@@ -1079,19 +1308,24 @@
           ? Az.buildOperatorShapeSvg(op.shape, op.colorHex, 24, 0, { emergency: op.emergency })
           : "";
         const batText = typeof op.batteryPct === "number" ? `BAT ${op.batteryPct}%` : "BAT --";
+        const aprsIcon = op.aprsK1
+          ? `<span title="Cabo APRS K1 ativo" style="display:inline-flex;align-items:center;color:#C5A869;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 10v4a2 2 0 0 0 2 2h2l3 3V5L8 8H6a2 2 0 0 0-2 2z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg></span>`
+          : "";
+        const altBadge = op.altM != null ? ` • ${Math.round(op.altM)}m` : "";
         const k9Active = !op.isSelf && Az.isUidTrackedByBloodhound && Az.isUidTrackedByBloodhound(op.uid);
         const actionsHtml = op.isSelf
           ? `<button type="button" class="az-atak-tool-btn" data-sum-act="card" data-sum-uid="self">FICHA</button>`
           : `<button type="button" class="az-atak-tool-btn ${k9Active ? "is-danger" : "is-active"}" data-sum-act="k9" data-sum-uid="${esc(op.uid)}">${k9Active ? "K9 ON" : "K9"}</button>` +
-            `<button type="button" class="az-atak-tool-btn" data-sum-act="card" data-sum-uid="${esc(op.uid)}">CARTÃO</button>` +
+            `<button type="button" class="az-atak-tool-btn" data-sum-act="card" data-sum-uid="${esc(op.uid)}">PERFIL</button>` +
             (op.phone ? `<a class="az-atak-tool-btn az-sum-tel-link" href="tel:${esc(String(op.phone).replace(/[^+\d]/g, ""))}" data-sum-stop="1">TEL</a>` : "");
 
         return `<div class="az-summary-row${op.emergency ? " is-emergency" : ""}" data-sum-fly-uid="${esc(op.uid)}" style="border-left:4px solid ${op.colorHex};">` +
           `<div class="az-summary-row-main">` +
-            `<div class="az-summary-shape${op.isSelf ? " az-summary-self-icon" : ""}" ${op.isSelf ? 'title="Toque para escolher função (CMT, P1, P2, MOT)" style="cursor:pointer;"' : ""}>${shapeSvg}</div>` +
+            `<div class="az-summary-shape${op.isSelf ? " az-summary-self-icon" : ""}" data-sum-act="card" data-sum-uid="${esc(op.uid)}" title="Ver resumo do perfil" style="cursor:pointer;">${shapeSvg}</div>` +
             `<div class="az-summary-info">` +
               `<div class="az-summary-top">` +
-                `<span class="az-summary-qra">${esc(op.qra)}${op.crewRole ? ` [${esc(op.crewRole)}]` : ""}</span>` +
+                `<span class="az-summary-qra">${esc(op.rank ? (op.rank + " " + op.qra) : op.qra)}${op.crewRole ? ` [${esc(op.crewRole)}]` : ""}</span>` +
+                aprsIcon +
                 `<span class="az-summary-sig" style="color:${op.sigColor};">${esc(op.sigLabel)}</span>` +
                 `<span class="az-summary-bat">${esc(batText)}</span>` +
               `</div>` +
@@ -1099,7 +1333,7 @@
               `<div class="az-summary-meta">` +
                 `<span style="color:${op.emergency ? "#FCA5A5" : "#C5A869"};">${esc(op.status)}</span>` +
                 `<span>•</span>` +
-                `<span>${esc(op.distText)}</span>` +
+                `<span>${esc(op.distText)}${esc(altBadge)}</span>` +
               `</div>` +
             `</div>` +
           `</div>` +
@@ -1147,17 +1381,9 @@
           if (mate && Az.toggleBloodhoundForMate) Az.toggleBloodhoundForMate(mate);
           renderSummary();
         } else if (act === "card") {
-          if (uid === "self") {
-            modal.classList.remove("is-open");
-            if (global.AzOperatorAccount && typeof global.AzOperatorAccount.openAccountModal === "function") {
-              global.AzOperatorAccount.openAccountModal();
-            }
-          } else {
-            const mate = tac.teammates && tac.teammates[uid];
-            if (mate && typeof Az.openMateInspector === "function") {
-              modal.classList.remove("is-open");
-              Az.openMateInspector(mate);
-            }
+          const targetOp = allOps.find(function (o) { return o.uid === uid || (uid === "self" && o.isSelf); });
+          if (targetOp) {
+            openMemberProfileSummaryModal(targetOp);
           }
         }
       });

@@ -189,34 +189,47 @@
 
     if (parsed.kind === "user") {
       stopCamera();
+      const prof = (typeof _activeOpts.resolveProfile === "function") ? (_activeOpts.resolveProfile(parsed.code) || {}) : {};
+      const dispName = String(prof.qra || prof.nome || parsed.code).trim();
+      const initTxt = dispName.slice(0, 2).toUpperCase() || "AZ";
+      const avatarHtml = (prof.photoUrl && /^data:image\/|^https?:\/\//i.test(prof.photoUrl))
+        ? ('<img src="' + escHtml(prof.photoUrl) + '" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:1.5px solid #C5A869;flex-shrink:0;" />')
+        : ('<div style="width:52px;height:52px;border-radius:50%;background:#1F1F1F;border:1.5px solid #C5A869;color:#C5A869;font:700 16px var(--az-font-sans,system-ui,sans-serif);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' + escHtml(initTxt) + '</div>');
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:700 14px system-ui,sans-serif;color:#F5F5F5;">Adicionar <span class="az-rede-code-mono" style="color:#C5A869;">' + escHtml(parsed.code) + '</span>?</div>' +
-        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Abre a conversa direta e envia um convite de conexao.</div>' +
-        '<div style="display:flex;gap:8px;width:100%;margin-top:4px;">' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+          avatarHtml +
+          '<div style="min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+            '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(dispName) + '</div>' +
+            '<div class="az-rede-code-mono" style="font-size:13px;color:#C5A869;">' + escHtml(parsed.code) + '</div>' +
+            (prof.role ? ('<div style="font:400 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + escHtml(prof.role) + '</div>') : '') +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;width:100%;margin-top:6px;">' +
           '<button type="button" id="azQrConfirmCancelBtn" class="az-btn-secondary" style="flex:1;">Cancelar</button>' +
-          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Confirmar</button>' +
+          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Adicionar e conversar</button>' +
         '</div>';
       const cancelBtn = document.getElementById("azQrConfirmCancelBtn");
       const okBtn = document.getElementById("azQrConfirmOkBtn");
-      if (cancelBtn) cancelBtn.onclick = function () { box.style.display = "none"; box.innerHTML = ""; };
+      if (cancelBtn) cancelBtn.onclick = function () { box.style.display = "none"; box.innerHTML = ""; startCameraScan(false); };
       if (okBtn) okBtn.onclick = function () { dispatchAddUser(parsed); close(); };
       return;
     }
 
     if (parsed.kind === "group") {
       stopCamera();
+      const grpLabel = String(parsed.title || parsed.roomId || "Grupo").trim();
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:700 14px system-ui,sans-serif;color:#F5F5F5;">Entrar no grupo <span style="color:#C5A869;">' + escHtml(parsed.roomId) + '</span>?</div>' +
-        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Convite valido para acesso ao canal do grupo.</div>' +
-        '<div style="display:flex;gap:8px;width:100%;margin-top:4px;">' +
+        '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Deseja ingressar no grupo <span style="color:#C5A869;">' + escHtml(grpLabel) + '</span>?</div>' +
+        '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Convite válido para entrar na sala e participar da chamada no mapa.</div>' +
+        '<div style="display:flex;gap:8px;width:100%;margin-top:6px;">' +
           '<button type="button" id="azQrConfirmCancelBtn" class="az-btn-secondary" style="flex:1;">Cancelar</button>' +
-          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Entrar</button>' +
+          '<button type="button" id="azQrConfirmOkBtn" class="az-btn-primary" style="flex:1;">Entrar no grupo</button>' +
         '</div>';
       const cancelBtn = document.getElementById("azQrConfirmCancelBtn");
       const okBtn = document.getElementById("azQrConfirmOkBtn");
-      if (cancelBtn) cancelBtn.onclick = function () { box.style.display = "none"; box.innerHTML = ""; };
+      if (cancelBtn) cancelBtn.onclick = function () { box.style.display = "none"; box.innerHTML = ""; startCameraScan(false); };
       if (okBtn) okBtn.onclick = function () { dispatchJoinGroup(parsed); close(); };
       return;
     }
@@ -225,16 +238,44 @@
       stopCamera();
       box.style.display = "flex";
       box.innerHTML =
-        '<div style="font:700 13px system-ui,sans-serif;color:#EF4444;">Convite expirado para o grupo ' + escHtml(parsed.roomId) + '.</div>' +
-        '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;">Solicite um novo QR Code de convite.</div>';
+        '<div style="font:600 14px var(--az-font-sans,system-ui,sans-serif);color:#C95B5B;">Convite expirado para o grupo ' + escHtml(parsed.roomId) + '.</div>' +
+        '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Solicite um novo QR Code de convite.</div>';
       return;
     }
 
-    setStatusMessage("Codigo ou link invalido. Use AZ-XXXX ou azimute://...", true);
+    setStatusMessage("Código ou link inválido. Use AZ-XXXX ou azimute://...", true);
+  }
+
+  let _scanCanvas = null;
+  async function detectQrFromSource(source, w, h) {
+    const detector = getDetector();
+    if (detector) {
+      try {
+        const codes = await detector.detect(source);
+        if (Array.isArray(codes) && codes.length && codes[0].rawValue) return codes[0].rawValue;
+      } catch (_) {}
+    }
+    if (typeof global.jsQR === "function" && typeof document !== "undefined") {
+      try {
+        const cw = Math.min(640, Math.max(160, Number(w) || 480));
+        const ch = Math.min(640, Math.max(160, Number(h) || 480));
+        if (!_scanCanvas) _scanCanvas = document.createElement("canvas");
+        if (_scanCanvas.width !== cw) _scanCanvas.width = cw;
+        if (_scanCanvas.height !== ch) _scanCanvas.height = ch;
+        const ctx = _scanCanvas.getContext("2d", { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(source, 0, 0, cw, ch);
+          const imgData = ctx.getImageData(0, 0, cw, ch);
+          const decoded = global.jsQR(imgData.data, cw, ch, { inversionAttempts: "dontInvert" });
+          if (decoded && decoded.data) return decoded.data;
+        }
+      } catch (_) {}
+    }
+    return "";
   }
 
   async function startCameraScan(fromUserClick) {
-    const detector = getDetector();
+    const canDecode = Boolean(getDetector() || typeof global.jsQR === "function");
     const vid = document.getElementById("azQrVideoPreview");
     const camFallbackInp = document.getElementById("azQrNativeCamInp");
     if (!global.navigator || !global.navigator.mediaDevices || typeof global.navigator.mediaDevices.getUserMedia !== "function") {
@@ -257,26 +298,24 @@
       vid.style.display = "block";
       await vid.play();
       setStatusMessage(
-        detector
+        canDecode
           ? "Aponte a câmera para o QR Code."
           : "Câmera ativa. Aponte para o QR Code ou digite o código abaixo.",
         false
       );
 
-      if (detector) {
+      if (canDecode) {
         const tick = async function () {
           if (!_stream || !vid || vid.readyState < 2) {
             if (_stream) _scanTimer = setTimeout(tick, 220);
             return;
           }
-          try {
-            const codes = await detector.detect(vid);
-            if (Array.isArray(codes) && codes.length && codes[0].rawValue) {
-              stopCamera();
-              showConfirmation(codes[0].rawValue);
-              return;
-            }
-          } catch (_) {}
+          const rawQr = await detectQrFromSource(vid, vid.videoWidth || 480, vid.videoHeight || 480);
+          if (rawQr) {
+            stopCamera();
+            showConfirmation(rawQr);
+            return;
+          }
           if (_stream) _scanTimer = setTimeout(tick, 220);
         };
         _scanTimer = setTimeout(tick, 220);
@@ -293,11 +332,6 @@
 
   async function scanGalleryFile(file) {
     if (!file) return;
-    const detector = getDetector();
-    if (!detector) {
-      setStatusMessage("Leitor de imagem indisponivel neste navegador. Digite o codigo.", true);
-      return;
-    }
     setStatusMessage("Lendo QR Code da imagem...", false);
     try {
       let source = null;
@@ -312,15 +346,15 @@
           img.src = url;
         });
       }
-      const codes = await detector.detect(source);
+      const rawQr = await detectQrFromSource(source, source.width || 480, source.height || 480);
       if (source && typeof source.close === "function") source.close();
-      if (Array.isArray(codes) && codes.length && codes[0].rawValue) {
-        showConfirmation(codes[0].rawValue);
+      if (rawQr) {
+        showConfirmation(rawQr);
       } else {
         setStatusMessage("Nenhum QR Code encontrado nesta imagem.", true);
       }
     } catch (_) {
-      setStatusMessage("Nao foi possivel ler a imagem selecionada.", true);
+      setStatusMessage("Não foi possível ler a imagem selecionada.", true);
     }
   }
 
@@ -329,13 +363,17 @@
     _activeOpts = options || {};
     close();
 
-    const hasDetector = Boolean(getDetector());
+    const modalMode = String(_activeOpts.mode || "tabs");
     const myCode = String(_activeOpts.myCode ||
       (global.AzTransport && typeof global.AzTransport.getUserCode === "function" ? global.AzTransport.getUserCode() : "") ||
       "").trim();
-    const initialTab = _activeOpts.initialTab === "mycode" && myCode
+    const initialTab = modalMode === "mycode_only" && myCode
       ? "mycode"
-      : (_activeOpts.initialTab === "room" ? "room" : "scan");
+      : (modalMode === "scan_only"
+          ? "scan"
+          : (_activeOpts.initialTab === "mycode" && myCode
+              ? "mycode"
+              : (_activeOpts.initialTab === "room" ? "room" : "scan")));
     let currentTab = initialTab;
 
     const ov = document.createElement("div");
@@ -348,11 +386,15 @@
         return '<button type="button" data-azqr-tab="' + id + '" class="' + (on ? 'az-btn-primary' : 'az-btn-secondary') + '" style="flex:1;padding:8px 6px;font-size:12px;">' + escHtml(label) + '</button>';
       };
 
-      const tabsRow = '<div style="display:flex;gap:6px;">' +
+      const isSingleMode = modalMode === "scan_only" || modalMode === "mycode_only";
+      const modalTitle = modalMode === "mycode_only"
+        ? "Meu código"
+        : (modalMode === "scan_only" ? "Escanear QR Code" : "Conectar");
+      const tabsRow = isSingleMode ? "" : ('<div style="display:flex;gap:6px;">' +
         (myCode ? tabBtn("mycode", "Meu C\u00F3digo") : '') +
         tabBtn("scan", "Escanear") +
         tabBtn("room", "Sala / Grupo") +
-      '</div>';
+      '</div>');
 
       let panelHtml = "";
       if (currentTab === "mycode" && myCode) {
@@ -394,7 +436,7 @@
       ov.innerHTML =
         '<div style="width:min(380px,100%);background:#161616;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;color:#F2F2F2;box-shadow:0 16px 36px rgba(0,0,0,0.75);box-sizing:border-box;">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-            '<span style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Conectar</span>' +
+            '<span style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">' + escHtml(modalTitle) + '</span>' +
             '<button type="button" id="azQrCloseBtn" aria-label="Fechar" style="min-height:44px;min-width:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:#1F1F1F;color:#F2F2F2;font:600 13px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">Fechar</button>' +
           '</div>' +
           tabsRow +
