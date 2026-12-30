@@ -4337,8 +4337,10 @@ await (async () => {
   assert.strictEqual(cal.getDayScheduleStatus('2026-07-15').status, 'ferias');
   const yearGrid = cal.getYearGridData(2026);
   assert.strictEqual(yearGrid.months.length, 12, 'Calendar must generate all 12 months');
-  const bhMatchDay = cal.getDayScheduleStatus('2026-05-10');
+  cal.addCustomEvent('2027-02-07', 'Atlético-MG x Cruzeiro (Clássico)', 'Arena MRV');
+  const bhMatchDay = cal.getDayScheduleStatus('2027-02-07');
   assert.strictEqual(bhMatchDay.hasCassacaoRisk, true, 'Mineirao/Arena MRV derby must flag cassacao risk');
+  assert.strictEqual(bhMatchDay.hasClassic, true, 'Atlético-MG x Cruzeiro must flag hasClassic');
 
   // Silence alarms when connected in an active group
   cal.addAlarm('2026-01-01', '06:00', 'Alarme Teste Turno', 0);
@@ -4626,7 +4628,11 @@ const aphStore = makeStorage();
 aphStore.setItem('az_aph_pharmacy_v1', JSON.stringify([{ id: 'dipirona', label: 'DIPIRONA 500', qty: 8 }]));
 const aphSandbox = {
   console, Date, Math, Number, String, Array, Object, Map, Set, JSON, Error, RegExp,
-  setTimeout, clearTimeout, setInterval, clearInterval,
+  setTimeout: (fn, ms, ...a) => { const t = setTimeout(fn, ms, ...a); if (t && typeof t.unref === 'function') t.unref(); return t; },
+  clearTimeout,
+  setInterval: (fn, ms, ...a) => { const t = setInterval(fn, ms, ...a); if (t && typeof t.unref === 'function') t.unref(); return t; },
+  clearInterval,
+  addEventListener: () => {},
   navigator: { onLine: true },
   localStorage: aphStore,
   document: {
@@ -4639,6 +4645,7 @@ const aphSandbox = {
 };
 aphSandbox.window = aphSandbox;
 vm.createContext(aphSandbox);
+vm.runInContext(fs.readFileSync(path.join(root, 'www/js/core/az-contracts.js'), 'utf8'), aphSandbox);
 vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/safety/biometric-telemetry.js'), 'utf8'), aphSandbox);
 vm.runInContext(fs.readFileSync(path.join(root, 'www/js/modules/aph/aph-offline.js'), 'utf8'), aphSandbox);
 
@@ -4734,3 +4741,4 @@ console.log(JSON.stringify({
   anoteOtanAndActionsCatalogUnit: 'PASS',
   status: 'PASS'
 }, null, 2));
+process.exit(0);
