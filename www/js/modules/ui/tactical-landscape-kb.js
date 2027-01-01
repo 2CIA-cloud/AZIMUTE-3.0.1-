@@ -159,11 +159,11 @@
   function isEnabled() {
     try {
       const raw = global.localStorage && global.localStorage.getItem(UI_SETTINGS_KEY);
-      if (!raw) return true;
+      if (!raw) return false;
       const parsed = JSON.parse(raw);
-      return parsed && parsed.landscapeTacticalKb !== false;
+      return Boolean(parsed && parsed.landscapeTacticalKb === true);
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -638,12 +638,15 @@
       clearTimeout(blurTimer);
       const t = ev && ev.target;
       if (!isEditableTextField(t)) return;
-      if (t._azUseSystemKbOnce) {
-        t._azUseSystemKbOnce = false;
-        return;
+      if (t.getAttribute && t.getAttribute("inputmode") === "none") {
+        t.removeAttribute("inputmode");
       }
-      if (isEnabled() && isTouchOrMobileViewport()) {
-        open(t);
+      if (typeof t.scrollIntoView === "function") {
+        setTimeout(function () {
+          try {
+            t.scrollIntoView({ block: "center", behavior: "smooth" });
+          } catch (_) {}
+        }, 120);
       }
     });
     global.document.addEventListener("focusout", function () {

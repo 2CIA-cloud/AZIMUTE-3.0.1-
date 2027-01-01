@@ -201,7 +201,7 @@
       if (polInp && sess && sess.policeNumber) polInp.value = sess.policeNumber;
       if (passInp) passInp.value = "";
       if (banner) banner.classList.remove("hidden");
-      setAuthFeedback("Confirme sua senha para continuar o turno (reautenticacao periodica).", true);
+      setAuthFeedback("Confirme sua senha para continuar a sessão (reautenticação periódica).", true);
       if (global.AzNav && typeof global.AzNav.syncBackButtonUi === "function") {
         global.AzNav.syncBackButtonUi();
       }
@@ -388,7 +388,7 @@
     const connBadge = doc.getElementById("azAuthPendingConnBadge");
     if (!connBadge) return;
     const online = isSysMqttConnected();
-    connBadge.textContent = online ? "CENTRAL ONLINE (EMQX)" : "CONECTANDO A CENTRAL...";
+    connBadge.textContent = online ? "REDE ONLINE" : "MODO OFFLINE";
     connBadge.style.color = online ? "#4ADE80" : "#FBBF24";
     connBadge.style.borderColor = online ? "#22C55E" : "#F59E0B";
   }
@@ -476,7 +476,7 @@
         } else if (nextSt === "AUTORIZADO" && doc) {
           const lPol = doc.getElementById("azAuthLoginPol");
           if (lPol && normPoliceNumber(lPol.value) === pol) {
-            setAuthFeedback("Acesso autorizado pela Central! Informe sua senha para entrar.", false);
+            setAuthFeedback("Acesso liberado. Informe sua senha para entrar.", false);
           }
         }
       }
@@ -671,11 +671,11 @@
       wrap.style.cssText = "margin-top:10px;display:flex;flex-direction:column;gap:8px;";
       wrap.innerHTML = [
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:#0D0D0D;border:1px solid #2A2820;">',
-          '<span id="azAuthPendingConnBadge" style="font-size:12px;font-weight:900;font-family:monospace;padding:2px 7px;border-radius:6px;border:1px solid #F59E0B;color:#FBBF24;">CONECTANDO A CENTRAL...</span>',
-          '<span id="azAuthPendingStatusBadge" style="font-size:12px;font-weight:900;font-family:monospace;color:#FBBF24;">STATUS: EM ANALISE</span>',
+          '<span id="azAuthPendingConnBadge" style="font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.12);color:#C5A869;">MODO OFFLINE</span>',
+          '<span id="azAuthPendingStatusBadge" style="font-size:12px;font-weight:700;color:#C5A869;">STATUS: PENDENTE</span>',
         '</div>',
-        '<button type="button" id="azAuthPendingCheckNowBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;letter-spacing:0.04em;cursor:pointer;">VERIFICAR AUTORIZACAO AGORA</button>',
-        '<div id="azAuthPendingLastCheck" style="font-size:12px;color:#9CA3AF;text-align:center;">A liberacao ocorre automaticamente assim que o Administrador aprovar.</div>'
+        '<button type="button" id="azAuthPendingCheckNowBtn" style="min-height:44px;width:100%;border-radius:10px;background:#C5A869;border:1px solid #C5A869;color:#0D0D0D;font-size:12px;font-weight:700;cursor:pointer;">Verificar Acesso</button>',
+        '<div id="azAuthPendingLastCheck" style="font-size:12px;color:#A8A8A8;text-align:center;">A verificação pode ser feita a qualquer momento.</div>'
       ].join("");
       const backBtn = doc.getElementById("azAuthPendingBackBtn");
       if (backBtn && backBtn.parentNode === pendCard) {
@@ -690,14 +690,14 @@
           const activePol = normPoliceNumber(checkBtn.getAttribute("data-pol") || (readSession() && readSession().policeNumber) || "");
           if (!activePol) return;
           checkBtn.disabled = true;
-          checkBtn.textContent = "CONSULTANDO CENTRAL...";
+          checkBtn.textContent = "Verificando...";
           const res = await checkAuthorizationNow(activePol);
           checkBtn.disabled = false;
-          checkBtn.textContent = "VERIFICAR AUTORIZACAO AGORA";
+          checkBtn.textContent = "Verificar Acesso";
           const lastEl = doc.getElementById("azAuthPendingLastCheck");
           if (lastEl && !res.unlocked) {
-            lastEl.textContent = "Verificado as " + formatTimeShort(Date.now()) + " - " + (res.message || "Ainda aguardando liberacao do Administrador.");
-            lastEl.style.color = res.status === "BLOQUEADO" ? "#FCA5A5" : "#FBBF24";
+            lastEl.textContent = "Verificado às " + formatTimeShort(Date.now()) + " - " + (res.message || "Acesso ainda pendente.");
+            lastEl.style.color = res.status === "BLOQUEADO" ? "#FCA5A5" : "#C5A869";
           }
         });
       }
@@ -745,8 +745,8 @@
     if (pendMsg) {
       pendMsg.textContent = messageOverride || (
         (rec && rec.status === "BLOQUEADO")
-          ? "Acesso desautorizado pelo Administrador."
-          : "Solicitacao enviada a Central. Aguardando autorizacao do Administrador."
+          ? "Acesso bloqueado pelo Administrador."
+          : "Cadastro salvo. Aguardando validação do Administrador."
       );
     }
     if (pendMeta && rec) {
@@ -808,22 +808,24 @@
   function setAuthFeedback(msg, isError) {
     if (!doc) return;
     const el = doc.getElementById("azAuthFeedbackMsg");
+    const banner = doc.getElementById("azAuthReauthBanner");
     if (!el) return;
     if (!msg) {
       el.classList.add("hidden");
       el.textContent = "";
       return;
     }
+    if (banner) banner.classList.add("hidden");
     el.classList.remove("hidden");
     el.textContent = msg;
     el.style.color = isError ? "#FCA5A5" : "#4ADE80";
-    el.style.borderColor = isError ? "#EF4444" : "#22C55E";
+    el.style.borderColor = isError ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.45)";
   }
 
   /* -------------------- Operacoes Publicas: Cadastro, Login, Admin -------------------- */
   async function checkAuthorizationNow(policeNumber) {
     const pol = normPoliceNumber(policeNumber);
-    if (!pol) return { ok: false, unlocked: false, message: "Matricula invalida." };
+    if (!pol) return { ok: false, unlocked: false, message: "Usuário inválido." };
 
     const regBefore = readRegistry();
     const recBefore = regBefore[pol];
@@ -836,7 +838,7 @@
     const regAfter = readRegistry();
     const recAfter = regAfter[pol];
     if (!recAfter) {
-      return { ok: false, unlocked: false, status: "NAO_ENCONTRADO", message: "Cadastro nao localizado na Central." };
+      return { ok: false, unlocked: false, status: "NAO_ENCONTRADO", message: "Cadastro não localizado." };
     }
     if (recAfter.status === "AUTORIZADO") {
       unlockAuthorizedSession(recAfter);
@@ -865,11 +867,11 @@
     const recoveryPin = String(f.recoveryPin || "").trim() || phone.replace(/\D/g, "").slice(-4);
 
     if (!name || name.length < 2) return { ok: false, error: "Informe o Nome de Guerra." };
-    if (!pol || pol.length < 3) return { ok: false, error: "Informe um Numero de Policia valido." };
-    if (!phone || phone.replace(/\D/g, "").length < 8) return { ok: false, error: "Informe um Telefone valido." };
+    if (!pol || pol.length < 3) return { ok: false, error: "Informe um Usuário válido." };
+    if (!phone || phone.replace(/\D/g, "").length < 8) return { ok: false, error: "Informe um Telefone válido." };
     if (!pass || pass.length < 4) return { ok: false, error: "Crie uma senha com pelo menos 4 caracteres." };
 
-    setAuthFeedback("Sincronizando solicitacao com a Central...", false);
+    setAuthFeedback("Salvando cadastro...", false);
 
     let reg = readRegistry();
     if (!reg[pol] || reg[pol].status !== "AUTORIZADO") {
@@ -918,25 +920,25 @@
   async function loginOperator(policeNumber, password) {
     const pol = normPoliceNumber(policeNumber);
     const pass = String(password || "");
-    if (!pol || !pass) return { ok: false, error: "Preencha Numero de Policia e Senha." };
+    if (!pol || !pass) return { ok: false, error: "Preencha Usuário e Senha." };
 
     let reg = readRegistry();
     let rec = reg[pol];
 
     if (!rec || !rec.passwordHash || rec.status === "PENDENTE") {
-      setAuthFeedback("Sincronizando credenciais com a Central...", false);
+      setAuthFeedback("Verificando credenciais...", false);
       await waitForOperatorSync(pol, 3200);
       reg = readRegistry();
       rec = reg[pol];
     }
 
     if (!rec || !rec.passwordHash) {
-      return { ok: false, error: "Operador nao encontrado na Central. Verifique o Numero de Policia ou solicite cadastro." };
+      return { ok: false, error: "Usuário não encontrado. Verifique os dados ou faça o cadastro." };
     }
 
     const candidateHash = await hashOperatorPassword(pol, pass);
     if (candidateHash !== rec.passwordHash) {
-      setAuthFeedback("Verificando atualizacao de senha na Central...", false);
+      setAuthFeedback("Verificando atualização de senha...", false);
       await waitForOperatorSync(pol, 2200);
       rec = readRegistry()[pol] || rec;
       if (candidateHash !== rec.passwordHash) {
@@ -960,31 +962,51 @@
 
   async function resetPasswordWithPin(opts) {
     const o = opts || {};
-    const pol = normPoliceNumber(o.policeNumber);
+    const curSess = readSession();
+    const rawPol = o.policeNumber || (curSess && curSess.policeNumber) || "ADMINISTRADOR";
+    const pol = normPoliceNumber(rawPol);
     const code = String(o.verifyCode || "").trim();
     const newPass = String(o.newPassword || "");
-    if (!pol || pol.length < 3) return { ok: false, error: "Informe um Numero de Policia valido." };
-    if (!code) return { ok: false, error: "Informe o PIN de recuperacao ou 4 ultimos digitos do telefone." };
+    const directResetConfirmed = Boolean(o.directResetConfirmed);
+    if (!pol || pol.length < 3) return { ok: false, error: "Informe um Usuário válido." };
     if (!newPass || newPass.length < 4) return { ok: false, error: "A nova senha precisa de pelo menos 4 caracteres." };
 
     let reg = readRegistry();
     let rec = reg[pol];
-    if (!rec || (!rec.recoveryHash && !rec.phone)) {
-      setAuthFeedback("Buscando perfil na Central...", false);
-      await waitForOperatorSync(pol, 3200);
+    if (!rec && global.navigator && global.navigator.onLine !== false) {
+      setAuthFeedback("Verificando perfil...", false);
+      await waitForOperatorSync(pol, 2000);
       reg = readRegistry();
       rec = reg[pol];
     }
-    if (!rec) return { ok: false, error: "Perfil nao encontrado. Verifique o Numero de Policia." };
 
-    const candHash = await hashRecoveryCode(pol, code);
-    const phoneLast4 = String(rec.phone || "").replace(/\D/g, "").slice(-4);
-    const iceLast4 = String(rec.iceContact || "").replace(/\D/g, "").slice(-4);
-    const cleanCodeDigits = code.replace(/\D/g, "");
-    const matchCustom = Boolean(rec.recoveryHash && candHash === rec.recoveryHash);
-    const matchPhone = Boolean((phoneLast4 && cleanCodeDigits === phoneLast4) || (iceLast4 && cleanCodeDigits === iceLast4));
-    if (!matchCustom && !matchPhone) {
-      return { ok: false, error: "PIN de recuperacao ou verificacao de telefone nao confere." };
+    const masterMatch = code ? ((await hashMasterPin(code)) === getStoredMasterPinHash()) : false;
+    const hasSavedRecovery = Boolean(rec && (rec.recoveryHash || String(rec.phone || "").replace(/\D/g, "").length >= 4 || String(rec.iceContact || "").replace(/\D/g, "").length >= 4));
+
+    if (rec && hasSavedRecovery) {
+      if (!code && !directResetConfirmed) {
+        return { ok: false, error: "Informe o PIN de recuperação ou os 4 últimos dígitos do telefone." };
+      }
+      const candHash = code ? await hashRecoveryCode(pol, code) : "";
+      const phoneLast4 = String(rec.phone || "").replace(/\D/g, "").slice(-4);
+      const iceLast4 = String(rec.iceContact || "").replace(/\D/g, "").slice(-4);
+      const cleanCodeDigits = code.replace(/\D/g, "");
+      const matchCustom = Boolean(rec.recoveryHash && candHash === rec.recoveryHash);
+      const matchPhone = Boolean((phoneLast4 && cleanCodeDigits === phoneLast4) || (iceLast4 && cleanCodeDigits === iceLast4));
+      if (!matchCustom && !matchPhone && !masterMatch) {
+        return { ok: false, error: "PIN de recuperação ou verificação não confere." };
+      }
+    } else {
+      if (!directResetConfirmed && !masterMatch) {
+        return { ok: false, error: "Marque a confirmação de redefinição local ou informe o PIN Administrativo." };
+      }
+      rec = ensureDefaultRecord(reg, pol);
+      if (pol === "ADMINISTRADOR") {
+        rec.role = "ADMIN";
+        rec.status = "AUTORIZADO";
+      } else if (!rec.passwordHash || rec.status === "PENDENTE") {
+        rec.status = "AUTORIZADO";
+      }
     }
 
     rec.passwordHash = await hashOperatorPassword(pol, newPass);
@@ -995,7 +1017,7 @@
     ensureSysMqttConnected();
     publishUserRecordToMqtt(rec);
     if (rec.status === "AUTORIZADO") {
-      publishAuthStatusToMqtt(pol, "AUTORIZADO", rec.reviewedBy || "COMANDO");
+      publishAuthStatusToMqtt(pol, "AUTORIZADO", rec.reviewedBy || "LOCAL");
     }
     return { ok: true, policeNumber: pol, status: rec.status };
   }
@@ -1497,7 +1519,13 @@
           const pol = doc.getElementById("azAuthResetPolInput")?.value || "";
           const verifyCode = doc.getElementById("azAuthResetVerifyInput")?.value || "";
           const newPassword = doc.getElementById("azAuthResetNewPassInput")?.value || "";
-          const res = await resetPasswordWithPin({ policeNumber: pol, verifyCode: verifyCode, newPassword: newPassword });
+          const directResetConfirmed = Boolean(doc.getElementById("azAuthResetDirectConfirm")?.checked);
+          const res = await resetPasswordWithPin({
+            policeNumber: pol,
+            verifyCode: verifyCode,
+            newPassword: newPassword,
+            directResetConfirmed: directResetConfirmed
+          });
           if (!res.ok) {
             setAuthFeedback(res.error || "Falha ao redefinir senha.", true);
             return;
@@ -1507,7 +1535,7 @@
           const lPass = doc.getElementById("azAuthLoginPass");
           if (lPol) lPol.value = res.policeNumber;
           if (lPass) lPass.value = "";
-          setAuthFeedback("Senha redefinida com sucesso. Seu acesso permanece ativo — entre com a nova senha.", false);
+          setAuthFeedback("Senha atualizada. Entre com a nova senha.", false);
         } finally {
           resetConfirm.disabled = false;
           resetConfirm.textContent = origLabel;

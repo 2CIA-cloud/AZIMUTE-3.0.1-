@@ -2639,7 +2639,7 @@
       '<div style="flex-shrink:0;padding:6px 14px 8px;">' +
         '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:400 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
       '</div>' +
-      '<div style="flex-shrink:0;display:flex;gap:6px;overflow-x:auto;padding:2px 14px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">' +
+      '<div style="flex-shrink:0;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 14px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">' +
         fltChip("todas", "Todas") +
         fltChip("individual", "Privadas") +
         fltChip("grupo", "Grupos") +

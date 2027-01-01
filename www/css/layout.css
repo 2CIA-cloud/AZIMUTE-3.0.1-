@@ -571,17 +571,23 @@
             border: 1px solid var(--az-border-subtle, #25221B) !important;
             box-shadow: none;
             min-width: 0 !important;
-            padding: 3px 2px !important;
+            padding: 3px 1px !important;
             min-height: 40px !important;
+        }
+        #mobileBottomNav button span {
+            white-space: nowrap !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            flex-shrink: 0 !important;
         }
         @media (max-width: 440px) {
             #mobileBottomNavGrid {
                 gap: 2px !important;
             }
             #mobileBottomNav button span {
-                font-size: 10.5px !important;
+                font-size: 9.8px !important;
                 line-height: 1.05 !important;
-                max-width: 100%;
+                max-width: none !important;
                 white-space: nowrap !important;
             }
         }
@@ -2888,6 +2894,27 @@ main#mainContainer > section#view-rede.azimute-active-view {
 }
 #azAuthGate {
   padding-bottom: calc(max(18px, var(--az-safe-bottom, 0px)) + var(--az-kb-inset, 0px)) !important;
+  background: #0D0D0D !important;
+}
+#azAuthGateCard {
+  background: #141414 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+#azAuthGateCard input,
+#azAuthGateCard select {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+#azAuthGateCard input:focus,
+#azAuthGateCard select:focus {
+  border-color: #C5A869 !important;
+}
+a[href*="google.com/maps"],
+.az-dest-action-btn,
+.az-dest-action-label {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  width: auto !important;
 }
 /* Cone de visao do usuario sempre visivel acima do mapa */
 .az-smooth-marker {

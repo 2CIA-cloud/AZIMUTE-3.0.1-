@@ -3780,12 +3780,12 @@
             } else if (tab === 'apoio') {
                 const apoios = currentDrawerUnit.apoio_abastecimento || [];
                 container.innerHTML = apoios.length ? apoios.map(a => `
-                    <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-center">
-                        <div>
+                    <div class="bg-pmmg-card p-4 rounded-xl tactical-border flex justify-between items-center gap-3">
+                        <div class="min-w-0 flex-1">
                             <h4 class="font-bold text-white text-sm">${a.nome}</h4>
                             <p class="text-xs text-gray-400">${a.endereco}</p>
                         </div>
-                        <a href="${a.maps_url || '#'}"target="_blank"class="px-3 py-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded text-xs font-bold">Mapa</a>
+                        <a href="${a.maps_url || '#'}" target="_blank" class="px-3 py-1.5 bg-pmmg-dark text-pmmg-khaki border border-pmmg-border rounded text-xs font-bold whitespace-nowrap shrink-0" style="white-space:nowrap;flex-shrink:0;width:auto;">Maps</a>
                     </div>`).join('') : `
                     <div class="bg-pmmg-card p-5 rounded-xl tactical-border">
                         <h4 class="text-base font-bold text-white">Pontos de Apoio e Abastecimento (${currentDrawerUnit.nome})</h4>
@@ -4064,7 +4064,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             if (coords && hasGps) {
                 const distKm = azimuteCalcDistKm(azimuteLastGeoLat, azimuteLastGeoLon, coords.lat, coords.lng);
                 const driveEst = calcEstimatedDriveMinutes(distKm);
-                elDist.textContent = '~' + driveEst.roadKm + 'km' + (coords.approx ? ' • Aprox. (bairro)' : '');
+                elDist.textContent = '~' + driveEst.roadKm + 'km' + (coords.approx ? ' • Aprox.' : '');
             } else {
                 elDist.textContent = 'PRIME MG';
             }
