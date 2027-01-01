@@ -36,6 +36,17 @@ public class AzimuteKeyAccessibilityService extends AccessibilityService {
 
     private FusedLocationProviderClient fusedClient;
 
+    private final Runnable singlePulseRunnable = () -> {
+        if (pulseCount == 1) {
+            pulseCount = 0;
+            AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(getApplicationContext());
+            lastActionAt = SystemClock.elapsedRealtime();
+            if (cfg.vol1PulsoEnabled && !"none".equals(cfg.vol1Pulso)) {
+                dispatchWithCapture(cfg.vol1Pulso, "vol_1_pulso");
+            }
+        }
+    };
+
     private final Runnable holdCheckRunnable = () -> {
         if (!comboActive || comboFiredHold) return;
         comboFiredHold = true;
@@ -45,17 +56,6 @@ public class AzimuteKeyAccessibilityService extends AccessibilityService {
         lastActionAt = SystemClock.elapsedRealtime();
         if (cfg.volSegurarEnabled && !"none".equals(cfg.volSegurar)) {
             dispatchWithCapture(cfg.volSegurar, "vol_segurar");
-        }
-    };
-
-    private final Runnable singlePulseRunnable = () -> {
-        if (pulseCount == 1) {
-            pulseCount = 0;
-            AzimuteShortcutsConfig cfg = AzimuteShortcutsConfig.load(getApplicationContext());
-            lastActionAt = SystemClock.elapsedRealtime();
-            if (cfg.vol1PulsoEnabled && !"none".equals(cfg.vol1Pulso)) {
-                dispatchWithCapture(cfg.vol1Pulso, "vol_1_pulso");
-            }
         }
     };
 

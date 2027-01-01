@@ -1246,6 +1246,26 @@ public class AzimuteBgMqttService extends Service {
         });
     }
 
+    private void enqueueOrSendEnvelope(JSONObject env) {
+        if (env == null) return;
+        final OutputStream out = activeOut;
+        if (out == null || !mqttConnected || !osNetworkAvailable) {
+            enqueuePendingPosPacket(env);
+            return;
+        }
+        bgPosPublishExec.execute(() -> {
+            try {
+                String token = encryptToken(env.toString());
+                if (token == null) return;
+                String hash = roomTopicHash(roomCode, tenantPrefix);
+                String ns = (tenantPrefix == null || tenantPrefix.isEmpty()) ? "azimute/v3" : tenantPrefix;
+                sendMqttPublish(out, ns + "/turno/" + hash, token);
+            } catch (Throwable ignored) {
+                enqueuePendingPosPacket(env);
+            }
+        });
+    }
+
     private void teardown() {
         running = false;
         cancelWatchdogAlarm();
