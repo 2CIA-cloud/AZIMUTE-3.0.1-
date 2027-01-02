@@ -137,8 +137,8 @@ h1, h2, h3, h4, h5, p, span, strong, div, a, label, td, th, li, summary {
     font-size: 15px !important;
     line-height: 1.45 !important;
 }
-.text-gray-400 { color: #A8A8A8 !important; }
-.text-gray-500 { color: #8A8A8A !important; }
+.text-gray-400 { color: var(--az-text-secondary) !important; }
+.text-gray-500 { color: var(--az-text-muted) !important; }
 button.uppercase, a.uppercase { text-transform: none !important; }
 
 * {
@@ -211,18 +211,18 @@ svg.lucide { flex-shrink: 0; }
 .hidden { display: none; }
 
 /* Paleta PMMG estatica (contraste garantido mesmo offline) */
-.text-pmmg-khaki, .text-pmmg-gold { color: #C5A869; }
+.text-pmmg-khaki, .text-pmmg-gold { color: var(--az-accent); }
 .text-pmmg-black { color: #0D0D0D; }
-.text-white { color: #FFFFFF; }
-.text-gray-200 { color: #E5E7EB; }
-.text-gray-300 { color: #D1D5DB; }
-.text-gray-400 { color: #9CA3AF; }
+.text-white { color: var(--az-text-primary); }
+.text-gray-200 { color: var(--az-text-primary); }
+.text-gray-300 { color: var(--az-text-secondary); }
+.text-gray-400 { color: var(--az-text-secondary); }
 .text-red-500 { color: #EF4444; }
 .text-red-400 { color: #F87171; }
 .text-emerald-400 { color: #4ADE80; }
 .bg-pmmg-black { background-color: var(--az-surface-base); }
 .bg-pmmg-dark, .bg-pmmg-card { background-color: var(--az-surface-card); }
-.bg-pmmg-khaki { background-color: #C5A869; }
+.bg-pmmg-khaki { background-color: var(--az-accent); }
 .bg-pmmg-khakiBadge { background-color: #26231C; }
 .bg-pmmg-black\/90, .bg-pmmg-black\/95, .bg-pmmg-black\/85, .bg-pmmg-black\/80, .bg-pmmg-black\/60, .bg-pmmg-black\/40 { background-color: var(--az-surface-base); }
 .bg-pmmg-dark\/90, .bg-pmmg-dark\/95, .bg-pmmg-card\/90, .bg-pmmg-card\/95, .bg-pmmg-card\/60 { background-color: var(--az-surface-card); }
@@ -232,7 +232,7 @@ svg.lucide { flex-shrink: 0; }
 .border-t { border-top-width: 1px; border-top-style: solid; }
 .border-b { border-bottom-width: 1px; border-bottom-style: solid; }
 .border-pmmg-border { border-color: var(--az-border-subtle); }
-.border-pmmg-gold, .border-pmmg-khaki { border-color: #C5A869; }
+.border-pmmg-gold, .border-pmmg-khaki { border-color: var(--az-border-subtle); }
 .border-pmmg-gold\/30, .border-pmmg-khaki\/30, .border-pmmg-khaki\/25 { border-color: rgba(197, 168, 105, 0.24); }
 .border-pmmg-gold\/40, .border-pmmg-khaki\/40, .border-pmmg-gold\/45, .border-pmmg-khaki\/45 { border-color: rgba(197, 168, 105, 0.34); }
 .border-pmmg-gold\/50, .border-pmmg-khaki\/50 { border-color: rgba(197, 168, 105, 0.42); }
@@ -264,13 +264,13 @@ svg.lucide { flex-shrink: 0; }
 .bg-\[\#222\] { background-color: var(--az-surface-elevated); }
 .bg-\[\#26231c\] { background-color: #1D1A14; }
 .bg-\[\#2A1010\] { background-color: #2A1010; }
-.bg-\[\#C5A869\] { background-color: #C5A869; }
+.bg-\[\#C5A869\] { background-color: var(--az-accent); }
 .hover\:bg-\[\#191610\]:hover { background-color: #191610; }
 .hover\:bg-\[\#1E1E1E\]:hover { background-color: #1E1E1E; }
 .hover\:bg-\[\#221E15\]:hover { background-color: #221E15; }
-.border-\[\#2E2B24\], .border-\[\#2e2b24\] { border-color: #2E2B24; }
-.border-\[\#332E24\] { border-color: #332E24; }
-.border-\[\#C5A869\] { border-color: #C5A869; }
+.border-\[\#2E2B24\], .border-\[\#2e2b24\] { border-color: var(--az-border-subtle); }
+.border-\[\#332E24\] { border-color: var(--az-border-subtle); }
+.border-\[\#C5A869\] { border-color: var(--az-border-subtle); }
 .border-\[\#C5A869\]\/40 { border-color: rgba(197, 168, 105, 0.40); }
 .border-\[\#C5A869\]\/45 { border-color: rgba(197, 168, 105, 0.45); }
 .border-\[\#C5A869\]\/50 { border-color: rgba(197, 168, 105, 0.50); }
@@ -279,11 +279,11 @@ svg.lucide { flex-shrink: 0; }
 .border-\[\#C5A869\]\/70 { border-color: rgba(197, 168, 105, 0.70); }
 .border-\[\#C5A869\]\/80 { border-color: rgba(197, 168, 105, 0.80); }
 .border-\[\#4ADE80\] { border-color: #4ADE80; }
-.focus\:border-\[\#C5A869\]:focus { border-color: #C5A869; }
+.focus\:border-\[\#C5A869\]:focus { border-color: var(--az-border-focus); }
 .text-\[\#010101\] { color: #010101; }
-.text-\[\#C5A869\] { color: #C5A869; }
-.text-\[\#F2F0EA\] { color: #F2F0EA; }
-.text-\[\#F0F0F0\] { color: #F0F0F0; }
+.text-\[\#C5A869\] { color: var(--az-accent); }
+.text-\[\#F2F0EA\] { color: var(--az-text-primary); }
+.text-\[\#F0F0F0\] { color: var(--az-text-primary); }
 .text-\[\#4ADE80\] { color: #4ADE80; }
 [class*="border-pmmg-"], [class*="border-\[\#"] { border-style: solid; }
 
@@ -380,15 +380,15 @@ textarea {
 section:not(#view-estadios) [class*="border-sky-"],
 section:not(#view-estadios) [class*="border-indigo-"],
 section:not(#view-estadios) [class*="border-purple-"],
-section:not(#view-estadios) [class*="border-blue-"] { border-color: #C5A869 !important; }
+section:not(#view-estadios) [class*="border-blue-"] { border-color: var(--az-border-subtle) !important; }
 section:not(#view-estadios) [class*="text-sky-"],
 section:not(#view-estadios) [class*="text-indigo-"],
 section:not(#view-estadios) [class*="text-purple-"],
-section:not(#view-estadios) [class*="text-blue-"] { color: #C5A869 !important; }
+section:not(#view-estadios) [class*="text-blue-"] { color: var(--az-accent) !important; }
 section:not(#view-estadios) [class*="bg-sky-"],
 section:not(#view-estadios) [class*="bg-indigo-"],
 section:not(#view-estadios) [class*="bg-purple-"],
-section:not(#view-estadios) [class*="bg-blue-"] { background-color: #161616 !important; }
+section:not(#view-estadios) [class*="bg-blue-"] { background-color: var(--az-surface) !important; }
 
 /* FOUC guard */
 html.az-fouc-pending body { opacity: 0; }

@@ -124,7 +124,7 @@
                     </span>
                     <div class="min-w-0">
                         <h2 id="azAuthTitle" class="text-base font-bold text-[var(--az-text-primary)] tracking-wide leading-tight">AZIMUTE</h2>
-                        <span class="text-[12px] text-[#A8A8A8] block">Acesso ao sistema</span>
+                        <span class="text-[12px] text-[var(--az-text-secondary)] block">Acesso ao sistema</span>
                     </div>
                 </div>
             </div>
@@ -135,76 +135,76 @@
             <div id="azAuthPendingCard" class="hidden bg-[var(--az-bg)] border border-[var(--az-border-subtle)] rounded-xl p-4 text-center space-y-3">
                 <div class="text-xs font-bold uppercase tracking-wider text-[var(--az-accent)]">Verificação pendente</div>
                 <p id="azAuthPendingMsg" class="text-sm font-semibold text-[var(--az-text-primary)] leading-snug">Cadastro salvo. Aguardando validação de acesso.</p>
-                <p id="azAuthPendingMeta" class="text-[12px] text-[#A8A8A8]"></p>
+                <p id="azAuthPendingMeta" class="text-[12px] text-[var(--az-text-secondary)]"></p>
                 <button type="button" id="azAuthPendingBackBtn" class="min-h-[44px] w-full rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-[var(--az-accent)] text-xs font-bold cursor-pointer">Voltar para Login</button>
             </div>
 
             <div id="azAuthFormsWrap" class="space-y-3">
                 <div class="grid grid-cols-2 gap-1.5 bg-[var(--az-surface-elevated,#1E1E1E)] p-1 rounded-[var(--az-radius-control,10px)]">
-                    <button type="button" id="azAuthTabLogin" class="is-active min-h-[40px] rounded-lg font-bold text-xs cursor-pointer" style="background:var(--az-accent);color:#0D0D0D;">Entrar</button>
-                    <button type="button" id="azAuthTabRegister" class="min-h-[40px] rounded-lg font-semibold text-xs cursor-pointer" style="background:transparent;color:var(--az-text-secondary);">Novo Cadastro</button>
+                    <button type="button" id="azAuthTabLogin" class="is-active min-h-[40px] rounded-lg font-bold text-xs cursor-pointer" style="background:var(--az-surface-elevated);color:var(--az-text-primary);border-bottom:2px solid var(--az-accent);">Entrar</button>
+                    <button type="button" id="azAuthTabRegister" class="min-h-[40px] rounded-lg font-semibold text-xs cursor-pointer" style="background:transparent;color:var(--az-text-secondary);border-bottom:2px solid transparent;">Novo Cadastro</button>
                 </div>
 
                 <div id="azAuthLoginPane" class="space-y-3">
                     <div>
-                        <label for="azAuthLoginPol" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Usuário</label>
-                        <input type="text" id="azAuthLoginPol" autocomplete="username" placeholder="Usuário ou número" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-sm text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <label for="azAuthLoginPol" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Usuário</label>
+                        <input type="text" id="azAuthLoginPol" autocomplete="username" placeholder="Usuário ou número" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-sm text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                     </div>
                     <div>
-                        <label for="azAuthLoginPass" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Senha</label>
-                        <input type="password" id="azAuthLoginPass" autocomplete="current-password" placeholder="Sua senha" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-sm text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <label for="azAuthLoginPass" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Senha</label>
+                        <input type="password" id="azAuthLoginPass" autocomplete="current-password" placeholder="Sua senha" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-sm text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                     </div>
                     <button type="button" id="azAuthLoginBtn" class="min-h-[44px] w-full rounded-xl bg-[var(--az-accent)] text-[#0D0D0D] font-bold text-sm cursor-pointer">Entrar</button>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--az-border-subtle)]">
-                        <button type="button" id="azAuthForgotPassBtn" class="min-h-[36px] px-1 text-xs font-medium text-[#A8A8A8] hover:text-[var(--az-accent)] cursor-pointer">Esqueci minha senha</button>
+                        <button type="button" id="azAuthForgotPassBtn" class="min-h-[36px] px-1 text-xs font-medium text-[var(--az-text-secondary)] hover:text-[var(--az-accent)] cursor-pointer">Esqueci minha senha</button>
                         <button type="button" id="azAuthToggleMasterBtn" class="min-h-[36px] px-1 text-xs font-medium text-[var(--az-accent)] cursor-pointer">Acesso de Administradores</button>
                     </div>
                     <div id="azAuthResetPassBox" class="hidden bg-[var(--az-bg)] border border-[var(--az-border-subtle)] rounded-xl p-3 space-y-2.5">
                         <span class="text-xs font-bold text-[var(--az-accent)] block">Recuperação de Senha</span>
-                        <input type="text" id="azAuthResetPolInput" placeholder="Usuário" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
-                        <input type="text" id="azAuthResetVerifyInput" placeholder="PIN de recuperação (opcional se reset local)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
-                        <input type="password" id="azAuthResetNewPassInput" autocomplete="new-password" placeholder="Nova senha (mín. 4 caracteres)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
-                        <label class="flex items-center gap-2 text-xs text-[#A8A8A8] cursor-pointer select-none">
+                        <input type="text" id="azAuthResetPolInput" placeholder="Usuário" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <input type="text" id="azAuthResetVerifyInput" placeholder="PIN de recuperação (opcional se reset local)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <input type="password" id="azAuthResetNewPassInput" autocomplete="new-password" placeholder="Nova senha (mín. 4 caracteres)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <label class="flex items-center gap-2 text-xs text-[var(--az-text-secondary)] cursor-pointer select-none">
                             <input type="checkbox" id="azAuthResetDirectConfirm" class="w-4 h-4 accent-[var(--az-accent)]">
                             <span>Confirmar redefinição local nesta instalação</span>
                         </label>
                         <div class="flex gap-2">
                             <button type="button" id="azAuthResetConfirmBtn" class="min-h-[42px] flex-1 rounded-xl bg-[var(--az-accent)] text-[#0D0D0D] text-xs font-bold cursor-pointer">Atualizar Senha</button>
-                            <button type="button" id="azAuthResetCancelBtn" class="min-h-[42px] px-3 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-[#A8A8A8] text-xs font-semibold cursor-pointer">Cancelar</button>
+                            <button type="button" id="azAuthResetCancelBtn" class="min-h-[42px] px-3 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-[var(--az-text-secondary)] text-xs font-semibold cursor-pointer">Cancelar</button>
                         </div>
                     </div>
                     <div id="azAuthMasterPinBox" class="hidden mt-2 flex gap-2">
-                        <input type="password" id="azAuthMasterPinInput" autocomplete="off" placeholder="PIN Administrativo" class="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
-                        <button type="button" id="azAuthMasterPinBtn" class="min-h-[42px] px-4 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)]/60 text-[var(--az-accent)] text-xs font-bold cursor-pointer shrink-0">Liberar</button>
+                        <input type="password" id="azAuthMasterPinInput" autocomplete="off" placeholder="PIN Administrativo" class="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <button type="button" id="azAuthMasterPinBtn" class="min-h-[42px] px-4 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-[var(--az-accent)] text-xs font-bold cursor-pointer shrink-0">Liberar</button>
                     </div>
                 </div>
 
                 <div id="azAuthRegisterPane" class="hidden space-y-2.5">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                            <label for="azAuthRegName" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Nome de Guerra</label>
-                            <input type="text" id="azAuthRegName" placeholder="Ex: Cb Silva / Bravo 01" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegName" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Nome de Guerra</label>
+                            <input type="text" id="azAuthRegName" placeholder="Ex: Cb Silva / Bravo 01" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegPol" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Usuário</label>
-                            <input type="text" id="azAuthRegPol" placeholder="Número ou login" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegPol" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Usuário</label>
+                            <input type="text" id="azAuthRegPol" placeholder="Número ou login" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegPhone" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Telefone</label>
-                            <input type="tel" id="azAuthRegPhone" placeholder="(31) 99999-0000" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegPhone" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Telefone</label>
+                            <input type="tel" id="azAuthRegPhone" placeholder="(31) 99999-0000" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegIce" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Contato ICE</label>
-                            <input type="tel" id="azAuthRegIce" placeholder="Telefone ICE" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegIce" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Contato ICE</label>
+                            <input type="tel" id="azAuthRegIce" placeholder="Telefone ICE" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegPass" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Senha</label>
-                            <input type="password" id="azAuthRegPass" autocomplete="new-password" placeholder="Mínimo 4 caracteres" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegPass" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Senha</label>
+                            <input type="password" id="azAuthRegPass" autocomplete="new-password" placeholder="Mínimo 4 caracteres" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegBlood" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Tipo Sanguíneo</label>
-                            <select id="azAuthRegBlood" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs font-semibold text-[var(--az-text-primary)] cursor-pointer">
+                            <label for="azAuthRegBlood" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Tipo Sanguíneo</label>
+                            <select id="azAuthRegBlood" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs font-semibold text-[var(--az-text-primary)] cursor-pointer">
                                 <option value="Não informado">Não informado</option>
                                 <option value="O+">O+</option><option value="O-">O-</option>
                                 <option value="A+">A+</option><option value="A-">A-</option>
@@ -213,12 +213,12 @@
                             </select>
                         </div>
                         <div>
-                            <label for="azAuthRegAllergies" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Alergias</label>
-                            <input type="text" id="azAuthRegAllergies" placeholder="Medicamentos, alimentos ou Nenhuma" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                            <label for="azAuthRegAllergies" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Alergias</label>
+                            <input type="text" id="azAuthRegAllergies" placeholder="Medicamentos, alimentos ou Nenhuma" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                         </div>
                         <div>
-                            <label for="azAuthRegDeviceRole" class="text-xs font-semibold text-[#A8A8A8] block mb-1">Tipo de Aparelho</label>
-                            <select id="azAuthRegDeviceRole" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs font-semibold text-[var(--az-text-primary)] cursor-pointer">
+                            <label for="azAuthRegDeviceRole" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">Tipo de Aparelho</label>
+                            <select id="azAuthRegDeviceRole" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs font-semibold text-[var(--az-text-primary)] cursor-pointer">
                                 <option value="colete">Secundário (Colete)</option>
                                 <option value="bolso">Principal (Bolso)</option>
                                 <option value="pc">Base / PC</option>
@@ -226,8 +226,8 @@
                         </div>
                     </div>
                     <div>
-                        <label for="azAuthRegRecoveryPin" class="text-xs font-semibold text-[#A8A8A8] block mb-1">PIN de Recuperação (4–6 dígitos • Opcional)</label>
-                        <input type="text" id="azAuthRegRecoveryPin" maxlength="8" placeholder="Opcional (padrão: 4 últimos dígitos do telefone)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[rgba(255,255,255,0.1)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
+                        <label for="azAuthRegRecoveryPin" class="text-xs font-semibold text-[var(--az-text-secondary)] block mb-1">PIN de Recuperação (4–6 dígitos • Opcional)</label>
+                        <input type="text" id="azAuthRegRecoveryPin" maxlength="8" placeholder="Opcional (padrão: 4 últimos dígitos do telefone)" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-xs text-[var(--az-text-primary)] focus:outline-none focus:border-[var(--az-border-subtle)]">
                     </div>
                     <button type="button" id="azAuthRegBtn" class="min-h-[44px] w-full rounded-xl bg-[var(--az-accent)] text-[#0D0D0D] font-bold text-sm cursor-pointer">Salvar Cadastro</button>
                 </div>
@@ -266,12 +266,12 @@
                         <span id="azHeaderNetStatusText">ONLINE</span>
                     </button>
                     <!-- Data, Hora e Bateria Discretos em Tempo Real -->
-                    <div id="fullscreenDateTimeBadge" class="inline-flex items-center gap-1 px-1.5 h-8 rounded-lg bg-[var(--az-bg)] border border-pmmg-border text-[10.5px] font-mono text-[var(--az-text-secondary)] tracking-tight select-none shrink-0" title="Data, Hora e Bateria">
+                    <div id="fullscreenDateTimeBadge" class="inline-flex items-center gap-1 px-1.5 h-8 rounded-lg bg-[var(--az-bg)] border border-[var(--az-border-subtle)] text-[10.5px] font-mono text-[var(--az-text-secondary)] tracking-tight select-none shrink-0" title="Data, Hora e Bateria">
                         <span id="fullscreenDateText" class="text-[var(--az-text-secondary)] hidden sm:inline">--/--</span>
-                        <span class="text-pmmg-khaki/50 hidden sm:inline">•</span>
-                        <strong id="fullscreenTimeText" class="text-pmmg-khaki font-bold">--:--</strong>
-                        <span id="headerBatterySep" class="text-pmmg-khaki/40 hidden">|</span>
-                        <span id="headerBatteryBadge" class="hidden items-center gap-0.5 text-[10.5px] font-mono font-bold text-gray-200">
+                        <span class="text-[var(--az-text-muted)] hidden sm:inline">•</span>
+                        <strong id="fullscreenTimeText" class="text-[var(--az-text-primary)] font-bold">--:--</strong>
+                        <span id="headerBatterySep" class="text-[var(--az-text-muted)] hidden">|</span>
+                        <span id="headerBatteryBadge" class="hidden items-center gap-0.5 text-[10.5px] font-mono font-bold text-[var(--az-text-primary)]">
                             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="text-[var(--az-accent)] shrink-0" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
                             <span id="headerBatteryText">--%</span>
                         </span>

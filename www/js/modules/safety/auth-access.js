@@ -1458,13 +1458,15 @@
     const paneReg = doc.getElementById("azAuthRegisterPane");
     if (tabLogin) {
       tabLogin.classList.toggle("is-active", !isReg);
-      tabLogin.style.background = !isReg ? "#C5A869" : "#161616";
-      tabLogin.style.color = !isReg ? "#010101" : "#E5E7EB";
+      tabLogin.style.background = !isReg ? "var(--az-surface-elevated)" : "transparent";
+      tabLogin.style.color = !isReg ? "var(--az-text-primary)" : "var(--az-text-secondary)";
+      tabLogin.style.borderBottom = !isReg ? "2px solid var(--az-accent)" : "2px solid transparent";
     }
     if (tabReg) {
       tabReg.classList.toggle("is-active", isReg);
-      tabReg.style.background = isReg ? "#C5A869" : "#161616";
-      tabReg.style.color = isReg ? "#010101" : "#E5E7EB";
+      tabReg.style.background = isReg ? "var(--az-surface-elevated)" : "transparent";
+      tabReg.style.color = isReg ? "var(--az-text-primary)" : "var(--az-text-secondary)";
+      tabReg.style.borderBottom = isReg ? "2px solid var(--az-accent)" : "2px solid transparent";
     }
     if (paneLogin) paneLogin.classList.toggle("hidden", isReg);
     if (paneReg) paneReg.classList.toggle("hidden", !isReg);
