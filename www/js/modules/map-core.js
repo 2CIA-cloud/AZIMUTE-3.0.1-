@@ -973,7 +973,13 @@ function initAzimuteGeo() {
     isHeadingManuallyLocked = !!locked;
     if (lockBadge) {
       lockBadge.classList.toggle("is-locked", isHeadingManuallyLocked);
-      lockBadge.innerHTML = isHeadingManuallyLocked ? "<span>RUMO TRAVADO</span>" : "<span>RUMO LIVRE</span>";
+      let span = lockBadge.querySelector("span");
+      if (!span) {
+        span = document.createElement("span");
+        lockBadge.textContent = "";
+        lockBadge.appendChild(span);
+      }
+      span.textContent = isHeadingManuallyLocked ? "RUMO TRAVADO" : "RUMO LIVRE";
     }
     if (calLockToggleBtn) {
       calLockToggleBtn.textContent = isHeadingManuallyLocked ? "Destravar Rumo" : "Travar Rumo ao Digitar";
@@ -2629,15 +2635,31 @@ function initAzimuteGeo() {
   function setQuadFetchIndicator(state, text) {
     const badge = document.getElementById("azQuadFetchBadge");
     if (!badge) return;
+    let dot = badge.querySelector(".az-quad-pulse-dot");
+    let txt = badge.querySelector(".az-quad-status-text");
+    if (!dot || !txt) {
+      badge.textContent = "";
+      dot = document.createElement("span");
+      dot.className = "az-quad-pulse-dot";
+      txt = document.createElement("span");
+      txt.className = "az-quad-status-text";
+      badge.appendChild(dot);
+      badge.appendChild(txt);
+    }
     if (state === "searching") {
       badge.className = "az-quad-inline-hint az-quad-searching";
-      badge.innerHTML = `<span class="az-quad-pulse-dot"></span><span>${text || "Buscando..."}</span>`;
+      dot.style.display = "";
+      dot.style.background = "";
+      txt.textContent = text || "Buscando...";
     } else if (state === "error") {
       badge.className = "az-quad-inline-hint az-quad-searching";
-      badge.innerHTML = `<span class="az-quad-pulse-dot" style="background:#F87171;"></span><span>${text || "Reconectando..."}</span>`;
+      dot.style.display = "";
+      dot.style.background = "#F87171";
+      txt.textContent = text || "Reconectando...";
     } else {
       badge.className = "az-quad-inline-hint";
-      badge.textContent = text || "PRONTO";
+      dot.style.display = "none";
+      txt.textContent = text || "PRONTO";
     }
   }
 
@@ -3173,10 +3195,26 @@ function initAzimuteGeo() {
 
     if (lastPos) {
       const km = calcDistanceKm(lastPos[0], lastPos[1], latNum, lngNum).toFixed(1);
-      if (targetEl) targetEl.innerHTML = `Destino: <strong>${title} (${km} km)</strong>`;
+      if (targetEl) {
+        let s = targetEl.querySelector("strong");
+        if (!s) {
+          targetEl.textContent = "Destino: ";
+          s = document.createElement("strong");
+          targetEl.appendChild(s);
+        }
+        s.textContent = `${title} (${km} km)`;
+      }
       if (statusEl) statusEl.textContent = "Rota pronta";
     } else {
-      if (targetEl) targetEl.innerHTML = `Destino: <strong>${title}</strong>`;
+      if (targetEl) {
+        let s = targetEl.querySelector("strong");
+        if (!s) {
+          targetEl.textContent = "Destino: ";
+          s = document.createElement("strong");
+          targetEl.appendChild(s);
+        }
+        s.textContent = String(title || "");
+      }
       if (statusEl) statusEl.textContent = "Destino localizado";
     }
     drawOrbeVectorAndRing();
@@ -3996,11 +4034,23 @@ function initAzimuteGeo() {
       finalKm = km;
       finalMin = min;
       const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
-      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${km} km / ${formatDurationMin(min)}]</strong>`;
+      let s1 = targetEl.querySelector("strong");
+      if (!s1) {
+        targetEl.textContent = "Destino: ";
+        s1 = document.createElement("strong");
+        targetEl.appendChild(s1);
+      }
+      s1.textContent = `${destName} [${modeLabel}: ${km} km / ${formatDurationMin(min)}]`;
       window.azimuteBuildRouteBriefing(destLat, destLng, destName, km, min);
     } else {
       const modeLabel = currentTravelMode === "pe" ? "A pe" : currentTravelMode === "moto" ? "Moto" : "Carro";
-      targetEl.innerHTML = `Destino: <strong>${destName} [${modeLabel}: ${directKm} km / ~${formatDurationMin(directMin)}]</strong>`;
+      let s2 = targetEl.querySelector("strong");
+      if (!s2) {
+        targetEl.textContent = "Destino: ";
+        s2 = document.createElement("strong");
+        targetEl.appendChild(s2);
+      }
+      s2.textContent = `${destName} [${modeLabel}: ${directKm} km / ~${formatDurationMin(directMin)}]`;
     }
     window._azLastRouteKm = finalKm;
     window._azLastRouteMin = finalMin;

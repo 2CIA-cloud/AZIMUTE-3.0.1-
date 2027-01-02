@@ -730,10 +730,10 @@
 
     const borderCol = rec.emergency ? "#EF4444" : "#C5A869";
     const statusBadge = access.reason === "emergency_override"
-      ? '<span style="background:#7F1D1D;color:#FFFFFF;border:1px solid #EF4444;padding:2px 6px;border-radius:5px;font-size:12px;font-weight:900;">EMERGENCIA • LIBERADO</span>'
+      ? '<span class="az-badge bg-[#7F1D1D] text-white border border-[#EF4444]">EMERGENCIA • LIBERADO</span>'
       : (access.allowed
-          ? '<span style="background:#0B1F14;color:#4ADE80;border:1px solid #22C55E;padding:2px 6px;border-radius:5px;font-size:12px;font-weight:900;">GUARNICAO AUTORIZADA</span>'
-          : '<span style="background:#161616;color:#F59E0B;border:1px solid #C5A869;padding:2px 6px;border-radius:5px;font-size:12px;font-weight:900;">PRIVADO • LIBERA NO SOS</span>');
+          ? '<span class="az-badge bg-[#0B1F14] text-[#4ADE80] border border-[#22C55E]">GUARNICAO AUTORIZADA</span>'
+          : '<span class="az-badge bg-[var(--az-surface)] text-[#F59E0B] border border-[var(--az-accent)]">PRIVADO • LIBERA NO SOS</span>');
 
     let medRows = "";
     const evalCtx = Object.assign({}, ctx || {}, {
@@ -763,33 +763,33 @@
         ? rec.ifakSummary.filter(function (x) { return Number(x.qty) > 0; }).map(function (x) { return x.label + " (" + x.qty + ")"; })
         : [];
       medRows = [
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;">',
-          '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
-            '<div style="font-size:12px;color:#C5A869;font-weight:800;">TIPO SANGUINEO</div>',
-            '<div style="font-size:14px;color:#FFFFFF;font-weight:900;">' + (showBlood ? escapeHtml(rec.bloodType || "NI") : '<span style="font-size:12px;color:#9CA3AF;">Privado</span>') + '</div>',
+        '<div class="grid grid-cols-2 gap-1.5 mt-1.5">',
+          '<div class="az-card-elev p-2">',
+            '<div class="text-xs font-bold text-[var(--az-accent)]">TIPO SANGUINEO</div>',
+            '<div style="font-size:14px;color:#FFFFFF;font-weight:900;">' + (showBlood ? escapeHtml(rec.bloodType || "NI") : '<span class="text-xs text-[var(--az-text-muted)]">Privado</span>') + '</div>',
           '</div>',
-          '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;">',
-            '<div style="font-size:12px;color:#C5A869;font-weight:800;">UNIDADE</div>',
+          '<div class="az-card-elev p-2">',
+            '<div class="text-xs font-bold text-[var(--az-accent)]">UNIDADE</div>',
             '<div style="font-size:12px;color:#FFFFFF;font-weight:800;">' + escapeHtml(rec.unitBpmCia || "Nao informada") + '</div>',
           '</div>',
         '</div>',
-        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
-          '<div style="font-size:12px;color:#C5A869;font-weight:800;">TELEFONE DO INTEGRANTE</div>',
+        '<div class="az-card-elev p-2 mt-1.5">',
+          '<div class="text-xs font-bold text-[var(--az-accent)]">TELEFONE DO INTEGRANTE</div>',
           '<div style="font-size:12px;color:#FFFFFF;font-weight:800;">' + (access.allowed ? phoneHtml : '<span style="color:#9CA3AF;">Privado</span>') + '</div>',
         '</div>',
-        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
-          '<div style="font-size:12px;color:#C5A869;font-weight:800;">ALERGIAS</div>',
+        '<div class="az-card-elev p-2 mt-1.5">',
+          '<div class="text-xs font-bold text-[var(--az-accent)]">ALERGIAS</div>',
           '<div style="font-size:12px;color:' + (showAllergies && rec.allergies ? "#FCA5A5" : "#D1D5DB") + ';font-weight:800;">' + (showAllergies ? escapeHtml(rec.allergies || "Nenhuma conhecida informada") : "Privado") + '</div>',
         '</div>',
-        '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;">',
-          '<div style="font-size:12px;color:#C5A869;font-weight:800;">CONDICOES / USO CONTINUO</div>',
+        '<div class="az-card-elev p-2 mt-1.5">',
+          '<div class="text-xs font-bold text-[var(--az-accent)]">CONDICOES / USO CONTINUO</div>',
           '<div style="font-size:12px;color:#F2F0EA;">' + (showCond ? escapeHtml(rec.medicalConditions || "Sem restricoes cadastradas") : "Privado") + '</div>',
         '</div>',
         (showIfak && ifakAvail.length
-          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:12px;color:#C5A869;font-weight:800;">IFAK DISPONIVEL</div><div style="font-size:12px;color:#D6D3C9;">' + escapeHtml(ifakAvail.join(", ")) + '</div></div>'
+          ? '<div class="az-card-elev p-2 mt-1.5"><div class="text-xs font-bold text-[var(--az-accent)]">IFAK DISPONIVEL</div><div style="font-size:12px;color:#D6D3C9;">' + escapeHtml(ifakAvail.join(", ")) + '</div></div>'
           : ''),
         (contactsHtml
-          ? '<div style="background:#161616;border:1px solid #2E2B24;border-radius:7px;padding:6px;margin-top:6px;"><div style="font-size:12px;color:#C5A869;font-weight:800;">CONTATOS DE EMERGENCIA</div><div style="font-size:12px;color:#FFFFFF;">' + contactsHtml + '</div></div>'
+          ? '<div class="az-card-elev p-2 mt-1.5"><div class="text-xs font-bold text-[var(--az-accent)]">CONTATOS DE EMERGENCIA</div><div style="font-size:12px;color:#FFFFFF;">' + contactsHtml + '</div></div>'
           : '')
       ].join("");
     } else {
@@ -799,7 +799,7 @@
     return [
       '<div class="az-med-card" data-med-uid="' + escapeHtml(rec.uid) + '" style="margin-top:8px;background:#010101;border:1.5px solid ' + borderCol + ';border-radius:10px;padding:8px;font-family:\'JetBrains Mono\',monospace;">',
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">',
-          '<span style="font-size:12px;font-weight:900;color:#C5A869;">CARTAO MEDICO / APH (OFFLINE)</span>',
+          '<span class="text-xs font-bold text-[var(--az-accent)]">CARTAO MEDICO / APH (OFFLINE)</span>',
           statusBadge,
         '</div>',
         medRows,
@@ -994,8 +994,8 @@
       '<div style="font-size:12px;font-weight:900;letter-spacing:0.6px;color:#C5A869;margin-bottom:4px;">CONVITE DE SALA TATICA</div>' +
       '<div style="font-size:12.5px;font-weight:700;margin-bottom:10px;"><strong>' + escapeHtml(fromQra) + '</strong> convidou voce para a Sala <strong>' + escapeHtml(room) + '</strong>.</div>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
-        '<button type="button" id="azInvDeclineBtn" style="min-height:38px;padding:0 12px;border-radius:8px;background:#1E1E1E;border:1px solid #3A362C;color:#9CA3AF;font-size:12px;font-weight:800;cursor:pointer;">IGNORAR</button>' +
-        '<button type="button" id="azInvAcceptBtn" style="min-height:38px;padding:0 14px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#050505;font-size:12px;font-weight:900;cursor:pointer;">ENTRAR NA SALA</button>' +
+        '<button type="button" id="azInvDeclineBtn" class="az-btn-ghost text-[var(--az-text-muted)]">IGNORAR</button>' +
+        '<button type="button" id="azInvAcceptBtn" class="az-btn-primary">ENTRAR NA SALA</button>' +
       '</div>';
     document.body.appendChild(card);
     card.querySelector("#azInvDeclineBtn")?.addEventListener("click", () => card.remove());
@@ -1160,16 +1160,16 @@
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
             '<div>',
               '<div style="font-size:12px;font-weight:900;color:#C5A869;letter-spacing:0.6px;">CADASTRO UNICO &amp; FICHA MEDICA APH</div>',
-              '<div id="azAcctModalSub" style="font-size:12px;font-weight:900;color:#FFFFFF;">PRIMÁRIO + SECUNDÁRIO (CACHE OFFLINE)</div>',
+              '<div id="azAcctModalSub" class="text-xs font-bold text-[var(--az-text-primary)]">PRIMÁRIO + SECUNDÁRIO (CACHE OFFLINE)</div>',
             '</div>',
             '<button type="button" id="azAcctCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
           '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">',
             '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">',
-              '<div style="font-size:12px;font-weight:900;color:#C5A869;">1. LOGIN / CONTA &amp; PAPEL DO APARELHO</div>',
+              '<div class="text-xs font-bold text-[var(--az-accent)]">1. LOGIN / CONTA &amp; PAPEL DO APARELHO</div>',
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
-                '<input id="azAcctIdInput" type="text" placeholder="Conta / Indicativo / Matricula" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
-                '<input id="azAcctPassInput" type="password" placeholder="Senha Sincronizacao" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
+                '<input id="azAcctIdInput" type="text" placeholder="Conta / Indicativo / Matricula" class="az-input">',
+                '<input id="azAcctPassInput" type="password" placeholder="Senha Sincronizacao" class="az-input">',
               '</div>',
               '<label style="font-size:12px;font-weight:800;color:#C5A869;">PAPEL DESTE APARELHO NA CONTA</label>',
               '<select id="azAcctRoleSelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:12px;font-weight:800;">',
@@ -1178,16 +1178,16 @@
                 '<option value="pc">Base / PC</option>',
               '</select>',
               '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
-                '<button type="button" id="azAcctLoginBtn" style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Conectar / Salvar Conta</button>',
-                '<button type="button" id="azAcctSyncNowBtn" style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Sincronizar Agora</button>',
+                '<button type="button" id="azAcctLoginBtn" class="az-btn-primary flex-1">Conectar / Salvar Conta</button>',
+                '<button type="button" id="azAcctSyncNowBtn" class="az-btn-ghost flex-1 text-[var(--az-accent)] border-[var(--az-accent)]">Sincronizar Agora</button>',
               '</div>',
-              '<div id="azAcctSyncStatusTxt" style="font-size:12px;color:#9CA3AF;">Cache offline ativo (IndexedDB + localStorage).</div>',
+              '<div id="azAcctSyncStatusTxt" class="text-xs text-[var(--az-text-muted)]">Cache offline ativo (IndexedDB + localStorage).</div>',
             '</div>',
             '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">',
-              '<div style="font-size:12px;font-weight:900;color:#C5A869;">2. FICHA MÉDICA (APH / M.A.R.C.H)</div>',
+              '<div class="text-xs font-bold text-[var(--az-accent)]">2. FICHA MÉDICA (APH / M.A.R.C.H)</div>',
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">',
-                '<input id="azMedIndicativoInput" type="text" placeholder="Indicativo / Nome de Guerra" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
-                '<input id="azMedUnitInput" type="text" placeholder="Unidade (BPM / Cia)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
+                '<input id="azMedIndicativoInput" type="text" placeholder="Indicativo / Nome de Guerra" class="az-input">',
+                '<input id="azMedUnitInput" type="text" placeholder="Unidade (BPM / Cia)" class="az-input">',
               '</div>',
               '<div style="display:grid;grid-template-columns:140px 1fr;gap:8px;">',
                 '<select id="azMedBloodSelect" style="min-height:44px;padding:0 8px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;font-weight:800;">',
@@ -1195,31 +1195,31 @@
                   '<option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option>',
                   '<option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option>',
                 '</select>',
-                '<input id="azMedAllergiesInput" type="text" placeholder="Alergias (ex: Dipirona, Penicilina)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
+                '<input id="azMedAllergiesInput" type="text" placeholder="Alergias (ex: Dipirona, Penicilina)" class="az-input">',
               '</div>',
-              '<input id="azMedCondInput" type="text" placeholder="Medicamentos de uso contínuo / Condições médicas" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
-              '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Integrante (ex: +55 31 99999-0000)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
-              '<input id="azMedContactsInput" type="text" placeholder="Contato de emergencia (ex: +5531..., +5531...)" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
+              '<input id="azMedCondInput" type="text" placeholder="Medicamentos de uso contínuo / Condições médicas" class="az-input">',
+              '<input id="azMedPhoneInput" type="tel" placeholder="Telefone do Integrante (ex: +55 31 99999-0000)" class="az-input">',
+              '<input id="azMedContactsInput" type="text" placeholder="Contato de emergencia (ex: +5531..., +5531...)" class="az-input">',
               '<div id="azMedIfakSummaryBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;font-size:12px;color:#D6D3C9;">IFAK: Aguardando inventario...</div>',
               '<div style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
-                '<div style="font-size:12px;font-weight:900;color:#C5A869;">VISIBILIDADE POR DADO (REDE / GUARNICAO)</div>',
+                '<div class="text-xs font-bold text-[var(--az-accent)]">VISIBILIDADE POR DADO (REDE / GUARNICAO)</div>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:#D6D3C9;">',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">Tipo Sanguineo<select id="azVisBloodSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">Alergias<select id="azVisAllergiesSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">Condicoes / Med.<select id="azVisCondSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">IFAK<select id="azVisIfakSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
-                  '<label style="display:flex;flex-direction:column;gap:2px;grid-column:span 2;">Contatos de Emergencia<select id="azVisContactsSelect" style="min-height:34px;padding:0 6px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label class="flex flex-col gap-0.5">Tipo Sanguineo<select id="azVisBloodSelect" class="az-input"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label class="flex flex-col gap-0.5">Alergias<select id="azVisAllergiesSelect" class="az-input"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label class="flex flex-col gap-0.5">Condicoes / Med.<select id="azVisCondSelect" class="az-input"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label class="flex flex-col gap-0.5">IFAK<select id="azVisIfakSelect" class="az-input"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
+                  '<label style="display:flex;flex-direction:column;gap:2px;grid-column:span 2;">Contatos de Emergencia<select id="azVisContactsSelect" class="az-input"><option value="publico">Publico (Rede)</option><option value="guarnicao">Somente GU</option><option value="privado">Privado</option></select></label>',
                 '</div>',
               '</div>',
               '<div id="azBioProfileBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;">',
                 '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">',
-                  '<span style="font-size:12px;font-weight:900;color:#C5A869;">DISPOSITIVO BIOMETRICO (BLE / HEALTH CONNECT)</span>',
+                  '<span class="text-xs font-bold text-[var(--az-accent)]">DISPOSITIVO BIOMETRICO (BLE / HEALTH CONNECT)</span>',
                   '<span id="azBioStatusBadge" style="font-size:12px;font-weight:800;color:#9CA3AF;">Desconectado</span>',
                 '</div>',
                 '<div id="azBioReadoutTxt" style="font-size:12px;color:#D6D3C9;">FC: -- bpm • Bateria: -- • Ultimo pacote: --</div>',
                 '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:#D6D3C9;">',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">FC Repouso (bpm)<input id="azBioRestHrInput" type="number" min="35" max="130" value="70" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
-                  '<label style="display:flex;flex-direction:column;gap:2px;">Limite Alerta FC<input id="azBioLimitHrInput" type="number" min="100" max="220" value="160" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
+                  '<label class="flex flex-col gap-0.5">FC Repouso (bpm)<input id="azBioRestHrInput" type="number" min="35" max="130" value="70" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
+                  '<label class="flex flex-col gap-0.5">Limite Alerta FC<input id="azBioLimitHrInput" type="number" min="100" max="220" value="160" style="min-height:34px;padding:0 8px;border-radius:6px;background:#161616;border:1px solid #3A362C;color:#FFF;"></label>',
                 '</div>',
                 '<div style="display:flex;gap:6px;">',
                   '<button type="button" id="azBioPairBleBtn" style="flex:1;min-height:36px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">Parear Relogio BLE</button>',
@@ -1227,18 +1227,18 @@
                 '</div>',
               '</div>',
               '<div id="azSecDeviceBox" style="background:#0D0D0D;border:1px solid #2E2B24;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;">',
-                '<div style="font-size:12px;font-weight:900;color:#C5A869;">IDENTIDADE DO APARELHO (ECDSA P-256)</div>',
+                '<div class="text-xs font-bold text-[var(--az-accent)]">IDENTIDADE DO APARELHO (ECDSA P-256)</div>',
                 '<div id="azSecDeviceIdTxt" style="font-size:12px;color:#D6D3C9;font-family:monospace;">ID: carregando...</div>',
-                '<div id="azSecRevokedListTxt" style="font-size:12px;color:#9CA3AF;">Nenhum aparelho revogado na sala.</div>',
+                '<div id="azSecRevokedListTxt" class="text-xs text-[var(--az-text-muted)]">Nenhum aparelho revogado na sala.</div>',
                 '<button type="button" id="azSecStrictSigToggleBtn" style="margin-top:4px;min-height:34px;padding:0 10px;border-radius:7px;background:#161616;border:1px solid #3A362C;color:#D6D3C9;font-size:12px;font-weight:800;cursor:pointer;text-align:left;">Exigir assinatura obrigatória (az_room_strict_sig_v1): OFF</button>',
               '</div>',
-              '<select id="azMedPrivacySelect" style="min-height:44px;padding:0 10px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
+              '<select id="azMedPrivacySelect" class="az-input">',
                 '<option value="guarnicao">Privacidade: Visivel para Guarnicao Autorizada + Emergencia</option>',
                 '<option value="emergencia_only">Privacidade: Liberar APENAS em Emergencia (PRIORIDADE/SOCORRO)</option>',
               '</select>',
               '<div style="display:flex;flex-wrap:wrap;gap:6px;">',
-                '<button type="button" id="azMedSaveBtn" style="flex:1;min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Salvar Ficha &amp; Sincronizar</button>',
-                '<button type="button" id="azMedOpenGuarnicaoBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-size:12px;font-weight:800;cursor:pointer;">Ver Guarnicao</button>',
+                '<button type="button" id="azMedSaveBtn" class="az-btn-primary flex-1">Salvar Ficha &amp; Sincronizar</button>',
+                '<button type="button" id="azMedOpenGuarnicaoBtn" class="az-btn-ghost">Ver Guarnicao</button>',
               '</div>',
             '</div>',
           '</div>',
@@ -1939,18 +1939,18 @@
         '<div style="width:100%;max-width:560px;max-height:92dvh;background:#0D0D0D;border:2px solid #C5A869;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;color:#FFFFFF;">',
           '<div style="background:#010101;border-bottom:1px solid #C5A869;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;">',
             '<div>',
-              '<div style="font-size:12px;font-weight:900;color:#C5A869;">CONEXOES ENTRE OPERADORES • REDE SOCIAL</div>',
+              '<div class="text-xs font-bold text-[var(--az-accent)]">CONEXOES ENTRE OPERADORES • REDE SOCIAL</div>',
               '<div style="font-size:12.5px;font-weight:900;color:#FFFFFF;">Minha Rede &amp; Guarnicao</div>',
             '</div>',
             '<button type="button" id="azGuarnicaoCloseBtn" style="min-width:44px;min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#FFFFFF;font-weight:900;cursor:pointer;">X</button>',
           '</div>',
           '<div style="padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">',
             '<div style="background:#161616;border:1px solid #2E2B24;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;">',
-              '<div style="font-size:12px;font-weight:900;color:#C5A869;">BUSCAR E CONECTAR PERFIL EXISTENTE (POR N. DE POLICIA)</div>',
+              '<div class="text-xs font-bold text-[var(--az-accent)]">BUSCAR E CONECTAR PERFIL EXISTENTE (POR N. DE POLICIA)</div>',
               '<div style="font-size:12px;color:#D1D5DB;">Cada militar cria seu proprio perfil no AZIMUTE. Busque aqui perfis existentes para conectar e acompanhar servicos juntos.</div>',
               '<div style="display:flex;gap:6px;">',
                 '<input id="azGrSearchInput" type="text" placeholder="N. de Policia ou Nome de Guerra..." style="flex:1;min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#FFFFFF;font-size:12px;">',
-                '<button type="button" id="azGrSearchBtn" style="min-height:44px;padding:0 12px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Buscar</button>',
+                '<button type="button" id="azGrSearchBtn" class="az-btn-primary">Buscar</button>',
               '</div>',
               '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
                 '<select id="azGrFreqSelect" style="min-height:44px;padding:0 8px;border-radius:8px;background:#0D0D0D;border:1px solid #3A362C;color:#FFFFFF;font-size:12px;">',
@@ -1983,10 +1983,10 @@
         resBox.innerHTML = matches.slice(0, 6).map(function (u) {
           return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0D0D0D;border:1px solid #C5A869/60;border-radius:8px;padding:7px 9px;">' +
             '<div style="min-width:0;">' +
-              '<div style="font-size:12px;font-weight:900;color:#FFFFFF;">' + escapeHtml(u.qra || u.name || "OPERADOR") + '</div>' +
+              '<div class="text-xs font-bold text-[var(--az-text-primary)]">' + escapeHtml(u.qra || u.name || "OPERADOR") + '</div>' +
               '<div style="font-size:12px;color:#C5A869;">N. Policia: ' + escapeHtml(u.policeNumber || "--") + ' • Sangue: ' + escapeHtml(u.bloodType || "NI") + '</div>' +
             '</div>' +
-            '<button type="button" data-gr-connect-pol="' + escapeHtml(u.policeNumber) + '" style="min-height:44px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">+ CONECTAR</button>' +
+            '<button type="button" data-gr-connect-pol="' + escapeHtml(u.policeNumber) + '" class="az-btn-primary">+ CONECTAR</button>' +
           '</div>';
         }).join("");
         resBox.querySelectorAll("[data-gr-connect-pol]").forEach(function (btn) {
@@ -2036,11 +2036,11 @@
       card.innerHTML =
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
           '<div>' +
-            '<div style="font-size:12px;font-weight:900;color:#FFFFFF;">' + escapeHtml(op.indicativo) + (op.policeNumber ? (' • Pol ' + escapeHtml(op.policeNumber)) : '') + '</div>' +
+            '<div class="text-xs font-bold text-[var(--az-text-primary)]">' + escapeHtml(op.indicativo) + (op.policeNumber ? (' • Pol ' + escapeHtml(op.policeNumber)) : '') + '</div>' +
             '<div style="font-size:12px;color:#C5A869;">' + escapeHtml(op.platoonUnit || op.unitBpmCia || "Pelotao nao definido") + ' • Servicos juntos: <strong>' + srvCount + '</strong></div>' +
           '</div>' +
           '<div style="display:flex;gap:5px;">' +
-            (canShowMedical ? '<button type="button" class="az-gr-inspect-btn" style="min-height:44px;padding:0 10px;border-radius:8px;background:#0D0D0D;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Ficha Medica</button>' : '') +
+            (canShowMedical ? '<button type="button" class="az-gr-inspect-btn az-btn-ghost text-[var(--az-accent)]">Ficha Medica</button>' : '') +
             '<button type="button" class="az-gr-del-btn" style="min-height:44px;padding:0 9px;border-radius:8px;background:#2A1010;border:1px solid #EF4444;color:#FCA5A5;font-size:12px;font-weight:900;cursor:pointer;">Remover</button>' +
           '</div>' +
         '</div>' +

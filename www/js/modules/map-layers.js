@@ -3098,13 +3098,55 @@
     if (!listEl) return;
     const list = Array.isArray(tac.bloodhoundList) ? tac.bloodhoundList : [];
     if (!list.length) {
-      listEl.innerHTML = '<div class="az-k9-empty">Nenhum alvo K9 ativo. Toque em "+ PONTO" ou em um aliado/pino.</div>';
+      if (listEl.dataset.k9Ids !== "__empty__") {
+        listEl.dataset.k9Ids = "__empty__";
+        listEl.innerHTML = '<div class="az-k9-empty">Nenhum alvo K9 ativo. Toque em "+ PONTO" ou em um aliado/pino.</div>';
+      }
       return;
     }
     const map = getActiveMap();
     const oLat = tac.myPos ? tac.myPos.lat : (map ? map.getCenter().lat : list[0].lat);
     const oLng = tac.myPos ? tac.myPos.lng : (map ? map.getCenter().lng : list[0].lng);
 
+    const k9IdsKey = list.map(function (t) { return String(t.id || ""); }).join(",");
+    const canPatchInPlace = listEl.dataset.k9Ids === k9IdsKey && listEl.children.length === list.length;
+    if (canPatchInPlace) {
+      list.forEach(function (t, idx) {
+        const rowEl = listEl.children[idx];
+        if (!rowEl) return;
+        const db = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
+        const azStr = String(Math.round(db.bearing)).padStart(3, "0") + "°";
+        const distStr = formatDistance(db.dist);
+        const modeTag = t._groundModeKey === "vetor" ? "VETOR" : (t._groundModeKey === "foot" ? "A PE" : t._groundModeKey === "driving" ? "CARRO" : "");
+        const activeMode = (typeof window.azimuteGetTravelMode === "function" ? window.azimuteGetTravelMode() : "pe") || "pe";
+        const spdMps = (t._groundModeKey === "foot" || (t._groundModeKey === "vetor" && activeMode === "pe"))
+          ? 1.39
+          : (activeMode === "moto" ? 11.5 : (Number(tac.mySpeedMps) > 2 ? Number(tac.mySpeedMps) : 9.4));
+        const etaDistM = (Number.isFinite(t._groundDistM) && t._groundDistM > 0) ? t._groundDistM : db.dist;
+        const etaMin = Math.max(1, Math.round((etaDistM / spdMps) / 60));
+        const hasGround = !tac.k9VectorMode && Number.isFinite(t._groundDistM) && t._groundDistM > 0 && !t._groundFallback;
+        const etaTxt = formatEtaMinText(etaMin);
+        const statsText = hasGround
+          ? `${formatDistance(t._groundDistM)} (${modeTag || "TERRA"}) • AZ ${azStr} • ETA ~${etaTxt}`
+          : `${distStr} • AZ ${azStr} • ETA ~${etaTxt}`;
+        const col = t.color || "#C5A869";
+        const sw = rowEl.querySelector(".az-k9-swatch");
+        if (sw) sw.style.background = col;
+        const nm = rowEl.querySelector(".az-k9-name");
+        if (nm) nm.textContent = String(t.label || "ALVO");
+        const st = rowEl.querySelector(".az-k9-stats");
+        if (st) st.textContent = statsText;
+        const pegBtn = rowEl.querySelector("[data-k9-peg]");
+        if (pegBtn) {
+          const pegOn = Boolean(tac.visiblePegadasUids && tac.visiblePegadasUids[t.id]);
+          pegBtn.style.borderColor = pegOn ? "#38BDF8" : "";
+          pegBtn.style.color = pegOn ? "#38BDF8" : "";
+        }
+      });
+      return;
+    }
+
+    listEl.dataset.k9Ids = k9IdsKey;
     listEl.innerHTML = list.map(function (t) {
       const db = calcDistAndBearing(oLat, oLng, t.lat, t.lng);
       const azStr = String(Math.round(db.bearing)).padStart(3, "0") + "°";

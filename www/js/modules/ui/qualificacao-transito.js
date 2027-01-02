@@ -690,7 +690,7 @@
     const envBox = doc.getElementById("azQualifEnvolvidosList");
     if (envBox) {
       if (!d.envolvidos.length) {
-        envBox.innerHTML = '<div style="font-size:12px;color:#9A968B;padding:8px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhum envolvido vinculado ainda.</div>';
+        envBox.innerHTML = '<div class="az-card text-xs text-[var(--az-text-muted)] p-2 text-center border-dashed">Nenhum envolvido vinculado ainda.</div>';
       } else {
         envBox.innerHTML = "";
         d.envolvidos.forEach(function (p) {
@@ -698,7 +698,7 @@
           item.style.cssText = "background:#0D0D0D;border:1px solid #C5A869;border-radius:9px;padding:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;";
           item.innerHTML =
             '<div style="min-width:0;flex:1;font-size:12px;color:#F2F0EA;line-height:1.4;">' +
-              '<div><span style="color:#010101;background:#C5A869;font-weight:900;font-size:12px;padding:1px 6px;border-radius:5px;margin-right:6px;">' + escapeHtml(String(p.papel || "ABORDADO").toUpperCase()) + '</span><strong>' + escapeHtml(p.nome) + '</strong></div>' +
+              '<div><span class="az-badge bg-[var(--az-accent)] text-[#0D0D0D] mr-1.5">' + escapeHtml(String(p.papel || "ABORDADO").toUpperCase()) + '</span><strong>' + escapeHtml(p.nome) + '</strong></div>' +
               '<div style="color:#B0ACA1;font-size:12px;margin-top:3px;">' +
                 (p.doc ? ("Doc: " + escapeHtml(p.doc) + " • ") : "") +
                 (p.idade ? ("Idade: " + escapeHtml(p.idade) + " • ") : "") +
@@ -725,7 +725,7 @@
     const vehBox = doc.getElementById("azQualifVeiculosList");
     if (vehBox) {
       if (!d.veiculos.length) {
-        vehBox.innerHTML = '<div style="font-size:12px;color:#9A968B;padding:8px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhum veiculo vinculado.</div>';
+        vehBox.innerHTML = '<div class="az-card text-xs text-[var(--az-text-muted)] p-2 text-center border-dashed">Nenhum veiculo vinculado.</div>';
       } else {
         vehBox.innerHTML = "";
         d.veiculos.forEach(function (v) {
@@ -794,7 +794,7 @@
     if (!box) return;
     const list = loadDossiersList();
     if (!list.length) {
-      box.innerHTML = '<div style="font-size:12px;color:#9A968B;padding:10px;border:1px dashed #332E24;border-radius:8px;text-align:center;">Nenhum dossie salvo ainda.</div>';
+      box.innerHTML = '<div class="az-card text-xs text-[var(--az-text-muted)] p-2.5 text-center border-dashed">Nenhum dossie salvo ainda.</div>';
       return;
     }
     box.innerHTML = "";
@@ -1082,85 +1082,85 @@
                 '<button type="button" id="azQualifNewDossierBtn" style="min-height:42px;padding:0 10px;border-radius:var(--az-radius-chip,6px);background:var(--az-surface-elevated,#1E1E1E);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));color:var(--az-text-primary,#F3F3F3);font-size:12px;font-weight:700;cursor:pointer;">Novo Dossie</button>',
               '</div>',
             '</div>',
-            '<input id="azQualifQthInput" type="text" placeholder="QTH da abordagem" style="' + inputCss + '">',
+            '<input id="azQualifQthInput" type="text" placeholder="QTH da abordagem" class="az-input">',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:7px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Dados do Envolvido</strong>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">',
-              '<select id="azQualifRole" style="' + inputCss + '"><option value="Autor">Autor</option><option value="Vitima">Vitima</option><option value="Testemunha">Testemunha</option><option value="Abordado" selected>Abordado</option><option value="Condutor">Condutor</option></select>',
-              '<input id="azQualifIdade" type="number" min="0" max="125" placeholder="Idade" style="' + inputCss + '">',
-              '<select id="azQualifSexo" style="' + inputCss + '"><option value="NI">Sexo: N/I</option><option value="M">Masculino</option><option value="F">Feminino</option></select>',
+          '<div class="az-card-elev p-2 flex flex-col gap-2">',
+            '<strong class="text-xs text-[var(--az-accent)] uppercase">Dados do Envolvido</strong>',
+            '<div class="grid grid-cols-3 gap-1.5">',
+              '<select id="azQualifRole" class="az-input"><option value="Autor">Autor</option><option value="Vitima">Vitima</option><option value="Testemunha">Testemunha</option><option value="Abordado" selected>Abordado</option><option value="Condutor">Condutor</option></select>',
+              '<input id="azQualifIdade" type="number" min="0" max="125" placeholder="Idade" class="az-input">',
+              '<select id="azQualifSexo" class="az-input"><option value="NI">Sexo: N/I</option><option value="M">Masculino</option><option value="F">Feminino</option></select>',
             '</div>',
-            '<input id="azQualifNome" type="text" placeholder="Nome completo" style="' + inputCss + '">',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<input id="azQualifMae" type="text" placeholder="Nome da mae" style="' + inputCss + '">',
-              '<input id="azQualifPai" type="text" placeholder="Nome do pai" style="' + inputCss + '">',
+            '<input id="azQualifNome" type="text" placeholder="Nome completo" class="az-input">',
+            '<div class="grid grid-cols-2 gap-1.5">',
+              '<input id="azQualifMae" type="text" placeholder="Nome da mae" class="az-input">',
+              '<input id="azQualifPai" type="text" placeholder="Nome do pai" class="az-input">',
             '</div>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<input id="azQualifDoc" type="text" placeholder="CPF / RG / CNH" style="' + inputCss + '">',
-              '<input id="azQualifTel" type="tel" placeholder="Telefone" style="' + inputCss + '">',
+            '<div class="grid grid-cols-2 gap-1.5">',
+              '<input id="azQualifDoc" type="text" placeholder="CPF / RG / CNH" class="az-input">',
+              '<input id="azQualifTel" type="tel" placeholder="Telefone" class="az-input">',
             '</div>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<input id="azQualifEndereco" type="text" placeholder="Endereco" style="' + inputCss + '">',
-              '<input id="azQualifEmail" type="email" placeholder="E-mail" style="' + inputCss + '">',
+            '<div class="grid grid-cols-2 gap-1.5">',
+              '<input id="azQualifEndereco" type="text" placeholder="Endereco" class="az-input">',
+              '<input id="azQualifEmail" type="email" placeholder="E-mail" class="az-input">',
             '</div>',
             '<button type="button" id="azQualifAddEnvolvidoBtn" style="min-height:42px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">+ Vincular Envolvido na Abordagem</button>',
-            '<div id="azQualifEnvolvidosList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+            '<div id="azQualifEnvolvidosList" class="flex flex-col gap-1.5"></div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:7px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Veiculos &amp; Correlacao</strong>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<input id="azQualifPlaca" type="text" placeholder="Placa (ABC1D23)" style="' + inputCss + '">',
-              '<input id="azQualifModeloCor" type="text" placeholder="Modelo / Cor" style="' + inputCss + '">',
+          '<div class="az-card-elev p-2 flex flex-col gap-2">',
+            '<strong class="text-xs text-[var(--az-accent)] uppercase">Veiculos &amp; Correlacao</strong>',
+            '<div class="grid grid-cols-2 gap-1.5">',
+              '<input id="azQualifPlaca" type="text" placeholder="Placa (ABC1D23)" class="az-input">',
+              '<input id="azQualifModeloCor" type="text" placeholder="Modelo / Cor" class="az-input">',
             '</div>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
-              '<input id="azQualifChassi" type="text" placeholder="Chassi (opcional)" style="' + inputCss + '">',
-              '<input id="azQualifCondutorNome" type="text" placeholder="Nome vinculado (opcional)" style="' + inputCss + '">',
+            '<div class="grid grid-cols-2 gap-1.5">',
+              '<input id="azQualifChassi" type="text" placeholder="Chassi (opcional)" class="az-input">',
+              '<input id="azQualifCondutorNome" type="text" placeholder="Nome vinculado (opcional)" class="az-input">',
             '</div>',
             '<button type="button" id="azQualifAddVeiculoBtn" style="min-height:42px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:900;cursor:pointer;">+ Vincular Veiculo</button>',
-            '<div id="azQualifVeiculosList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+            '<div id="azQualifVeiculosList" class="flex flex-col gap-1.5"></div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:7px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Fotos, Anexo PDF &amp; Observacoes</strong>',
+          '<div class="az-card-elev p-2 flex flex-col gap-2">',
+            '<strong class="text-xs text-[var(--az-accent)] uppercase">Fotos, Anexo PDF &amp; Observacoes</strong>',
             '<input type="file" id="azQualifPhotosInput" accept="image/*" multiple style="display:none;">',
             '<input type="file" id="azQualifPdfInput" accept="application/pdf,.pdf" style="display:none;">',
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+            '<div class="grid grid-cols-2 gap-1.5">',
               '<button type="button" id="azQualifAddPhotosBtn" style="min-height:40px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">+ Anexar Fotos</button>',
               '<button type="button" id="azQualifAddPdfBtn" style="min-height:40px;border-radius:8px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:800;cursor:pointer;">+ Anexar PDF</button>',
             '</div>',
             '<div id="azQualifMediaList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>',
             '<textarea id="azQualifObs" rows="2" placeholder="Observacoes da abordagem / historico para DIAO e REDS..." style="width:100%;background:#161616;opacity:1;color:#FFFFFF;border:1px solid #3A362C;border-radius:8px;padding:7px 9px;font-size:12px;font-family:\'JetBrains Mono\',monospace;"></textarea>',
-            '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">',
+            '<div class="grid grid-cols-3 gap-1.5">',
               '<button type="button" id="azQualifSaveBtn" style="min-height:44px;border-radius:9px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Salvar Dossie</button>',
               '<button type="button" id="azQualifOpenDiaoBtn" style="min-height:44px;border-radius:9px;background:#161616;border:1px solid #C5A869;color:#C5A869;font-size:12px;font-weight:900;cursor:pointer;">Copiar + DIAO</button>',
               '<button type="button" id="azQualifOpenCtbBtn" style="min-height:44px;border-radius:9px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">CTB / Ementario</button>',
             '</div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Alarme / Lembrete de Registro</strong>',
+          '<div class="az-card-elev p-2 flex flex-col gap-1.5">',
+            '<strong class="text-xs text-[var(--az-accent)] uppercase">Alarme / Lembrete de Registro</strong>',
             '<div style="display:grid;grid-template-columns:1fr 2fr auto;gap:6px;">',
-              '<input id="azQualifAlarmWhen" type="text" value="15" placeholder="Min ou HH:MM" style="' + inputCss + '">',
-              '<input id="azQualifAlarmNote" type="text" placeholder="Ex.: Concluir REDS abordagem" style="' + inputCss + '">',
+              '<input id="azQualifAlarmWhen" type="text" value="15" placeholder="Min ou HH:MM" class="az-input">',
+              '<input id="azQualifAlarmNote" type="text" placeholder="Ex.: Concluir REDS abordagem" class="az-input">',
               '<button type="button" id="azQualifAlarmSetBtn" style="min-height:42px;padding:0 10px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Agendar</button>',
             '</div>',
             '<div id="azQualifAlarmsList" style="display:flex;flex-direction:column;gap:5px;"></div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;">',
-            '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Dossies Salvos</strong>',
-            '<div id="azQualifSavedList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+          '<div class="az-card-elev p-2 flex flex-col gap-1.5">',
+            '<strong class="text-xs text-[var(--az-accent)] uppercase">Dossies Salvos</strong>',
+            '<div id="azQualifSavedList" class="flex flex-col gap-1.5"></div>',
           '</div>',
         '</div>',
 
         '<div id="azQualifTransitoPane" style="display:flex;padding:12px;overflow-y:auto;overscroll-behavior:contain;flex-direction:column;gap:10px;flex:1;">',
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
+          '<div class="az-card-elev p-2.5 flex flex-col gap-2">',
             '<button type="button" id="azTransitoAiToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
-              '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Analise Visual de Veiculo (Apoio IA)</strong>',
-              '<span id="azTransitoAiCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+              '<strong class="text-xs text-[var(--az-accent)] uppercase">Analise Visual de Veiculo (Apoio IA)</strong>',
+              '<span id="azTransitoAiCardArrow" class="text-xs text-[var(--az-text-secondary)] font-bold">Abrir</span>',
             '</button>',
             '<div id="azTransitoAiCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
               '<div style="display:flex;justify-content:flex-end;">',
@@ -1169,36 +1169,36 @@
               '<div style="font-size:12px;color:#FCA5A5;background:#1A1010;border:1px solid #EF4444;border-radius:7px;padding:6px 8px;">Apoio ao militar: sugestoes de enquadramento exigem conferencia fisica e documental pelo policial.</div>',
               '<input type="file" id="azTransitoPhotoInput" accept="image/*" style="display:none;">',
               '<img id="azTransitoPhotoPreview" alt="Veiculo" style="display:none;max-width:100%;max-height:170px;object-fit:contain;border-radius:8px;background:#010101;border:1px solid #3A362C;">',
-              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">',
+              '<div class="grid grid-cols-2 gap-1.5">',
                 '<button type="button" id="azTransitoPickPhotoBtn" style="min-height:42px;border-radius:8px;background:#161616;border:1px solid #3A362C;color:#F2F0EA;font-size:12px;font-weight:800;cursor:pointer;">Selecionar Foto Veiculo</button>',
                 '<button type="button" id="azTransitoAnalyzeBtn" style="min-height:42px;border-radius:8px;background:#C5A869;border:1px solid #C5A869;color:#010101;font-size:12px;font-weight:900;cursor:pointer;">Analisar Enquadramentos</button>',
               '</div>',
-              '<input id="azTransitoNotesInput" type="text" placeholder="Indicios observados (ex.: pneu careca, farol queimado, escapamento)" style="' + inputCss + '">',
+              '<input id="azTransitoNotesInput" type="text" placeholder="Indicios observados (ex.: pneu careca, farol queimado, escapamento)" class="az-input">',
               '<div id="azTransitoAiResultBox" style="display:none;background:#161616;border:1px solid #C5A869;border-radius:8px;padding:8px;flex-direction:column;gap:6px;">',
                 '<pre id="azTransitoAiResultText" style="margin:0;white-space:pre-wrap;font-size:12px;color:#F2F0EA;font-family:\'JetBrains Mono\',monospace;"></pre>',
               '</div>',
             '</div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
+          '<div class="az-card-elev p-2.5 flex flex-col gap-2">',
             '<button type="button" id="azTransitoCtbToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
-              '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">CTB Rapido Offline</strong>',
-              '<span id="azTransitoCtbCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+              '<strong class="text-xs text-[var(--az-accent)] uppercase">CTB Rapido Offline</strong>',
+              '<span id="azTransitoCtbCardArrow" class="text-xs text-[var(--az-text-secondary)] font-bold">Abrir</span>',
             '</button>',
             '<div id="azTransitoCtbCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
-              '<input id="azTransitoCtbSearch" type="search" placeholder="Filtrar CTB por artigo ou termo (pneu, capacete, crlv, alcool)..." style="' + inputCss + '">',
+              '<input id="azTransitoCtbSearch" type="search" placeholder="Filtrar CTB por artigo ou termo (pneu, capacete, crlv, alcool)..." class="az-input">',
               '<div id="azTransitoCtbList" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>',
             '</div>',
           '</div>',
 
-          '<div style="background:#0D0D0D;border:1px solid #3A362C;border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;">',
+          '<div class="az-card-elev p-2.5 flex flex-col gap-2">',
             '<button type="button" id="azTransitoPatiosToggleBtn" style="width:100%;min-height:36px;background:transparent;border:0;padding:0;display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;text-align:left;">',
-              '<strong style="font-size:12px;color:#C5A869;text-transform:uppercase;">Patios de Plantao (Offline)</strong>',
-              '<span id="azTransitoPatiosCardArrow" style="font-size:12px;color:#A8A8A8;font-weight:700;">Abrir</span>',
+              '<strong class="text-xs text-[var(--az-accent)] uppercase">Patios de Plantao (Offline)</strong>',
+              '<span id="azTransitoPatiosCardArrow" class="text-xs text-[var(--az-text-secondary)] font-bold">Abrir</span>',
             '</button>',
             '<div id="azTransitoPatiosCardBody" style="display:none;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">',
-              '<input id="azTransitoPatioSearch" type="search" placeholder="Buscar patio por cidade, regiao ou BPM..." style="' + inputCss + '">',
-              '<div id="azTransitoPatiosList" style="display:flex;flex-direction:column;gap:6px;"></div>',
+              '<input id="azTransitoPatioSearch" type="search" placeholder="Buscar patio por cidade, regiao ou BPM..." class="az-input">',
+              '<div id="azTransitoPatiosList" class="flex flex-col gap-1.5"></div>',
             '</div>',
           '</div>',
         '</div>',

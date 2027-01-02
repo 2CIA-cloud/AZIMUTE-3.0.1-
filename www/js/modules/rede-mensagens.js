@@ -1838,7 +1838,7 @@
 
     const convChipsHtml = convs.map(function (c) {
       const on = c.id === activeConv.id;
-      const badge = c.unread > 0 ? (' <span style="padding:0 5px;border-radius:99px;background:#C5A869;color:#0D0D0D;font-weight:900;">' + c.unread + '</span>') : '';
+      const badge = c.unread > 0 ? (' <span class="az-badge bg-[var(--az-accent)] text-[#0D0D0D]">' + c.unread + '</span>') : '';
       return '<button type="button" data-rm-conv="' + escHtml(c.id) + '" style="flex-shrink:0;padding:5px 9px;border-radius:7px;border:1px solid ' + (on ? '#C5A869' : '#262626') + ';background:' + (on ? '#C5A869' : '#161616') + ';color:' + (on ? '#0D0D0D' : '#F5F5F5') + ';font:800 12px system-ui,sans-serif;cursor:pointer;">' +
         escHtml(c.title) + badge + '</button>';
     }).join("");
@@ -1856,7 +1856,7 @@
       ? ('<div style="background:#161616;border-left:3px solid #C5A869;border-radius:6px;padding:4px 8px;margin-top:3px;display:flex;flex-direction:column;gap:2px;">' +
           pinnedMsgs.map(function (pm, idx) {
             return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;">' +
-              '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">FIXADA ' + (idx + 1) + '/3 [' + escHtml(pm.qra) + ']:</strong> ' + escHtml(pm.text) + '</span>' +
+              '<span class="truncate"><strong style="color:#C5A869;">FIXADA ' + (idx + 1) + '/3 [' + escHtml(pm.qra) + ']:</strong> ' + escHtml(pm.text) + '</span>' +
               '<button type="button" data-rm-unpin="' + escHtml(pm.id) + '" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
             '</div>';
           }).join("") +
@@ -1946,7 +1946,7 @@
             '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">' +
               '<button type="button" data-rm-member-card="' + escHtml(m.uid + '|' + liveSenderName + '|' + (liveSenderRole || '') + '|' + (m.viaturaPrefixo || '') + '|' + m.id + '|' + (m.mine ? '1' : '0')) + '" style="background:none;border:none;padding:0;display:inline-flex;align-items:center;gap:4px;color:' + senderCol + ';font:600 13px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;min-width:0;">' +
                 renderRoleGeometrySvg(liveSenderRole, senderCol, 12) +
-                '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
+                '<span class="truncate">' + escHtml(liveSenderName) + (m.viaturaPrefixo ? ' • ' + escHtml(m.viaturaPrefixo) : '') + '</span>' +
               '</button>' +
               '<div style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
                 prioBadge + ttlBadge +
@@ -1975,7 +1975,7 @@
     }).join("") : '<div style="margin:auto;padding:16px 14px;text-align:center;color:#8E8E93;font-size:12.5px;">Nenhuma mensagem neste canal ainda.</div>';
     const replyBarHtml = ui.replyDraft
       ? ('<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#0D0D0D;border-left:3px solid #C5A869;border-radius:5px;font-size:12px;">' +
-          '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><strong style="color:#C5A869;">Respondendo a ' + escHtml(ui.replyDraft.qra) + ':</strong> ' + escHtml(ui.replyDraft.excerpt) + '</span>' +
+          '<span class="truncate"><strong style="color:#C5A869;">Respondendo a ' + escHtml(ui.replyDraft.qra) + ':</strong> ' + escHtml(ui.replyDraft.excerpt) + '</span>' +
           '<button type="button" id="azRedeCancelReplyBtn" style="background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
         '</div>')
       : '';
@@ -2006,7 +2006,7 @@
       : '';
 
     ui._convDrawerHtml =
-      '<div style="display:flex;flex-direction:column;gap:6px;">' +
+      '<div class="flex flex-col gap-1.5">' +
         '<div style="font:900 12px monospace;color:#9CA3AF;letter-spacing:.4px;">CONVERSAS / CANAIS</div>' +
         '<div style="display:flex;flex-wrap:wrap;gap:5px;">' + convChipsHtml + '</div>' +
         (topicStripHtml ? ('<div style="font:900 12px monospace;color:#9CA3AF;letter-spacing:.4px;margin-top:2px;">TOPICOS</div>' + topicStripHtml) : '') +
@@ -2014,7 +2014,7 @@
 
     const roomAvatarUrl = getRoomAvatarUrl(activeConv.id);
     const roomAvatarInner = (roomAvatarUrl && /^data:image\/|^https?:\/\//i.test(roomAvatarUrl))
-      ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+      ? ('<img src="' + escHtml(roomAvatarUrl) + '" alt="" class="w-full h-full object-cover block" />')
       : renderRoleGeometrySvg("VIATURA", "#C5A869", 14);
     const isGroupConv = isGroupConversation(activeConv);
     const activeTipo = isGroupConv ? "grupo" : (activeConv.tipo === "comunicado" ? "comunicado" : "individual");
@@ -2064,13 +2064,13 @@
           '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
             (convParts.length ? convParts.map(function (p) {
               return '<span style="padding:2px 7px;border-radius:99px;background:#161616;border:1px solid #333;font:700 12px monospace;color:#E5DEC9;">' + escHtml(p.usuario.nome) + '</span>';
-            }).join("") : '<span style="font-size:12px;color:#8E8E93;">Apenas você</span>') +
+            }).join("") : '<span class="text-xs text-[var(--az-text-muted)]">Apenas você</span>') +
           '</div>' +
           '<div style="font:900 12px monospace;color:#C5A869;margin-top:2px;">ARQUIVOS E ANEXOS (' + convAnexos.length + ')</div>' +
           (convAnexos.length ? ('<div style="display:flex;gap:5px;overflow-x:auto;">' + convAnexos.slice(-8).map(function (a) {
             if (a.formato === "image/jpeg") return '<img src="' + escHtml(a.arquivo) + '" alt="" style="width:42px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #C5A869;flex-shrink:0;" />';
             return '<span style="padding:4px 7px;border-radius:6px;background:#161616;border:1px solid #333;font:700 12px monospace;color:#D1D5DB;white-space:nowrap;">' + escHtml(a.nome || "Anexo") + '</span>';
-          }).join("") + '</div>') : '<span style="font-size:12px;color:#8E8E93;">Nenhum arquivo enviado nesta conversa.</span>') +
+          }).join("") + '</div>') : '<span class="text-xs text-[var(--az-text-muted)]">Nenhum arquivo enviado nesta conversa.</span>') +
           groupInviteSectionHtml +
           '<div style="display:flex;gap:8px;margin-top:4px;">' +
             '<button type="button" id="azRedeConvClearBtn" class="az-btn-secondary" style="flex:1;padding:7px 10px;font-size:12px;color:#EF4444;">Limpar mensagens</button>' +
@@ -2096,7 +2096,7 @@
     const selRoleId = ui.mapCallRoleId || resolveRoleMeta(myProfile.funcao).id;
     const mapCallDrawerHtml = (isGroupConv && ui.mapCallOpen && mapCallState)
       ? ('<div style="background:#0D0D0D;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;max-height:380px;overflow-y:auto;">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div class="flex items-center justify-between gap-2">' +
             '<div>' +
               '<div style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Chamada no Mapa</div>' +
               '<div style="font:400 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + (isMapCallActiveHere ? 'Ativa neste grupo (1 grupo por vez)' : 'Escolha equipe e fun\u00E7\u00E3o para entrar no mapa') + '</div>' +
@@ -2104,7 +2104,7 @@
             '<button type="button" id="azRedeMapCallEditToggleBtn" class="az-btn-secondary" style="min-height:38px;padding:6px 10px;font-size:12px;">' + (ui.mapCallEditOpen ? 'Pronto' : 'Equipes') + '</button>' +
           '</div>' +
           (ui.mapCallEditOpen ? (
-            '<div style="background:#161616;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;">' +
+            '<div class="az-card-elev p-2.5 flex flex-col gap-2">' +
               mapCallState.teams.map(function (tm, idx) {
                 return '<div style="display:flex;align-items:center;gap:8px;">' +
                   '<span style="width:14px;height:14px;border-radius:50%;background:' + escHtml(tm.hex) + ';border:1.5px solid ' + escHtml(tm.stroke || 'rgba(255,255,255,0.2)') + ';flex-shrink:0;"></span>' +
@@ -2234,7 +2234,7 @@
             '<div style="font:800 12px monospace;color:#C5A869;">' + escHtml(b.qra) + ' • ' + formatTimeShort(b.ts) + '</div>' +
             '<div style="color:#F5F5F5;margin-top:2px;">' + escHtml(b.text) + '</div>' +
           '</div>';
-        }).join("") : '<div style="font-size:12px;color:#8E8E93;">Nenhum registro publicado no mural.</div>') +
+        }).join("") : '<div class="text-xs text-[var(--az-text-muted)]">Nenhum registro publicado no mural.</div>') +
       '</div>' +
     '</div>';
   }
@@ -2281,12 +2281,12 @@
     const activeUploadCat = ui.pdfUploadCat || "Alvos / Pilas";
 
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:14px;background:#0D0D0D;">' +
-      '<div style="background:#161616;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+      '<div class="az-card p-3 flex flex-col gap-2.5">' +
+        '<div class="flex items-center justify-between gap-2">' +
           '<div style="font:700 13px system-ui,sans-serif;color:#F5F5F5;">Enviar documento PDF</div>' +
           '<button type="button" id="azRedeDownloadOfflinePkgBtn" class="az-btn-secondary az-btn-secondary--gold" style="padding:6px 10px;font-size:12px;">Baixar offline</button>' +
         '</div>' +
-        '<input id="azRedePdfTitleInp" type="text" placeholder="T\u00EDtulo do documento" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid #2A2A2E;background:#0D0D0D;color:#F5F5F5;font:500 13px system-ui,sans-serif;outline:none;" />' +
+        '<input id="azRedePdfTitleInp" type="text" placeholder="T\u00EDtulo do documento" class="az-input" />' +
         '<div class="az-rede-chip-group">' +
           uploadCats.map(function (uc) {
             const on = activeUploadCat === uc;
@@ -2385,7 +2385,7 @@
             return '<label style="padding:10px 4px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:12px;cursor:pointer;">' +
               '<input type="checkbox" data-rm-ng-pick="' + escHtml(key) + '" ' + (checked ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:#C5A869;flex-shrink:0;" />' +
               '<span style="width:40px;height:40px;border-radius:50%;background:#1F1F1F;border:1px solid rgba(197,168,105,0.35);color:#C5A869;font:700 13px var(--az-font-sans,system-ui,sans-serif);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + escHtml(frInit) + '</span>' +
-              '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+              '<span class="flex-1 min-w-0 flex flex-col gap-0.5">' +
                 '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(frName) + '</span>' +
                 (frCode ? '<span class="az-rede-code-mono" style="font-size:13px;color:#A8A8A8;">' + escHtml(frCode) + '</span>' : '') +
               '</span>' +
@@ -2395,7 +2395,7 @@
 
       return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
         '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:#161616;">' +
-          '<button type="button" id="azRedeNgBackBtn" style="min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:700 16px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">←</button>' +
+          '<button type="button" id="azRedeNgBackBtn" class="az-btn-ghost min-w-[44px]">←</button>' +
           '<div style="flex:1;min-width:0;">' +
             '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Novo grupo</div>' +
             '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + selCount + ' selecionado(s)</div>' +
@@ -2403,7 +2403,7 @@
           '<button type="button" id="azRedeNgNextBtn" class="az-btn-primary">Avançar</button>' +
         '</div>' +
         '<div style="padding:10px 14px;">' +
-          '<input id="azRedeNgSearchInp" type="search" value="' + escHtml(ui.newGroupSearch || "") + '" placeholder="Buscar contatos..." style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:400 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+          '<input id="azRedeNgSearchInp" type="search" value="' + escHtml(ui.newGroupSearch || "") + '" placeholder="Buscar contatos..." class="az-input" />' +
         '</div>' +
         '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 14px 20px;">' + pickRowsHtml + '</div>' +
       '</div>';
@@ -2415,7 +2415,7 @@
       const hasNgPhoto = Boolean(ui.newGroupPhoto && /^data:image\//i.test(ui.newGroupPhoto));
       return '<div style="flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
         '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);background:#161616;">' +
-          '<button type="button" id="azRedeNgBackBtn" style="min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:700 16px var(--az-font-sans,system-ui,sans-serif);cursor:pointer;">←</button>' +
+          '<button type="button" id="azRedeNgBackBtn" class="az-btn-ghost min-w-[44px]">←</button>' +
           '<div style="flex:1;min-width:0;">' +
             '<div style="font:600 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Dados do grupo</div>' +
             '<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' + selCount + ' participante(s)</div>' +
@@ -2425,11 +2425,11 @@
           '<div style="display:flex;align-items:center;gap:14px;background:#161616;border-radius:12px;padding:14px;">' +
             '<label style="width:56px;height:56px;border-radius:50%;background:#1F1F1F;border:1.5px solid #C5A869;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;flex-shrink:0;">' +
               (hasNgPhoto
-                ? ('<img src="' + escHtml(ui.newGroupPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+                ? ('<img src="' + escHtml(ui.newGroupPhoto) + '" alt="" class="w-full h-full object-cover block" />')
                 : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>') +
               '<input id="azRedeNgPhotoInp" type="file" accept="image/*" style="display:none;" />' +
             '</label>' +
-            '<input id="azRedeNgNameInp" type="text" maxlength="36" value="' + escHtml(ui.newGroupName || "") + '" placeholder="Nome do grupo (ex.: Turno Manhã)" style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+            '<input id="azRedeNgNameInp" type="text" maxlength="36" value="' + escHtml(ui.newGroupName || "") + '" placeholder="Nome do grupo (ex.: Turno Manhã)" class="az-input flex-1 min-w-0" />' +
           '</div>' +
           '<button type="button" id="azRedeNgCreateBtn" class="az-btn-primary" style="width:100%;">Criar grupo e gerar QR</button>' +
         '</div>' +
@@ -2492,24 +2492,24 @@
 
     return '<div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#0D0D0D;">' +
       '<div style="flex:1;min-height:0;overflow-y:auto;padding:12px 14px 82px;display:flex;flex-direction:column;gap:16px;">' +
-        '<div style="background:#161616;border-radius:12px;overflow:hidden;">' +
+        '<div class="az-card overflow-hidden">' +
           actionRow("azRedeAddNewGroupRow", "Novo grupo", "Criar ou entrar em sala por c\u00F3digo", '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>') +
           actionRow("azRedeAddQrBtn", "Novo contato por QR Code", "Abrir c\u00E2mera para escanear", '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>') +
           actionRow("azRedeAddMyQrRow", "Meu c\u00F3digo", myCode, '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7h-7"/>', '<button type="button" id="azRedeCopyProfileCodeBtn" class="az-btn-secondary" style="min-height:40px;padding:6px 12px;font-size:13px;flex-shrink:0;">Copiar</button>') +
         '</div>' +
-        '<div style="background:#161616;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;">' +
+        '<div class="az-card p-3.5 flex flex-col gap-2.5">' +
           '<div style="font:600 14px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Adicionar por c\u00F3digo</div>' +
           '<div style="display:flex;gap:8px;">' +
-            '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite o c\u00F3digo AZ-XXXX" style="flex:1;min-width:0;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:500 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+            '<input id="azRedeAddNumInp" type="text" inputmode="text" placeholder="Digite o c\u00F3digo AZ-XXXX" class="az-input flex-1 min-w-0" />' +
             '<button type="button" id="azRedeSendFriendInvBtn" class="az-btn-primary" style="flex-shrink:0;">Enviar</button>' +
           '</div>' +
           (sentList.length ? ('<div style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Pendentes: ' + sentList.map(function (s) { return escHtml(s.toUid || "Pendente"); }).join(', ') + '</div>') : '') +
         '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+        '<div class="flex flex-col gap-1">' +
           '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Convites recebidos (' + recList.length + ')</div>' +
           recHtml +
         '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+        '<div class="flex flex-col gap-1">' +
           '<div style="font:600 13px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Contatos na Rede (' + friendsList.length + ')</div>' +
           friendsHtml +
         '</div>' +
@@ -2524,7 +2524,7 @@
     return '<div style="flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#0D0D0D;">' +
       '<div style="background:#161616;border:1px solid #262626;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;">' +
         '<div style="font:900 12px monospace;color:#C5A869;">PTT / RADIO DA GUARNICAO</div>' +
-        '<div style="font-size:12px;color:#8E8E93;">Segure o botao abaixo ou o fone P2 para transmitir audio cifrado na sala ativa.</div>' +
+        '<div class="text-xs text-[var(--az-text-muted)]">Segure o botao abaixo ou o fone P2 para transmitir audio cifrado na sala ativa.</div>' +
         '<button type="button" id="azPttHoldBtn" style="' + btnCss + 'width:100%;padding:14px 10px;background:#C5A869;color:#0D0D0D;font-size:12px;">TRANSMITIR PTT (OU FONE P2)</button>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
           '<button type="button" id="azAudioMuteToggleBtn" style="background:none;border:none;color:#4ADE80;font-size:12px;font-weight:900;cursor:pointer;padding:0;">AUDIO ATIVO</button>' +
@@ -2563,7 +2563,7 @@
 
     const fltChip = function (id, lbl) {
       const on = ui.inboxFilter === id;
-      return '<button type="button" data-rm-inbox-flt="' + id + '" class="az-rede-chip' + (on ? ' is-active' : '') + '" style="flex-shrink:0;padding:6px 12px;font-size:12px;">' + escHtml(lbl) + '</button>';
+      return '<button type="button" data-rm-inbox-flt="' + id + '" class="az-rede-chip az-badge' + (on ? ' is-active' : '') + '">' + escHtml(lbl) + '</button>';
     };
 
     const inboxList = getCaixaDeEntrada(ui.inboxFilter, ui.inboxSearch);
@@ -2599,14 +2599,14 @@
           tipoIconSvg(tipo, accentCol) +
         '</div>' +
         '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div class="flex items-center justify-between gap-2">' +
             '<span style="font:600 15px/1.3 var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(c.title || "Conversa") + '</span>' +
             '<span style="font:500 12px var(--az-font-sans,system-ui,sans-serif);color:' + (c.unread > 0 ? '#C5A869' : '#8A8A8A') + ';flex-shrink:0;">' + escHtml(timeStr) + '</span>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div class="flex items-center justify-between gap-2">' +
             '<span style="display:inline-flex;align-items:center;gap:4px;min-width:0;font:400 13px/1.35 var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">' +
               lastTicksHtml +
-              '<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(previewText) + '</span>' +
+              '<span class="truncate">' + escHtml(previewText) + '</span>' +
             '</span>' +
             '<span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">' + pinIconHtml + unreadBadge + '</span>' +
           '</div>' +
@@ -2619,7 +2619,7 @@
       ? ('<div style="flex-shrink:0;background:#161616;border-bottom:1px solid rgba(255,255,255,0.08);padding:10px 14px;display:flex;flex-direction:column;gap:8px;">' +
           '<div style="font:700 12px var(--az-font-sans,system-ui,sans-serif);color:#C5A869;">Convites pendentes (' + recInvsInbox.length + ')</div>' +
           recInvsInbox.map(function (inv) {
-            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            return '<div class="flex items-center justify-between gap-2">' +
               '<div style="min-width:0;">' +
                 '<div style="font:600 14px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(inv.fromQra || "Novo contato") + '</div>' +
                 (inv.fromUid ? '<div class="az-rede-code-mono" style="font-size:12px;color:#A8A8A8;">' + escHtml(inv.fromUid) + '</div>' : '') +
@@ -2637,7 +2637,7 @@
       headerBarHtml +
       inboxInvitesHtml +
       '<div style="flex-shrink:0;padding:6px 14px 8px;">' +
-        '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#1F1F1F;color:#F2F2F2;font:400 15px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+        '<input id="azRedeInboxSearchInp" type="text" value="' + escHtml(ui.inboxSearch || "") + '" placeholder="Buscar conversas ou mensagens" class="az-input" />' +
       '</div>' +
       '<div style="flex-shrink:0;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 14px 10px;border-bottom:1px solid rgba(255,255,255,0.08);">' +
         fltChip("todas", "Todas") +
@@ -2671,7 +2671,7 @@
         '<span style="width:36px;height:36px;border-radius:10px;background:#161616;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
           '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + svgInner + '</svg>' +
         '</span>' +
-        '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+        '<span class="flex-1 min-w-0 flex flex-col gap-0.5">' +
           '<span style="font:600 14.5px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(title) + '</span>' +
           '<span style="font:400 12.5px system-ui,sans-serif;color:#8E8E93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(subtitle) + '</span>' +
         '</span>' +
@@ -2683,10 +2683,10 @@
       '<div style="display:flex;align-items:center;gap:12px;padding:16px;border-bottom:1px solid rgba(255,255,255,0.08);background:#0D0D0D;">' +
         '<button type="button" id="azRedeProfAvatarTrigger" title="Foto do perfil" style="width:56px;height:56px;border-radius:50%;border:2px solid #C5A869;background:#161616;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;flex-shrink:0;">' +
           (hasPhoto
-            ? ('<img id="azRedeProfPhotoPreview" src="' + escHtml(myProfile.emblemaDataUrl) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />')
+            ? ('<img id="azRedeProfPhotoPreview" src="' + escHtml(myProfile.emblemaDataUrl) + '" alt="" class="w-full h-full object-cover block" />')
             : renderRoleGeometrySvg(myProfile.funcao, "#C5A869", 24)) +
         '</button>' +
-        '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+        '<div class="flex-1 min-w-0 flex flex-col gap-0.5">' +
           '<div style="font:700 16px system-ui,sans-serif;color:#F5F5F5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml((codinomeVal || "01") + " \u2022 " + roleLabel) + '</div>' +
           '<div class="az-rede-code-mono" style="font-size:13px;font-weight:700;color:#C5A869;">' + escHtml(myCode) + '</div>' +
         '</div>' +
@@ -2703,7 +2703,7 @@
           '<span style="width:36px;height:36px;border-radius:10px;background:#1F1F1F;color:#C5A869;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' +
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/></svg>' +
           '</span>' +
-          '<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">' +
+          '<span class="flex-1 min-w-0 flex flex-col gap-0.5">' +
             '<span style="font:600 15px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Informes e Pacotes</span>' +
             '<span style="font:400 13px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Resumo da sala e pacotes compartilhados</span>' +
           '</span>' +
@@ -2884,7 +2884,7 @@
           '<div style="width:min(320px,100%);background:#161616;border:1.5px solid #C5A869;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:center;">' +
             '<button type="button" id="azRedeCloseMemberCardBtn" style="align-self:flex-end;background:none;border:none;color:#9CA3AF;font-weight:900;cursor:pointer;">X</button>' +
             '<button type="button" id="azRedeMemberAvatarViewBtn" title="Ver foto" style="width:64px;height:64px;border-radius:50%;border:2px solid #C5A869;background:#0D0D0D;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;">' +
-              (ctPhoto ? ('<img src="' + escHtml(ctPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />') : renderRoleGeometrySvg(ct.role, "#C5A869", 26)) +
+              (ctPhoto ? ('<img src="' + escHtml(ctPhoto) + '" alt="" class="w-full h-full object-cover block" />') : renderRoleGeometrySvg(ct.role, "#C5A869", 26)) +
             '</button>' +
             '<div style="font:900 13px system-ui,sans-serif;color:#C5A869;">' + escHtml(ct.qra) + '</div>' +
             '<div style="font:700 12px monospace;color:#D1D5DB;">Fun\u00E7\u00E3o: ' + escHtml(resolveRoleMeta(ct.role).label) + (ct.vtr ? ' • ' + escHtml(ct.vtr) : '') + '</div>' +
@@ -2912,7 +2912,7 @@
       settingsSheetHtml =
         '<div id="azRedeSettingsSheet" class="az-rede-sheet-backdrop">' +
           '<div class="az-rede-sheet" style="max-height:88dvh;overflow-y:auto;">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<div class="flex items-center justify-between">' +
               '<span style="font:700 16px var(--az-font-sans,system-ui,sans-serif);color:#F2F2F2;">Perfil e Recursos</span>' +
               '<button type="button" id="azRedeSheetCloseBtn" class="az-btn-secondary" style="padding:6px 12px;font-size:12px;">Fechar</button>' +
             '</div>' +
@@ -2921,12 +2921,12 @@
               '<button type="button" id="azRedeProfPhotoBtn" class="az-btn-secondary az-btn-secondary--gold" style="flex:1;">Alterar foto</button>' +
             '</div>' +
             '<div style="display:grid;grid-template-columns:1fr 120px;gap:8px;">' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Nome / QRA</label>' +
-                '<input id="azRedeProfQra" type="text" value="' + escHtml(codinomeVal) + '" placeholder="Nome ou QRA" autocorrect="on" spellcheck="true" data-native-kb="1" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 14px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Nome / QRA</label>' +
+                '<input id="azRedeProfQra" type="text" value="' + escHtml(codinomeVal) + '" placeholder="Nome ou QRA" autocorrect="on" spellcheck="true" data-native-kb="1" class="az-input" />' +
               '</div>' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Antiguidade</label>' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Antiguidade</label>' +
                 '<select id="azRedeProfRank" style="width:100%;min-height:44px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);">' +
                   RANK_OPTIONS.map(function (rk) {
                     return '<option value="' + escHtml(rk) + '"' + (extProf.rank === rk ? ' selected' : '') + '>' + escHtml(rk || "Opcional") + '</option>';
@@ -2934,17 +2934,17 @@
                 '</select>' +
               '</div>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Fun\u00E7\u00E3o principal na equipe</label>' +
+            '<div class="flex flex-col gap-1.5">' +
+              '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Fun\u00E7\u00E3o principal na equipe</label>' +
               '<div class="az-rede-chip-group">' +
                 FUNCTION_ROLES.map(function (r) {
                   return '<button type="button" data-rm-role-pick="' + escHtml(r.id) + '" class="az-rede-chip' + (activeRoleId === r.id ? ' is-active' : '') + '">' + escHtml(r.label) + '</button>';
                 }).join("") +
               '</div>' +
             '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Fun\u00E7\u00E3o secund\u00E1ria</label>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Fun\u00E7\u00E3o secund\u00E1ria</label>' +
                 '<select id="azRedeProfSecRole" style="width:100%;min-height:44px;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);">' +
                   '<option value="">Nenhuma</option>' +
                   FUNCTION_ROLES.map(function (r) {
@@ -2952,18 +2952,18 @@
                   }).join("") +
                 '</select>' +
               '</div>' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Equipe / Setor</label>' +
-                '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="Ex: 1\u00BA Setor" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 14px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Equipe / Setor</label>' +
+                '<input id="azRedeProfPel" type="text" value="' + escHtml(pelVal) + '" placeholder="Ex: 1\u00BA Setor" class="az-input" />' +
               '</div>' +
             '</div>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Rede copiando</label>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Rede copiando</label>' +
                 '<input id="azRedeProfRadioNet" type="text" value="' + escHtml(extProf.radioNet || "") + '" placeholder="Ex: 16\u00BA BPM A / COPOM" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
               '</div>' +
-              '<div style="display:flex;flex-direction:column;gap:4px;">' +
-                '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">R\u00E1dio adicional</label>' +
+              '<div class="flex flex-col gap-1">' +
+                '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">R\u00E1dio adicional</label>' +
                 '<input id="azRedeProfRadioModel" type="text" value="' + escHtml(extProf.radioModel || "") + '" placeholder="Ex: Baofeng / Motorola" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#0D0D0D;color:#F2F2F2;font:500 13px var(--az-font-sans,system-ui,sans-serif);outline:none;" />' +
               '</div>' +
             '</div>' +
@@ -2972,16 +2972,16 @@
               '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C5A869" stroke-width="2"><path d="M4 10v4a2 2 0 0 0 2 2h2l3 3V5L8 8H6a2 2 0 0 0-2 2z"/><path d="M15 9a4 4 0 0 1 0 6"/></svg>' +
               '<span>Possui cabo APRS K1 (enlace por r\u00E1dio)</span>' +
             '</label>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Equipamentos do turno</label>' +
+            '<div class="flex flex-col gap-1.5">' +
+              '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Equipamentos do turno</label>' +
               '<div class="az-rede-chip-group">' + toggleListChips(extProf.equipments, SHIFT_EQUIP_PRESETS, "data-rm-ext-equip") + '</div>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Capacita\u00E7\u00F5es fixas</label>' +
+            '<div class="flex flex-col gap-1.5">' +
+              '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Capacita\u00E7\u00F5es fixas</label>' +
               '<div class="az-rede-chip-group">' + toggleListChips(extProf.skills, SKILL_PRESETS, "data-rm-ext-skill") + '</div>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
-              '<label style="font:600 12px var(--az-font-sans,system-ui,sans-serif);color:#A8A8A8;">Sistemas com acesso</label>' +
+            '<div class="flex flex-col gap-1.5">' +
+              '<label class="text-xs font-semibold text-[var(--az-text-secondary)]">Sistemas com acesso</label>' +
               '<div class="az-rede-chip-group">' + toggleListChips(extProf.systems, SYSTEM_PRESETS, "data-rm-ext-sys") + '</div>' +
             '</div>' +
             '<button type="button" id="azRedeProfSaveBtn" class="az-btn-primary" style="width:100%;padding:11px;">Salvar perfil</button>' +
@@ -2998,7 +2998,7 @@
       settingsSheetHtml =
         '<div id="azRedeSettingsSheet" class="az-rede-sheet-backdrop">' +
           '<div class="az-rede-sheet">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<div class="flex items-center justify-between">' +
               '<span style="font:700 16px system-ui,sans-serif;color:#F5F5F5;">\u00C1udio e R\u00E1dio</span>' +
               '<button type="button" id="azRedeSheetCloseBtn" class="az-btn-secondary" style="padding:6px 12px;font-size:12px;">Fechar</button>' +
             '</div>' +
@@ -3009,7 +3009,7 @@
             '<label style="display:flex;align-items:center;gap:10px;padding:8px 0;font:500 13.5px system-ui,sans-serif;color:#F5F5F5;cursor:pointer;">' +
               '<input type="checkbox" id="azRadioBeepToggle"' + (beepOn ? ' checked' : '') + ' style="accent-color:#C5A869;width:16px;height:16px;" /> Bip ao finalizar transmiss\u00E3o' +
             '</label>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
+            '<div class="flex flex-col gap-1.5">' +
               '<label style="font:600 12px system-ui,sans-serif;color:#9CA3AF;">Qualidade de transmiss\u00E3o</label>' +
               '<div class="az-rede-chip-group">' +
                 audioModes.map(function (am) {
@@ -3036,7 +3036,7 @@
       settingsSheetHtml =
         '<div id="azRedeSettingsSheet" class="az-rede-sheet-backdrop">' +
           '<div class="az-rede-sheet">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<div class="flex items-center justify-between">' +
               '<span style="font:700 16px system-ui,sans-serif;color:#F5F5F5;">Seguran\u00E7a e Sess\u00E3o</span>' +
               '<button type="button" id="azRedeSheetCloseBtn" class="az-btn-secondary" style="padding:6px 12px;font-size:12px;">Fechar</button>' +
             '</div>' +
@@ -3047,7 +3047,7 @@
               '</div>' +
               '<span style="font:600 12px system-ui,sans-serif;color:' + (connOk ? '#C5A869' : '#8E8E93') + ';">' + (connOk ? 'Conectado' : 'Offline') + '</span>' +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:6px;">' +
+            '<div class="flex flex-col gap-1.5">' +
               '<label style="font:600 12px system-ui,sans-serif;color:#9CA3AF;">Identifica\u00E7\u00E3o do aparelho</label>' +
               '<div class="az-rede-chip-group">' +
                 suffixes.map(function (sf) {
@@ -3065,14 +3065,14 @@
       forwardModalHtml =
         '<div id="azRedeForwardModal" class="az-rede-sheet-backdrop">' +
           '<div class="az-rede-sheet" style="max-height:76vh;overflow-y:auto;">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<div class="flex items-center justify-between">' +
               '<span style="font:700 16px system-ui,sans-serif;color:#F5F5F5;">Encaminhar mensagem</span>' +
               '<button type="button" id="azRedeForwardCloseBtn" class="az-btn-secondary" style="padding:5px 10px;font-size:12px;">Cancelar</button>' +
             '</div>' +
             '<div style="font:400 12px system-ui,sans-serif;color:#9CA3AF;background:#0D0D0D;padding:8px 10px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' +
               escHtml(ui.forwardMsgDraft.text || (ui.forwardMsgDraft.imageData ? "Foto" : "Anexo")) +
             '</div>' +
-            '<div style="display:flex;flex-direction:column;gap:4px;">' +
+            '<div class="flex flex-col gap-1">' +
               targetConvs.map(function (tc) {
                 const subLbl = isGroupConversation(tc) ? "Grupo" : "Conversa direta";
                 return '<button type="button" data-rm-fwd-target="' + escHtml(tc.id) + '" style="width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:#161616;color:#F5F5F5;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">' +
@@ -3092,7 +3092,7 @@
       convActionModalHtml =
         '<div id="azRedeConvActionModal" class="az-rede-sheet-backdrop">' +
           '<div class="az-rede-sheet">' +
-            '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+            '<div class="flex items-center justify-between">' +
               '<span style="font:700 15px system-ui,sans-serif;color:#F5F5F5;">' + escHtml(targetC.title || "Conversa") + '</span>' +
               '<button type="button" id="azRedeConvActionCloseBtn" class="az-btn-secondary" style="padding:5px 10px;font-size:12px;">Fechar</button>' +
             '</div>' +
@@ -5449,33 +5449,33 @@
 
     modal.innerHTML =
       '<div style="width:100%;max-width:420px;background:#0D0D0D;border:1px solid #C5A869;border-radius:12px;padding:14px;color:#F5F5F5;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:10px;">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+        '<div class="flex items-center justify-between">' +
           '<span style="font:800 13px monospace;color:#C5A869;letter-spacing:.06em;">ENLACE APRS K1</span>' +
           '<button type="button" id="azAprsCloseBtn" style="width:28px;height:28px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#9CA3AF;font-weight:700;cursor:pointer;">X</button>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;">' +
-          '<label style="font-size:12px;color:#9CA3AF;">Indicativo<input id="azAprsCallInp" value="' + escHtml(cfg.callsign) + '" maxlength="6" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;text-transform:uppercase;"></label>' +
-          '<label style="font-size:12px;color:#9CA3AF;">SSID (0-15)<input id="azAprsSsidInp" type="number" min="0" max="15" value="' + String(cfg.ssid) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
+          '<label class="text-xs text-[var(--az-text-muted)]">Indicativo<input id="azAprsCallInp" value="' + escHtml(cfg.callsign) + '" maxlength="6" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;text-transform:uppercase;"></label>' +
+          '<label class="text-xs text-[var(--az-text-muted)]">SSID (0-15)<input id="azAprsSsidInp" type="number" min="0" max="15" value="' + String(cfg.ssid) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-          '<label style="font-size:12px;color:#9CA3AF;">Modo de Envio<select id="azAprsModeSel" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font-size:12px;">' +
+        '<div class="grid grid-cols-2 gap-2">' +
+          '<label class="text-xs text-[var(--az-text-muted)]">Modo de Envio<select id="azAprsModeSel" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font-size:12px;">' +
             '<option value="auto"' + (cfg.mode === "auto" ? " selected" : "") + '>Auto Failover</option>' +
             '<option value="manual"' + (cfg.mode === "manual" ? " selected" : "") + '>Manual</option>' +
           '</select></label>' +
-          '<label style="font-size:12px;color:#9CA3AF;">Preâmbulo VOX (ms)<input id="azAprsPreInp" type="number" min="100" max="1500" step="50" value="' + String(cfg.preambleMs) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
+          '<label class="text-xs text-[var(--az-text-muted)]">Preâmbulo VOX (ms)<input id="azAprsPreInp" type="number" min="100" max="1500" step="50" value="' + String(cfg.preambleMs) + '" style="width:100%;margin-top:3px;padding:7px 8px;border-radius:6px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;"></label>' +
         '</div>' +
-        '<label style="font-size:12px;color:#9CA3AF;">Ganho TX: <strong id="azAprsGainLbl" style="color:#C5A869;">' + Math.round(cfg.gain * 100) + '%</strong>' +
+        '<label class="text-xs text-[var(--az-text-muted)]">Ganho TX: <strong id="azAprsGainLbl" style="color:#C5A869;">' + Math.round(cfg.gain * 100) + '%</strong>' +
           '<input id="azAprsGainInp" type="range" min="10" max="95" value="' + Math.round(cfg.gain * 100) + '" style="width:100%;accent-color:#C5A869;margin-top:4px;">' +
         '</label>' +
         '<div style="padding:8px 10px;border-radius:8px;background:#161616;border:1px solid #2A2A2E;display:flex;align-items:center;justify-content:space-between;font:600 12px monospace;">' +
           '<span id="azAprsRxLvlTxt" style="color:#C5A869;">RX Nível: 0%</span>' +
           '<span style="color:#9CA3AF;">TX:' + stats.txCount + ' • RX:' + stats.rxCount + ' • ACK:' + stats.ackRx + '</span>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        '<div class="grid grid-cols-2 gap-2">' +
           '<button type="button" id="azAprsToggleBtn" style="height:36px;border-radius:8px;border:1px solid #C5A869;background:' + (active ? 'rgba(197,168,105,0.2)' : '#C5A869') + ';color:' + (active ? '#C5A869' : '#0D0D0D') + ';font:800 12px monospace;cursor:pointer;">' + (active ? 'DESARMAR K1' : 'ARMAR K1') + '</button>' +
           '<button type="button" id="azAprsToneBtn" style="height:36px;border-radius:8px;border:1px solid #2A2A2E;background:#161616;color:#F5F5F5;font:700 12px monospace;cursor:pointer;">TOM VOX (1200 Hz)</button>' +
         '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+        '<div class="grid grid-cols-2 gap-2">' +
           '<button type="button" id="azAprsTestPktBtn" style="height:34px;border-radius:8px;border:1px solid #2A2A2E;background:#161616;color:#C5A869;font:700 12px monospace;cursor:pointer;">ENVIAR PACOTE TESTE</button>' +
           '<button type="button" id="azAprsSaveBtn" style="height:34px;border-radius:8px;border:1px solid rgba(197,168,105,0.5);background:#161616;color:#F5F5F5;font:700 12px monospace;cursor:pointer;">SALVAR</button>' +
         '</div>' +
