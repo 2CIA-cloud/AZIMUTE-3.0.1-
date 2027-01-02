@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azimute-app-shell-v7.99-88';
+const CACHE_NAME = 'azimute-app-shell-v7.99-91';
 const MAP_CACHE_NAME = 'azimute-map-tiles-v1';
 let swNomadAlarmsState = { silencedByActiveGroup: false, alarms: [] };
 let swBgSessionState = { active: false, roomCode: '', qra: '', reagruparActive: false, lastFix: null, lastHeartbeatAt: 0, pendingAlerts: [] };
@@ -56,6 +56,7 @@ const ASSETS = [
   './js/core/az-idb.js',
   './js/core/nexos-sdk.js',
   './js/core/storage-state.js',
+  './js/core/theme-manager.js',
   './js/core/firebase-persistence.js',
   './js/ui/mission-modes.js',
   './js/app.js',

@@ -12,7 +12,7 @@
         }
         #mainTopHeader {
             background-color: var(--az-surface-base, #070709) !important;
-            border-bottom-color: var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
+            border-bottom-color: var(--az-border-hairline, var(--az-border-subtle)) !important;
         }
         #operationalStatusBar {
             background-color: var(--az-surface-void, #010101) !important;
@@ -25,15 +25,15 @@
             padding-right: var(--az-safe-right, env(safe-area-inset-right, 0px));
         }
         #azimuteLoginModal {
-            background-color: #0D0D0D;
+            background-color: var(--az-bg);
         }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #0F0F0F; }
         ::-webkit-scrollbar-thumb { background: #3d3a33; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #C5A869; }
-        .tactical-border { border: 1px solid rgba(197, 168, 105, 0.25); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--az-accent); }
+        .tactical-border { border: 1px solid var(--az-border-subtle); }
         .tactical-card { transition: all 0.2s ease-in-out; }
-        .tactical-card:hover { border-color: rgba(197, 168, 105, 0.6); box-shadow: none; }
+        .tactical-card:hover { border-color: var(--az-border-subtle); box-shadow: none; }
 
         /* ANIMAÇÃO DE TRANSIÇÃO ESTILO APP SMARTPHONE */
         @keyframes appScreenSlide {
@@ -101,8 +101,8 @@
             margin-top: 0.35rem;
             padding-top: 0.25rem !important;
             padding-bottom: 0.25rem !important;
-            background: #0D0D0D !important;
-            border-top: 1px solid rgba(197, 168, 105, 0.35) !important;
+            background: var(--az-bg) !important;
+            border-top: 1px solid var(--az-border-subtle) !important;
         }
         body.mode-grid #mobileBottomNav >div {
             max-width: 100% !important;
@@ -194,7 +194,7 @@
             width: 265px;
             z-index: var(--az-z-map-hud, 100044);
             background: var(--az-surface-base, #070709);
-            border-right: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.22));
+            border-right: 1px solid var(--az-border-hairline, var(--az-border-subtle));
             box-shadow: none;
             transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
             overflow-y: auto;
@@ -281,7 +281,7 @@
             display: none !important;
         }
         body.is-fullscreen #mainTopHeader {
-            border-bottom-color: var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
+            border-bottom-color: var(--az-border-hairline, var(--az-border-subtle)) !important;
         }
         body.is-fullscreen .app-main-container {
             max-width: 100% !important;
@@ -310,7 +310,7 @@
         /* VISUAL ESCURO E SÓBRIO CONTINUO: CONTORNO DE REALCE EXCLUSIVO NO BOTÃO ACIONADO */
         #mobileBottomNav {
             background: var(--az-surface-base, #070709) !important;
-            border-top: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.22)) !important;
+            border-top: 1px solid var(--az-border-hairline, var(--az-border-subtle)) !important;
             padding-bottom: max(0.35rem, var(--az-safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
             padding-left: var(--az-safe-left, 0px) !important;
             padding-right: var(--az-safe-right, 0px) !important;
@@ -326,9 +326,9 @@
             min-width: 44px;
             padding: 0 12px;
             border-radius: 10px;
-            background: #161616;
-            border: 1.5px solid #C5A869;
-            color: #C5A869;
+            background: var(--az-surface);
+            border: 1.5px solid var(--az-border-subtle);
+            color: var(--az-accent);
             font-family: var(--az-font-mono);
             font-size:12px;
             font-weight: 900;
@@ -349,7 +349,7 @@
             left: 0;
             right: 0;
             height: calc(60px + var(--az-safe-top, 0px));
-            background: #0D0D0D;
+            background: var(--az-bg);
             border-bottom: 1px solid rgba(255,255,255,0.08);
             z-index: calc(var(--az-z-map-controls, 100050) - 1);
             pointer-events: none;
@@ -378,7 +378,7 @@
             position: fixed;
             inset: 0;
             z-index: var(--az-z-modal-high, 100095);
-            background: #0D0D0D;
+            background: var(--az-bg);
             color: #F2F0EA;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
@@ -437,7 +437,7 @@
             align-items: center;
             gap: 5px;
             background: rgba(13, 13, 13, 0.96);
-            border: 1.5px solid #C5A869;
+            border: 1.5px solid var(--az-border-subtle);
             border-radius: 12px;
             padding: 5px 7px;
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75);
@@ -482,7 +482,7 @@
             padding: 0 4px;
             border-radius: 999px;
             background: #EF4444;
-            color: #FFFFFF;
+            color: var(--az-text-primary);
             border: 1px solid #010101;
             font-family: var(--az-font-mono);
             font-size:12px;
@@ -495,7 +495,7 @@
             z-index: 2;
         }
         #azBnavRedeNotifBadge {
-            background: #C5A869;
+            background: var(--az-accent);
             color: #0D0D0D;
             min-width: 16px;
             height: 16px;
@@ -524,7 +524,7 @@
             min-width: 44px;
             padding: 0 11px;
             border-radius: 999px;
-            background: #161616;
+            background: var(--az-surface);
             border: 1.5px solid #EF4444;
             color: #F2F0EA;
             font-family: var(--az-font-mono);
@@ -602,7 +602,7 @@
         #mobileBottomNav button:hover:not(.bnav-active) {
             background: var(--az-surface-elevated, #141418) !important;
             color: var(--az-text-strong, #F2F0EA) !important;
-            border: 1px solid var(--az-border-hairline, rgba(197, 168, 105, 0.32)) !important;
+            border: 1px solid var(--az-border-hairline, var(--az-border-subtle)) !important;
         }
         #mobileBottomNav button:hover:not(.bnav-active) i,
         #mobileBottomNav button:hover:not(.bnav-active) svg {
@@ -615,24 +615,24 @@
         /* APENAS O BOTÃO ACIONADO (ABA ATUAL) RECEBE CONTORNO E REALCE DO PERFIL */
         #mobileBottomNav button.bnav-active {
             background: var(--az-surface-elevated, #141418) !important;
-            color: var(--az-accent, #C5A869) !important;
-            border: 1px solid var(--az-border-strong, #C5A869) !important;
+            color: var(--az-accent, var(--az-accent)) !important;
+            border: 1px solid var(--az-border-strong, var(--az-border-subtle)) !important;
             box-shadow: none;
         }
         #mobileBottomNav button.bnav-active i,
         #mobileBottomNav button.bnav-active svg {
-            color: var(--az-accent, #C5A869) !important;
+            color: var(--az-accent, var(--az-accent)) !important;
         }
         #mobileBottomNav button#bnav-home.bnav-active {
             background: var(--az-surface-elevated, #141418) !important;
-            color: var(--az-accent, #C5A869) !important;
-            border-color: var(--az-border-strong, #C5A869) !important;
+            color: var(--az-accent, var(--az-accent)) !important;
+            border-color: var(--az-border-strong, var(--az-accent)) !important;
         }
         #mobileBottomNav button#bnav-home.bnav-active span,
         #mobileBottomNav button#bnav-home.bnav-active i,
         #mobileBottomNav button#bnav-home.bnav-active svg {
-            color: var(--az-accent, #C5A869) !important;
-            stroke: var(--az-accent, #C5A869) !important;
+            color: var(--az-accent, var(--az-accent)) !important;
+            stroke: var(--az-accent, var(--az-accent)) !important;
         }
         /* DATA, HORA E BATERIA DISCRETOS NO CABEÇALHO */
         #fullscreenDateTimeBadge {
@@ -654,12 +654,12 @@
         input[type="search"],
         input[id*="Search"],
         input[id*="search"] {
-            background-color: #161616 !important;
-            color: #FFFFFF !important;
+            background-color: var(--az-surface) !important;
+            color: var(--az-text-primary) !important;
             -webkit-text-fill-color: #FFFFFF !important;
             opacity: 1 !important;
-            caret-color: #C5A869 !important;
-            border-color: rgba(197, 168, 105, 0.55) !important;
+            caret-color: var(--az-accent) !important;
+            border-color: var(--az-border-subtle) !important;
         }
         #globalSearch::placeholder,
         #unidadesSearchInput::placeholder,
@@ -684,14 +684,14 @@
         #espSearchDropdown,
         #skeletonSearchDropdown,
         #internal18GlobalDropdown {
-            background-color: #161616 !important;
-            color: #FFFFFF !important;
+            background-color: var(--az-surface) !important;
+            color: var(--az-text-primary) !important;
             opacity: 1 !important;
             backdrop-filter: none !important;
         }
         #globalSearchDropdown h4,
         #globalSearchDropdown strong {
-            color: #FFFFFF !important;
+            color: var(--az-text-primary) !important;
             opacity: 1 !important;
         }
         #globalSearchDropdown p,
@@ -705,7 +705,7 @@
         #espSearchDropdown h4,
         #skeletonSearchDropdown h4,
         #internal18GlobalDropdown h4 {
-            color: #FFFFFF !important;
+            color: var(--az-text-primary) !important;
             opacity: 1 !important;
         }
         #unidadesSearchResultsDropdown p,
@@ -715,7 +715,7 @@
         #espSearchDropdown p,
         #skeletonSearchDropdown p,
         #internal18GlobalDropdown p {
-            color: #E5E7EB !important;
+            color: var(--az-text-primary) !important;
             opacity: 1 !important;
         }
 
@@ -880,9 +880,9 @@
     padding: 0 12px !important;
     margin: 0 !important;
     gap: 8px !important;
-    background: #0D0D0D !important;
-    color: #C5A869 !important;
-    border: 1.5px solid #C5A869 !important;
+    background: var(--az-bg) !important;
+    color: var(--az-accent) !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 10px !important;
     font-size:12px !important;
     font-weight: 800 !important;
@@ -897,8 +897,8 @@
     overflow-y: auto !important;
     overscroll-behavior: contain;
     z-index: var(--az-z-map-controls, 100050) !important;
-    background: #0D0D0D !important;
-    border-top: 2px solid #C5A869 !important;
+    background: var(--az-bg) !important;
+    border-top: 2px solid var(--az-border-subtle) !important;
     border-radius: 14px 14px 0 0 !important;
     padding: 12px 12px 28px 12px !important;
   }
@@ -940,8 +940,8 @@
     right: calc(12px + var(--az-safe-right, 0px)) !important;
     max-width: 340px !important;
     z-index: var(--az-z-map-controls, 100050) !important;
-    background: #161616 !important;
-    border: 1.5px solid #C5A869 !important;
+    background: var(--az-surface) !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 12px !important;
     padding: 10px !important;
   }
@@ -973,7 +973,7 @@
     min-height: var(--az-vv-h, 100dvh) !important;
     margin: 0 !important;
     padding: 0 !important;
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     border: none !important;
     border-radius: 0 !important;
     z-index: auto !important;
@@ -1011,9 +1011,9 @@
     min-height: 44px !important;
     padding: 0 !important;
     margin: 0 !important;
-    background: #0D0D0D !important;
-    color: #C5A869 !important;
-    border: 1.5px solid #C5A869 !important;
+    background: var(--az-bg) !important;
+    color: var(--az-accent) !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 10px !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -1052,9 +1052,9 @@
     width: max-content !important;
     max-width: min(320px, calc(100vw - 24px - var(--az-safe-left, 0px) - var(--az-safe-right, 0px))) !important;
     z-index: var(--az-z-toast, 100120) !important;
-    background: #161616 !important;
+    background: var(--az-surface) !important;
     color: #F2F0EA !important;
-    border: 1.5px solid #C5A869 !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     padding: 7px 12px !important;
     font-size:12px !important;
   }
@@ -1132,16 +1132,16 @@
     min-width: 44px;
     padding: 0 9px;
     border-radius: 9px;
-    background: #0D0D0D;
-    border: 1px solid #C5A869;
-    color: #C5A869;
+    background: var(--az-bg);
+    border: 1px solid var(--az-border-subtle);
+    color: var(--az-accent);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
   }
   #azGeoCalHudBtn.is-active {
-    background: #C5A869;
+    background: var(--az-accent);
     color: #0D0D0D;
   }
   body.az-map-fullscreen:not(.az-map-expanded) #azGeoCalHudBtn {
@@ -1169,8 +1169,8 @@
     max-height: 62dvh !important;
     overflow-y: auto !important;
     z-index: var(--az-z-dock, 100064) !important;
-    background: #141414 !important;
-    border: 1.5px solid #C5A869 !important;
+    background: var(--az-surface) !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 12px !important;
     padding: 10px !important;
   }
@@ -1308,7 +1308,7 @@
     left: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
-    border-top: 2px solid #C5A869 !important;
+    border-top: 2px solid var(--az-border-subtle) !important;
     border-radius: 16px 16px 0 0 !important;
   }
   #azTopHudShell.is-visible { display: flex !important; }
@@ -1321,7 +1321,7 @@
     border-radius: 7px !important;
     background: rgba(13, 13, 13, 0.95) !important;
     color: #F2F0EA !important;
-    border: 1px solid rgba(197, 168, 105, 0.55) !important;
+    border: 1px solid var(--az-border-subtle) !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -1338,9 +1338,9 @@
     stroke-width: 2;
   }
   .az-hud-glass-btn.is-active {
-    background: #C5A869 !important;
+    background: var(--az-accent) !important;
     color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
   }
   @media (max-width: 480px) {
     #azTopHudShell { gap: 2px !important; }
@@ -1359,8 +1359,8 @@
   }
   .az-hud-hosp-btn {
     border-color: rgba(255,255,255,0.08) !important;
-    color: #C5A869 !important;
-    background: #161616 !important;
+    color: var(--az-accent) !important;
+    background: var(--az-surface) !important;
   }
 
   #azMicroTelemetryHud {
@@ -1382,7 +1382,7 @@
   .az-hud-line-top {
     font-size:12px;
     font-weight: 800;
-    color: #C5A869;
+    color: var(--az-accent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1390,7 +1390,7 @@
   .az-hud-line-sub {
     font-size:12px;
     font-weight: 800;
-    color: #FFFFFF;
+    color: var(--az-text-primary);
     white-space: normal;
     word-break: normal;
     overflow-wrap: break-word;
@@ -1409,7 +1409,7 @@
   .az-hud-line-course {
     font-size:12px;
     font-weight: 800;
-    color: #C5A869;
+    color: var(--az-accent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1442,8 +1442,8 @@
     min-height: 44px !important;
     min-width: 44px !important;
     border-radius: 999px !important;
-    background: #0D0D0D !important;
-    border: 2px solid #C5A869 !important;
+    background: var(--az-bg) !important;
+    border: 2px solid var(--az-border-subtle) !important;
     box-shadow: none;
     overflow: hidden !important;
     user-select: none;
@@ -1492,7 +1492,7 @@
     min-width: 28px !important;
     min-height: 44px !important;
     padding: 0 7px 0 9px !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
     font-size:12px !important;
     font-weight: 900 !important;
     cursor: grab !important;
@@ -1504,9 +1504,9 @@
     min-width: 44px !important;
     height: 44px !important;
     padding: 0 18px !important;
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     border: none !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
     font-size: 12.5px !important;
     font-weight: 900 !important;
     letter-spacing: 0.5px;
@@ -1694,7 +1694,7 @@
   }
   #azFloatingMapPttBtn.is-tx, #azWaPttBtn.is-tx, #azPttHoldBtn.is-tx {
     background: #DC2626 !important;
-    color: #FFFFFF !important;
+    color: var(--az-text-primary) !important;
     border-color: #FCA5A5 !important;
     transform: scale(0.94) !important;
     animation: azPttPulse 1.05s infinite !important;
@@ -1711,7 +1711,7 @@
     max-width: calc(100vw - 16px - var(--az-safe-left, 0px) - var(--az-safe-right, 0px));
     z-index: var(--az-z-dock, 100064) !important;
     background: rgba(10, 10, 10, 0.97) !important;
-    border: 1.5px solid #C5A869 !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 12px;
     padding: 8px;
     display: none;
@@ -1752,7 +1752,7 @@
   .az-dock-view-switch {
     display: inline-flex;
     align-items: center;
-    background: #0D0D0D;
+    background: var(--az-bg);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
     padding: 2px;
@@ -1761,7 +1761,7 @@
   .az-dock-switch-btn {
     border: none;
     background: transparent;
-    color: #9CA3AF;
+    color: var(--az-text-secondary);
     font-size:12px;
     font-weight: 700;
     padding: 4px 9px;
@@ -1770,7 +1770,7 @@
     line-height: 1.2;
   }
   .az-dock-switch-btn.is-active {
-    background: #C5A869;
+    background: var(--az-accent);
     color: #0D0D0D;
     font-weight: 800;
   }
@@ -1778,7 +1778,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    background: #0D0D0D;
+    background: var(--az-bg);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 9px;
     padding: 0 10px;
@@ -1790,7 +1790,7 @@
     background: transparent;
     border: none;
     outline: none;
-    color: #F5F5F5;
+    color: var(--az-text-primary);
     font-size:12px;
     font-weight: 500;
   }
@@ -1828,7 +1828,7 @@
     position: static !important;
     font-size:12px !important;
     font-weight: 700 !important;
-    color: #9E9A8F;
+    color: var(--az-text-secondary);
     min-width: 18px;
   }
   .az-grid-tile {
@@ -1839,7 +1839,7 @@
     justify-content: center !important;
     gap: 4px;
     min-height: 56px !important;
-    background: #161616 !important;
+    background: var(--az-surface) !important;
     border: 1px solid #2A2A24 !important;
     border-radius: 8px !important;
     color: #F2F0EA !important;
@@ -1861,9 +1861,9 @@
     stroke-width: 1.8;
   }
   .az-grid-tile.is-on {
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
     background: #221E15 !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
   }
   .az-grid-num {
     position: absolute;
@@ -1872,17 +1872,17 @@
     font-size:12px;
     font-weight: 800;
     line-height: 1;
-    color: #9E9A8F;
+    color: var(--az-text-secondary);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
   .az-grid-tile.is-on .az-grid-num {
-    color: #C5A869;
+    color: var(--az-accent);
   }
 
   /* Menu Hambúrguer Personalizável (Olho / Reordenar / Pastas / Ocultas) */
   #azAtakRightDock.is-organizing {
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
     box-shadow: none;
   }
   #azDockOrgBar {
@@ -1890,7 +1890,7 @@
     flex-direction: column;
     gap: 5px;
     background: #1B1810;
-    border: 1px solid #C5A869;
+    border: 1px solid var(--az-border-subtle);
     border-radius: 8px;
     padding: 6px;
   }
@@ -1901,7 +1901,7 @@
     gap: 5px;
   }
   .az-org-tile-wrap {
-    background: #0D0D0D;
+    background: var(--az-bg);
     border: 1px solid #2F2D23;
     border-radius: 8px;
     padding: 4px;
@@ -1915,7 +1915,7 @@
     border-color: #38BDF8;
   }
   .az-org-tile-wrap.is-drag-over {
-    border-color: #C5A869;
+    border-color: var(--az-border-subtle);
     background: #231F14;
   }
   .az-org-tile-wrap > .az-grid-tile {
@@ -1935,7 +1935,7 @@
     border-radius: 5px;
     border: 1px solid #353328;
     background: #171714;
-    color: #C5A869;
+    color: var(--az-accent);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1950,7 +1950,7 @@
     border-radius: 5px;
     border: 1px solid #2E2D24;
     background: #161613;
-    color: #E5E7EB;
+    color: var(--az-text-primary);
     font-size:12px;
     font-weight: 900;
     cursor: pointer;
@@ -1972,7 +1972,7 @@
     padding: 0 3px;
   }
   .az-dock-folder {
-    background: #161616;
+    background: var(--az-surface);
     border: 1px solid #28271F;
     border-radius: 10px;
     padding: 7px;
@@ -1981,7 +1981,7 @@
     gap: 6px;
   }
   .az-dock-folder.is-drag-over {
-    border-color: #C5A869;
+    border-color: var(--az-border-subtle);
     background: #1B1913;
   }
   .az-dock-folder-head {
@@ -2015,7 +2015,7 @@
   .az-dock-group-summary-left svg {
     width: 15px;
     height: 15px;
-    stroke: #C5A869;
+    stroke: var(--az-accent);
     fill: none;
     stroke-width: 2;
   }
@@ -2034,7 +2034,7 @@
     justify-content: space-between;
     font-size:12px;
     font-weight: 900;
-    color: #9E9A8F;
+    color: var(--az-text-secondary);
     cursor: pointer;
     user-select: none;
   }
@@ -2045,7 +2045,7 @@
   }
   .az-pen-dock-panel {
     background: #141411;
-    border: 1px solid #C5A869;
+    border: 1px solid var(--az-border-subtle);
     border-radius: 8px;
     padding: 7px 8px;
     display: none;
@@ -2065,7 +2065,7 @@
     height: 32px;
     border-radius: 7px;
     border: 1px solid #2C2B22;
-    background: #0D0D0D;
+    background: var(--az-bg);
     color: #D6D3C9;
     display: flex;
     flex-direction: column;
@@ -2077,9 +2077,9 @@
     cursor: pointer;
   }
   .az-pen-preset-btn.is-active {
-    border-color: #C5A869;
+    border-color: var(--az-border-subtle);
     background: #241F13;
-    color: #C5A869;
+    color: var(--az-accent);
   }
   .az-pen-dot {
     border-radius: 50%;
@@ -2090,7 +2090,7 @@
     width: 100%;
     height: 20px;
     border-radius: 6px;
-    background: #0D0D0D;
+    background: var(--az-bg);
     border: 1px solid #28271F;
     display: flex;
     align-items: center;
@@ -2112,19 +2112,19 @@
     width: 292px;
     max-width: calc(100vw - 18px);
     background: rgba(16, 16, 16, 0.96) !important;
-    border: 1.5px solid #C5A869 !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     border-radius: 11px;
     padding: 9px 10px;
     display: none;
     flex-direction: column;
     gap: 7px;
-    color: #FFFFFF;
+    color: var(--az-text-primary);
     box-shadow: none;
   }
   #azStrokeEditPopover.is-open { display: flex !important; }
 
   .az-dock-card {
-    background: #161616;
+    background: var(--az-surface);
     border: 1px solid #28271F;
     border-radius: 8px;
     padding: 7px;
@@ -2133,7 +2133,7 @@
     gap: 6px;
   }
   details.az-dock-accordion {
-    background: #161616;
+    background: var(--az-surface);
     border: 1px solid #28271F;
     border-radius: 8px;
     padding: 6px 8px;
@@ -2142,7 +2142,7 @@
     cursor: pointer;
     font-size:12px;
     font-weight: 900;
-    color: #C5A869;
+    color: var(--az-accent);
     list-style: none;
     display: flex;
     justify-content: space-between;
@@ -2157,10 +2157,10 @@
   .az-team-input {
     flex: 1;
     min-width: 0;
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     border: 1px solid #28271F !important;
     border-radius: 6px !important;
-    color: #FFFFFF !important;
+    color: var(--az-text-primary) !important;
     padding: 5px 6px !important;
     font-size:12px !important;
     font-weight: 700 !important;
@@ -2173,7 +2173,7 @@
     min-height: 44px !important;
     min-width: 44px !important;
     padding: 0 10px !important;
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     color: #F2F0EA !important;
     border: 1px solid #28271F !important;
     border-radius: 6px !important;
@@ -2184,9 +2184,9 @@
     opacity: 1 !important;
   }
   .az-atak-tool-btn.is-active {
-    background: #C5A869 !important;
+    background: var(--az-accent) !important;
     color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
   }
   .az-atak-tool-btn.is-danger {
     background: #2A0E0E !important;
@@ -2202,7 +2202,7 @@
     overflow-y: auto;
   }
   .az-member-row {
-    background: #0D0D0D;
+    background: var(--az-bg);
     border: 1px solid #28271F;
     border-radius: 6px;
     padding: 5px 7px;
@@ -2215,7 +2215,7 @@
 
   .az-team-chips { display: flex; flex-wrap: wrap; gap: 4px; }
   .az-qra-chip {
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     border: 1px solid #28271F !important;
     color: #F2F0EA !important;
     border-radius: 999px !important;
@@ -2281,16 +2281,16 @@
   body.az-perf-noblur #azTeamCommsModal,
   body.az-perf-noblur #azTacHudToast {
     background-color: rgba(16, 16, 16, 0.94);
-    border-color: rgba(197, 168, 105, 0.35);
+    border-color: var(--az-border-subtle);
     box-shadow: none;
   }
 
   /* 2 & 5. Expandir/Reduzir (#azExpandMapScreenBtn) e Hambúrguer (#azAtakHamburgerBtn) + estados ativos */
   body.az-perf-noblur #azExpandMapScreenBtn:not(.is-active):not(.is-open):not(.active),
   body.az-perf-noblur #azAtakHamburgerBtn:not(.is-active):not(.is-open):not(.active) {
-    background-color: #161616 !important;
+    background-color: var(--az-surface) !important;
     color: #F2F0EA !important;
-    border-color: rgba(197, 168, 105, 0.4) !important;
+    border-color: var(--az-border-subtle) !important;
   }
   body.az-perf-noblur #azExpandMapScreenBtn.is-active,
   body.az-perf-noblur #azExpandMapScreenBtn.active,
@@ -2299,16 +2299,16 @@
   body.az-perf-noblur #azAtakHamburgerBtn.is-open,
   body.az-perf-noblur #azAtakHamburgerBtn.active,
   body.az-perf-noblur #azAtakHamburgerBtn[aria-expanded="true"] {
-    background-color: #C5A869 !important;
+    background-color: var(--az-accent) !important;
     color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
   }
 
   /* 3. Botão PTT flutuante (#azFloatingPttGroup): travar acima do canvas MapLibre */
   body.az-perf-noblur #azFloatingPttGroup {
     z-index: var(--az-z-map-controls, 100050) !important;
-    background-color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    background-color: var(--az-bg) !important;
+    border-color: var(--az-border-subtle) !important;
     box-shadow: none;
     opacity: 1 !important;
     visibility: visible !important;
@@ -2324,14 +2324,14 @@
   body.az-perf-noblur #azGeoCenterFab.is-heading-up,
   body.az-perf-noblur #azGeoCenterFab.is-active {
     background-color: #2563EB !important;
-    color: #FFFFFF !important;
+    color: var(--az-text-primary) !important;
     border: 2px solid #93C5FD !important;
     box-shadow: none;
   }
 
   body.az-perf-noblur .az-drone-stick-pad {
-    background-color: #161616 !important;
-    border-color: rgba(197, 168, 105, 0.35) !important;
+    background-color: var(--az-surface) !important;
+    border-color: var(--az-border-subtle) !important;
     box-shadow: none;
   }
 
@@ -2346,12 +2346,12 @@
 
   /* Camada compositora GPU dedicada apenas no canvas do mapa (sem prender filhos de #azGeoStage) */
   #azGeoStage {
-    background-color: #0D0D0D !important;
+    background-color: var(--az-bg) !important;
   }
   #azGeoMap,
   #azGeoMap .maplibregl-canvas-container,
   #azGeoMap .maplibregl-canvas {
-    background-color: #0D0D0D !important;
+    background-color: var(--az-bg) !important;
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
@@ -2371,7 +2371,7 @@
     position: fixed;
     inset: 0;
     z-index: 9000;
-    background: #0D0D0D;
+    background: var(--az-bg);
     opacity: 0;
     pointer-events: none;
     transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -2385,19 +2385,19 @@
     min-height: 40px !important;
     padding: 6px 10px !important;
     font-size:12px !important;
-    background-color: #161616 !important;
-    border-color: rgba(197, 168, 105, 0.42) !important;
+    background-color: var(--az-surface) !important;
+    border-color: var(--az-border-subtle) !important;
     color: #F2F0EA !important;
     box-shadow: none;
   }
   .az-drone-pill-btn.is-sky {
-    background-color: #161616 !important;
-    border-color: #C5A869 !important;
-    color: #C5A869 !important;
+    background-color: var(--az-surface) !important;
+    border-color: var(--az-border-subtle) !important;
+    color: var(--az-accent) !important;
   }
   .az-drone-pill-btn.is-active {
-    background-color: #C5A869 !important;
-    border-color: #C5A869 !important;
+    background-color: var(--az-accent) !important;
+    border-color: var(--az-border-subtle) !important;
     color: #0D0D0D !important;
   }
   .az-recon-step-head, .az-recon-eta-badge, #azReconCriteriaGrid {
@@ -2413,9 +2413,9 @@
     padding: 6px 8px !important;
   }
   .az-sector-tab.is-active {
-    background-color: #C5A869 !important;
+    background-color: var(--az-accent) !important;
     color: #0D0D0D !important;
-    border-color: #C5A869 !important;
+    border-color: var(--az-border-subtle) !important;
   }
   .az-sector-item {
     min-height: 44px !important;
@@ -2428,8 +2428,8 @@
   /* Ícone nítido e sólido do Menu Principal + Padrão Visual Instrumento de Precisão */
   #azAtakHamburgerBtn {
     opacity: 1 !important;
-    background-color: #161616 !important;
-    border: 1.5px solid #C5A869 !important;
+    background-color: var(--az-surface) !important;
+    border: 1.5px solid var(--az-border-subtle) !important;
     color: #F2F0EA !important;
   }
   #azAtakHamburgerBtn svg {
@@ -2438,22 +2438,22 @@
     stroke-width: 2.5 !important;
   }
   #azAtakHamburgerBtn.is-active, #azAtakHamburgerBtn.is-open {
-    background-color: #C5A869 !important;
+    background-color: var(--az-accent) !important;
     color: #0D0D0D !important;
   }
   #azAtakHamburgerBtn.is-active svg, #azAtakHamburgerBtn.is-open svg {
     stroke: #0D0D0D !important;
   }
   #azGeoCfgBox, #azGeoLayersBox, #azGeoMunBox, #azAtakDrawer, #azDroneSettingsPopover, #azWheelConfigModal {
-    background-color: #111111 !important;
-    border: 1px solid rgba(197, 168, 105, 0.42) !important;
+    background-color: var(--az-surface) !important;
+    border: 1px solid var(--az-border-subtle) !important;
     border-radius: 8px !important;
     color: #F2F0EA !important;
     box-shadow: none;
     contain: layout paint;
   }
   .az-geo-cal-box, .az-geo-cfg-row {
-    background-color: #161616 !important;
+    background-color: var(--az-surface) !important;
     border: 1px solid #2A2A2A !important;
     border-radius: 6px !important;
     padding: 10px !important;
@@ -2462,7 +2462,7 @@
   .az-geo-label, .az-geo-cal-head {
     font-size:12px !important;
     letter-spacing: 0.04em !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
     font-weight: 800 !important;
   }
   .az-geo-btn, .az-atak-tool-btn, .az-org-mini-btn {
@@ -2470,14 +2470,14 @@
     min-width: 44px !important;
     font-size:12px !important;
     border-radius: 5px !important;
-    border: 1px solid rgba(197, 168, 105, 0.35) !important;
-    background-color: #161616 !important;
+    border: 1px solid var(--az-border-subtle) !important;
+    background-color: var(--az-surface) !important;
     color: #F2F0EA !important;
     box-shadow: none;
   }
   .az-geo-btn.active, .az-atak-tool-btn.is-active {
-    background-color: #C5A869 !important;
-    border-color: #C5A869 !important;
+    background-color: var(--az-accent) !important;
+    border-color: var(--az-border-subtle) !important;
     color: #0D0D0D !important;
     font-weight: 900 !important;
   }
@@ -2499,7 +2499,7 @@
     top: 0;
     height: 3px;
     z-index: 9001;
-    background: #C5A869;
+    background: var(--az-accent);
     opacity: 0;
     pointer-events: none;
     transform: translate3d(0, -10px, 0);
@@ -2514,7 +2514,7 @@
     right: 0;
     bottom: 0;
     z-index: var(--az-z-keyboard, 100105) !important;
-    background: #0D0D0D !important;
+    background: var(--az-bg) !important;
     border-top: 1px solid rgba(255,255,255,0.08) !important;
     padding: 6px max(8px, var(--az-safe-right, env(safe-area-inset-right, 0px))) max(6px, var(--az-safe-bottom, env(safe-area-inset-bottom, 0px))) max(8px, var(--az-safe-left, env(safe-area-inset-left, 0px)));
     display: none;
@@ -2553,7 +2553,7 @@
   .az-tkb-title {
     font-size:12px;
     font-weight: 600;
-    color: #C5A869;
+    color: var(--az-accent);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2570,10 +2570,10 @@
     flex: 1 1 0;
     min-width: 0;
     height: 28px;
-    background: #161616 !important;
+    background: var(--az-surface) !important;
     border: 1px solid rgba(255,255,255,0.08) !important;
     border-radius: 6px;
-    color: #E5E7EB !important;
+    color: var(--az-text-primary) !important;
     font-size: 12px;
     font-weight: 500;
     padding: 0 8px;
@@ -2585,7 +2585,7 @@
   }
   .az-tkb-sug-btn:active {
     background: rgba(255,255,255,0.08) !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
   }
   .az-tkb-rows-wrap {
     flex: 0 0 auto;
@@ -2606,9 +2606,9 @@
     min-height: 34px;
     max-height: 46px;
     border-radius: 7px !important;
-    background: #1C1C1F !important;
+    background: var(--az-surface-elevated) !important;
     border: none !important;
-    color: #F5F5F5 !important;
+    color: var(--az-text-primary) !important;
     font-size: 15px;
     font-weight: 600 !important;
     display: inline-flex;
@@ -2621,7 +2621,7 @@
   }
   .az-tkb-key:active {
     background: rgba(255,255,255,0.08) !important;
-    color: #C5A869 !important;
+    color: var(--az-accent) !important;
   }
   .az-tkb-key.is-wide {
     flex: 3.2 1 0;
@@ -2629,13 +2629,13 @@
   .az-tkb-key.is-fn {
     flex: 1.35 1 0;
     font-size:12px;
-    color: #C5A869 !important;
-    background: #161616 !important;
+    color: var(--az-accent) !important;
+    background: var(--az-surface) !important;
     border: none !important;
   }
   .az-tkb-key.is-submit {
     flex: 1.75 1 0;
-    background: #C5A869 !important;
+    background: var(--az-accent) !important;
     color: #0D0D0D !important;
     border: none !important;
     font-size:12px;
@@ -2721,8 +2721,8 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: flex-end;
-    background: #161616;
-    border: 1px solid rgba(197, 168, 105, 0.35);
+    background: var(--az-surface);
+    border: 1px solid var(--az-border-subtle);
     border-radius: 10px;
     padding: 10px;
   }
@@ -2740,7 +2740,7 @@
     min-height: 40px;
     background: #09090B;
     border: 1px solid #3F3F46;
-    color: #FFFFFF;
+    color: var(--az-text-primary);
     border-radius: 6px;
     padding: 6px 8px;
     font-size: 12px;
@@ -2753,7 +2753,7 @@
     align-items: center;
     justify-content: space-between;
     font-size:12px;
-    background: #161616;
+    background: var(--az-surface);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
     padding: 8px 10px;
@@ -2765,8 +2765,8 @@
     align-items: center;
   }
   .az-nomad-cal-inspector {
-    background: #161616;
-    border: 1.5px solid rgba(197, 168, 105, 0.55);
+    background: var(--az-surface);
+    border: 1.5px solid var(--az-border-subtle);
     border-radius: 10px;
     padding: 10px 12px;
     display: flex;
@@ -2790,7 +2790,7 @@
     }
   }
   .az-nomad-cal-month-card {
-    background: #161616;
+    background: var(--az-surface);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 10px;
     padding: 10px;
@@ -2894,10 +2894,10 @@ main#mainContainer > section#view-rede.azimute-active-view {
 }
 #azAuthGate {
   padding-bottom: calc(max(18px, var(--az-safe-bottom, 0px)) + var(--az-kb-inset, 0px)) !important;
-  background: #0D0D0D !important;
+  background: var(--az-bg) !important;
 }
 #azAuthGateCard {
-  background: #141414 !important;
+  background: var(--az-surface) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   box-shadow: none !important;
 }
@@ -2907,7 +2907,7 @@ main#mainContainer > section#view-rede.azimute-active-view {
 }
 #azAuthGateCard input:focus,
 #azAuthGateCard select:focus {
-  border-color: #C5A869 !important;
+  border-color: var(--az-border-subtle) !important;
 }
 a[href*="google.com/maps"],
 .az-dest-action-btn,
@@ -2976,7 +2976,7 @@ a[href*="google.com/maps"],
 
 /* Rede: visual nativo de conversa, barra expansivel (1-4 linhas) e botao flutuante */
 #azRedeShell {
-  background: #0D0D0D;
+  background: var(--az-bg);
   border: none !important;
   border-radius: 0 !important;
 }
@@ -2986,7 +2986,7 @@ a[href*="google.com/maps"],
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #0D0D0D;
+  background: var(--az-bg);
 }
 #azRedeMessagesScroller {
   flex: 1 1 auto;
@@ -2998,11 +2998,11 @@ a[href*="google.com/maps"],
   display: flex;
   flex-direction: column;
   gap: 0;
-  background: #0D0D0D;
+  background: var(--az-bg);
 }
 #azRedeComposerFooter {
   flex-shrink: 0;
-  background: #0D0D0D;
+  background: var(--az-bg);
   border-top: 1px solid #1C1C1E;
   padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
   display: flex;
@@ -3014,8 +3014,8 @@ a[href*="google.com/maps"],
   flex: 1 1 auto;
   min-width: 0;
   min-height: 42px;
-  background: #161616;
-  border: 1px solid rgba(197, 168, 105, 0.35);
+  background: var(--az-surface);
+  border: 1px solid var(--az-border-subtle);
   border-radius: 22px;
   display: flex;
   align-items: flex-end;
@@ -3031,7 +3031,7 @@ a[href*="google.com/maps"],
   max-height: 88px;
   border: none;
   background: transparent;
-  color: #F5F5F5;
+  color: var(--az-text-primary);
   font: 400 14px/1.35 system-ui, -apple-system, sans-serif;
   outline: none;
   resize: none;
@@ -3047,9 +3047,9 @@ a[href*="google.com/maps"],
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid rgba(197, 168, 105, 0.45);
+  border: 1px solid var(--az-border-subtle);
   background: rgba(22, 22, 24, 0.94);
-  color: #C5A869;
+  color: var(--az-accent);
   display: none;
   align-items: center;
   justify-content: center;
@@ -3064,15 +3064,15 @@ a[href*="google.com/maps"],
   margin: 10px 0 6px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #161616;
-  color: #9CA3AF;
+  background: var(--az-surface);
+  color: var(--az-text-secondary);
   font:700 12px/1.2 system-ui, sans-serif;
   letter-spacing: 0.4px;
   text-transform:none;
 }
 .az-meu-codigo-card {
-  background: #161616;
-  border: 1px solid rgba(197, 168, 105, 0.35);
+  background: var(--az-surface);
+  border: 1px solid var(--az-border-subtle);
   border-radius: 12px;
   padding: 14px 12px;
   display: flex;
@@ -3096,7 +3096,7 @@ a[href*="google.com/maps"],
 }
 .az-meu-codigo-val {
   font: 900 18px/1.2 monospace;
-  color: #C5A869;
+  color: var(--az-accent);
   letter-spacing: 1.6px;
   text-align: center;
   word-break: break-all;
@@ -3115,15 +3115,15 @@ a[href*="google.com/maps"],
   font:800 12px system-ui, sans-serif;
   letter-spacing: 0.3px;
   cursor: pointer;
-  border: 1px solid #C5A869;
+  border: 1px solid var(--az-border-subtle);
 }
 .az-meu-codigo-btn--primary {
-  background: #C5A869;
+  background: var(--az-accent);
   color: #0D0D0D;
 }
 .az-meu-codigo-btn--secondary {
-  background: #0D0D0D;
-  color: #C5A869;
+  background: var(--az-bg);
+  color: var(--az-accent);
 }
 .az-grupo-convite-box {
   margin-top: 4px;
@@ -3150,13 +3150,13 @@ a[href*="google.com/maps"],
   gap: 8px;
   padding: 4px 6px;
   border-radius: 6px;
-  background: #161616;
-  color: #F5F5F5;
+  background: var(--az-surface);
+  color: var(--az-text-primary);
   font:700 12px system-ui, sans-serif;
   cursor: pointer;
 }
 .az-grupo-friend-row input[type="checkbox"] {
-  accent-color: #C5A869;
+  accent-color: var(--az-accent);
   width: 15px;
   height: 15px;
   flex-shrink: 0;
@@ -3171,7 +3171,7 @@ a[href*="google.com/maps"],
   align-self: center;
   background: transparent;
   border: none;
-  color: #8E8E93;
+  color: var(--az-text-secondary);
   font:700 12px monospace;
   text-decoration: underline;
   cursor: pointer;
@@ -3188,17 +3188,17 @@ a[href*="google.com/maps"],
   display: none;
 }
 .az-btn-primary {
-  background: #C5A869;
+  background: var(--az-accent);
   color: #0D0D0D;
-  border: 1px solid #C5A869;
+  border: 1px solid var(--az-border-subtle);
   border-radius: 10px;
   padding: 9px 14px;
   font: 600 13px/1.2 system-ui, -apple-system, sans-serif;
   cursor: pointer;
 }
 .az-btn-secondary {
-  background: #1C1C1F;
-  color: #F5F5F5;
+  background: var(--az-surface-elevated);
+  color: var(--az-text-primary);
   border: 1px solid #2A2A2E;
   border-radius: 10px;
   padding: 9px 14px;
@@ -3206,8 +3206,8 @@ a[href*="google.com/maps"],
   cursor: pointer;
 }
 .az-btn-secondary--gold {
-  color: #C5A869;
-  border-color: rgba(197, 168, 105, 0.35);
+  color: var(--az-accent);
+  border-color: var(--az-border-subtle);
 }
 .az-rede-conv-list {
   flex: 1 1 auto;
@@ -3215,7 +3215,7 @@ a[href*="google.com/maps"],
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: #0D0D0D;
+  background: var(--az-bg);
   padding-bottom: 76px;
 }
 .az-rede-conv-row {
@@ -3229,11 +3229,11 @@ a[href*="google.com/maps"],
   border-bottom: 1px solid rgba(255,255,255,0.08);
   text-align: left;
   cursor: pointer;
-  color: #F5F5F5;
+  color: var(--az-text-primary);
   box-sizing: border-box;
 }
 .az-rede-conv-row:active {
-  background: #161616;
+  background: var(--az-surface);
 }
 .az-rede-fab {
   position: absolute;
@@ -3244,7 +3244,7 @@ a[href*="google.com/maps"],
   height: 52px;
   border-radius: 50%;
   border: none;
-  background: #C5A869;
+  background: var(--az-accent);
   color: #0D0D0D;
   display: inline-flex;
   align-items: center;
@@ -3255,7 +3255,7 @@ a[href*="google.com/maps"],
 .az-rede-settings-list {
   display: flex;
   flex-direction: column;
-  background: #0D0D0D;
+  background: var(--az-bg);
 }
 .az-rede-settings-row {
   display: flex;
@@ -3268,11 +3268,11 @@ a[href*="google.com/maps"],
   border-bottom: 1px solid rgba(255,255,255,0.08);
   text-align: left;
   cursor: pointer;
-  color: #F5F5F5;
+  color: var(--az-text-primary);
   box-sizing: border-box;
 }
 .az-rede-settings-row:active {
-  background: #161616;
+  background: var(--az-surface);
 }
 .az-rede-sheet-backdrop {
   position: absolute;
@@ -3287,8 +3287,8 @@ a[href*="google.com/maps"],
   width: 100%;
   max-height: 86%;
   overflow-y: auto;
-  background: #161616;
-  border-top: 1px solid rgba(197, 168, 105, 0.35);
+  background: var(--az-surface);
+  border-top: 1px solid var(--az-border-subtle);
   border-radius: 18px 18px 0 0;
   padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   display: flex;
@@ -3305,14 +3305,14 @@ a[href*="google.com/maps"],
   padding: 7px 12px;
   border-radius: 999px;
   border: 1px solid #2A2A2E;
-  background: #1C1C1F;
+  background: var(--az-surface-elevated);
   color: #D1D5DB;
   font: 600 12px/1.2 system-ui, -apple-system, sans-serif;
   cursor: pointer;
 }
 .az-rede-chip.is-active {
-  background: #C5A869;
-  border-color: #C5A869;
+  background: var(--az-accent);
+  border-color: var(--az-border-subtle);
   color: #0D0D0D;
 }
 .az-rede-code-mono {
@@ -3387,25 +3387,25 @@ a[href*="google.com/maps"],
   border: 1px solid rgba(255,255,255,0.08) !important;
 }
 #view-gps .az-geo-layer-chip.is-on {
-  border-color: #C5A869 !important;
-  color: #C5A869 !important;
+  border-color: var(--az-border-subtle) !important;
+  color: var(--az-accent) !important;
 }
 
 .border-\[\rgba(255,255,255,0.08)\] {
   border-color: rgba(255,255,255,0.08) !important;
 }
 .bg-\[\#161616\] {
-  background-color: #161616 !important;
+  background-color: var(--az-surface) !important;
 }
 .bg-\[\#1C1C1F\] {
-  background-color: #1C1C1F !important;
+  background-color: var(--az-surface-elevated) !important;
 }
 .divide-\[\rgba(255,255,255,0.08)\] > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(255,255,255,0.08) !important;
 }
 
 .az-flat-card {
-  background: #161616 !important;
+  background: var(--az-surface) !important;
   border: 1px solid rgba(255,255,255,0.08) !important;
   border-radius: 12px !important;
   box-shadow: none !important;
@@ -3451,7 +3451,7 @@ a[href*="google.com/maps"],
 
 .az-dist-pill {
   background: rgba(197, 168, 105, 0.15) !important;
-  color: #C5A869 !important;
+  color: var(--az-accent) !important;
   border: none !important;
   border-radius: 6px !important;
   padding: 2px 8px !important;
@@ -3459,9 +3459,9 @@ a[href*="google.com/maps"],
 }
 
 .az-route-btn {
-  background: #1C1C1F !important;
-  border: 1px solid rgba(197, 168, 105, 0.55) !important;
-  color: #C5A869 !important;
+  background: var(--az-route-bg, #1E1E1E) !important;
+  border: 1px solid var(--az-route-border, rgba(255, 255, 255, 0.09)) !important;
+  color: var(--az-route-text, #F3F3F3) !important;
   border-radius: 8px !important;
   box-shadow: none !important;
 }
@@ -3470,11 +3470,11 @@ a[href*="google.com/maps"],
   width: 40px;
   height: 40px;
   border-radius: 9999px;
-  border: 2px solid #C5A869 !important;
+  border: 2px solid var(--az-border-subtle) !important;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #C5A869 !important;
+  color: var(--az-accent) !important;
   flex-shrink: 0;
 }
 
@@ -3539,4 +3539,24 @@ a[href*="google.com/maps"],
     min-height: 34px !important;
     padding: 6px 10px !important;
   }
+}
+
+/* Compatibilidade dos 5 temas para classes utilitarias residuais geradas em JS */
+:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) .bg-\[\#0D0D0D\] {
+  background-color: var(--az-bg) !important;
+}
+:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) :is(.bg-\[\#141414\], .bg-\[\#161616\], .bg-\[\#111111\], .bg-\[\#111113\]) {
+  background-color: var(--az-surface) !important;
+}
+:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) :is(.bg-\[\#1C1C1F\], .bg-\[\#1F1F1F\], .bg-\[\#1E1E1E\]) {
+  background-color: var(--az-surface-elevated) !important;
+}
+:is([data-theme="c2"], [data-theme="day"]) :is(.text-white, .text-\[\#F5F5F5\], .text-\[\#F2F2F2\]):not(.az-btn-primary):not([class*="bg-red"]):not([class*="bg-\[\#B71C1C\]"]):not([class*="bg-\[\#7F1D1D\]"]) {
+  color: var(--az-text-primary) !important;
+}
+:is([data-theme="c2"], [data-theme="day"]) :is(.text-gray-300, .text-gray-400, .text-\[\#A8A8A8\], .text-\[\#D1D5DB\]) {
+  color: var(--az-text-secondary) !important;
+}
+:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) .text-\[\#C5A869\] {
+  color: var(--az-accent) !important;
 }
