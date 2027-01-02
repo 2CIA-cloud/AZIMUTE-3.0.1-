@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AZIMUTE: versão encerrada</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: #0D0D0D; color: #F3F3F3; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 420px; background: #141414; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  p { margin: 0 0 16px; color: #B6B3A8; }
+  a { display: block; text-align: center; padding: 14px; border-radius: 10px; background: #C5A869; color: #0D0D0D; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Esta versão do AZIMUTE foi encerrada</h1>
+  <p>As contas antigas não valem mais. Na versão nova, crie um usuário e uma senha e aguarde a liberação do administrador.</p>
+  <p>Se você instalou o aplicativo antigo, desinstale-o.</p>
+  <a href="https://2cia-cloud.github.io/AZIMUTE-5.0/">Abrir o AZIMUTE 5.0</a>
+</main>
+<script>
+  // Remove as contas antigas deste aparelho. Nada do AZIMUTE 5.0 é alterado.
+  try { ['az_auth_registry_v1', 'az_auth_session_v1'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { console.warn(e); }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function (e) { console.warn(e); });
+</script>
+</body>
+</html>
