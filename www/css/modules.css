@@ -1578,7 +1578,7 @@
     width: 30px;
     height: 30px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     background: transparent;
     color: var(--az-text-secondary);
     font-size: 12px;
@@ -2763,7 +2763,7 @@
     min-height: 36px;
     padding: 6px 10px;
     border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     background: var(--az-bg);
     color: var(--az-text-primary);
     font-size:12px;
@@ -4187,7 +4187,7 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   background: transparent;
   color: var(--az-text-secondary);
   font-size:12px;
@@ -4290,7 +4290,7 @@
 .az-dest-btn {
   height: 34px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   background: #17171A;
   color: #F2F2F4;
   font-size: 12px;

@@ -19,27 +19,6 @@
     <link rel="preconnect" href="https://mt1.google.com" crossorigin />
     <link rel="preconnect" href="https://mt2.google.com" crossorigin />
     <link rel="preconnect" href="https://mt3.google.com" crossorigin />
-    <script>
-      (function () {
-        var valid = { a1: '#0D0D0D', a2: '#0A0D10', b2: '#0A0D10', b4: '#060708', c2: '#E6E2D6', day: '#E6E2D6' };
-        var id = 'a1';
-        try {
-          var raw = localStorage.getItem('azimute_theme_v1');
-          if (raw) {
-            var v = raw.trim();
-            if (v.charAt(0) === '{') {
-              var obj = JSON.parse(v);
-              v = String((obj && (obj.theme || obj.id || obj.active)) || '').trim();
-            }
-            v = v.toLowerCase();
-            if (Object.prototype.hasOwnProperty.call(valid, v)) id = v;
-          }
-        } catch (_) {}
-        document.documentElement.setAttribute('data-theme', id);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', valid[id] || '#0D0D0D');
-      })();
-    </script>
     <link rel="stylesheet" href="./css/tokens.css" />
     <!-- Tailwind CSS antes dos overrides base/layout/modules -->
     <link rel="stylesheet" href="./css/tailwind.min.css" />
@@ -67,7 +46,6 @@
       #azLockMapDrawBtn.is-locked { background: var(--az-accent) !important; color: #0D0D0D !important; border-color: var(--az-accent) !important; }
     </style>
     <script defer src="./js/core/storage-state.js"></script>
-    <script defer src="./js/core/theme-manager.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com">
@@ -3834,7 +3812,7 @@
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
       <span style="font-size:12px;color:#94A3B8;font-weight:700;">Desenho:</span>
-      <select id="azReconDrawModeSelect" style="flex:1;background:var(--az-surface);color:#E2E8F0;border:1px solid rgba(255,255,255,0.15);border-radius:6px;font-size:12px;padding:3px 6px;">
+      <select id="azReconDrawModeSelect" style="flex:1;background:var(--az-surface);color:#E2E8F0;border:1px solid rgba(255, 255, 255, 0.07);border-radius:6px;font-size:12px;padding:3px 6px;">
         <option value="live">Ver Animação ao Vivo (Padrão)</option>
         <option value="background">Segundo Plano (Instantâneo)</option>
       </select>

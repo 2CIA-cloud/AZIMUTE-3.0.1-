@@ -3543,23 +3543,3 @@ a[href*="google.com/maps"],
     padding: 6px 10px !important;
   }
 }
-
-/* Compatibilidade dos 5 temas para classes utilitarias residuais geradas em JS */
-:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) .bg-\[\#0D0D0D\] {
-  background-color: var(--az-bg) !important;
-}
-:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) :is(.bg-\[\#141414\], .bg-\[\#161616\], .bg-\[\#111111\], .bg-\[\#111113\]) {
-  background-color: var(--az-surface) !important;
-}
-:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) :is(.bg-\[\#1C1C1F\], .bg-\[\#1F1F1F\], .bg-\[\#1E1E1E\]) {
-  background-color: var(--az-surface-elevated) !important;
-}
-:is([data-theme="c2"], [data-theme="day"]) :is(.text-white, .text-\[\#F5F5F5\], .text-\[\#F2F2F2\], .text-\[\#F2F0EA\], .text-\[\#F0F0F0\], .text-\[\#E5E5E5\], .text-\[\#E5E7EB\], .text-\[\#CCCCCC\], .text-gray-200, [style*="color:#fff"], [style*="color: #fff"], [style*="color:#FFFFFF"], [style*="color:#F5F5F5"]):not(.az-route-btn):not(.az-btn-primary):not(.az-btn-danger):not([class*="bg-red"]):not([class*="bg-\[\#B71C1C\]"]):not([class*="bg-\[\#7F1D1D\]"]):not([class*="bg-\[\#C5A869\]"]) {
-  color: var(--az-text-primary) !important;
-}
-:is([data-theme="c2"], [data-theme="day"]) :is(.text-gray-300, .text-gray-400, .text-gray-500, .text-\[\#A8A8A8\], .text-\[\#D1D5DB\], .text-\[\#9CA3AF\]) {
-  color: var(--az-text-secondary) !important;
-}
-:is([data-theme="a2"], [data-theme="b2"], [data-theme="b4"], [data-theme="c2"], [data-theme="day"]) .text-\[\#C5A869\] {
-  color: var(--az-accent) !important;
-}

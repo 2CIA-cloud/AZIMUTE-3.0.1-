@@ -512,7 +512,7 @@
 
             if (type === 'adult') {
                 if (orb) {
-                    orb.className = 'w-12 h-12 rounded-2xl bg-rose-500 text-white border-2 border-white flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#f43f5e]';
+                    orb.className = 'w-12 h-12 rounded-2xl bg-rose-500 text-white border-2 border-[rgba(255,255,255,0.06)] flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#f43f5e]';
                 }
                 if (flashBox) {
                     flashBox.className = 'bg-rose-950/90 p-3 rounded-xl border-2 border-rose-400 flex flex-col justify-between transition-all duration-75 shadow-[0_0_15px_rgba(244,63,94,0.45)]';
@@ -522,7 +522,7 @@
                 }
             } else {
                 if (orb) {
-                    orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-khaki text-pmmg-black border-2 border-white flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#C5A869]';
+                    orb.className = 'w-12 h-12 rounded-2xl bg-pmmg-khaki text-pmmg-black border-2 border-[rgba(255,255,255,0.06)] flex flex-col items-center justify-center transition-all duration-75 scale-110 shadow-[0_0_22px_#C5A869]';
                 }
                 if (flashBox) {
                     flashBox.className = 'bg-pmmg-khakiBadge p-3 rounded-xl border-2 border-pmmg-gold flex flex-col justify-between transition-all duration-75 shadow-[0_0_15px_rgba(197,168,105,0.45)]';
@@ -682,7 +682,7 @@
                     stateLbl.className = 'text-[12px] font-mono font-bold uppercase text-gray-400';
                 }
                 if (btn) {
-                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-white text-xs font-semibold cursor-pointer';
+                    btn.className = 'min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[rgba(255,255,255,0.06)] text-white text-xs font-semibold cursor-pointer';
                 }
                 if (txt) {
                     txt.textContent = 'Iniciar';
@@ -888,7 +888,7 @@ window.azStopAllAphMetronomes = function() {
         MARCH_STEPS.forEach((s) => {
             const btn = document.getElementById('btnAphMarchStep-' + s.code);
             if (!btn) return;
-            btn.className = 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-sm font-bold cursor-pointer';
+            btn.className = 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 text-sm font-bold cursor-pointer';
         });
     }
 
@@ -926,7 +926,7 @@ window.azStopAllAphMetronomes = function() {
             const active = i === idx;
             btn.className = active
                 ? 'min-h-[42px] rounded-xl bg-[#2A1414] border border-red-500/70 text-white text-sm font-extrabold cursor-pointer'
-                : 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-sm font-bold cursor-pointer';
+                : 'min-h-[42px] rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 text-sm font-bold cursor-pointer';
         });
         if (o.speak) {
             if (typeof window.toggleAphTacticalAssistBox === 'function') window.toggleAphTacticalAssistBox(true);
@@ -1118,7 +1118,7 @@ window.azStopAllAphMetronomes = function() {
 
         if (listEl) {
             if (!tourniquetsList.length) {
-                listEl.innerHTML = '<div class="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0D0D0D] px-3 py-2.5 text-xs text-gray-400">Nenhum torniquete aplicado. Use + Adicionar Torniquete ou toque no mapa anatômico.</div>';
+                listEl.innerHTML = '<div class="rounded-xl border border-[rgba(255,255,255,0.06)] bg-[#0D0D0D] px-3 py-2.5 text-xs text-gray-400">Nenhum torniquete aplicado. Use + Adicionar Torniquete ou toque no mapa anatômico.</div>';
             } else {
                 listEl.innerHTML = tourniquetsList.map((it, idx) => {
                 const itSec = getItemElapsedSec(it);
@@ -1147,14 +1147,14 @@ window.azStopAllAphMetronomes = function() {
                     statusLbl = 'Hora de conferir e reapertar';
                     timerCls = 'text-[#C5A869]';
                 } else if (!it.running && itSec === 0) {
-                    cardStyle = 'border-[rgba(255,255,255,0.08)] bg-[#0D0D0D]';
+                    cardStyle = 'border-[rgba(255,255,255,0.06)] bg-[#0D0D0D]';
                     statusLbl = 'Pronto';
                     timerCls = 'text-[#F5F5F5]';
                 }
 
                 const regionPills = TQ_REGIONS.map(reg => {
                     const active = (it.region || 'MSD') === reg;
-                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-0.5 rounded-md text-[12px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#161616] text-gray-300 border-[rgba(255,255,255,0.08)]'}">${reg}</button>`;
+                    return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.setTourniquetRegion('${escHtml(it.id)}', '${reg}')" class="px-2 py-0.5 rounded-md text-[12px] font-bold cursor-pointer border ${active ? 'bg-[#C5A869] text-[#0D0D0D] border-[#C5A869]' : 'bg-[#161616] text-gray-300 border-[rgba(255,255,255,0.06)]'}">${reg}</button>`;
                 }).join('');
 
                 const tqCode = 'TQ-' + String(idx + 1).padStart(2, '0');
@@ -1164,13 +1164,13 @@ window.azStopAllAphMetronomes = function() {
                 <div class="rounded-xl border p-2.5 space-y-1.5 transition-colors ${cardStyle}">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[12px] font-black text-[#C5A869] shrink-0">${tqCode}</span>
-                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[rgba(255,255,255,0.08)] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
+                        <input type="text" value="${escHtml(it.patientName || it.name || ('Vítima ' + String(idx + 1).padStart(2, '0')))}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetPatient('${escHtml(it.id)}', this.value)" placeholder="Nome / ID do paciente" class="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#0D0D0D]/80 border border-[rgba(255,255,255,0.06)] text-xs font-bold text-[#F5F5F5] focus:outline-none focus:border-[#C5A869]" />
                         <span class="text-[12px] font-mono text-gray-300 tabular-nums shrink-0">${hhmm}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1">${regionPills}</div>
                     <div class="flex items-center gap-1.5">
                         <span class="text-[12px] text-gray-400 shrink-0">Ferimento:</span>
-                        <input type="text" value="${escHtml(woundAreaVal)}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetWoundArea('${escHtml(it.id)}', this.value)" placeholder="Área do ferimento" class="flex-1 min-w-0 h-7 px-2 rounded bg-[#0D0D0D]/70 border border-[rgba(255,255,255,0.08)] text-[12px] text-gray-200 focus:outline-none focus:border-[#C5A869]" />
+                        <input type="text" value="${escHtml(woundAreaVal)}" onchange="window.AzAphAssist && window.AzAphAssist.setTourniquetWoundArea('${escHtml(it.id)}', this.value)" placeholder="Área do ferimento" class="flex-1 min-w-0 h-7 px-2 rounded bg-[#0D0D0D]/70 border border-[rgba(255,255,255,0.06)] text-[12px] text-gray-200 focus:outline-none focus:border-[#C5A869]" />
                     </div>
                     <div class="flex items-center justify-between gap-2 pt-0.5">
                         <div>
@@ -1180,7 +1180,7 @@ window.azStopAllAphMetronomes = function() {
                         <div class="flex items-center gap-1">
                             <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.recheckTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[#C5A869]/60 text-[#C5A869] text-[12px] font-bold cursor-pointer">Conferir/Reapertar</button>
                             <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.toggleTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2.5 py-1 rounded-lg ${it.running ? 'bg-[#B71C1C] border-[#B71C1C] text-white' : 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]'} border text-[12px] font-bold cursor-pointer">${it.running ? 'Pausar' : 'Iniciar'}</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 hover:text-red-400 text-[12px] font-bold cursor-pointer">Remover</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeTourniquetById('${escHtml(it.id)}')" class="min-h-[30px] px-2 py-1 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 hover:text-red-400 text-[12px] font-bold cursor-pointer">Remover</button>
                         </div>
                     </div>
                 </div>`;
@@ -1869,7 +1869,7 @@ window.azStopAllAphMetronomes = function() {
         }
         row.innerHTML = victimsList.map(v => {
             const act = v.id === activeVictimId;
-            return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[12px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#161616] border-[rgba(255,255,255,0.08)] text-gray-300'}">${escHtml(v.name)}</button>`;
+            return `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.selectVictimProfile('${escHtml(v.id)}')" class="min-h-[32px] px-2.5 py-1 rounded-lg border text-[12px] font-bold cursor-pointer shrink-0 ${act ? 'bg-[#C5A869] border-[#C5A869] text-[#0D0D0D]' : 'bg-[#161616] border-[rgba(255,255,255,0.06)] text-gray-300'}">${escHtml(v.name)}</button>`;
         }).join('');
     }
 
@@ -2849,7 +2849,7 @@ window.azStopAllAphMetronomes = function() {
             if (tEl) {
                 tEl.className = isAct
                     ? 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#C5A869]/15 border border-[#C5A869] text-[#C5A869] text-[12px] font-bold cursor-pointer'
-                    : 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-[12px] font-semibold cursor-pointer';
+                    : 'min-h-[38px] px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 text-[12px] font-semibold cursor-pointer';
             }
         });
     }
@@ -3115,16 +3115,16 @@ window.azStopAllAphMetronomes = function() {
                     const qty = Math.max(0, Number(it.qty || 0));
                     const has = qty > 0;
                     return `
-                    <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.08)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                    <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.06)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
                             <span class="text-[12px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Comigo' : 'Zerado (0)'}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
                             <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
-                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir">✕</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustPharmacyQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                            <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removePharmacyItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.06)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir">✕</button>
                         </div>
                     </div>`;
                 }).join('');
@@ -3159,18 +3159,18 @@ window.azStopAllAphMetronomes = function() {
                 const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
                 const has = qty > 0;
                 const delBtn = it.isCustom
-                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir item">✕</button>`
+                    ? `<button type="button" onclick="window.AzAphAssist && window.AzAphAssist.removeCustomIfakItem('${escHtml(it.id)}')" class="w-6 h-7 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.06)] text-gray-400 hover:text-red-400 text-[12px] font-bold cursor-pointer" title="Excluir item">✕</button>`
                     : '';
                 return `
-                <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.08)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
+                <div class="${has ? 'bg-[#161616] border-[rgba(255,255,255,0.06)]' : 'bg-[#1A0B0B] border-red-500/70'} border rounded-xl px-2.5 py-2 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <span class="text-xs font-semibold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} block truncate">${escHtml(it.label)}</span>
                         <span class="text-[12px] ${has ? 'text-[#C5A869]' : 'text-red-400 font-bold'}">${has ? 'Disponível' : 'Em falta (0)'}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', -1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-gray-300 text-xs font-bold cursor-pointer">-</button>
                         <span class="w-6 text-center text-xs font-mono font-bold ${has ? 'text-[#F5F5F5]' : 'text-red-300'} tabular-nums">${qty}</span>
-                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.08)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
+                        <button type="button" onclick="window.AzAphAssist && window.AzAphAssist.adjustIfakQty('${escHtml(it.id)}', 1)" class="w-7 h-7 rounded-lg bg-[#0D0D0D] border border-[rgba(255,255,255,0.06)] text-[#C5A869] text-xs font-bold cursor-pointer">+</button>
                         ${delBtn}
                     </div>
                 </div>`;
@@ -3188,7 +3188,7 @@ window.azStopAllAphMetronomes = function() {
             chipsEl.innerHTML = cat.map(it => {
                 const qty = Math.max(0, Number(ifakInventory[it.id] || 0));
                 const cls = qty > 0
-                    ? 'bg-[#0D0D0D] border-[rgba(255,255,255,0.08)] text-[#F5F5F5]'
+                    ? 'bg-[#0D0D0D] border-[rgba(255,255,255,0.06)] text-[#F5F5F5]'
                     : 'bg-[#1A0B0B] border-[#B71C1C]/70 text-red-300';
                 return `<span class="px-2 py-1 rounded-lg border ${cls} font-semibold">${escHtml(it.label)} (${qty})</span>`;
             }).join('');
@@ -3219,7 +3219,7 @@ window.azStopAllAphMetronomes = function() {
             if (uBtn) {
                 uBtn.className = triageSigns.inconsciente
                     ? 'bg-[#B71C1C]/25 border border-[#B71C1C] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left'
-                    : 'bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left';
+                    : 'bg-[#161616] border border-[rgba(255,255,255,0.06)] rounded-xl p-2.5 flex items-center justify-between gap-2 cursor-pointer text-left';
             }
             if (uLbl) {
                 uLbl.textContent = triageSigns.inconsciente ? 'INCONSCIENTE' : 'Consciente';
@@ -3230,7 +3230,7 @@ window.azStopAllAphMetronomes = function() {
             if (btn) {
                 btn.className = triageSigns[signKey]
                     ? 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#C5A869] border border-[#C5A869] text-[12px] font-bold text-[#0D0D0D] cursor-pointer'
-                    : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.08)] text-[12px] font-semibold text-gray-300 cursor-pointer';
+                    : 'min-h-[32px] px-2.5 py-1 rounded-lg bg-[#161616] border border-[rgba(255,255,255,0.06)] text-[12px] font-semibold text-gray-300 cursor-pointer';
             }
         }
         evaluateTriage();
@@ -3261,7 +3261,7 @@ window.azStopAllAphMetronomes = function() {
             else if (spo2 >= 90 && spo2 <= 92) spo2Cls += 'border-[#F97316] text-[#FB923C]';
             else if (spo2 >= 93 && spo2 <= 94) spo2Cls += 'border-[#EAB308] text-[#FACC15]';
             else if (spo2 >= 95) spo2Cls += 'border-[#2E7D32] text-[#4ADE80]';
-            else spo2Cls += 'border-[rgba(255,255,255,0.08)] text-[#F5F5F5]';
+            else spo2Cls += 'border-[rgba(255,255,255,0.06)] text-[#F5F5F5]';
             spo2El.className = spo2Cls;
         }
         const hr = Number((document.getElementById('aphTriageHr') || {}).value || 0);
@@ -3273,7 +3273,7 @@ window.azStopAllAphMetronomes = function() {
 
         if (!hasAnyVital) {
             badge.textContent = 'A avaliar';
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-gray-300';
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.06)] text-gray-300';
             conductEl.textContent = 'Informe sinais rápidos ou dados vitais para gerar conduta M.A.R.C.H. imediata.';
             if (ifakBox) ifakBox.classList.add('hidden');
             return;
@@ -3282,7 +3282,7 @@ window.azStopAllAphMetronomes = function() {
         let level = hasVitalNumber ? 'Estável / Normal' : 'A avaliar';
         let badgeCls = hasVitalNumber
             ? 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#2E7D32]/25 border border-[#2E7D32] text-[#4ADE80]'
-            : 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-gray-300';
+            : 'px-2.5 py-0.5 rounded-full text-[12px] font-bold bg-[#1C1C1F] border border-[rgba(255,255,255,0.06)] text-gray-300';
         const actions = [];
         const neededIds = new Set();
 

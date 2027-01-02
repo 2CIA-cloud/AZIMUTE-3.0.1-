@@ -714,7 +714,7 @@
                                 </div>
                                 <span class="text-xs font-bold text-[var(--az-text-secondary)] bg-[var(--az-surface)] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">~${h.roadKmStr} km • ~${h.mins} min</span>
                             </div>
-                            <div class="pt-2 border-t border-[var(--az-border-subtle)] flex items-center justify-between gap-2 text-xs">
+                            <div class="pt-2 border-t border-[rgba(255,255,255,0.07)] flex items-center justify-between gap-2 text-xs">
                                 ${telClean ? `<a href="tel:0${telClean}" class="px-3 py-1.5 rounded-lg bg-[#1C1C1F] text-gray-200 font-semibold inline-flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5 text-[var(--az-text-secondary)]"></i><span>${h.telefone}</span></a>` : '<span></span>'}
                                 <a href="${h.routeUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-[#1C1C1F] text-[var(--az-text-secondary)] rounded-lg font-semibold inline-flex items-center gap-1.5">
                                     <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
@@ -2125,7 +2125,7 @@
             if (!areaObj || areaObj.confirmed === false) {
                 titleEl.textContent = 'Jurisdição não confirmada';
                 bodyEl.innerHTML = `
-                    <div class="bg-[var(--az-bg)] p-3.5 rounded-xl border border-[var(--az-border-subtle)] space-y-1.5">
+                    <div class="bg-[var(--az-bg)] p-3.5 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-1.5">
                         <strong class="text-pmmg-khaki text-sm block">Batalhão não confirmado na base</strong>
                         <p class="text-xs text-gray-300"><strong>Local / Bairro atual:</strong> ${azimuteCurrentSuburb || 'Aguardando confirmação pelo GPS'}</p>
                         <p class="text-xs text-gray-400">O bairro ou coordenada atual ainda não consta com certeza na base territorial carregada. Consulte a aba Unidades para selecionar manualmente.</p>
@@ -2151,7 +2151,7 @@
 
             if (unitData && unitData.companhias && unitData.companhias.length >0) {
                 bodyEl.innerHTML = `
-                    <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[var(--az-border-subtle)] space-y-1">
+                    <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-1">
                         <div class="flex flex-wrap justify-between gap-2">
                             <strong class="text-pmmg-khaki text-sm">${unitData.nome} — ${unitData.cidade}</strong>
                             <span class="font-mono text-xs text-pmmg-gold font-bold">SOU: ${unitData.telefone_sou || '(31) 2191-6110'}</span>
@@ -2162,8 +2162,8 @@
                     <div class="space-y-2.5">
                         <h4 class="text-xs font-extrabold uppercase text-pmmg-khaki tracking-wider">Companhias, Bairros e Vias (${unitData.nome}):</h4>
                         ${unitData.companhias.map(c => `
-                            <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[var(--az-border-subtle)] space-y-1.5">
-                                <div class="flex justify-between items-center border-b border-[var(--az-border-subtle)] pb-1">
+                            <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-1.5">
+                                <div class="flex justify-between items-center border-b border-[rgba(255,255,255,0.07)] pb-1">
                                     <strong class="text-[var(--az-text-primary)] font-bold text-xs">${c.nome} • ${c.setor || ''}</strong>
                                     <span class="font-mono text-[12px] text-pmmg-khaki">${c.telefone || ''}</span>
                                 </div>
@@ -2176,7 +2176,7 @@
                 `;
             } else {
                 bodyEl.innerHTML = `
-                    <div class="bg-[var(--az-bg)] p-3.5 rounded-xl border border-[var(--az-border-subtle)] space-y-1.5">
+                    <div class="bg-[var(--az-bg)] p-3.5 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-1.5">
                         <div class="flex flex-wrap justify-between gap-2">
                             <strong class="text-pmmg-khaki text-sm">${unitData ? unitData.nome + ' — ' + unitData.cidade : bpmName}</strong>
                             <span class="font-mono text-xs text-pmmg-gold font-bold">SOU: ${unitData && unitData.telefone_sou ? unitData.telefone_sou : 'Consulte a gaveta da unidade'}</span>
@@ -2265,7 +2265,7 @@
             const num = String(unitNum || '18');
             document.querySelectorAll(`.sub${num}-content`).forEach(el => el.classList.add('hidden'));
             document.querySelectorAll(`.nav-${num}-tab`).forEach(el => {
-                el.className = `nav-${num}-tab px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-400 border border-[var(--az-border-subtle)] hover:text-gray-200 font-medium flex items-center gap-1.5`;
+                el.className = `nav-${num}-tab px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-400 border border-[rgba(255,255,255,0.07)] hover:text-gray-200 font-medium flex items-center gap-1.5`;
             });
 
             const targetSub = document.getElementById(`sub${num}-${subId}`);
@@ -3135,7 +3135,7 @@
                         vias: ["Av. Pres. Carlos Luz (Catalão)", "Av. Dom Pedro II", "Av. Américo Vespúcio", "Av. Pres. Antônio Carlos"]
                     },
                     {
-                        nome: "2ª Cia Móvel",
+                        nome: "2ª Cia Tático Móvel",
                         setor: "Recobrimento / Noroeste & Pampulha",
                         endereco: "Avenida Américo Vespúcio, 2391 - Caiçaras, Belo Horizonte - MG",
                         telefone: "(31) 2123-1326 / (31) 2123-1327",
@@ -3190,7 +3190,7 @@
                     { setor: "REDS — 34º BPM", telefone: "(31) 2123-1344" },
                     { setor: "Olho Vivo 34º BPM — Linhas 1 a 4", telefone: "(31) 2123-1337 / 1338 / 1339 / 1341" },
                     { setor: "Manutenção Olho Vivo", telefone: "(31) 2123-1342" },
-                    { setor: "2ª Cia Móvel (Sede / Intendências / Guarda)", telefone: "(31) 2123-1326 / 1327 / 1340 / 1328 / 1329" },
+                    { setor: "2ª Cia Tático Móvel (Sede / Intendências / Guarda)", telefone: "(31) 2123-1326 / 1327 / 1340 / 1328 / 1329" },
                     { setor: "8ª Cia PM / 3º Pel (Alípio de Melo)", telefone: "(31) 3476-4669" },
                     { setor: "9ª Cia PM (Padre Eustáquio / 3º Pel / Ramais)", telefone: "(31) 3477-6164 / (31) 3036-1200..1210" },
                     { setor: "17ª Cia PM (Ouro Preto) / 23ª AISP", telefone: "(31) 3428-4628 / (31) 3498-4628" },
@@ -3207,7 +3207,7 @@
                 telefone_sou: "(31) 3307-0312 / (31) 3307-0319",
                 companhias: [
                     {
-                        nome: "1ª Cia Móvel",
+                        nome: "1ª Cia Tático Móvel",
                         setor: "Recobrimento • Área do 1º BPM",
                         endereco: "Praça Marechal Floriano Peixoto, s/n - Santa Efigênia (Quartel do 1º BPM)",
                         telefone: "(31) 3307-0317 / (31) 3307-0335",
@@ -3262,8 +3262,8 @@
                 contatos: [
                     { setor: "1º BPM — Sede / Recepção", telefone: "(31) 3307-0312" },
                     { setor: "1º BPM — Sede (Linha 2)", telefone: "(31) 3307-0319" },
-                    { setor: "1ª Cia Móvel", telefone: "(31) 3307-0317" },
-                    { setor: "1ª Cia Móvel (Linha 2)", telefone: "(31) 3307-0335" },
+                    { setor: "1ª Cia Tático Móvel", telefone: "(31) 3307-0317" },
+                    { setor: "1ª Cia Tático Móvel (Linha 2)", telefone: "(31) 3307-0335" },
                     { setor: "3ª Cia PM (Área Hospitalar)", telefone: "(31) 3307-0364" },
                     { setor: "3ª Cia PM (Linha 2)", telefone: "(31) 3222-6962" },
                     { setor: "4ª Cia PM (Savassi / Lourdes)", telefone: "(31) 3214-3451" },
@@ -3309,7 +3309,7 @@
                         vias: ["Av. Professor Mário Werneck", "Av. Deputado Cristovam Chiaradia", "Av. Raja Gabaglia", "Av. Engenheiro Carlos Goulart"]
                     },
                     {
-                        nome: "7ª Cia Móvel",
+                        nome: "7ª Cia Tático Móvel",
                         setor: "Recobrimento • Área do 5º BPM",
                         endereco: "Avenida Amazonas, 6455 - Gameleira, Belo Horizonte - MG",
                         telefone: "(31) 2123-1186 / (31) 2123-1181 / (31) 2123-1185",
@@ -3342,7 +3342,7 @@
                     { setor: "Almoxarifado — SAT", telefone: "(31) 2123-1177" },
                     { setor: "Almoxarifado — Informática", telefone: "(31) 2123-1176" },
                     { setor: "Vídeo Monitoramento (7ª Cia TM)", telefone: "(31) 2123-1168" },
-                    { setor: "7ª Cia Móvel (Principal)", telefone: "(31) 2123-1186" },
+                    { setor: "7ª Cia Tático Móvel (Principal)", telefone: "(31) 2123-1186" },
                     { setor: "7ª Cia TM — Ramal 2", telefone: "(31) 2123-1181" },
                     { setor: "7ª Cia TM — Sentinela", telefone: "(31) 2123-1185" },
                     { setor: "10ª Cia PM (Palmeiras / Betânia)", telefone: "(31) 3374-1090" },
@@ -3388,7 +3388,7 @@
                         vias: ["Av. Senador Levindo Coelho", "Av. Djalma Vieira Cristo", "Av. Menelick de Carvalho"]
                     },
                     {
-                        nome: "96ª Cia Móvel",
+                        nome: "96ª Cia Tático Móvel",
                         setor: "Recobrimento • Eixo Regina e Lindéia",
                         endereco: "Rua Geraldo Starling, 199 - Regina (ref. Sede Av. Afonso Vaz de Melo, 650 - Barreiro)",
                         telefone: "(31) 3307-0867 / (31) 3307-0878",
@@ -3413,7 +3413,7 @@
                     { setor: "11ª Cia PM (Teixeira Dias)", telefone: "(31) 3036-1254" },
                     { setor: "11ª Cia PM / SOF", telefone: "(31) 3371-1045" },
                     { setor: "12ª Cia PM (Vale do Jatobá)", telefone: "(31) 3385-5139" },
-                    { setor: "96ª Cia Móvel", telefone: "(31) 3307-0867" },
+                    { setor: "96ª Cia Tático Móvel", telefone: "(31) 3307-0867" },
                     { setor: "96ª Cia TM — SOU", telefone: "(31) 3307-0878" },
                     { setor: "96ª Cia TM — Sala de Audiências", telefone: "(31) 3307-0877" },
                     { setor: "96ª Cia TM — Guarda da Unidade", telefone: "(31) 3307-0869" },
@@ -3471,7 +3471,7 @@
                         vias: ["Av. Portugal", "Rua Radialista Romeu Lazaroti", "Rua Antônio José dos Santos", "Av. Heráclito Mourão de Miranda", "Rua Conceição do Mato Dentro", "Av. Otacílio Negrão de Lima"]
                     },
                     {
-                        nome: "228ª Cia Móvel",
+                        nome: "228ª Cia Tático Móvel",
                         setor: "Recobrimento • São João Batista / Santa Mônica / Dom Pedro I",
                         endereco: "Avenida Érico Veríssimo, 561 - São João Batista, Belo Horizonte - MG • CEP 31520-000",
                         telefone: "(31) 3451-0315 / (31) 3408-4867",
@@ -3721,7 +3721,7 @@
                 if (btn) {
                     btn.className = (t === tab)
                         ? 'px-3.5 py-2 rounded-lg bg-pmmg-khaki text-pmmg-black font-bold flex items-center gap-1.5'
-                        : 'px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-300 border border-[var(--az-border-subtle)] font-medium flex items-center gap-1.5';
+                        : 'px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-300 border border-[rgba(255,255,255,0.07)] font-medium flex items-center gap-1.5';
                 }
             });
 
@@ -3732,7 +3732,7 @@
                 const cias = currentDrawerUnit.companhias || [];
                 if (cias.length === 0) {
                     container.innerHTML = `
-                        <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[var(--az-border-subtle)] space-y-2">
+                        <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-2">
                             <span class="text-[12px] bg-pmmg-khakiBadge text-pmmg-khaki font-bold px-2.5 py-0.5 rounded uppercase">Nenhuma unidade cadastrada ainda</span>
                             <h4 class="text-lg font-bold text-[var(--az-text-primary)]">Companhias do ${currentDrawerUnit.nome}</h4>
                             <p class="text-xs text-gray-400">Nenhuma unidade cadastrada ainda de Companhias, Bairros e Vias do <strong>${currentDrawerUnit.nome}</strong> via <code>dados.json</code>.</p>
@@ -3746,7 +3746,7 @@
                         const dId = 'drawer_' + idx;
                         const telClean = (c.telefone || '').split('/')[0].replace(/\D/g, '');
                         return `
-                        <div class="bg-[var(--az-surface)] p-3.5 sm:p-4 rounded-xl border border-[var(--az-border-subtle)] overflow-hidden">
+                        <div class="bg-[var(--az-surface)] p-3.5 sm:p-4 rounded-xl border border-[rgba(255,255,255,0.07)] overflow-hidden">
                             <div onclick="toggleDrawerCiaAccordion('${dId}')" id="drawerCiaHdr-${dId}" role="button" tabindex="0" aria-expanded="false" class="flex justify-between items-center gap-2 cursor-pointer select-none min-h-[44px]">
                                 <div class="min-w-0">
                                     <h4 class="text-lg sm:text-xl font-military text-pmmg-khaki uppercase leading-none">${c.nome}${c.setor ? ' • ' + c.setor : ''}</h4>
@@ -3757,7 +3757,7 @@
                                     <button type="button" onclick="toggleDrawerCiaAccordion('${dId}')" class="p-2 bg-[var(--az-bg)] text-pmmg-khaki border border-pmmg-gold/40 rounded-lg hover:bg-pmmg-border min-w-[36px] min-h-[36px] flex items-center justify-center" title="Expandir Companhia"><i data-lucide="chevron-down" id="icoDrawerCia-${dId}" class="w-4 h-4 transition-transform duration-200"></i></button>
                                 </div>
                             </div>
-                            <div id="drawerCiaBody-${dId}" class="az-drawer-cia-acc-body hidden space-y-2.5 pt-3 mt-2.5 border-t border-[var(--az-border-subtle)]">
+                            <div id="drawerCiaBody-${dId}" class="az-drawer-cia-acc-body hidden space-y-2.5 pt-3 mt-2.5 border-t border-[rgba(255,255,255,0.07)]">
                                 <p class="text-xs text-gray-300 flex flex-wrap items-center justify-between gap-2">
                                     <span><strong>Endereço:</strong> ${c.endereco || ''}</span>
                                     ${c.endereco ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.endereco + ' ' + currentDrawerUnit.cidade)}" target="_blank" class="text-[12px] font-bold text-pmmg-khaki underline shrink-0">Abrir no Maps</a>` : ''}
@@ -3768,11 +3768,11 @@
                                         ${restB.length > 0 ? `<button type="button" onclick="toggleCiaMoreBairros('${dId}')" id="btnMoreBairros-${dId}" class="px-2 py-0.5 rounded bg-[var(--az-bg)] hover:bg-pmmg-border text-pmmg-khaki border border-pmmg-gold/40 text-[12px] font-bold cursor-pointer">Ver mais (${restB.length})</button>` : ''}
                                     </div>
                                     <div class="flex flex-wrap gap-1">
-                                        ${primB.map(b => `<span class="px-2 py-0.5 bg-[var(--az-bg)] border border-[var(--az-border-subtle)] rounded text-gray-200 inline-flex items-center gap-1">${b}</span>`).join('')}
+                                        ${primB.map(b => `<span class="px-2 py-0.5 bg-[var(--az-bg)] border border-[rgba(255,255,255,0.07)] rounded text-gray-200 inline-flex items-center gap-1">${b}</span>`).join('')}
                                     </div>
-                                    ${restB.length > 0 ? `<div id="moreBairros-${dId}" class="hidden flex-wrap gap-1 pt-1 border-t border-[var(--az-border-subtle)]/60">${restB.map(b => `<span class="px-2 py-0.5 bg-[var(--az-bg)] border border-[var(--az-border-subtle)] rounded text-gray-300 inline-flex items-center gap-1">${b}</span>`).join('')}</div>` : ''}
+                                    ${restB.length > 0 ? `<div id="moreBairros-${dId}" class="hidden flex-wrap gap-1 pt-1 border-t border-[rgba(255,255,255,0.07)]/60">${restB.map(b => `<span class="px-2 py-0.5 bg-[var(--az-bg)] border border-[rgba(255,255,255,0.07)] rounded text-gray-300 inline-flex items-center gap-1">${b}</span>`).join('')}</div>` : ''}
                                 </div>
-                                ${allV.length > 0 ? `<div class="bg-[var(--az-bg)] border border-[var(--az-border-subtle)] rounded-lg p-2.5 space-y-1.5 text-[12px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-[var(--az-surface)] border border-[var(--az-border-subtle)] rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
+                                ${allV.length > 0 ? `<div class="bg-[var(--az-bg)] border border-[rgba(255,255,255,0.07)] rounded-lg p-2.5 space-y-1.5 text-[12px]"><strong class="text-pmmg-khaki block">Principais Corredores e Ruas:</strong><div class="flex flex-wrap gap-1">${allV.map(v => `<span class="px-2 py-0.5 bg-[var(--az-surface)] border border-[rgba(255,255,255,0.07)] rounded text-gray-200">${v}</span>`).join('')}</div></div>` : ''}
                             </div>
                         </div>`;
                     }).join('');
@@ -3780,14 +3780,14 @@
             } else if (tab === 'apoio') {
                 const apoios = currentDrawerUnit.apoio_abastecimento || [];
                 container.innerHTML = apoios.length ? apoios.map(a => `
-                    <div class="bg-[var(--az-surface)] p-4 rounded-xl border border-[var(--az-border-subtle)] flex justify-between items-center gap-3">
+                    <div class="bg-[var(--az-surface)] p-4 rounded-xl border border-[rgba(255,255,255,0.07)] flex justify-between items-center gap-3">
                         <div class="min-w-0 flex-1">
                             <h4 class="font-bold text-[var(--az-text-primary)] text-sm">${a.nome}</h4>
                             <p class="text-xs text-gray-400">${a.endereco}</p>
                         </div>
-                        <a href="${a.maps_url || '#'}" target="_blank" class="px-3 py-1.5 bg-[var(--az-bg)] text-pmmg-khaki border border-[var(--az-border-subtle)] rounded text-xs font-bold whitespace-nowrap shrink-0" style="white-space:nowrap;flex-shrink:0;width:auto;">Maps</a>
+                        <a href="${a.maps_url || '#'}" target="_blank" class="px-3 py-1.5 bg-[var(--az-bg)] text-pmmg-khaki border border-[rgba(255,255,255,0.07)] rounded text-xs font-bold whitespace-nowrap shrink-0" style="white-space:nowrap;flex-shrink:0;width:auto;">Maps</a>
                     </div>`).join('') : `
-                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[var(--az-border-subtle)]">
+                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[rgba(255,255,255,0.07)]">
                         <h4 class="text-base font-bold text-[var(--az-text-primary)]">Pontos de Apoio e Abastecimento (${currentDrawerUnit.nome})</h4>
                         <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de apoio e abastecimento desta unidade via <code>dados.json</code>.</p>
                     </div>`;
@@ -3796,7 +3796,7 @@
                 }
             } else if (tab === 'divisas') {
                 container.innerHTML = `
-                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[var(--az-border-subtle)] space-y-2">
+                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[rgba(255,255,255,0.07)] space-y-2">
                         <span class="text-[12px] bg-pmmg-khakiBadge text-pmmg-gold font-bold px-2.5 py-0.5 rounded uppercase">Mapeamento Territorial</span>
                         <h4 class="text-lg font-bold text-[var(--az-text-primary)]">Divisas & Pontos de Cerco do ${currentDrawerUnit.nome}</h4>
                         <p class="text-xs text-gray-200 leading-relaxed">${currentDrawerUnit.divisas || 'Em alimentação.'}</p>
@@ -3806,12 +3806,12 @@
             } else if (false && tab === 'orgaos') {
                 const orgaos = currentDrawerUnit.saude_delegacias || [];
                 container.innerHTML = orgaos.length ? orgaos.map(o => `
-                    <div class="bg-[var(--az-surface)] p-4 rounded-xl border border-[var(--az-border-subtle)]">
+                    <div class="bg-[var(--az-surface)] p-4 rounded-xl border border-[rgba(255,255,255,0.07)]">
                         <span class="text-[12px] text-pmmg-khaki font-bold uppercase">${o.tipo}</span>
                         <h4 class="text-base font-bold text-[var(--az-text-primary)]">${o.nome}</h4>
                         <p class="text-xs text-gray-300">${o.endereco} • Tel: ${o.telefone || '--'}</p>
                     </div>`).join('') : `
-                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[var(--az-border-subtle)]">
+                    <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[rgba(255,255,255,0.07)]">
                         <h4 class="text-base font-bold text-[var(--az-text-primary)]">UPAs, Hospitais e CEFLAN (${currentDrawerUnit.nome})</h4>
                         <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de saúde e delegacias desta unidade.</p>
                     </div>`;
@@ -3827,13 +3827,13 @@
                     const actionsHtml = telDigits
                         ? `<div class="flex items-center justify-end gap-1.5"><a href="${telHref}" class="p-1.5 bg-[#1C1C1F] text-[var(--az-text-secondary)] rounded-lg" title="Ligar"><i data-lucide="phone" class="w-3.5 h-3.5"></i></a><button type="button" onclick="copyToClipboard('${telEsc}')" class="p-1.5 bg-[#1C1C1F] text-gray-300 rounded-lg" title="Copiar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></div>`
                         : `<span class="text-[12px] text-gray-500">—</span>`;
-                    return `<tr class="hover:bg-[#1A1A1E] border-b border-[var(--az-border-subtle)]"><td class="p-2.5 sm:p-3 font-sans font-medium text-[var(--az-text-primary)] break-words">${setorEsc}</td><td class="p-2.5 sm:p-3 text-[var(--az-text-secondary)] font-mono font-bold break-words sm:whitespace-nowrap">${telEsc}</td><td class="p-2.5 sm:p-3 text-right w-px whitespace-nowrap">${actionsHtml}</td></tr>`;
+                    return `<tr class="hover:bg-[#1A1A1E] border-b border-[rgba(255,255,255,0.07)]"><td class="p-2.5 sm:p-3 font-sans font-medium text-[var(--az-text-primary)] break-words">${setorEsc}</td><td class="p-2.5 sm:p-3 text-[var(--az-text-secondary)] font-mono font-bold break-words sm:whitespace-nowrap">${telEsc}</td><td class="p-2.5 sm:p-3 text-right w-px whitespace-nowrap">${actionsHtml}</td></tr>`;
                 }).join('');
-                container.innerHTML = `<div class="font-sans"><div class="bg-[var(--az-surface)] rounded-xl overflow-hidden"><table class="az-contacts-table w-full text-left text-xs"><thead class="bg-[var(--az-bg)] text-[var(--az-text-secondary)]"><tr class="border-b border-[var(--az-border-subtle)]"><th class="p-2.5 sm:p-3 font-semibold">Local</th><th class="p-2.5 sm:p-3 font-semibold">Telefone</th><th class="p-2.5 sm:p-3 font-semibold text-right">Ações</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
+                container.innerHTML = `<div class="font-sans"><div class="bg-[var(--az-surface)] rounded-xl overflow-hidden"><table class="az-contacts-table w-full text-left text-xs"><thead class="bg-[var(--az-bg)] text-[var(--az-text-secondary)]"><tr class="border-b border-[rgba(255,255,255,0.07)]"><th class="p-2.5 sm:p-3 font-semibold">Local</th><th class="p-2.5 sm:p-3 font-semibold">Telefone</th><th class="p-2.5 sm:p-3 font-semibold text-right">Ações</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></div>`;
             }
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
-window.switch16Tab=function(t){document.querySelectorAll('.sub16-content').forEach(e=>e.classList.add('hidden'));document.querySelectorAll('.nav-16-tab').forEach(b=>b.className='nav-16-tab px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-300 border border-[var(--az-border-subtle)]');const s=document.getElementById('sub16-'+t),a=document.getElementById('tab-16-'+t);if(s)s.classList.remove('hidden');if(a)a.className='nav-16-tab px-3.5 py-2 rounded-lg bg-[var(--az-surface)] text-pmmg-khaki border border-pmmg-gold font-extrabold';if(t==='apoio'&&typeof window.azInjectPrimeIntoBattalionView==='function'){window.azInjectPrimeIntoBattalionView('16');}};
+window.switch16Tab=function(t){document.querySelectorAll('.sub16-content').forEach(e=>e.classList.add('hidden'));document.querySelectorAll('.nav-16-tab').forEach(b=>b.className='nav-16-tab px-3.5 py-2 rounded-lg bg-[var(--az-bg)] text-gray-300 border border-[rgba(255,255,255,0.07)]');const s=document.getElementById('sub16-'+t),a=document.getElementById('tab-16-'+t);if(s)s.classList.remove('hidden');if(a)a.className='nav-16-tab px-3.5 py-2 rounded-lg bg-[var(--az-surface)] text-pmmg-khaki border border-pmmg-gold font-extrabold';if(t==='apoio'&&typeof window.azInjectPrimeIntoBattalionView==='function'){window.azInjectPrimeIntoBattalionView('16');}};
 window.toggle16CiaAccordion=function(id){toggleBattalionCiaAccordion('16','16-'+id);};
 window.filter16BpmContent=function(q){const s=String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');document.querySelectorAll('#view-16bpm [data-cia-card]').forEach(c=>{const ok=!s||c.textContent.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(s);c.classList.toggle('hidden',!ok);if(ok&&s){const b=c.querySelector('.az-cia-acc-body');if(b)b.classList.remove('hidden');}});};
 window.save16NotepadContent=function(){const t=document.getElementById('notepad16');if(t)localStorage.setItem('pmmg_16bpm_notepad',t.value);};
@@ -4169,7 +4169,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
             const ciaBadge = p._cia ? `<span class="text-[12px] font-bold px-1.5 py-0.5 rounded bg-[#1C1C1F] text-gray-200 border border-[#2E2E33]">${azPrimeEsc(p._cia)}</span>` : '';
             return `
-            <div class="bg-[var(--az-surface)] p-3.5 rounded-xl border border-[var(--az-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="bg-[var(--az-surface)] p-3.5 rounded-xl border border-[rgba(255,255,255,0.07)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <strong class="text-sm font-bold text-[#F5F5F5] break-words">${azPrimeEsc(p.nomeFantasia || p.razaoSocial)}</strong>
@@ -4190,7 +4190,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
 
         return `
         <div class="bg-[var(--az-bg)] border border-[#C5A869]/40 rounded-xl p-4 space-y-3 mt-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--az-border-subtle)] pb-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.07)] pb-2.5">
                 <div>
                     <span class="text-[12px] font-bold uppercase tracking-wider text-[var(--az-text-secondary)] block">Rede Credenciada SEPLAG-MG</span>
                     <h4 class="text-base font-bold text-[#F5F5F5]">Abastecimento (PRIME) — ${azPrimeEsc(unitLabel)}</h4>
@@ -4332,7 +4332,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         }
 
         if (!filteredGroups.length) {
-            listEl.innerHTML = `<div class="bg-[var(--az-surface)] border border-[var(--az-border-subtle)] rounded-xl p-5 text-center text-xs text-gray-400">Nenhum posto PRIME encontrado para essa busca.</div>`;
+            listEl.innerHTML = `<div class="bg-[var(--az-surface)] border border-[rgba(255,255,255,0.07)] rounded-xl p-5 text-center text-xs text-gray-400">Nenhum posto PRIME encontrado para essa busca.</div>`;
             return;
         }
 
@@ -4350,11 +4350,11 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                 return (a.bairro || '').localeCompare(b.bairro || '', 'pt-BR') || (a.nomeFantasia || '').localeCompare(b.nomeFantasia || '', 'pt-BR');
             });
 
-            const cardsHtml = isOpen ? `<div class="p-3 pt-0 space-y-2 border-t border-[var(--az-border-subtle)]">${sortedItems.map(p => {
+            const cardsHtml = isOpen ? `<div class="p-3 pt-0 space-y-2 border-t border-[rgba(255,255,255,0.07)]">${sortedItems.map(p => {
                 const telDigits = String(p.telefone || '').replace(/\D/g, '');
                 const telHref = telDigits.length === 10 && telDigits.startsWith('31') ? `tel:0${telDigits}` : (telDigits ? `tel:${telDigits}` : '');
                 return `
-                <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[var(--az-border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2">
+                <div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[rgba(255,255,255,0.07)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mt-2">
                     <div class="min-w-0 flex-1 space-y-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <strong class="text-xs sm:text-sm font-bold text-[#F5F5F5] break-words">${azPrimeEsc(p.nomeFantasia || p.razaoSocial)}</strong>
@@ -4371,7 +4371,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
             }).join('')}</div>` : '';
 
             return `
-            <div class="bg-[var(--az-surface)] border ${isCurCity ? 'border-[#C5A869]/60' : 'border-[var(--az-border-subtle)]'} rounded-xl overflow-hidden">
+            <div class="bg-[var(--az-surface)] border ${isCurCity ? 'border-[#C5A869]/60' : 'border-[rgba(255,255,255,0.07)]'} rounded-xl overflow-hidden">
                 <button type="button" onclick="window.azTogglePrimeDirCity('${azPrimeEsc(g.key)}')" class="w-full min-h-[50px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#1A1A1E] transition-colors">
                     <div class="min-w-0 flex items-center gap-2">
                         <span class="text-sm font-bold ${isCurCity ? 'text-[var(--az-text-secondary)]' : 'text-[#F5F5F5]'} truncate">${azPrimeEsc(g.label)}</span>
@@ -4405,12 +4405,12 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         if (btnProx) {
             btnProx.className = azPrimeDirSortMode === 'proximidade'
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
-                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[var(--az-border-subtle)] cursor-pointer';
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[rgba(255,255,255,0.07)] cursor-pointer';
         }
         if (btnAz) {
             btnAz.className = azPrimeDirSortMode === 'az'
                 ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer'
-                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[var(--az-border-subtle)] cursor-pointer';
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[rgba(255,255,255,0.07)] cursor-pointer';
         }
         azRenderPrimeDirectoryList();
     }
@@ -4428,14 +4428,14 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                         <div>
                             <h2 class="text-lg sm:text-xl font-bold text-[var(--az-text-secondary)]">Postos PRIME</h2>
                         </div>
-                        <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-gray-300 hover:text-[var(--az-text-secondary)] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
+                        <button type="button" onclick="window.closePrimePostosDirectory()" class="w-10 h-10 rounded-xl bg-[var(--az-surface)] border border-[rgba(255,255,255,0.07)] text-gray-300 hover:text-[var(--az-text-secondary)] font-bold text-base flex items-center justify-center cursor-pointer" title="Fechar">✕</button>
                     </div>
                     <div class="space-y-2">
-                        <input id="azPrimeDirSearch" type="text" autocomplete="off" placeholder="Buscar por cidade, bairro, nome do posto ou bandeira..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--az-surface)] border border-[var(--az-border-subtle)] text-sm text-[var(--az-text-primary)] placeholder-gray-400 focus:outline-none focus:border-[#C5A869]">
+                        <input id="azPrimeDirSearch" type="text" autocomplete="off" placeholder="Buscar por cidade, bairro, nome do posto ou bandeira..." class="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[var(--az-surface)] border border-[rgba(255,255,255,0.07)] text-sm text-[var(--az-text-primary)] placeholder-gray-400 focus:outline-none focus:border-[#C5A869]">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-1.5">
                                 <button type="button" id="azPrimeSortProxBtn" onclick="window.azSetPrimeDirSort('proximidade')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#C5A869] text-black cursor-pointer">Proximidade</button>
-                                <button type="button" id="azPrimeSortAzBtn" onclick="window.azSetPrimeDirSort('az')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[var(--az-border-subtle)] cursor-pointer">Ordem Alfabética (A–Z)</button>
+                                <button type="button" id="azPrimeSortAzBtn" onclick="window.azSetPrimeDirSort('az')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--az-surface)] text-gray-300 border border-[rgba(255,255,255,0.07)] cursor-pointer">Ordem Alfabética (A–Z)</button>
                             </div>
                             <span id="azPrimeDirCount" class="text-[12px] font-mono text-[var(--az-text-secondary)]">--</span>
                         </div>
@@ -4510,7 +4510,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                 : 'text-[12px] bg-[#1C1C1F] text-gray-300 font-bold px-2 py-0.5 rounded uppercase';
             const cardCls = isPlantao
                 ? 'bg-[var(--az-surface)] p-4 rounded-xl border border-[#C5A869]/60 flex justify-between items-start gap-3'
-                : 'bg-[var(--az-surface)] p-4 rounded-xl border border-[var(--az-border-subtle)] flex justify-between items-start gap-3';
+                : 'bg-[var(--az-surface)] p-4 rounded-xl border border-[rgba(255,255,255,0.07)] flex justify-between items-start gap-3';
             return `
             <div class="${cardCls}">
                 <div class="min-w-0 flex-1 space-y-1">
@@ -4519,7 +4519,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
                     <p class="text-xs text-gray-300">${azPrimeEsc(o.endereco)}</p>
                     <p class="text-xs font-mono text-[var(--az-text-secondary)]">${telHref ? `<a href="${telHref}" class="underline">${azPrimeEsc(telRaw)}</a>` : azPrimeEsc(telRaw || '--')}</p>
                 </div>
-                <a href="https://www.google.com/maps/search/?api=1&query=${mapsQ}" target="_blank" class="px-3 py-1.5 bg-[var(--az-bg)] text-pmmg-khaki border border-[var(--az-border-subtle)] rounded text-xs font-bold shrink-0">Mapa</a>
+                <a href="https://www.google.com/maps/search/?api=1&query=${mapsQ}" target="_blank" class="px-3 py-1.5 bg-[var(--az-bg)] text-pmmg-khaki border border-[rgba(255,255,255,0.07)] rounded text-xs font-bold shrink-0">Mapa</a>
             </div>`;
         };
 
@@ -4535,7 +4535,7 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
         }
 
         container.innerHTML = sections.length ? `<div class="space-y-5">${sections.join('')}</div>` : `
-            <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[var(--az-border-subtle)]">
+            <div class="bg-[var(--az-surface)] p-5 rounded-xl border border-[rgba(255,255,255,0.07)]">
                 <h4 class="text-base font-bold text-[var(--az-text-primary)]">UPAs, Hospitais e CEFLAN (${azPrimeEsc(unitObj.nome)})</h4>
                 <p class="text-xs text-gray-400 mt-1">Nenhuma unidade cadastrada ainda de saúde e delegacias desta unidade.</p>
             </div>`;
@@ -4550,5 +4550,5 @@ window.save16NotepadContent=function(){const t=document.getElementById('notepad1
 window.clear16NotepadContent=function(){const t=document.getElementById('notepad16');if(t){t.value='';localStorage.removeItem('pmmg_16bpm_notepad');}};
 function azInfoModal(){let m=document.getElementById('azQuickTelemetryQthModal');if(!m){m=document.createElement('div');m.id='azQuickTelemetryQthModal';m.className='hidden fixed inset-0 z-[100090] bg-black/80 flex items-center justify-center p-3';m.innerHTML='<div class="bg-[#121212] border-2 border-[#C5A869] rounded-2xl max-w-md w-full p-4 space-y-3 text-[var(--az-text-primary)] font-mono"><div class="flex justify-between items-center border-b border-[#C5A869]/40 pb-2"><h3 id="azQuickModalTitle" class="text-sm font-extrabold text-[var(--az-text-secondary)]"></h3><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\')" class="w-9 h-9 rounded-lg bg-[var(--az-bg)] border border-[#C5A869] text-[var(--az-text-secondary)] font-bold">X</button></div><div id="azQuickModalBody" class="space-y-2 text-xs"></div></div>';document.body.appendChild(m);}return m;}
 window.azRefreshGpsTelemetryNow=function(){if(typeof navigator==='undefined'||!navigator.geolocation||typeof navigator.geolocation.getCurrentPosition!=='function')return;navigator.geolocation.getCurrentPosition(function(pos){if(!pos||!pos.coords)return;const c=pos.coords;const snap={lat:c.latitude,lon:c.longitude,lng:c.longitude,latitude:c.latitude,longitude:c.longitude,accuracy:c.accuracy,altitude:c.altitude,speed:c.speed,heading:c.heading,ts:Date.now()};window.lastKnownPosition=snap;if(window.AzRuntime&&window.AzRuntime.telemetry){window.AzRuntime.telemetry.gps=snap;}if(typeof window.azimuteHandleGpsPosition==='function'){try{window.azimuteHandleGpsPosition(pos);}catch(_){}}else if(typeof window.updateQthDisplay==='function'){try{window.updateQthDisplay(c.latitude,c.longitude,c.accuracy);}catch(_){}}const m=document.getElementById('azQuickTelemetryQthModal');if(m&&!m.classList.contains('hidden')&&typeof window.openGpsTelemetryModal==='function'){window.openGpsTelemetryModal(true);}},function(){},{enableHighAccuracy:true,timeout:8000,maximumAge:0});};
-window.openGpsTelemetryModal=function(skipRefresh){if(!skipRefresh&&typeof window.azRefreshGpsTelemetryNow==='function'){window.azRefreshGpsTelemetryNow();}const m=azInfoModal(),p=(window.AzRuntime&&window.AzRuntime.telemetry&&window.AzRuntime.telemetry.gps)||window.lastKnownPosition||{};const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.lng??p.longitude);const cs=Number.isFinite(lat)&&Number.isFinite(lon)?lat.toFixed(6)+', '+lon.toFixed(6):'Aguardando GPS...';document.getElementById('azQuickModalTitle').textContent='TELEMETRIA GPS';document.getElementById('azQuickModalBody').innerHTML='<div class="grid grid-cols-2 gap-2"><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[var(--az-border-subtle)]"><span class="text-[12px] text-gray-400 block">PRECISÃO</span><strong class="text-[#4ADE80]">'+(p.accuracy!=null?Math.round(p.accuracy)+' m':'--')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[var(--az-border-subtle)]"><span class="text-[12px] text-gray-400 block">VELOCIDADE</span><strong>'+(p.speed!=null?(p.speed*3.6).toFixed(1)+' km/h':'0 km/h')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[var(--az-border-subtle)]"><span class="text-[12px] text-gray-400 block">ALTITUDE</span><strong>'+(p.altitude!=null?Math.round(p.altitude)+' m':'--')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[var(--az-border-subtle)]"><span class="text-[12px] text-gray-400 block">RUMO</span><strong class="text-[var(--az-text-secondary)]">'+(p.heading!=null?Math.round(p.heading)+'°':'--')+'</strong></div></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[var(--az-border-subtle)]"><span class="text-[12px] text-gray-400 block">COORDENADAS</span><strong>'+cs+'</strong></div><div class="flex gap-2"><button type="button" onclick="window.azRefreshGpsTelemetryNow&&window.azRefreshGpsTelemetryNow()" class="flex-1 py-2.5 rounded-xl bg-[var(--az-surface)] border border-[#C5A869] text-[var(--az-text-secondary)] font-extrabold">ATUALIZAR GPS</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'gps\')" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">ABRIR MAPA</button></div>';m.classList.remove('hidden');};
+window.openGpsTelemetryModal=function(skipRefresh){if(!skipRefresh&&typeof window.azRefreshGpsTelemetryNow==='function'){window.azRefreshGpsTelemetryNow();}const m=azInfoModal(),p=(window.AzRuntime&&window.AzRuntime.telemetry&&window.AzRuntime.telemetry.gps)||window.lastKnownPosition||{};const lat=Number(p.lat??p.latitude),lon=Number(p.lon??p.lng??p.longitude);const cs=Number.isFinite(lat)&&Number.isFinite(lon)?lat.toFixed(6)+', '+lon.toFixed(6):'Aguardando GPS...';document.getElementById('azQuickModalTitle').textContent='TELEMETRIA GPS';document.getElementById('azQuickModalBody').innerHTML='<div class="grid grid-cols-2 gap-2"><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[rgba(255,255,255,0.07)]"><span class="text-[12px] text-gray-400 block">PRECISÃO</span><strong class="text-[#4ADE80]">'+(p.accuracy!=null?Math.round(p.accuracy)+' m':'--')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[rgba(255,255,255,0.07)]"><span class="text-[12px] text-gray-400 block">VELOCIDADE</span><strong>'+(p.speed!=null?(p.speed*3.6).toFixed(1)+' km/h':'0 km/h')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[rgba(255,255,255,0.07)]"><span class="text-[12px] text-gray-400 block">ALTITUDE</span><strong>'+(p.altitude!=null?Math.round(p.altitude)+' m':'--')+'</strong></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[rgba(255,255,255,0.07)]"><span class="text-[12px] text-gray-400 block">RUMO</span><strong class="text-[var(--az-text-secondary)]">'+(p.heading!=null?Math.round(p.heading)+'°':'--')+'</strong></div></div><div class="bg-[var(--az-bg)] p-2.5 rounded-xl border border-[rgba(255,255,255,0.07)]"><span class="text-[12px] text-gray-400 block">COORDENADAS</span><strong>'+cs+'</strong></div><div class="flex gap-2"><button type="button" onclick="window.azRefreshGpsTelemetryNow&&window.azRefreshGpsTelemetryNow()" class="flex-1 py-2.5 rounded-xl bg-[var(--az-surface)] border border-[#C5A869] text-[var(--az-text-secondary)] font-extrabold">ATUALIZAR GPS</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'gps\')" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">ABRIR MAPA</button></div>';m.classList.remove('hidden');};
 window.openCurrentQthDetailsModal=function(){const m=azInfoModal();const q=(document.getElementById('statusBarQth')&&document.getElementById('statusBarQth').textContent||'').trim();const r=(document.getElementById('statusBarRedeText')&&document.getElementById('statusBarRedeText').textContent||'').trim();const n=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let rpm='1ª RPM',bpm=r||'16º BPM',cia='Consultar Cia',dep='DEPLAN / CEFLAN da área';if(['santa tereza','floresta','sagrada familia','horto','lagoinha','concordia','cachoeirinha','renascenca'].some(b=>n.includes(b))){bpm='16º BPM';cia='20ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao paulo','santa cruz','ipiranga','goiania','uniao','palmares','ouro minas'].some(b=>n.includes(b))){bpm='16º BPM';cia='22ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['santa ines','cidade nova','boa vista','sao geraldo','nova vista','vera cruz','mariano de abreu'].some(b=>n.includes(b))){bpm='16º BPM';cia='23ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}else if(['sao gabriel','nazare','jardim vitoria','ribeiro de abreu','paulo vi','capitao eduardo','belmonte'].some(b=>n.includes(b))){bpm='16º BPM';cia='24ª Cia PM';dep='DEPLAN 1 (R. Pouso Alegre, 417)';}document.getElementById('azQuickModalTitle').textContent='DADOS DO QTH ATUAL';document.getElementById('azQuickModalBody').innerHTML='<div class="bg-[var(--az-bg)] p-3 rounded-xl border border-[#C5A869]/50 space-y-1"><div>RPM: <strong class="text-[var(--az-text-secondary)]">'+rpm+'</strong></div><div>BPM: <strong>'+bpm+'</strong></div><div>CIA: <strong class="text-[#4ADE80]">'+cia+'</strong></div><div>QTH: <strong>'+(q||'--')+'</strong></div><div>DEPLAN: <strong class="text-[var(--az-text-secondary)]">'+dep+'</strong></div></div><div class="flex gap-2"><button type="button" onclick="window.copyCurrentQth&&window.copyCurrentQth()" class="flex-1 py-2.5 rounded-xl bg-[#C5A869] text-black font-extrabold">COPIAR QTH</button><button type="button" onclick="document.getElementById(\'azQuickTelemetryQthModal\').classList.add(\'hidden\');window.showView&&window.showView(\'16bpm\')" class="flex-1 py-2.5 rounded-xl bg-[var(--az-bg)] border border-[#C5A869] text-[var(--az-text-secondary)] font-bold">16º BPM</button></div>';m.classList.remove('hidden');};
