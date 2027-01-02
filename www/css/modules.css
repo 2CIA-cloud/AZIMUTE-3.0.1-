@@ -423,8 +423,8 @@
     }
 
     .az-geo-tilt-badge.is-3d {
-      background: #C5A869;
-      border-color: #FFFFFF;
+      background: var(--az-accent, #C5A869);
+      border-color: var(--az-border-subtle, rgba(255,255,255,0.09));
       color: #0D0D0D;
     }
 
@@ -682,7 +682,7 @@
     }
 
     .az-geo-swatch.is-selected {
-      border-color: #FFFFFF;
+      border-color: var(--az-accent, #C5A869);
       transform: scale(1.12);
     }
 
@@ -1122,9 +1122,9 @@
     margin-bottom: 2px;
   }
   #azK9HudBtn.is-open {
-    background: #C5A869 !important;
+    background: var(--az-accent, #C5A869) !important;
     color: #0D0D0D !important;
-    border-color: #FFFFFF !important;
+    border-color: var(--az-border-subtle, rgba(255,255,255,0.09)) !important;
   }
   #azK9CountBadge {
     position: absolute;
@@ -1225,7 +1225,7 @@
     height: 9px;
     border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid #FFFFFF;
+    border: 1px solid var(--az-border-subtle, rgba(255,255,255,0.09));
   }
   .az-k9-meta {
     display: flex;
@@ -1647,9 +1647,9 @@
   }
   #azLockMapDrawBtn.is-visible { display: inline-flex !important; }
   #azLockMapDrawBtn.is-locked {
-    background: #C5A869 !important;
+    background: var(--az-accent, #C5A869) !important;
     color: #0D0D0D !important;
-    border-color: #FFFFFF !important;
+    border-color: var(--az-border-subtle, rgba(255,255,255,0.09)) !important;
   }
 
   /* Barras flutuantes de Caneta/Régua ocultadas: controle centralizado no Menu Hambúrguer */
@@ -3738,7 +3738,7 @@
     pointer-events: auto;
     background: #F59E0B;
     color: #0D0D0D;
-    border: 1px solid #FFFFFF;
+    border: 1px solid var(--az-border-subtle, rgba(255,255,255,0.09));
   }
   #azMateInspectBloodhoundBtn {
     grid-column: 1 / -1;
@@ -3761,8 +3761,8 @@
     cursor: pointer;
   }
   .az-draw-col-dot.is-active {
-    border: 2.5px solid #FFFFFF;
-    box-shadow: 0 0 0 2px #C5A869;
+    border: 2px solid var(--az-border-subtle, rgba(255,255,255,0.09));
+    box-shadow: 0 0 0 2px var(--az-accent, #C5A869);
   }
   .az-subroom-widget {
     display: flex;
@@ -4518,12 +4518,68 @@
   cursor: pointer;
 }
 .az-map-pack-modal-actions .az-btn-pri {
-  background: #C5A869;
-  border: 1px solid #C5A869;
+  background: var(--az-accent, #C5A869);
+  border: 1px solid var(--az-accent, #C5A869);
   color: #0D0D0D;
-  border-radius: 8px;
+  border-radius: var(--az-radius-control, 10px);
   padding: 6px 12px;
-  font-size:12px;
-  font-weight: 800;
+  min-height: 42px;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
+}
+
+/* Padrao Lote 3: cabecalho de modal e barra lateral flutuante do mapa */
+.az-modal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--az-bg, #0D0D0D);
+  border-bottom: 1px solid var(--az-divider, rgba(255,255,255,0.06));
+  flex-shrink: 0;
+}
+
+.az-modal-hdr-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--az-text-primary, #F3F3F3);
+  line-height: 1.25;
+}
+
+.az-modal-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--az-radius-control, 10px);
+  color: var(--az-text-secondary, #B6B3A8);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.az-modal-close-btn > span,
+.az-modal-close-btn > svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--az-radius-chip, 6px);
+  background: var(--az-surface-elevated, #1E1E1E);
+  border: 1px solid var(--az-border-subtle, rgba(255,255,255,0.09));
+  color: var(--az-text-primary, #F3F3F3);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#azGeoLeftOverlayCol .az-hud-glass-btn {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }

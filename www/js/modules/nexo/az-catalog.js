@@ -47,9 +47,9 @@
     },
     {
       id: "gps",
-      name: "Mapa Tatico WebGL & Orbe",
+      name: "Mapa WebGL & Orbe",
       location: "Rodape principal -> Mapa (ou Acesso Rapido -> Mapa)",
-      purpose: "Navegacao tatica em tempo real com giro por bussola, QTH, quadrantes, alfinetes e rotas.",
+      purpose: "Navegação em tempo real com giro por bussola, QTH, quadrantes, alfinetes e rotas.",
       howToUse: "Toque em Mapa. Use o botao centralizar ou o Orbe para alinhar a direcao.",
       inputs: "GPS e sensores de bussola/orientacao.",
       outputs: "Posicao filtrada (anti-drift), ruas de esquina, rotas e camadas locais.",
@@ -79,7 +79,7 @@
     },
     {
       id: "saude",
-      name: "APH Tatico Offline (M.A.R.C.H.)",
+      name: "APH Offline (M.A.R.C.H.)",
       location: "Rodape principal -> APH",
       purpose: "Consultar protocolos locais offline M.A.R.C.H., torniquete, vias aereas, queimaduras, RCP/choque, OVACE, parto e acionar ranking/rota hospitalar em modulo separado.",
       howToUse: "Abra APH no rodape para protocolos offline ou acione Cruz Vermelha no topo para rota hospitalar.",
@@ -363,7 +363,7 @@
   }
 
   function getSystemCapabilitiesSummary() {
-    return "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa Tatico WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e Tela.";
+    return "NEXO opera offline e online nos modulos reais do AZIMUTE: Mapa WebGL e QTH, Planejador de Deslocamento e Rotas, Unidades PMMG e Estadios, Protocolos APH M.A.R.C.H. offline e Rota Hospitalar, Drones RPAS DJI Mavic 3 Enterprise, Conversor de Radio/Sala PTT cifrada e Ajustes de Voz e Tela.";
   }
 
   function getRagContextForQuery(query, env) {
@@ -422,7 +422,7 @@
 
     if (/\b(codigo q|qap|qrv|qsl|qth|qtc|qti|qtr|qso|qrx|qru|qra)\b/.test(q)) {
       blocks.push([
-        "BASE INTERNA CODIGO Q OPERACIONAL:",
+        "BASE INTERNA CODIGO Q:",
         "- QAP: Na escuta / atento | QRV: Pronto para operar | QSL: Entendido / confirmado.",
         "- QTH: Localizacao / endereco | QTC: Mensagem / ocorrencia | QTR: Hora exata.",
         "- QTI: Destino / a caminho | QRX: Aguardar / silencio no canal | QRA: Indicativo / nome do operador."

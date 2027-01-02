@@ -149,15 +149,15 @@
 
     function accSection(id, title, subtitle, innerHtml) {
       return [
-        '<div class="bg-[#161616] border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">',
-        '  <button type="button" data-az-sc-acc="' + escapeHtml(id) + '" class="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer">',
+        '<div class="bg-transparent">',
+        '  <button type="button" data-az-sc-acc="' + escapeHtml(id) + '" class="w-full min-h-[44px] px-3 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[#19191D] transition-colors">',
         '    <div class="min-w-0">',
         '      <div class="text-xs font-bold text-[#C5A869]">' + escapeHtml(title) + '</div>',
         '      <div class="text-xs text-[#A8A8A8] truncate">' + escapeHtml(subtitle) + '</div>',
         '    </div>',
         '    <span data-az-sc-arr="' + escapeHtml(id) + '" class="text-xs font-semibold text-[#A8A8A8] shrink-0">Abrir</span>',
         '  </button>',
-        '  <div id="' + escapeHtml(id) + '" class="hidden px-3 pb-3 pt-2 border-t border-[rgba(255,255,255,0.08)] space-y-2.5">',
+        '  <div id="' + escapeHtml(id) + '" class="hidden px-3 pb-3 pt-2 border-t border-[var(--az-divider,rgba(255,255,255,0.06))] space-y-2.5 bg-[#0D0D0D]/40">',
         innerHtml,
         '  </div>',
         '</div>'
@@ -276,7 +276,7 @@
     ].join("");
 
     root.innerHTML = [
-      '<div class="space-y-2">',
+      '<div class="bg-[#111111] rounded-[var(--az-radius-control,10px)] divide-y divide-[var(--az-divider,rgba(255,255,255,0.06))] overflow-hidden">',
       accSection("azPermAccBody", "Permissões e Sistema", activePermsCount + "/4 ativas", permsHtml),
       accSection("azProfilesAccBody", "Perfis e Gatilhos", "Tela de bloqueio, Volume +/− e Balançar 3x", triggersHtml),
       accSection("azFineTuneBody", "Ajustes Finos e Vibração", "Tempos de pulso, proteção e teste háptico", fineTuneHtml),
@@ -331,9 +331,35 @@
     const newProfBtn = document.getElementById("azNewProfileBtn");
     if (newProfBtn) {
       newProfBtn.addEventListener("click", async function () {
-        const name = typeof global.prompt === "function" ? global.prompt("Nome do novo perfil:") : "";
-        if (!name || !name.trim()) return;
-        await global.AzActionsCatalog.saveCustomProfile(name.trim());
+        let name = "";
+        if (typeof global.azShowDarkInputModal === "function") {
+          name = await global.azShowDarkInputModal({
+            title: "Novo Perfil de Atalhos",
+            subtitle: "Defina um nome para salvar esta configuração:",
+            placeholder: "Ex.: Noturno, Becos",
+            confirmLabel: "Criar Perfil"
+          });
+        } else if (typeof document !== "undefined") {
+          name = await new Promise(function (resolve) {
+            const ov = document.createElement("div");
+            ov.style.cssText = "position:fixed;inset:0;z-index:100095;background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:16px;";
+            ov.innerHTML = '<div style="width:100%;max-width:340px;background:var(--az-surface,#141414);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));border-radius:var(--az-radius-card,14px);padding:16px;display:flex;flex-direction:column;gap:10px;">' +
+              '<div style="font-size:14px;font-weight:700;color:var(--az-text-primary,#F3F3F3);">Novo Perfil de Atalhos</div>' +
+              '<input id="azFallbackProfInp" type="text" placeholder="Nome do novo perfil" style="width:100%;min-height:42px;padding:8px 12px;border-radius:var(--az-radius-control,10px);background:var(--az-bg,#0D0D0D);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));color:var(--az-text-primary,#F3F3F3);font-size:13px;" />' +
+              '<div style="display:flex;justify-content:flex-end;gap:8px;">' +
+                '<button type="button" id="azFallbackProfCancel" style="min-height:42px;padding:0 12px;border-radius:10px;background:var(--az-surface-elevated,#1E1E1E);color:var(--az-text-secondary,#B6B3A8);font-size:12px;font-weight:600;border:none;">Cancelar</button>' +
+                '<button type="button" id="azFallbackProfOk" style="min-height:42px;padding:0 14px;border-radius:10px;background:var(--az-accent,#C5A869);color:#0D0D0D;font-size:12px;font-weight:700;border:none;">Criar</button>' +
+              '</div></div>';
+            document.body.appendChild(ov);
+            const inp = document.getElementById("azFallbackProfInp");
+            const done = function (v) { if (ov.parentNode) ov.parentNode.removeChild(ov); resolve(v); };
+            document.getElementById("azFallbackProfCancel").onclick = function () { done(null); };
+            document.getElementById("azFallbackProfOk").onclick = function () { done(inp ? inp.value : ""); };
+            if (inp) inp.focus();
+          });
+        }
+        if (!name || !String(name).trim()) return;
+        await global.AzActionsCatalog.saveCustomProfile(String(name).trim());
         renderShortcutsSettings();
       });
     }

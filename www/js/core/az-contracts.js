@@ -27,7 +27,7 @@
 
   const MISSION_MODES = Object.freeze({
     patrol: Object.freeze({ id: "patrol", label: "Patrulha", short: "PATRULHA" }),
-    tactical: Object.freeze({ id: "tactical", label: "Tático K9", short: "TÁTICO" }),
+    tactical: Object.freeze({ id: "tactical", label: "K9", short: "K9" }),
     aero: Object.freeze({ id: "aero", label: "AERO M3E", short: "AERO" })
   });
 

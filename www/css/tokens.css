@@ -8,46 +8,73 @@
   color-scheme: dark;
   background-color: #0D0D0D;
 
-  /* Sistema Visual Unico */
-  --az-font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Tipografia */
+  --az-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  --az-weight-regular: 400;
+  --az-weight-medium: 500;
+  --az-weight-semibold: 600;
+  --az-weight-bold: 700;
 
+  /* Superficies (4 niveis) */
   --az-bg: #0D0D0D;
-  --az-surface-1: #161616;
-  --az-surface-2: #1F1F1F;
-  --az-divider: rgba(255, 255, 255, 0.08);
-  --az-text: #F2F2F2;
-  --az-text-sec: #A8A8A8;
-  --az-text-meta: #8A8A8A;
-  --az-brand: #C5A869;
-  --az-danger: #C95B5B;
+  --az-surface: #141414;
+  --az-surface-elevated: #1E1E1E;
+  --az-surface-press: #242424;
 
-  /* Primitivos & Compatibilidade */
-  --az-prim-void: #0D0D0D;
-  --az-prim-obsidian: #0D0D0D;
-  --az-prim-charcoal: #161616;
-  --az-prim-gold: #C5A869;
-  --az-prim-gold-hex: #C5A869;
+  /* Divisorias e bordas sutis */
+  --az-divider: rgba(255, 255, 255, 0.06);
+  --az-border-subtle: rgba(255, 255, 255, 0.09);
+  --az-border-focus: #C5A869;
 
-  /* Tokens Semanticos */
+  /* Textos (3 niveis) */
+  --az-text-primary: #F3F3F3;
+  --az-text-secondary: #B6B3A8;
+  --az-text-muted: #827F76;
+
+  /* Destaque (foco ativo e CTA principal) */
+  --az-accent: #C5A869;
+  --az-accent-soft: rgba(197, 168, 105, 0.14);
+
+  /* Status semanticos */
+  --az-ok: #34D399;
+  --az-warn: #F59E0B;
+  --az-danger: #EF4444;
+
+  /* Raios padronizados (3 niveis) */
+  --az-radius-chip: 6px;
+  --az-radius-control: 10px;
+  --az-radius-card: 14px;
+
+  /* Aliases e compatibilidade */
+  --az-bg-deep: var(--az-bg);
+  --az-bg-panel: var(--az-surface);
+  --az-surface-1: var(--az-surface);
+  --az-surface-2: var(--az-surface-elevated);
   --az-surface-void: var(--az-bg);
   --az-surface-base: var(--az-bg);
-  --az-surface-card: var(--az-surface-1);
-  --az-surface-elevated: var(--az-surface-2);
-
-  --az-text-strong: var(--az-text);
-  --az-text-muted: var(--az-text-sec);
-  --az-border-subtle: var(--az-divider);
-  --az-border-hairline: var(--az-divider);
-  --az-border-strong: var(--az-brand);
-
-  --az-accent: var(--az-brand);
+  --az-surface-card: var(--az-surface);
+  --az-text: var(--az-text-primary);
+  --az-text-main: var(--az-text-primary);
+  --az-text-sec: var(--az-text-secondary);
+  --az-text-strong: var(--az-text-primary);
+  --az-brand: var(--az-accent);
+  --az-accent-gold: var(--az-accent);
+  --az-theme-accent: var(--az-accent);
   --az-accent-hover: #D4BA7C;
-  --az-status-ok: #4ADE80;
-  --az-status-warn: #FBBF24;
+  --az-border-hairline: var(--az-divider);
+  --az-border-strong: var(--az-border-focus);
+  --az-status-ok: var(--az-ok);
+  --az-status-warn: var(--az-warn);
   --az-status-danger: var(--az-danger);
 
-  --az-focus-ring: 2px solid var(--az-prim-gold-hex);
+  --az-prim-void: var(--az-bg);
+  --az-prim-obsidian: var(--az-bg);
+  --az-prim-charcoal: var(--az-surface);
+  --az-prim-gold: var(--az-accent);
+  --az-prim-gold-hex: var(--az-accent);
+
+  --az-focus-ring: 2px solid var(--az-border-focus);
   --az-touch-min: 44px;
 
   /* Safe-Area Unificada (Web env() + Bridge Nativo Android WindowInsets/Cutout) */
@@ -75,6 +102,33 @@
   --az-z-keyboard: 100105;
   --az-z-pip: 100110;
   --az-z-toast: 100120;
+}
+
+/* Tema Diurno — Papel Cartografico Mineral & Oliva (C2, ativavel via [data-theme="day"]) */
+[data-theme="day"] {
+  color-scheme: light;
+  background-color: #E6E2D6;
+
+  --az-bg: #E6E2D6;
+  --az-surface: #F2EFE6;
+  --az-surface-elevated: #DDD8CA;
+  --az-surface-press: #D1CBB9;
+
+  --az-divider: rgba(22, 24, 20, 0.10);
+  --az-border-subtle: rgba(22, 24, 20, 0.14);
+  --az-border-focus: #4A5D3F;
+
+  --az-text-primary: #161814;
+  --az-text-secondary: #4E5348;
+  --az-text-muted: #74796D;
+
+  --az-accent: #4A5D3F;
+  --az-accent-soft: rgba(74, 93, 63, 0.14);
+
+  --az-ok: #15803D;
+  --az-warn: #B45309;
+  --az-danger: #B91C1C;
+  --az-accent-hover: #3B4C32;
 }
 
 /* Perfil 2: Patch Cinza / Prata sobre Preto (Destaque tatico fosco cinza-prata sobre base escura) */

@@ -817,7 +817,7 @@
           merged++;
         }
         if (merged > 0) {
-          showToast("Snapshot P2P aplicado (" + merged + " itens táticos sincronizados)");
+          showToast("Snapshot P2P aplicado (" + merged + " itens sincronizados)");
         }
         if (window.AzRuntime && window.AzRuntime.events) {
           window.AzRuntime.events.emit("sync:snapshot_applied", { fromUid: pkt.uid, mergedCount: merged, ts: Date.now() });

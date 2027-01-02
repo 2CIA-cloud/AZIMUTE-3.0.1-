@@ -1304,6 +1304,53 @@
     }
   }
 
+  function showDarkInputModal(opts) {
+    if (!doc) return Promise.resolve(null);
+    const cfg = opts || {};
+    return new Promise(function (resolve) {
+      let overlay = doc.getElementById("azDarkInputModal");
+      if (overlay) overlay.remove();
+      overlay = doc.createElement("div");
+      overlay.id = "azDarkInputModal";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.style.cssText = "position:fixed;inset:0;z-index:var(--az-z-modal-high,100095);background:rgba(0,0,0,0.78);display:flex;align-items:center;justify-content:center;padding:16px;";
+      overlay.innerHTML = [
+        '<div style="width:100%;max-width:360px;background:var(--az-surface,#141414);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));border-radius:var(--az-radius-card,14px);padding:16px;display:flex;flex-direction:column;gap:12px;color:var(--az-text-primary,#F3F3F3);">',
+          '<div style="font-size:14px;font-weight:700;color:var(--az-text-primary,#F3F3F3);">' + escapeHtml(cfg.title || "Informar valor") + '</div>',
+          (cfg.subtitle ? '<div style="font-size:12px;color:var(--az-text-secondary,#B6B3A8);">' + escapeHtml(cfg.subtitle) + '</div>' : ''),
+          '<input id="azDarkInputModalField" type="' + escapeHtml(cfg.inputType || "text") + '" placeholder="' + escapeHtml(cfg.placeholder || "") + '" style="width:100%;min-height:42px;padding:8px 12px;border-radius:var(--az-radius-control,10px);background:var(--az-bg,#0D0D0D);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));color:var(--az-text-primary,#F3F3F3);font-size:13px;outline:none;" />',
+          '<div style="display:flex;justify-content:flex-end;gap:8px;">',
+            '<button type="button" id="azDarkInputModalCancel" style="min-height:42px;padding:0 14px;border-radius:var(--az-radius-control,10px);background:var(--az-surface-elevated,#1E1E1E);border:1px solid var(--az-border-subtle,rgba(255,255,255,0.09));color:var(--az-text-secondary,#B6B3A8);font-size:12px;font-weight:600;cursor:pointer;">Cancelar</button>',
+            '<button type="button" id="azDarkInputModalConfirm" style="min-height:42px;padding:0 16px;border-radius:var(--az-radius-control,10px);background:var(--az-accent,#C5A869);border:none;color:#0D0D0D;font-size:12px;font-weight:700;cursor:pointer;">' + escapeHtml(cfg.confirmLabel || "Confirmar") + '</button>',
+          '</div>',
+        '</div>'
+      ].join("");
+      doc.body.appendChild(overlay);
+      const inp = doc.getElementById("azDarkInputModalField");
+      const btnCancel = doc.getElementById("azDarkInputModalCancel");
+      const btnOk = doc.getElementById("azDarkInputModalConfirm");
+      const close = function (val) {
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        resolve(val);
+      };
+      if (inp) {
+        inp.value = cfg.defaultValue || "";
+        inp.addEventListener("focus", function () { inp.style.borderColor = "var(--az-border-focus,#C5A869)"; });
+        inp.addEventListener("blur", function () { inp.style.borderColor = "var(--az-border-subtle,rgba(255,255,255,0.09))"; });
+        inp.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter") { ev.preventDefault(); close(inp.value); }
+          else if (ev.key === "Escape") { ev.preventDefault(); close(null); }
+        });
+        setTimeout(function () { try { inp.focus(); } catch (_) {} }, 30);
+      }
+      if (btnCancel) btnCancel.addEventListener("click", function () { close(null); });
+      if (btnOk) btnOk.addEventListener("click", function () { close(inp ? inp.value : ""); });
+      overlay.addEventListener("click", function (ev) { if (ev.target === overlay) close(null); });
+    });
+  }
+  global.azShowDarkInputModal = showDarkInputModal;
+
   function renderAdminPanel(overrideFilter) {
     if (!doc) return;
     if (overrideFilter) adminFilter = String(overrideFilter).toUpperCase();
@@ -1379,12 +1426,21 @@
         if (act === "auth") adminAuthorizeUser(pol);
         else if (act === "block") adminBlockUser(pol);
         else if (act === "delete") adminDeleteUser(pol);
-        else if (act === "reset_pin" && typeof global.prompt === "function") {
-          const novoPin = global.prompt("Informe o novo PIN de recuperacao (4 a 6 digitos) para Nº Policia " + pol + ":");
+        else if (act === "reset_pin") {
+          const novoPin = await showDarkInputModal({
+            title: "Redefinir PIN de recuperação",
+            subtitle: "Informe o novo PIN (4 a 6 dígitos) para " + pol + ":",
+            placeholder: "Ex.: 1234",
+            confirmLabel: "Salvar PIN"
+          });
           if (novoPin && String(novoPin).trim().length >= 4) {
             const ok = await adminResetUserPin(pol, novoPin);
-            if (ok && typeof global.alert === "function") {
-              global.alert("PIN redefinido e sincronizado para o operador " + pol + ".");
+            if (ok) {
+              if (typeof global.showToast === "function") {
+                global.showToast("PIN redefinido e sincronizado para " + pol + ".");
+              } else {
+                setAuthFeedback("PIN redefinido para " + pol + ".", false);
+              }
             }
           }
         }

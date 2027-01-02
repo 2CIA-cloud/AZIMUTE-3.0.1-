@@ -4,22 +4,12 @@
    proibicao de desfoque pesado e restricao de azul/verde a Estadios.
    ========================================================================== */
 
-:root {
-    --az-bg-deep: #0D0D0D;
-    --az-bg-panel: #161616;
-    --az-accent-gold: #C5A869;
-    --az-text-main: #F2F0EA;
-    --az-text-muted: #B5B1A6;
-    --az-border-subtle: #2E2B24;
-    --az-theme-accent: #C5A869;
-    --az-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-}
-
 html {
     background-color: var(--az-bg, #0D0D0D);
-    color: var(--az-text, #F2F2F2);
+    color: var(--az-text-primary, #F3F3F3);
     font-family: var(--az-font-sans, system-ui, sans-serif);
     font-size: 13.5px;
+    font-weight: var(--az-weight-regular, 400);
     line-height: 1.38;
     min-height: 100%;
     width: 100%;
@@ -63,8 +53,9 @@ h1, h2, h3, h4, h5, p, span, strong, div, a, label, td, th, li, summary {
     font-family: var(--az-font-sans, system-ui, sans-serif);
 }
 
-.font-mono, code, pre, .az-rede-code-mono {
+.font-mono, code, pre, .az-rede-code-mono, .az-num {
     font-family: var(--az-font-mono) !important;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Padrao de 3 variantes de botao e piso minimo de leitura (12px) */

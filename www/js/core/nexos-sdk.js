@@ -916,7 +916,7 @@
     const tac = global.AzTac && global.AzTac.tac ? global.AzTac.tac : {};
     const roomCode = String(cfg.roomCode || tac.roomCode || "").trim().toUpperCase();
     if (!roomCode) {
-      return { ok: false, error: "Conecte-se a uma sala tática primeiro." };
+      return { ok: false, error: "Conecte-se a uma sala ativa primeiro." };
     }
     const uid = String(cfg.uid || tac.myId || "local_op");
     const gps = (tac.myPos && Number.isFinite(tac.myPos.lat)) ? tac.myPos : (rt && rt.gps && rt.gps.getLastFix ? rt.gps.getLastFix() : null);

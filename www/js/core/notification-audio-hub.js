@@ -236,7 +236,7 @@
       el.textContent = "CONCEDIDA";
       el.style.color = "#4ADE80";
     } else if (p === "denied") {
-      el.textContent = "NEGADA (ATIVE NAS CONFIGURACOES DO APARELHO)";
+      el.textContent = "NEGADA (ATIVE NAS CONFIGURAÇÕES DO APARELHO)";
       el.style.color = "#EF4444";
     } else {
       el.textContent = "PENDENTE";

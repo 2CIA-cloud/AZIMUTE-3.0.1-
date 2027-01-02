@@ -334,7 +334,7 @@
     const fd = new global.FormData();
     const label = "AZIMUTE NEXO (" + (sampleName || "voz_21s") + ")";
     fd.append("name", label.slice(0, 48));
-    fd.append("description", "Voz operacional clonada pelo AZIMUTE NEXO.");
+    fd.append("description", "Voz clonada pelo AZIMUTE NEXO.");
     fd.append("files", blob, sampleName || "voz_base.mp3");
 
     try {

@@ -3412,20 +3412,21 @@ a[href*="google.com/maps"],
 }
 
 .az-flat-list {
-  border-top: 1px solid rgba(255,255,255,0.08) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+  background: var(--az-surface, #141414);
+  border-top: 1px solid var(--az-divider, rgba(255,255,255,0.06)) !important;
+  border-bottom: 1px solid var(--az-divider, rgba(255,255,255,0.06)) !important;
   border-left: none !important;
   border-right: none !important;
 }
 
 .az-flat-row {
-  background: #161616 !important;
+  background: var(--az-surface, #141414) !important;
   border: none !important;
   box-shadow: none !important;
 }
 
 .az-flat-list > *:not(:last-child) {
-  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
+  border-bottom: 1px solid var(--az-divider, rgba(255,255,255,0.06)) !important;
 }
 
 .az-contacts-table {

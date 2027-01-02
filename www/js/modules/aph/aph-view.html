@@ -3,14 +3,14 @@
                 <div class="min-w-0">
                     <h2 class="text-base font-bold text-[#F5F5F5] leading-tight font-sans">APH &amp; Saúde</h2>
                 </div>
-                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[38px] px-3 py-1.5 bg-[#1A1010] hover:bg-[#2A1515] active:scale-95 text-red-300 border border-red-500/60 font-bold rounded-xl text-[12px] uppercase tracking-wide flex items-center gap-1.5 transition-all cursor-pointer shrink-0 font-sans">
+                <button type="button" onclick="openPrioritySosModal()" id="btnModoPrioridadeSaude" class="min-h-[42px] px-3 py-1.5 bg-[#1A1010] hover:bg-[#2A1515] active:scale-95 text-red-300 border border-red-500/40 font-bold rounded-[var(--az-radius-control,10px)] text-[12px] uppercase tracking-wide flex items-center gap-1.5 transition-all cursor-pointer shrink-0 font-sans">
                     <svg width="13" height="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-red-400 shrink-0"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>
                     <span>MODO PRIORIDADE</span>
                 </button>
             </div>
 
             <!-- PERFIL DO INTEGRANTE (FOTO + NOME -> ABRE PRONTUÁRIO) -->
-            <div id="aphUserProfileCard" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" role="button" tabindex="0" class="border-b border-[rgba(255,255,255,0.08)] py-3 px-1 flex items-center justify-between gap-3 cursor-pointer font-sans">
+            <div id="aphUserProfileCard" onclick="window.AzOperatorAccount && window.AzOperatorAccount.openAccountModal()" role="button" tabindex="0" class="border-b border-[var(--az-divider,rgba(255,255,255,0.06))] py-3 px-1 flex items-center justify-between gap-3 cursor-pointer font-sans">
                 <div class="flex items-center gap-3 min-w-0">
                     <div id="azAphProfileRing" class="az-profile-ring overflow-hidden bg-[#0D0D0D] shrink-0">
                         <i data-lucide="circle-user-round" class="w-6 h-6"></i>
@@ -303,7 +303,7 @@
                                             <span id="rcpStateLabel-adult" class="text-[12px] font-mono text-gray-400">PARADO</span>
                                         </div>
                                     </div>
-                                    <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="min-h-[32px] px-3 py-1 rounded-lg bg-[#1C1C1F] border border-[rgba(255,255,255,0.08)] text-white text-xs font-semibold cursor-pointer">
+                                    <button type="button" id="btnToggleMetro-adult" onclick="toggleRcpMetronome('adult')" class="min-h-[42px] px-3 py-1 rounded-[var(--az-radius-chip,6px)] bg-[var(--az-surface-elevated,#1E1E1E)] border border-[var(--az-border-subtle,rgba(255,255,255,0.09))] text-white text-xs font-semibold cursor-pointer">
                                         <span id="txtToggleMetro-adult">Iniciar</span>
                                     </button>
                                 </div>
@@ -315,12 +315,12 @@
 
             <!-- MODAL CÂMERA INTEGRADA AO APH -->
             <div id="aphCameraModal" class="hidden fixed inset-0 z-[100080] bg-[#0D0D0D] flex-col gap-3 overflow-y-auto font-sans text-white" style="padding:max(12px,var(--az-safe-top,0px)) max(12px,var(--az-safe-right,0px)) max(12px,var(--az-safe-bottom,0px)) max(12px,var(--az-safe-left,0px));">
-                <div class="bg-[#161616] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div class="az-modal-hdr rounded-[var(--az-radius-control,10px)]">
                     <div class="min-w-0">
                         <span class="text-xs font-semibold text-[#C5A869] block">Inspeção visual e anexo APH</span>
-                        <strong id="aphCamQthLine" class="text-xs text-white block truncate">QTH: Sincronizando...</strong>
+                        <strong id="aphCamQthLine" class="az-modal-hdr-title block truncate">QTH: Sincronizando...</strong>
                     </div>
-                    <button type="button" id="btnAphCamClose" onclick="window.AzAphAssist && window.AzAphAssist.closeCamera()" class="min-h-[40px] px-3.5 rounded-lg bg-[#1C1C1F] text-white text-xs font-semibold cursor-pointer">Fechar</button>
+                    <button type="button" id="btnAphCamClose" onclick="window.AzAphAssist && window.AzAphAssist.closeCamera()" aria-label="Fechar" class="az-modal-close-btn"><span>X</span></button>
                 </div>
                 <div class="bg-[#161616] rounded-xl p-2 flex flex-col items-center justify-center relative min-h-[240px]">
                     <video id="aphCamVideo" playsinline autoplay muted class="w-full max-h-[46vh] rounded-lg bg-[#0D0D0D] object-contain"></video>
